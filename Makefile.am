@@ -21,7 +21,8 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-9jm7-77gr-qghv/parser-overflow.c \
 	tests/issue/GHSA-9jm7-77gr-qghv/oob-write-input.c \
 	tests/issue/GHSA-wpx3-h5g8-qr3w/decode-raw-null-palette.c \
-	tests/issue/GHSA-wpx3-h5g8-qr3w/decode-null-palette.c
+	tests/issue/GHSA-wpx3-h5g8-qr3w/decode-null-palette.c \
+	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c
 
 EXTRA_DIST = build-aux/compare/cmp build-aux/compare/diff m4/sixel_compare.m4 \
     LICENSE LICENSE.images LICENSE.mesa LICENSE.pngsuite \
@@ -44,6 +45,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-9jm7-77gr-qghv-oob-input$(EXEEXT) \
 	$(builddir)/issue-ghsa-wpx3-h5g8-qr3w-decode-raw$(EXEEXT) \
 	$(builddir)/issue-ghsa-wpx3-h5g8-qr3w-decode$(EXEEXT) \
+	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
 	$(builddir)/valgrind.log \
 	$(builddir)/test.log \
 	$(builddir)/unittest.log
@@ -203,6 +205,20 @@ issue-ghsa-wpx3-h5g8-qr3w-decode:
 issue-ghsa-wpx3-h5g8-qr3w:
 	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-wpx3-h5g8-qr3w-decode-raw
 	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-wpx3-h5g8-qr3w-decode
+
+issue-ghsa-wwx7-fc57-fh54-decode-raw:
+	$(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/src $(CPPFLAGS) $(LIBCURL_CFLAGS) \
+		$(CFLAGS) $(LDFLAGS) \
+		-o $(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
+		$(top_srcdir)/tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c \
+		$(top_srcdir)/src/fromsixel.c $(top_srcdir)/src/allocator.c \
+		$(top_srcdir)/src/status.c $(LIBCURL_LIBS) $(LIBS) -lm
+	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT)
+
+issue-ghsa-wwx7-fc57-fh54:
+	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-wwx7-fc57-fh54-decode-raw
 
 libsixel-libsixel-issue-73:
 	converters/img2sixel tests/issue/libsixel-libsixel/73/stbi_1561_poc.bin
