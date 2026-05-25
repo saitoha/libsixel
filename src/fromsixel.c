@@ -1076,8 +1076,11 @@ sixel_decode_raw(
     goto end;
 
 error:
-    free(image.data);
-    image.data = NULL;
+    if (image.data != NULL) {
+        /* image.data remains allocator-owned even on decode failure. */
+        sixel_allocator_free(allocator, image.data);
+        image.data = NULL;
+    }
 
 end:
     sixel_allocator_unref(allocator);

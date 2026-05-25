@@ -6,6 +6,10 @@
   sixel_encoder_encode_bytes() and Python bindings.
   Thanks to @xyzzy42
 
+* Security fix for GHSA-wwx7-fc57-fh54, allocator-contract violation in
+  sixel_decode_raw() error cleanup.
+  Thanks to @vincentpalma
+
 * tests: add C and Python regression coverage for #222 packed
   encode_bytes() paths.
 
