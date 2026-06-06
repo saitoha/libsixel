@@ -23,6 +23,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-wpx3-h5g8-qr3w/decode-raw-null-palette.c \
 	tests/issue/GHSA-wpx3-h5g8-qr3w/decode-null-palette.c \
 	tests/issue/GHSA-hrj6-5f67-rrwj/png-writer-dimensions.c \
+	tests/issue/GHSA-mfw2-w5fw-rpwh/integer-overflow-variants.c \
 	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c
 
 EXTRA_DIST = build-aux/compare/cmp build-aux/compare/diff m4/sixel_compare.m4 \
@@ -47,6 +48,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-wpx3-h5g8-qr3w-decode-raw$(EXEEXT) \
 	$(builddir)/issue-ghsa-wpx3-h5g8-qr3w-decode$(EXEEXT) \
 	$(builddir)/issue-ghsa-hrj6-5f67-rrwj$(EXEEXT) \
+	$(builddir)/issue-ghsa-mfw2-w5fw-rpwh$(EXEEXT) \
 	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
 	$(builddir)/valgrind.log \
 	$(builddir)/test.log \
@@ -216,6 +218,15 @@ issue-ghsa-hrj6-5f67-rrwj: all
 		$(top_srcdir)/tests/issue/GHSA-hrj6-5f67-rrwj/png-writer-dimensions.c \
 		src/libsixel.la -o $(builddir)/issue-ghsa-hrj6-5f67-rrwj$(EXEEXT)
 	$(builddir)/issue-ghsa-hrj6-5f67-rrwj$(EXEEXT)
+
+issue-ghsa-mfw2-w5fw-rpwh: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-mfw2-w5fw-rpwh/integer-overflow-variants.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-mfw2-w5fw-rpwh$(EXEEXT)
+	$(builddir)/issue-ghsa-mfw2-w5fw-rpwh$(EXEEXT)
 
 issue-ghsa-wwx7-fc57-fh54-decode-raw:
 	$(CC) $(DEFS) $(DEFAULT_INCLUDES) \
