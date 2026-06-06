@@ -18,6 +18,10 @@
   calculations across PNG load and helper API paths.
   Thanks to @hibrian827
 
+* Robustness fix for NULL pointer dereference when node allocation fails
+  during SIXEL encode.
+  Based on a patch provided by @curious-rabbit.
+
 * tests: add C and Python regression coverage for #222 packed
   encode_bytes() paths.
 

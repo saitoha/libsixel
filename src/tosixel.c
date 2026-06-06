@@ -221,7 +221,7 @@ sixel_node_new(sixel_node_t **np, sixel_allocator_t *allocator)
 
     *np = (sixel_node_t *)sixel_allocator_malloc(allocator,
                                                  sizeof(sixel_node_t));
-    if (np == NULL) {
+    if (*np == NULL) {
         sixel_helper_set_additional_message(
             "sixel_node_new: sixel_allocator_malloc() failed.");
         status = SIXEL_BAD_ALLOCATION;
