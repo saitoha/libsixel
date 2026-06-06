@@ -208,7 +208,11 @@ gif_init_frame(
 
     frame->delay = pg->delay;
     frame->pixelformat = SIXEL_PIXELFORMAT_RGB888;
-    sixel_allocator_free(frame->allocator, frame->pixels);
+    if (frame->owns_pixels) {
+        sixel_allocator_free(frame->allocator, frame->pixels);
+    }
+    frame->pixels = NULL;
+    frame->owns_pixels = 1;
     frame_size = (size_t)frame->width * (size_t)frame->height * 3;
     frame->pixels = (unsigned char *)sixel_allocator_malloc(frame->allocator, frame_size);
     if (frame->pixels == NULL) {

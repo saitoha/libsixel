@@ -29,6 +29,8 @@ struct sixel_frame {
     unsigned int ref;               /* reference counter */
     unsigned char *pixels;          /* loaded pixel data */
     unsigned char *palette;         /* loaded palette data */
+    int owns_pixels;                /* whether pixels must be freed */
+    int owns_palette;               /* whether palette must be freed */
     int width;                      /* frame width */
     int height;                     /* frame height */
     int ncolors;                    /* palette colors */

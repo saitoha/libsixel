@@ -925,15 +925,15 @@ sixel_frame_ref(sixel_frame_t /* in */ *frame);
 SIXELAPI void
 sixel_frame_unref(sixel_frame_t /* in */ *frame);
 
-/* initialize frame object with a pixel buffer */
+/* initialize frame object with caller-owned pixel and palette buffers */
 SIXELAPI SIXELSTATUS
 sixel_frame_init(
-    sixel_frame_t   /* in */ *frame,        /* frame object to be initialize */
-    unsigned char   /* in */ *pixels,       /* pixel buffer */
+    sixel_frame_t   /* in */ *frame,        /* frame object to be initialized */
+    unsigned char   /* in */ *pixels,       /* caller-owned pixel buffer */
     int             /* in */ width,         /* pixel width of buffer */
     int             /* in */ height,        /* pixel height of buffer */
     int             /* in */ pixelformat,   /* pixelformat of buffer */
-    unsigned char   /* in */ *palette,      /* palette for buffer or NULL */
+    unsigned char   /* in */ *palette,      /* caller-owned palette or NULL */
     int             /* in */ ncolors        /* number of palette colors or (-1) */
 );
 

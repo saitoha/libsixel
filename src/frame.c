@@ -69,6 +69,8 @@ sixel_frame_new(
     (*ppframe)->ref = 1;
     (*ppframe)->pixels = NULL;
     (*ppframe)->palette = NULL;
+    (*ppframe)->owns_pixels = 1;
+    (*ppframe)->owns_palette = 1;
     (*ppframe)->width = 0;
     (*ppframe)->height = 0;
     (*ppframe)->ncolors = (-1);
@@ -105,6 +107,33 @@ end:
 }
 
 
+/*
+ * A frame may borrow caller-owned buffers after sixel_frame_init().  These
+ * helpers centralize the "free only internally owned storage" rule before
+ * replacing or destroying the frame buffers.
+ */
+static void
+sixel_frame_release_pixels(sixel_frame_t *frame)
+{
+    if (frame->owns_pixels) {
+        sixel_allocator_free(frame->allocator, frame->pixels);
+    }
+    frame->pixels = NULL;
+    frame->owns_pixels = 1;
+}
+
+
+static void
+sixel_frame_release_palette(sixel_frame_t *frame)
+{
+    if (frame->owns_palette) {
+        sixel_allocator_free(frame->allocator, frame->palette);
+    }
+    frame->palette = NULL;
+    frame->owns_palette = 1;
+}
+
+
 static void
 sixel_frame_destroy(sixel_frame_t /* in */ *frame)
 {
@@ -112,8 +141,8 @@ sixel_frame_destroy(sixel_frame_t /* in */ *frame)
 
     if (frame) {
         allocator = frame->allocator;
-        sixel_allocator_free(allocator, frame->pixels);
-        sixel_allocator_free(allocator, frame->palette);
+        sixel_frame_release_pixels(frame);
+        sixel_frame_release_palette(frame);
         sixel_allocator_free(allocator, frame);
         sixel_allocator_unref(allocator);
     }
@@ -140,21 +169,30 @@ sixel_frame_unref(sixel_frame_t *frame)
 }
 
 
-/* initialize frame object with a pixel buffer */
+/* initialize frame object with caller-owned pixel and palette buffers */
 SIXELAPI SIXELSTATUS
 sixel_frame_init(
-    sixel_frame_t   /* in */ *frame,        /* frame object to be initialize */
-    unsigned char   /* in */ *pixels,       /* pixel buffer */
+    sixel_frame_t   /* in */ *frame,        /* frame object to be initialized */
+    unsigned char   /* in */ *pixels,       /* caller-owned pixel buffer */
     int             /* in */ width,         /* pixel width of buffer */
     int             /* in */ height,        /* pixel height of buffer */
     int             /* in */ pixelformat,   /* pixelformat of buffer */
-    unsigned char   /* in */ *palette,      /* palette for buffer or NULL */
+    unsigned char   /* in */ *palette,      /* caller-owned palette or NULL */
     int             /* in */ ncolors        /* number of palette colors or (-1) */
 )
 {
     SIXELSTATUS status = SIXEL_FALSE;
+    int frame_is_referenced = 0;
+
+    if (frame == NULL || pixels == NULL) {
+        sixel_helper_set_additional_message(
+            "sixel_frame_init: frame or pixel buffer is null.");
+        status = SIXEL_BAD_ARGUMENT;
+        goto end;
+    }
 
     sixel_frame_ref(frame);
+    frame_is_referenced = 1;
 
     /* check parameters */
     if (width <= 0) {
@@ -182,17 +220,24 @@ sixel_frame_init(
         goto end;
     }
 
+    sixel_frame_release_pixels(frame);
+    sixel_frame_release_palette(frame);
+
     frame->pixels = pixels;
     frame->width = width;
     frame->height = height;
     frame->pixelformat = pixelformat;
     frame->palette = palette;
     frame->ncolors = ncolors;
+    frame->owns_pixels = 0;
+    frame->owns_palette = 0;
 
     status = SIXEL_OK;
 
 end:
-    sixel_frame_unref(frame);
+    if (frame_is_referenced) {
+        sixel_frame_unref(frame);
+    }
 
     return status;
 }
@@ -455,8 +500,9 @@ sixel_frame_convert_to_rgb888(sixel_frame_t /*in */ *frame)
             *dst++ = *(frame->palette + *p * 3 + 1);
             *dst++ = *(frame->palette + *p * 3 + 2);
         }
-        sixel_allocator_free(frame->allocator, frame->pixels);
+        sixel_frame_release_pixels(frame);
         frame->pixels = normalized_pixels;
+        frame->owns_pixels = 1;
         frame->pixelformat = SIXEL_PIXELFORMAT_RGB888;
         break;
     case SIXEL_PIXELFORMAT_PAL8:
@@ -481,8 +527,9 @@ sixel_frame_convert_to_rgb888(sixel_frame_t /*in */ *frame)
             *dst++ = frame->palette[*src * 3 + 1];
             *dst++ = frame->palette[*src * 3 + 2];
         }
-        sixel_allocator_free(frame->allocator, frame->pixels);
+        sixel_frame_release_pixels(frame);
         frame->pixels = normalized_pixels;
+        frame->owns_pixels = 1;
         frame->pixelformat = SIXEL_PIXELFORMAT_RGB888;
         break;
     case SIXEL_PIXELFORMAT_RGB888:
@@ -521,8 +568,9 @@ sixel_frame_convert_to_rgb888(sixel_frame_t /*in */ *frame)
             sixel_allocator_free(frame->allocator, normalized_pixels);
             goto end;
         }
-        sixel_allocator_free(frame->allocator, frame->pixels);
+        sixel_frame_release_pixels(frame);
         frame->pixels = normalized_pixels;
+        frame->owns_pixels = 1;
         break;
     default:
         status = SIXEL_LOGIC_ERROR;
@@ -612,8 +660,9 @@ sixel_frame_resize(
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    sixel_allocator_free(frame->allocator, frame->pixels);
+    sixel_frame_release_pixels(frame);
     frame->pixels = scaled_frame;
+    frame->owns_pixels = 1;
     frame->width = width;
     frame->height = height;
 
@@ -763,8 +812,9 @@ sixel_frame_clip(
             sixel_allocator_free(frame->allocator, normalized_pixels);
             goto end;
         }
-        sixel_allocator_free(frame->allocator, frame->pixels);
+        sixel_frame_release_pixels(frame);
         frame->pixels = normalized_pixels;
+        frame->owns_pixels = 1;
         break;
     default:
         break;
@@ -886,6 +936,8 @@ test2(void)
 
 error:
     sixel_frame_unref(frame);
+    free(bgcolor);
+    free(pixels);
     return nret;
 }
 
@@ -951,6 +1003,7 @@ test3(void)
 
 error:
     sixel_frame_unref(frame);
+    free(pixels);
     return nret;
 }
 
@@ -1016,6 +1069,7 @@ test4(void)
 
 error:
     sixel_frame_unref(frame);
+    free(pixels);
     return nret;
 }
 
@@ -1083,6 +1137,8 @@ test5(void)
 
 error:
     sixel_frame_unref(frame);
+    free(palette);
+    free(pixels);
     return nret;
 }
 
@@ -1150,6 +1206,8 @@ test6(void)
 
 error:
     sixel_frame_unref(frame);
+    free(palette);
+    free(pixels);
     return nret;
 }
 

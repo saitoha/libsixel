@@ -18,6 +18,10 @@
   calculations across PNG load and helper API paths.
   Thanks to @hibrian827
 
+* Security fix for GHSA-cv2c-59gp-q695, use-after-free in frame resize
+  after caller-owned frame initialization.
+  Thanks to @hibrian827
+
 * Robustness fix for NULL pointer dereference when node allocation fails
   during SIXEL encode.
   Based on a patch provided by @curious-rabbit.
