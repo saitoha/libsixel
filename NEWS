@@ -10,6 +10,10 @@
   sixel_decode_raw() error cleanup.
   Thanks to @vincentpalma
 
+* Security fix for GHSA-hrj6-5f67-rrwj, integer overflow in PNG writer
+  image-size calculations.
+  Based on a patch provided by @curious-rabbit.
+
 * tests: add C and Python regression coverage for #222 packed
   encode_bytes() paths.
 

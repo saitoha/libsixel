@@ -85,9 +85,43 @@ write_png_to_file(
     int png_len;
     int write_len;
 #endif  /* HAVE_LIBPNG */
-    int i;
+    size_t i;
+    size_t indexed_rgb_size;
+    size_t pal4_work_size;
+    size_t pixel_count;
+    size_t rows_size;
+    size_t rgb_size;
     unsigned char *src;
     unsigned char *dst;
+
+    if (width <= 0 || height <= 0) {
+        sixel_helper_set_additional_message(
+            "write_png_to_file: invalid image dimensions.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    if ((size_t)height > ((size_t)-1) / (size_t)width) {
+        sixel_helper_set_additional_message(
+            "write_png_to_file: image dimensions overflow.");
+        status = SIXEL_BAD_INTEGER_OVERFLOW;
+        goto end;
+    }
+    pixel_count = (size_t)width * (size_t)height;
+    if (pixel_count > ((size_t)-1) / 3u) {
+        sixel_helper_set_additional_message(
+            "write_png_to_file: RGB buffer size overflow.");
+        status = SIXEL_BAD_INTEGER_OVERFLOW;
+        goto end;
+    }
+    indexed_rgb_size = pixel_count * 3u;
+    rgb_size = indexed_rgb_size;
+    if (pixel_count > ((size_t)-1) / 4u) {
+        sixel_helper_set_additional_message(
+            "write_png_to_file: indexed work buffer size overflow.");
+        status = SIXEL_BAD_INTEGER_OVERFLOW;
+        goto end;
+    }
+    pal4_work_size = pixel_count * 4u;
 
     switch (pixelformat) {
     case SIXEL_PIXELFORMAT_PAL1:
@@ -99,14 +133,14 @@ write_png_to_file(
                 "write_png_to_file: no palette is given");
             goto end;
         }
-        new_pixels = sixel_allocator_malloc(allocator, (size_t)(width * height * 4));
+        new_pixels = sixel_allocator_malloc(allocator, pal4_work_size);
         if (new_pixels == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             sixel_helper_set_additional_message(
                 "write_png_to_file: sixel_allocator_malloc() failed");
             goto end;
         }
-        src = new_pixels + width * height * 3;
+        src = new_pixels + indexed_rgb_size;
         dst = pixels = new_pixels;
         status = sixel_helper_normalize_pixelformat(src,
                                                     &pixelformat,
@@ -116,7 +150,7 @@ write_png_to_file(
         if (SIXEL_FAILED(status)) {
             goto end;
         }
-        for (i = 0; i < width * height; ++i, ++src) {
+        for (i = 0; i < pixel_count; ++i, ++src) {
             *dst++ = *(palette + *src * 3 + 0);
             *dst++ = *(palette + *src * 3 + 1);
             *dst++ = *(palette + *src * 3 + 2);
@@ -130,14 +164,15 @@ write_png_to_file(
             goto end;
         }
         src = data;
-        dst = pixels = new_pixels = sixel_allocator_malloc(allocator, (size_t)(width * height * 3));
+        dst = pixels = new_pixels = sixel_allocator_malloc(allocator,
+                                                           indexed_rgb_size);
         if (new_pixels == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             sixel_helper_set_additional_message(
                 "write_png_to_file: sixel_allocator_malloc() failed");
             goto end;
         }
-        for (i = 0; i < width * height; ++i, ++src) {
+        for (i = 0; i < pixel_count; ++i, ++src) {
             *dst++ = *(palette + *src * 3 + 0);
             *dst++ = *(palette + *src * 3 + 1);
             *dst++ = *(palette + *src * 3 + 2);
@@ -149,7 +184,7 @@ write_png_to_file(
     case SIXEL_PIXELFORMAT_G8:
         src = data;
         dst = pixels = new_pixels
-            = sixel_allocator_malloc(allocator, (size_t)(width * height * 3));
+            = sixel_allocator_malloc(allocator, rgb_size);
         if (new_pixels == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             sixel_helper_set_additional_message(
@@ -157,13 +192,13 @@ write_png_to_file(
             goto end;
         }
         if (palette) {
-            for (i = 0; i < width * height; ++i, ++src) {
+            for (i = 0; i < pixel_count; ++i, ++src) {
                 *dst++ = *(palette + *src * 3 + 0);
                 *dst++ = *(palette + *src * 3 + 1);
                 *dst++ = *(palette + *src * 3 + 2);
             }
         } else {
-            for (i = 0; i < width * height; ++i, ++src) {
+            for (i = 0; i < pixel_count; ++i, ++src) {
                 *dst++ = *src;
                 *dst++ = *src;
                 *dst++ = *src;
@@ -181,7 +216,7 @@ write_png_to_file(
     case SIXEL_PIXELFORMAT_ARGB8888:
     case SIXEL_PIXELFORMAT_BGRA8888:
     case SIXEL_PIXELFORMAT_ABGR8888:
-        pixels = new_pixels = sixel_allocator_malloc(allocator, (size_t)(width * height * 3));
+        pixels = new_pixels = sixel_allocator_malloc(allocator, rgb_size);
         if (new_pixels == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             sixel_helper_set_additional_message(
@@ -223,7 +258,14 @@ write_png_to_file(
     }
 
 #if HAVE_LIBPNG
-    rows = sixel_allocator_malloc(allocator, (size_t)height * sizeof(unsigned char *));
+    if ((size_t)height > ((size_t)-1) / sizeof(unsigned char *)) {
+        status = SIXEL_BAD_INTEGER_OVERFLOW;
+        sixel_helper_set_additional_message(
+            "write_png_to_file: row table size overflow.");
+        goto end;
+    }
+    rows_size = (size_t)height * sizeof(unsigned char *);
+    rows = sixel_allocator_malloc(allocator, rows_size);
     if (rows == NULL) {
         status = SIXEL_BAD_ALLOCATION;
         sixel_helper_set_additional_message(
@@ -231,7 +273,7 @@ write_png_to_file(
         goto end;
     }
     for (y = 0; y < height; ++y) {
-        rows[y] = pixels + width * 3 * y;
+        rows[y] = pixels + (size_t)width * 3u * (size_t)y;
     }
     png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     if (!png_ptr) {
@@ -326,10 +368,10 @@ sixel_helper_write_image_file(
         goto end;
     }
 
-    if (width > SIXEL_HEIGHT_LIMIT) {
+    if (height > SIXEL_HEIGHT_LIMIT) {
         sixel_helper_set_additional_message(
-            "sixel_encode: bad width parameter."
-            " (width > SIXEL_HEIGHT_LIMIT)");
+            "sixel_encode: bad height parameter."
+            " (height > SIXEL_HEIGHT_LIMIT)");
         status = SIXEL_BAD_INPUT;
         goto end;
     }
