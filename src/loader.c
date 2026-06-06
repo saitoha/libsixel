@@ -325,6 +325,10 @@ load_png(unsigned char      /* out */ **result,
     png_uint_32 height;
     int i;
     int depth;
+    size_t image_size;
+    size_t pixel_count;
+    size_t row_stride;
+    size_t row_table_size;
 
 #if HAVE_SETJMP && HAVE_LONGJMP
     if (setjmp(jmpbuf) != 0) {
@@ -622,14 +626,42 @@ load_png(unsigned char      /* out */ **result,
         goto cleanup;
     }
     depth = sixel_helper_compute_depth(*pixelformat);
-    *result = (unsigned char *)sixel_allocator_malloc(allocator, (size_t)(*psx * *psy * depth));
+    if (depth <= 0 || *psx <= 0 || *psy <= 0) {
+        sixel_helper_set_additional_message(
+            "load_png: invalid decoded image dimensions.");
+        status = SIXEL_BAD_INPUT;
+        goto cleanup;
+    }
+    if ((size_t)*psy > ((size_t)-1) / (size_t)*psx) {
+        sixel_helper_set_additional_message(
+            "load_png: image dimensions overflow.");
+        status = SIXEL_BAD_INTEGER_OVERFLOW;
+        goto cleanup;
+    }
+    pixel_count = (size_t)*psx * (size_t)*psy;
+    if (pixel_count > ((size_t)-1) / (size_t)depth) {
+        sixel_helper_set_additional_message(
+            "load_png: image buffer size overflow.");
+        status = SIXEL_BAD_INTEGER_OVERFLOW;
+        goto cleanup;
+    }
+    image_size = pixel_count * (size_t)depth;
+    *result = (unsigned char *)sixel_allocator_malloc(allocator, image_size);
     if (*result == NULL) {
         sixel_helper_set_additional_message(
             "load_png: sixel_allocator_malloc() failed.");
         status = SIXEL_BAD_ALLOCATION;
         goto cleanup;
     }
-    rows = (unsigned char **)sixel_allocator_malloc(allocator, (size_t)*psy * sizeof(unsigned char *));
+    if ((size_t)*psy > ((size_t)-1) / sizeof(unsigned char *)) {
+        sixel_helper_set_additional_message(
+            "load_png: row table size overflow.");
+        status = SIXEL_BAD_INTEGER_OVERFLOW;
+        goto cleanup;
+    }
+    row_table_size = (size_t)*psy * sizeof(unsigned char *);
+    rows = (unsigned char **)sixel_allocator_malloc(allocator,
+                                                    row_table_size);
     if (rows == NULL) {
         sixel_helper_set_additional_message(
             "load_png: sixel_allocator_malloc() failed.");
@@ -640,13 +672,22 @@ load_png(unsigned char      /* out */ **result,
     case SIXEL_PIXELFORMAT_PAL1:
     case SIXEL_PIXELFORMAT_PAL2:
     case SIXEL_PIXELFORMAT_PAL4:
+        row_stride = (size_t)depth * (size_t)*psx;
+        if (row_stride > (((size_t)-1) - 7u) / (size_t)bitdepth) {
+            sixel_helper_set_additional_message(
+                "load_png: packed row size overflow.");
+            status = SIXEL_BAD_INTEGER_OVERFLOW;
+            goto cleanup;
+        }
+        row_stride = (row_stride * (size_t)bitdepth + 7u) / 8u;
         for (i = 0; i < *psy; ++i) {
-            rows[i] = *result + (depth * *psx * (int)bitdepth + 7) / 8 * i;
+            rows[i] = *result + row_stride * (size_t)i;
         }
         break;
     default:
+        row_stride = (size_t)depth * (size_t)*psx;
         for (i = 0; i < *psy; ++i) {
-            rows[i] = *result + depth * *psx * i;
+            rows[i] = *result + row_stride * (size_t)i;
         }
         break;
     }

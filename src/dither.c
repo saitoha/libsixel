@@ -526,6 +526,8 @@ sixel_dither_initialize(
     unsigned char *normalized_pixels = NULL;
     unsigned char *input_pixels;
     SIXELSTATUS status = SIXEL_FALSE;
+    size_t pixel_count;
+    size_t rgb_size;
 
     /* ensure dither object is not null */
     if (dither == NULL) {
@@ -540,6 +542,21 @@ sixel_dither_initialize(
 
     sixel_dither_set_pixelformat(dither, pixelformat);
 
+    if (width <= 0 || height <= 0 || width > INT_MAX / height) {
+        sixel_helper_set_additional_message(
+            "sixel_dither_initialize: image dimensions are too huge.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    pixel_count = (size_t)width * (size_t)height;
+    if (pixel_count > ((size_t)-1) / 3u || pixel_count > UINT_MAX / 3u) {
+        sixel_helper_set_additional_message(
+            "sixel_dither_initialize: RGB buffer size overflow.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    rgb_size = pixel_count * 3u;
+
     switch (pixelformat) {
     case SIXEL_PIXELFORMAT_RGB888:
         input_pixels = data;
@@ -547,7 +564,8 @@ sixel_dither_initialize(
     default:
         /* normalize pixelformat */
         normalized_pixels
-            = (unsigned char *)sixel_allocator_malloc(dither->allocator, (size_t)(width * height * 3));
+            = (unsigned char *)sixel_allocator_malloc(dither->allocator,
+                                                      rgb_size);
         if (normalized_pixels == NULL) {
             sixel_helper_set_additional_message(
                 "sixel_dither_initialize: sixel_allocator_malloc() failed.");
@@ -575,7 +593,7 @@ sixel_dither_initialize(
 
     status = sixel_quant_make_palette(&buf,
                                       input_pixels,
-                                      (unsigned int)(width * height * 3),
+                                      (unsigned int)rgb_size,
                                       SIXEL_PIXELFORMAT_RGB888,
                                       (unsigned int)dither->reqcolors,
                                       (unsigned int *)&dither->ncolors,
@@ -732,6 +750,8 @@ sixel_dither_apply_palette(
 {
     SIXELSTATUS status = SIXEL_FALSE;
     size_t bufsize;
+    size_t pixel_count;
+    size_t rgb_size;
     sixel_index_t *dest = NULL;
     int ncolors;
     unsigned char *normalized_pixels = NULL;
@@ -747,7 +767,27 @@ sixel_dither_apply_palette(
 
     sixel_dither_ref(dither);
 
-    bufsize = (size_t)(width * height) * sizeof(sixel_index_t);
+    if (width <= 0 || height <= 0 || width > INT_MAX / height) {
+        sixel_helper_set_additional_message(
+            "sixel_dither_apply_palette: image dimensions are too huge.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    pixel_count = (size_t)width * (size_t)height;
+    if (pixel_count > ((size_t)-1) / 3u) {
+        sixel_helper_set_additional_message(
+            "sixel_dither_apply_palette: RGB buffer size overflow.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    rgb_size = pixel_count * 3u;
+    if (pixel_count > ((size_t)-1) / sizeof(sixel_index_t)) {
+        sixel_helper_set_additional_message(
+            "sixel_dither_apply_palette: indexed buffer size overflow.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    bufsize = pixel_count * sizeof(sixel_index_t);
     dest = (sixel_index_t *)sixel_allocator_malloc(dither->allocator, bufsize);
     if (dest == NULL) {
         sixel_helper_set_additional_message(
@@ -778,7 +818,8 @@ sixel_dither_apply_palette(
     if (dither->pixelformat != SIXEL_PIXELFORMAT_RGB888) {
         /* normalize pixelformat */
         normalized_pixels
-            = (unsigned char *)sixel_allocator_malloc(dither->allocator, (size_t)(width * height * 3));
+            = (unsigned char *)sixel_allocator_malloc(dither->allocator,
+                                                      rgb_size);
         if (normalized_pixels == NULL) {
             sixel_helper_set_additional_message(
                 "sixel_dither_new: sixel_allocator_malloc() failed.");

@@ -14,6 +14,10 @@
   image-size calculations.
   Based on a patch provided by @curious-rabbit.
 
+* Security fix for GHSA-mfw2-w5fw-rpwh, integer overflow in image-size
+  calculations across PNG load and helper API paths.
+  Thanks to @hibrian827
+
 * tests: add C and Python regression coverage for #222 packed
   encode_bytes() paths.
 

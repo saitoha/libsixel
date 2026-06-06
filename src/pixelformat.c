@@ -28,6 +28,9 @@
 #if HAVE_MEMORY_H
 # include <memory.h>
 #endif  /* HAVE_MEMORY_H */
+#if HAVE_LIMITS_H
+# include <limits.h>
+#endif  /* HAVE_LIMITS_H */
 
 #include <sixel.h>
 
@@ -267,6 +270,15 @@ sixel_helper_normalize_pixelformat(
     int                 /* in */  height)           /* height of source image */
 {
     SIXELSTATUS status = SIXEL_FALSE;
+    size_t pixel_count;
+
+    if (width <= 0 || height <= 0 || width > INT_MAX / height) {
+        sixel_helper_set_additional_message(
+            "sixel_helper_normalize_pixelformat: image size overflow.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    pixel_count = (size_t)width * (size_t)height;
 
     switch (src_pixelformat) {
     case SIXEL_PIXELFORMAT_G8:
@@ -313,7 +325,7 @@ sixel_helper_normalize_pixelformat(
         }
         break;
     case SIXEL_PIXELFORMAT_PAL8:
-        memcpy(dst, src, (size_t)(width * height));
+        memcpy(dst, src, pixel_count);
         *dst_pixelformat = src_pixelformat;
         break;
     default:

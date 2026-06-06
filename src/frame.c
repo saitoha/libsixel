@@ -705,6 +705,7 @@ sixel_frame_clip(
 )
 {
     SIXELSTATUS status = SIXEL_FALSE;
+    size_t pixel_count;
     unsigned char *normalized_pixels;
 
     sixel_frame_ref(frame);
@@ -734,6 +735,14 @@ sixel_frame_clip(
         status = SIXEL_BAD_INPUT;
         goto end;
     }
+    if (frame->width <= 0 || frame->height <= 0 ||
+        frame->width > INT_MAX / frame->height) {
+        sixel_helper_set_additional_message(
+            "sixel_frame_clip: frame dimensions are too huge.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    pixel_count = (size_t)frame->width * (size_t)frame->height;
 
     switch (frame->pixelformat) {
     case SIXEL_PIXELFORMAT_PAL1:
@@ -742,8 +751,8 @@ sixel_frame_clip(
     case SIXEL_PIXELFORMAT_G1:
     case SIXEL_PIXELFORMAT_G2:
     case SIXEL_PIXELFORMAT_G4:
-        normalized_pixels = (unsigned char *)sixel_allocator_malloc(frame->allocator,
-                                                                    (size_t)(frame->width * frame->height));
+        normalized_pixels = (unsigned char *)sixel_allocator_malloc(
+            frame->allocator, pixel_count);
         status = sixel_helper_normalize_pixelformat(normalized_pixels,
                                                     &frame->pixelformat,
                                                     frame->pixels,
