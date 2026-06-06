@@ -1221,16 +1221,24 @@ sixel_quant_make_palette(
     }
     *ncolors = colormap.size;
     quant_trace(stderr, "tupletable size: %d\n", *ncolors);
-    *result = (unsigned char *)sixel_allocator_malloc(allocator, *ncolors * depth);
+    *result = (unsigned char *)sixel_allocator_malloc(allocator,
+                                                       *ncolors * depth);
+    if (*result == NULL) {
+        sixel_helper_set_additional_message(
+            "sixel_quant_make_palette: sixel_allocator_malloc() failed.");
+        status = SIXEL_BAD_ALLOCATION;
+        goto release_colormap;
+    }
     for (i = 0; i < *ncolors; i++) {
         for (n = 0; n < depth; ++n) {
             (*result)[i * depth + n] = colormap.table[i]->tuple[n];
         }
     }
 
-    sixel_allocator_free(allocator, colormap.table);
-
     status = SIXEL_OK;
+
+release_colormap:
+    sixel_allocator_free(allocator, colormap.table);
 
 end:
     return status;

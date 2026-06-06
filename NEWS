@@ -22,6 +22,10 @@
   during SIXEL encode.
   Based on a patch provided by @curious-rabbit.
 
+* Robustness fix for NULL pointer dereference when palette allocation fails
+  during color quantization.
+  Based on a patch provided by @curious-rabbit.
+
 * tests: add C and Python regression coverage for #222 packed
   encode_bytes() paths.
 
