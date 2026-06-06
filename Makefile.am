@@ -24,6 +24,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-wpx3-h5g8-qr3w/decode-null-palette.c \
 	tests/issue/GHSA-hrj6-5f67-rrwj/png-writer-dimensions.c \
 	tests/issue/GHSA-mfw2-w5fw-rpwh/integer-overflow-variants.c \
+	tests/issue/GHSA-cv2c-59gp-q695/frame-resize-caller-owned.c \
 	tests/issue/GHSA-jf24-pj36-j537/node-allocation-failure.c \
 	tests/issue/GHSA-w2v3-mvfp-r7xw/palette-allocation-failure.c \
 	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c
@@ -51,6 +52,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-wpx3-h5g8-qr3w-decode$(EXEEXT) \
 	$(builddir)/issue-ghsa-hrj6-5f67-rrwj$(EXEEXT) \
 	$(builddir)/issue-ghsa-mfw2-w5fw-rpwh$(EXEEXT) \
+	$(builddir)/issue-ghsa-cv2c-59gp-q695$(EXEEXT) \
 	$(builddir)/issue-ghsa-jf24-pj36-j537$(EXEEXT) \
 	$(builddir)/issue-ghsa-w2v3-mvfp-r7xw$(EXEEXT) \
 	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
@@ -231,6 +233,15 @@ issue-ghsa-mfw2-w5fw-rpwh: all
 		$(top_srcdir)/tests/issue/GHSA-mfw2-w5fw-rpwh/integer-overflow-variants.c \
 		src/libsixel.la -o $(builddir)/issue-ghsa-mfw2-w5fw-rpwh$(EXEEXT)
 	$(builddir)/issue-ghsa-mfw2-w5fw-rpwh$(EXEEXT)
+
+issue-ghsa-cv2c-59gp-q695: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-cv2c-59gp-q695/frame-resize-caller-owned.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-cv2c-59gp-q695$(EXEEXT)
+	$(builddir)/issue-ghsa-cv2c-59gp-q695$(EXEEXT)
 
 issue-ghsa-jf24-pj36-j537: all
 	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
