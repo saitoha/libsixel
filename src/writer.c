@@ -80,6 +80,7 @@ write_png_to_file(
     png_structp png_ptr = NULL;
     png_infop info_ptr = NULL;
     unsigned char **rows = NULL;
+    size_t rows_size;
 #else
     unsigned char *png_data = NULL;
     int png_len;
@@ -89,7 +90,6 @@ write_png_to_file(
     size_t indexed_rgb_size;
     size_t pal4_work_size;
     size_t pixel_count;
-    size_t rows_size;
     size_t rgb_size;
     unsigned char *src;
     unsigned char *dst;
