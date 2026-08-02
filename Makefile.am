@@ -22,7 +22,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-9jm7-77gr-qghv/oob-write-input.c \
 	tests/issue/GHSA-wpx3-h5g8-qr3w/decode-raw-null-palette.c \
 	tests/issue/GHSA-wpx3-h5g8-qr3w/decode-null-palette.c \
-	tests/issue/GHSA-hrj6-5f67-rrwj/png-writer-dimensions.c \
+	tests/issue/GHSA-hrj6-5f67-rrwj/writer-scale-dimensions.c \
 	tests/issue/GHSA-mfw2-w5fw-rpwh/integer-overflow-variants.c \
 	tests/issue/GHSA-cv2c-59gp-q695/frame-resize-caller-owned.c \
 	tests/issue/GHSA-jf24-pj36-j537/node-allocation-failure.c \
@@ -221,7 +221,7 @@ issue-ghsa-hrj6-5f67-rrwj: all
 		-I$(top_builddir) -I$(top_builddir)/include \
 		-I$(top_srcdir)/include -I$(top_srcdir)/src \
 		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
-		$(top_srcdir)/tests/issue/GHSA-hrj6-5f67-rrwj/png-writer-dimensions.c \
+		$(top_srcdir)/tests/issue/GHSA-hrj6-5f67-rrwj/writer-scale-dimensions.c \
 		src/libsixel.la -o $(builddir)/issue-ghsa-hrj6-5f67-rrwj$(EXEEXT)
 	$(builddir)/issue-ghsa-hrj6-5f67-rrwj$(EXEEXT)
 
