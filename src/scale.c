@@ -320,11 +320,26 @@ sixel_helper_scale_image(
 {
     int const depth = sixel_helper_compute_depth(pixelformat);
     unsigned char *new_src = NULL;
+    size_t image_size;
     int nret;
     int new_pixelformat;
 
+    if (depth <= 0 || srcw <= 0 || srch <= 0 ||
+        dstw <= 0 || dsth <= 0) {
+        return (-1);
+    }
+
     if (depth != 3) {
-        new_src = (unsigned char *)sixel_allocator_malloc(allocator, (size_t)(srcw * srch * 3));
+        if ((size_t)srch > ((size_t)-1) / (size_t)srcw) {
+            return (-1);
+        }
+        image_size = (size_t)srcw * (size_t)srch;
+        if (image_size > SIXEL_ALLOCATE_BYTES_MAX / 3u) {
+            return (-1);
+        }
+        image_size *= 3u;
+        new_src = (unsigned char *)sixel_allocator_malloc(allocator,
+                                                          image_size);
         if (new_src == NULL) {
             return (-1);
         }
