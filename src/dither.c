@@ -616,7 +616,9 @@ sixel_dither_initialize(
     status = SIXEL_OK;
 
 end:
-    free(normalized_pixels);
+    if (normalized_pixels != NULL) {
+        sixel_allocator_free(dither->allocator, normalized_pixels);
+    }
 
     /* decrement ref count */
     sixel_dither_unref(dither);
@@ -851,7 +853,7 @@ sixel_dither_apply_palette(
                                        &ncolors,
                                        dither->allocator);
     if (SIXEL_FAILED(status)) {
-        free(dest);
+        sixel_allocator_free(dither->allocator, dest);
         dest = NULL;
         goto end;
     }
@@ -859,7 +861,9 @@ sixel_dither_apply_palette(
     dither->ncolors = ncolors;
 
 end:
-    free(normalized_pixels);
+    if (normalized_pixels != NULL) {
+        sixel_allocator_free(dither->allocator, normalized_pixels);
+    }
     sixel_dither_unref(dither);
     return dest;
 }

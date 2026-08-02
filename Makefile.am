@@ -27,7 +27,8 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-cv2c-59gp-q695/frame-resize-caller-owned.c \
 	tests/issue/GHSA-jf24-pj36-j537/node-allocation-failure.c \
 	tests/issue/GHSA-w2v3-mvfp-r7xw/palette-allocation-failure.c \
-	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c
+	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c \
+	tests/issue/226/allocator-free.c
 
 EXTRA_DIST = build-aux/compare/cmp build-aux/compare/diff m4/sixel_compare.m4 \
     LICENSE LICENSE.images LICENSE.mesa LICENSE.pngsuite \
@@ -56,6 +57,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-jf24-pj36-j537$(EXEEXT) \
 	$(builddir)/issue-ghsa-w2v3-mvfp-r7xw$(EXEEXT) \
 	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
+	$(builddir)/issue-226-allocator-free$(EXEEXT) \
 	$(builddir)/valgrind.log \
 	$(builddir)/test.log \
 	$(builddir)/unittest.log
@@ -274,6 +276,18 @@ issue-ghsa-wwx7-fc57-fh54-decode-raw:
 
 issue-ghsa-wwx7-fc57-fh54:
 	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-wwx7-fc57-fh54-decode-raw
+
+issue-226-allocator-free: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/226/allocator-free.c \
+		src/libsixel.la -o $(builddir)/issue-226-allocator-free$(EXEEXT)
+	$(builddir)/issue-226-allocator-free$(EXEEXT)
+
+issue-226:
+	$(MAKE) $(AM_MAKEFLAGS) issue-226-allocator-free
 
 libsixel-libsixel-issue-73:
 	converters/img2sixel tests/issue/libsixel-libsixel/73/stbi_1561_poc.bin
