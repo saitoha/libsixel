@@ -45,18 +45,18 @@ test_filter_0024_filter_dither_6delta_bluenoise(int argc, char **argv)
     result_mask_size = 0U;
     result_value = -1;
     ok = 0;
-    palette[0] = 0u;
-    palette[1] = 0u;
-    palette[2] = 0u;
-    palette[3] = 255u;
-    palette[4] = 255u;
-    palette[5] = 255u;
-    pixel[0] = 140u;
-    pixel[1] = 140u;
-    pixel[2] = 140u;
-    retained[0] = 255u;
-    retained[1] = 255u;
-    retained[2] = 255u;
+    palette[0] = 255u;
+    palette[1] = 255u;
+    palette[2] = 255u;
+    palette[3] = 131u;
+    palette[4] = 131u;
+    palette[5] = 131u;
+    pixel[0] = 128u;
+    pixel[1] = 128u;
+    pixel[2] = 128u;
+    retained[0] = 126u;
+    retained[1] = 126u;
+    retained[2] = 126u;
     valid_mask[0] = 1u;
 
     status = make_allocator(&allocator);
@@ -78,6 +78,15 @@ test_filter_0024_filter_dither_6delta_bluenoise(int argc, char **argv)
     sixel_dither_set_lut_policy(dither, SIXEL_LUT_POLICY_NONE);
     sixel_dither_set_optimize_palette(dither, 0);
     sixel_dither_set_transparent(dither, 0);
+    dither->bluenoise_strength_override = 1;
+    dither->bluenoise_strength = 1.0f;
+    dither->bluenoise_phase_override = 1;
+    dither->bluenoise_phase_x = 0;
+    dither->bluenoise_phase_y = 0;
+    dither->bluenoise_channel_override = 1;
+    dither->bluenoise_channel_rgb = 0;
+    dither->bluenoise_gradient_factor_override = 1;
+    dither->bluenoise_gradient_factor = 0.0f;
     sixel_dither_set_pipeline_accumulation_buffer_hint(
         dither,
         retained,
@@ -96,6 +105,10 @@ test_filter_0024_filter_dither_6delta_bluenoise(int argc, char **argv)
         SIXEL_6DELTA_ERROR_DIFFUSE);
     sixel_dither_set_pipeline_accumulation_result_enabled(dither, 1);
 
+    /*
+     * Phase (0,0) samples 65 and 214, producing jitter +3 at strength 1.
+     * The retained 126 is closer only to the unjittered source value 128.
+     */
     indexes = sixel_dither_apply_palette(dither, pixel, 1, 1);
     if (indexes == NULL) {
         fprintf(stderr, "blue-noise palette application failed\n");

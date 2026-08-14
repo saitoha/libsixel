@@ -66,6 +66,16 @@ test_filter_0025_filter_dither_6delta_bluenoise_gpu(int argc, char **argv)
     request.lut_policy = SIXEL_LUT_POLICY_NONE;
     request.method_for_diffuse = SIXEL_DIFFUSE_BLUENOISE_DITHER;
     request.method_for_scan = SIXEL_SCAN_RASTER;
+    /*
+     * This phase selects the darkest paired samples in the embedded tile.
+     * Jitter moves 140 down to about 109, so lookup selects black.  White is
+     * closer only to the original 140, making the comparison basis observable.
+     */
+    request.bluenoise_strength_override = 1;
+    request.bluenoise_strength = 1.0f;
+    request.bluenoise_phase_override = 1;
+    request.bluenoise_phase_x = 48;
+    request.bluenoise_phase_y = 52;
     request.sixdelta_enabled = 1;
     request.has_6delta_accumulation = 1;
     request.accumulation_pixels = retained;
