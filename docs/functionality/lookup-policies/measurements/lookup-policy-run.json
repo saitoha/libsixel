@@ -8,12 +8,12 @@
     "directory": ".",
     "ldflags": ""
   },
-  "generated_at_utc": "2026-09-03T07:06:05.340587+00:00",
+  "generated_at_utc": "2026-09-03T09:27:53.051579+00:00",
   "host": {
     "matplotlib": "3.11.1",
     "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
     "processor": "arm",
-    "python": "3.13.13"
+    "python": "3.14.5"
   },
   "input": {
     "path": "images/snake.png",
@@ -22,18 +22,19 @@
   "programs": {
     "img2sixel": {
       "launcher": "converters/img2sixel",
-      "launcher_sha256": "cb60fda5647d60e142817f57b26fd640dbc017826791aea445946c77a57124cf",
+      "launcher_sha256": "d5bb99d9493635b9fd20680b01c04c01e8e4227b2d6b3bb89a85faf60c094c8f",
       "payload": "converters/.libs/img2sixel",
-      "payload_sha256": "9b9cbf635bf0988e2d76d39fcd081a942993025d4bb51bcd6ef49c97144d429a"
+      "payload_sha256": "8b21e926b4d5b86a4c42871106967e33d438497e9d7344f36790358122c5652e"
     },
     "lsqa": {
       "launcher": "assessment/lsqa",
-      "launcher_sha256": "4ae325fdb507e9848d2f2ea1b97d01862d916c3f64e897805639c2f125a1835d",
+      "launcher_sha256": "84b768f8cd886b2a3c8e5c2bd787e8e1ee31a9a00dd8eaa9b41076539e69fd4c",
       "payload": "assessment/.libs/lsqa",
-      "payload_sha256": "65d3b372d4f5d50e8b4380eedf5820f59ba6b0a4af2c9a59d3ce4fe317d2ad97"
+      "payload_sha256": "5776ce83fc3e585efae0073cf436bcf4264f8de6c556edb321eb3d81926c19b0"
     }
   },
   "protocol": {
+    "diffusion": "none",
     "policies": [
       "none",
       "5bit",
@@ -60,7 +61,7 @@
   },
   "schema_version": 1,
   "source": {
-    "revision": "feb7c76b2c63d5bc9e92a840f7edf2c7faf2f019",
+    "revision": "6c9b478c91f5ac5637519fdcdda10f1d1fe0d49d",
     "tracked_worktree_state_at_start": "clean"
   }
 }
