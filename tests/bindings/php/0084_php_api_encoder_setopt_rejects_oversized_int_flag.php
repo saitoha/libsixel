@@ -17,7 +17,7 @@ try {
     $encoder = new Encoder();
 
     try {
-        $encoder->setopt(0x110000, '16');
+        $encoder->setopt(0x80000000, '16');
         echo "not ok 1 - encoder accepted oversized integer option flag\n";
     } catch (InvalidArgumentException $e) {
         echo "ok 1 - encoder rejects oversized integer option flag\n";
