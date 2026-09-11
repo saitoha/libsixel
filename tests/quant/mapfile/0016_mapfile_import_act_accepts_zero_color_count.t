@@ -1,5 +1,5 @@
 #!/bin/sh
-# TAP test: ACT import keeps count=0 compatibility by treating it as 256.
+# Verify ACT count zero imports all 256 ordered entries.
 # Test-plan: docs/testing/mapfile-parser-coverage.md
 # Policy: docs/functionality/external-palettes.md
 
@@ -14,15 +14,27 @@ echo "1..1"
 set -v
 test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}"
 
-snake_png="${TOP_SRCDIR}/tests/data/inputs/snake_64.png"
-act_palette="${TOP_SRCDIR}/tests/data/inputs/mapfile/act-count-zero.act"
+input_image="${TOP_SRCDIR}/tests/data/inputs/snake_16.png"
+input_palette="${TOP_SRCDIR}/tests/data/inputs/mapfile/act-count-zero.act"
+actual_palette="${ARTIFACT_LOCAL_DIR}/actual.act"
+expected_palette="${ARTIFACT_LOCAL_DIR}/expected.act"
 
-${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -L builtin -m "${act_palette}" \
-    "${snake_png}" -o/dev/null || {
-    echo "not ok" 1 - "ACT trailer count zero should be accepted"
+{
+    dd if="${input_palette}" bs=768 count=1 2>/dev/null
+    printf '\001\000\000\000'
+} >"${expected_palette}"
+
+${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -m "${input_palette}" \
+    -M act:"${actual_palette}" -o/dev/null "${input_image}" || {
+    echo "not ok" 1 - "ACT count-zero palette import failed"
     exit 0
 }
 
-echo "ok" 1 - "ACT trailer count zero keeps 256-color compatibility"
+cmp -s "${actual_palette}" "${expected_palette}" || {
+    echo "not ok" 1 - "ACT count zero did not import as 256 ordered entries"
+    exit 0
+}
+
+echo "ok" 1 - "ACT count zero imports all 256 entries in order"
 
 exit 0
