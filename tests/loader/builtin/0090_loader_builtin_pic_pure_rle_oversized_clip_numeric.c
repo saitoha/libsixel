@@ -3,7 +3,7 @@
 #include "loader_builtin_pic_test_common.h"
 
 int
-test_loader_0090_loader_builtin_pic_pure_rle_oversized_clip_numeric(
+test_loader_0090_pic_pure_rle_clip_numeric(
     int argc,
     char **argv)
 {
