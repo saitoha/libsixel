@@ -48,7 +48,7 @@ sixel_ward_vulkan_is_ready(unsigned int count)
         (1 << sixel_ward_vulkan_shape(count))) != 0;
 }
 
-static int
+static sixel_ward_gpu_status_t
 sixel_ward_vulkan_prepare(sixel_vk_runtime_t *runtime, unsigned int shape)
 {
     static VkDeviceSize const sizes[WARD_VK_BUFFERS] = {
@@ -70,13 +70,13 @@ sixel_ward_vulkan_prepare(sixel_vk_runtime_t *runtime, unsigned int shape)
 
     if (sixel_atomic_load_relaxed_i32(&sixel_ward_vulkan_ready) &
             (1 << shape))
-        return 1;
+        return SIXEL_WARD_GPU_READY;
     lanes = sixel_ward_vulkan_widths[shape];
     limits = &runtime->properties.limits;
     if (lanes > limits->maxComputeWorkGroupInvocations ||
             lanes > limits->maxComputeWorkGroupSize[0] ||
             limits->maxComputeSharedMemorySize < 32768u)
-        return 0;
+        return SIXEL_WARD_GPU_UNSUPPORTED;
     if (!sixel_ward_vulkan_subgroup) {
         memset(&subgroup, 0, sizeof(subgroup));
         subgroup.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES;
@@ -89,7 +89,7 @@ sixel_ward_vulkan_prepare(sixel_vk_runtime_t *runtime, unsigned int shape)
         if (!(subgroup.supportedStages & VK_SHADER_STAGE_COMPUTE_BIT) ||
                 (subgroup.supportedOperations & needed) != needed ||
                 subgroup.subgroupSize < 8u || subgroup.subgroupSize > 128u)
-            return 0;
+            return SIXEL_WARD_GPU_UNSUPPORTED;
         sixel_ward_vulkan_subgroup = subgroup.subgroupSize;
     }
     for (i = 0; i < WARD_VK_BUFFERS; ++i) {
@@ -102,7 +102,7 @@ sixel_ward_vulkan_prepare(sixel_vk_runtime_t *runtime, unsigned int shape)
         else
             status = sixel_vk_buffer_reserve(runtime, buffer, sizes[i], 1);
         if (status != SIXEL_OK)
-            return 0;
+            return SIXEL_WARD_GPU_ERROR;
         bound[i] = buffer;
     }
     sources = sizeof(sixel_ward_vulkan_source) /
@@ -118,10 +118,26 @@ sixel_ward_vulkan_prepare(sixel_vk_runtime_t *runtime, unsigned int shape)
                 bound) != SIXEL_OK ||
             sixel_vk_compute_bind(runtime, &sixel_ward_vulkan_merges[shape],
                 bound) != SIXEL_OK)
-        return 0;
+        return SIXEL_WARD_GPU_ERROR;
     sixel_atomic_store_relaxed_i32(&sixel_ward_vulkan_ready,
         sixel_atomic_load_relaxed_i32(&sixel_ward_vulkan_ready) | (1 << shape));
-    return 1;
+    return SIXEL_WARD_GPU_READY;
+}
+
+sixel_ward_gpu_status_t
+sixel_ward_vulkan_check(unsigned int count)
+{
+    sixel_vk_runtime_t *runtime;
+    sixel_ward_gpu_status_t status;
+
+    if (!count || count > SIXEL_WARD_MAX_CLUSTERS)
+        return SIXEL_WARD_GPU_ERROR;
+    sixel_vk_lock();
+    runtime = sixel_vk_runtime_get_locked();
+    status = runtime == NULL ? SIXEL_WARD_GPU_UNSUPPORTED :
+        sixel_ward_vulkan_prepare(runtime, sixel_ward_vulkan_shape(count));
+    sixel_vk_unlock();
+    return status;
 }
 
 int
@@ -152,7 +168,8 @@ sixel_ward_vulkan_pairs(float const *input, unsigned int count,
     sixel_vk_submission_enter(submit);
     sixel_vk_lock();
     runtime = sixel_vk_runtime_get_locked();
-    if (runtime == NULL || !sixel_ward_vulkan_prepare(runtime, shape))
+    if (runtime == NULL ||
+            sixel_ward_vulkan_prepare(runtime, shape) != SIXEL_WARD_GPU_READY)
         goto done;
     memcpy(buffers[WARD_VK_INPUT].mapped, input, input_bytes);
     memcpy(buffers[WARD_VK_PARAMS].mapped, params, sizeof(params));
