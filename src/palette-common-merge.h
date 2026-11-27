@@ -82,7 +82,17 @@ typedef struct sixel_ward_pair {
     uint16_t kept, removed;
 } sixel_ward_pair_t;
 
+/* Capability checks distinguish unsupported hardware from setup errors. */
+typedef enum sixel_ward_gpu_status {
+    SIXEL_WARD_GPU_ERROR = -1,
+    SIXEL_WARD_GPU_UNSUPPORTED,
+    SIXEL_WARD_GPU_READY
+} sixel_ward_gpu_status_t;
+
 #if defined(HAVE_METAL)
+SIXEL_INTERNAL_API sixel_ward_gpu_status_t
+sixel_ward_metal_check(unsigned int count);
+
 SIXEL_INTERNAL_API int
 sixel_ward_metal_is_ready(void);
 
@@ -90,6 +100,9 @@ SIXEL_INTERNAL_API int
 sixel_ward_metal_pairs(float const *input, unsigned int count,
     unsigned int merges, sixel_ward_pair_t *pairs);
 #else
+SIXEL_INTERNAL_API sixel_ward_gpu_status_t
+sixel_ward_vulkan_check(unsigned int count);
+
 SIXEL_INTERNAL_API int
 sixel_ward_vulkan_is_ready(unsigned int count);
 
