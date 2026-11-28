@@ -9,12 +9,13 @@
 
 #include "timeline-logger.h"
 
-/* Under the AUTO GPU policy, bodies shorter than this decode faster on the
- * CPU workers than a device submission takes to complete; FORCE tries the
- * device for any body. */
+/* Metal AUTO keeps smaller bodies on the CPU to avoid device submission
+ * overhead. FORCE bypasses the size cutoff for eligible bodies. */
 #define SIXEL_DECODER_GPU_MIN_BODY 65536u
 
-#if defined(HAVE_METAL)
+#if (defined(HAVE_METAL) || defined(HAVE_VULKAN)) && \
+    !defined(SIXEL_DECODE_PIXELS_NO_GPU)
+#define SIXEL_HAVE_DECODER_BAND_GPU 1
 /*
  * Parse an ordinary overwrite-mode body into band-column words on the device.
  * INPUT[BODY, LENGTH) is the body after the raster and the leading palette
