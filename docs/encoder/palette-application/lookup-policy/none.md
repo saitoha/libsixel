@@ -72,7 +72,7 @@ For a SIXEL palette, `K` is bounded, but the factor remains important because th
 
 `none` is a libsixel descriptive name: no lookup acceleration. It is not the claim that palette application does no work.
 
-The implementation is [`lookup-policy-none.c`](../../../../src/lookup-policy-none.c), and selector-level monochrome handling is in [`lookup-policy.c`](../../../../src/lookup-policy.c). The Metal palette-application path, including its matrix-product direct lookup, is in [`lookup-policy-none-gpu-metal.inc.h`](../../../../src/lookup-policy-none-gpu-metal.inc.h).
+The CPU components are [`lookup-policy-none-cpu-8bit.c`](../../../../src/lookup-policy-none-cpu-8bit.c) and [`lookup-policy-none-cpu-float32.c`](../../../../src/lookup-policy-none-cpu-float32.c), and selector-level monochrome handling is in [`lookup-policy.c`](../../../../src/lookup-policy.c). Metal uses [`lookup-policy-none-gpu-metal.inc.h`](../../../../src/lookup-policy-none-gpu-metal.inc.h) for byte lookup, including the matrix-product path, and [`gpu-palette-rgbf32.metal`](../../../../src/gpu-palette-rgbf32.metal) for FP32 lookup.
 
 ## Test coverage
 

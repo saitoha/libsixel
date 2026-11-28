@@ -8863,6 +8863,7 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
     int quantize_model;
     int palette_type;
     int cover_mode;
+    int gpu_blocks_native_palette;
 
     /* AUTO emits RGB. Admission also runs before filename normalization
      * and through frame/byte APIs, so resolve it without mutating the request.
@@ -8989,8 +8990,24 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             return "native palette does not support this snap combination.";
         }
     }
-    if (encoder->gpu_policy != SIXEL_GPU_POLICY_OFF &&
-            !sixel_encoder_gpu_kmeans(encoder)) {
+    gpu_blocks_native_palette = encoder->gpu_policy != SIXEL_GPU_POLICY_OFF &&
+        !sixel_encoder_gpu_kmeans(encoder);
+#if defined(HAVE_METAL)
+    /* Native palette construction and RGB101 output remain on the CPU.
+     * The Metal NONE consumer replaces only the float index lookup. */
+    if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+            encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+            encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
+            encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
+            encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
+            encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+            !encoder->sixdelta_enabled) {
+        gpu_blocks_native_palette = 0;
+    }
+#endif
+    if (gpu_blocks_native_palette) {
         return "display-p3 does not support GPU encoding.";
     }
     if (palette_type != SIXEL_PALETTETYPE_RGB &&

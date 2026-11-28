@@ -27,29 +27,12 @@
 #endif
 
 #include <float.h>
-#include <limits.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "lookup-policy-none.h"
 #include "sixel_atomic.h"
 
-/*
- * IDL (internal contract)
- *
- * class LookupNone : ILookupPolicy {
- *   ref();
- *   unref();
- *   prepare(request);
- *   map_pixel(pixel);
- * }
- *
- * Ownership/lifetime:
- * - create_none_8bit()/create_none_float32() return refcount=1 objects.
- * - unref() frees the object when refcount reaches zero.
- */
-
-typedef struct sixel_lookup_policy_none_object {
+typedef struct sixel_lookup_policy_none_float32_object {
     sixel_lookup_policy_interface_t base;
     sixel_atomic_u32_t ref;
     sixel_allocator_t *allocator;
@@ -58,52 +41,21 @@ typedef struct sixel_lookup_policy_none_object {
     int depth;
     int float_stride;
     int reqcolor;
-} sixel_lookup_policy_none_object_t;
+} sixel_lookup_policy_none_float32_object_t;
 
-static sixel_lookup_policy_none_object_t *
-sixel_lookup_policy_none_from_base(sixel_lookup_policy_interface_t *policy)
+static sixel_lookup_policy_none_float32_object_t *
+sixel_lookup_policy_none_float32_from_base(
+    sixel_lookup_policy_interface_t *policy)
 {
-    return (sixel_lookup_policy_none_object_t *)(void *)policy;
+    return (sixel_lookup_policy_none_float32_object_t *)(void *)policy;
 }
 
-static sixel_lookup_policy_none_object_t const *
-sixel_lookup_policy_none_from_base_const(
+static sixel_lookup_policy_none_float32_object_t const *
+sixel_lookup_policy_none_float32_from_base_const(
     sixel_lookup_policy_interface_t const *policy)
 {
-    return (sixel_lookup_policy_none_object_t const *)(void const *)policy;
-}
-
-static int
-sixel_lookup_policy_none_map_core(unsigned char const *pixel,
-                                  int depth,
-                                  unsigned char const *palette,
-                                  int reqcolor)
-{
-    int result;
-    int diff;
-    int r;
-    int i;
-    int n;
-    int distant;
-
-    result = -1;
-    diff = INT_MAX;
-
-    for (i = 0; i < reqcolor; ++i) {
-        distant = 0;
-        r = pixel[0] - palette[i * depth + 0];
-        distant += r * r;
-        for (n = 1; n < depth; ++n) {
-            r = pixel[n] - palette[i * depth + n];
-            distant += r * r;
-        }
-        if (distant < diff) {
-            diff = distant;
-            result = i;
-        }
-    }
-
-    return result;
+    return (sixel_lookup_policy_none_float32_object_t const *)
+        (void const *)policy;
 }
 
 static int
@@ -178,23 +130,23 @@ sixel_lookup_policy_none_map_core_float_byte_palette(
 }
 
 static void
-sixel_lookup_policy_none_ref(sixel_lookup_policy_interface_t *policy)
+sixel_lookup_policy_none_float32_ref(sixel_lookup_policy_interface_t *policy)
 {
-    sixel_lookup_policy_none_object_t *object;
+    sixel_lookup_policy_none_float32_object_t *object;
 
     object = NULL;
     if (policy == NULL) {
         return;
     }
 
-    object = sixel_lookup_policy_none_from_base(policy);
+    object = sixel_lookup_policy_none_float32_from_base(policy);
     (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
 }
 
 static void
-sixel_lookup_policy_none_unref(sixel_lookup_policy_interface_t *policy)
+sixel_lookup_policy_none_float32_unref(sixel_lookup_policy_interface_t *policy)
 {
-    sixel_lookup_policy_none_object_t *object;
+    sixel_lookup_policy_none_float32_object_t *object;
     unsigned int previous;
     sixel_allocator_t *allocator;
 
@@ -205,7 +157,7 @@ sixel_lookup_policy_none_unref(sixel_lookup_policy_interface_t *policy)
         return;
     }
 
-    object = sixel_lookup_policy_none_from_base(policy);
+    object = sixel_lookup_policy_none_float32_from_base(policy);
     previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
     if (previous == 1U) {
         allocator = object->allocator;
@@ -218,11 +170,11 @@ sixel_lookup_policy_none_unref(sixel_lookup_policy_interface_t *policy)
 }
 
 static SIXELSTATUS
-sixel_lookup_policy_none_prepare(
+sixel_lookup_policy_none_float32_prepare(
     sixel_lookup_policy_interface_t *policy,
     sixel_lookup_policy_prepare_request_t const *request)
 {
-    sixel_lookup_policy_none_object_t *object;
+    sixel_lookup_policy_none_float32_object_t *object;
 
     object = NULL;
 
@@ -231,7 +183,7 @@ sixel_lookup_policy_none_prepare(
         return SIXEL_BAD_ARGUMENT;
     }
 
-    object = sixel_lookup_policy_none_from_base(policy);
+    object = sixel_lookup_policy_none_float32_from_base(policy);
     object->palette = request->palette;
     object->palette_float = request->palette_float;
     object->depth = request->depth;
@@ -250,42 +202,18 @@ sixel_lookup_policy_none_prepare(
 }
 
 static int
-sixel_lookup_policy_none_map_pixel_8bit(
-    sixel_lookup_policy_interface_t const *policy,
-    unsigned char const *pixel)
-{
-    sixel_lookup_policy_none_object_t const *object;
-
-    object = NULL;
-    if (policy == NULL || pixel == NULL) {
-        return 0;
-    }
-
-    object = sixel_lookup_policy_none_from_base_const(policy);
-    if (object->palette == NULL || object->depth <= 0
-            || object->reqcolor <= 0) {
-        return 0;
-    }
-
-    return sixel_lookup_policy_none_map_core(pixel,
-                                             object->depth,
-                                             object->palette,
-                                             object->reqcolor);
-}
-
-static int
 sixel_lookup_policy_none_map_pixel_float32(
     sixel_lookup_policy_interface_t const *policy,
     unsigned char const *pixel)
 {
-    sixel_lookup_policy_none_object_t const *object;
+    sixel_lookup_policy_none_float32_object_t const *object;
 
     object = NULL;
     if (policy == NULL || pixel == NULL) {
         return 0;
     }
 
-    object = sixel_lookup_policy_none_from_base_const(policy);
+    object = sixel_lookup_policy_none_float32_from_base_const(policy);
     if (object->palette == NULL || object->depth <= 0
             || object->reqcolor <= 0) {
         return 0;
@@ -310,17 +238,6 @@ sixel_lookup_policy_none_map_pixel_float32(
 
 /* This policy has no use for a scan hint; the result is map_pixel()'s. */
 static int
-sixel_lookup_policy_none_map_pixel_hint_8bit(
-    sixel_lookup_policy_interface_t const *policy,
-    unsigned char const *pixel,
-    int hint)
-{
-    (void)hint;
-    return sixel_lookup_policy_none_map_pixel_8bit(policy, pixel);
-}
-
-/* This policy has no use for a scan hint; the result is map_pixel()'s. */
-static int
 sixel_lookup_policy_none_map_pixel_hint_float32(
     sixel_lookup_policy_interface_t const *policy,
     unsigned char const *pixel,
@@ -331,35 +248,23 @@ sixel_lookup_policy_none_map_pixel_hint_float32(
 }
 
 static int
-sixel_lookup_policy_none_get_kind(sixel_lookup_policy_interface_t const *policy)
+sixel_lookup_policy_none_float32_get_kind(
+    sixel_lookup_policy_interface_t const *policy)
 {
     (void)policy;
     return SIXEL_LUT_POLICY_NONE;
 }
 
 static sixel_lookup_policy_vtbl_t
-    g_sixel_lookup_policy_none_8bit_vtbl = {
-    sixel_lookup_policy_none_ref,
-    sixel_lookup_policy_none_unref,
-    sixel_lookup_policy_none_prepare,
-    sixel_lookup_policy_none_map_pixel_8bit,
-    sixel_lookup_policy_none_map_pixel_hint_8bit,
-    sixel_lookup_policy_map_pixels_default,
-    NULL,
-    sixel_lookup_policy_none_get_kind,
-    NULL,
-};
-
-static sixel_lookup_policy_vtbl_t
     g_sixel_lookup_policy_none_float32_vtbl = {
-    sixel_lookup_policy_none_ref,
-    sixel_lookup_policy_none_unref,
-    sixel_lookup_policy_none_prepare,
+    sixel_lookup_policy_none_float32_ref,
+    sixel_lookup_policy_none_float32_unref,
+    sixel_lookup_policy_none_float32_prepare,
     sixel_lookup_policy_none_map_pixel_float32,
     sixel_lookup_policy_none_map_pixel_hint_float32,
     sixel_lookup_policy_map_pixels_default,
     NULL,
-    sixel_lookup_policy_none_get_kind,
+    sixel_lookup_policy_none_float32_get_kind,
     NULL,
 };
 
@@ -368,41 +273,11 @@ static sixel_lookup_policy_vtbl_t
 # pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
 #endif
 SIXELSTATUS
-sixel_lookup_policy_none_8bit_new(
-    sixel_allocator_t *allocator,
-    void **policy)
-{
-    sixel_lookup_policy_none_object_t *object;
-
-    object = NULL;
-    if (allocator == NULL || policy == NULL) {
-        return SIXEL_BAD_ARGUMENT;
-    }
-    *policy = NULL;
-
-    object = (sixel_lookup_policy_none_object_t *)
-        sixel_allocator_malloc(allocator, sizeof(*object));
-    if (object == NULL) {
-        sixel_helper_set_additional_message(
-            "sixel_lookup_policy_none_8bit_new: allocation failed.");
-        return SIXEL_BAD_ALLOCATION;
-    }
-
-    memset(object, 0, sizeof(*object));
-    object->base.vtbl = &g_sixel_lookup_policy_none_8bit_vtbl;
-    object->ref = 1U;
-    object->allocator = allocator;
-    sixel_allocator_ref(allocator);
-    *policy = &object->base;
-    return SIXEL_OK;
-}
-
-SIXELSTATUS
 sixel_lookup_policy_none_float32_new(
     sixel_allocator_t *allocator,
     void **policy)
 {
-    sixel_lookup_policy_none_object_t *object;
+    sixel_lookup_policy_none_float32_object_t *object;
 
     object = NULL;
     if (allocator == NULL || policy == NULL) {
@@ -410,7 +285,7 @@ sixel_lookup_policy_none_float32_new(
     }
     *policy = NULL;
 
-    object = (sixel_lookup_policy_none_object_t *)
+    object = (sixel_lookup_policy_none_float32_object_t *)
         sixel_allocator_malloc(allocator, sizeof(*object));
     if (object == NULL) {
         sixel_helper_set_additional_message(

@@ -419,6 +419,35 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
     if (request->policy == SIXEL_GPU_POLICY_OFF) {
         return SIXEL_FALSE;
     }
+#if defined(HAVE_METAL)
+    /* Enable the FP32 path for explicit offload before calibrating AUTO.
+     * It uses typed inputs and does not enter the byte program registry. */
+    if (request->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            (request->policy == SIXEL_GPU_POLICY_OFFLOAD ||
+             sixel_gpu_palette_policy_is_force(request->policy)) &&
+            request->dest != NULL && request->pixels != NULL &&
+            request->palette_float != NULL &&
+            request->width > 0 && request->height > 0 &&
+            request->pixel_count <= UINT32_MAX &&
+            (size_t)request->width <= SIZE_MAX / (3U * sizeof(float)) /
+                (size_t)request->height &&
+            request->pixel_count ==
+                (size_t)request->width * (size_t)request->height &&
+            request->ncolors > 0 && request->ncolors <= SIXEL_PALETTE_MAX &&
+            request->palette_float_depth == 3 * (int)sizeof(float) &&
+            request->palette_float_size >= (size_t)request->ncolors *
+                (size_t)request->palette_float_depth &&
+            request->lut_policy == SIXEL_LUT_POLICY_NONE &&
+            request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+            request->transparent_mask == NULL && !request->sixdelta_enabled &&
+            !request->has_6delta_accumulation && request->rows_ready == NULL &&
+            request->cancel == NULL) {
+        status = sixel_gpu_palette_metal_apply_rgbf32(request);
+        return status == SIXEL_OK ||
+            sixel_gpu_palette_policy_is_force(request->policy)
+            ? status : SIXEL_FALSE;
+    }
+#endif
     if (!sixel_gpu_palette_request_is_supported(request)) {
         if (sixel_gpu_palette_policy_is_force(request->policy)) {
             sixel_helper_set_additional_message(

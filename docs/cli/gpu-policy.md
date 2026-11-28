@@ -30,7 +30,7 @@ sixel2png -G auto:dequant_threshold=300 -d lso_undither:Vlight < image.six > ima
 
 `auto` and `offload` differ only in how a supported stage chooses the device. Both fall back to the CPU, without an error and without changing the output contract of the CPU path, when the stage does not support the input, no device is available, or a GPU attempt fails before it publishes output. `force` reports those cases as errors; the [GPU k-means](../encoder/palette-construction/gpu-kmeans.md) and [dequantization](../decoder/dequantization/README.md) documents list the stage-specific rejections.
 
-`offload` ignores every speed check in the next section, including explicitly set size thresholds: a suboption such as `offload:B1048576` is accepted and has no effect. `offload` and `force` resolve an automatic working space and precision to gamma RGB888 byte application, because the GPU palette stages accept only that representation; an explicit precision, working colorspace, native output or GPU k-means construction is preserved. With high-bit-depth input this can make `offload` output differ from `auto` output.
+`offload` ignores every speed check in the next section, including explicitly set size thresholds: a suboption such as `offload:B1048576` is accepted and has no effect. `offload` and `force` resolve an automatic working space and precision to gamma RGB888 byte application; an explicit precision, working colorspace, native output or GPU k-means construction is preserved. With high-bit-depth input this can make `offload` output differ from `auto` output. On Metal, `--precision-policy=float32 -Wsrgb -Xsrgb --lookup-policy=none -dnone` supports FP32 palette application under `offload` and `force` for opaque frames without 6delta. `auto` uses CPU FP32 palette application.
 
 ## Speed checks
 
@@ -74,6 +74,7 @@ The fused resident palette path described in the [encoder execution map](../enco
 | GP-03 | WebGPU palette application under `offload` runs on the device below the palette threshold and matches CPU bytes. | [tests/platform/webgpu/0001_palette_byte_equivalence.t](../../tests/platform/webgpu/0001_palette_byte_equivalence.t) |
 | GP-04 | `auto` and `offload` fall back to CPU-identical output for outputs the WebGPU path does not support. | [tests/platform/webgpu/0004_auto_output_fallback.t](../../tests/platform/webgpu/0004_auto_output_fallback.t) |
 | GP-05 | WebGPU body spelling under `force` and `offload` runs on every eligible frame regardless of size and threshold, while `auto` measures the CPU chain. | [tests/platform/webgpu/0005_body_spell_equivalence.t](../../tests/platform/webgpu/0005_body_spell_equivalence.t) |
+| GP-06 | Forced Metal FP32 palette application runs the FP32 kernel and produces the same SIXEL stream as CPU application. | [tests/lookup/none/0009_metal_rgbf32_wire.t](../../tests/lookup/none/0009_metal_rgbf32_wire.t) |
 
 ### Coverage boundary
 

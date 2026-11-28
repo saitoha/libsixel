@@ -51,6 +51,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-5bit-gpu-query.metal \
     $(srcdir)/lookup-policy-6bit-gpu-query.metal \
     $(srcdir)/gpu-palette-legacy-pixel.metal \
+    $(srcdir)/gpu-palette-rgbf32.metal \
     $(srcdir)/lookup-policy-none-gpu-apply.metal \
     $(srcdir)/lookup-policy-5bit-gpu-apply.metal \
     $(srcdir)/lookup-policy-6bit-gpu-apply.metal \
@@ -276,6 +277,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-lookup-policy-mahalanobis-gpu.lo \
     libsixel_la-lookup-policy-certlut-gpu.lo \
     libsixel_la-gpu-palette-metal.lo \
+    libsixel_la-gpu-palette-rgbf32-metal.lo \
     libsixel_la-palette-heckbert-gpu-metal.lo
 $(SIXEL_METAL_CONSUMERS): $(SIXEL_METAL_FRAGMENTS)
 
@@ -393,7 +395,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/encoder-core-highcolor.c \
                 $(srcdir)/encoder-core-highcolor.h \
                 $(srcdir)/lookup-policy.c \
-                $(srcdir)/lookup-policy-none.c \
+                $(srcdir)/lookup-policy-none-cpu-8bit.c \
+                $(srcdir)/lookup-policy-none-cpu-float32.c \
                 $(srcdir)/lookup-policy-mono-darkbg.c \
                 $(srcdir)/lookup-policy-mono-lightbg.c \
                 $(srcdir)/lookup-policy-certlut.c \
@@ -878,6 +881,7 @@ $(srcdir)/dither-policy-sierra1-gpu-metal.m \
 $(srcdir)/dither-policy-sierra2-gpu-metal.m \
 $(srcdir)/dither-policy-sierra3-gpu-metal.m \
 $(srcdir)/gpu-palette-metal.m \
+$(srcdir)/gpu-palette-rgbf32-metal.m \
 $(srcdir)/encoder-body-gpu-metal.m \
 $(srcdir)/retained-plane-metal.m \
 $(srcdir)/filter-sample-metal.m \

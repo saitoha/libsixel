@@ -140,6 +140,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra2-gpu-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-gpu-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-palette-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-palette-rgbf32-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-gpu-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal.m \
@@ -267,7 +268,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/fromsixel-aspect.c $(srcdir)/encoder-core-encode.c \
 	$(srcdir)/encoder-core-highcolor.c \
 	$(srcdir)/encoder-core-highcolor.h $(srcdir)/lookup-policy.c \
-	$(srcdir)/lookup-policy-none.c \
+	$(srcdir)/lookup-policy-none-cpu-8bit.c \
+	$(srcdir)/lookup-policy-none-cpu-float32.c \
 	$(srcdir)/lookup-policy-mono-darkbg.c \
 	$(srcdir)/lookup-policy-mono-lightbg.c \
 	$(srcdir)/lookup-policy-certlut.c \
@@ -587,6 +589,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-sierra2-gpu-metal.m \
 	$(srcdir)/dither-policy-sierra3-gpu-metal.m \
 	$(srcdir)/gpu-palette-metal.m \
+	$(srcdir)/gpu-palette-rgbf32-metal.m \
 	$(srcdir)/encoder-body-gpu-metal.m \
 	$(srcdir)/retained-plane-metal.m \
 	$(srcdir)/filter-sample-metal.m $(srcdir)/gpu-ycbcr-metal.m \
@@ -633,6 +636,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra2-gpu-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-gpu-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-rgbf32-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-gpu-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal.lo \
@@ -665,7 +669,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-core-encode.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-core-highcolor.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy.lo \
-@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-none.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-none-cpu-8bit.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-none-cpu-float32.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-mono-darkbg.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-mono-lightbg.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-certlut.lo \
@@ -1033,6 +1038,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-gpu-dequant-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-gpu-dequant.Plo \
 	./$(DEPDIR)/libsixel_la-gpu-palette-metal.Plo \
+	./$(DEPDIR)/libsixel_la-gpu-palette-rgbf32-metal.Plo \
 	./$(DEPDIR)/libsixel_la-gpu-palette-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-gpu-palette-webgpu.Plo \
 	./$(DEPDIR)/libsixel_la-gpu-palette.Plo \
@@ -1086,8 +1092,9 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-lookup-policy-mahalanobis.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-mono-darkbg.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-mono-lightbg.Plo \
+	./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-none-gpu.Plo \
-	./$(DEPDIR)/libsixel_la-lookup-policy-none.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo \
@@ -1545,6 +1552,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-5bit-gpu-query.metal \
     $(srcdir)/lookup-policy-6bit-gpu-query.metal \
     $(srcdir)/gpu-palette-legacy-pixel.metal \
+    $(srcdir)/gpu-palette-rgbf32.metal \
     $(srcdir)/lookup-policy-none-gpu-apply.metal \
     $(srcdir)/lookup-policy-5bit-gpu-apply.metal \
     $(srcdir)/lookup-policy-6bit-gpu-apply.metal \
@@ -1755,6 +1763,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-lookup-policy-mahalanobis-gpu.lo \
     libsixel_la-lookup-policy-certlut-gpu.lo \
     libsixel_la-gpu-palette-metal.lo \
+    libsixel_la-gpu-palette-rgbf32-metal.lo \
     libsixel_la-palette-heckbert-gpu-metal.lo
 
 @WANT_AMALGAMATED_LIB_TRUE@AMALGAMATION_SIXEL = $(top_builddir)/amalgamation/sixel.c
@@ -1825,7 +1834,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encoder-core-highcolor.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encoder-core-highcolor.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy.c \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-cpu-8bit.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-cpu-float32.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-mono-darkbg.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-mono-lightbg.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-certlut.c \
@@ -2739,6 +2749,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-dequant-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-dequant.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-palette-metal.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-palette-rgbf32-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-palette-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-palette-webgpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-palette.Plo@am__quote@ # am--include-marker
@@ -2792,8 +2803,9 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-mahalanobis.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-mono-darkbg.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-mono-lightbg.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-gpu.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo@am__quote@ # am--include-marker
@@ -3052,12 +3064,19 @@ libsixel_la-lookup-policy.lo: lookup-policy.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy.lo `test -f 'lookup-policy.c' || echo '$(srcdir)/'`lookup-policy.c
 
-libsixel_la-lookup-policy-none.lo: lookup-policy-none.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-lookup-policy-none.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-none.Tpo -c -o libsixel_la-lookup-policy-none.lo `test -f 'lookup-policy-none.c' || echo '$(srcdir)/'`lookup-policy-none.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-none.Tpo $(DEPDIR)/libsixel_la-lookup-policy-none.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup-policy-none.c' object='libsixel_la-lookup-policy-none.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-lookup-policy-none-cpu-8bit.lo: lookup-policy-none-cpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-lookup-policy-none-cpu-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Tpo -c -o libsixel_la-lookup-policy-none-cpu-8bit.lo `test -f 'lookup-policy-none-cpu-8bit.c' || echo '$(srcdir)/'`lookup-policy-none-cpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Tpo $(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup-policy-none-cpu-8bit.c' object='libsixel_la-lookup-policy-none-cpu-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy-none.lo `test -f 'lookup-policy-none.c' || echo '$(srcdir)/'`lookup-policy-none.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy-none-cpu-8bit.lo `test -f 'lookup-policy-none-cpu-8bit.c' || echo '$(srcdir)/'`lookup-policy-none-cpu-8bit.c
+
+libsixel_la-lookup-policy-none-cpu-float32.lo: lookup-policy-none-cpu-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-lookup-policy-none-cpu-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Tpo -c -o libsixel_la-lookup-policy-none-cpu-float32.lo `test -f 'lookup-policy-none-cpu-float32.c' || echo '$(srcdir)/'`lookup-policy-none-cpu-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Tpo $(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup-policy-none-cpu-float32.c' object='libsixel_la-lookup-policy-none-cpu-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy-none-cpu-float32.lo `test -f 'lookup-policy-none-cpu-float32.c' || echo '$(srcdir)/'`lookup-policy-none-cpu-float32.c
 
 libsixel_la-lookup-policy-mono-darkbg.lo: lookup-policy-mono-darkbg.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-lookup-policy-mono-darkbg.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-mono-darkbg.Tpo -c -o libsixel_la-lookup-policy-mono-darkbg.lo `test -f 'lookup-policy-mono-darkbg.c' || echo '$(srcdir)/'`lookup-policy-mono-darkbg.c
@@ -4749,6 +4768,13 @@ libsixel_la-gpu-palette-metal.lo: gpu-palette-metal.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-gpu-palette-metal.lo `test -f 'gpu-palette-metal.m' || echo '$(srcdir)/'`gpu-palette-metal.m
 
+libsixel_la-gpu-palette-rgbf32-metal.lo: gpu-palette-rgbf32-metal.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-gpu-palette-rgbf32-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-gpu-palette-rgbf32-metal.Tpo -c -o libsixel_la-gpu-palette-rgbf32-metal.lo `test -f 'gpu-palette-rgbf32-metal.m' || echo '$(srcdir)/'`gpu-palette-rgbf32-metal.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-gpu-palette-rgbf32-metal.Tpo $(DEPDIR)/libsixel_la-gpu-palette-rgbf32-metal.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='gpu-palette-rgbf32-metal.m' object='libsixel_la-gpu-palette-rgbf32-metal.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-gpu-palette-rgbf32-metal.lo `test -f 'gpu-palette-rgbf32-metal.m' || echo '$(srcdir)/'`gpu-palette-rgbf32-metal.m
+
 libsixel_la-encoder-body-gpu-metal.lo: encoder-body-gpu-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-encoder-body-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Tpo -c -o libsixel_la-encoder-body-gpu-metal.lo `test -f 'encoder-body-gpu-metal.m' || echo '$(srcdir)/'`encoder-body-gpu-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Tpo $(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Plo
@@ -5142,6 +5168,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-dequant-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-dequant.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette-metal.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette-rgbf32-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette-webgpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette.Plo
@@ -5195,8 +5222,9 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-mahalanobis.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-mono-darkbg.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-mono-lightbg.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-gpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo
@@ -5457,6 +5485,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-dequant-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-dequant.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette-metal.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette-rgbf32-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette-webgpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-palette.Plo
@@ -5510,8 +5539,9 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-mahalanobis.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-mono-darkbg.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-mono-lightbg.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-gpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo

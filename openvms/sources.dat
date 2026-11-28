@@ -16,7 +16,8 @@ palette-kmedoids.c
 palette-kcenter.c
 palette.c
 lookup-policy.c
-lookup-policy-none.c
+lookup-policy-none-cpu-8bit.c
+lookup-policy-none-cpu-float32.c
 lookup-policy-mono-darkbg.c
 lookup-policy-mono-lightbg.c
 lookup-policy-certlut.c
