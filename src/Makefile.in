@@ -531,15 +531,16 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/encoder-palette-scheduler.h \
 	$(srcdir)/encoder-palette-auto.h $(srcdir)/mapfile.c \
 	$(srcdir)/mapfile.h $(srcdir)/drcs.c $(srcdir)/drcs.h \
-	$(srcdir)/planner.c $(srcdir)/planner.h $(srcdir)/decoder.c \
-	$(srcdir)/decoder.h $(srcdir)/decoder-parallel.c \
-	$(srcdir)/decoder-parallel.h $(srcdir)/decoder-gpu-chunks.h \
-	$(srcdir)/decoder-gpu.h $(srcdir)/decoder-prescan.c \
-	$(srcdir)/decoder-prescan.h $(srcdir)/decoder-image.h \
-	$(srcdir)/fromsixel-internal.h $(srcdir)/decoder-ormode.h \
-	$(srcdir)/decoder-columns.h $(srcdir)/decoder-simd.h \
-	$(srcdir)/simd-config.h $(srcdir)/bit-scan.h \
-	$(srcdir)/options.c $(srcdir)/options.h \
+	$(srcdir)/planner.c $(srcdir)/planner.h \
+	$(srcdir)/planner-feedback.c $(srcdir)/planner-feedback.h \
+	$(srcdir)/decoder.c $(srcdir)/decoder.h \
+	$(srcdir)/decoder-parallel.c $(srcdir)/decoder-parallel.h \
+	$(srcdir)/decoder-gpu-chunks.h $(srcdir)/decoder-gpu.h \
+	$(srcdir)/decoder-prescan.c $(srcdir)/decoder-prescan.h \
+	$(srcdir)/decoder-image.h $(srcdir)/fromsixel-internal.h \
+	$(srcdir)/decoder-ormode.h $(srcdir)/decoder-columns.h \
+	$(srcdir)/decoder-simd.h $(srcdir)/simd-config.h \
+	$(srcdir)/bit-scan.h $(srcdir)/options.c $(srcdir)/options.h \
 	$(srcdir)/options-registry.c $(srcdir)/options-registry.h \
 	$(srcdir)/path.c $(srcdir)/path.h $(srcdir)/stb_image.h \
 	$(srcdir)/writer.c $(srcdir)/writer.h \
@@ -847,6 +848,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-mapfile.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-drcs.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-planner.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-planner-feedback.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-parallel.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-prescan.lo \
@@ -1130,6 +1132,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-palette.Plo \
 	./$(DEPDIR)/libsixel_la-path.Plo \
 	./$(DEPDIR)/libsixel_la-pixelformat.Plo \
+	./$(DEPDIR)/libsixel_la-planner-feedback.Plo \
 	./$(DEPDIR)/libsixel_la-planner.Plo \
 	./$(DEPDIR)/libsixel_la-png-chrm-arithmetic.Plo \
 	./$(DEPDIR)/libsixel_la-presentation.Plo \
@@ -2214,6 +2217,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/drcs.c $(srcdir)/drcs.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/planner.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/planner.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/planner-feedback.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/planner-feedback.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-parallel.c \
@@ -2836,6 +2841,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-path.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-pixelformat.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-planner-feedback.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-planner.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-png-chrm-arithmetic.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-presentation.Plo@am__quote@ # am--include-marker
@@ -4320,6 +4326,13 @@ libsixel_la-planner.lo: planner.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-planner.lo `test -f 'planner.c' || echo '$(srcdir)/'`planner.c
 
+libsixel_la-planner-feedback.lo: planner-feedback.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-planner-feedback.lo -MD -MP -MF $(DEPDIR)/libsixel_la-planner-feedback.Tpo -c -o libsixel_la-planner-feedback.lo `test -f 'planner-feedback.c' || echo '$(srcdir)/'`planner-feedback.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-planner-feedback.Tpo $(DEPDIR)/libsixel_la-planner-feedback.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='planner-feedback.c' object='libsixel_la-planner-feedback.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-planner-feedback.lo `test -f 'planner-feedback.c' || echo '$(srcdir)/'`planner-feedback.c
+
 libsixel_la-decoder.lo: decoder.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-decoder.lo -MD -MP -MF $(DEPDIR)/libsixel_la-decoder.Tpo -c -o libsixel_la-decoder.lo `test -f 'decoder.c' || echo '$(srcdir)/'`decoder.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-decoder.Tpo $(DEPDIR)/libsixel_la-decoder.Plo
@@ -5239,6 +5252,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-path.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-pixelformat.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-planner-feedback.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-planner.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-png-chrm-arithmetic.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-presentation.Plo
@@ -5554,6 +5568,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-path.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-pixelformat.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-planner-feedback.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-planner.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-png-chrm-arithmetic.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-presentation.Plo

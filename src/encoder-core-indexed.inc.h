@@ -27,11 +27,10 @@ typedef struct sixel_indexed_core {
     sixel_body_gpu_result_t gpu_result;
     uint32_t gpu_registers[SIXEL_PALETTE_MAX];
 #if defined(HAVE_WEBGPU) && !SIXEL_ENABLE_THREADS
-    int webgpu_width, webgpu_height, webgpu_colors;
-    int webgpu_body_frames;
-    int webgpu_body_warm;
-    int webgpu_body_slow;  /* Consecutive device frames no faster. */
-    double webgpu_body_cpu_seconds;
+    /* The planner's placement of this frame's body, made at prepare
+     * before palette application can keep its indexes on the device. */
+    sixel_planner_placement_t webgpu_placement;
+    sixel_planner_work_t webgpu_work;
 #endif
 #if SIXEL_ENABLE_THREADS
     sixel_parallel_context_t parallel;
@@ -114,11 +113,6 @@ sixel_indexed_core_unref(sixel_encoder_core_t *self)
 }
 
 #if defined(HAVE_WEBGPU) && !SIXEL_ENABLE_THREADS
-/* A CPU chain below this never tries the device. On an M3 Max (Dawn over
- * Metal) the fastest device chain, a 512 x 512 frame, took 4.3 ms: two
- * readbacks behind palette application and the body passes. */
-#define SIXEL_WEBGPU_BODY_CPU_FLOOR 0.004
-
 /* Only consider a complete, full-origin raster. Size mode's first sweep
  * can underpaint, so it must retain its own emission path. */
 static int
@@ -207,7 +201,14 @@ sixel_indexed_core_prepare(sixel_encoder_core_t *self,
 #if defined(HAVE_WEBGPU) && !SIXEL_ENABLE_THREADS
     /* Palette application runs after prepare. If the body may bind its
      * indexes on the device, let it skip the host readback. */
+    core->webgpu_placement = SIXEL_PLANNER_PLACE_CPU;
     if (sixel_indexed_core_webgpu_eligible(core, desc, (int)palette.count)) {
+        core->webgpu_work.width = desc->width;
+        core->webgpu_work.height = desc->height;
+        core->webgpu_work.ncolors = (int)palette.count;
+        core->webgpu_placement = sixel_planner_feedback_place(
+            SIXEL_PLANNER_STAGE_WEBGPU_BODY, core->gpu_body,
+            &core->webgpu_work);
         sixel_indexed_frame_request_device_indexes(core->image);
     }
 #endif
@@ -362,8 +363,9 @@ sixel_indexed_core_compose_gpu(sixel_indexed_core_t *core, int ncolors)
 #endif
 
 #if defined(HAVE_WEBGPU) && !SIXEL_ENABLE_THREADS
-/* The admission compares whole chains, measured from the end of palette
- * application. A resident frame's GPU chain is the device body plus its
+/* Run the placement the planner made at prepare and report its cost; the
+ * planner, not this core, decides from those reports. Both chains are
+ * measured from the end of palette application. A resident frame's GPU chain is the device body plus its
  * readback; its CPU chain is the index readback (the sync in consume) plus
  * CPU emission. A frame whose host indexes are already current pays an
  * index upload on the GPU side instead and nothing extra on the CPU side. */
@@ -376,39 +378,19 @@ sixel_indexed_core_webgpu_body(sixel_indexed_core_t *core,
     sixel_output_t const *body;
     unsigned char *data;
     uint32_t length, offset;
+    sixel_planner_report_t report;
     double gpu_ms;
     int i;
 
-    if (!sixel_indexed_core_webgpu_eligible(core, desc, ncolors)) {
+    if (core->webgpu_placement == SIXEL_PLANNER_PLACE_MEASURE_CPU) {
+        *cpu_start = sixel_timer_monotonic();
         return 0;
     }
-    if (core->webgpu_width != desc->width ||
-            core->webgpu_height != desc->height ||
-            core->webgpu_colors != ncolors) {
-        core->webgpu_width = desc->width;
-        core->webgpu_height = desc->height;
-        core->webgpu_colors = ncolors;
-        core->webgpu_body_frames = 0;
-        core->webgpu_body_warm = 0;
-        core->webgpu_body_slow = 0;
-    }
-    /* A device failure parks the body on the CPU for fifteen frames under
-     * any policy. FORCE and OFFLOAD otherwise spell every eligible frame:
-     * they ask for the device to carry the work, not for the faster chain. */
-    if (core->webgpu_body_frames < 0) {
-        ++core->webgpu_body_frames;
+    if (core->webgpu_placement != SIXEL_PLANNER_PLACE_GPU ||
+            !sixel_indexed_core_webgpu_eligible(core, desc, ncolors)) {
         return 0;
     }
-    /* Under AUTO, recheck the CPU chain every sixteen frames. High
-     * resolution alone cannot pay for two GPU readbacks on a low-complexity
-     * scene, while a complex one pays for them well below a megapixel. */
-    if (core->gpu_body == SIXEL_GPU_POLICY_AUTO) {
-        if (core->webgpu_body_frames == 0) {
-            *cpu_start = sixel_timer_monotonic();
-            return 0;
-        }
-        --core->webgpu_body_frames;
-    }
+    gpu_ms = 0.0;
     memset(&request, 0, sizeof(request));
     body = core->body;
     for (i = 0; i < ncolors; ++i)
@@ -425,24 +407,14 @@ sixel_indexed_core_webgpu_body(sixel_indexed_core_t *core,
         body->emit_keyed_palette;
     request.limited = body->has_gri_arg_limit;
     data = sixel_body_webgpu_spell(&request, &length, &gpu_ms);
+    report.placement = SIXEL_PLANNER_PLACE_GPU;
+    report.failed = data == NULL;
+    report.seconds = gpu_ms * 0.001;
+    sixel_planner_feedback_report(SIXEL_PLANNER_STAGE_WEBGPU_BODY,
+        &core->webgpu_work, &report);
     if (data == NULL) {
-        core->webgpu_body_frames = -15;
         return 0;
     }
-    /* Let a new working set finish first-use allocation and compilation
-     * before applying the steady-state comparison. One slow frame is not
-     * a trend: device times of a 1920 x 1080 frame spread from 6.7 to
-     * 10 ms around a CPU chain of 10 ms. */
-    if (core->gpu_body != SIXEL_GPU_POLICY_AUTO) {
-        /* No comparison: the CPU chain is never measured. */
-    } else if (core->webgpu_body_warm < 2) {
-        ++core->webgpu_body_warm;
-    } else if (gpu_ms * 0.001 < core->webgpu_body_cpu_seconds) {
-        core->webgpu_body_slow = 0;
-    } else if (++core->webgpu_body_slow >= 2) {
-        core->webgpu_body_frames = -15;
-    }
-
     /* Keep the serial writer's packet sizes. Finish owns the short tail
      * after retained staging, just as it does for CPU-emitted bands. */
     for (offset = 0; length - offset >= SIXEL_OUTPUT_PACKET_SIZE;
@@ -477,6 +449,7 @@ sixel_indexed_core_consume(sixel_encoder_core_t *self, int published_rows)
     int ready_bands;
 #endif
 #if defined(HAVE_WEBGPU) && !SIXEL_ENABLE_THREADS
+    sixel_planner_report_t report;
     double cpu_start;
 #endif
     SIXELSTATUS status;
@@ -588,10 +561,11 @@ sixel_indexed_core_consume(sixel_encoder_core_t *self, int published_rows)
     }
 #if defined(HAVE_WEBGPU) && !SIXEL_ENABLE_THREADS
     if (cpu_start > 0.0 && SIXEL_SUCCEEDED(status)) {
-        core->webgpu_body_cpu_seconds = sixel_timer_monotonic() - cpu_start;
-        core->webgpu_body_slow = 0;
-        core->webgpu_body_frames = core->webgpu_body_cpu_seconds >=
-            SIXEL_WEBGPU_BODY_CPU_FLOOR ? 15 : -15;
+        report.placement = SIXEL_PLANNER_PLACE_MEASURE_CPU;
+        report.failed = 0;
+        report.seconds = sixel_timer_monotonic() - cpu_start;
+        sixel_planner_feedback_report(SIXEL_PLANNER_STAGE_WEBGPU_BODY,
+            &core->webgpu_work, &report);
     }
 #endif
     /* The parallel writer owns body_status until finish joins it. Submission

@@ -116,6 +116,7 @@ encoder.c
 mapfile.c
 drcs.c
 planner.c
+planner-feedback.c
 decoder.c
 decoder-parallel.c
 options.c

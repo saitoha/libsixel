@@ -36,6 +36,22 @@ The palette overlap is deliberately narrow. `adaptive-grid` sampling reads the l
 
 The palette branch in that planner graph is omitted when no asynchronous palette job is ready and when a loader-provided indexed palette can be preserved. Synchronous palette construction can nevertheless still happen later in `PALETTE_COLLECT`. The planner graph is therefore a filter-order and pipeline description, not a complete record of every operation that will execute. Palette-worker failure also does not invoke `replan`: `PALETTE_COLLECT` performs its fallback inline.
 
+### Feedback placement
+
+The planner owns every placement decision drawn from measured costs, in [`planner-feedback.c`](../../../src/planner-feedback.c). A stage keeps no statistics of its own: before a unit of work it asks the planner where that unit runs, follows the answer, and reports what the unit cost. Keeping the history in one place lets the planner weigh stages against each other, which independent per-stage rules cannot do. The history is process-wide, like the device statistics, because the stages share one device and some of them have no handle back to the encoder that started them.
+
+A placement is one of three answers: run on the CPU, try the device and report its chain time or failure, or run on the CPU and report that time as a measurement. A report for a working set the planner has since left is ignored.
+
+The serial WebGPU SIXEL body is paced this way, one placement per frame, made when the frame is prepared and before palette application, so that a device placement can keep the frame's indexes on the device. Its working set is the frame's width, height and palette count; a change of working set clears its history.
+
+- Under `auto` the first CPU measurement of a working set is discarded and repeated on the next frame, because a cold first emission costs 1.5 to 3.5 times the steady one (a 640 x 480 photograph measured 7.4 ms against a steady 3.0 ms).
+- A warm CPU chain, index readback plus emission, of at least 4 ms sends the next fifteen frames to the device; a cheaper chain keeps the CPU for fifteen frames. After those fifteen frames the chain is measured again.
+- The first two device frames of a working set finish first-use allocation and are not compared. After them, two consecutive device frames at or above the measured CPU chain return the stage to the CPU for fifteen frames.
+- `force` and `offload` measure nothing and place every eligible frame on the device. A failed dispatch returns the stage to the CPU for fifteen frames under every policy.
+- `_SIXEL_TEST_GPU_HEADROOM=gpu` places `auto` frames on the device without measuring, and `cpu` keeps them on the CPU; explicit policies are not overridden.
+
+Which frames are eligible at all stays with the stage: [GPU band composition](../../threading/encoder.md#gpu-band-composition) lists the frame shapes the WebGPU body supports and the `body_threshold` size floor. The Vulkan stages listed under [GPU construction and load headroom](#gpu-construction-and-load-headroom) choose from device load instead. [Feedback placement tests](#feedback-placement-tests) own these rules.
+
 ### Palette worker fallback
 
 The worker is an overlap optimization, so failure to start it does not automatically fail the encode. A thread-creation failure can rebuild synchronously from the already completed adaptive sample. For an automatically selected sampling policy, other palette-worker failures can reset attempt-local binning state and retry synchronously from the preprocessed full frame. An explicitly selected sampling policy does not silently cross into a different sampling policy; its failure is propagated unless the same-sample fallback applies.
@@ -436,3 +452,12 @@ The fractional cases use bounded fixtures at fixed settings. Approximate-policy 
 | FRAC-02 | Batch thread overflow. | [tests/dither/lso2-gpu/0076_batch_thread_overflow.t](../../../tests/dither/lso2-gpu/0076_batch_thread_overflow.t) |
 | FRAC-03 | Batch invalid index. | [tests/dither/lso2-gpu/0077_batch_invalid_index.t](../../../tests/dither/lso2-gpu/0077_batch_invalid_index.t) |
 | FRAC-04 | Blockcull batch opt in. | [tests/lookup/blockcull/0045_blockcull_batch_opt_in.t](../../../tests/lookup/blockcull/0045_blockcull_batch_opt_in.t) |
+
+### Feedback placement tests
+
+The unit test drives the planner with synthetic costs and needs no device. The WebGPU case runs only with a thread-disabled WebGPU build and a WebGPU runtime.
+
+| ID | Contract | Owning test |
+| --- | --- | --- |
+| FP-01 | Paced placement discards the cold measurement, admits the device above the floor, tolerates one slow device frame, parks after two or a failure, restarts on a new working set and ignores stale reports; `force` and `offload` never measure. | [tests/encoder/planning/0200_planner_feedback_paced.t](../../../tests/encoder/planning/0200_planner_feedback_paced.t) |
+| FP-02 | WebGPU body placement under `auto` measures warm frames before the device, and the headroom pin isolates the size floor from the cost comparison. | [tests/platform/webgpu/0005_body_spell_equivalence.t](../../../tests/platform/webgpu/0005_body_spell_equivalence.t) |

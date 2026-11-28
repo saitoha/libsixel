@@ -386,6 +386,8 @@ srcs = [
   'drcs.h',
   'planner.c',
   'planner.h',
+  'planner-feedback.c',
+  'planner-feedback.h',
   'decoder.c',
   'decoder-parallel.c',
   'decoder-parallel.h',

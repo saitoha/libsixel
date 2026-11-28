@@ -564,12 +564,16 @@ async function bodySpellEquivalence(createConverter) {
                 route.bound !== frames || route.synced)
             throw Error('offload did not spell every frame on the device: ' +
                 JSON.stringify(route));
-        // auto emits the first frame on the CPU to measure its chain,
-        // which reads the plane back; this fixture's chain then admits
-        // the device for the following frames.
+        // auto emits the first two frames on the CPU, reading the plane
+        // back: the first is a discarded cold sample and the second
+        // measures the chain. A warm 1024 x 1024 chain of this fixture
+        // stays below the 4 ms floor, so auto measures a 2048 x 1024 one,
+        // which admits the device for the following frames.
+        const wide = bodyAnimation(2048, 1024, frames);
+        const wideOff = await encode('off', wide, []);
         reset();
-        const auto = await encode('auto', animation, []);
-        if (await sha256(cpu) !== await sha256(auto))
+        const auto = await encode('auto', wide, []);
+        if (await sha256(wideOff) !== await sha256(auto))
             throw Error('auto WebGPU SIXEL animation digest differs');
         if (route.resident < frames || route.readback)
             throw Error('auto kept no palette indexes on the device: ' +
@@ -594,7 +598,10 @@ async function bodySpellEquivalence(createConverter) {
              smallOff, true],
         ]) {
             reset();
-            const output = await encode(policy, input, []);
+            // These cases observe the size floor, not the cost comparison:
+            // pin the automatic choice so a fast CPU chain cannot decline.
+            const output = await encode(policy, input,
+                ['--env', '_SIXEL_TEST_GPU_HEADROOM=gpu']);
             if (dispatches.has('span_write') !== admitted)
                 throw Error(label + (admitted ? ' did not dispatch' :
                     ' dispatched') + ' the WebGPU body');

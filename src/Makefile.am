@@ -783,6 +783,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/drcs.h \
                 $(srcdir)/planner.c \
                 $(srcdir)/planner.h \
+                $(srcdir)/planner-feedback.c \
+                $(srcdir)/planner-feedback.h \
                 $(srcdir)/decoder.c \
                 $(srcdir)/decoder.h \
                 $(srcdir)/decoder-parallel.c \
