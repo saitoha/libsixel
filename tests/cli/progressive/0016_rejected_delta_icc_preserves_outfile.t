@@ -14,15 +14,23 @@ set -v
 test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}"
 target="${ARTIFACT_LOCAL_DIR}/output.six"
 profile="icc:P${TOP_SRCDIR}/tests/data/color-numeric/register-feedback-lut.icc"
-printf '%s' 'existing capture' >"$target"
+fixture="${TOP_SRCDIR}/tests/data/inputs/snake_16.png"
+# Use a binary copy because GNV cat can append a record newline.
+dd if="$fixture" of="$target" 2>/dev/null || {
+    printf '\n%s\n' 'not ok 1 - could not seed the existing output'
+    exit 0
+}
 status=0
 trace=$(set +xv; ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -7 '-Lbuiltin!' \
     -.float32 -Wsrgb-linear -Goff -dnone -p4 '-~none' '-_none' \
     -Zdelta:P1 -U "$profile" -o "$target" \
     "${TOP_SRCDIR}/tests/data/inputs/snake_16.png" \
     2>&1 >"${ARTIFACT_LOCAL_DIR}/stdout") || status=$?
-test "$status" -eq 2 && test ! -s "${ARTIFACT_LOCAL_DIR}/stdout" &&
-    test "$(cat "$target"; printf .)" = 'existing capture.' || {
+test "$status" -eq 2 && test ! -s "${ARTIFACT_LOCAL_DIR}/stdout" || {
+    printf '\n%s\n' 'not ok 1 - expected ICC rejection before output'
+    exit 0
+}
+"$SIXEL_TEST_COMPARE" -s "$fixture" "$target" || {
     printf '\n%s\n' 'not ok 1 - final ICC rejection preserves the output file'
     exit 0
 }
