@@ -437,7 +437,7 @@ top_build_prefix = @top_build_prefix@
 top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 zshcompletiondir = @zshcompletiondir@
-include_HEADERS = sixel.h 6cells.h
+include_HEADERS = sixel.h 6cells.h sixel_vulkan.h
 BUILT_SOURCES = 6cells.h
 EXTRA_DIST = 6cells.idl
 all: $(BUILT_SOURCES)

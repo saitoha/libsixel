@@ -39,6 +39,20 @@ sixel_decoder_gpu_parse_columns(unsigned char const *input,
                                 int *painted_outside_raster,
                                 sixel_decode_prescan_t const *plan,
                                 sixel_timeline_logger_t *logger);
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_decoder_gpu_parse_resident(unsigned char const *input,
+                                size_t length,
+                                size_t body,
+                                int width,
+                                int height,
+                                int initial_color,
+                                int trust_raster_size,
+                                int *alpha_opaque,
+                                int *painted_outside_raster,
+                                sixel_decode_prescan_t const *plan,
+                                sixel_timeline_logger_t *logger);
+#endif
 #endif
 
 #endif
