@@ -111,8 +111,8 @@ gpu_component_open(gpu_component_fixture_t *fixture, int kind)
         configuration.fhedt_refine = 1;
         configuration.fhedt_weights[0] = configuration.fhedt_weights[1] =
             configuration.fhedt_weights[2] = 1.0;
-        status = sixel_gpu_lookup_select(fixture->allocator,&configuration,
-            &fixture->provider);
+        status = sixel_gpu_lookup_select(fixture->allocator, &configuration,
+            &fixture->device, &fixture->provider);
     } else switch (kind) {
     case 0:
         status = sixel_gpu_lookup_vptree_create(fixture->allocator,
@@ -131,8 +131,11 @@ gpu_component_open(gpu_component_fixture_t *fixture, int kind)
             &fixture->provider);
         break;
     case 5:
-        status = sixel_gpu_lookup_none_create(fixture->allocator,
-            &fixture->provider);
+        memset(&configuration, 0, sizeof(configuration));
+        configuration.kind = SIXEL_LUT_POLICY_NONE;
+        configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
+        status = sixel_gpu_lookup_select(fixture->allocator, &configuration,
+            &fixture->device, &fixture->provider);
         break;
     case 6:
         status = sixel_gpu_lookup_delaunay_create(fixture->allocator,

@@ -4,7 +4,7 @@
 #endif
 #if defined(HAVE_WEBGPU)
 #include <string.h>
-#include "lookup-policy-none-gpu.h"
+#include "lookup-policy-none-webgpu-8bit.h"
 #include "threading.h"
 #include "sixel_atomic.h"
 static char const *const none_w8_chunks[] = {

@@ -587,7 +587,6 @@ libsixel_la_SOURCES = \
                 $(srcdir)/gpu-palette.c \
                 $(srcdir)/gpu-statistics.c \
                 $(srcdir)/lookup-policy-ordered-gpu.c \
-                $(srcdir)/lookup-policy-none-gpu.c \
                 $(srcdir)/lookup-policy-none-metal-8bit.c \
                 $(srcdir)/lookup-policy-none-vulkan-8bit.c \
                 $(srcdir)/lookup-policy-none-webgpu-8bit.c \
@@ -606,7 +605,9 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-gpu-compat.c \
                 $(srcdir)/lookup-policy-gpu.h \
                 $(srcdir)/lookup-policy-ordered-gpu.h \
-                $(srcdir)/lookup-policy-none-gpu.h \
+                $(srcdir)/lookup-policy-none-metal-8bit.h \
+                $(srcdir)/lookup-policy-none-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-none-webgpu-8bit.h \
                 $(srcdir)/lookup-policy-eytzinger-gpu.h \
                 $(srcdir)/lookup-policy-gridlut-gpu.h \
                 $(srcdir)/lookup-policy-blockcull-gpu.h \

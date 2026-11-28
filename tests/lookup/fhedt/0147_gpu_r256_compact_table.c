@@ -29,7 +29,7 @@ fhedt_vulkan_compact_contract(void)
     configuration.fhedt_refine = configuration.fhedt_use_dist2 = 1;
     configuration.fhedt_weights[0] = configuration.fhedt_weights[1] =
         configuration.fhedt_weights[2] = 1;
-    if (sixel_gpu_lookup_select(fixture.allocator, &configuration,
+    if (sixel_gpu_lookup_select(fixture.allocator, &configuration, device,
             &fixture.provider) != SIXEL_OK ||
             fixture.provider->vtbl->prepare(fixture.provider,
                 &fixture.request, device, &fixture.other) != SIXEL_OK ||

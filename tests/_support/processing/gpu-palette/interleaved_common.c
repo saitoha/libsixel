@@ -65,7 +65,7 @@ gpu_lookup_interleaved(int policy, int scalar)
     execution.pixelformat = SIXEL_PIXELFORMAT_RGB888;
     execution.colorspace = SIXEL_COLORSPACE_SRGB;
     execution.allow_batch = 1;
-    if (sixel_gpu_lookup_select(allocator, &configuration, &provider)
+    if (sixel_gpu_lookup_select(allocator, &configuration, device, &provider)
             != SIXEL_OK) goto end;
     for (i = 0; i < 3; ++i) {
         if (i == 2) {
@@ -73,8 +73,8 @@ gpu_lookup_interleaved(int policy, int scalar)
             provider = NULL;
             configuration.kind = policy == SIXEL_LUT_POLICY_5BIT
                 ? SIXEL_LUT_POLICY_6BIT : SIXEL_LUT_POLICY_5BIT;
-            if (sixel_gpu_lookup_select(allocator, &configuration, &provider)
-                    != SIXEL_OK) goto end;
+            if (sixel_gpu_lookup_select(allocator, &configuration, device,
+                    &provider) != SIXEL_OK) goto end;
         }
         for (j = 0; j < (int)sizeof(colors); ++j)
             colors[j] = (unsigned char)(j * 73 + i * 101 + 19);

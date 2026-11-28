@@ -286,11 +286,14 @@ sixel_dither_lookup_preparers(sixel_dither_t *dither,
         configuration.kind = dither->diffuse_on_gpu
             ? SIXEL_LUT_POLICY_ORDERED : SIXEL_LUT_POLICY_NONE;
     }
+    status = sixel_gpu_device_acquire(&request->device);
+    if (status != SIXEL_OK)
+        return status == SIXEL_FEATURE_ERROR ? SIXEL_OK : status;
     if (dither->gpu_lookup == NULL || memcmp(&configuration,
             &dither->gpu_lookup_configuration, sizeof(configuration)) != 0) {
         gpu = NULL;
         status = sixel_gpu_lookup_select(dither->allocator, &configuration,
-            &gpu);
+            request->device, &gpu);
         if (status == SIXEL_FEATURE_ERROR) return SIXEL_OK;
         if (SIXEL_FAILED(status)) return status;
         if (dither->gpu_lookup != NULL) {
@@ -301,6 +304,5 @@ sixel_dither_lookup_preparers(sixel_dither_t *dither,
     }
     request->gpu_lookup = dither->gpu_lookup;
     request->gpu_lookup->vtbl->ref(request->gpu_lookup);
-    status = sixel_gpu_device_acquire(&request->device);
-    return status == SIXEL_FEATURE_ERROR ? SIXEL_OK : status;
+    return SIXEL_OK;
 }
