@@ -6,8 +6,8 @@
 # SPIR-V here; libshaderc compiles any other composition at runtime.
 vulkan_headers = []
 vulkan_consumers = [
-  ['../dither-policy-none-gpu-prefix.glsl',
-   '../dither-policy-none-gpu.glsl'],
+  ['../dither-policy-none-vulkan-8bit-prefix.glsl',
+   '../dither-policy-none-vulkan-8bit-body.glsl'],
   ['../dither-policy-a-dither-gpu-prefix.glsl',
    '../dither-policy-a-dither-gpu.glsl'],
   ['../dither-policy-x-dither-gpu-prefix.glsl',
@@ -33,7 +33,7 @@ vulkan_consumers = [
 ]
 vulkan_builder_prefix = '../gpu-lookup-builder-prefix.glsl'
 vulkan_policies = [
-  '../lookup-policy-none-gpu.glsl',
+  '../lookup-policy-none-vulkan-8bit.glsl',
   '../lookup-policy-fhedt-gpu.glsl',
   '../lookup-policy-5bit-gpu.glsl',
   '../lookup-policy-6bit-gpu.glsl',

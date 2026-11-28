@@ -15,13 +15,13 @@
 #include "dither-common-pipeline.h"
 
 static char const *const d_none_m8_prefix[] = {
-#include <generated-metal/dither-policy-none-gpu-prefix-shader.inc.h>
+#include <generated-metal/dither-policy-none-metal-8bit-prefix-shader.inc.h>
 };
 static char const *const d_none_m8_suffix[] = {
-#include <generated-metal/dither-policy-none-gpu-shader.inc.h>
+#include <generated-metal/dither-policy-none-metal-8bit-body-shader.inc.h>
 };
 static char const *const d_none_m8_legacy[] = {
-#include <generated-metal/dither-policy-none-gpu-query-shader.inc.h>
+#include <generated-metal/dither-policy-none-metal-8bit-query-shader.inc.h>
 };
 
 static SIXELSTATUS

@@ -16,7 +16,7 @@
 
 static char const *const d_none_w8_prefix[] = { NULL };
 static char const *const d_none_w8_suffix[] = {
-#include <dither-policy-none-wgsl.inc.h>
+#include <dither-policy-none-webgpu-8bit-wgsl.inc.h>
 #include <gpu-palette-wgsl.inc.h>
 };
 static char const *const d_none_w8_legacy[] = { NULL };

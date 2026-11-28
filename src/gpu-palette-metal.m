@@ -572,7 +572,7 @@ sixel_gpu_palette_metal_fill_params(
     params->gradient_height = (uint32_t)request->bluenoise_gradient_height;
 }
 
-#include "lookup-policy-none-gpu-metal.inc.h"
+#include "lookup-policy-none-metal-8bit-host.inc.h"
 #include "lookup-policy-5bit-gpu-metal.inc.h"
 #include "lookup-policy-6bit-gpu-metal.inc.h"
 #include "lookup-policy-fhedt-gpu-metal.inc.h"

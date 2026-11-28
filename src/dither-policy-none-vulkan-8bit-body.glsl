@@ -2,9 +2,9 @@
 /* Accel: DITHER-NONE vulkan */
 /*
  * Closes the fused palette-apply kernel begun by
- * dither-policy-none-gpu-prefix.glsl around the lookup policy's lookup_rgb8(),
- * as dither-policy-none-gpu.metal does. An index outside the palette
- * marks the run invalid instead of being written.
+ * dither-policy-none-vulkan-8bit-prefix.glsl around the policy's
+ * lookup_rgb8(). An index outside the palette marks the run invalid
+ * instead of being written.
  */
 /* Batch programs consume two spatial queries per lane. Point programs
  * retain their linear 64-thread dispatch. The host validates the shape. */
