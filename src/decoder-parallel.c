@@ -2755,20 +2755,32 @@ sixel_decoder_parallel_request_start(int direct_mode,
 #endif
              /* Measure the Vulkan crossover before enabling auto. */
              (decode_flags &
-                 SIXEL_DECODE_PIXELS_OPTION_GPU_FORCE_INTERNAL) != 0U) &&
-            sixel_decoder_gpu_parse_columns(input, (size_t)length,
+                 SIXEL_DECODE_PIXELS_OPTION_GPU_FORCE_INTERNAL) != 0U)) {
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+        if ((decode_flags &
+                SIXEL_DECODE_PIXELS_OPTION_GPU_RESIDENT_INTERNAL) != 0U) {
+            status = sixel_decoder_gpu_parse_resident(input, (size_t)length,
+                (size_t)payload_start, image->width, image->height,
+                initial_color_index, trust_raster_size, &image->alpha_opaque,
+                &gpu_outside, image->prescan, logger);
+        } else
+#endif
+        {
+            status = sixel_decoder_gpu_parse_columns(input, (size_t)length,
                 (size_t)payload_start, image->width, image->height,
                 initial_color_index, trust_raster_size,
                 (uint64_t *)(void *)(image->band_block +
                     SIXEL_BANDCOLUMNS_PALETTE_BYTES),
                 &image->alpha_opaque, &gpu_outside, image->prescan,
-                logger) == SIXEL_OK) {
-        if (painted_outside_raster != NULL) {
-            *painted_outside_raster = gpu_outside;
+                logger);
         }
-        image->band_kept = 1;
-        status = SIXEL_OK;
-        goto cleanup;
+        if (status == SIXEL_OK) {
+            if (painted_outside_raster != NULL) {
+                *painted_outside_raster = gpu_outside;
+            }
+            image->band_kept = 1;
+            goto cleanup;
+        }
     }
 #endif
 

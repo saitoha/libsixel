@@ -122,7 +122,11 @@ sixel_vk_submission_submit_and_wait(sixel_vk_runtime_t *runtime,
     submit.commandBufferCount = 1;
     submit.pCommandBuffers = &command;
     started = sixel_vk_now_ms();
+    if (runtime->queue_gate != NULL)
+        (void)pthread_mutex_lock(runtime->queue_gate);
     result = vkQueueSubmit(runtime->queue, 1, &submit, stage->fence);
+    if (runtime->queue_gate != NULL)
+        (void)pthread_mutex_unlock(runtime->queue_gate);
     if (result != VK_SUCCESS) {
         sixel_helper_set_additional_message(
             "vulkan: command submission failed.");
