@@ -158,7 +158,7 @@
 #include "threading.h"
 #include "planner.h"
 #include "timer.h"
-#include "encoder-palette-auto.h"
+#include "planner-feedback.h"
 #include "sixel_atomic.h"
 
 #define SIXEL_ENCODER_SIGINT_SYNC_PID_ENVVAR \
@@ -1174,7 +1174,7 @@ typedef struct sixel_encoder_frame_pipeline {
     /* Stack controller lifetime is protected by mutex. */
     struct sixel_playback_independent *queue_controller;
     sixel_palette_scheduler_t palette_scheduler;
-    sixel_palette_auto_t palette_auto;
+    sixel_planner_palette_t palette_auto;
     double auto_completed_at;
     double auto_emit_end;
     uint64_t next_sequence;
@@ -17770,7 +17770,7 @@ static void
 sixel_encoder_auto_complete(sixel_encoder_frame_pipeline_t *pipeline,
     sixel_encoder_frame_job_t *job, SIXELSTATUS status, double completed)
 {
-    sixel_palette_auto_t *state;
+    sixel_planner_palette_t *state;
     struct sixel_encoder_palette_test_hooks const *hooks;
     double interval;
     int probe;
@@ -17787,7 +17787,7 @@ sixel_encoder_auto_complete(sixel_encoder_frame_pipeline_t *pipeline,
             "LSXAUTO1|frame=%llu|palette_effective=frame|auto_state=disabled|"
             "interval=0|palette_wait=0|decision=frame-fallback",
             (unsigned long long)job->context.sequence);
-        sixel_palette_auto_init(state);
+        sixel_planner_feedback_palette_init(state);
         pipeline->auto_completed_at = 0.0;
         pipeline->auto_emit_end = 0.0;
         return;
@@ -17805,11 +17805,12 @@ sixel_encoder_auto_complete(sixel_encoder_frame_pipeline_t *pipeline,
          * during a latest probe. It is not a sample of latest behavior;
          * invalidate this block while preserving its announced schedule. */
         if (state->probe) {
-            sixel_palette_auto_observe(state, 0.0, 0.0);
+            sixel_planner_feedback_palette_observe(state, 0.0, 0.0);
         }
         state->decision = "frame-fallback";
     } else if (pipeline->auto_completed_at > 0.0 || state->probe) {
-        sixel_palette_auto_observe(state, interval, job->context.palette_wait);
+        sixel_planner_feedback_palette_observe(state, interval,
+            job->context.palette_wait);
     }
     pipeline->auto_completed_at = completed;
     pipeline->auto_emit_end = job->context.emit_end;
@@ -17853,7 +17854,7 @@ sixel_encoder_auto_boundary(sixel_encoder_frame_pipeline_t *pipeline,
         return 0;
     }
     job->context.palette_wait = job->context.latest ? 0.0
-        : sixel_palette_auto_wait(job->context.preprocess_done,
+        : sixel_planner_feedback_palette_wait(job->context.preprocess_done,
             job->context.palette_done, pipeline->auto_emit_end);
     hooks = pipeline->encoder->palette_test_hooks;
     if (hooks != NULL && hooks->auto_wait != NULL) {
@@ -17861,7 +17862,7 @@ sixel_encoder_auto_boundary(sixel_encoder_frame_pipeline_t *pipeline,
             &job->context.palette_wait);
     }
     return pipeline->auto_completed_at > 0.0 &&
-        sixel_palette_auto_boundary(&pipeline->palette_auto,
+        sixel_planner_feedback_palette_boundary(&pipeline->palette_auto,
             job->context.palette_wait);
 }
 
@@ -18615,7 +18616,8 @@ sixel_encoder_frame_pipeline_run_ahead(
                 sixel_encoder_prepare_ahead_request(
                     &ahead, next,
                     sixel_encoder_6delta_accumulation_requested(encoder),
-                    sixel_palette_auto_next(&pipeline->palette_auto));
+                    sixel_planner_feedback_palette_next(
+                        &pipeline->palette_auto));
                 have_next = 1;
             }
             status = sixel_encoder_frame_job_emit(current->job);
@@ -18931,7 +18933,7 @@ sixel_encoder_frame_pipeline_init(sixel_encoder_frame_pipeline_t *pipeline,
     pipeline->palette_store = NULL;
     pipeline->independent = 0;
     pipeline->queue_controller = NULL;
-    sixel_palette_auto_init(&pipeline->palette_auto);
+    sixel_planner_feedback_palette_init(&pipeline->palette_auto);
     pipeline->auto_completed_at = 0.0;
     pipeline->auto_emit_end = 0.0;
     pipeline->worker_status = SIXEL_OK;

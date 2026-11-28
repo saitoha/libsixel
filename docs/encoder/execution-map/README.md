@@ -38,7 +38,7 @@ The palette branch in that planner graph is omitted when no asynchronous palette
 
 ### Feedback placement
 
-The planner owns every placement decision drawn from measured costs, in [`planner-feedback.c`](../../../src/planner-feedback.c). A stage keeps no statistics of its own: before a unit of work it asks the planner where that unit runs, follows the answer, and reports what the unit cost. Keeping the history in one place lets the planner weigh stages against each other, which independent per-stage rules cannot do. The history is process-wide, like the device statistics, because the stages share one device and some of them have no handle back to the encoder that started them.
+The planner owns every placement decision drawn from measured costs, in [`planner-feedback.c`](../../../src/planner-feedback.c). A stage keeps no statistics of its own: before a unit of work it asks the planner where that unit runs, follows the answer, and reports what the unit cost. Keeping the history in one place lets the planner weigh stages against each other, which independent per-stage rules cannot do. The device placement history is process-wide, like the device statistics, because the stages share one device and some of them have no handle back to the encoder that started them.
 
 A placement is one of three answers: run on the CPU, try the device and report its chain time or failure, or run on the CPU and report that time as a measurement. A report for a working set the planner has since left is ignored.
 
@@ -51,6 +51,8 @@ The serial WebGPU SIXEL body is paced this way, one placement per frame, made wh
 - `_SIXEL_TEST_GPU_HEADROOM=gpu` places `auto` frames on the device without measuring, and `cpu` keeps them on the CPU; explicit policies are not overridden.
 
 Which frames are eligible at all stays with the stage: [GPU band composition](../../threading/encoder.md#gpu-band-composition) lists the frame shapes the WebGPU body supports and the `body_threshold` size floor. The planner places the Vulkan stages listed under [GPU construction and load headroom](#gpu-construction-and-load-headroom) from the shared device load instead of from measured chain costs. It also keeps the band history from which [parallel encode jobs](../../threading/encoder.md#execution-stages) take one, two or four bands. [Feedback placement tests](#feedback-placement-tests) own these rules.
+
+The planner also chooses between frame and latest palette behavior under `palette=auto`, from paired completion intervals of the ordered emission lane. That history belongs to one encoding session rather than to the process: the session embeds it, and two concurrent sessions never vote in each other's probes. The [threading policy](../../cli/threading-policy.md) owns the probe, margin and reevaluation rules and their tests.
 
 ### Palette worker fallback
 
