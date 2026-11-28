@@ -361,15 +361,19 @@ color_auto_child(char const *name, char const *binary, char const *fixture,
     if (strncmp(name, "drcs-", 5u) == 0) {
         arguments[count++] = "-@2:1";
     }
-    /* Semantic cases use the normal 200 ms exchange budget. A short budget
+    /* Most semantic cases use the normal 200 ms exchange budget. A short budget
      * also times the peer's scheduling under parallel check, not just the
      * protocol. Immediate replies do not wait for the budget to expire.
      * Partial/save/set/restore timeouts must first reach their intended
      * phase, so their preceding peer replies also keep the normal budget.
      * Silent probes and explicit duration checks can use shorter waits. */
     color_option = "-Uauto";
-    if (color_auto_is(name, "silent") ||
-        color_auto_is(name, "multiple-silent")) {
+    if (color_auto_is(name, "multiple")) {
+        /* Allow for peer scheduling while checking the restore order
+         * across both frames. */
+        color_option = "-Uauto:timeout_ms=500";
+    } else if (color_auto_is(name, "silent") ||
+               color_auto_is(name, "multiple-silent")) {
         color_option = "-Uauto:timeout_ms=20";
     } else if (color_auto_is(name, "timeout-long")) {
         color_option = "-Uauto:timeout_ms=40";
