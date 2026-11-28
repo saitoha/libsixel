@@ -3,7 +3,7 @@
 #include <string.h>
 #include "component_common.h"
 #include "src/encode-result.h"
-#include "src/dither-policy-none.h"
+#include "src/dither-policy-none-cpu-8bit.h"
 
 typedef struct admission_probe {
     sixel_lookup_preparer_interface_t cpu;

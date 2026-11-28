@@ -35,7 +35,7 @@
 #endif  /* HAVE_MATH_H */
 
 #include "compat_stub.h"
-#include "dither-policy-none.h"
+#include "dither-policy-none-cpu-8bit.h"
 #include "dither.h"
 #include "dither-policy-private.h"
 #include "dither-common-pipeline.h"

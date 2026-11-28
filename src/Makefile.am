@@ -428,7 +428,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-delaunay-float32.h \
                 $(srcdir)/lookup-blockcull-float32.h \
                 $(srcdir)/lookup-policy.h \
-                $(srcdir)/lookup-policy-none.h \
+                $(srcdir)/lookup-policy-none-cpu-8bit.h \
+                $(srcdir)/lookup-policy-none-cpu-float32.h \
                 $(srcdir)/lookup-policy-mono-darkbg.h \
                 $(srcdir)/lookup-policy-mono-lightbg.h \
                 $(srcdir)/lookup-policy-certlut.h \
@@ -537,7 +538,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-sierra3-gpu.c \
                 $(srcdir)/lso2-gpu-coefficients.h \
                 $(srcdir)/dither-policy-lso2.c \
-                $(srcdir)/dither-policy-none.h \
+                $(srcdir)/dither-policy-none-cpu-8bit.h \
+                $(srcdir)/dither-policy-none-cpu-float32.h \
                 $(srcdir)/dither-policy-fs.h \
                 $(srcdir)/dither-policy-atkinson.h \
                 $(srcdir)/dither-policy-jajuni.h \
@@ -1007,7 +1009,8 @@ LOOKUP_POLICY_CLASSID_INPUTS = \
     $(srcdir)/lookup-policy-mahalanobis.h \
     $(srcdir)/lookup-policy-mono-darkbg.h \
     $(srcdir)/lookup-policy-mono-lightbg.h \
-    $(srcdir)/lookup-policy-none.h \
+    $(srcdir)/lookup-policy-none-cpu-8bit.h \
+    $(srcdir)/lookup-policy-none-cpu-float32.h \
     $(srcdir)/lookup-policy-rbc.h \
     $(srcdir)/lookup-policy-vptree.h \
     $(srcdir)/lookup-policy-delaunay.h \
@@ -1026,7 +1029,8 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-a-dither-gpu.h \
     $(srcdir)/dither-policy-x-dither-gpu.h \
     $(srcdir)/dither-policy-bluenoise-gpu.h \
-    $(srcdir)/dither-policy-none.h \
+    $(srcdir)/dither-policy-none-cpu-8bit.h \
+    $(srcdir)/dither-policy-none-cpu-float32.h \
     $(srcdir)/dither-policy-fs.h \
     $(srcdir)/dither-policy-atkinson.h \
     $(srcdir)/dither-policy-jajuni.h \

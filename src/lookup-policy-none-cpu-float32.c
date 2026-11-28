@@ -29,7 +29,7 @@
 #include <float.h>
 #include <string.h>
 
-#include "lookup-policy-none.h"
+#include "lookup-policy-none-cpu-float32.h"
 #include "sixel_atomic.h"
 
 typedef struct sixel_lookup_policy_none_float32_object {

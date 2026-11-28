@@ -13,7 +13,7 @@
 #include "src/pixelformat.h"
 #include <6cells.h>
 #include "src/palette.h"
-#include "src/lookup-policy-none.h"
+#include "src/lookup-policy-none-cpu-float32.h"
 #include "tests/data/color-numeric/p3-palette.h"
 
 static int p3_fail_once;
