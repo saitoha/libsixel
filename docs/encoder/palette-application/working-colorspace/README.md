@@ -212,7 +212,7 @@ python3 tools/check_working_colorspace_measurements.py \
 
 - [`src/encoder.c`](../../../../src/encoder.c) parses `-W`, resolves its relationship with `-X` and precision, creates the effective frame format, and converts generated palette entries from `-X` to `-W`.
 - [`src/colorspace.c`](../../../../src/colorspace.c) defines the transfer functions, matrices, Lab-family transforms, normalization ranges, clamping, and typed conversions.
-- [`src/lookup-policy-none.c`](../../../../src/lookup-policy-none.c) shows the exact squared-Euclidean lookup used to isolate this measurement.
+- [`src/lookup-policy-none-cpu-float32.c`](../../../../src/lookup-policy-none-cpu-float32.c) shows the exact squared-Euclidean lookup used to isolate this measurement.
 - [`src/dither-policy-fs.c`](../../../../src/dither-policy-fs.c) applies Floyd--Steinberg error diffusion to float32 working components.
 - [`tools/plot_working_colorspace_measurements.py`](../../../../tools/plot_working_colorspace_measurements.py) owns the controlled commands, measurements, and figures.
 - [`tools/check_working_colorspace_measurements.py`](../../../../tools/check_working_colorspace_measurements.py) validates provenance, the command contract, numeric fields, hashes, and the complete grid.

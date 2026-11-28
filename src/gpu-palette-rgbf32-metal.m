@@ -1,0 +1,285 @@
+/* SPDX-License-Identifier: MIT */
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#endif
+
+#if defined(HAVE_METAL)
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+
+#include <float.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "compat_stub.h"
+#include "gpu-palette.h"
+#include "loader-common.h"
+
+/* Serialize staging and readback within the FP32 Metal context. */
+static pthread_mutex_t g_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLDevice> g_rgbf32_device = nil;
+static id<MTLCommandQueue> g_rgbf32_queue = nil;
+static id<MTLComputePipelineState> g_rgbf32_pipeline = nil;
+static id<MTLBuffer> g_rgbf32_pixels = nil;
+static id<MTLBuffer> g_rgbf32_palette = nil;
+static id<MTLBuffer> g_rgbf32_indexes = nil;
+static char const *const gpu_rgbf32_source[] = {
+#include <generated-metal/gpu-palette-rgbf32-shader.inc.h>
+    NULL
+};
+
+static void
+sixel_gpu_rgbf32_set_message(char const *prefix, NSError *error)
+{
+    char const *detail;
+    char message[512];
+
+    detail = [[error localizedDescription] UTF8String];
+    if (detail == NULL) {
+        sixel_helper_set_additional_message(prefix);
+        return;
+    }
+    (void)snprintf(message, sizeof(message), "%s: %s", prefix, detail);
+    sixel_helper_set_additional_message(message);
+}
+
+static int
+sixel_gpu_rgbf32_prepare_device(void)
+{
+    if (g_rgbf32_queue != nil) {
+        return 1;
+    }
+    g_rgbf32_device = MTLCreateSystemDefaultDevice();
+    if (g_rgbf32_device == nil) {
+        return 0;
+    }
+    g_rgbf32_queue = [g_rgbf32_device newCommandQueue];
+    if (g_rgbf32_queue == nil) {
+        [g_rgbf32_device release];
+        g_rgbf32_device = nil;
+        return 0;
+    }
+    return 1;
+}
+
+int
+sixel_gpu_palette_metal_rgbf32_is_available(void)
+{
+    int available;
+
+    (void)pthread_mutex_lock(&g_rgbf32_lock);
+    @autoreleasepool {
+        available = sixel_gpu_rgbf32_prepare_device();
+    }
+    (void)pthread_mutex_unlock(&g_rgbf32_lock);
+    return available;
+}
+
+static id<MTLBuffer>
+sixel_gpu_rgbf32_reserve(id<MTLBuffer> *buffer, NSUInteger size)
+{
+    id<MTLBuffer> replacement;
+
+    if ([*buffer length] >= size) {
+        return *buffer;
+    }
+    replacement = [g_rgbf32_device newBufferWithLength:size
+        options:MTLResourceStorageModeShared];
+    if (replacement != nil) {
+        [*buffer release];
+        *buffer = replacement;
+    }
+    return replacement;
+}
+
+/* Resolve overlapping distance bounds in double, using the first register
+ * on a tie. This is internal to the Metal dispatch and uses its RGB layout. */
+static int
+sixel_gpu_rgbf32_exact_index(float const *pixel, float const *palette,
+    int ncolors)
+{
+    double minimum, distance, difference;
+    int i, channel, index;
+
+    index = -1;
+    minimum = DBL_MAX;
+    for (i = 0; i < ncolors; ++i) {
+        distance = 0.0;
+        for (channel = 0; channel < 3; ++channel) {
+            difference = (double)pixel[channel] -
+                         (double)palette[3 * i + channel];
+            distance += difference * difference;
+        }
+        if (distance < minimum) {
+            minimum = distance;
+            index = i;
+        }
+    }
+    return index;
+}
+
+static int
+sixel_gpu_rgbf32_prepare_pipeline(void)
+{
+    NSMutableString *source;
+    NSString *chunk;
+    size_t i;
+    MTLCompileOptions *options;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    NSError *error;
+
+    if (g_rgbf32_pipeline != nil) {
+        return 1;
+    }
+    source = [NSMutableString string];
+    for (i = 0; gpu_rgbf32_source[i] != NULL; ++i) {
+        chunk = [NSString stringWithUTF8String:gpu_rgbf32_source[i]];
+        if (chunk == nil) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: could not assemble Metal FP32 source.");
+            return 0;
+        }
+        [source appendString:chunk];
+    }
+    /* The query's error bound and nonfinite checks require safe math. */
+    options = [MTLCompileOptions new];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    /* This option is also available on Metal SDKs before mathMode. */
+    options.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+    error = nil;
+    library = [g_rgbf32_device newLibraryWithSource:source
+        options:options error:&error];
+    [options release];
+    function = [library newFunctionWithName:@"sixel_gpu_palette_rgbf32_none"];
+    if (function != nil) {
+        g_rgbf32_pipeline = [g_rgbf32_device
+            newComputePipelineStateWithFunction:function error:&error];
+    }
+    [function release];
+    [library release];
+    if (g_rgbf32_pipeline == nil) {
+        sixel_gpu_rgbf32_set_message(
+            "gpu palette apply: Metal FP32 pipeline unavailable", error);
+        return 0;
+    }
+    return 1;
+}
+
+SIXELSTATUS
+sixel_gpu_palette_metal_apply_rgbf32(
+    sixel_gpu_palette_request_t const *request)
+{
+    SIXELSTATUS status;
+    id<MTLBuffer> pixels, palette, result;
+    id<MTLCommandBuffer> command;
+    id<MTLComputeCommandEncoder> compute;
+    NSUInteger group, groups;
+    uint32_t counts[2];
+    uint16_t *indexes;
+    float const *samples;
+    size_t i, rechecks, count, pixel_bytes, palette_bytes;
+    int index;
+
+    status = SIXEL_RUNTIME_ERROR;
+    count = request->pixel_count;
+    pixel_bytes = count * 3U * sizeof(float);
+    samples = (float const *)request->pixels;
+    counts[0] = (uint32_t)count;
+    counts[1] = (uint32_t)request->ncolors;
+    rechecks = 0;
+    (void)pthread_mutex_lock(&g_rgbf32_lock);
+    @autoreleasepool {
+        if (!sixel_gpu_rgbf32_prepare_device()) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal is unavailable.");
+            status = SIXEL_FEATURE_ERROR;
+            goto end;
+        }
+        if (pixel_bytes > [g_rgbf32_device maxBufferLength]) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: FP32 frame exceeds Metal buffer limits.");
+            status = SIXEL_BAD_ARGUMENT;
+            goto end;
+        }
+        if (!sixel_gpu_rgbf32_prepare_pipeline()) {
+            goto end;
+        }
+        palette_bytes = (size_t)request->ncolors * 3U * sizeof(float);
+        pixels = sixel_gpu_rgbf32_reserve(&g_rgbf32_pixels, pixel_bytes);
+        palette = sixel_gpu_rgbf32_reserve(&g_rgbf32_palette, palette_bytes);
+        result = sixel_gpu_rgbf32_reserve(&g_rgbf32_indexes,
+            count * sizeof(*indexes));
+        if (pixels == nil || palette == nil || result == nil) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 buffer allocation failed.");
+            status = SIXEL_BAD_ALLOCATION;
+            goto end;
+        }
+        memcpy([pixels contents], samples, pixel_bytes);
+        memcpy([palette contents], request->palette_float, palette_bytes);
+        command = [g_rgbf32_queue commandBuffer];
+        compute = [command computeCommandEncoder];
+        if (compute == nil) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 command encoder failed.");
+            goto end;
+        }
+        [compute setComputePipelineState:g_rgbf32_pipeline];
+        [compute setBuffer:pixels offset:0 atIndex:0];
+        [compute setBuffer:palette offset:0 atIndex:1];
+        [compute setBuffer:result offset:0 atIndex:2];
+        [compute setBytes:counts length:sizeof(counts) atIndex:3];
+        group = [g_rgbf32_pipeline threadExecutionWidth];
+        groups = (count - 1U) / group + 1U;
+        [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+                 threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
+        [compute endEncoding];
+        [command commit];
+        [command waitUntilCompleted];
+        if ([command status] != MTLCommandBufferStatusCompleted) {
+            sixel_gpu_rgbf32_set_message(
+                "gpu palette apply: Metal FP32 command failed",
+                [command error]);
+            goto end;
+        }
+
+        /* Complete exact repairs before publishing any rows to the caller. */
+        indexes = [result contents];
+        for (i = 0; i < count; ++i) {
+            if (indexes[i] < counts[1]) {
+                continue;
+            }
+            index = sixel_gpu_rgbf32_exact_index(samples + 3U * i,
+                request->palette_float, request->ncolors);
+            if (index < 0) {
+                sixel_helper_set_additional_message(
+                    "gpu palette apply: FP32 query has no finite distance.");
+                goto end;
+            }
+            indexes[i] = (uint16_t)index;
+            ++rechecks;
+        }
+        for (i = 0; i < count; ++i) {
+            request->dest[i] = (sixel_index_t)indexes[i];
+        }
+        if (sixel_trace_topic_is_enabled("gpu_contract")) {
+            fprintf(stderr,
+                "LSXGPU2|consumer=palette-apply|"
+                "kernel=sixel_gpu_palette_rgbf32_none|pixels=%"
+                SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "\n",
+                SIXEL_PRINTF_SIZE(count), SIXEL_PRINTF_SIZE(rechecks));
+        }
+        status = SIXEL_OK;
+
+    end:
+        (void)pthread_mutex_unlock(&g_rgbf32_lock);
+    }
+    return status;
+}
+
+#endif /* HAVE_METAL */

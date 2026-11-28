@@ -52,6 +52,7 @@ metal_sources = files(
   '../lookup-policy-5bit-gpu-query.metal',
   '../lookup-policy-6bit-gpu-query.metal',
   '../gpu-palette-legacy-pixel.metal',
+  '../gpu-palette-rgbf32.metal',
   '../lookup-policy-none-gpu-apply.metal',
   '../lookup-policy-5bit-gpu-apply.metal',
   '../lookup-policy-6bit-gpu-apply.metal',

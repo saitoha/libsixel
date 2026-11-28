@@ -60,7 +60,7 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | DITHER-FS | Apply Floyd–Steinberg diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-JAJUNI | Apply Jarvis–Judice–Ninke diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-LSO2 | Apply LSO2 diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
-| DITHER-NONE | Apply plain lookup without dither during palette mapping | done | 8bit | 8bit | 8bit | |
+| DITHER-NONE | Apply plain lookup without dither during palette mapping | done | done | 8bit | 8bit | Metal FP32 uses exhaustive lookup on opaque gamma RGB frames. |
 | DITHER-SIERRA1 | Apply one-row Sierra diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-SIERRA2 | Apply two-row Sierra diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-SIERRA3 | Apply three-row Sierra diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
@@ -85,11 +85,11 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | LOOKUP-FHEDT | Build or query FHEDT lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-GRIDLUT | Build or query grid lookup tables on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-MAHALANOBIS | Build or query Mahalanobis lookup on the GPU | done | 8bit | 8bit | 8bit | |
-| LOOKUP-NONE | Build or query exhaustive palette search on the GPU | done | 8bit | 8bit | 8bit | |
+| LOOKUP-NONE | Build or query exhaustive palette search on the GPU | done | done | 8bit | 8bit | Metal accepts FP32 queries and palette entries. The CPU resolves ambiguous FP32 distances in double precision. |
 | LOOKUP-ORDERED | Build or query ordered lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-RBC | Build or query random ball cover lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-VPTREE | Build or query VP-tree lookup on the GPU | done | 8bit | 8bit | 8bit | |
-| PALETTE-MAP | Set up palette mapping queries and write GPU palette indexes | done | 8bit | n/a | 8bit | Lookup and dither policy kernels compose with the shared stages. |
+| PALETTE-MAP | Set up palette mapping queries and write GPU palette indexes | done | done | n/a | 8bit | Metal maps RGBFLOAT32 with `offload` or `force` and supports the combination of exhaustive lookup and no dithering. |
 | PALETTE-WARD | Select ordered Ward merge pairs for byte RGB palette construction | done | 8bit | 8bit | planned | Native GPU backends return the ordered pairs for FP64 centroid and representative-statistics updates. |
 | PALETTE-WARD-RESIDENT | Apply byte Ward merges, refine integer moments and export resident representatives | done | 8bit | 8bit | planned | |
 | PROGRESSIVE-REPAIR-LOOKUP | Map samples selected by progressive repair to palette indexes | done | 8bit | 8bit | planned | |

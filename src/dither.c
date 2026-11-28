@@ -5035,10 +5035,13 @@ sixel_dither_apply_palette(
             goto end;
         }
     }
-    /* A promoted diffusion buffer is unsupported by the GPU today, but
-     * force still must reach capability validation instead of silently
-     * succeeding on the CPU. Auto may skip this unsupported candidate. */
+    /* FP32 offload uses the same publication path as RGB888. Force must
+     * reach capability validation even when its candidate is unsupported. */
     if ((pipeline_pixelformat == SIXEL_PIXELFORMAT_RGB888 ||
+            (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+             dither->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
+             dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
+             dither->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
             dither->gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
             dither->gpu_policy != SIXEL_GPU_POLICY_OFF) {
         memset(&gpu_request, 0, sizeof(gpu_request));
@@ -5053,6 +5056,9 @@ sixel_dither_apply_palette(
         gpu_request.palette = entries_view.entries;
         gpu_request.palette_size = entries_view.entries_size;
         gpu_request.palette_depth = entries_view.depth;
+        gpu_request.palette_float = float32_view.entries;
+        gpu_request.palette_float_size = float32_view.entries_size;
+        gpu_request.palette_float_depth = float32_view.depth;
         /* The reserved omission key is not a paintable color. Selecting it
          * as a nearest color would omit output without marking a keep, so
          * retained RGB would advance to a color never painted. Use the same
