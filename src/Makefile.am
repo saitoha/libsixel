@@ -209,7 +209,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-encoder-body-gpu-vulkan.lo \
     libsixel_la-progressive-gpu-vulkan.lo \
     libsixel_la-dither-policy-lso2-gpu-vulkan.lo \
-    libsixel_la-dither-policy-none-gpu.lo \
+    libsixel_la-dither-policy-none-vulkan-8bit.lo \
     libsixel_la-dither-policy-a-dither-gpu.lo \
     libsixel_la-dither-policy-x-dither-gpu.lo \
     libsixel_la-dither-policy-bluenoise-gpu.lo \
@@ -221,7 +221,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-dither-policy-sierra1-gpu-vulkan.lo \
     libsixel_la-dither-policy-sierra2-gpu-vulkan.lo \
     libsixel_la-dither-policy-sierra3-gpu-vulkan.lo \
-    libsixel_la-lookup-policy-none-gpu.lo \
+    libsixel_la-lookup-policy-none-vulkan-8bit.lo \
     libsixel_la-lookup-policy-fhedt-gpu.lo \
     libsixel_la-lookup-policy-5bit-gpu.lo \
     libsixel_la-lookup-policy-6bit-gpu.lo \
@@ -246,7 +246,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-ward-metal.lo \
     libsixel_la-palette-kmeans-metal.lo \
     libsixel_la-dither-policy-lso2-gpu-metal.lo \
-    libsixel_la-dither-policy-none-gpu.lo \
+    libsixel_la-dither-policy-none-metal-8bit.lo \
     libsixel_la-dither-policy-a-dither-gpu.lo \
     libsixel_la-dither-policy-x-dither-gpu.lo \
     libsixel_la-dither-policy-bluenoise-gpu.lo \
@@ -264,7 +264,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-decoder-gpu-metal.lo \
     libsixel_la-encoder-body-gpu-metal.lo \
     libsixel_la-lookup-policy-ordered-gpu.lo \
-    libsixel_la-lookup-policy-none-gpu.lo \
+    libsixel_la-lookup-policy-none-metal-8bit.lo \
     libsixel_la-lookup-policy-eytzinger-gpu.lo \
     libsixel_la-lookup-policy-gridlut-gpu.lo \
     libsixel_la-lookup-policy-blockcull-gpu.lo \
@@ -513,7 +513,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-contract.c \
                 $(srcdir)/dither-policy-private.h \
                 $(srcdir)/dither-policy.h \
-                $(srcdir)/dither-policy-none.c \
+                $(srcdir)/dither-policy-none-cpu-8bit.c \
+                $(srcdir)/dither-policy-none-cpu-float32.c \
                 $(srcdir)/dither-policy-fs.c \
                 $(srcdir)/dither-policy-atkinson.c \
                 $(srcdir)/dither-policy-jajuni.c \
@@ -573,7 +574,9 @@ libsixel_la_SOURCES = \
                 $(srcdir)/refresh-spatial.h \
                 $(srcdir)/dither-policy-gpu.c \
                 $(srcdir)/dither-policy-gpu.h \
-                $(srcdir)/dither-policy-none-gpu.c \
+                $(srcdir)/dither-policy-none-metal-8bit.c \
+                $(srcdir)/dither-policy-none-vulkan-8bit.c \
+                $(srcdir)/dither-policy-none-webgpu-8bit.c \
                 $(srcdir)/dither-policy-none-gpu.h \
                 $(srcdir)/dither-policy-a-dither-gpu.c \
                 $(srcdir)/dither-policy-a-dither-gpu.h \
@@ -585,6 +588,9 @@ libsixel_la_SOURCES = \
                 $(srcdir)/gpu-statistics.c \
                 $(srcdir)/lookup-policy-ordered-gpu.c \
                 $(srcdir)/lookup-policy-none-gpu.c \
+                $(srcdir)/lookup-policy-none-metal-8bit.c \
+                $(srcdir)/lookup-policy-none-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-none-webgpu-8bit.c \
                 $(srcdir)/lookup-policy-eytzinger-gpu.c \
                 $(srcdir)/lookup-policy-gridlut-gpu.c \
                 $(srcdir)/lookup-policy-blockcull-gpu.c \
@@ -1191,7 +1197,7 @@ webgpu_consumers = \
     libsixel_la-dither-policy-fs-gpu.lo \
     libsixel_la-dither-policy-jajuni-gpu.lo \
     libsixel_la-dither-policy-lso2-gpu.lo \
-    libsixel_la-dither-policy-none-gpu.lo \
+    libsixel_la-dither-policy-none-webgpu-8bit.lo \
     libsixel_la-dither-policy-sierra1-gpu.lo \
     libsixel_la-dither-policy-sierra2-gpu.lo \
     libsixel_la-dither-policy-sierra3-gpu.lo \
@@ -1209,7 +1215,7 @@ webgpu_consumers = \
     libsixel_la-lookup-policy-fhedt-gpu.lo \
     libsixel_la-lookup-policy-gridlut-gpu.lo \
     libsixel_la-lookup-policy-mahalanobis-gpu.lo \
-    libsixel_la-lookup-policy-none-gpu.lo \
+    libsixel_la-lookup-policy-none-webgpu-8bit.lo \
     libsixel_la-lookup-policy-ordered-gpu.lo \
     libsixel_la-lookup-policy-rbc-gpu.lo \
     libsixel_la-lookup-policy-vptree-gpu.lo

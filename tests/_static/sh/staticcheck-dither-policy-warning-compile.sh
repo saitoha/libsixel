@@ -34,7 +34,8 @@ failed=0
 for source in \
     dither-policy-a-dither.c \
     dither-policy-x-dither.c \
-    dither-policy-none.c \
+    dither-policy-none-cpu-8bit.c \
+    dither-policy-none-cpu-float32.c \
     dither-policy-fs.c
 do
     if ! "$cc_bin" \
@@ -60,7 +61,8 @@ done
 
 if "$cc_bin" -x c -c /dev/null -o "$tmpdir/empty.o" -fanalyzer \
         >/dev/null 2>&1; then
-    for source in dither-policy-none.c dither-policy-fs.c
+    for source in dither-policy-none-cpu-8bit.c \
+        dither-policy-none-cpu-float32.c dither-policy-fs.c
     do
         if ! "$cc_bin" \
                 -DHAVE_CONFIG_H \

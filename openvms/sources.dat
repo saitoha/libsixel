@@ -46,7 +46,8 @@ lookup-policy-ordered-float32.c
 lookup-policy-gridlut-float32.c
 dither.c
 dither-policy.c
-dither-policy-none.c
+dither-policy-none-cpu-8bit.c
+dither-policy-none-cpu-float32.c
 dither-policy-fs.c
 dither-policy-atkinson.c
 dither-policy-jajuni.c
