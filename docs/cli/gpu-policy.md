@@ -45,7 +45,7 @@ Under `auto`, each GPU stage applies the checks in this table before it uses the
 | Ward merge-pair selection | At least 384 clusters, a prepared device pipeline, and at least 64 merges | Skipped |
 | K-means with `backend=auto` | A workload large enough to amortize submission and an already initialized device pipeline | Kept |
 | SIXEL body (Vulkan) | Load headroom decides between spelling the body on the device and composing it only | Kept |
-| SIXEL body (WebGPU) | At least `body_threshold` pixels, and the CPU/GPU chain comparison described in [encoder threading](../threading/encoder.md#gpu-band-composition) | Skipped |
+| SIXEL body (WebGPU) | At least `body_threshold` pixels, and the CPU/GPU chain comparison described in [feedback placement](../encoder/execution-map/README.md#feedback-placement) | Skipped |
 
 Load headroom is the [Vulkan device load rule](../encoder/execution-map/README.md#gpu-construction-and-load-headroom): the stage uses the device only while the measured device load stays low. Under `offload` it always selects the device.
 

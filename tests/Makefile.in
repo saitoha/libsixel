@@ -633,6 +633,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	_support/planner/pipeline/palette_auto_test_common.h \
 	encoder/planning/0072_palette_snapshot_allocation.c \
 	encoder/planning/0071_latest_write_failure.c \
+	encoder/planning/0200_planner_feedback_paced.c \
 	_support/planner/pipeline/palette_features_common.h \
 	_support/planner/pipeline/palette_integration_common.h \
 	_support/planner/pipeline/palette_launch_test_common.c \
@@ -2058,6 +2059,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/planner/pipeline/test_runner-palette_auto_test_common.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/planning/test_runner-0072_palette_snapshot_allocation.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/planning/test_runner-0071_latest_write_failure.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	encoder/planning/test_runner-0200_planner_feedback_paced.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/planner/pipeline/test_runner-palette_launch_test_common.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/planner/pipeline/test_runner-playback_test_common.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/processing/colorspace/test_runner-float_exact_common.$(OBJEXT) \
@@ -5208,6 +5210,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	encoder/planning/$(DEPDIR)/test_runner-0190_prepare_ahead_cancel_new_admission.Po \
 	encoder/planning/$(DEPDIR)/test_runner-0191_prepare_ahead_write_failure_drain.Po \
 	encoder/planning/$(DEPDIR)/test_runner-0192_gpu_ahead_explicit_serial.Po \
+	encoder/planning/$(DEPDIR)/test_runner-0200_planner_feedback_paced.Po \
 	encoder/progressive-refinement/$(DEPDIR)/test_runner-0001_source_snapshot.Po \
 	encoder/progressive-refinement/$(DEPDIR)/test_runner-0002_history_revisions.Po \
 	encoder/progressive-refinement/$(DEPDIR)/test_runner-0008_operation_priority.Po \
@@ -7684,6 +7687,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0090_PALETTE_AUTO_BACKOFF_RESET \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0089_PALETTE_AUTO_BACKOFF \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0072_PALETTE_SNAPSHOT_ALLOCATION \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0200_PLANNER_FEEDBACK_PACED \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0071_LATEST_WRITE_FAILURE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0061_LATEST_DELTA_RESERVATION \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0062_LATEST_DELTA_WIRE_HISTORY \
@@ -12430,6 +12434,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/planner/pipeline/palette_auto_test_common.h \
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/planning/0072_palette_snapshot_allocation.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/planning/0071_latest_write_failure.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    encoder/planning/0200_planner_feedback_paced.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/planner/pipeline/palette_features_common.h \
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/planner/pipeline/palette_integration_common.h \
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/planner/pipeline/palette_launch_test_common.c \
@@ -21840,6 +21845,9 @@ encoder/planning/test_runner-0072_palette_snapshot_allocation.$(OBJEXT):  \
 encoder/planning/test_runner-0071_latest_write_failure.$(OBJEXT):  \
 	encoder/planning/$(am__dirstamp) \
 	encoder/planning/$(DEPDIR)/$(am__dirstamp)
+encoder/planning/test_runner-0200_planner_feedback_paced.$(OBJEXT):  \
+	encoder/planning/$(am__dirstamp) \
+	encoder/planning/$(DEPDIR)/$(am__dirstamp)
 _support/planner/pipeline/test_runner-palette_launch_test_common.$(OBJEXT):  \
 	_support/planner/pipeline/$(am__dirstamp) \
 	_support/planner/pipeline/$(DEPDIR)/$(am__dirstamp)
@@ -28688,6 +28696,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/planning/$(DEPDIR)/test_runner-0190_prepare_ahead_cancel_new_admission.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/planning/$(DEPDIR)/test_runner-0191_prepare_ahead_write_failure_drain.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/planning/$(DEPDIR)/test_runner-0192_gpu_ahead_explicit_serial.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@encoder/planning/$(DEPDIR)/test_runner-0200_planner_feedback_paced.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/progressive-refinement/$(DEPDIR)/test_runner-0001_source_snapshot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/progressive-refinement/$(DEPDIR)/test_runner-0002_history_revisions.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/progressive-refinement/$(DEPDIR)/test_runner-0008_operation_priority.Po@am__quote@ # am--include-marker
@@ -35374,6 +35383,20 @@ encoder/planning/test_runner-0071_latest_write_failure.obj: encoder/planning/007
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder/planning/0071_latest_write_failure.c' object='encoder/planning/test_runner-0071_latest_write_failure.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o encoder/planning/test_runner-0071_latest_write_failure.obj `if test -f 'encoder/planning/0071_latest_write_failure.c'; then $(CYGPATH_W) 'encoder/planning/0071_latest_write_failure.c'; else $(CYGPATH_W) '$(srcdir)/encoder/planning/0071_latest_write_failure.c'; fi`
+
+encoder/planning/test_runner-0200_planner_feedback_paced.o: encoder/planning/0200_planner_feedback_paced.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT encoder/planning/test_runner-0200_planner_feedback_paced.o -MD -MP -MF encoder/planning/$(DEPDIR)/test_runner-0200_planner_feedback_paced.Tpo -c -o encoder/planning/test_runner-0200_planner_feedback_paced.o `test -f 'encoder/planning/0200_planner_feedback_paced.c' || echo '$(srcdir)/'`encoder/planning/0200_planner_feedback_paced.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) encoder/planning/$(DEPDIR)/test_runner-0200_planner_feedback_paced.Tpo encoder/planning/$(DEPDIR)/test_runner-0200_planner_feedback_paced.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder/planning/0200_planner_feedback_paced.c' object='encoder/planning/test_runner-0200_planner_feedback_paced.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o encoder/planning/test_runner-0200_planner_feedback_paced.o `test -f 'encoder/planning/0200_planner_feedback_paced.c' || echo '$(srcdir)/'`encoder/planning/0200_planner_feedback_paced.c
+
+encoder/planning/test_runner-0200_planner_feedback_paced.obj: encoder/planning/0200_planner_feedback_paced.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT encoder/planning/test_runner-0200_planner_feedback_paced.obj -MD -MP -MF encoder/planning/$(DEPDIR)/test_runner-0200_planner_feedback_paced.Tpo -c -o encoder/planning/test_runner-0200_planner_feedback_paced.obj `if test -f 'encoder/planning/0200_planner_feedback_paced.c'; then $(CYGPATH_W) 'encoder/planning/0200_planner_feedback_paced.c'; else $(CYGPATH_W) '$(srcdir)/encoder/planning/0200_planner_feedback_paced.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) encoder/planning/$(DEPDIR)/test_runner-0200_planner_feedback_paced.Tpo encoder/planning/$(DEPDIR)/test_runner-0200_planner_feedback_paced.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder/planning/0200_planner_feedback_paced.c' object='encoder/planning/test_runner-0200_planner_feedback_paced.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o encoder/planning/test_runner-0200_planner_feedback_paced.obj `if test -f 'encoder/planning/0200_planner_feedback_paced.c'; then $(CYGPATH_W) 'encoder/planning/0200_planner_feedback_paced.c'; else $(CYGPATH_W) '$(srcdir)/encoder/planning/0200_planner_feedback_paced.c'; fi`
 
 _support/planner/pipeline/test_runner-palette_launch_test_common.o: _support/planner/pipeline/palette_launch_test_common.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT _support/planner/pipeline/test_runner-palette_launch_test_common.o -MD -MP -MF _support/planner/pipeline/$(DEPDIR)/test_runner-palette_launch_test_common.Tpo -c -o _support/planner/pipeline/test_runner-palette_launch_test_common.o `test -f '_support/planner/pipeline/palette_launch_test_common.c' || echo '$(srcdir)/'`_support/planner/pipeline/palette_launch_test_common.c

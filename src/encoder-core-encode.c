@@ -98,6 +98,7 @@
 #include "gpu-palette.h"
 #include "encoder-body-gpu.h"
 #include "planner.h"
+#include "planner-feedback.h"
 #include "timer.h"
 #if SIXEL_ENABLE_THREADS
 # include "sixel_atomic.h"
