@@ -163,8 +163,8 @@ lso2_gpu_fixture_open_lookup(lso2_gpu_fixture_t *f, int method,
     if (lso2_gpu_fixture_use_method(f, method) != 0) return 1;
     f->lookup->vtbl->unref(f->lookup);
     f->lookup = NULL;
-    if (sixel_gpu_lookup_select(f->allocator, configuration, &f->lookup)
-            != SIXEL_OK) return 1;
+    if (sixel_gpu_lookup_select(f->allocator, configuration, f->device,
+            &f->lookup) != SIXEL_OK) return 1;
     f->prepare.gpu_lookup = f->lookup;
     return 0;
 }
@@ -387,8 +387,8 @@ positional_gpu_open(lso2_gpu_fixture_t *f, int method, int direct)
         lookup.pixelformat = SIXEL_PIXELFORMAT_RGB888;
         f->lookup->vtbl->unref(f->lookup);
         f->lookup = NULL;
-        if (sixel_gpu_lookup_select(f->allocator, &lookup, &f->lookup)
-                != SIXEL_OK) return 1;
+        if (sixel_gpu_lookup_select(f->allocator, &lookup, f->device,
+                &f->lookup) != SIXEL_OK) return 1;
         f->prepare.gpu_lookup = f->lookup;
     }
     return 0;

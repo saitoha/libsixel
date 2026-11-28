@@ -313,7 +313,7 @@ lso2_gpu_fractional_config_check(
         vector, arguments, arguments);
     LSO2_GPU_CHECK(written > 0 && (size_t)written < sizeof(suffix)-used);
     LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator, configuration,
-        &probe.subject) == SIXEL_OK);
+        f.device, &probe.subject) == SIXEL_OK);
     probe.iface.vtbl = &probe_provider_vtbl;
     probe.suffix = suffix;
     f.prepare.gpu_lookup = &probe.iface;
@@ -378,7 +378,7 @@ lso2_gpu_fractional_reuse_check(int kind)
     configuration.fhedt_weights[1] = 1;
     configuration.fhedt_weights[2] = 1;
     LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator, &configuration,
-        &probe.subject) == SIXEL_OK);
+        f.device, &probe.subject) == SIXEL_OK);
     probe.iface.vtbl = &probe_provider_vtbl;
     probe.builds = &builds;
     builds = 0;
@@ -425,7 +425,7 @@ lso2_gpu_fractional_policy_isolation_check(int kind)
         outcome = 1;
         configuration.kind = policy;
         LSO2_GPU_CHECK(sixel_gpu_lookup_select(f[i].allocator,
-            &configuration, &probe[i].subject) == SIXEL_OK);
+            &configuration, f[i].device, &probe[i].subject) == SIXEL_OK);
         probe[i].iface.vtbl = &probe_provider_vtbl;
         probe[i].builds = &builds[i];
         f[i].prepare.gpu_lookup = &probe[i].iface;
@@ -479,8 +479,8 @@ lso2_gpu_batch_fault_check(int fault)
     memset(&configuration,0,sizeof(configuration));
     configuration.kind = SIXEL_LUT_POLICY_BLOCKCULL;
     configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
-    LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator,&configuration,
-        &probe.subject) == SIXEL_OK);
+    LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator, &configuration,
+        f.device, &probe.subject) == SIXEL_OK);
     probe.iface.vtbl = &probe_provider_vtbl;
     probe.batch_fault = fault;
     f.prepare.gpu_lookup = &probe.iface;

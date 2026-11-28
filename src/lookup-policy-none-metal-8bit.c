@@ -3,7 +3,7 @@
 #include "config.h"
 #endif
 #include <string.h>
-#include "lookup-policy-none-gpu.h"
+#include "lookup-policy-none-metal-8bit.h"
 #include "threading.h"
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"

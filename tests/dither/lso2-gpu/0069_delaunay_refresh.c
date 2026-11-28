@@ -28,7 +28,7 @@ test_lso2_gpu_delaunay_refresh(int argc, char **argv)
     configuration.kind = SIXEL_LUT_POLICY_DELAUNAY;
     configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
     LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator,
-        &configuration, &f.lookup) == SIXEL_OK);
+        &configuration, f.device, &f.lookup) == SIXEL_OK);
     f.prepare.gpu_lookup = f.lookup;
     LSO2_GPU_CHECK(lso2_gpu_fixture_baseline(&f, 0) == SIXEL_OK);
     memset(selection, 0, sizeof(selection));

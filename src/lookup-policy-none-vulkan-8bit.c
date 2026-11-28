@@ -4,7 +4,7 @@
 #endif
 #if defined(HAVE_VULKAN)
 #include <string.h>
-#include "lookup-policy-none-gpu.h"
+#include "lookup-policy-none-vulkan-8bit.h"
 #include "threading.h"
 #include "sixel_atomic.h"
 static char const *const none_v8_chunks[] = {

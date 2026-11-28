@@ -87,7 +87,8 @@ lso2_gpu_batch_equivalence(unsigned int count, int transparent, int deferred,
     memset(&config,0,sizeof(config));
     config.kind = SIXEL_LUT_POLICY_NONE;
     config.pixelformat = SIXEL_PIXELFORMAT_RGB888;
-    LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator,&config,&f.lookup)
+    LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator, &config,
+        f.device, &f.lookup)
         == SIXEL_OK);
     f.prepare.gpu_lookup = f.lookup;
     LSO2_GPU_CHECK(lso2_gpu_fixture_prepare(&f) == SIXEL_OK);
@@ -96,7 +97,8 @@ lso2_gpu_batch_equivalence(unsigned int count, int transparent, int deferred,
     f.lookup->vtbl->unref(f.lookup);
     f.lookup = NULL;
     config.kind = SIXEL_LUT_POLICY_BLOCKCULL;
-    LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator,&config,&f.lookup)
+    LSO2_GPU_CHECK(sixel_gpu_lookup_select(f.allocator, &config,
+        f.device, &f.lookup)
         == SIXEL_OK);
     f.prepare.gpu_lookup = f.lookup;
     LSO2_GPU_CHECK(lso2_gpu_fixture_prepare(&f) == SIXEL_OK);

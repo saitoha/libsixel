@@ -93,6 +93,8 @@ sixel_gpu_lookup_compat_apply(sixel_gpu_palette_request_t const *request)
     (void)pthread_mutex_lock(&gpu_compat_gate);
     status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
     if (SIXEL_FAILED(status)) goto end;
+    status = sixel_gpu_device_acquire(&device);
+    if (status != SIXEL_OK) goto end;
     cached = gpu_compat_providers;
     while (cached != NULL && cached->kind != configuration.kind) {
         cached = cached->next;
@@ -104,7 +106,7 @@ sixel_gpu_lookup_compat_apply(sixel_gpu_palette_request_t const *request)
             goto end;
         }
         status = sixel_gpu_lookup_select(allocator, &configuration,
-            &cached->provider);
+            device, &cached->provider);
         if (status != SIXEL_OK) {
             free(cached);
             goto end;
@@ -117,7 +119,8 @@ sixel_gpu_lookup_compat_apply(sixel_gpu_palette_request_t const *request)
             sizeof(configuration)) != 0) {
         /* Providers freeze resolved settings. Replace only after successful
          * construction, retaining at most one idle provider per policy. */
-        status = sixel_gpu_lookup_select(allocator, &configuration, &provider);
+        status = sixel_gpu_lookup_select(allocator, &configuration, device,
+            &provider);
         if (status != SIXEL_OK) goto end;
         cached->provider->vtbl->unref(cached->provider);
         cached->provider = provider;
@@ -135,8 +138,6 @@ sixel_gpu_lookup_compat_apply(sixel_gpu_palette_request_t const *request)
     execution.ncolors = entries.colors;
     execution.pixelformat = request->pixelformat;
     execution.colorspace = SIXEL_COLORSPACE_SRGB;
-    status = sixel_gpu_device_acquire(&device);
-    if (SIXEL_FAILED(status)) goto end;
     status = cached->provider->vtbl->prepare(cached->provider, &execution,
         device, &plan);
     if (SIXEL_FAILED(status)) goto end;
