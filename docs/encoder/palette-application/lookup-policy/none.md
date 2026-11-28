@@ -72,7 +72,7 @@ For a SIXEL palette, `K` is bounded, but the factor remains important because th
 
 `none` is a libsixel descriptive name: no lookup acceleration. It is not the claim that palette application does no work.
 
-The CPU components are [`lookup-policy-none-cpu-8bit.c`](../../../../src/lookup-policy-none-cpu-8bit.c) and [`lookup-policy-none-cpu-float32.c`](../../../../src/lookup-policy-none-cpu-float32.c), and selector-level monochrome handling is in [`lookup-policy.c`](../../../../src/lookup-policy.c). Metal uses [`lookup-policy-none-gpu-metal.inc.h`](../../../../src/lookup-policy-none-gpu-metal.inc.h) for byte lookup, including the matrix-product path, and [`gpu-palette-rgbf32.metal`](../../../../src/gpu-palette-rgbf32.metal) for FP32 lookup.
+The CPU components are [`lookup-policy-none-cpu-8bit.c`](../../../../src/lookup-policy-none-cpu-8bit.c) and [`lookup-policy-none-cpu-float32.c`](../../../../src/lookup-policy-none-cpu-float32.c), and selector-level monochrome handling is in [`lookup-policy.c`](../../../../src/lookup-policy.c). The [byte GPU selector](../../../../src/lookup-policy-none-gpu.c) chooses a preparer by the device's program format. The [Metal](../../../../src/lookup-policy-none-metal-8bit.c), [Vulkan](../../../../src/lookup-policy-none-vulkan-8bit.c) and [WebGPU](../../../../src/lookup-policy-none-webgpu-8bit.c) preparers each own their plan and bindings. Metal uses [`lookup-policy-none-gpu-metal.inc.h`](../../../../src/lookup-policy-none-gpu-metal.inc.h) for byte lookup, including the matrix-product path. [`gpu-palette-rgbf32-metal.m`](../../../../src/gpu-palette-rgbf32-metal.m) owns the distinct FP32 application path, with [`gpu-palette-rgbf32.metal`](../../../../src/gpu-palette-rgbf32.metal) for the lookup.
 
 ## Test coverage
 

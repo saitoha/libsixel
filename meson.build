@@ -2715,7 +2715,8 @@ endif
 message('Float lookup exact SIMD flags: ' + ' '.join(float_lookup_c_args))
 
 amalgamated_dither_policy_sources = files(
-  'src/dither-policy-none.c',
+  'src/dither-policy-none-cpu-8bit.c',
+  'src/dither-policy-none-cpu-float32.c',
   'src/dither-policy-fs.c',
   'src/dither-policy-atkinson.c',
   'src/dither-policy-jajuni.c',

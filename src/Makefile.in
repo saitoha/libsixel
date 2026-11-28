@@ -354,7 +354,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/oklch-lattice256.h $(srcdir)/dither-policy.c \
 	$(srcdir)/dither-policy-contract.c \
 	$(srcdir)/dither-policy-private.h $(srcdir)/dither-policy.h \
-	$(srcdir)/dither-policy-none.c $(srcdir)/dither-policy-fs.c \
+	$(srcdir)/dither-policy-none-cpu-8bit.c \
+	$(srcdir)/dither-policy-none-cpu-float32.c \
+	$(srcdir)/dither-policy-fs.c \
 	$(srcdir)/dither-policy-atkinson.c \
 	$(srcdir)/dither-policy-jajuni.c \
 	$(srcdir)/dither-policy-stucki.c \
@@ -404,7 +406,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/delta-residual.h $(srcdir)/refresh-horizontal8.h \
 	$(srcdir)/refresh-spatial.c $(srcdir)/refresh-spatial.h \
 	$(srcdir)/dither-policy-gpu.c $(srcdir)/dither-policy-gpu.h \
-	$(srcdir)/dither-policy-none-gpu.c \
+	$(srcdir)/dither-policy-none-metal-8bit.c \
+	$(srcdir)/dither-policy-none-vulkan-8bit.c \
+	$(srcdir)/dither-policy-none-webgpu-8bit.c \
 	$(srcdir)/dither-policy-none-gpu.h \
 	$(srcdir)/dither-policy-a-dither-gpu.c \
 	$(srcdir)/dither-policy-a-dither-gpu.h \
@@ -415,6 +419,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/gpu-palette.c $(srcdir)/gpu-statistics.c \
 	$(srcdir)/lookup-policy-ordered-gpu.c \
 	$(srcdir)/lookup-policy-none-gpu.c \
+	$(srcdir)/lookup-policy-none-metal-8bit.c \
+	$(srcdir)/lookup-policy-none-vulkan-8bit.c \
+	$(srcdir)/lookup-policy-none-webgpu-8bit.c \
 	$(srcdir)/lookup-policy-eytzinger-gpu.c \
 	$(srcdir)/lookup-policy-gridlut-gpu.c \
 	$(srcdir)/lookup-policy-blockcull-gpu.c \
@@ -726,7 +733,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-contract.lo \
-@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-cpu-8bit.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-cpu-float32.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-fs.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-atkinson.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-jajuni.lo \
@@ -755,7 +763,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-delta-residual.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-refresh-spatial.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-gpu.lo \
-@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-gpu.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-metal-8bit.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-vulkan-8bit.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-webgpu-8bit.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-a-dither-gpu.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-x-dither-gpu.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-bluenoise-gpu.lo \
@@ -763,6 +773,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-statistics.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-ordered-gpu.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-none-gpu.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-none-metal-8bit.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-none-vulkan-8bit.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-none-webgpu-8bit.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-eytzinger-gpu.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-gridlut-gpu.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-blockcull-gpu.lo \
@@ -960,8 +973,11 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-lso2.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-none-gpu.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-none.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-none-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu.Plo \
@@ -1095,6 +1111,9 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-none-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-lookup-policy-none-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo \
@@ -1699,7 +1718,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-encoder-body-gpu-vulkan.lo \
     libsixel_la-progressive-gpu-vulkan.lo \
     libsixel_la-dither-policy-lso2-gpu-vulkan.lo \
-    libsixel_la-dither-policy-none-gpu.lo \
+    libsixel_la-dither-policy-none-vulkan-8bit.lo \
     libsixel_la-dither-policy-a-dither-gpu.lo \
     libsixel_la-dither-policy-x-dither-gpu.lo \
     libsixel_la-dither-policy-bluenoise-gpu.lo \
@@ -1711,7 +1730,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-dither-policy-sierra1-gpu-vulkan.lo \
     libsixel_la-dither-policy-sierra2-gpu-vulkan.lo \
     libsixel_la-dither-policy-sierra3-gpu-vulkan.lo \
-    libsixel_la-lookup-policy-none-gpu.lo \
+    libsixel_la-lookup-policy-none-vulkan-8bit.lo \
     libsixel_la-lookup-policy-fhedt-gpu.lo \
     libsixel_la-lookup-policy-5bit-gpu.lo \
     libsixel_la-lookup-policy-6bit-gpu.lo \
@@ -1732,7 +1751,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-ward-metal.lo \
     libsixel_la-palette-kmeans-metal.lo \
     libsixel_la-dither-policy-lso2-gpu-metal.lo \
-    libsixel_la-dither-policy-none-gpu.lo \
+    libsixel_la-dither-policy-none-metal-8bit.lo \
     libsixel_la-dither-policy-a-dither-gpu.lo \
     libsixel_la-dither-policy-x-dither-gpu.lo \
     libsixel_la-dither-policy-bluenoise-gpu.lo \
@@ -1750,7 +1769,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-decoder-gpu-metal.lo \
     libsixel_la-encoder-body-gpu-metal.lo \
     libsixel_la-lookup-policy-ordered-gpu.lo \
-    libsixel_la-lookup-policy-none-gpu.lo \
+    libsixel_la-lookup-policy-none-metal-8bit.lo \
     libsixel_la-lookup-policy-eytzinger-gpu.lo \
     libsixel_la-lookup-policy-gridlut-gpu.lo \
     libsixel_la-lookup-policy-blockcull-gpu.lo \
@@ -1952,7 +1971,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-contract.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-private.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-cpu-8bit.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-cpu-float32.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-fs.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-atkinson.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-jajuni.c \
@@ -2012,7 +2032,9 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/refresh-spatial.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-gpu.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-gpu.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-gpu.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-metal-8bit.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-vulkan-8bit.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-webgpu-8bit.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-gpu.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-a-dither-gpu.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-a-dither-gpu.h \
@@ -2024,6 +2046,9 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-statistics.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-ordered-gpu.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-gpu.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-metal-8bit.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-vulkan-8bit.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-webgpu-8bit.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-eytzinger-gpu.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-gridlut-gpu.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-blockcull-gpu.c \
@@ -2501,7 +2526,7 @@ webgpu_headers = $(webgpu_shaders:.wgsl=-wgsl.inc.h)
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-fs-gpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-jajuni-gpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-lso2-gpu.lo \
-@HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-none-gpu.lo \
+@HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-none-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-sierra1-gpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-sierra2-gpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-sierra3-gpu.lo \
@@ -2519,7 +2544,7 @@ webgpu_headers = $(webgpu_shaders:.wgsl=-wgsl.inc.h)
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-fhedt-gpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-gridlut-gpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-mahalanobis-gpu.lo \
-@HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-none-gpu.lo \
+@HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-none-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-ordered-gpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-rbc-gpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-vptree-gpu.lo
@@ -2671,8 +2696,11 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-gpu.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu.Plo@am__quote@ # am--include-marker
@@ -2806,6 +2834,9 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo@am__quote@ # am--include-marker
@@ -3463,12 +3494,19 @@ libsixel_la-dither-policy-contract.lo: dither-policy-contract.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-contract.lo `test -f 'dither-policy-contract.c' || echo '$(srcdir)/'`dither-policy-contract.c
 
-libsixel_la-dither-policy-none.lo: dither-policy-none.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-none.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-none.Tpo -c -o libsixel_la-dither-policy-none.lo `test -f 'dither-policy-none.c' || echo '$(srcdir)/'`dither-policy-none.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-none.Tpo $(DEPDIR)/libsixel_la-dither-policy-none.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-policy-none.c' object='libsixel_la-dither-policy-none.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-none-cpu-8bit.lo: dither-policy-none-cpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-none-cpu-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Tpo -c -o libsixel_la-dither-policy-none-cpu-8bit.lo `test -f 'dither-policy-none-cpu-8bit.c' || echo '$(srcdir)/'`dither-policy-none-cpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-policy-none-cpu-8bit.c' object='libsixel_la-dither-policy-none-cpu-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-none.lo `test -f 'dither-policy-none.c' || echo '$(srcdir)/'`dither-policy-none.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-none-cpu-8bit.lo `test -f 'dither-policy-none-cpu-8bit.c' || echo '$(srcdir)/'`dither-policy-none-cpu-8bit.c
+
+libsixel_la-dither-policy-none-cpu-float32.lo: dither-policy-none-cpu-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-none-cpu-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Tpo -c -o libsixel_la-dither-policy-none-cpu-float32.lo `test -f 'dither-policy-none-cpu-float32.c' || echo '$(srcdir)/'`dither-policy-none-cpu-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-policy-none-cpu-float32.c' object='libsixel_la-dither-policy-none-cpu-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-none-cpu-float32.lo `test -f 'dither-policy-none-cpu-float32.c' || echo '$(srcdir)/'`dither-policy-none-cpu-float32.c
 
 libsixel_la-dither-policy-fs.lo: dither-policy-fs.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-fs.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-fs.Tpo -c -o libsixel_la-dither-policy-fs.lo `test -f 'dither-policy-fs.c' || echo '$(srcdir)/'`dither-policy-fs.c
@@ -3666,12 +3704,26 @@ libsixel_la-dither-policy-gpu.lo: dither-policy-gpu.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-gpu.lo `test -f 'dither-policy-gpu.c' || echo '$(srcdir)/'`dither-policy-gpu.c
 
-libsixel_la-dither-policy-none-gpu.lo: dither-policy-none-gpu.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-none-gpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-none-gpu.Tpo -c -o libsixel_la-dither-policy-none-gpu.lo `test -f 'dither-policy-none-gpu.c' || echo '$(srcdir)/'`dither-policy-none-gpu.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-none-gpu.Tpo $(DEPDIR)/libsixel_la-dither-policy-none-gpu.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-policy-none-gpu.c' object='libsixel_la-dither-policy-none-gpu.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-none-metal-8bit.lo: dither-policy-none-metal-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-none-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-none-metal-8bit.Tpo -c -o libsixel_la-dither-policy-none-metal-8bit.lo `test -f 'dither-policy-none-metal-8bit.c' || echo '$(srcdir)/'`dither-policy-none-metal-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-none-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-none-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-policy-none-metal-8bit.c' object='libsixel_la-dither-policy-none-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-none-gpu.lo `test -f 'dither-policy-none-gpu.c' || echo '$(srcdir)/'`dither-policy-none-gpu.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-none-metal-8bit.lo `test -f 'dither-policy-none-metal-8bit.c' || echo '$(srcdir)/'`dither-policy-none-metal-8bit.c
+
+libsixel_la-dither-policy-none-vulkan-8bit.lo: dither-policy-none-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-none-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Tpo -c -o libsixel_la-dither-policy-none-vulkan-8bit.lo `test -f 'dither-policy-none-vulkan-8bit.c' || echo '$(srcdir)/'`dither-policy-none-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-policy-none-vulkan-8bit.c' object='libsixel_la-dither-policy-none-vulkan-8bit.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-none-vulkan-8bit.lo `test -f 'dither-policy-none-vulkan-8bit.c' || echo '$(srcdir)/'`dither-policy-none-vulkan-8bit.c
+
+libsixel_la-dither-policy-none-webgpu-8bit.lo: dither-policy-none-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-none-webgpu-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Tpo -c -o libsixel_la-dither-policy-none-webgpu-8bit.lo `test -f 'dither-policy-none-webgpu-8bit.c' || echo '$(srcdir)/'`dither-policy-none-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-policy-none-webgpu-8bit.c' object='libsixel_la-dither-policy-none-webgpu-8bit.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-policy-none-webgpu-8bit.lo `test -f 'dither-policy-none-webgpu-8bit.c' || echo '$(srcdir)/'`dither-policy-none-webgpu-8bit.c
 
 libsixel_la-dither-policy-a-dither-gpu.lo: dither-policy-a-dither-gpu.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-policy-a-dither-gpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-a-dither-gpu.Tpo -c -o libsixel_la-dither-policy-a-dither-gpu.lo `test -f 'dither-policy-a-dither-gpu.c' || echo '$(srcdir)/'`dither-policy-a-dither-gpu.c
@@ -3721,6 +3773,27 @@ libsixel_la-lookup-policy-none-gpu.lo: lookup-policy-none-gpu.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup-policy-none-gpu.c' object='libsixel_la-lookup-policy-none-gpu.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy-none-gpu.lo `test -f 'lookup-policy-none-gpu.c' || echo '$(srcdir)/'`lookup-policy-none-gpu.c
+
+libsixel_la-lookup-policy-none-metal-8bit.lo: lookup-policy-none-metal-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-lookup-policy-none-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-none-metal-8bit.Tpo -c -o libsixel_la-lookup-policy-none-metal-8bit.lo `test -f 'lookup-policy-none-metal-8bit.c' || echo '$(srcdir)/'`lookup-policy-none-metal-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-none-metal-8bit.Tpo $(DEPDIR)/libsixel_la-lookup-policy-none-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup-policy-none-metal-8bit.c' object='libsixel_la-lookup-policy-none-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy-none-metal-8bit.lo `test -f 'lookup-policy-none-metal-8bit.c' || echo '$(srcdir)/'`lookup-policy-none-metal-8bit.c
+
+libsixel_la-lookup-policy-none-vulkan-8bit.lo: lookup-policy-none-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-lookup-policy-none-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Tpo -c -o libsixel_la-lookup-policy-none-vulkan-8bit.lo `test -f 'lookup-policy-none-vulkan-8bit.c' || echo '$(srcdir)/'`lookup-policy-none-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Tpo $(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup-policy-none-vulkan-8bit.c' object='libsixel_la-lookup-policy-none-vulkan-8bit.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy-none-vulkan-8bit.lo `test -f 'lookup-policy-none-vulkan-8bit.c' || echo '$(srcdir)/'`lookup-policy-none-vulkan-8bit.c
+
+libsixel_la-lookup-policy-none-webgpu-8bit.lo: lookup-policy-none-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-lookup-policy-none-webgpu-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Tpo -c -o libsixel_la-lookup-policy-none-webgpu-8bit.lo `test -f 'lookup-policy-none-webgpu-8bit.c' || echo '$(srcdir)/'`lookup-policy-none-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Tpo $(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup-policy-none-webgpu-8bit.c' object='libsixel_la-lookup-policy-none-webgpu-8bit.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy-none-webgpu-8bit.lo `test -f 'lookup-policy-none-webgpu-8bit.c' || echo '$(srcdir)/'`lookup-policy-none-webgpu-8bit.c
 
 libsixel_la-lookup-policy-eytzinger-gpu.lo: lookup-policy-eytzinger-gpu.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-lookup-policy-eytzinger-gpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-eytzinger-gpu.Tpo -c -o libsixel_la-lookup-policy-eytzinger-gpu.lo `test -f 'lookup-policy-eytzinger-gpu.c' || echo '$(srcdir)/'`lookup-policy-eytzinger-gpu.c
@@ -5090,8 +5163,11 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-gpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu.Plo
@@ -5225,6 +5301,9 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo
@@ -5407,8 +5486,11 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-gpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu.Plo
@@ -5542,6 +5624,9 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-cpu-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo

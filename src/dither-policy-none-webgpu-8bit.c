@@ -2,6 +2,7 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
+#if !defined(HAVE_METAL) && !defined(HAVE_VULKAN) && defined(HAVE_WEBGPU)
 #include <math.h>
 #include "frame.h"
 #include <string.h>
@@ -13,39 +14,15 @@
 #include "options.h"
 #include "dither-common-pipeline.h"
 
-#if defined(HAVE_METAL)
-static char const *const d_none_prefix[] = {
-#include <generated-metal/dither-policy-none-gpu-prefix-shader.inc.h>
-};
-static char const *const d_none_suffix[] = {
-#include <generated-metal/dither-policy-none-gpu-shader.inc.h>
-};
-static char const *const d_none_legacy[] = {
-#include <generated-metal/dither-policy-none-gpu-query-shader.inc.h>
-};
-#elif defined(HAVE_VULKAN)
-static char const *const d_none_prefix[] = {
-#include <generated-vulkan/dither-policy-none-gpu-prefix-shader.inc.h>
-};
-static char const *const d_none_suffix[] = {
-#include <generated-vulkan/dither-policy-none-gpu-shader.inc.h>
-};
-#elif defined(HAVE_WEBGPU)
-static char const *const d_none_prefix[] = { NULL };
-static char const *const d_none_suffix[] = {
+static char const *const d_none_w8_prefix[] = { NULL };
+static char const *const d_none_w8_suffix[] = {
 #include <dither-policy-none-wgsl.inc.h>
 #include <gpu-palette-wgsl.inc.h>
 };
-#else
-static char const *const d_none_prefix[] = { NULL };
-static char const *const d_none_suffix[] = { NULL };
-#endif
-#if !defined(HAVE_METAL)
-static char const *const d_none_legacy[] = { NULL };
-#endif
+static char const *const d_none_w8_legacy[] = { NULL };
 
 static SIXELSTATUS
-d_none_resolve(sixel_gpu_palette_request_t *effective,
+d_none_w8_resolve(sixel_gpu_palette_request_t *effective,
     sixel_gpu_palette_request_t const *request)
 {
     *effective = *request;
@@ -54,15 +31,15 @@ d_none_resolve(sixel_gpu_palette_request_t *effective,
 
 sixel_gpu_dither_program_t const sixel_dither_none_gpu_program = {
     "none",
-    d_none_prefix, sizeof(d_none_prefix) / sizeof(char const *),
-    d_none_suffix, sizeof(d_none_suffix) / sizeof(char const *),
-    d_none_legacy, sizeof(d_none_legacy) / sizeof(char const *),
-    d_none_resolve
+    d_none_w8_prefix, sizeof(d_none_w8_prefix) / sizeof(char const *),
+    d_none_w8_suffix, sizeof(d_none_w8_suffix) / sizeof(char const *),
+    d_none_w8_legacy, sizeof(d_none_w8_legacy) / sizeof(char const *),
+    d_none_w8_resolve
 };
 
 /* Prepared options and lookup code are frozen per plan. The transport
  * only transfers buffers and runs this policy's supplied shader code. */
-typedef struct d_none_plan {
+typedef struct d_none_w8_plan {
     sixel_gpu_dither_plan_interface_t iface;
     sixel_atomic_u32_t ref, busy;
     sixel_allocator_t *allocator;
@@ -71,32 +48,32 @@ typedef struct d_none_plan {
     sixel_indexed_frame_description_t output;
     sixel_dither_policy_prepare_request_t configuration;
     unsigned char palette[768], comparison[768];
-} d_none_plan_t;
+} d_none_w8_plan_t;
 
-typedef struct d_none_preparer {
+typedef struct d_none_w8_preparer {
     sixel_gpu_dither_preparer_interface_t iface;
     sixel_atomic_u32_t ref;
     sixel_allocator_t *allocator;
     sixel_dither_policy_prepare_request_t configuration;
     int configured;
-} d_none_preparer_t;
+} d_none_w8_preparer_t;
 
 static void
-d_none_plan_ref(sixel_gpu_dither_plan_interface_t *self)
+d_none_w8_plan_ref(sixel_gpu_dither_plan_interface_t *self)
 {
-    d_none_plan_t *plan;
+    d_none_w8_plan_t *plan;
 
-    plan = (d_none_plan_t *)self;
+    plan = (d_none_w8_plan_t *)self;
     (void)sixel_atomic_fetch_add_u32(&plan->ref, 1);
 }
 
 static void
-d_none_plan_unref(sixel_gpu_dither_plan_interface_t *self)
+d_none_w8_plan_unref(sixel_gpu_dither_plan_interface_t *self)
 {
-    d_none_plan_t *plan;
+    d_none_w8_plan_t *plan;
     sixel_allocator_t *allocator;
 
-    plan = (d_none_plan_t *)self;
+    plan = (d_none_w8_plan_t *)self;
     if (sixel_atomic_fetch_sub_u32(&plan->ref, 1) != 1) return;
     allocator = plan->allocator;
     sixel_gpu_program_destroy(plan->program);
@@ -107,7 +84,7 @@ d_none_plan_unref(sixel_gpu_dither_plan_interface_t *self)
 }
 
 static SIXELSTATUS
-d_none_execute(d_none_plan_t *plan,
+d_none_w8_execute(d_none_w8_plan_t *plan,
     sixel_gpu_dither_run_request_t const *run)
 {
     sixel_gpu_palette_request_t request;
@@ -180,7 +157,6 @@ d_none_execute(d_none_plan_t *plan,
     request.dither_program = &sixel_dither_none_gpu_program;
     request.dest = run->result->indexes;
     request.pixels = source.pixels;
-    request.source_buffer = sixel_frame_get_gpu_pixels(run->source);
     request.pixel_count = run->result->pixels;
     request.width = source.width;
     request.height = source.height;
@@ -250,24 +226,24 @@ d_none_execute(d_none_plan_t *plan,
 }
 
 static SIXELSTATUS
-d_none_run(sixel_gpu_dither_plan_interface_t *self,
+d_none_w8_run(sixel_gpu_dither_plan_interface_t *self,
     sixel_gpu_dither_run_request_t const *request)
 {
-    d_none_plan_t *plan;
+    d_none_w8_plan_t *plan;
     SIXELSTATUS status;
 
-    plan = (d_none_plan_t *)self;
+    plan = (d_none_w8_plan_t *)self;
     if (sixel_atomic_fetch_add_u32(&plan->busy, 1) != 0) {
         (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
         return SIXEL_LOGIC_ERROR;
     }
-    status = d_none_execute(plan, request);
+    status = d_none_w8_execute(plan, request);
     (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
     return status;
 }
 
 static SIXELSTATUS
-d_none_deferred(sixel_gpu_dither_plan_interface_t const *self,
+d_none_w8_deferred(sixel_gpu_dither_plan_interface_t const *self,
     sixel_gpu_dither_deferred_interface_t **result)
 {
     (void)self;
@@ -276,27 +252,27 @@ d_none_deferred(sixel_gpu_dither_plan_interface_t const *self,
     return SIXEL_FEATURE_ERROR;
 }
 
-static sixel_gpu_dither_plan_vtbl_t const d_none_plan_vtbl = {
-    d_none_plan_ref, d_none_plan_unref,
-    d_none_run, d_none_deferred
+static sixel_gpu_dither_plan_vtbl_t const d_none_w8_plan_vtbl = {
+    d_none_w8_plan_ref, d_none_w8_plan_unref,
+    d_none_w8_run, d_none_w8_deferred
 };
 
 static void
-d_none_ref(sixel_gpu_dither_preparer_interface_t *self)
+d_none_w8_ref(sixel_gpu_dither_preparer_interface_t *self)
 {
-    d_none_preparer_t *preparer;
+    d_none_w8_preparer_t *preparer;
 
-    preparer = (d_none_preparer_t *)self;
+    preparer = (d_none_w8_preparer_t *)self;
     (void)sixel_atomic_fetch_add_u32(&preparer->ref, 1);
 }
 
 static void
-d_none_unref(sixel_gpu_dither_preparer_interface_t *self)
+d_none_w8_unref(sixel_gpu_dither_preparer_interface_t *self)
 {
-    d_none_preparer_t *preparer;
+    d_none_w8_preparer_t *preparer;
     sixel_allocator_t *allocator;
 
-    preparer = (d_none_preparer_t *)self;
+    preparer = (d_none_w8_preparer_t *)self;
     if (sixel_atomic_fetch_sub_u32(&preparer->ref, 1) != 1) return;
     allocator = preparer->allocator;
     sixel_allocator_free(allocator, preparer);
@@ -304,10 +280,10 @@ d_none_unref(sixel_gpu_dither_preparer_interface_t *self)
 }
 
 static SIXELSTATUS
-d_none_configure(sixel_gpu_dither_preparer_interface_t *self,
+d_none_w8_configure(sixel_gpu_dither_preparer_interface_t *self,
     sixel_dither_policy_prepare_request_t const *request)
 {
-    d_none_preparer_t *preparer;
+    d_none_w8_preparer_t *preparer;
 
     if (request == NULL ||
             request->options.method_for_diffuse != SIXEL_DIFFUSE_NONE ||
@@ -319,32 +295,32 @@ d_none_configure(sixel_gpu_dither_preparer_interface_t *self,
              request->method_for_scan != SIXEL_SCAN_SERPENTINE))
         return SIXEL_FEATURE_ERROR;
 
-    preparer = (d_none_preparer_t *)self;
+    preparer = (d_none_w8_preparer_t *)self;
     preparer->configuration = *request;
     preparer->configured = 1;
     return SIXEL_OK;
 }
 
 static SIXELSTATUS
-d_none_configuration(sixel_gpu_dither_preparer_interface_t const *self,
+d_none_w8_configuration(sixel_gpu_dither_preparer_interface_t const *self,
     sixel_dither_policy_prepare_request_t *request)
 {
-    d_none_preparer_t const *preparer;
+    d_none_w8_preparer_t const *preparer;
 
     if (request == NULL) return SIXEL_BAD_ARGUMENT;
-    preparer = (d_none_preparer_t const *)self;
+    preparer = (d_none_w8_preparer_t const *)self;
     if (!preparer->configured) return SIXEL_LOGIC_ERROR;
     *request = preparer->configuration;
     return SIXEL_OK;
 }
 
 static SIXELSTATUS
-d_none_prepare(sixel_gpu_dither_preparer_interface_t const *self,
+d_none_w8_prepare(sixel_gpu_dither_preparer_interface_t const *self,
     sixel_gpu_dither_prepare_request_t const *request,
     sixel_gpu_dither_plan_interface_t **result)
 {
-    d_none_preparer_t const *preparer;
-    d_none_plan_t *plan;
+    d_none_w8_preparer_t const *preparer;
+    d_none_w8_plan_t *plan;
     sixel_gpu_lookup_plan_interface_t *lookup;
     sixel_lookup_execution_request_t execution;
     sixel_palette_entries_view_t entries;
@@ -354,7 +330,7 @@ d_none_prepare(sixel_gpu_dither_preparer_interface_t const *self,
 
     if (result == NULL) return SIXEL_BAD_ARGUMENT;
     *result = NULL;
-    preparer = (d_none_preparer_t const *)self;
+    preparer = (d_none_w8_preparer_t const *)self;
     if (!preparer->configured) return SIXEL_LOGIC_ERROR;
     if (request == NULL || request->lookup == NULL ||
             request->device == NULL || request->working_palette == NULL ||
@@ -382,7 +358,7 @@ d_none_prepare(sixel_gpu_dither_preparer_interface_t const *self,
             wire.count != entries.entry_count) return SIXEL_BAD_ARGUMENT;
     plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
     if (plan == NULL) return SIXEL_BAD_ALLOCATION;
-    plan->iface.vtbl = &d_none_plan_vtbl;
+    plan->iface.vtbl = &d_none_w8_plan_vtbl;
     plan->ref = 1;
     plan->allocator = preparer->allocator;
     sixel_allocator_ref(plan->allocator);
@@ -411,16 +387,16 @@ d_none_prepare(sixel_gpu_dither_preparer_interface_t const *self,
             &sixel_dither_none_gpu_program, &plan->program);
     if (lookup != NULL) lookup->vtbl->unref(lookup);
     if (status != SIXEL_OK) {
-        d_none_plan_unref(&plan->iface);
+        d_none_w8_plan_unref(&plan->iface);
         return status;
     }
     *result = &plan->iface;
     return SIXEL_OK;
 }
 
-static sixel_gpu_dither_preparer_vtbl_t const d_none_vtbl = {
-    d_none_ref, d_none_unref, d_none_configure,
-    d_none_configuration, d_none_prepare
+static sixel_gpu_dither_preparer_vtbl_t const d_none_w8_vtbl = {
+    d_none_w8_ref, d_none_w8_unref, d_none_w8_configure,
+    d_none_w8_configuration, d_none_w8_prepare
 };
 
 /* Ownership escapes through the returned component interface. */
@@ -429,16 +405,16 @@ static sixel_gpu_dither_preparer_vtbl_t const d_none_vtbl = {
 # pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
 #endif
 SIXELSTATUS
-sixel_dither_policy_none_gpu_new(sixel_allocator_t *allocator,
+sixel_dither_policy_none_webgpu_8bit_new(sixel_allocator_t *allocator,
     void **result)
 {
-    d_none_preparer_t *preparer;
+    d_none_w8_preparer_t *preparer;
 
     if (allocator == NULL || result == NULL) return SIXEL_BAD_ARGUMENT;
     *result = NULL;
     preparer = sixel_allocator_calloc(allocator, 1, sizeof(*preparer));
     if (preparer == NULL) return SIXEL_BAD_ALLOCATION;
-    preparer->iface.vtbl = &d_none_vtbl;
+    preparer->iface.vtbl = &d_none_w8_vtbl;
     preparer->ref = 1;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
@@ -447,4 +423,5 @@ sixel_dither_policy_none_gpu_new(sixel_allocator_t *allocator,
 }
 #if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
 # pragma GCC diagnostic pop
+#endif
 #endif
