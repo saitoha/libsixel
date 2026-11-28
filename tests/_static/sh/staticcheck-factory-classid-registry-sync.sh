@@ -48,7 +48,13 @@ if ! awk -f "$generator" \
     "$src_root"/src/lookup-policy-gridlut.h \
     "$src_root"/src/lookup-policy-ordered.h \
     "$src_root"/src/lookup-policy-blockcull.h \
-    "$src_root"/src/dither-policy-none-gpu.h \
+    "$src_root"/src/lookup-policy-none-metal-8bit.h \
+    "$src_root"/src/lookup-policy-none-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-none-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-none-metal-8bit.h \
+    "$src_root"/src/dither-policy-none-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-none-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-none-metal-float32.h \
     "$src_root"/src/dither-policy-a-dither-gpu.h \
     "$src_root"/src/dither-policy-x-dither-gpu.h \
     "$src_root"/src/dither-policy-bluenoise-gpu.h \

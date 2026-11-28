@@ -821,7 +821,7 @@ sixel_dither_prepare_dither_policy(
      * still chooses its GPU-only working palette in the branch above. */
     if (dither->gpu_policy != SIXEL_GPU_POLICY_OFF) {
         status = sixel_gpu_dither_byte_create(dither->allocator,
-            dither->method_for_diffuse, &dither->gpu_dither);
+            dither->method_for_diffuse, NULL, &dither->gpu_dither);
         if (status == SIXEL_OK) {
             /* A later return to a diffusion component must replace this
              * positional component even when that old kind was cached. */
@@ -5059,6 +5059,7 @@ sixel_dither_apply_palette(
         gpu_request.palette_float = float32_view.entries;
         gpu_request.palette_float_size = float32_view.entries_size;
         gpu_request.palette_float_depth = float32_view.depth;
+        gpu_request.allocator = dither->allocator;
         /* The reserved omission key is not a paintable color. Selecting it
          * as a nearest color would omit output without marking a keep, so
          * retained RGB would advance to a color never painted. Use the same

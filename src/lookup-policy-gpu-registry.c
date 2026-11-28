@@ -4,9 +4,7 @@
 #endif
 #include <string.h>
 #include "lookup-policy-gpu.h"
-#include "lookup-policy-none-metal-8bit.h"
-#include "lookup-policy-none-vulkan-8bit.h"
-#include "lookup-policy-none-webgpu-8bit.h"
+#include "factory.h"
 #include "lookup-policy-delaunay-gpu.h"
 #include "lookup-policy-ordered-gpu.h"
 #include "lookup-policy-vptree-gpu.h"
@@ -20,10 +18,8 @@
 #include "lookup-policy-6bit-gpu.h"
 #include "lookup-policy-fhedt-gpu.h"
 
-/* Composition is the only layer that knows concrete lookup constructors.
- * Independent providers extend this table; execution does not change. */
-/* formats lists the program formats a provider has its own program for;
- * the composition root admits a backend only for those providers. */
+/* These tables hold providers with direct constructors. Each format mask
+ * describes the programs available from that provider. */
 #define GPU_METAL 1
 #define GPU_VULKAN 2
 #define GPU_WEBGPU 4
@@ -33,16 +29,6 @@ static struct {
     SIXELSTATUS (*create)(sixel_allocator_t *,
         sixel_gpu_lookup_preparer_interface_t **);
 } const gpu_lookup_registrations[] = {
-    { SIXEL_LUT_POLICY_NONE, GPU_METAL,
-      sixel_gpu_lookup_none_metal_8bit_create },
-#if defined(HAVE_VULKAN)
-    { SIXEL_LUT_POLICY_NONE, GPU_VULKAN,
-      sixel_gpu_lookup_none_vulkan_8bit_create },
-#endif
-#if defined(HAVE_WEBGPU)
-    { SIXEL_LUT_POLICY_NONE, GPU_WEBGPU,
-      sixel_gpu_lookup_none_webgpu_8bit_create },
-#endif
     { SIXEL_LUT_POLICY_DELAUNAY, GPU_METAL | GPU_VULKAN | GPU_WEBGPU,
       sixel_gpu_lookup_delaunay_create },
     { SIXEL_LUT_POLICY_ORDERED, GPU_METAL | GPU_VULKAN | GPU_WEBGPU,
@@ -85,6 +71,13 @@ sixel_gpu_lookup_registered(int kind)
 {
     size_t i;
 
+    if (kind == SIXEL_LUT_POLICY_NONE) {
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN) || defined(HAVE_WEBGPU)
+        return 1;
+#else
+        return 0;
+#endif
+    }
     for (i = 0; i < sizeof(gpu_lookup_registrations) /
             sizeof(*gpu_lookup_registrations); ++i) {
         if (gpu_lookup_registrations[i].kind == kind) return 1;
@@ -106,6 +99,28 @@ gpu_lookup_format(char const *program_format)
         : 0;
 }
 
+/* NONE providers own distinct programs, chosen by the device's byte ABI. */
+static char const *
+gpu_lookup_none_class(int format)
+{
+    switch (format) {
+#if defined(HAVE_METAL)
+    case GPU_METAL:
+        return "lookup/none.metal.8bit";
+#endif
+#if defined(HAVE_VULKAN)
+    case GPU_VULKAN:
+        return "lookup/none.vulkan.8bit";
+#endif
+#if defined(HAVE_WEBGPU)
+    case GPU_WEBGPU:
+        return "lookup/none.webgpu.8bit";
+#endif
+    default:
+        return NULL;
+    }
+}
+
 int
 sixel_gpu_lookup_has_program(int kind, char const *program_format)
 {
@@ -113,6 +128,8 @@ sixel_gpu_lookup_has_program(int kind, char const *program_format)
     int format;
 
     format = gpu_lookup_format(program_format);
+    if (kind == SIXEL_LUT_POLICY_NONE)
+        return gpu_lookup_none_class(format) != NULL;
     for (i = 0; i < sizeof(gpu_lookup_registrations) /
             sizeof(*gpu_lookup_registrations); ++i) {
         if (gpu_lookup_registrations[i].kind == kind &&
@@ -135,11 +152,28 @@ sixel_gpu_lookup_select(sixel_allocator_t *allocator,
 {
     size_t i;
     int format;
+    char const *class_name;
+    sixel_factory_t *factory;
+    void *service;
+    void *object;
+    SIXELSTATUS status;
 
     if (configuration == NULL || device == NULL || result == NULL)
         return SIXEL_BAD_ARGUMENT;
     *result = NULL;
     format = gpu_lookup_format(device->vtbl->program_format(device));
+    if (configuration->kind == SIXEL_LUT_POLICY_NONE) {
+        class_name = gpu_lookup_none_class(format);
+        if (class_name == NULL) return SIXEL_FEATURE_ERROR;
+        status = sixel_factory_get_default(&service);
+        if (status != SIXEL_OK) return status;
+        factory = service;
+        status = factory->vtbl->create(factory, class_name, allocator,
+            &object);
+        factory->vtbl->unref(factory);
+        if (status == SIXEL_OK) *result = object;
+        return status;
+    }
     for (i = 0; i < sizeof(gpu_lookup_registrations) /
             sizeof(*gpu_lookup_registrations); ++i) {
         if (gpu_lookup_registrations[i].kind == configuration->kind &&

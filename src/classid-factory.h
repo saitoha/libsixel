@@ -1,5 +1,5 @@
 /* ANSI-C code produced by gperf version 3.0.3 */
-/* Command-line: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/gperf -C -N sixel_factory_classid_lookup --language=ANSI-C -m5 -t -H sixel_factory_classid_hash -W sixel_factory_classid_wordlist src/classid-factory.gperf  */
+/* Command-line: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/gperf -C -N sixel_factory_classid_lookup --language=ANSI-C -m5 -t -H sixel_factory_classid_hash -W sixel_factory_classid_wordlist ../../../src/classid-factory.gperf  */
 /* Computed positions: -k'1,8,11,14,20' */
 
 #if !((' ' == 32) && ('!' == 33) && ('"' == 34) && ('#' == 35) \
@@ -48,7 +48,13 @@
 #include "lookup-policy-gridlut.h"
 #include "lookup-policy-ordered.h"
 #include "lookup-policy-blockcull.h"
-#include "dither-policy-none-gpu.h"
+#include "lookup-policy-none-metal-8bit.h"
+#include "lookup-policy-none-vulkan-8bit.h"
+#include "lookup-policy-none-webgpu-8bit.h"
+#include "dither-policy-none-metal-8bit.h"
+#include "dither-policy-none-vulkan-8bit.h"
+#include "dither-policy-none-webgpu-8bit.h"
+#include "dither-policy-none-metal-float32.h"
 #include "dither-policy-a-dither-gpu.h"
 #include "dither-policy-x-dither-gpu.h"
 #include "dither-policy-bluenoise-gpu.h"
@@ -250,332 +256,362 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_30 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_31 sixel_dither_policy_none_gpu_new
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_31 sixel_lookup_policy_none_metal_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_31 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_32 sixel_dither_policy_a_dither_gpu_new
+#if HAVE_VULKAN
+# define SIXEL_FACTORY_CLASSID_CREATE_32 sixel_lookup_policy_none_vulkan_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_32 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_33 sixel_dither_policy_x_dither_gpu_new
+#if HAVE_WEBGPU
+# define SIXEL_FACTORY_CLASSID_CREATE_33 sixel_lookup_policy_none_webgpu_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_33 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_34 sixel_dither_policy_bluenoise_gpu_new
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_34 sixel_dither_policy_none_metal_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_34 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_35 sixel_dither_policy_none_8bit_new
+#if HAVE_VULKAN
+# define SIXEL_FACTORY_CLASSID_CREATE_35 sixel_dither_policy_none_vulkan_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_35 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_36 sixel_dither_policy_none_float32_new
+#if HAVE_WEBGPU
+# define SIXEL_FACTORY_CLASSID_CREATE_36 sixel_dither_policy_none_webgpu_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_36 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_37 sixel_dither_policy_fs_8bit_new
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_37 sixel_dither_policy_none_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_37 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_38 sixel_dither_policy_fs_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_38 sixel_dither_policy_a_dither_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_38 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_39 sixel_dither_policy_atkinson_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_39 sixel_dither_policy_x_dither_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_39 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_40 sixel_dither_policy_atkinson_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_40 sixel_dither_policy_bluenoise_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_40 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_41 sixel_dither_policy_jajuni_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_41 sixel_dither_policy_none_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_41 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_42 sixel_dither_policy_jajuni_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_42 sixel_dither_policy_none_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_42 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_43 sixel_dither_policy_stucki_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_43 sixel_dither_policy_fs_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_43 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_44 sixel_dither_policy_stucki_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_44 sixel_dither_policy_fs_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_44 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_45 sixel_dither_policy_burkes_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_45 sixel_dither_policy_atkinson_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_45 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_46 sixel_dither_policy_burkes_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_46 sixel_dither_policy_atkinson_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_46 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_47 sixel_dither_policy_sierra1_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_47 sixel_dither_policy_jajuni_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_47 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_48 sixel_dither_policy_sierra1_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_48 sixel_dither_policy_jajuni_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_48 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_49 sixel_dither_policy_sierra2_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_49 sixel_dither_policy_stucki_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_49 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_50 sixel_dither_policy_sierra2_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_50 sixel_dither_policy_stucki_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_50 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_51 sixel_dither_policy_sierra3_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_51 sixel_dither_policy_burkes_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_51 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_52 sixel_dither_policy_sierra3_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_52 sixel_dither_policy_burkes_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_52 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_53 sixel_dither_policy_lso2_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_53 sixel_dither_policy_sierra1_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_53 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_54 sixel_dither_policy_fs_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_54 sixel_dither_policy_sierra1_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_54 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_55 sixel_dither_policy_atkinson_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_55 sixel_dither_policy_sierra2_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_55 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_56 sixel_dither_policy_jajuni_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_56 sixel_dither_policy_sierra2_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_56 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_57 sixel_dither_policy_stucki_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_57 sixel_dither_policy_sierra3_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_57 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_58 sixel_dither_policy_burkes_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_58 sixel_dither_policy_sierra3_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_58 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_59 sixel_dither_policy_sierra1_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_59 sixel_dither_policy_lso2_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_59 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_60 sixel_dither_policy_sierra2_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_60 sixel_dither_policy_fs_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_60 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_61 sixel_dither_policy_sierra3_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_61 sixel_dither_policy_atkinson_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_61 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_62 sixel_dither_policy_lso2_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_62 sixel_dither_policy_jajuni_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_62 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_63 sixel_dither_policy_lso2_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_63 sixel_dither_policy_stucki_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_63 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_64 sixel_dither_policy_a_dither_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_64 sixel_dither_policy_burkes_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_64 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_65 sixel_dither_policy_a_dither_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_65 sixel_dither_policy_sierra1_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_65 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_66 sixel_dither_policy_x_dither_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_66 sixel_dither_policy_sierra2_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_66 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_67 sixel_dither_policy_x_dither_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_67 sixel_dither_policy_sierra3_gpu_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_67 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_68 sixel_dither_policy_bluenoise_8bit_new
+# define SIXEL_FACTORY_CLASSID_CREATE_68 sixel_dither_policy_lso2_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_68 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_69 sixel_dither_policy_bluenoise_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_69 sixel_dither_policy_lso2_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_69 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_70 sixel_loader_builtin_new
+# define SIXEL_FACTORY_CLASSID_CREATE_70 sixel_dither_policy_a_dither_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_70 0
 #endif
-#if HAVE_COREGRAPHICS
-# define SIXEL_FACTORY_CLASSID_CREATE_71 sixel_loader_coregraphics_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_71 sixel_dither_policy_a_dither_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_71 0
 #endif
-#if HAVE_GD
-# define SIXEL_FACTORY_CLASSID_CREATE_72 sixel_loader_gd_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_72 sixel_dither_policy_x_dither_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_72 0
 #endif
-#if HAVE_GDK_PIXBUF2
-# define SIXEL_FACTORY_CLASSID_CREATE_73 sixel_loader_gdkpixbuf2_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_73 sixel_dither_policy_x_dither_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_73 0
 #endif
-#if HAVE_FREEDESKTOP_THUMBNAILING
-# define SIXEL_FACTORY_CLASSID_CREATE_74 sixel_loader_gnome_thumbnailer_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_74 sixel_dither_policy_bluenoise_8bit_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_74 0
 #endif
-#if HAVE_JPEG
-# define SIXEL_FACTORY_CLASSID_CREATE_75 sixel_loader_libjpeg_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_75 sixel_dither_policy_bluenoise_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_75 0
 #endif
-#if HAVE_LIBPNG
-# define SIXEL_FACTORY_CLASSID_CREATE_76 sixel_loader_libpng_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_76 sixel_loader_builtin_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_76 0
 #endif
-#if HAVE_LIBRSVG
-# define SIXEL_FACTORY_CLASSID_CREATE_77 sixel_loader_librsvg_new
+#if HAVE_COREGRAPHICS
+# define SIXEL_FACTORY_CLASSID_CREATE_77 sixel_loader_coregraphics_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_77 0
 #endif
-#if HAVE_LIBTIFF
-# define SIXEL_FACTORY_CLASSID_CREATE_78 sixel_loader_libtiff_new
+#if HAVE_GD
+# define SIXEL_FACTORY_CLASSID_CREATE_78 sixel_loader_gd_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_78 0
 #endif
-#if HAVE_WEBP
-# define SIXEL_FACTORY_CLASSID_CREATE_79 sixel_loader_libwebp_new
+#if HAVE_GDK_PIXBUF2
+# define SIXEL_FACTORY_CLASSID_CREATE_79 sixel_loader_gdkpixbuf2_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_79 0
 #endif
-#if HAVE_COREGRAPHICS && HAVE_QUICKLOOK
-# define SIXEL_FACTORY_CLASSID_CREATE_80 sixel_loader_quicklook_new
+#if HAVE_FREEDESKTOP_THUMBNAILING
+# define SIXEL_FACTORY_CLASSID_CREATE_80 sixel_loader_gnome_thumbnailer_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_80 0
 #endif
-#if HAVE_WIC
-# define SIXEL_FACTORY_CLASSID_CREATE_81 sixel_loader_wic_new
+#if HAVE_JPEG
+# define SIXEL_FACTORY_CLASSID_CREATE_81 sixel_loader_libjpeg_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_81 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_82 sixel_retained_plane_factory_new
+#if HAVE_LIBPNG
+# define SIXEL_FACTORY_CLASSID_CREATE_82 sixel_loader_libpng_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_82 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_83 sixel_palette_apply_factory_new
+#if HAVE_LIBRSVG
+# define SIXEL_FACTORY_CLASSID_CREATE_83 sixel_loader_librsvg_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_83 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_84 sixel_writer_factory_new
+#if HAVE_LIBTIFF
+# define SIXEL_FACTORY_CLASSID_CREATE_84 sixel_loader_libtiff_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_84 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_85 sixel_encoder_core_factory_new
+#if HAVE_WEBP
+# define SIXEL_FACTORY_CLASSID_CREATE_85 sixel_loader_libwebp_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_85 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_86 sixel_encoder_core_normal_factory_new
+#if HAVE_COREGRAPHICS && HAVE_QUICKLOOK
+# define SIXEL_FACTORY_CLASSID_CREATE_86 sixel_loader_quicklook_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_86 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_87 sixel_encoder_core_ormode_factory_new
+#if HAVE_WIC
+# define SIXEL_FACTORY_CLASSID_CREATE_87 sixel_loader_wic_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_87 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_88 sixel_chunk_factory_new
+# define SIXEL_FACTORY_CLASSID_CREATE_88 sixel_retained_plane_factory_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_88 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_89 sixel_frame_factory_new
+# define SIXEL_FACTORY_CLASSID_CREATE_89 sixel_palette_apply_factory_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_89 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_90 sixel_palette_factory_new
+# define SIXEL_FACTORY_CLASSID_CREATE_90 sixel_writer_factory_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_90 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_91 sixel_palette_heckbert_gpu_new
+# define SIXEL_FACTORY_CLASSID_CREATE_91 sixel_encoder_core_factory_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_91 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_92 sixel_loader_manager_new
+# define SIXEL_FACTORY_CLASSID_CREATE_92 sixel_encoder_core_normal_factory_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_92 0
 #endif
 #if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_93 sixel_timeline_logger_factory_new
+# define SIXEL_FACTORY_CLASSID_CREATE_93 sixel_encoder_core_ormode_factory_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_93 0
+#endif
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_94 sixel_chunk_factory_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_94 0
+#endif
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_95 sixel_frame_factory_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_95 0
+#endif
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_96 sixel_palette_factory_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_96 0
+#endif
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_97 sixel_palette_heckbert_gpu_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_97 0
+#endif
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_98 sixel_loader_manager_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_98 0
+#endif
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_99 sixel_timeline_logger_factory_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_99 0
 #endif
 struct sixel_factory_classid_entry {
     char const *name;
     sixel_factory_class_new_fn create;
 };
 
-#define TOTAL_KEYWORDS 93
+#define TOTAL_KEYWORDS 99
 #define MIN_WORD_LENGTH 9
 #define MAX_WORD_LENGTH 27
-#define MIN_HASH_VALUE 23
-#define MAX_HASH_VALUE 129
-/* maximum key range = 107, duplicates = 0 */
+#define MIN_HASH_VALUE 25
+#define MAX_HASH_VALUE 140
+/* maximum key range = 116, duplicates = 0 */
 
 #ifdef __GNUC__
 __inline
@@ -589,32 +625,32 @@ sixel_factory_classid_hash (register const char *str, register unsigned int len)
 {
   static const unsigned char asso_values[] =
     {
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130,  28,  15,  34, 130,  44,
-       19,  17, 130,  80,  78, 130,  53, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130,   2,   5,  41,
-        3,   3,  23,  10,  11,   2,  35,  61,   9,   7,
-       13,   5,  33,  58,  29,  14,   2,  22,  25,   4,
-       33, 130,  43, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130, 130, 130, 130, 130,
-      130, 130, 130, 130, 130, 130
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141,   8,  14,   5, 141,  34,
+        9,  16, 141,  86,  85, 141,  17, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141,   1,   6,  58,
+        1,   2,  21,  42,  11,   2,  26,  65,   8,   6,
+       11,   3,  13,  47,  40,  17,   1,  41,  14,  66,
+       52, 141,  26, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141, 141, 141, 141, 141,
+      141, 141, 141, 141, 141, 141
     };
   register unsigned int hval = len;
 
@@ -658,106 +694,115 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
   {
     {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"loader/wic", SIXEL_FACTORY_CLASSID_CREATE_81},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"loader/gd", SIXEL_FACTORY_CLASSID_CREATE_72},
-    {"dither/a_dither.gpu", SIXEL_FACTORY_CLASSID_CREATE_32},
-    {"", 0},
-    {"dither/atkinson.gpu", SIXEL_FACTORY_CLASSID_CREATE_55},
-    {"dither/a_dither.8bit", SIXEL_FACTORY_CLASSID_CREATE_64},
-    {"image/retained-plane", SIXEL_FACTORY_CLASSID_CREATE_82},
-    {"dither/atkinson.8bit", SIXEL_FACTORY_CLASSID_CREATE_39},
-    {"dither/a_dither.float32", SIXEL_FACTORY_CLASSID_CREATE_65},
-    {"dither/bluenoise.8bit", SIXEL_FACTORY_CLASSID_CREATE_68},
-    {"dither/atkinson.float32", SIXEL_FACTORY_CLASSID_CREATE_40},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"dither/a_dither.gpu", SIXEL_FACTORY_CLASSID_CREATE_38},
+    {"dither/atkinson.gpu", SIXEL_FACTORY_CLASSID_CREATE_61},
+    {"dither/a_dither.8bit", SIXEL_FACTORY_CLASSID_CREATE_70},
+    {"dither/atkinson.8bit", SIXEL_FACTORY_CLASSID_CREATE_45},
+    {"image/retained-plane", SIXEL_FACTORY_CLASSID_CREATE_88},
+    {"dither/a_dither.float32", SIXEL_FACTORY_CLASSID_CREATE_71},
+    {"dither/atkinson.float32", SIXEL_FACTORY_CLASSID_CREATE_46},
     {"lookup/delaunay.8bit", SIXEL_FACTORY_CLASSID_CREATE_23},
     {"lookup/ordered.8bit", SIXEL_FACTORY_CLASSID_CREATE_27},
-    {"dither/none.8bit", SIXEL_FACTORY_CLASSID_CREATE_35},
+    {"dither/bluenoise.8bit", SIXEL_FACTORY_CLASSID_CREATE_74},
     {"lookup/delaunay.float32", SIXEL_FACTORY_CLASSID_CREATE_24},
-    {"dither/bluenoise.float32", SIXEL_FACTORY_CLASSID_CREATE_69},
-    {"lookup/gridlut.8bit", SIXEL_FACTORY_CLASSID_CREATE_25},
+    {"dither/none.8bit", SIXEL_FACTORY_CLASSID_CREATE_41},
     {"lookup/ordered.float32", SIXEL_FACTORY_CLASSID_CREATE_28},
-    {"image/frame", SIXEL_FACTORY_CLASSID_CREATE_89},
+    {"dither/bluenoise.float32", SIXEL_FACTORY_CLASSID_CREATE_75},
+    {"", 0},
+    {"dither/lso2.8bit", SIXEL_FACTORY_CLASSID_CREATE_68},
+    {"dither/none.float32", SIXEL_FACTORY_CLASSID_CREATE_42},
+    {"loader/libpng", SIXEL_FACTORY_CLASSID_CREATE_82},
     {"lookup/none.8bit", SIXEL_FACTORY_CLASSID_CREATE_17},
-    {"dither/none.float32", SIXEL_FACTORY_CLASSID_CREATE_36},
-    {"lookup/gridlut.float32", SIXEL_FACTORY_CLASSID_CREATE_26},
-    {"dither/fs.gpu", SIXEL_FACTORY_CLASSID_CREATE_54},
-    {"loader/builtin", SIXEL_FACTORY_CLASSID_CREATE_70},
-    {"diagnostics/timeline-logger", SIXEL_FACTORY_CLASSID_CREATE_93},
-    {"dither/lso2.8bit", SIXEL_FACTORY_CLASSID_CREATE_62},
+    {"dither/none.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_34},
+    {"dither/lso2.float32", SIXEL_FACTORY_CLASSID_CREATE_69},
+    {"dither/lso2.gpu", SIXEL_FACTORY_CLASSID_CREATE_59},
+    {"loader/builtin", SIXEL_FACTORY_CLASSID_CREATE_76},
     {"lookup/none.float32", SIXEL_FACTORY_CLASSID_CREATE_18},
-    {"loader/gnome-thumbnailer", SIXEL_FACTORY_CLASSID_CREATE_74},
-    {"dither/bluenoise.gpu", SIXEL_FACTORY_CLASSID_CREATE_34},
-    {"", 0},
-    {"loader/libtiff", SIXEL_FACTORY_CLASSID_CREATE_78},
-    {"io/sixel-writer", SIXEL_FACTORY_CLASSID_CREATE_84},
-    {"dither/lso2.float32", SIXEL_FACTORY_CLASSID_CREATE_63},
-    {"dither/x_dither.gpu", SIXEL_FACTORY_CLASSID_CREATE_33},
-    {"loader/manager", SIXEL_FACTORY_CLASSID_CREATE_92},
+    {"dither/none.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_37},
+    {"diagnostics/timeline-logger", SIXEL_FACTORY_CLASSID_CREATE_99},
+    {"lookup/none.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_31},
+    {"loader/libtiff", SIXEL_FACTORY_CLASSID_CREATE_84},
+    {"processing/palette-apply", SIXEL_FACTORY_CLASSID_CREATE_89},
+    {"dither/fs.8bit", SIXEL_FACTORY_CLASSID_CREATE_43},
+    {"image/frame", SIXEL_FACTORY_CLASSID_CREATE_95},
+    {"dither/none.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_36},
     {"lookup/mono-lightbg.8bit", SIXEL_FACTORY_CLASSID_CREATE_15},
-    {"dither/x_dither.8bit", SIXEL_FACTORY_CLASSID_CREATE_66},
-    {"loader/libpng", SIXEL_FACTORY_CLASSID_CREATE_76},
-    {"lookup/mono-lightbg.float32", SIXEL_FACTORY_CLASSID_CREATE_16},
-    {"dither/x_dither.float32", SIXEL_FACTORY_CLASSID_CREATE_67},
-    {"dither/none.gpu", SIXEL_FACTORY_CLASSID_CREATE_31},
-    {"dither/fs.float32", SIXEL_FACTORY_CLASSID_CREATE_38},
-    {"loader/libwebp", SIXEL_FACTORY_CLASSID_CREATE_79},
-    {"lookup/rbc.8bit", SIXEL_FACTORY_CLASSID_CREATE_19},
-    {"loader/librsvg", SIXEL_FACTORY_CLASSID_CREATE_77},
-    {"lookup/mono-darkbg.float32", SIXEL_FACTORY_CLASSID_CREATE_14},
-    {"lookup/certlut.8bit", SIXEL_FACTORY_CLASSID_CREATE_5},
-    {"loader/coregraphics", SIXEL_FACTORY_CLASSID_CREATE_71},
-    {"quant/palette", SIXEL_FACTORY_CLASSID_CREATE_90},
-    {"lookup/rbc.float32", SIXEL_FACTORY_CLASSID_CREATE_20},
-    {"loader/libjpeg", SIXEL_FACTORY_CLASSID_CREATE_75},
-    {"lookup/certlut.float32", SIXEL_FACTORY_CLASSID_CREATE_6},
-    {"dither/lso2.gpu", SIXEL_FACTORY_CLASSID_CREATE_53},
-    {"lookup/mahalanobis.float32", SIXEL_FACTORY_CLASSID_CREATE_12},
-    {"dither/sierra3.gpu", SIXEL_FACTORY_CLASSID_CREATE_61},
-    {"dither/sierra3.8bit", SIXEL_FACTORY_CLASSID_CREATE_51},
-    {"dither/sierra2.gpu", SIXEL_FACTORY_CLASSID_CREATE_60},
-    {"dither/sierra2.8bit", SIXEL_FACTORY_CLASSID_CREATE_49},
-    {"image/chunk", SIXEL_FACTORY_CLASSID_CREATE_88},
-    {"quant/heckbert.gpu", SIXEL_FACTORY_CLASSID_CREATE_91},
-    {"dither/sierra3.float32", SIXEL_FACTORY_CLASSID_CREATE_52},
-    {"lookup/eytzinger.8bit", SIXEL_FACTORY_CLASSID_CREATE_7},
-    {"dither/sierra2.float32", SIXEL_FACTORY_CLASSID_CREATE_50},
-    {"dither/stucki.gpu", SIXEL_FACTORY_CLASSID_CREATE_57},
-    {"dither/stucki.8bit", SIXEL_FACTORY_CLASSID_CREATE_43},
-    {"dither/jajuni.gpu", SIXEL_FACTORY_CLASSID_CREATE_56},
-    {"dither/jajuni.8bit", SIXEL_FACTORY_CLASSID_CREATE_41},
-    {"lookup/eytzinger.float32", SIXEL_FACTORY_CLASSID_CREATE_8},
-    {"dither/fs.8bit", SIXEL_FACTORY_CLASSID_CREATE_37},
-    {"lookup/vptree.8bit", SIXEL_FACTORY_CLASSID_CREATE_21},
-    {"lookup/fhedt.float32", SIXEL_FACTORY_CLASSID_CREATE_10},
-    {"loader/gdk-pixbuf2", SIXEL_FACTORY_CLASSID_CREATE_73},
     {"lookup/mono-darkbg.8bit", SIXEL_FACTORY_CLASSID_CREATE_13},
-    {"lookup/blockcull.8bit", SIXEL_FACTORY_CLASSID_CREATE_29},
-    {"dither/burkes.gpu", SIXEL_FACTORY_CLASSID_CREATE_58},
-    {"dither/burkes.8bit", SIXEL_FACTORY_CLASSID_CREATE_45},
-    {"codec/encoder-core", SIXEL_FACTORY_CLASSID_CREATE_85},
-    {"processing/palette-apply", SIXEL_FACTORY_CLASSID_CREATE_83},
+    {"loader/gd", SIXEL_FACTORY_CLASSID_CREATE_78},
+    {"lookup/mono-lightbg.float32", SIXEL_FACTORY_CLASSID_CREATE_16},
+    {"dither/fs.float32", SIXEL_FACTORY_CLASSID_CREATE_44},
+    {"quant/palette", SIXEL_FACTORY_CLASSID_CREATE_96},
+    {"lookup/none.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_33},
     {"lookup/fhedt.8bit", SIXEL_FACTORY_CLASSID_CREATE_9},
-    {"lookup/blockcull.float32", SIXEL_FACTORY_CLASSID_CREATE_30},
+    {"lookup/mono-darkbg.float32", SIXEL_FACTORY_CLASSID_CREATE_14},
     {"lookup/mahalanobis.8bit", SIXEL_FACTORY_CLASSID_CREATE_11},
-    {"dither/sierra1.gpu", SIXEL_FACTORY_CLASSID_CREATE_59},
-    {"dither/sierra1.8bit", SIXEL_FACTORY_CLASSID_CREATE_47},
-    {"lookup/6bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_3},
-    {"dither/stucki.float32", SIXEL_FACTORY_CLASSID_CREATE_44},
-    {"lookup/5bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_1},
-    {"dither/jajuni.float32", SIXEL_FACTORY_CLASSID_CREATE_42},
-    {"dither/sierra1.float32", SIXEL_FACTORY_CLASSID_CREATE_48},
-    {"codec/encoder-core.ormode", SIXEL_FACTORY_CLASSID_CREATE_87},
-    {"lookup/vptree.float32", SIXEL_FACTORY_CLASSID_CREATE_22},
-    {"lookup/6bit.float32", SIXEL_FACTORY_CLASSID_CREATE_4},
+    {"io/sixel-writer", SIXEL_FACTORY_CLASSID_CREATE_90},
     {"", 0},
+    {"loader/manager", SIXEL_FACTORY_CLASSID_CREATE_98},
+    {"", 0},
+    {"lookup/gridlut.8bit", SIXEL_FACTORY_CLASSID_CREATE_25},
+    {"dither/bluenoise.gpu", SIXEL_FACTORY_CLASSID_CREATE_40},
+    {"lookup/mahalanobis.float32", SIXEL_FACTORY_CLASSID_CREATE_12},
+    {"quant/heckbert.gpu", SIXEL_FACTORY_CLASSID_CREATE_97},
+    {"lookup/gridlut.float32", SIXEL_FACTORY_CLASSID_CREATE_26},
+    {"dither/x_dither.gpu", SIXEL_FACTORY_CLASSID_CREATE_39},
+    {"dither/fs.gpu", SIXEL_FACTORY_CLASSID_CREATE_60},
+    {"dither/x_dither.8bit", SIXEL_FACTORY_CLASSID_CREATE_72},
+    {"lookup/rbc.8bit", SIXEL_FACTORY_CLASSID_CREATE_19},
+    {"lookup/fhedt.float32", SIXEL_FACTORY_CLASSID_CREATE_10},
+    {"dither/x_dither.float32", SIXEL_FACTORY_CLASSID_CREATE_73},
+    {"loader/gnome-thumbnailer", SIXEL_FACTORY_CLASSID_CREATE_80},
+    {"lookup/rbc.float32", SIXEL_FACTORY_CLASSID_CREATE_20},
+    {"loader/wic", SIXEL_FACTORY_CLASSID_CREATE_87},
+    {"dither/sierra2.gpu", SIXEL_FACTORY_CLASSID_CREATE_66},
+    {"dither/sierra2.8bit", SIXEL_FACTORY_CLASSID_CREATE_55},
+    {"lookup/certlut.8bit", SIXEL_FACTORY_CLASSID_CREATE_5},
+    {"loader/coregraphics", SIXEL_FACTORY_CLASSID_CREATE_77},
+    {"image/chunk", SIXEL_FACTORY_CLASSID_CREATE_94},
+    {"dither/sierra2.float32", SIXEL_FACTORY_CLASSID_CREATE_56},
+    {"lookup/certlut.float32", SIXEL_FACTORY_CLASSID_CREATE_6},
+    {"dither/sierra3.gpu", SIXEL_FACTORY_CLASSID_CREATE_67},
+    {"dither/sierra3.8bit", SIXEL_FACTORY_CLASSID_CREATE_57},
+    {"lookup/vptree.8bit", SIXEL_FACTORY_CLASSID_CREATE_21},
+    {"dither/none.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_35},
+    {"codec/encoder-core", SIXEL_FACTORY_CLASSID_CREATE_91},
+    {"dither/sierra3.float32", SIXEL_FACTORY_CLASSID_CREATE_58},
+    {"loader/libjpeg", SIXEL_FACTORY_CLASSID_CREATE_81},
+    {"dither/jajuni.gpu", SIXEL_FACTORY_CLASSID_CREATE_62},
+    {"dither/jajuni.8bit", SIXEL_FACTORY_CLASSID_CREATE_47},
+    {"lookup/eytzinger.8bit", SIXEL_FACTORY_CLASSID_CREATE_7},
+    {"lookup/none.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_32},
+    {"dither/burkes.gpu", SIXEL_FACTORY_CLASSID_CREATE_64},
+    {"dither/burkes.8bit", SIXEL_FACTORY_CLASSID_CREATE_51},
+    {"lookup/eytzinger.float32", SIXEL_FACTORY_CLASSID_CREATE_8},
+    {"codec/encoder-core.ormode", SIXEL_FACTORY_CLASSID_CREATE_93},
+    {"dither/stucki.gpu", SIXEL_FACTORY_CLASSID_CREATE_63},
+    {"dither/stucki.8bit", SIXEL_FACTORY_CLASSID_CREATE_49},
+    {"loader/libwebp", SIXEL_FACTORY_CLASSID_CREATE_85},
+    {"dither/sierra1.gpu", SIXEL_FACTORY_CLASSID_CREATE_65},
+    {"dither/sierra1.8bit", SIXEL_FACTORY_CLASSID_CREATE_53},
+    {"loader/librsvg", SIXEL_FACTORY_CLASSID_CREATE_83},
+    {"lookup/vptree.float32", SIXEL_FACTORY_CLASSID_CREATE_22},
+    {"codec/encoder-core.normal", SIXEL_FACTORY_CLASSID_CREATE_92},
+    {"dither/sierra1.float32", SIXEL_FACTORY_CLASSID_CREATE_54},
+    {"lookup/6bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_3},
+    {"lookup/5bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_1},
+    {"", 0},
+    {"dither/jajuni.float32", SIXEL_FACTORY_CLASSID_CREATE_48},
+    {"", 0},
+    {"lookup/6bit.float32", SIXEL_FACTORY_CLASSID_CREATE_4},
     {"lookup/5bit.float32", SIXEL_FACTORY_CLASSID_CREATE_2},
-    {"", 0}, {"", 0},
-    {"dither/burkes.float32", SIXEL_FACTORY_CLASSID_CREATE_46},
-    {"codec/encoder-core.normal", SIXEL_FACTORY_CLASSID_CREATE_86},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"loader/quicklook", SIXEL_FACTORY_CLASSID_CREATE_80}
+    {"dither/burkes.float32", SIXEL_FACTORY_CLASSID_CREATE_52},
+    {"", 0}, {"", 0}, {"", 0},
+    {"dither/stucki.float32", SIXEL_FACTORY_CLASSID_CREATE_50},
+    {"loader/gdk-pixbuf2", SIXEL_FACTORY_CLASSID_CREATE_79},
+    {"", 0}, {"", 0}, {"", 0},
+    {"loader/quicklook", SIXEL_FACTORY_CLASSID_CREATE_86},
+    {"", 0}, {"", 0}, {"", 0},
+    {"lookup/blockcull.8bit", SIXEL_FACTORY_CLASSID_CREATE_29},
+    {"", 0}, {"", 0}, {"", 0},
+    {"lookup/blockcull.float32", SIXEL_FACTORY_CLASSID_CREATE_30}
   };
 
 const struct sixel_factory_classid_entry *

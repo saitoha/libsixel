@@ -2,12 +2,11 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
-#if defined(HAVE_METAL) || \
-    (!defined(HAVE_VULKAN) && !defined(HAVE_WEBGPU))
+#if defined(HAVE_METAL)
 #include <math.h>
 #include "frame.h"
 #include <string.h>
-#include "dither-policy-none-gpu.h"
+#include "dither-policy-none-metal-8bit.h"
 #include "gpu-palette.h"
 #include "encode-result.h"
 #include "palette.h"
@@ -15,7 +14,6 @@
 #include "options.h"
 #include "dither-common-pipeline.h"
 
-#if defined(HAVE_METAL)
 static char const *const d_none_m8_prefix[] = {
 #include <generated-metal/dither-policy-none-gpu-prefix-shader.inc.h>
 };
@@ -25,11 +23,6 @@ static char const *const d_none_m8_suffix[] = {
 static char const *const d_none_m8_legacy[] = {
 #include <generated-metal/dither-policy-none-gpu-query-shader.inc.h>
 };
-#else
-static char const *const d_none_m8_prefix[] = { NULL };
-static char const *const d_none_m8_suffix[] = { NULL };
-static char const *const d_none_m8_legacy[] = { NULL };
-#endif
 
 static SIXELSTATUS
 d_none_m8_resolve(sixel_gpu_palette_request_t *effective,
@@ -39,7 +32,7 @@ d_none_m8_resolve(sixel_gpu_palette_request_t *effective,
     return SIXEL_OK;
 }
 
-sixel_gpu_dither_program_t const sixel_dither_none_gpu_program = {
+sixel_gpu_dither_program_t const sixel_dither_none_metal_8bit_program = {
     "none",
     d_none_m8_prefix, sizeof(d_none_m8_prefix) / sizeof(char const *),
     d_none_m8_suffix, sizeof(d_none_m8_suffix) / sizeof(char const *),
@@ -164,7 +157,7 @@ d_none_m8_execute(d_none_m8_plan_t *plan,
     }
     request.policy = SIXEL_GPU_POLICY_FORCE;
     request.program = plan->program;
-    request.dither_program = &sixel_dither_none_gpu_program;
+    request.dither_program = &sixel_dither_none_metal_8bit_program;
     request.dest = run->result->indexes;
     request.pixels = source.pixels;
     request.source_buffer = sixel_frame_get_gpu_pixels(run->source);
@@ -336,6 +329,7 @@ d_none_m8_prepare(sixel_gpu_dither_preparer_interface_t const *self,
     sixel_lookup_execution_request_t execution;
     sixel_palette_entries_view_t entries;
     sixel_wire_palette_view_t wire;
+    char const *format;
     size_t i;
     SIXELSTATUS status;
 
@@ -347,6 +341,9 @@ d_none_m8_prepare(sixel_gpu_dither_preparer_interface_t const *self,
             request->device == NULL || request->working_palette == NULL ||
             request->output.palette == NULL || request->output.width <= 0 ||
             request->output.height <= 0) return SIXEL_BAD_ARGUMENT;
+    format = request->device->vtbl->program_format(request->device);
+    if (format == NULL || strcmp(format, "metal.lookup-rgb8.v1") != 0)
+        return SIXEL_FEATURE_ERROR;
     if (request->pixelformat != preparer->configuration.pixelformat ||
             request->scan != preparer->configuration.method_for_scan ||
             request->colorspace != SIXEL_COLORSPACE_SRGB)
@@ -395,7 +392,7 @@ d_none_m8_prepare(sixel_gpu_dither_preparer_interface_t const *self,
     if (status == SIXEL_OK && lookup == NULL) status = SIXEL_LOGIC_ERROR;
     if (status == SIXEL_OK)
         status = sixel_gpu_program_prepare(request->device, lookup,
-            &sixel_dither_none_gpu_program, &plan->program);
+            &sixel_dither_none_metal_8bit_program, &plan->program);
     if (lookup != NULL) lookup->vtbl->unref(lookup);
     if (status != SIXEL_OK) {
         d_none_m8_plan_unref(&plan->iface);

@@ -295,8 +295,8 @@ static sixel_gpu_lookup_preparer_vtbl_t const none_w8_vtbl = {
 };
 
 SIXELSTATUS
-sixel_gpu_lookup_none_webgpu_8bit_create(sixel_allocator_t *allocator,
-    sixel_gpu_lookup_preparer_interface_t **result)
+sixel_lookup_policy_none_webgpu_8bit_new(sixel_allocator_t *allocator,
+    void **result)
 {
     none_w8_preparer_t *preparer;
 #if SIXEL_ENABLE_THREADS

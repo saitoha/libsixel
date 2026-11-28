@@ -4,6 +4,7 @@
 #include <sixel.h>
 #include <6cells.h>
 
-SIXELSTATUS sixel_gpu_lookup_none_metal_8bit_create(
-    sixel_allocator_t *, sixel_gpu_lookup_preparer_interface_t **);
+/* @classid lookup/none.metal.8bit if HAVE_METAL */
+SIXELSTATUS sixel_lookup_policy_none_metal_8bit_new(
+    sixel_allocator_t *, void **);
 #endif

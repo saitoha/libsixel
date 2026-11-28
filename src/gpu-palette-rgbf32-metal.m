@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "compat_stub.h"
+#include "dither-policy-none-metal-float32.h"
 #include "gpu-palette.h"
 #include "loader-common.h"
 
@@ -170,9 +171,10 @@ sixel_gpu_rgbf32_prepare_pipeline(void)
     return 1;
 }
 
-SIXELSTATUS
-sixel_gpu_palette_metal_apply_rgbf32(
-    sixel_gpu_palette_request_t const *request)
+static SIXELSTATUS
+sixel_gpu_palette_metal_apply_rgbf32(sixel_gpu_dither_rgbf32_interface_t *self,
+    float const *samples, size_t count, float const *colors, int ncolors,
+    sixel_index_t *dest)
 {
     SIXELSTATUS status;
     id<MTLBuffer> pixels, palette, result;
@@ -181,16 +183,19 @@ sixel_gpu_palette_metal_apply_rgbf32(
     NSUInteger group, groups;
     uint32_t counts[2];
     uint16_t *indexes;
-    float const *samples;
-    size_t i, rechecks, count, pixel_bytes, palette_bytes;
+    size_t i, rechecks, pixel_bytes, palette_bytes;
     int index;
 
+    (void)self;
+    if (samples == NULL || colors == NULL || dest == NULL || count == 0U ||
+            count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+            ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
+        return SIXEL_BAD_ARGUMENT;
+    }
     status = SIXEL_RUNTIME_ERROR;
-    count = request->pixel_count;
     pixel_bytes = count * 3U * sizeof(float);
-    samples = (float const *)request->pixels;
     counts[0] = (uint32_t)count;
-    counts[1] = (uint32_t)request->ncolors;
+    counts[1] = (uint32_t)ncolors;
     rechecks = 0;
     (void)pthread_mutex_lock(&g_rgbf32_lock);
     @autoreleasepool {
@@ -209,7 +214,7 @@ sixel_gpu_palette_metal_apply_rgbf32(
         if (!sixel_gpu_rgbf32_prepare_pipeline()) {
             goto end;
         }
-        palette_bytes = (size_t)request->ncolors * 3U * sizeof(float);
+        palette_bytes = (size_t)ncolors * 3U * sizeof(float);
         pixels = sixel_gpu_rgbf32_reserve(&g_rgbf32_pixels, pixel_bytes);
         palette = sixel_gpu_rgbf32_reserve(&g_rgbf32_palette, palette_bytes);
         result = sixel_gpu_rgbf32_reserve(&g_rgbf32_indexes,
@@ -221,7 +226,7 @@ sixel_gpu_palette_metal_apply_rgbf32(
             goto end;
         }
         memcpy([pixels contents], samples, pixel_bytes);
-        memcpy([palette contents], request->palette_float, palette_bytes);
+        memcpy([palette contents], colors, palette_bytes);
         command = [g_rgbf32_queue commandBuffer];
         compute = [command computeCommandEncoder];
         if (compute == nil) {
@@ -255,7 +260,7 @@ sixel_gpu_palette_metal_apply_rgbf32(
                 continue;
             }
             index = sixel_gpu_rgbf32_exact_index(samples + 3U * i,
-                request->palette_float, request->ncolors);
+                colors, ncolors);
             if (index < 0) {
                 sixel_helper_set_additional_message(
                     "gpu palette apply: FP32 query has no finite distance.");
@@ -265,7 +270,7 @@ sixel_gpu_palette_metal_apply_rgbf32(
             ++rechecks;
         }
         for (i = 0; i < count; ++i) {
-            request->dest[i] = (sixel_index_t)indexes[i];
+            dest[i] = (sixel_index_t)indexes[i];
         }
         if (sixel_trace_topic_is_enabled("gpu_contract")) {
             fprintf(stderr,
@@ -280,6 +285,35 @@ sixel_gpu_palette_metal_apply_rgbf32(
         (void)pthread_mutex_unlock(&g_rgbf32_lock);
     }
     return status;
+}
+
+/* The single Metal FP32 interface borrows each call's buffers and keeps
+ * a process-lifetime device context. Reference operations are no-ops. */
+static void
+sixel_gpu_dither_rgbf32_ref(sixel_gpu_dither_rgbf32_interface_t *self)
+{
+    (void)self;
+}
+
+static sixel_gpu_dither_rgbf32_vtbl_t const sixel_gpu_dither_rgbf32_vtbl = {
+    sixel_gpu_dither_rgbf32_ref,
+    sixel_gpu_dither_rgbf32_ref,
+    sixel_gpu_palette_metal_apply_rgbf32
+};
+
+static sixel_gpu_dither_rgbf32_interface_t sixel_gpu_dither_rgbf32_singleton = {
+    &sixel_gpu_dither_rgbf32_vtbl
+};
+
+SIXELSTATUS
+sixel_dither_policy_none_metal_float32_new(sixel_allocator_t *allocator,
+    void **result)
+{
+    if (allocator == NULL || result == NULL) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    *result = &sixel_gpu_dither_rgbf32_singleton;
+    return SIXEL_OK;
 }
 
 #endif /* HAVE_METAL */

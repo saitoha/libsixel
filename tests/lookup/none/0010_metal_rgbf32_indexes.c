@@ -31,7 +31,12 @@ test_none_metal_rgbf32_indexes(int argc, char **argv)
     };
     static sixel_index_t const expected[] = { 0, 1, 0, 3, 5, 0 };
     sixel_index_t indexes[sizeof(expected)];
-    sixel_gpu_palette_request_t request;
+    sixel_allocator_t *allocator;
+    sixel_factory_t *factory;
+    sixel_gpu_dither_rgbf32_interface_t *dither;
+    void *service;
+    void *object;
+    SIXELSTATUS status;
     size_t i;
 
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) {
@@ -41,23 +46,27 @@ test_none_metal_rgbf32_indexes(int argc, char **argv)
         return 0;
     }
 
+    status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
+    if (status != SIXEL_OK) return 1;
+    status = sixel_components_getservice("services/factory", &service);
+    if (status == SIXEL_OK) {
+        factory = service;
+        status = factory->vtbl->create(factory, "dither/none.metal.float32",
+            allocator, &object);
+        factory->vtbl->unref(factory);
+    }
+    sixel_allocator_unref(allocator);
+    if (status != SIXEL_OK) {
+        fprintf(stderr, "%s\n", sixel_helper_get_additional_message());
+        return 1;
+    }
     /* Two colors fit inside one byte step. The midpoint is an exact tie,
      * the fifth query differs only in FP64, and the last overflows FP32. */
-    memset(&request, 0, sizeof(request));
-    request.policy = SIXEL_GPU_POLICY_FORCE;
-    request.dest = indexes;
-    request.pixels = (unsigned char const *)pixels;
-    request.pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
-    request.width = (int)sizeof(expected);
-    request.height = 1;
-    request.pixel_count = sizeof(expected);
-    request.palette_float = palette;
-    request.palette_float_size = sizeof(palette);
-    request.palette_float_depth = 3 * (int)sizeof(float);
-    request.ncolors = (int)(sizeof(palette) / (3U * sizeof(float)));
-    request.method_for_diffuse = SIXEL_DIFFUSE_NONE;
-    request.lut_policy = SIXEL_LUT_POLICY_NONE;
-    if (sixel_gpu_palette_apply(&request) != SIXEL_OK) {
+    dither = object;
+    status = dither->vtbl->apply(dither, pixels, sizeof(expected), palette,
+        (int)(sizeof(palette) / (3U * sizeof(float))), indexes);
+    dither->vtbl->unref(dither);
+    if (status != SIXEL_OK) {
         fprintf(stderr, "%s\n", sixel_helper_get_additional_message());
         return 1;
     }

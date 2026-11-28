@@ -2,6 +2,7 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
+#if defined(HAVE_METAL)
 #include <string.h>
 #include "lookup-policy-none-metal-8bit.h"
 #include "threading.h"
@@ -327,8 +328,8 @@ static sixel_gpu_lookup_preparer_vtbl_t const none_m8_vtbl = {
 };
 
 SIXELSTATUS
-sixel_gpu_lookup_none_metal_8bit_create(sixel_allocator_t *allocator,
-    sixel_gpu_lookup_preparer_interface_t **result)
+sixel_lookup_policy_none_metal_8bit_new(sixel_allocator_t *allocator,
+    void **result)
 {
     none_m8_preparer_t *preparer;
 #if SIXEL_ENABLE_THREADS
@@ -353,3 +354,4 @@ sixel_gpu_lookup_none_metal_8bit_create(sixel_allocator_t *allocator,
     *result = &preparer->iface;
     return SIXEL_OK;
 }
+#endif
