@@ -7,7 +7,7 @@
 #include <sixel.h>
 #include "src/pixelformat.h"
 #include "src/palette.h"
-#include "src/lookup-policy-none.h"
+#include "src/lookup-policy-none-cpu-float32.h"
 #include "tests/data/color-numeric/palette-space.h"
 
 static char const *const space_names[] = {

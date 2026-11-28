@@ -41,7 +41,8 @@ if ! awk -f "$generator" \
     "$src_root"/src/lookup-policy-mahalanobis.h \
     "$src_root"/src/lookup-policy-mono-darkbg.h \
     "$src_root"/src/lookup-policy-mono-lightbg.h \
-    "$src_root"/src/lookup-policy-none.h \
+    "$src_root"/src/lookup-policy-none-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-none-cpu-float32.h \
     "$src_root"/src/lookup-policy-rbc.h \
     "$src_root"/src/lookup-policy-vptree.h \
     "$src_root"/src/lookup-policy-delaunay.h \
@@ -58,7 +59,8 @@ if ! awk -f "$generator" \
     "$src_root"/src/dither-policy-a-dither-gpu.h \
     "$src_root"/src/dither-policy-x-dither-gpu.h \
     "$src_root"/src/dither-policy-bluenoise-gpu.h \
-    "$src_root"/src/dither-policy-none.h \
+    "$src_root"/src/dither-policy-none-cpu-8bit.h \
+    "$src_root"/src/dither-policy-none-cpu-float32.h \
     "$src_root"/src/dither-policy-fs.h \
     "$src_root"/src/dither-policy-atkinson.h \
     "$src_root"/src/dither-policy-jajuni.h \

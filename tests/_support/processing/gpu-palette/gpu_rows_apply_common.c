@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include "gpu_rows_common.h"
 #include "src/encode-result.h"
-#include "src/dither-policy-none.h"
+#include "src/dither-policy-none-cpu-8bit.h"
 
 typedef struct gpu_rows_apply_probe {
     int prefix;

@@ -297,7 +297,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/lookup-vptree-float32.h \
 	$(srcdir)/lookup-delaunay-float32.h \
 	$(srcdir)/lookup-blockcull-float32.h $(srcdir)/lookup-policy.h \
-	$(srcdir)/lookup-policy-none.h \
+	$(srcdir)/lookup-policy-none-cpu-8bit.h \
+	$(srcdir)/lookup-policy-none-cpu-float32.h \
 	$(srcdir)/lookup-policy-mono-darkbg.h \
 	$(srcdir)/lookup-policy-mono-lightbg.h \
 	$(srcdir)/lookup-policy-certlut.h \
@@ -377,7 +378,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-sierra2-gpu.c \
 	$(srcdir)/dither-policy-sierra3-gpu.c \
 	$(srcdir)/lso2-gpu-coefficients.h \
-	$(srcdir)/dither-policy-lso2.c $(srcdir)/dither-policy-none.h \
+	$(srcdir)/dither-policy-lso2.c \
+	$(srcdir)/dither-policy-none-cpu-8bit.h \
+	$(srcdir)/dither-policy-none-cpu-float32.h \
 	$(srcdir)/dither-policy-fs.h \
 	$(srcdir)/dither-policy-atkinson.h \
 	$(srcdir)/dither-policy-jajuni.h \
@@ -1888,7 +1891,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-delaunay-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-blockcull-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-cpu-8bit.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-cpu-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-mono-darkbg.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-mono-lightbg.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-certlut.h \
@@ -1997,7 +2001,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-sierra3-gpu.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lso2-gpu-coefficients.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-lso2.c \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-cpu-8bit.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-cpu-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-fs.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-atkinson.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-jajuni.h \
@@ -2407,7 +2412,8 @@ LOOKUP_POLICY_CLASSID_INPUTS = \
     $(srcdir)/lookup-policy-mahalanobis.h \
     $(srcdir)/lookup-policy-mono-darkbg.h \
     $(srcdir)/lookup-policy-mono-lightbg.h \
-    $(srcdir)/lookup-policy-none.h \
+    $(srcdir)/lookup-policy-none-cpu-8bit.h \
+    $(srcdir)/lookup-policy-none-cpu-float32.h \
     $(srcdir)/lookup-policy-rbc.h \
     $(srcdir)/lookup-policy-vptree.h \
     $(srcdir)/lookup-policy-delaunay.h \
@@ -2426,7 +2432,8 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-a-dither-gpu.h \
     $(srcdir)/dither-policy-x-dither-gpu.h \
     $(srcdir)/dither-policy-bluenoise-gpu.h \
-    $(srcdir)/dither-policy-none.h \
+    $(srcdir)/dither-policy-none-cpu-8bit.h \
+    $(srcdir)/dither-policy-none-cpu-float32.h \
     $(srcdir)/dither-policy-fs.h \
     $(srcdir)/dither-policy-atkinson.h \
     $(srcdir)/dither-policy-jajuni.h \

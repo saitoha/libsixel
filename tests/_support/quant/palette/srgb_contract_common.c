@@ -7,7 +7,7 @@
 #include <sixel.h>
 #include "src/pixelformat.h"
 #include "src/palette.h"
-#include "src/lookup-policy-none.h"
+#include "src/lookup-policy-none-cpu-float32.h"
 #include "srgb_contract_common.h"
 
 int

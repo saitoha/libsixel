@@ -13,7 +13,7 @@
 #include "src/lookup-policy.h"
 #include "src/palette.h"
 #include "src/dither-policy-fs.h"
-#include "src/lookup-policy-none.h"
+#include "src/lookup-policy-none-cpu-float32.h"
 #include "tests/data/color-numeric/p3-palette.h"
 
 static sixel_lookup_policy_interface_t *p3_fs_real_lookup;

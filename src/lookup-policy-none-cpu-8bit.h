@@ -22,24 +22,18 @@
  * SOFTWARE.
  */
 
-#ifndef LIBSIXEL_DITHER_POLICY_NONE_H
-#define LIBSIXEL_DITHER_POLICY_NONE_H
+#ifndef LIBSIXEL_LOOKUP_POLICY_NONE_CPU_8BIT_H
+#define LIBSIXEL_LOOKUP_POLICY_NONE_CPU_8BIT_H
 
-#include "dither-policy.h"
+#include "lookup-policy.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* @classid dither/none.8bit */
+/* @classid lookup/none.8bit */
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_dither_policy_none_8bit_new(
-    sixel_allocator_t *allocator,
-    void **policy);
-
-/* @classid dither/none.float32 */
-SIXEL_INTERNAL_API SIXELSTATUS
-sixel_dither_policy_none_float32_new(
+sixel_lookup_policy_none_8bit_new(
     sixel_allocator_t *allocator,
     void **policy);
 
@@ -47,7 +41,7 @@ sixel_dither_policy_none_float32_new(
 }
 #endif
 
-#endif /* LIBSIXEL_DITHER_POLICY_NONE_H */
+#endif /* LIBSIXEL_LOOKUP_POLICY_NONE_CPU_8BIT_H */
 
 /* emacs Local Variables:      */
 /* emacs mode: c               */
