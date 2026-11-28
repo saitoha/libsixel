@@ -61,6 +61,11 @@ sixel_indexed_core_release(sixel_indexed_core_t *core, int aborting)
 
     status = core->status;
 #if SIXEL_ENABLE_THREADS
+    /* A frame that did not complete returns the planner's band history to
+     * single-band jobs, whatever its jobs timed; a sink failure is known
+     * only after the jobs that reported their times. */
+    if (aborting || SIXEL_FAILED(status))
+        sixel_planner_feedback_report_bands(0.0, 0);
     if (core->parallel_active) {
         wait_status = sixel_parallel_context_wait(&core->parallel, aborting);
         if (status == SIXEL_OK) status = wait_status;
@@ -239,6 +244,10 @@ sixel_indexed_core_prepare(sixel_encoder_core_t *self,
             core->parallel.clock = core->test_clock;
             core->parallel.clock_context = core->test_clock_context;
             core->parallel.adaptive_bands = 1;
+            /* The planner owns the band history across frames and cores;
+             * this frame keeps the quantum it gives now. */
+            core->parallel.schedule.quantum =
+                sixel_planner_feedback_band_quantum();
             core->parallel.batch_queue = sixel_band_schedule_span(
                 &core->parallel.schedule, core->parallel.band_count,
                 core->parallel.band_count, core->parallel.worker_capacity,
@@ -613,6 +622,7 @@ sixel_indexed_core_finish(sixel_encoder_core_t *self)
         }
         core->parallel_active = 0;
         if (SIXEL_FAILED(status)) {
+            sixel_planner_feedback_report_bands(0.0, 0);
             core->status = status;
             return status;
         }

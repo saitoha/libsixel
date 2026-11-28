@@ -254,7 +254,8 @@ typedef struct sixel_parallel_context {
     int adaptive_bands;
     int batch_queue;
     int queued_bands;
-    sixel_band_schedule_t schedule;
+    sixel_band_schedule_t schedule;  /* quantum only; the planner keeps
+                                      * the history */
     double (*clock)(void *);
     void *clock_context;
     /* Set by the indexed core when the GPU composed every band of this
@@ -1377,7 +1378,7 @@ sixel_parallel_context_wait(sixel_parallel_context_t *ctx, int force_abort)
                 seconds += ctx->bands[i].job_seconds;
             }
         }
-        sixel_band_schedule_observe(&ctx->schedule, seconds, ctx->band_count);
+        sixel_planner_feedback_report_bands(seconds, ctx->band_count);
     }
     if (pool_error != SIXEL_OK) {
         return pool_error;

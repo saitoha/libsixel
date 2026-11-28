@@ -173,7 +173,5 @@ SIXEL_INTERNAL_API SIXELSTATUS sixel_vk_shader_module_compose(
 
 SIXEL_INTERNAL_API double sixel_vk_now_ms(void);
 /* Each stage owns its state; callers hold the runtime lock. */
-SIXEL_INTERNAL_API int sixel_vk_headroom_choose_locked(
-    sixel_gpu_headroom_t *state, int gpu_policy);
 #endif
 #endif

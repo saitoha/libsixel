@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "encoder-body-gpu.h"
+#include "planner-feedback.h"
 #include "gpu-compute-vulkan.h"
 #include "gpu-palette-vulkan.h"
 #include "palette-resident-vulkan.h"
@@ -35,7 +36,6 @@ static sixel_vk_compute_t body_copy_stage;
 static sixel_vk_submission_t body_submission =
     SIXEL_VK_SUBMISSION_INITIALIZER;
 /* The runtime lock protects this stage history independently of sampling. */
-static sixel_gpu_headroom_t body_headroom;
 
 typedef struct sixel_body_gpu_params {
     uint32_t width, height, encoded_width, encoded_height;
@@ -295,7 +295,8 @@ body_record_emission(VkCommandBuffer command,
 static SIXELSTATUS
 sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
     sixel_body_gpu_t *context, sixel_body_gpu_request_t const *request,
-    sixel_body_gpu_params_t *params, sixel_body_gpu_result_t *result)
+    sixel_body_gpu_params_t *params, sixel_body_gpu_result_t *result,
+    int spell_placed)
 {
     sixel_vk_buffer_t *buffers;
     sixel_vk_buffer_t const *frame_indexes;
@@ -445,9 +446,9 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
     for (t = params->encoded_width; t > 0; t /= 10U) ++gap_bound;
     byte_bound = params->bands + map_total +
         nodes_total * (1U + 4U + gap_bound);
-    /* Spelling is byte-identical to CPU emission. Admit it only with
-     * sustained measured device headroom, independently of sampling. */
-    spell = body_headroom.gpu && request->registers != NULL &&
+    /* Spelling is byte-identical to CPU emission. The planner admits it
+     * from the device load it shares with the other Vulkan stages. */
+    spell = spell_placed && request->registers != NULL &&
         byte_bound <= UINT32_MAX &&
         byte_bound <= runtime->properties.limits.maxStorageBufferRange;
     direct_copy = 0;
@@ -612,6 +613,10 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
     sixel_body_gpu_params_t params;
     sixel_vk_runtime_t *runtime;
     size_t pairs;
+    double load;
+    int windows;
+    int admitted;
+    int spell_placed;
     SIXELSTATUS status;
 
     if (context == NULL || request == NULL || result == NULL ||
@@ -649,14 +654,17 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
     if (runtime == NULL) {
         status = SIXEL_FEATURE_ERROR;
     } else {
-        sixel_vk_headroom_choose_locked(&body_headroom, request->gpu_policy);
+        spell_placed = sixel_planner_feedback_place(
+            SIXEL_PLANNER_STAGE_VULKAN_BODY_SPELL, request->gpu_policy,
+            NULL) == SIXEL_PLANNER_PLACE_GPU;
         status = sixel_body_gpu_run_locked(runtime, context, request,
-            &params, result);
-        if (runtime->debug && status == SIXEL_OK)
-            fprintf(stderr,
-                "LSXBODYCHOICE|gpu=%d|bands=%u|load=%.3f|windows=%d\n",
-                result->bytes != NULL, params.bands, body_headroom.load,
-                body_headroom.windows);
+            &params, result, spell_placed);
+        if (runtime->debug && status == SIXEL_OK) {
+            sixel_planner_feedback_load(&load, &windows, &admitted);
+            fprintf(stderr, "LSXBODYCHOICE|gpu=%d|bands=%u|load=%.3f"
+                "|windows=%d|admitted=%d\n", result->bytes != NULL,
+                params.bands, load, windows, admitted);
+        }
     }
     sixel_vk_unlock();
     sixel_vk_submission_leave(&body_submission);

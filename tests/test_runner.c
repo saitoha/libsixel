@@ -1010,6 +1010,8 @@ int test_palette_latest_builtin_fallback(int, char **);
 int test_palette_latest_high_color_fallback(int, char **);
 int test_snapshot_allocation_0072(int argc, char **argv);
 int test_planner_feedback_paced(int argc, char **argv);
+int test_planner_feedback_loaded(int argc, char **argv);
+int test_planner_feedback_bands(int argc, char **argv);
 int test_latest_write_0071(int argc, char **argv);
 
 
@@ -10295,8 +10297,12 @@ static test_entry_t const test_entries[] = {
       test_palette_scheduler_0075 },
     { "planner/pipeline/0072_palette_snapshot_allocation",
       test_snapshot_allocation_0072 },
-    { "planner/pipeline/0200_planner_feedback_paced",
+    { "planner/placement/0001_planner_feedback_paced",
       test_planner_feedback_paced },
+    { "planner/placement/0002_planner_feedback_loaded",
+      test_planner_feedback_loaded },
+    { "planner/placement/0003_planner_feedback_bands",
+      test_planner_feedback_bands },
     { "planner/pipeline/0071_latest_write_failure",
       test_latest_write_0071 },
 

@@ -50,7 +50,7 @@ The serial WebGPU SIXEL body is paced this way, one placement per frame, made wh
 - `force` and `offload` measure nothing and place every eligible frame on the device. A failed dispatch returns the stage to the CPU for fifteen frames under every policy.
 - `_SIXEL_TEST_GPU_HEADROOM=gpu` places `auto` frames on the device without measuring, and `cpu` keeps them on the CPU; explicit policies are not overridden.
 
-Which frames are eligible at all stays with the stage: [GPU band composition](../../threading/encoder.md#gpu-band-composition) lists the frame shapes the WebGPU body supports and the `body_threshold` size floor. The Vulkan stages listed under [GPU construction and load headroom](#gpu-construction-and-load-headroom) choose from device load instead. [Feedback placement tests](#feedback-placement-tests) own these rules.
+Which frames are eligible at all stays with the stage: [GPU band composition](../../threading/encoder.md#gpu-band-composition) lists the frame shapes the WebGPU body supports and the `body_threshold` size floor. The planner places the Vulkan stages listed under [GPU construction and load headroom](#gpu-construction-and-load-headroom) from the shared device load instead of from measured chain costs. It also keeps the band history from which [parallel encode jobs](../../threading/encoder.md#execution-stages) take one, two or four bands. [Feedback placement tests](#feedback-placement-tests) own these rules.
 
 ### Palette worker fallback
 
@@ -149,15 +149,19 @@ Monochrome, built-in, map-file, grayscale-preserving, and qualifying indexed-inp
 
 Palette construction keeps the CPU as its reference. A GPU stage replaces one bounded step and hands its result back: Heckbert can split its histogram with the [GPU median-cut solver](../palette-construction/quantization/README.md#gpu-median-cut-solver), K-means can iterate with the [GPU K-means backend](../palette-construction/gpu-kmeans.md), and Ward can select its merge pairs on the device as described in the [merge policy](../palette-construction/merge-policy/README.md). Each declines unsupported input before writing output, and the CPU then performs that step.
 
-Some Vulkan stages run on the device only while the device has spare time. Each such stage keeps its own GPU load headroom state and reads the process-wide count of device busy nanoseconds that every Vulkan submission records:
+Some Vulkan stages run on the device only while the device has spare time. They keep no load state of their own: before each run a stage asks the planner, whose [feedback placement](#feedback-placement) reads the process-wide count of device busy nanoseconds that every Vulkan submission records. The stages share one load window and are admitted in this order:
 
-| Stage | Choice made from its headroom |
-| --- | --- |
-| Solid sample-region scan | Scan on the device or on the CPU |
-| Heckbert median cut | Solve on the device or on the CPU; `force` skips the choice |
-| SIXEL body | Spell the body on the device or only compose it there |
+| Order | Stage | Choice the planner makes |
+| --- | --- | --- |
+| 1 | SIXEL body | Spell the body on the device or only compose it there |
+| 2 | Solid sample-region scan | Scan on the device or on the CPU |
+| 3 | Heckbert median cut | Solve on the device or on the CPU; `force` skips the choice |
 
-The first observation starts a window and selects the CPU. After every eight observations spanning at least 20 ms, the stage averages the device load of that window with the previous average. From the second window on, an average below 0.50 selects the device, and the choice stays there until the average exceeds 0.70. Policy `off` clears the state, and policy `offload` selects the device at once and keeps it there whatever the load; the [GPU policy](../../cli/gpu-policy.md#speed-checks) lists the other checks that `offload` skips. The two thresholds keep a stage from alternating when the load sits near one of them. The test-only `_SIXEL_TEST_GPU_HEADROOM=gpu|cpu` pins the automatic choice, because profilers distort the wall-time window.
+Body spelling comes first because it removes the most CPU work for the least device work: it reuses the spans already composed on the device and spares every encode worker its emission, whereas the scan and the solve add device passes of their own.
+
+Every placement request from any of these stages is one observation of the shared window; a request whose clock reading is not later than the previous one adds nothing. The first observation starts the window and selects the CPU. After every eight observations spanning at least 20 ms, the planner averages the device load of that window with the previous average. From the second window on, an average below 0.50 admits one more stage in the order above, and an average above 0.70 sends the last admitted stage back to the CPU; between the two thresholds the admitted stages stay where they are. Moving one stage per window keeps the stages from crossing a threshold together and driving the load straight across the other one, and a stage is never on the device while a stage before it is on the CPU.
+
+Policy `off` keeps that stage on the CPU without touching the window, missing device statistics return every stage to the CPU and restart the window, and policy `offload` selects the device at once and keeps it there whatever the load; the [GPU policy](../../cli/gpu-policy.md#speed-checks) lists the other checks that `offload` skips. The test-only `_SIXEL_TEST_GPU_HEADROOM=gpu|cpu` pins the `auto` and `force` choice of these stages, because profilers distort the wall-time window.
 
 ### Forced resident palette path
 
@@ -455,9 +459,11 @@ The fractional cases use bounded fixtures at fixed settings. Approximate-policy 
 
 ### Feedback placement tests
 
-The unit test drives the planner with synthetic costs and needs no device. The WebGPU case runs only with a thread-disabled WebGPU build and a WebGPU runtime.
+The unit tests drive the planner with synthetic costs and loads and need no device. The WebGPU case runs only with a thread-disabled WebGPU build and a WebGPU runtime.
 
 | ID | Contract | Owning test |
 | --- | --- | --- |
-| FP-01 | Paced placement discards the cold measurement, admits the device above the floor, tolerates one slow device frame, parks after two or a failure, restarts on a new working set and ignores stale reports; `force` and `offload` never measure. | [tests/encoder/planning/0200_planner_feedback_paced.t](../../../tests/encoder/planning/0200_planner_feedback_paced.t) |
+| FP-01 | Paced placement discards the cold measurement, admits the device above the floor, tolerates one slow device frame, parks after two or a failure, restarts on a new working set and ignores stale reports; `force` and `offload` never measure. | [tests/encoder/placement/0001_planner_feedback_paced.t](../../../tests/encoder/placement/0001_planner_feedback_paced.t) |
 | FP-02 | WebGPU body placement under `auto` measures warm frames before the device, and the headroom pin isolates the size floor from the cost comparison. | [tests/platform/webgpu/0005_body_spell_equivalence.t](../../../tests/platform/webgpu/0005_body_spell_equivalence.t) |
+| FP-03 | Load placement admits the Vulkan stages one window at a time in order, returns the last admitted first under load, never places a later stage on the device ahead of an earlier one, and ignores repeated clock readings and `off`. | [tests/encoder/placement/0002_planner_feedback_loaded.t](../../../tests/encoder/placement/0002_planner_feedback_loaded.t) |
+| FP-04 | Band history is shared across cores: light frames widen the jobs, an expensive frame narrows them at once, and an incomplete frame returns to single-band jobs. | [tests/encoder/placement/0003_planner_feedback_bands.t](../../../tests/encoder/placement/0003_planner_feedback_bands.t) |

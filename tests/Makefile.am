@@ -1765,7 +1765,9 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0090_PALETTE_AUTO_BACKOFF_RESET \
     -DBUILD_TEST_0089_PALETTE_AUTO_BACKOFF \
     -DBUILD_TEST_0072_PALETTE_SNAPSHOT_ALLOCATION \
-    -DBUILD_TEST_0200_PLANNER_FEEDBACK_PACED \
+    -DBUILD_TEST_0001_PLANNER_FEEDBACK_PACED \
+    -DBUILD_TEST_0002_PLANNER_FEEDBACK_LOADED \
+    -DBUILD_TEST_0003_PLANNER_FEEDBACK_BANDS \
     -DBUILD_TEST_0071_LATEST_WRITE_FAILURE \
     -DBUILD_TEST_0061_LATEST_DELTA_RESERVATION \
     -DBUILD_TEST_0062_LATEST_DELTA_WIRE_HISTORY \
@@ -6484,7 +6486,9 @@ test_runner_SOURCES = \
     _support/planner/pipeline/palette_auto_test_common.h \
     encoder/planning/0072_palette_snapshot_allocation.c \
     encoder/planning/0071_latest_write_failure.c \
-    encoder/planning/0200_planner_feedback_paced.c \
+    encoder/placement/0001_planner_feedback_paced.c \
+    encoder/placement/0002_planner_feedback_loaded.c \
+    encoder/placement/0003_planner_feedback_bands.c \
     _support/planner/pipeline/palette_features_common.h \
     _support/planner/pipeline/palette_integration_common.h \
     _support/planner/pipeline/palette_launch_test_common.c \

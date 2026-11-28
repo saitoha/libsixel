@@ -10,13 +10,13 @@
 #include <string.h>
 #include "palette-heckbert-gpu.h"
 #include "gpu-compute-vulkan.h"
+#include "planner-feedback.h"
 #include "palette-resident-vulkan.h"
 
 static char const *const heckbert_source[] = {
 #include "generated-vulkan/palette-heckbert-gpu-shader.inc.h"
 };
 static sixel_vk_compute_t heckbert_stage;
-static sixel_gpu_headroom_t heckbert_headroom;
 static VkQueryPool heckbert_times;
 static VkCommandPool heckbert_pool;
 static VkCommandBuffer heckbert_command;
@@ -91,21 +91,28 @@ sixel_palette_heckbert_gpu_vulkan_choose(int gpu_policy)
     sixel_vk_runtime_t *runtime;
     int gpu;
 
-    sixel_vk_lock();
+    double load;
+    int windows;
+    int admitted;
+
     if (gpu_policy == SIXEL_GPU_POLICY_OFF) {
-        sixel_gpu_headroom_step(&heckbert_headroom, gpu_policy, 0, 0);
-        sixel_vk_unlock();
         return 0;
     }
+    sixel_vk_lock();
     runtime = sixel_vk_runtime_get_locked();
     if (runtime == NULL) {
         sixel_vk_unlock();
         return 0;
     }
-    gpu = sixel_vk_headroom_choose_locked(&heckbert_headroom, gpu_policy);
-    if (runtime->debug)
-        fprintf(stderr, "LSXHECKCHOICE|gpu=%d|load=%.3f|windows=%d\n",
-            gpu, heckbert_headroom.load, heckbert_headroom.windows);
+    /* The planner weighs this solve against the other Vulkan stages. */
+    gpu = sixel_planner_feedback_place(SIXEL_PLANNER_STAGE_VULKAN_HECKBERT,
+        gpu_policy, NULL) == SIXEL_PLANNER_PLACE_GPU;
+    if (runtime->debug) {
+        sixel_planner_feedback_load(&load, &windows, &admitted);
+        fprintf(stderr,
+            "LSXHECKCHOICE|gpu=%d|load=%.3f|windows=%d|admitted=%d\n",
+            gpu, load, windows, admitted);
+    }
     sixel_vk_unlock();
     return gpu;
 }

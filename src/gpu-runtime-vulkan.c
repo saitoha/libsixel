@@ -1151,26 +1151,6 @@ sixel_vk_shader_module_compose(sixel_vk_runtime_t *runtime, char const *name,
 #endif
 }
 
-/* Sample completed device work once per frame, using each stage's own
- * history. Missing statistics keep the stage on the CPU. */
-int
-sixel_vk_headroom_choose_locked(sixel_gpu_headroom_t *state, int gpu_policy)
-{
-    sixel_gpu_statistics_t statistics;
-    unsigned long long now_ns;
-
-    memset(&statistics, 0, sizeof(statistics));
-    if (gpu_policy == SIXEL_GPU_POLICY_OFF ||
-            sixel_gpu_get_statistics(&statistics) != SIXEL_OK ||
-            !statistics.available ||
-            strcmp(statistics.backend, "vulkan") != 0) {
-        return sixel_gpu_headroom_step(state, SIXEL_GPU_POLICY_OFF, 0, 0);
-    }
-    now_ns = (unsigned long long)(sixel_vk_now_ms() * 1000000.0);
-    return sixel_gpu_headroom_step(state, gpu_policy,
-        statistics.busy_nanoseconds, now_ns);
-}
-
 #endif /* HAVE_VULKAN */
 
 /* emacs Local Variables:      */
