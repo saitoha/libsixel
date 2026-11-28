@@ -414,9 +414,13 @@ test_decoder_0112(int argc, char **argv)
     if (SIXEL_FAILED(sixel_decoder_new(&threaded, NULL)) ||
             SIXEL_FAILED(sixel_decoder_setopt(
                 threaded, SIXEL_OPTFLAG_THREADING_POLICY, "greedy:B4")) ||
+            SIXEL_FAILED(sixel_decoder_setopt(
+                threaded, SIXEL_OPTFLAG_GPU_POLICY, "off")) ||
             SIXEL_FAILED(sixel_decoder_new(&serial, NULL)) ||
             SIXEL_FAILED(sixel_decoder_setopt(
                 serial, SIXEL_OPTFLAG_THREADING_POLICY, "greedy:B1")) ||
+            SIXEL_FAILED(sixel_decoder_setopt(
+                serial, SIXEL_OPTFLAG_GPU_POLICY, "off")) ||
             SIXEL_FAILED(sixel_decoder_new(&gpu, NULL)) ||
             SIXEL_FAILED(sixel_decoder_setopt(
                 gpu, SIXEL_OPTFLAG_THREADING_POLICY, "greedy:B4")) ||
@@ -472,6 +476,11 @@ test_decoder_0112(int argc, char **argv)
         goto end;
     }
     band_flags = SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE;
+    /* The previous attempt flagged an out-of-raster write. This frame
+     * can keep its columns and must start with fresh device flags. */
+    if (!band_check_gpu(threaded, gpu, 0, "gpu after raster fallback")) {
+        goto end;
+    }
 
     if (sixel_bandcolumns_to_rgba(NULL, 1, 1, rgba, 4u, 0) !=
                 SIXEL_BAD_ARGUMENT ||
