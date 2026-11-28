@@ -13,7 +13,11 @@ set -v
 test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}"
 fixture="${TOP_SRCDIR}/tests/data/inputs/snake_16.png"
 target="${ARTIFACT_LOCAL_DIR}/output.six"
-cat "$fixture" >"$target"
+# Use a binary copy because GNV cat can append a record newline.
+dd if="$fixture" of="$target" 2>/dev/null || {
+    printf '\n%s\n' 'not ok 1 - could not seed the test file'
+    exit 0
+}
 status=0
 trace=$(set +xv; ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -7 '-Lbuiltin!' \
     -o "$target" -Gforce -Wsrgb-linear "$fixture" \
@@ -29,7 +33,7 @@ esac || {
     printf '\n%s\n' 'not ok 1 - expected rejection diagnostic missing'
     exit 0
 }
-cmp -s "$fixture" "$target" || {
+"$SIXEL_TEST_COMPARE" -s "$fixture" "$target" || {
     printf '\n%s\n' 'not ok 1 - existing output contents changed'
     exit 0
 }
