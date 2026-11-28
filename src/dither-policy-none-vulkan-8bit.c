@@ -2,11 +2,11 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
-#if !defined(HAVE_METAL) && defined(HAVE_VULKAN)
+#if defined(HAVE_VULKAN)
 #include <math.h>
 #include "frame.h"
 #include <string.h>
-#include "dither-policy-none-gpu.h"
+#include "dither-policy-none-vulkan-8bit.h"
 #include "gpu-palette.h"
 #include "encode-result.h"
 #include "palette.h"
@@ -30,7 +30,7 @@ d_none_v8_resolve(sixel_gpu_palette_request_t *effective,
     return SIXEL_OK;
 }
 
-sixel_gpu_dither_program_t const sixel_dither_none_gpu_program = {
+sixel_gpu_dither_program_t const sixel_dither_none_vulkan_8bit_program = {
     "none",
     d_none_v8_prefix, sizeof(d_none_v8_prefix) / sizeof(char const *),
     d_none_v8_suffix, sizeof(d_none_v8_suffix) / sizeof(char const *),
@@ -155,7 +155,7 @@ d_none_v8_execute(d_none_v8_plan_t *plan,
     }
     request.policy = SIXEL_GPU_POLICY_FORCE;
     request.program = plan->program;
-    request.dither_program = &sixel_dither_none_gpu_program;
+    request.dither_program = &sixel_dither_none_vulkan_8bit_program;
     request.dest = run->result->indexes;
     request.pixels = source.pixels;
     request.pixel_count = run->result->pixels;
@@ -326,6 +326,7 @@ d_none_v8_prepare(sixel_gpu_dither_preparer_interface_t const *self,
     sixel_lookup_execution_request_t execution;
     sixel_palette_entries_view_t entries;
     sixel_wire_palette_view_t wire;
+    char const *format;
     size_t i;
     SIXELSTATUS status;
 
@@ -337,6 +338,9 @@ d_none_v8_prepare(sixel_gpu_dither_preparer_interface_t const *self,
             request->device == NULL || request->working_palette == NULL ||
             request->output.palette == NULL || request->output.width <= 0 ||
             request->output.height <= 0) return SIXEL_BAD_ARGUMENT;
+    format = request->device->vtbl->program_format(request->device);
+    if (format == NULL || strcmp(format, "vulkan.lookup-rgb8.v1") != 0)
+        return SIXEL_FEATURE_ERROR;
     if (request->pixelformat != preparer->configuration.pixelformat ||
             request->scan != preparer->configuration.method_for_scan ||
             request->colorspace != SIXEL_COLORSPACE_SRGB)
@@ -385,7 +389,7 @@ d_none_v8_prepare(sixel_gpu_dither_preparer_interface_t const *self,
     if (status == SIXEL_OK && lookup == NULL) status = SIXEL_LOGIC_ERROR;
     if (status == SIXEL_OK)
         status = sixel_gpu_program_prepare(request->device, lookup,
-            &sixel_dither_none_gpu_program, &plan->program);
+            &sixel_dither_none_vulkan_8bit_program, &plan->program);
     if (lookup != NULL) lookup->vtbl->unref(lookup);
     if (status != SIXEL_OK) {
         d_none_v8_plan_unref(&plan->iface);

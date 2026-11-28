@@ -577,7 +577,10 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-none-metal-8bit.c \
                 $(srcdir)/dither-policy-none-vulkan-8bit.c \
                 $(srcdir)/dither-policy-none-webgpu-8bit.c \
-                $(srcdir)/dither-policy-none-gpu.h \
+                $(srcdir)/dither-policy-none-metal-8bit.h \
+                $(srcdir)/dither-policy-none-vulkan-8bit.h \
+                $(srcdir)/dither-policy-none-webgpu-8bit.h \
+                $(srcdir)/dither-policy-none-metal-float32.h \
                 $(srcdir)/dither-policy-a-dither-gpu.c \
                 $(srcdir)/dither-policy-a-dither-gpu.h \
                 $(srcdir)/dither-policy-x-dither-gpu.c \
@@ -1010,10 +1013,16 @@ LOOKUP_POLICY_CLASSID_INPUTS = \
     $(srcdir)/lookup-policy-delaunay.h \
     $(srcdir)/lookup-policy-gridlut.h \
     $(srcdir)/lookup-policy-ordered.h \
-    $(srcdir)/lookup-policy-blockcull.h
+    $(srcdir)/lookup-policy-blockcull.h \
+    $(srcdir)/lookup-policy-none-metal-8bit.h \
+    $(srcdir)/lookup-policy-none-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-none-webgpu-8bit.h
 
 DITHER_POLICY_CLASSID_INPUTS = \
-    $(srcdir)/dither-policy-none-gpu.h \
+    $(srcdir)/dither-policy-none-metal-8bit.h \
+    $(srcdir)/dither-policy-none-vulkan-8bit.h \
+    $(srcdir)/dither-policy-none-webgpu-8bit.h \
+    $(srcdir)/dither-policy-none-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-gpu.h \
     $(srcdir)/dither-policy-x-dither-gpu.h \
     $(srcdir)/dither-policy-bluenoise-gpu.h \

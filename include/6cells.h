@@ -2336,6 +2336,30 @@ struct sixel_gpu_lookup_preparer_interface {
     sixel_gpu_lookup_preparer_vtbl_t const *vtbl;
 };
 
+/*
+ * IDL coclass:
+ * [classid("lookup/none.metal.8bit")]
+ * coclass lookup_policy_none_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/none.vulkan.8bit")]
+ * coclass lookup_policy_none_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/none.webgpu.8bit")]
+ * coclass lookup_policy_none_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
 /* A GPU dither receives lookup as an independent preparation capability.
  * It selects the query precision required by its own arithmetic, freezes a
  * lookup plan, and compiles before prepare succeeds. It never branches on a
@@ -2646,9 +2670,81 @@ struct sixel_gpu_dither_preparer_interface {
 
 /*
  * IDL coclass:
- * [classid("dither/none.gpu")]
- * coclass dither_policy_none_gpu {
+ * [classid("dither/none.metal.8bit")]
+ * coclass dither_policy_none_metal_8bit {
  *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/none.vulkan.8bit")]
+ * coclass dither_policy_none_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/none.webgpu.8bit")]
+ * coclass dither_policy_none_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/* Synchronous dense RGBFLOAT32 application borrows three floats per pixel
+ * and palette entry. The caller supplies one output index per pixel. */
+typedef struct sixel_gpu_dither_rgbf32_interface
+    sixel_gpu_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - map dense RGBFLOAT32 samples to palette indexes
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("map dense RGBFLOAT32 samples to palette indexes")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in float const *pixels, in size_t pixel_count,
+ *         in float const *palette, in int ncolors, out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_dither_rgbf32_interface_t *self,
+        float const *pixels,
+        size_t pixel_count,
+        float const *palette,
+        int ncolors,
+        sixel_index_t *indexes);
+} sixel_gpu_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_dither_rgbf32_interface {
+    sixel_gpu_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/none.metal.float32")]
+ * coclass dither_policy_none_metal_float32 {
+ *     [default] interface gpu_dither_rgbf32;
  * };
  */
 

@@ -351,13 +351,15 @@ static int
 positional_gpu_open(lso2_gpu_fixture_t *f, int method, int direct)
 {
     static char const *const classes[] = {
-        "dither/none.gpu", "dither/a_dither.gpu",
+        NULL, "dither/a_dither.gpu",
         "dither/x_dither.gpu", "dither/bluenoise.gpu"
     };
     static int const methods[] = {SIXEL_DIFFUSE_NONE, SIXEL_DIFFUSE_A_DITHER,
         SIXEL_DIFFUSE_X_DITHER, SIXEL_DIFFUSE_BLUENOISE_DITHER};
     sixel_factory_t *factory;
     sixel_lookup_policy_configuration_t lookup;
+    char const *class_name;
+    char const *format;
     void *service;
     int outcome, i;
     SIXELSTATUS status;
@@ -366,12 +368,24 @@ positional_gpu_open(lso2_gpu_fixture_t *f, int method, int direct)
     if (outcome != 0) return outcome;
     for (i = 0; i < 4 && methods[i] != method; ++i) {}
     if (i == 4) return 1;
+    class_name = classes[i];
+    if (method == SIXEL_DIFFUSE_NONE) {
+        format = f->device->vtbl->program_format(f->device);
+        if (format == NULL) return 1;
+        if (strcmp(format, "metal.lookup-rgb8.v1") == 0)
+            class_name = "dither/none.metal.8bit";
+        else if (strcmp(format, "vulkan.lookup-rgb8.v1") == 0)
+            class_name = "dither/none.vulkan.8bit";
+        else if (strcmp(format, "webgpu.lookup-rgb8.v1") == 0)
+            class_name = "dither/none.webgpu.8bit";
+        if (class_name == NULL) return 1;
+    }
     if (sixel_components_getservice("services/factory", &service) != SIXEL_OK)
         return 1;
     factory = service;
     f->dither->vtbl->unref(f->dither);
     f->dither = NULL;
-    status = factory->vtbl->create(factory, classes[i], f->allocator,
+    status = factory->vtbl->create(factory, class_name, f->allocator,
         (void **)&f->dither);
     factory->vtbl->unref(factory);
     if (status != SIXEL_OK) return 1;

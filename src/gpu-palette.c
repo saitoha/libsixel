@@ -32,6 +32,7 @@
 #include <string.h>
 
 #include "compat_stub.h"
+#include "factory.h"
 #include "gpu-palette.h"
 #include "lookup-policy-gpu.h"
 #include "dither-policy-gpu.h"
@@ -128,7 +129,8 @@ sixel_gpu_palette_lut_policy_is_supported(
 static int
 sixel_gpu_palette_method_is_supported(int method)
 {
-    return sixel_gpu_dither_byte_program(method) != NULL;
+    return method == SIXEL_DIFFUSE_NONE ||
+        sixel_gpu_dither_byte_program(method) != NULL;
 }
 
 static int
@@ -403,11 +405,48 @@ sixel_gpu_palette_policy_claims_apply_stage(int gpu_policy,
     return 1;
 }
 
+#if defined(HAVE_METAL)
+static SIXELSTATUS
+sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
+{
+    sixel_allocator_t *allocator;
+    sixel_factory_t *factory;
+    sixel_gpu_dither_rgbf32_interface_t *component;
+    void *service;
+    void *object;
+    SIXELSTATUS status;
+
+    allocator = request->allocator;
+    if (allocator == NULL) {
+        status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
+        if (status != SIXEL_OK) return status;
+    }
+
+    status = sixel_factory_get_default(&service);
+    if (status == SIXEL_OK) {
+        factory = service;
+        status = factory->vtbl->create(factory, "dither/none.metal.float32",
+            allocator, &object);
+        factory->vtbl->unref(factory);
+        if (status == SIXEL_OK) {
+            component = object;
+            status = component->vtbl->apply(component,
+                (float const *)request->pixels, request->pixel_count,
+                request->palette_float, request->ncolors, request->dest);
+            component->vtbl->unref(component);
+        }
+    }
+    if (request->allocator == NULL) sixel_allocator_unref(allocator);
+    return status;
+}
+#endif
+
 SIXELSTATUS
 sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
 {
     SIXELSTATUS status;
     sixel_gpu_palette_request_t effective;
+    sixel_gpu_dither_program_t const *dither_program;
 
     status = SIXEL_FALSE;
     memset(&effective, 0, sizeof(effective));
@@ -442,7 +481,7 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {
-        status = sixel_gpu_palette_metal_apply_rgbf32(request);
+        status = sixel_gpu_palette_apply_rgbf32(request);
         return status == SIXEL_OK ||
             sixel_gpu_palette_policy_is_force(request->policy)
             ? status : SIXEL_FALSE;
@@ -460,21 +499,18 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             request->pixel_count < request->auto_threshold) {
         return SIXEL_FALSE;
     }
-    /* The compatibility root resolves AUTO and prepares the selected
-     * provider on either backend. Probing an unresolved kind here would
-     * reject a valid default before its owned program can be constructed. */
-    effective = *request;
-    effective.dither_program = sixel_gpu_dither_byte_program(
-        request->method_for_diffuse);
-    status = effective.dither_program->resolve(&effective, request);
-    if (status != SIXEL_OK) {
-        return sixel_gpu_palette_policy_is_force(request->policy)
-            ? status : SIXEL_FALSE;
-    }
-    effective.dither_program = sixel_gpu_dither_byte_program(
-        request->method_for_diffuse);
 
-    if (!sixel_gpu_palette_has_engine()) {
+    effective = *request;
+    dither_program = sixel_gpu_dither_byte_program(request->method_for_diffuse);
+    if (dither_program != NULL) {
+        status = dither_program->resolve(&effective, request);
+        if (status != SIXEL_OK) {
+            return sixel_gpu_palette_policy_is_force(request->policy)
+                ? status : SIXEL_FALSE;
+        }
+    }
+    effective.dither_program = dither_program;
+    if (dither_program == NULL || !sixel_gpu_palette_has_engine()) {
         if (sixel_gpu_palette_policy_is_force(request->policy)) {
             sixel_helper_set_additional_message(
                 "gpu palette apply: no GPU engine is available.");
@@ -485,6 +521,8 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
 
 #if defined(HAVE_METAL) || defined(SIXEL_GPU_PALETTE_USE_VULKAN) || \
     defined(HAVE_WEBGPU)
+    /* The compatibility root resolves the AUTO lookup before preparing
+     * its backend program. */
     status = sixel_gpu_lookup_compat_apply(&effective);
     if (status == SIXEL_OK) {
         return SIXEL_OK;

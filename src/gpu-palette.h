@@ -98,6 +98,7 @@ typedef struct sixel_gpu_palette_request {
     float const *palette_float;
     size_t palette_float_size;
     int palette_float_depth;
+    sixel_allocator_t *allocator;
     int ncolors;
     int lut_policy;
     /* Resolved FHEDT query semantics. CPU construction controls do not
@@ -248,10 +249,6 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request);
 #if defined(HAVE_METAL)
 SIXEL_INTERNAL_API int
 sixel_gpu_palette_metal_rgbf32_is_available(void);
-
-SIXELSTATUS
-sixel_gpu_palette_metal_apply_rgbf32(
-    sixel_gpu_palette_request_t const *request);
 #endif
 
 /*

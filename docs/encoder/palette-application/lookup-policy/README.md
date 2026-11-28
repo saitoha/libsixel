@@ -265,6 +265,8 @@ With error diffusion, one changed index changes the error carried to later pixel
 
 Selection is in [`lookup-policy.c`](../../../../src/lookup-policy.c). Concrete policy classes are the `src/lookup-policy-*.c` translation units, with some larger backends split into `src/lookup-*.c`. Their interface is declared in [`6cells.h`](../../../../include/6cells.h). With `SIXEL_TRACE_TOPIC=lookup_contract`, `LSXLUT2|phase=palette-apply` reports the class selected by the actual palette-application consumer; preparation-only `LSXLUT1` records are not sufficient evidence that the same class mapped pixels.
 
+GPU NONE selects the 8-bit preparer by its device program format through the component factory. The class IDs are `lookup/none.metal.8bit`, `lookup/none.vulkan.8bit`, and `lookup/none.webgpu.8bit`.
+
 Direct and end-to-end coverage is under [`tests/lookup`](../../../../tests/lookup). For the caller of this interface, see [Dithering](../dithering/README.md).
 
 ### Design rules
