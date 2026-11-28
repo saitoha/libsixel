@@ -8,7 +8,7 @@
 #include <string.h>
 #include "filter-sample.h"
 #include "gpu-compute-vulkan.h"
-#include "gpu-statistics.h"
+#include "planner-feedback.h"
 #include "gpu-palette-vulkan.h"
 #include "frame.h"
 #include "loader-common.h"
@@ -28,7 +28,6 @@ static sixel_vk_submission_t sample_submission =
     SIXEL_VK_SUBMISSION_INITIALIZER;
 static sixel_vk_buffer_t sample_buffers[3];
 static VkQueryPool sample_times;
-static sixel_gpu_headroom_t sample_headroom;
 
 int
 sixel_filter_sample_vulkan_choose(int gpu_policy)
@@ -36,21 +35,28 @@ sixel_filter_sample_vulkan_choose(int gpu_policy)
     sixel_vk_runtime_t *runtime;
     int gpu;
 
-    sixel_vk_lock();
+    double load;
+    int windows;
+    int admitted;
+
     if (gpu_policy == SIXEL_GPU_POLICY_OFF) {
-        sixel_gpu_headroom_step(&sample_headroom, gpu_policy, 0, 0);
-        sixel_vk_unlock();
         return 0;
     }
+    sixel_vk_lock();
     runtime = sixel_vk_runtime_get_locked();
     if (runtime == NULL) {
         sixel_vk_unlock();
         return 0;
     }
-    gpu = sixel_vk_headroom_choose_locked(&sample_headroom, gpu_policy);
-    if (runtime->debug)
-        fprintf(stderr, "LSXSAMCHOICE|gpu=%d|load=%.3f|windows=%d\n",
-            gpu, sample_headroom.load, sample_headroom.windows);
+    /* The planner weighs this scan against the other Vulkan stages. */
+    gpu = sixel_planner_feedback_place(SIXEL_PLANNER_STAGE_VULKAN_SAMPLE,
+        gpu_policy, NULL) == SIXEL_PLANNER_PLACE_GPU;
+    if (runtime->debug) {
+        sixel_planner_feedback_load(&load, &windows, &admitted);
+        fprintf(stderr,
+            "LSXSAMCHOICE|gpu=%d|load=%.3f|windows=%d|admitted=%d\n",
+            gpu, load, windows, admitted);
+    }
     sixel_vk_unlock();
     return gpu;
 }

@@ -40,8 +40,14 @@
  */
 
 typedef enum sixel_planner_stage {
-    /* Serial WebGPU SIXEL body spelling, decided once per frame. */
+    /* Serial WebGPU SIXEL body spelling, paced by measured chain costs
+     * once per frame. */
     SIXEL_PLANNER_STAGE_WEBGPU_BODY = 0,
+    /* Vulkan stages placed from the shared device load, in the order in
+     * which spare device time admits them. */
+    SIXEL_PLANNER_STAGE_VULKAN_BODY_SPELL,
+    SIXEL_PLANNER_STAGE_VULKAN_SAMPLE,
+    SIXEL_PLANNER_STAGE_VULKAN_HECKBERT,
     SIXEL_PLANNER_STAGE_COUNT
 } sixel_planner_stage_t;
 
@@ -64,7 +70,9 @@ typedef struct sixel_planner_report {
     double seconds;                       /* chain time of a completed run */
 } sixel_planner_report_t;
 
-/* Decide where one unit of work runs under gpu_policy. Thread-safe. */
+/* Decide where one unit of work runs under gpu_policy. Thread-safe. A
+ * paced stage passes its working set; a load-placed stage passes NULL and
+ * reports nothing, since the planner reads the device load itself. */
 SIXEL_INTERNAL_API sixel_planner_placement_t
 sixel_planner_feedback_place(sixel_planner_stage_t stage, int gpu_policy,
     sixel_planner_work_t const *work);
@@ -74,6 +82,26 @@ sixel_planner_feedback_place(sixel_planner_stage_t stage, int gpu_policy,
 SIXEL_INTERNAL_API void
 sixel_planner_feedback_report(sixel_planner_stage_t stage,
     sixel_planner_work_t const *work, sixel_planner_report_t const *report);
+
+/* The shared device load window, for diagnostics. */
+SIXEL_INTERNAL_API void
+sixel_planner_feedback_load(double *load, int *windows, int *admitted);
+
+/* Place a load-placed stage from an explicit device observation instead of
+ * the process statistics. Tests use this to drive the window directly. */
+SIXEL_INTERNAL_API sixel_planner_placement_t
+sixel_planner_feedback_place_observed(sixel_planner_stage_t stage,
+    int gpu_policy, unsigned long long busy_ns, unsigned long long wall_ns);
+
+/* Bands one parallel encode job takes in the next frame: 1, 2 or 4. The
+ * caller still clamps it to what is published and queued. */
+SIXEL_INTERNAL_API int
+sixel_planner_feedback_band_quantum(void);
+
+/* Report one frame's summed job time over its bands; zero seconds marks a
+ * failed frame or a missing clock and returns to single-band jobs. */
+SIXEL_INTERNAL_API void
+sixel_planner_feedback_report_bands(double seconds, int bands);
 
 /* Forget every stage's history. Tests use this between scenarios. */
 SIXEL_INTERNAL_API void
