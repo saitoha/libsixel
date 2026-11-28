@@ -2585,6 +2585,7 @@ int test_kmgpu_0006_option_atomicity(int argc, char **argv);
 int test_kmgpu_0014_request_isolation(int argc, char **argv);
 int test_kmgpu_available(int argc, char **argv);
 int test_kmgpu_resident_available(int argc, char **argv);
+int test_gpu_ward_available(int argc, char **argv);
 int test_kmgpu_resident_playback(int argc, char **argv);
 int test_heckbert_resident_playback(int argc, char **argv);
 int test_kmgpu_0082_numeric_auto_fallback(int argc, char **argv);
@@ -11346,6 +11347,7 @@ static test_entry_t const test_entries[] = {
     { "gpu-kmeans/available",
       test_kmgpu_available },
     { "gpu-kmeans/resident-available", test_kmgpu_resident_available },
+    { "palette/gpu-ward-available", test_gpu_ward_available },
     { "gpu-kmeans/resident-playback", test_kmgpu_resident_playback },
     { "gpu-heckbert/resident-playback", test_heckbert_resident_playback },
     { "palette/0001_kmeans_init", test_palette_0001_kmeans_init },

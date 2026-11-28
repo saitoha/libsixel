@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "src/palette-common-merge.h"
 #include "src/palette-kmeans-gpu.h"
 #include "src/palette-resident-vulkan.h"
 
@@ -13,6 +14,39 @@ test_kmgpu_available(int argc, char **argv)
     (void)argc;
     (void)argv;
     return sixel_kmeans_gpu_is_available() ? EXIT_SUCCESS : 77;
+}
+
+int
+test_gpu_ward_available(int argc, char **argv)
+{
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
+    unsigned long target;
+    char *end;
+    unsigned int count;
+    sixel_ward_gpu_status_t status;
+
+    if (argc != 2)
+        return EXIT_FAILURE;
+    target = strtoul(argv[1], &end, 10);
+    if (*end != '\0' || !target || target > SIXEL_PALETTE_MAX)
+        return EXIT_FAILURE;
+    count = sixel_final_merge_target((unsigned int)target,
+                                    SIXEL_FINAL_MERGE_WARD);
+#if defined(HAVE_METAL)
+    status = sixel_ward_metal_check(count);
+#else
+    status = sixel_ward_vulkan_check(count);
+#endif
+    if (status == SIXEL_WARD_GPU_ERROR) {
+        fprintf(stderr, "Could not prepare GPU Ward for %u clusters\n", count);
+        return EXIT_FAILURE;
+    }
+    return status == SIXEL_WARD_GPU_READY ? EXIT_SUCCESS : 77;
+#else
+    (void)argc;
+    (void)argv;
+    return 77;
+#endif
 }
 
 int
