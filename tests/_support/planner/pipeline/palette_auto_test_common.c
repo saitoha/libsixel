@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "src/encoder-palette-auto.h"
+#include "src/planner-feedback.h"
 #include "src/encoder.h"
 #include "playback_test_common.h"
 #include "palette_auto_test_common.h"
@@ -18,27 +18,27 @@
 } while (0)
 
 static void
-auto_samples(sixel_palette_auto_t *state, int count, double interval,
+auto_samples(sixel_planner_palette_t *state, int count, double interval,
     double wait)
 {
     int i;
 
     for (i = 0; i < count; ++i) {
-        sixel_palette_auto_observe(state, interval, wait);
+        sixel_planner_feedback_palette_observe(state, interval, wait);
     }
 }
 
 /* Feed one complete order-balanced probe. The literal twenty-frame length
  * is independent of the production constant so a policy drift is visible. */
 static void
-auto_probe(sixel_palette_auto_t *state, double incumbent, double challenger)
+auto_probe(sixel_planner_palette_t *state, double incumbent, double challenger)
 {
     int i;
     int chosen;
 
     chosen = state->chosen;
     for (i = 0; i < 20; ++i) {
-        sixel_palette_auto_observe(state,
+        sixel_planner_feedback_palette_observe(state,
             state->effective == chosen ? incumbent : challenger, 10.0);
     }
 }
@@ -47,7 +47,7 @@ auto_probe(sixel_palette_auto_t *state, double incumbent, double challenger)
 int
 palette_auto_test(int scenario)
 {
-    sixel_palette_auto_t state;
+    sixel_planner_palette_t state;
     int i;
     int j;
     int chosen;
@@ -56,24 +56,28 @@ palette_auto_test(int scenario)
     unsigned int probes;
     double interval;
 
-    sixel_palette_auto_init(&state);
+    sixel_planner_feedback_palette_init(&state);
     AUTO_CHECK(!state.effective && !state.probe);
     if (scenario == 0 || scenario == 1) {
-        AUTO_CHECK(sixel_palette_auto_wait(40.0, 20.0, 10.0) == 0.0);
-        AUTO_CHECK(sixel_palette_auto_wait(10.0, 20.0, 30.0) == 0.0);
-        AUTO_CHECK(sixel_palette_auto_wait(10.0, 40.0, 30.0) == 10.0);
-        AUTO_CHECK(sixel_palette_auto_wait(30.0, 40.0, 10.0) == 10.0);
+        AUTO_CHECK(
+            sixel_planner_feedback_palette_wait(40.0, 20.0, 10.0) == 0.0);
+        AUTO_CHECK(
+            sixel_planner_feedback_palette_wait(10.0, 20.0, 30.0) == 0.0);
+        AUTO_CHECK(
+            sixel_planner_feedback_palette_wait(10.0, 40.0, 30.0) == 10.0);
+        AUTO_CHECK(
+            sixel_planner_feedback_palette_wait(30.0, 40.0, 10.0) == 10.0);
         for (i = 0; i < 200; ++i) {
-            AUTO_CHECK(!sixel_palette_auto_boundary(&state, 0.0));
-            sixel_palette_auto_observe(&state, 100.0,
-                sixel_palette_auto_wait(40.0, 20.0, 10.0));
+            AUTO_CHECK(!sixel_planner_feedback_palette_boundary(&state, 0.0));
+            sixel_planner_feedback_palette_observe(&state, 100.0,
+                sixel_planner_feedback_palette_wait(40.0, 20.0, 10.0));
         }
         AUTO_CHECK(state.probes == 0 && !state.effective);
         return EXIT_SUCCESS;
     }
     if (scenario == 9 || scenario == 10) {
         for (chosen = 0; chosen < 2; ++chosen) {
-            sixel_palette_auto_init(&state);
+            sixel_planner_feedback_palette_init(&state);
             auto_samples(&state, 4, 100.0, 1e30);
             AUTO_CHECK(!state.probe);
             auto_samples(&state, 1, 100.0, 1e30);
@@ -103,15 +107,16 @@ palette_auto_test(int scenario)
     }
     auto_samples(&state, 4, 100.0, 10.0);
     AUTO_CHECK(!state.effective && !state.probe);
-    AUTO_CHECK(!sixel_palette_auto_boundary(&state, 10.0));
-    sixel_palette_auto_observe(&state, 100.0, 10.0);
+    AUTO_CHECK(!sixel_planner_feedback_palette_boundary(&state, 10.0));
+    sixel_planner_feedback_palette_observe(&state, 100.0, 10.0);
     AUTO_CHECK(state.probe && !state.effective && state.probes == 1);
     if (scenario == 2) {
         for (i = 0; i < 20; ++i) {
             AUTO_CHECK(state.effective == (i % 4 == 1 || i % 4 == 2));
-            AUTO_CHECK(sixel_palette_auto_boundary(&state, 0.0) == (i == 19));
-            next = sixel_palette_auto_next(&state);
-            sixel_palette_auto_observe(&state,
+            AUTO_CHECK(sixel_planner_feedback_palette_boundary(&state, 0.0)
+                == (i == 19));
+            next = sixel_planner_feedback_palette_next(&state);
+            sixel_planner_feedback_palette_observe(&state,
                 i == 2 ? 0.0 : state.effective ? 70.0 : 100.0, 10.0);
             AUTO_CHECK(i == 19 || state.effective == next);
         }
@@ -169,7 +174,7 @@ palette_auto_test(int scenario)
     if (scenario == 8) {
         for (i = 0; i < 20; ++i) {
             interval = state.effective ? 70.0 : 100.0;
-            sixel_palette_auto_observe(&state,
+            sixel_planner_feedback_palette_observe(&state,
                 i == 1 || i == 5 ? 10000.0 : interval, 10.0);
         }
         AUTO_CHECK(state.chosen && state.switches == 1);
@@ -177,7 +182,7 @@ palette_auto_test(int scenario)
     }
     if (scenario == 12 || scenario == 13) {
         for (chosen = 0; chosen < 2; ++chosen) {
-            sixel_palette_auto_init(&state);
+            sixel_planner_feedback_palette_init(&state);
             auto_samples(&state, 5, 100.0, 10.0);
             auto_probe(&state, 100.0, chosen ? 70.0 : 110.0);
             for (j = 0; j < 3; ++j) {
@@ -193,7 +198,8 @@ palette_auto_test(int scenario)
                         interval = state.effective == chosen ? 100.0 :
                             90.0 + 2.0 * (i / 4);
                     }
-                    sixel_palette_auto_observe(&state, interval, 10.0);
+                    sixel_planner_feedback_palette_observe(&state,
+                        interval, 10.0);
                 }
                 AUTO_CHECK(state.chosen == chosen && !state.probe);
                 AUTO_CHECK(!strcmp(state.decision, "uncertain"));
