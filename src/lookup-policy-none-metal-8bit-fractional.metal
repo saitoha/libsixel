@@ -2,8 +2,9 @@
 #include <metal_stdlib>
 using namespace metal;
 
-/* A scalar entry must not assume converged simdgroup participation. GPU
- * diffusion invokes lookup on selected pixels; the byte GEMM executor remains separate.
+/* The query retains fractional RGB8 code values and reads an RGB8 palette.
+ * GPU diffusion invokes lookup on selected pixels, so this scalar entry
+ * cannot assume converged simdgroup participation.
  * Direct squared differences avoid cancellation in |c|^2 - 2 q.c. */
 static uint lookup_rgb8_fractional(float3 query, constant uchar *palette,
     uint ncolors, constant uchar *configuration,

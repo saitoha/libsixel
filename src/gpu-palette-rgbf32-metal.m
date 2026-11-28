@@ -27,7 +27,7 @@ static id<MTLBuffer> g_rgbf32_pixels = nil;
 static id<MTLBuffer> g_rgbf32_palette = nil;
 static id<MTLBuffer> g_rgbf32_indexes = nil;
 static char const *const gpu_rgbf32_source[] = {
-#include <generated-metal/gpu-palette-rgbf32-shader.inc.h>
+#include <generated-metal/dither-policy-none-metal-float32-shader.inc.h>
     NULL
 };
 

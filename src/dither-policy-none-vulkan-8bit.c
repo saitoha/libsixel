@@ -15,10 +15,10 @@
 #include "dither-common-pipeline.h"
 
 static char const *const d_none_v8_prefix[] = {
-#include <generated-vulkan/dither-policy-none-gpu-prefix-shader.inc.h>
+#include <generated-vulkan/dither-policy-none-vulkan-8bit-prefix-shader.inc.h>
 };
 static char const *const d_none_v8_suffix[] = {
-#include <generated-vulkan/dither-policy-none-gpu-shader.inc.h>
+#include <generated-vulkan/dither-policy-none-vulkan-8bit-body-shader.inc.h>
 };
 static char const *const d_none_v8_legacy[] = { NULL };
 

@@ -3,9 +3,9 @@
 /*
  * NONE lookup in the "vulkan.lookup-rgb8.v1" program ABI: the exhaustive
  * palette scan, first minimum (lowest index) on ties. It has no builder
- * and no workspace. The fractional entry follows
- * lookup-policy-none-fractional-gpu.metal: direct squared differences
- * avoid cancellation in |c|^2 - 2 q.c.
+ * and no workspace. The fractional entry keeps the RGB8 palette and
+ * evaluates direct squared differences to avoid cancellation in
+ * |c|^2 - 2 q.c.
  */
 uint lookup_rgb8(uvec3 query, uint ncolors)
 {

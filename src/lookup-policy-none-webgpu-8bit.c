@@ -8,7 +8,7 @@
 #include "threading.h"
 #include "sixel_atomic.h"
 static char const *const none_w8_chunks[] = {
-#include <lookup-policy-none-wgsl.inc.h>
+#include <lookup-policy-none-webgpu-8bit-wgsl.inc.h>
 };
 
 /* The policy owns its representation, cache key and completion protocol.

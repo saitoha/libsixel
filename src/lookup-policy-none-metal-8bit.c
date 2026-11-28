@@ -9,7 +9,7 @@
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"
 static char const *const none_m8_chunks[] = {
-#include <generated-metal/lookup-policy-none-fractional-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-none-metal-8bit-fractional-shader.inc.h>
 };
 
 /* The policy owns its representation, cache key and completion protocol.

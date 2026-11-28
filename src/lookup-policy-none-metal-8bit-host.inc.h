@@ -40,11 +40,11 @@ none_metal_tiles(unsigned char const *palette,
 
 static sixel_gpu_metal_cached_buffer_t none_tiles = { nil, 0U };
 static char const *const none_metal_chunks[] = {
-#include <generated-metal/lookup-policy-none-gpu-apply-shader.inc.h>
+#include <generated-metal/lookup-policy-none-metal-8bit-apply-shader.inc.h>
 NULL
 };
 static char const *const none_matrix_chunks[] = {
-#include <generated-metal/lookup-policy-none-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-none-metal-8bit-gemm-shader.inc.h>
 NULL
 };
 

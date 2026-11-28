@@ -26,7 +26,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
     $(srcdir)/lookup-policy-ordered-gpu.metal \
-    $(srcdir)/lookup-policy-none-fractional-gpu.metal \
+    $(srcdir)/lookup-policy-none-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-eytzinger-fractional-gpu.metal \
     $(srcdir)/lookup-policy-gridlut-fractional-gpu.metal \
     $(srcdir)/lookup-policy-blockcull-fractional-gpu.metal \
@@ -51,8 +51,8 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-5bit-gpu-query.metal \
     $(srcdir)/lookup-policy-6bit-gpu-query.metal \
     $(srcdir)/gpu-palette-legacy-pixel.metal \
-    $(srcdir)/gpu-palette-rgbf32.metal \
-    $(srcdir)/lookup-policy-none-gpu-apply.metal \
+    $(srcdir)/dither-policy-none-metal-float32.metal \
+    $(srcdir)/lookup-policy-none-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-5bit-gpu-apply.metal \
     $(srcdir)/lookup-policy-6bit-gpu-apply.metal \
     $(srcdir)/lookup-policy-fhedt-gpu-apply.metal \
@@ -63,14 +63,14 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-blockcull-gpu-scan.metal \
     $(srcdir)/gpu-dequant-fast4.metal \
     $(srcdir)/gpu-ycbcr.metal \
-    $(srcdir)/lookup-policy-none-gpu.metal \
+    $(srcdir)/lookup-policy-none-metal-8bit-gemm.metal \
     $(srcdir)/lookup-policy-blockcull-gpu.metal \
     $(srcdir)/lookup-policy-fhedt-gpu.metal \
     $(srcdir)/lookup-policy-5bit-gpu.metal \
     $(srcdir)/lookup-policy-6bit-gpu.metal \
-    $(srcdir)/dither-policy-none-gpu-prefix.metal \
-    $(srcdir)/dither-policy-none-gpu.metal \
-    $(srcdir)/dither-policy-none-gpu-query.metal \
+    $(srcdir)/dither-policy-none-metal-8bit-prefix.metal \
+    $(srcdir)/dither-policy-none-metal-8bit-body.metal \
+    $(srcdir)/dither-policy-none-metal-8bit-query.metal \
     $(srcdir)/dither-policy-a-dither-gpu-prefix.metal \
     $(srcdir)/dither-policy-a-dither-gpu.metal \
     $(srcdir)/dither-policy-a-dither-gpu-query.metal \
@@ -87,7 +87,7 @@ SIXEL_METAL_FRAGMENTS = $(patsubst $(srcdir)/%.metal,generated-metal/%-shader.in
 # (consumer x policy) matrix and every policy builder is also compiled to
 # SPIR-V; libshaderc compiles any other composition at runtime.
 SIXEL_VULKAN_BUILDER_PREFIX = $(srcdir)/gpu-lookup-builder-prefix.glsl
-SIXEL_VULKAN_POLICIES = $(srcdir)/lookup-policy-none-gpu.glsl \
+SIXEL_VULKAN_POLICIES = $(srcdir)/lookup-policy-none-vulkan-8bit.glsl \
     $(srcdir)/lookup-policy-fhedt-gpu.glsl \
     $(srcdir)/lookup-policy-5bit-gpu.glsl \
     $(srcdir)/lookup-policy-6bit-gpu.glsl \
@@ -100,7 +100,7 @@ SIXEL_VULKAN_POLICIES = $(srcdir)/lookup-policy-none-gpu.glsl \
     $(srcdir)/lookup-policy-gridlut-gpu.glsl \
     $(srcdir)/lookup-policy-blockcull-gpu.glsl \
     $(srcdir)/lookup-policy-delaunay-gpu.glsl
-SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-gpu-prefix.glsl:$(srcdir)/dither-policy-none-gpu.glsl \
+SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-none-vulkan-8bit-body.glsl \
     $(srcdir)/dither-policy-a-dither-gpu-prefix.glsl:$(srcdir)/dither-policy-a-dither-gpu.glsl \
     $(srcdir)/dither-policy-x-dither-gpu-prefix.glsl:$(srcdir)/dither-policy-x-dither-gpu.glsl \
     $(srcdir)/dither-policy-bluenoise-gpu-prefix.glsl:$(srcdir)/dither-policy-bluenoise-gpu.glsl \
@@ -130,8 +130,8 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/progressive-gpu-lookup.glsl
 SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
     $(srcdir)/gpu-lookup-builder-prefix.glsl \
-    $(srcdir)/dither-policy-none-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-none-gpu.glsl \
+    $(srcdir)/dither-policy-none-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-none-vulkan-8bit-body.glsl \
     $(srcdir)/dither-policy-a-dither-gpu-prefix.glsl \
     $(srcdir)/dither-policy-a-dither-gpu.glsl \
     $(srcdir)/dither-policy-x-dither-gpu-prefix.glsl \
@@ -156,7 +156,7 @@ SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
     $(srcdir)/dither-policy-sierra2-gpu.glsl \
     $(srcdir)/dither-policy-sierra3-gpu-prefix.glsl \
     $(srcdir)/dither-policy-sierra3-gpu.glsl \
-    $(srcdir)/lookup-policy-none-gpu.glsl \
+    $(srcdir)/lookup-policy-none-vulkan-8bit.glsl \
     $(srcdir)/lookup-policy-fhedt-gpu.glsl \
     $(srcdir)/lookup-policy-5bit-gpu.glsl \
     $(srcdir)/lookup-policy-6bit-gpu.glsl \
@@ -626,7 +626,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-certlut-gpu.h \
                 $(srcdir)/gpu-program.h \
                 $(srcdir)/gpu-palette-program.inc.h \
-                $(srcdir)/lookup-policy-none-gpu-metal.inc.h \
+                $(srcdir)/lookup-policy-none-metal-8bit-host.inc.h \
                 $(srcdir)/lookup-policy-5bit-gpu-metal.inc.h \
                 $(srcdir)/lookup-policy-6bit-gpu-metal.inc.h \
                 $(srcdir)/lookup-policy-fhedt-gpu-metal.inc.h \
@@ -1161,7 +1161,7 @@ webgpu_shaders = \
     dither-policy-fs.wgsl \
     dither-policy-jajuni.wgsl \
     dither-policy-lso2.wgsl \
-    dither-policy-none.wgsl \
+    dither-policy-none-webgpu-8bit.wgsl \
     dither-policy-sierra1.wgsl \
     dither-policy-sierra2.wgsl \
     dither-policy-sierra3.wgsl \
@@ -1182,7 +1182,7 @@ webgpu_shaders = \
     lookup-policy-fhedt.wgsl \
     lookup-policy-gridlut.wgsl \
     lookup-policy-mahalanobis.wgsl \
-    lookup-policy-none.wgsl \
+    lookup-policy-none-webgpu-8bit.wgsl \
     lookup-policy-ordered.wgsl \
     lookup-policy-rbc.wgsl \
     lookup-policy-table.wgsl \

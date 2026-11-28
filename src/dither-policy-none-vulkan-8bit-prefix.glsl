@@ -5,7 +5,7 @@
 /*
  * Palette-apply consumer of the "vulkan.lookup-rgb8.v1" program ABI: the
  * prefix of the fused per-pixel kernel. prepare_query()/finish_pixel()
- * mirror dither-policy-none-gpu-prefix.metal so that positional dither,
+ * mirror dither-policy-none-metal-8bit-prefix.metal so that positional dither,
  * transparency and 6delta keeps produce the same indexes as the Metal and
  * CPU paths. A lookup policy's own GLSL follows this prefix and supplies
  * lookup_rgb8() or a tile collective; the suffix closes the kernel. This

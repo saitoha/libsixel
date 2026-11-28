@@ -8,7 +8,7 @@
 #include "threading.h"
 #include "sixel_atomic.h"
 static char const *const none_v8_chunks[] = {
-#include <generated-vulkan/lookup-policy-none-gpu-shader.inc.h>
+#include <generated-vulkan/lookup-policy-none-vulkan-8bit-shader.inc.h>
 };
 
 /* The policy owns its representation, cache key and completion protocol.
