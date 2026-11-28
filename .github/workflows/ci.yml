@@ -571,7 +571,8 @@ jobs:
         run: |
           set -eux
           CC=gcc ./configure --enable-analyzer
-          make -j"$(nproc)" V=1
+          # Keep memory-intensive GCC analyzer processes from overlapping.
+          make -j1 V=1
 
   pgo:
     name: ${{ matrix.label }}
