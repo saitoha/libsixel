@@ -90,6 +90,7 @@
 #include "palette-heckbert-gpu.h"
 #include "loader-manager.h"
 #include "timeline-logger.h"
+#include "lookup-policy-blockcull-metal-float32.h"
 
 typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
     sixel_allocator_t *allocator,
@@ -655,6 +656,11 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_112 0
 #endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_113 sixel_lookup_policy_blockcull_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_113 0
+#endif
 %}
 struct sixel_factory_classid_entry {
     char const *name;
@@ -773,4 +779,5 @@ quant/palette, SIXEL_FACTORY_CLASSID_CREATE_109
 quant/heckbert.gpu, SIXEL_FACTORY_CLASSID_CREATE_110
 loader/manager, SIXEL_FACTORY_CLASSID_CREATE_111
 diagnostics/timeline-logger, SIXEL_FACTORY_CLASSID_CREATE_112
+lookup/blockcull.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_113
 %%

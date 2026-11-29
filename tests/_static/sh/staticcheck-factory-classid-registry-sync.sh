@@ -116,6 +116,7 @@ if ! awk -f "$generator" \
 	    "$src_root"/src/palette-heckbert-gpu.h \
 	    "$src_root"/src/loader-manager.h \
     "$src_root"/src/timeline-logger.h \
+    "$src_root"/src/lookup-policy-blockcull-metal-float32.h \
     >"$expected"; then
     echo "not ok 1 - factory classid registry stays in sync"
     echo "# failed to regenerate classid-factory.gperf"

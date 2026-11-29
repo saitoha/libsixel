@@ -660,7 +660,7 @@ sixel_gpu_palette_metal_fill_params(
 #include "lookup-policy-eytzinger-gpu-metal.inc.h"
 #include "lookup-policy-gridlut-gpu-metal.inc.h"
 #include "lookup-policy-delaunay-gpu-metal.inc.h"
-#include "lookup-policy-blockcull-gpu-metal.inc.h"
+#include "lookup-policy-blockcull-metal-8bit-host.inc.h"
 
 #include "gpu-palette-metal-program.inc.h"
 

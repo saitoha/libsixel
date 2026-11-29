@@ -29,7 +29,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-none-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-eytzinger-fractional-gpu.metal \
     $(srcdir)/lookup-policy-gridlut-fractional-gpu.metal \
-    $(srcdir)/lookup-policy-blockcull-fractional-gpu.metal \
+    $(srcdir)/lookup-policy-blockcull-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-5bit-fractional-gpu.metal \
     $(srcdir)/lookup-policy-6bit-fractional-gpu.metal \
     $(srcdir)/lookup-policy-fhedt-fractional-gpu.metal \
@@ -53,6 +53,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/gpu-palette-metal-8bit-legacy-pixel.metal \
     $(srcdir)/dither-policy-none-metal-float32.metal \
     $(srcdir)/lookup-policy-ordered-metal-float32.metal \
+    $(srcdir)/lookup-policy-blockcull-metal-float32.metal \
     $(srcdir)/dither-policy-a-dither-metal-float32.metal \
     $(srcdir)/dither-policy-x-dither-metal-float32.metal \
     $(srcdir)/dither-policy-bluenoise-metal-float32.metal \
@@ -72,12 +73,12 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-eytzinger-gpu-apply.metal \
     $(srcdir)/lookup-policy-gridlut-gpu-apply.metal \
     $(srcdir)/lookup-policy-delaunay-gpu-apply.metal \
-    $(srcdir)/lookup-policy-blockcull-gpu-apply.metal \
-    $(srcdir)/lookup-policy-blockcull-gpu-scan.metal \
+    $(srcdir)/lookup-policy-blockcull-metal-8bit-apply.metal \
+    $(srcdir)/lookup-policy-blockcull-metal-8bit-scan.metal \
     $(srcdir)/gpu-dequant-fast4.metal \
     $(srcdir)/gpu-ycbcr.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-gemm.metal \
-    $(srcdir)/lookup-policy-blockcull-gpu.metal \
+    $(srcdir)/lookup-policy-blockcull-metal-8bit.metal \
     $(srcdir)/lookup-policy-fhedt-gpu.metal \
     $(srcdir)/lookup-policy-5bit-gpu.metal \
     $(srcdir)/lookup-policy-6bit-gpu.metal \
@@ -292,6 +293,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-gpu-palette-metal.lo \
     libsixel_la-dither-policy-none-metal-float32.lo \
     libsixel_la-lookup-policy-ordered-metal-float32.lo \
+    libsixel_la-lookup-policy-blockcull-metal-float32.lo \
     libsixel_la-dither-policy-a-dither-metal-float32.lo \
     libsixel_la-dither-policy-x-dither-metal-float32.lo \
     libsixel_la-dither-policy-bluenoise-metal-float32.lo \
@@ -610,6 +612,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-none-webgpu-8bit.h \
                 $(srcdir)/dither-policy-none-metal-float32.h \
                 $(srcdir)/lookup-policy-ordered-metal-float32.h \
+                $(srcdir)/lookup-policy-blockcull-metal-float32.h \
                 $(srcdir)/dither-policy-a-dither-metal-float32.h \
                 $(srcdir)/dither-policy-x-dither-metal-float32.h \
                 $(srcdir)/dither-policy-bluenoise-metal-float32.h \
@@ -672,7 +675,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-eytzinger-gpu-metal.inc.h \
                 $(srcdir)/lookup-policy-gridlut-gpu-metal.inc.h \
                 $(srcdir)/lookup-policy-delaunay-gpu-metal.inc.h \
-                $(srcdir)/lookup-policy-blockcull-gpu-metal.inc.h \
+                $(srcdir)/lookup-policy-blockcull-metal-8bit-host.inc.h \
                 $(srcdir)/gpu-lookup-metal.h \
                 $(srcdir)/dither-lookup-preparer.inc.h \
                 $(srcdir)/progressive-gpu.c \
@@ -934,6 +937,7 @@ $(srcdir)/dither-policy-sierra3-metal-8bit.m \
 $(srcdir)/gpu-palette-metal.m \
 $(srcdir)/dither-policy-none-metal-float32.m \
 $(srcdir)/lookup-policy-ordered-metal-float32.m \
+$(srcdir)/lookup-policy-blockcull-metal-float32.m \
 $(srcdir)/dither-policy-a-dither-metal-float32.m \
 $(srcdir)/dither-policy-x-dither-metal-float32.m \
 $(srcdir)/dither-policy-bluenoise-metal-float32.m \
@@ -1144,7 +1148,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/palette.h \
     $(srcdir)/palette-heckbert-gpu.h \
     $(srcdir)/loader-manager.h \
-    $(srcdir)/timeline-logger.h
+    $(srcdir)/timeline-logger.h \
+    $(srcdir)/lookup-policy-blockcull-metal-float32.h
 
 SERVICEID_CLASSID_INPUTS = \
     $(srcdir)/factory.h \

@@ -6,7 +6,7 @@ echo '1..1'
 set -v
 src_root=$1
 generated=$(LC_ALL=C awk -f "$src_root/tools/embed-metal.awk" \
-    "$src_root/src/lookup-policy-blockcull-gpu.metal") || {
+    "$src_root/src/lookup-policy-blockcull-metal-8bit.metal") || {
     echo 'not ok 1 - Metal literal generation failed'
     exit 0
 }

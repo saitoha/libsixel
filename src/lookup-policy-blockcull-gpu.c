@@ -7,14 +7,14 @@
 #include "threading.h"
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"
-/* Readable source: lookup-policy-blockcull-fractional-gpu.metal. */
+/* Readable source: lookup-policy-blockcull-metal-8bit-fractional.metal. */
 /* Each generated chunk intentionally concatenates short C literals. */
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wstring-concatenation"
 #endif
 static char const * const blockcull_chunks[] = {
-#include <generated-metal/lookup-policy-blockcull-fractional-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-blockcull-metal-8bit-fractional-shader.inc.h>
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

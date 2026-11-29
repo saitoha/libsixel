@@ -409,6 +409,9 @@ int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
+    if (lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
+        return method_for_diffuse == SIXEL_DIFFUSE_NONE;
+    }
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED) {
         return 0;
@@ -509,6 +512,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
     sixel_gpu_lookup_rgbf32_interface_t *lookup, *program_lookup;
+    sixel_gpu_blockcull_rgbf32_interface_t *blockcull;
     sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
     sixel_gpu_lookup_rgbf32_program_view_t program;
     void *lookup_object;
@@ -539,8 +543,12 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
 
     switch (request->method_for_diffuse) {
     case SIXEL_DIFFUSE_NONE:
-        class_id = request->lut_policy == SIXEL_LUT_POLICY_ORDERED
-            ? "lookup/ordered.metal.float32" : "dither/none.metal.float32";
+        class_id = "dither/none.metal.float32";
+        if (request->lut_policy == SIXEL_LUT_POLICY_ORDERED) {
+            class_id = "lookup/ordered.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
+            class_id = "lookup/blockcull.metal.float32";
+        }
         break;
     case SIXEL_DIFFUSE_A_DITHER:
     case SIXEL_DIFFUSE_X_DITHER:
@@ -667,6 +675,14 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                                            allocator, &object);
         }
         if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+                request->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
+            blockcull = object;
+            status = blockcull->vtbl->map(blockcull,
+                (float const *)request->pixels, request->width, request->height,
+                request->palette_float, request->ncolors, request->dest);
+            blockcull->vtbl->unref(blockcull);
+        } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
                 request->lut_policy == SIXEL_LUT_POLICY_ORDERED) {
             lookup = object;
