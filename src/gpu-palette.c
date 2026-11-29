@@ -424,11 +424,10 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
     case SIXEL_DIFFUSE_SIERRA2:
     case SIXEL_DIFFUSE_SIERRA3:
     case SIXEL_DIFFUSE_LSO2:
-        return 1;
     case SIXEL_DIFFUSE_A_DITHER:
     case SIXEL_DIFFUSE_X_DITHER:
     case SIXEL_DIFFUSE_BLUENOISE_DITHER:
-        return lut_policy == SIXEL_LUT_POLICY_NONE;
+        return 1;
     default:
         return 0;
     }
@@ -754,17 +753,18 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             blue_request.gradient_width = request->bluenoise_gradient_width;
             blue_request.gradient_height = request->bluenoise_gradient_height;
             bluenoise = object;
-            status = bluenoise->vtbl->apply(bluenoise, &blue_request,
-                request->dest);
+            status = bluenoise->vtbl->apply_with_lookup(bluenoise,
+                &blue_request, lookup_program, request->dest);
             bluenoise->vtbl->unref(bluenoise);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             positional = object;
-            status = positional->vtbl->apply(positional,
+            status = positional->vtbl->apply_with_lookup(positional,
                 (float const *)request->pixels, request->width, request->height,
                 request->palette_float, request->ncolors,
                 request->positional_strength,
-                request->positional_strength_override, request->dest);
+                request->positional_strength_override, lookup_program,
+                request->dest);
             positional->vtbl->unref(positional);
         } else if (status == SIXEL_OK) {
             component = object;

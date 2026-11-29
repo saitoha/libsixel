@@ -84,7 +84,7 @@ ordered_fp32_build(
 
 static uint
 ordered_fp32_search(float3 q, constant packed_float3 *palette,
-    uint colors, device const uchar *workspace, bool certify)
+    uint colors, device const uchar *workspace, bool certify, float error)
 {
     device const uint4 *rows = (device const uint4 *)workspace;
     device const float4 *coords =
@@ -100,6 +100,11 @@ ordered_fp32_search(float3 q, constant packed_float3 *palette,
     // distance from the seed. Round the squared cutoff outward to cover
     // the FP32 errors in both norms. The stored radius is rounded down.
     float limit = best * (4.0f + 0x1p-15f) + 0x1p-112f;
+    // The exact query can move by error in either direction. Include
+    // competitors up to twice the displaced seed distance by the triangle
+    // inequality. The base cutoff already covers norm rounding.
+    if (error != 0.0f)
+        limit += (8.0f * sqrt(best) + 4.0f * error) * error;
     if (certify && !isfinite(limit)) return colors;
     float next = INFINITY;
     uint index = seed;
@@ -128,9 +133,12 @@ ordered_fp32_search(float3 q, constant packed_float3 *palette,
 
     // Retain the first register across exact ties by repairing overlapping
     // FP32 intervals in double on the host, before publishing the indexes.
-    if (certify) {
+    if (certify && isfinite(next)) {
         float margin = next * 0x1p-19f + 0x1p-118f;
-        if (!isinf(next) && next - best <= margin) return colors;
+        // The best and runner-up distances can both move. Their shared
+        // quadratic query term cancels when comparing the two.
+        if (error != 0.0f) margin += 4.0f * sqrt(next) * error;
+        if (next - best <= margin) return colors;
     }
     return index;
 }
@@ -140,7 +148,14 @@ static uint
 lookup_rgbf32(float3 q, constant packed_float3 *palette, uint colors,
              device const uchar *workspace)
 {
-    return ordered_fp32_search(q, palette, colors, workspace, false);
+    return ordered_fp32_search(q, palette, colors, workspace, false, 0.0f);
+}
+
+static uint
+lookup_rgbf32_certified(float3 q, constant packed_float3 *palette, uint colors,
+                       device const uchar *workspace, float error)
+{
+    return ordered_fp32_search(q, palette, colors, workspace, true, error);
 }
 
 /* Accel: LOOKUP-ORDERED metal-fp32 */
@@ -155,5 +170,5 @@ sixel_gpu_palette_rgbf32_ordered(
 {
     if (pos >= counts.x) return;
     indexes[pos] = ushort(ordered_fp32_search(float3(pixels[pos]),
-        palette, counts.y, workspace, true));
+        palette, counts.y, workspace, true, 0.0f));
 }

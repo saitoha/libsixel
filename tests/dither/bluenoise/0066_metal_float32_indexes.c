@@ -109,6 +109,8 @@ test_bluenoise_metal_float32_indexes(int argc, char **argv)
             gradient = NULL;
         }
         dither->gpu_policy = policies[pass];
+        if (pass == 2U && argc == 2 && strcmp(argv[1], "--ordered") == 0)
+            sixel_dither_set_lut_policy(dither, SIXEL_LUT_POLICY_ORDERED);
         indexes[pass] = sixel_dither_apply_palette(dither,
             (unsigned char *)pixels, width, height);
         if (indexes[pass] == NULL) goto end;

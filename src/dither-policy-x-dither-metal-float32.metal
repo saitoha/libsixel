@@ -13,14 +13,21 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     constant const packed_float3 *palette [[buffer(1)]],
     device ushort *indexes [[buffer(2)]],
     constant PositionalParams &params [[buffer(3)]],
+#if defined(X_FP32_LOOKUP_PROGRAM)
+    device const uchar *workspace [[buffer(7)]],
+#endif
     uint gid [[thread_position_in_grid]])
 {
-    uint x, y, i, index;
+    uint x, y;
     uint3 phase;
-    float3 sample, noise, shift, query, uncertainty, gap;
+    float3 sample, noise, shift, query, uncertainty;
+#if !defined(X_FP32_LOOKUP_PROGRAM)
+    uint i, index;
+    float3 gap;
     float minimum, best_lower, best_upper, other_lower;
     float distance, margin, lower, upper;
     ushort const uncertain = 256;
+#endif
 
     if (gid >= params.count) {
         return;
@@ -37,6 +44,12 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     /* Bound the query change from multiply/add rounding on CPU and GPU,
      * including contraction of the final add and subnormal operands. */
     uncertainty = (abs(sample) + abs(shift)) * 0x1p-21f + 0x1p-116f;
+#if defined(X_FP32_LOOKUP_PROGRAM)
+    /* Twice the L1 bound conservatively covers norm and endpoint rounding. */
+    float error = 2.0f * (uncertainty.x + uncertainty.y + uncertainty.z);
+    indexes[gid] = ushort(lookup_rgbf32_certified(query, palette, params.colors,
+                                                  workspace, error));
+#else
     minimum = INFINITY;
     best_lower = INFINITY;
     best_upper = INFINITY;
@@ -66,4 +79,5 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
         }
     }
     indexes[gid] = best_upper < other_lower ? ushort(index) : uncertain;
+#endif
 }
