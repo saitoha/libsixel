@@ -5,6 +5,7 @@
 
 #include <float.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "src/gpu-palette.h"
 
@@ -43,7 +44,10 @@ test_a_dither_metal_float32_indexes(int argc, char **argv)
     sixel_allocator_t *allocator;
     sixel_factory_t *factory;
     sixel_gpu_positional_dither_rgbf32_interface_t *dither;
-    void *service, *object;
+    sixel_gpu_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_lookup_rgbf32_program_view_t program;
+    sixel_gpu_lookup_rgbf32_program_view_t const *view;
+    void *service, *object, *provider;
     float pixels[18], query[3], noise;
     sixel_index_t expected[6], indexes[6];
     double distance, gap, minimum;
@@ -82,12 +86,31 @@ test_a_dither_metal_float32_indexes(int argc, char **argv)
         factory = service;
         status = factory->vtbl->create(factory, "dither/a_dither.metal.float32",
             allocator, &object);
+        view = NULL;
+        if (status == SIXEL_OK && argc == 2 &&
+                strcmp(argv[1], "--ordered") == 0) {
+            status = factory->vtbl->create(factory,
+                "lookup/ordered.metal.float32", allocator, &provider);
+            if (status == SIXEL_OK) {
+                lookup = provider;
+                status = lookup->vtbl->describe_program(lookup, 5, &program);
+                lookup->vtbl->unref(lookup);
+                view = &program;
+            }
+            if (status != SIXEL_OK) {
+                dither = object;
+                dither->vtbl->unref(dither);
+            }
+        }
         factory->vtbl->unref(factory);
     }
     if (status == SIXEL_OK) {
         dither = object;
-        status = dither->vtbl->apply(dither, pixels, 3, 2,
-            palette, 5, 0.5f, 1, indexes);
+        status = view == NULL
+            ? dither->vtbl->apply(dither, pixels, 3, 2,
+                palette, 5, 0.5f, 1, indexes)
+            : dither->vtbl->apply_with_lookup(dither, pixels, 3, 2,
+                palette, 5, 0.5f, 1, view, indexes);
         dither->vtbl->unref(dither);
     }
     sixel_allocator_unref(allocator);

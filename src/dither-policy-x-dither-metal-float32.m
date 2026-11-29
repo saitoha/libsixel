@@ -30,6 +30,11 @@ static pthread_mutex_t g_x_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLDevice> g_x_rgbf32_device = nil;
 static id<MTLCommandQueue> g_x_rgbf32_queue = nil;
 static id<MTLComputePipelineState> g_x_rgbf32_pipeline = nil;
+static id<MTLComputePipelineState> g_x_rgbf32_lookup_pipeline;
+static id<MTLComputePipelineState> g_x_rgbf32_lookup_builder;
+static id<MTLBuffer> g_x_rgbf32_workspace;
+static char const *const *g_x_rgbf32_lookup_chunks;
+static char const *g_x_rgbf32_lookup_entry;
 static id<MTLBuffer> g_x_rgbf32_pixels = nil;
 static id<MTLBuffer> g_x_rgbf32_palette = nil;
 static id<MTLBuffer> g_x_rgbf32_indexes = nil;
@@ -126,7 +131,8 @@ sixel_x_rgbf32_exact_index(float const *pixel, float const *palette,
 }
 
 static int
-sixel_x_rgbf32_prepare_pipeline(void)
+sixel_x_rgbf32_prepare_pipeline(
+    sixel_gpu_lookup_rgbf32_program_view_t const *program)
 {
     NSMutableString *source;
     NSString *chunk;
@@ -134,12 +140,27 @@ sixel_x_rgbf32_prepare_pipeline(void)
     MTLCompileOptions *options;
     id<MTLLibrary> library;
     id<MTLFunction> function;
+    id<MTLComputePipelineState> pipeline, builder;
     NSError *error;
 
-    if (g_x_rgbf32_pipeline != nil) {
+    if (program == NULL && g_x_rgbf32_pipeline != nil) {
+        return 1;
+    }
+    /* The lock keeps the cached pipelines stable through command completion. */
+    if (program != NULL && program->chunks == g_x_rgbf32_lookup_chunks &&
+            program->build_entry == g_x_rgbf32_lookup_entry) {
         return 1;
     }
     source = [NSMutableString string];
+    if (program != NULL) {
+        [source appendString:@"#define X_FP32_LOOKUP_PROGRAM 1\n"];
+        for (i = 0; i < program->chunk_count; ++i) {
+            if (program->chunks[i] == NULL) return 0;
+            chunk = [NSString stringWithUTF8String:program->chunks[i]];
+            if (chunk == nil) return 0;
+            [source appendString:chunk];
+        }
+    }
     for (i = 0; x_rgbf32_source[i] != NULL; ++i) {
         chunk = [NSString stringWithUTF8String:x_rgbf32_source[i]];
         if (chunk == nil) {
@@ -162,30 +183,54 @@ sixel_x_rgbf32_prepare_pipeline(void)
     [options release];
     function = [library
         newFunctionWithName:@"sixel_gpu_palette_rgbf32_x_dither"];
-    if (function != nil) {
-        g_x_rgbf32_pipeline = [g_x_rgbf32_device
-            newComputePipelineStateWithFunction:function error:&error];
-    }
+    pipeline = function == nil ? nil : [g_x_rgbf32_device
+        newComputePipelineStateWithFunction:function error:&error];
     [function release];
+    builder = nil;
+    if (pipeline != nil && program != NULL) {
+        function = [library newFunctionWithName:
+            [NSString stringWithUTF8String:program->build_entry]];
+        if (function != nil) {
+            builder = [g_x_rgbf32_device
+                newComputePipelineStateWithFunction:function error:&error];
+        }
+        [function release];
+    }
     [library release];
-    if (g_x_rgbf32_pipeline == nil) {
+    if (pipeline == nil || (program != NULL && builder == nil)) {
+        [pipeline release];
         sixel_x_rgbf32_set_message(
             "gpu palette apply: Metal FP32 pipeline unavailable", error);
         return 0;
+    }
+    if (program == NULL) {
+        g_x_rgbf32_pipeline = pipeline;
+    } else {
+        [g_x_rgbf32_lookup_pipeline release];
+        [g_x_rgbf32_lookup_builder release];
+        g_x_rgbf32_lookup_pipeline = pipeline;
+        g_x_rgbf32_lookup_builder = builder;
+        g_x_rgbf32_lookup_chunks = program->chunks;
+        g_x_rgbf32_lookup_entry = program->build_entry;
     }
     return 1;
 }
 
 static SIXELSTATUS
-sixel_x_rgbf32_apply(sixel_gpu_positional_dither_rgbf32_interface_t *self,
+sixel_x_rgbf32_apply_with_lookup(
+    sixel_gpu_positional_dither_rgbf32_interface_t *self,
     float const *samples, int width, int height, float const *colors,
-    int ncolors, float strength, int strength_override, sixel_index_t *dest)
+    int ncolors, float strength, int strength_override,
+    sixel_gpu_lookup_rgbf32_program_view_t const *program, sixel_index_t *dest)
 {
     SIXELSTATUS status;
     id<MTLBuffer> pixels, palette, result;
+    id<MTLComputePipelineState> pipeline;
+    id<MTLBuffer> workspace;
+    uint32_t counts[2];
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
-    NSUInteger group, groups;
+    NSUInteger group, groups, build_threads;
     sixel_x_rgbf32_params_t params;
     uint16_t *indexes;
     size_t i, rechecks, count, pixel_bytes, palette_bytes;
@@ -198,6 +243,17 @@ sixel_x_rgbf32_apply(sixel_gpu_positional_dither_rgbf32_interface_t *self,
             (size_t)width > UINT32_MAX / (size_t)height ||
             ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
+    }
+    if (program != NULL) {
+        if (program->logical_name == NULL || program->chunks == NULL ||
+                program->chunk_count == 0 || program->build_entry == NULL ||
+                program->workspace_size == 0 || program->build_groups == 0 ||
+                program->build_threads == 0) {
+            return SIXEL_BAD_ARGUMENT;
+        }
+        for (i = 0; i < (size_t)ncolors * 3U; ++i) {
+            if (!isfinite(colors[i])) return SIXEL_BAD_INPUT;
+        }
     }
     if (!strength_override) {
         strength = sixel_dither_positional_auto_strength(
@@ -232,7 +288,7 @@ sixel_x_rgbf32_apply(sixel_gpu_positional_dither_rgbf32_interface_t *self,
             status = SIXEL_BAD_ARGUMENT;
             goto end;
         }
-        if (!sixel_x_rgbf32_prepare_pipeline()) {
+        if (!sixel_x_rgbf32_prepare_pipeline(program)) {
             goto end;
         }
         palette_bytes = (size_t)ncolors * 3U * sizeof(float);
@@ -249,18 +305,57 @@ sixel_x_rgbf32_apply(sixel_gpu_positional_dither_rgbf32_interface_t *self,
         memcpy([pixels contents], samples, pixel_bytes);
         memcpy([palette contents], colors, palette_bytes);
         command = [g_x_rgbf32_queue commandBuffer];
+        pipeline = g_x_rgbf32_pipeline;
+        workspace = nil;
+        if (program != NULL) {
+            /* Build and query the private table in one command buffer. */
+            build_threads =
+                [g_x_rgbf32_lookup_builder maxTotalThreadsPerThreadgroup];
+            if (program->build_threads > build_threads ||
+                    program->workspace_size >
+                        [g_x_rgbf32_device maxBufferLength]) {
+                goto end;
+            }
+            if ([g_x_rgbf32_workspace length] < program->workspace_size) {
+                workspace = [g_x_rgbf32_device
+                    newBufferWithLength:program->workspace_size
+                    options:MTLResourceStorageModePrivate];
+                if (workspace == nil) {
+                    status = SIXEL_BAD_ALLOCATION;
+                    goto end;
+                }
+                [g_x_rgbf32_workspace release];
+                g_x_rgbf32_workspace = workspace;
+            }
+            workspace = g_x_rgbf32_workspace;
+            compute = [command computeCommandEncoder];
+            if (compute == nil) goto end;
+            counts[0] = params.count;
+            counts[1] = params.colors;
+            [compute setComputePipelineState:g_x_rgbf32_lookup_builder];
+            [compute setBuffer:palette offset:0 atIndex:0];
+            [compute setBytes:counts length:sizeof(counts) atIndex:1];
+            [compute setBuffer:workspace offset:0 atIndex:2];
+            [compute dispatchThreadgroups:
+                MTLSizeMake(program->build_groups, 1, 1)
+                threadsPerThreadgroup:
+                MTLSizeMake(program->build_threads, 1, 1)];
+            [compute endEncoding];
+            pipeline = g_x_rgbf32_lookup_pipeline;
+        }
         compute = [command computeCommandEncoder];
         if (compute == nil) {
             sixel_helper_set_additional_message(
                 "gpu palette apply: Metal FP32 command encoder failed.");
             goto end;
         }
-        [compute setComputePipelineState:g_x_rgbf32_pipeline];
+        [compute setComputePipelineState:pipeline];
         [compute setBuffer:pixels offset:0 atIndex:0];
         [compute setBuffer:palette offset:0 atIndex:1];
         [compute setBuffer:result offset:0 atIndex:2];
         [compute setBytes:&params length:sizeof(params) atIndex:3];
-        group = [g_x_rgbf32_pipeline threadExecutionWidth];
+        if (workspace != nil) [compute setBuffer:workspace offset:0 atIndex:7];
+        group = [pipeline threadExecutionWidth];
         groups = (count - 1U) / group + 1U;
         [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
@@ -297,8 +392,9 @@ sixel_x_rgbf32_apply(sixel_gpu_positional_dither_rgbf32_interface_t *self,
             fprintf(stderr,
                 "LSXGPU2|consumer=palette-apply|"
                 "kernel=sixel_gpu_palette_rgbf32_x_dither|pixels=%"
-                SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "\n",
-                SIXEL_PRINTF_SIZE(count), SIXEL_PRINTF_SIZE(rechecks));
+                SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "|lookup=%s\n",
+                SIXEL_PRINTF_SIZE(count), SIXEL_PRINTF_SIZE(rechecks),
+                program == NULL ? "none" : program->logical_name);
         }
         status = SIXEL_OK;
 
@@ -306,6 +402,15 @@ sixel_x_rgbf32_apply(sixel_gpu_positional_dither_rgbf32_interface_t *self,
         (void)pthread_mutex_unlock(&g_x_rgbf32_lock);
     }
     return status;
+}
+
+static SIXELSTATUS
+sixel_x_rgbf32_apply(sixel_gpu_positional_dither_rgbf32_interface_t *self,
+    float const *samples, int width, int height, float const *colors,
+    int ncolors, float strength, int strength_override, sixel_index_t *dest)
+{
+    return sixel_x_rgbf32_apply_with_lookup(self, samples, width, height,
+        colors, ncolors, strength, strength_override, NULL, dest);
 }
 
 /* The Metal FP32 X-dither interface borrows each call's buffers and keeps
@@ -319,7 +424,8 @@ sixel_x_rgbf32_ref(sixel_gpu_positional_dither_rgbf32_interface_t *self)
 static sixel_gpu_positional_dither_rgbf32_vtbl_t const sixel_x_rgbf32_vtbl = {
     sixel_x_rgbf32_ref,
     sixel_x_rgbf32_ref,
-    sixel_x_rgbf32_apply
+    sixel_x_rgbf32_apply,
+    sixel_x_rgbf32_apply_with_lookup
 };
 
 static sixel_gpu_positional_dither_rgbf32_interface_t

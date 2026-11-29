@@ -1747,7 +1747,10 @@ coclass dither_policy_none_webgpu_8bit {
  * owns static source chunks and the workspace layout. The consumer owns
  * the per-call buffer and finishes the build before invoking the query.
  * The point query returns ncolors for invalid input and resolves ties
- * within FP32 so feedback consumers can stay on the device. */
+ * within FP32 so feedback consumers can stay on the device.
+ * lookup_rgbf32_certified(query, palette, ncolors, workspace, error) also
+ * accepts an upper bound on the query's Euclidean rounding error. It
+ * returns ncolors when the host must resolve overlapping distances. */
 struct gpu_lookup_rgbf32_program_view {
     char const *logical_name;
     char const * const *chunks;
@@ -1815,6 +1818,12 @@ interface gpu_positional_dither_rgbf32 {
     SIXELSTATUS apply(in float const *pixels, in int width, in int height,
         in float const *palette, in int ncolors, in float strength,
         in int strength_override, out sixel_index_t *indexes);
+    [mutates]
+    SIXELSTATUS apply_with_lookup(in float const *pixels, in int width,
+        in int height, in float const *palette, in int ncolors,
+        in float strength, in int strength_override,
+        in gpu_lookup_rgbf32_program_view const *lookup,
+        out sixel_index_t *indexes);
 };
 
 [classid("dither/a_dither.metal.float32")]
@@ -1852,6 +1861,11 @@ interface gpu_bluenoise_dither_rgbf32 {
     void unref();
     [mutates]
     SIXELSTATUS apply(in gpu_bluenoise_rgbf32_request const *request,
+        out sixel_index_t *indexes);
+    [mutates]
+    SIXELSTATUS apply_with_lookup(
+        in gpu_bluenoise_rgbf32_request const *request,
+        in gpu_lookup_rgbf32_program_view const *lookup,
         out sixel_index_t *indexes);
 };
 
