@@ -20525,21 +20525,24 @@ sixel_encoder_encode_owned(
             (encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32) &&
             !encoder->sixdelta_enabled) {
-        if (encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
+        if ((encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED ||
+             encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) &&
                 (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
                  encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
                  encoder->method_for_diffuse ==
                      SIXEL_DIFFUSE_BLUENOISE_DITHER)) {
             sixel_gpu_palette_metal_prepare_async(
                 encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
-                ? encoder->method_for_diffuse : SIXEL_DIFFUSE_NONE);
+                ? encoder->method_for_diffuse : SIXEL_DIFFUSE_NONE,
+                encoder->lut_policy);
         } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
                    encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
             if (encoder->precision_requested ==
                     SIXEL_OPTION_PRECISION_FLOAT32) {
                 sixel_lookup_policy_blockcull_metal_float32_prepare_async();
             } else {
-                sixel_gpu_palette_metal_prepare_async(SIXEL_DIFFUSE_NONE);
+                sixel_gpu_palette_metal_prepare_async(SIXEL_DIFFUSE_NONE,
+                                                     encoder->lut_policy);
             }
         }
     }

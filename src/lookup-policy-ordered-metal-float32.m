@@ -345,6 +345,7 @@ ordered_fp32_describe(sixel_gpu_lookup_rgbf32_interface_t const *self,
     view->build_entry = "ordered_fp32_build";
     view->build_groups = (unsigned int)ncolors + 128U;
     view->build_threads = 256U;
+    view->tile_edge = 0;
     return SIXEL_OK;
 }
 

@@ -2701,7 +2701,11 @@ struct sixel_gpu_dither_preparer_interface {
  * within FP32 so feedback consumers can stay on the device.
  * lookup_rgbf32_certified(query, palette, ncolors, workspace, error) also
  * accepts an upper bound on the query's Euclidean rounding error. It
- * returns ncolors when the host must resolve overlapping distances. */
+ * returns ncolors when the host must resolve overlapping distances.
+ * A nonzero tile_edge selects a tile query fragment with no table builder.
+ * lookup_rgbf32_tile_pair accepts two queries and their rounding bounds
+ * per lane, and uses threadgroup scratch for up to 256 color indexes.
+ * Source chunks have process lifetime. */
 typedef struct sixel_gpu_lookup_rgbf32_program_view {
     char const *logical_name;
     char const * const *chunks;
@@ -2710,6 +2714,7 @@ typedef struct sixel_gpu_lookup_rgbf32_program_view {
     char const *build_entry;
     unsigned int build_groups;
     unsigned int build_threads;
+    unsigned int tile_edge;
 } sixel_gpu_lookup_rgbf32_program_view_t;
 
 /* A dense RGBFLOAT32 lookup borrows RGB triples and writes caller-owned
@@ -2803,6 +2808,9 @@ typedef struct sixel_gpu_blockcull_rgbf32_interface
  *     [mutates]
  *     SIXELSTATUS map(in float const *pixels, in int width, in int height,
  *         in float const *palette, in int ncolors, out sixel_index_t *indexes);
+ *     [const]
+ *     SIXELSTATUS describe_program(in int ncolors,
+ *         out gpu_lookup_rgbf32_program_view *view);
  * };
  */
 
@@ -2817,6 +2825,10 @@ typedef struct sixel_gpu_blockcull_rgbf32_vtbl {
         float const *palette,
         int ncolors,
         sixel_index_t *indexes);
+    SIXELSTATUS (*describe_program)(
+        sixel_gpu_blockcull_rgbf32_interface_t const *self,
+        int ncolors,
+        sixel_gpu_lookup_rgbf32_program_view_t *view);
 } sixel_gpu_blockcull_rgbf32_vtbl_t;
 
 struct sixel_gpu_blockcull_rgbf32_interface {

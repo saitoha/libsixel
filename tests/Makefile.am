@@ -839,6 +839,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0010_METAL_RGBF32_INDEXES \
     -DBUILD_TEST_0091_METAL_RGBF32_INDEXES \
     -DBUILD_TEST_0062_METAL_RGBF32_INDEXES \
+    -DBUILD_TEST_0063_METAL_POSITIONAL_INDEXES \
     -DBUILD_TEST_0048_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0054_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0066_METAL_FLOAT32_INDEXES \
@@ -6751,6 +6752,7 @@ test_runner_SOURCES = \
     lookup/none/0010_metal_rgbf32_indexes.c \
     lookup/ordered/0091_metal_rgbf32_indexes.c \
     lookup/blockcull/0062_metal_rgbf32_indexes.c \
+    lookup/blockcull/0063_metal_positional_indexes.c \
     dither/a-dither/0048_metal_float32_indexes.c \
     dither/x-dither/0054_metal_float32_indexes.c \
     dither/bluenoise/0066_metal_float32_indexes.c \
@@ -10043,7 +10045,13 @@ EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
 EXTRA_DIST += lookup/ordered/0090_metal_rgbf32_wire.t \
     lookup/ordered/0091_metal_rgbf32_indexes.t
 EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
-    lookup/blockcull/0062_metal_rgbf32_indexes.t
+    lookup/blockcull/0062_metal_rgbf32_indexes.t \
+    lookup/blockcull/0063_metal_a-dither_indexes.t \
+    lookup/blockcull/0064_metal_a-dither_wire.t \
+    lookup/blockcull/0065_metal_x-dither_indexes.t \
+    lookup/blockcull/0066_metal_x-dither_wire.t \
+    lookup/blockcull/0067_metal_bluenoise_indexes.t \
+    lookup/blockcull/0068_metal_bluenoise_wire.t
 
 EXTRA_DIST += lookup/gridlut/0044_float_policy_identity.t
 

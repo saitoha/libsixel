@@ -888,6 +888,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	lookup/none/0010_metal_rgbf32_indexes.c \
 	lookup/ordered/0091_metal_rgbf32_indexes.c \
 	lookup/blockcull/0062_metal_rgbf32_indexes.c \
+	lookup/blockcull/0063_metal_positional_indexes.c \
 	dither/a-dither/0048_metal_float32_indexes.c \
 	dither/x-dither/0054_metal_float32_indexes.c \
 	dither/bluenoise/0066_metal_float32_indexes.c \
@@ -2313,6 +2314,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/none/test_runner-0010_metal_rgbf32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/ordered/test_runner-0091_metal_rgbf32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/blockcull/test_runner-0062_metal_rgbf32_indexes.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/blockcull/test_runner-0063_metal_positional_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/a-dither/test_runner-0048_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/x-dither/test_runner-0054_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/bluenoise/test_runner-0066_metal_float32_indexes.$(OBJEXT) \
@@ -5332,6 +5334,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	lookup/blockcull/$(DEPDIR)/test_runner-0046_blockcull_vulkan_streamed_tiles.Po \
 	lookup/blockcull/$(DEPDIR)/test_runner-0047_blockcull_vulkan_byte_opt_in.Po \
 	lookup/blockcull/$(DEPDIR)/test_runner-0062_metal_rgbf32_indexes.Po \
+	lookup/blockcull/$(DEPDIR)/test_runner-0063_metal_positional_indexes.Po \
 	lookup/certlut/$(DEPDIR)/test_runner-0038_gpu_palette_snapshot.Po \
 	lookup/certlut/$(DEPDIR)/test_runner-0039_gpu_cache_reuse.Po \
 	lookup/certlut/$(DEPDIR)/test_runner-0040_gpu_device_identity.Po \
@@ -6791,6 +6794,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0010_METAL_RGBF32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0091_METAL_RGBF32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0062_METAL_RGBF32_INDEXES \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0063_METAL_POSITIONAL_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0048_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0054_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0066_METAL_FLOAT32_INDEXES \
@@ -12731,6 +12735,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/none/0010_metal_rgbf32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/ordered/0091_metal_rgbf32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/blockcull/0062_metal_rgbf32_indexes.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/blockcull/0063_metal_positional_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/a-dither/0048_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/x-dither/0054_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/bluenoise/0066_metal_float32_indexes.c \
@@ -13975,6 +13980,12 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	lookup/ordered/0091_metal_rgbf32_indexes.t \
 	lookup/blockcull/0061_metal_rgbf32_wire.t \
 	lookup/blockcull/0062_metal_rgbf32_indexes.t \
+	lookup/blockcull/0063_metal_a-dither_indexes.t \
+	lookup/blockcull/0064_metal_a-dither_wire.t \
+	lookup/blockcull/0065_metal_x-dither_indexes.t \
+	lookup/blockcull/0066_metal_x-dither_wire.t \
+	lookup/blockcull/0067_metal_bluenoise_indexes.t \
+	lookup/blockcull/0068_metal_bluenoise_wire.t \
 	lookup/gridlut/0044_float_policy_identity.t \
 	tools/tap/0001_awk_skip_reason.t \
 	tools/tap/0002_awk_todo_reason.t \
@@ -22843,6 +22854,9 @@ lookup/ordered/test_runner-0091_metal_rgbf32_indexes.$(OBJEXT):  \
 lookup/blockcull/test_runner-0062_metal_rgbf32_indexes.$(OBJEXT):  \
 	lookup/blockcull/$(am__dirstamp) \
 	lookup/blockcull/$(DEPDIR)/$(am__dirstamp)
+lookup/blockcull/test_runner-0063_metal_positional_indexes.$(OBJEXT):  \
+	lookup/blockcull/$(am__dirstamp) \
+	lookup/blockcull/$(DEPDIR)/$(am__dirstamp)
 dither/a-dither/$(am__dirstamp):
 	@$(MKDIR_P) dither/a-dither
 	@: >>dither/a-dither/$(am__dirstamp)
@@ -28941,6 +28955,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/blockcull/$(DEPDIR)/test_runner-0046_blockcull_vulkan_streamed_tiles.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/blockcull/$(DEPDIR)/test_runner-0047_blockcull_vulkan_byte_opt_in.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/blockcull/$(DEPDIR)/test_runner-0062_metal_rgbf32_indexes.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/blockcull/$(DEPDIR)/test_runner-0063_metal_positional_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/certlut/$(DEPDIR)/test_runner-0038_gpu_palette_snapshot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/certlut/$(DEPDIR)/test_runner-0039_gpu_cache_reuse.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/certlut/$(DEPDIR)/test_runner-0040_gpu_device_identity.Po@am__quote@ # am--include-marker
@@ -38952,6 +38967,20 @@ lookup/blockcull/test_runner-0062_metal_rgbf32_indexes.obj: lookup/blockcull/006
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/blockcull/0062_metal_rgbf32_indexes.c' object='lookup/blockcull/test_runner-0062_metal_rgbf32_indexes.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/blockcull/test_runner-0062_metal_rgbf32_indexes.obj `if test -f 'lookup/blockcull/0062_metal_rgbf32_indexes.c'; then $(CYGPATH_W) 'lookup/blockcull/0062_metal_rgbf32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/blockcull/0062_metal_rgbf32_indexes.c'; fi`
+
+lookup/blockcull/test_runner-0063_metal_positional_indexes.o: lookup/blockcull/0063_metal_positional_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/blockcull/test_runner-0063_metal_positional_indexes.o -MD -MP -MF lookup/blockcull/$(DEPDIR)/test_runner-0063_metal_positional_indexes.Tpo -c -o lookup/blockcull/test_runner-0063_metal_positional_indexes.o `test -f 'lookup/blockcull/0063_metal_positional_indexes.c' || echo '$(srcdir)/'`lookup/blockcull/0063_metal_positional_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/blockcull/$(DEPDIR)/test_runner-0063_metal_positional_indexes.Tpo lookup/blockcull/$(DEPDIR)/test_runner-0063_metal_positional_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/blockcull/0063_metal_positional_indexes.c' object='lookup/blockcull/test_runner-0063_metal_positional_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/blockcull/test_runner-0063_metal_positional_indexes.o `test -f 'lookup/blockcull/0063_metal_positional_indexes.c' || echo '$(srcdir)/'`lookup/blockcull/0063_metal_positional_indexes.c
+
+lookup/blockcull/test_runner-0063_metal_positional_indexes.obj: lookup/blockcull/0063_metal_positional_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/blockcull/test_runner-0063_metal_positional_indexes.obj -MD -MP -MF lookup/blockcull/$(DEPDIR)/test_runner-0063_metal_positional_indexes.Tpo -c -o lookup/blockcull/test_runner-0063_metal_positional_indexes.obj `if test -f 'lookup/blockcull/0063_metal_positional_indexes.c'; then $(CYGPATH_W) 'lookup/blockcull/0063_metal_positional_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/blockcull/0063_metal_positional_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/blockcull/$(DEPDIR)/test_runner-0063_metal_positional_indexes.Tpo lookup/blockcull/$(DEPDIR)/test_runner-0063_metal_positional_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/blockcull/0063_metal_positional_indexes.c' object='lookup/blockcull/test_runner-0063_metal_positional_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/blockcull/test_runner-0063_metal_positional_indexes.obj `if test -f 'lookup/blockcull/0063_metal_positional_indexes.c'; then $(CYGPATH_W) 'lookup/blockcull/0063_metal_positional_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/blockcull/0063_metal_positional_indexes.c'; fi`
 
 dither/a-dither/test_runner-0048_metal_float32_indexes.o: dither/a-dither/0048_metal_float32_indexes.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/a-dither/test_runner-0048_metal_float32_indexes.o -MD -MP -MF dither/a-dither/$(DEPDIR)/test_runner-0048_metal_float32_indexes.Tpo -c -o dither/a-dither/test_runner-0048_metal_float32_indexes.o `test -f 'dither/a-dither/0048_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/a-dither/0048_metal_float32_indexes.c
