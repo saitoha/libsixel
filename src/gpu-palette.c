@@ -812,13 +812,17 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             blue_request.gradient_width = request->bluenoise_gradient_width;
             blue_request.gradient_height = request->bluenoise_gradient_height;
             bluenoise = object;
-            status = bluenoise->vtbl->apply_with_lookup(bluenoise,
+            status = (request->fp32_dest_scratch
+                ? bluenoise->vtbl->apply_in_scratch
+                : bluenoise->vtbl->apply_with_lookup)(bluenoise,
                 &blue_request, lookup_program, request->dest);
             bluenoise->vtbl->unref(bluenoise);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             positional = object;
-            status = positional->vtbl->apply_with_lookup(positional,
+            status = (request->fp32_dest_scratch
+                ? positional->vtbl->apply_in_scratch
+                : positional->vtbl->apply_with_lookup)(positional,
                 (float const *)request->pixels, request->width, request->height,
                 request->palette_float, request->ncolors,
                 request->positional_strength,

@@ -14,10 +14,10 @@ sixel_gpu_metal_buffer(sixel_gpu_device_interface_t *device,
     sixel_gpu_buffer_interface_t *buffer);
 
 /* Borrow the largest whole-element prefix that is backed by complete
- * pages in one VM region. The caller keeps the source alive through
+ * pages in one VM region. The caller keeps the storage alive through
  * command completion and releases the returned Metal buffer. */
 id<MTLBuffer>
-sixel_gpu_metal_borrow_input_pages(id<MTLDevice> device, void const *pixels,
+sixel_gpu_metal_borrow_pages(id<MTLDevice> device, void const *pixels,
     size_t size, size_t stride, size_t *borrowed);
 
 /* Record one completed command buffer in the process GPU statistics. Call

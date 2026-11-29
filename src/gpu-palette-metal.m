@@ -437,7 +437,7 @@ sixel_gpu_palette_metal_prepare_async(int method)
 }
 
 id<MTLBuffer>
-sixel_gpu_metal_borrow_input_pages(id<MTLDevice> device, void const *pixels,
+sixel_gpu_metal_borrow_pages(id<MTLDevice> device, void const *pixels,
     size_t size, size_t stride, size_t *borrowed)
 {
     mach_vm_address_t address, start;
@@ -456,7 +456,7 @@ sixel_gpu_metal_borrow_input_pages(id<MTLDevice> device, void const *pixels,
         return nil;
     }
     if ((uintptr_t)pixels % vm_page_size != 0) return nil;
-    /* Never map bytes beyond the input or split a packed pixel. */
+    /* Map only complete pages and packed elements inside the view. */
     length = size - size % vm_page_size;
     while (length % stride != 0) length -= vm_page_size;
     if (length == 0) return nil;

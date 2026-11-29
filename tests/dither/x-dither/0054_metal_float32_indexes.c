@@ -4,6 +4,7 @@
 #endif
 
 #include <float.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -26,9 +27,8 @@ test_x_noise(unsigned int x, unsigned int y, unsigned int channel)
 static int
 test_x_frame(sixel_allocator_t *allocator,
     sixel_gpu_positional_dither_rgbf32_interface_t *dither, int width,
-    int height, sixel_gpu_lookup_rgbf32_program_view_t const *view)
+    int height, sixel_gpu_lookup_rgbf32_program_view_t const *view, int scratch)
 {
-    enum { capacity = 4129 };
     /* Adjacent FP32 values and a duplicate exercise distance repairs.
      * The other entries distinguish ordinary and extended queries. */
     static float const palette[] = {
@@ -50,7 +50,7 @@ test_x_frame(sixel_allocator_t *allocator,
     sixel_palette_float32_entries_request_t entries;
     unsigned char bytes[15] = { 0 };
     float *pixels, noise;
-    sixel_index_t *expected, indexes[capacity];
+    sixel_index_t *expected, *indexes;
     unsigned int i, c, count, stride;
     size_t pixel_bytes;
     SIXELSTATUS status;
@@ -62,6 +62,12 @@ test_x_frame(sixel_allocator_t *allocator,
     pixels = mmap(NULL, pixel_bytes, PROT_READ | PROT_WRITE,
         MAP_PRIVATE | MAP_ANON, -1, 0);
     if (pixels == MAP_FAILED) return 1;
+    indexes = mmap(NULL, count, PROT_READ | PROT_WRITE,
+        MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (indexes == MAP_FAILED) {
+        (void)munmap(pixels, pixel_bytes);
+        return 1;
+    }
     for (i = 0; i < count; ++i) {
         for (c = 0; c < 3; ++c) {
             noise = test_x_noise(i % stride, i / stride, c);
@@ -70,6 +76,7 @@ test_x_frame(sixel_allocator_t *allocator,
     }
     status = sixel_dither_new(&cpu, 5, allocator);
     if (status != SIXEL_OK) {
+        (void)munmap(indexes, count);
         (void)munmap(pixels, pixel_bytes);
         return 1;
     }
@@ -100,11 +107,16 @@ test_x_frame(sixel_allocator_t *allocator,
             sixel_helper_get_additional_message());
         goto end;
     }
-    status = view == NULL
-        ? dither->vtbl->apply(dither, pixels, width, height, palette, 5,
-            0.5f, 1, indexes)
-        : dither->vtbl->apply_with_lookup(dither, pixels, width, height,
+    if (scratch) {
+        status = dither->vtbl->apply_in_scratch(dither, pixels, width, height,
             palette, 5, 0.5f, 1, view, indexes);
+    } else if (view != NULL) {
+        status = dither->vtbl->apply_with_lookup(dither, pixels, width, height,
+            palette, 5, 0.5f, 1, view, indexes);
+    } else {
+        status = dither->vtbl->apply(dither, pixels, width, height, palette, 5,
+            0.5f, 1, indexes);
+    }
     if (status != SIXEL_OK) {
         fprintf(stderr, "%s\n", sixel_helper_get_additional_message());
         goto end;
@@ -117,10 +129,22 @@ test_x_frame(sixel_allocator_t *allocator,
             goto end;
         }
     }
+    if (!scratch && view != NULL && count > 4096U) {
+        /* A failed exact repair must leave caller-owned storage intact. */
+        pixels[0] = NAN;
+        memset(indexes, 17, count);
+        status = dither->vtbl->apply_with_lookup(dither, pixels, width, height,
+            palette, 5, 0.5f, 1, view, indexes);
+        if (status == SIXEL_OK) goto end;
+        for (i = 0; i < count; ++i) {
+            if (indexes[i] != 17U) goto end;
+        }
+    }
     result = 0;
 end:
     if (expected != NULL) sixel_allocator_free(allocator, expected);
     sixel_dither_unref(cpu);
+    (void)munmap(indexes, count);
     (void)munmap(pixels, pixel_bytes);
     return result;
 }
@@ -177,11 +201,13 @@ test_x_dither_metal_float32_indexes(int argc, char **argv)
     }
     dither = object;
     /* Cross the 512-coordinate period separately on both axes. */
-    result = test_x_frame(allocator, dither, 515, 2, view) ||
-        test_x_frame(allocator, dither, 2, 514, view);
-    /* Exercise a shared whole-page prefix followed by a staged tail. */
-    if (result == 0 && view != NULL)
-        result = test_x_frame(allocator, dither, 4129, 1, view);
+    result = test_x_frame(allocator, dither, 515, 2, view, 0) ||
+        test_x_frame(allocator, dither, 2, 514, view, 0);
+    /* Exercise sparse overflow with shared input and output tails. */
+    if (result == 0 && view != NULL) {
+        result = test_x_frame(allocator, dither, 1025, 17, view, 0) ||
+            test_x_frame(allocator, dither, 1025, 17, view, 1);
+    }
     dither->vtbl->unref(dither);
     sixel_allocator_unref(allocator);
     return result;
