@@ -1878,6 +1878,93 @@ coclass dither_policy_atkinson_metal_float32 {
     [default] interface gpu_atkinson_dither_rgbf32;
 };
 
+/* Borrow dense RGB triples and resolved options until apply completes. */
+struct gpu_jajuni_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    dither_policy_options const *options;
+};
+
+[component, refcounted]
+[responsibility("diffuse Jajuni error through RGBFLOAT32 samples")]
+[forbid_state("frame_history", "terminal_callback")]
+interface gpu_jajuni_dither_rgbf32 {
+    [lifetime(retained)]
+    void ref();
+    [lifetime(release)]
+    void unref();
+    [mutates]
+    SIXELSTATUS apply(in gpu_jajuni_rgbf32_request const *request,
+        out sixel_index_t *indexes);
+};
+
+[classid("dither/jajuni.metal.float32")]
+coclass dither_policy_jajuni_metal_float32 {
+    [default] interface gpu_jajuni_dither_rgbf32;
+};
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+struct gpu_stucki_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    dither_policy_options const *options;
+};
+
+[component, refcounted]
+[responsibility("diffuse Stucki error through RGBFLOAT32 samples")]
+[forbid_state("frame_history", "terminal_callback")]
+interface gpu_stucki_dither_rgbf32 {
+    [lifetime(retained)]
+    void ref();
+    [lifetime(release)]
+    void unref();
+    [mutates]
+    SIXELSTATUS apply(in gpu_stucki_rgbf32_request const *request,
+        out sixel_index_t *indexes);
+};
+
+[classid("dither/stucki.metal.float32")]
+coclass dither_policy_stucki_metal_float32 {
+    [default] interface gpu_stucki_dither_rgbf32;
+};
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+struct gpu_burkes_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    dither_policy_options const *options;
+};
+
+[component, refcounted]
+[responsibility("diffuse Burkes error through RGBFLOAT32 samples")]
+[forbid_state("frame_history", "terminal_callback")]
+interface gpu_burkes_dither_rgbf32 {
+    [lifetime(retained)]
+    void ref();
+    [lifetime(release)]
+    void unref();
+    [mutates]
+    SIXELSTATUS apply(in gpu_burkes_rgbf32_request const *request,
+        out sixel_index_t *indexes);
+};
+
+[classid("dither/burkes.metal.float32")]
+coclass dither_policy_burkes_metal_float32 {
+    [default] interface gpu_burkes_dither_rgbf32;
+};
+
 [classid("dither/a_dither.gpu")]
 coclass dither_policy_a_dither_gpu {
     [default] interface gpu_dither_preparer;

@@ -174,6 +174,12 @@ typedef struct sixel_gpu_palette_request {
     int fs_fp32_target_offset;
     sixel_dither_policy_options_t const *atkinson_fp32_options;
     int atkinson_fp32_target_offset;
+    sixel_dither_policy_options_t const *jajuni_fp32_options;
+    int jajuni_fp32_target_offset;
+    sixel_dither_policy_options_t const *stucki_fp32_options;
+    int stucki_fp32_target_offset;
+    sixel_dither_policy_options_t const *burkes_fp32_options;
+    int burkes_fp32_target_offset;
     unsigned char const *bluenoise_tile;  /* Borrowed 64 x 64 noise tile. */
     int bluenoise_strength_override;
     float bluenoise_strength;

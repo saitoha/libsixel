@@ -891,6 +891,9 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	dither/bluenoise/0066_metal_float32_indexes.c \
 	dither/fs-gpu/0026_metal_float32_indexes.c \
 	dither/atkinson-gpu/0016_metal_float32_indexes.c \
+	dither/jajuni-gpu/0016_metal_float32_indexes.c \
+	dither/stucki-gpu/0016_metal_float32_indexes.c \
+	dither/burkes-gpu/0016_metal_float32_indexes.c \
 	lookup/delaunay/0120_gpu_delaunay_fractional_cache.c \
 	lookup/vptree/0057_gpu_vptree_fractional_cache.c \
 	lookup/rbc/0084_gpu_rbc_fractional_cache.c \
@@ -2314,6 +2317,9 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/bluenoise/test_runner-0066_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0026_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	dither/stucki-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	dither/burkes-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/vptree/test_runner-0057_gpu_vptree_fractional_cache.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/rbc/test_runner-0084_gpu_rbc_fractional_cache.$(OBJEXT) \
@@ -4965,6 +4971,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	dither/burkes-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po \
 	dither/burkes-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po \
 	dither/burkes-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po \
+	dither/burkes-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po \
 	dither/carry/$(DEPDIR)/test_runner-0019_carry_option_scope.Po \
 	dither/carry/$(DEPDIR)/test_runner-0020_carry_allocation_failure.Po \
 	dither/clamp/$(DEPDIR)/test_runner-0040_parallel_overlap.Po \
@@ -4994,6 +5001,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	dither/jajuni-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po \
 	dither/jajuni-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po \
 	dither/jajuni-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po \
+	dither/jajuni-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po \
 	dither/lso2-gpu/$(DEPDIR)/test_runner-0006_byte_lookup_rejected.Po \
 	dither/lso2-gpu/$(DEPDIR)/test_runner-0015_cancel_before.Po \
 	dither/lso2-gpu/$(DEPDIR)/test_runner-0016_cancel_after.Po \
@@ -5058,6 +5066,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	dither/stucki-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po \
 	dither/stucki-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po \
 	dither/stucki-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po \
+	dither/stucki-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po \
 	dither/x-dither/$(DEPDIR)/test_runner-0054_metal_float32_indexes.Po \
 	encoder/allocation/$(DEPDIR)/test_runner-0001_allocation_slots.Po \
 	encoder/allocation/$(DEPDIR)/test_runner-0002_allocation_controls.Po \
@@ -12726,6 +12735,9 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/bluenoise/0066_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0026_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/atkinson-gpu/0016_metal_float32_indexes.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    dither/jajuni-gpu/0016_metal_float32_indexes.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    dither/stucki-gpu/0016_metal_float32_indexes.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    dither/burkes-gpu/0016_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/delaunay/0120_gpu_delaunay_fractional_cache.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/vptree/0057_gpu_vptree_fractional_cache.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/rbc/0084_gpu_rbc_fractional_cache.c \
@@ -13935,6 +13947,12 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	dither/fs-gpu/0026_metal_float32_indexes.t \
 	dither/atkinson-gpu/0015_metal_float32_wire.t \
 	dither/atkinson-gpu/0016_metal_float32_indexes.t \
+	dither/jajuni-gpu/0015_metal_float32_wire.t \
+	dither/jajuni-gpu/0016_metal_float32_indexes.t \
+	dither/stucki-gpu/0015_metal_float32_wire.t \
+	dither/stucki-gpu/0016_metal_float32_indexes.t \
+	dither/burkes-gpu/0015_metal_float32_wire.t \
+	dither/burkes-gpu/0016_metal_float32_indexes.t \
 	lookup/none/0009_metal_rgbf32_wire.t \
 	lookup/none/0010_metal_rgbf32_indexes.t \
 	lookup/gridlut/0044_float_policy_identity.t \
@@ -22826,6 +22844,15 @@ dither/fs-gpu/test_runner-0026_metal_float32_indexes.$(OBJEXT):  \
 dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT):  \
 	dither/atkinson-gpu/$(am__dirstamp) \
 	dither/atkinson-gpu/$(DEPDIR)/$(am__dirstamp)
+dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT):  \
+	dither/jajuni-gpu/$(am__dirstamp) \
+	dither/jajuni-gpu/$(DEPDIR)/$(am__dirstamp)
+dither/stucki-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT):  \
+	dither/stucki-gpu/$(am__dirstamp) \
+	dither/stucki-gpu/$(DEPDIR)/$(am__dirstamp)
+dither/burkes-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT):  \
+	dither/burkes-gpu/$(am__dirstamp) \
+	dither/burkes-gpu/$(DEPDIR)/$(am__dirstamp)
 lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.$(OBJEXT):  \
 	lookup/delaunay/$(am__dirstamp) \
 	lookup/delaunay/$(DEPDIR)/$(am__dirstamp)
@@ -28534,6 +28561,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@dither/burkes-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/burkes-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/burkes-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@dither/burkes-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/carry/$(DEPDIR)/test_runner-0019_carry_option_scope.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/carry/$(DEPDIR)/test_runner-0020_carry_allocation_failure.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/clamp/$(DEPDIR)/test_runner-0040_parallel_overlap.Po@am__quote@ # am--include-marker
@@ -28563,6 +28591,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@dither/jajuni-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/jajuni-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/jajuni-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@dither/jajuni-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/lso2-gpu/$(DEPDIR)/test_runner-0006_byte_lookup_rejected.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/lso2-gpu/$(DEPDIR)/test_runner-0015_cancel_before.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/lso2-gpu/$(DEPDIR)/test_runner-0016_cancel_after.Po@am__quote@ # am--include-marker
@@ -28627,6 +28656,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@dither/stucki-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/stucki-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/stucki-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@dither/stucki-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/x-dither/$(DEPDIR)/test_runner-0054_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/allocation/$(DEPDIR)/test_runner-0001_allocation_slots.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/allocation/$(DEPDIR)/test_runner-0002_allocation_controls.Po@am__quote@ # am--include-marker
@@ -38948,6 +38978,48 @@ dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.obj: dither/atkinson-
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/atkinson-gpu/0016_metal_float32_indexes.c' object='dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/atkinson-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/atkinson-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/atkinson-gpu/0016_metal_float32_indexes.c'; fi`
+
+dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.o: dither/jajuni-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.o -MD -MP -MF dither/jajuni-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo -c -o dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.o `test -f 'dither/jajuni-gpu/0016_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/jajuni-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/jajuni-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo dither/jajuni-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/jajuni-gpu/0016_metal_float32_indexes.c' object='dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.o `test -f 'dither/jajuni-gpu/0016_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/jajuni-gpu/0016_metal_float32_indexes.c
+
+dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.obj: dither/jajuni-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.obj -MD -MP -MF dither/jajuni-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo -c -o dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/jajuni-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/jajuni-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/jajuni-gpu/0016_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/jajuni-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo dither/jajuni-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/jajuni-gpu/0016_metal_float32_indexes.c' object='dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/jajuni-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/jajuni-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/jajuni-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/jajuni-gpu/0016_metal_float32_indexes.c'; fi`
+
+dither/stucki-gpu/test_runner-0016_metal_float32_indexes.o: dither/stucki-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/stucki-gpu/test_runner-0016_metal_float32_indexes.o -MD -MP -MF dither/stucki-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo -c -o dither/stucki-gpu/test_runner-0016_metal_float32_indexes.o `test -f 'dither/stucki-gpu/0016_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/stucki-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/stucki-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo dither/stucki-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/stucki-gpu/0016_metal_float32_indexes.c' object='dither/stucki-gpu/test_runner-0016_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/stucki-gpu/test_runner-0016_metal_float32_indexes.o `test -f 'dither/stucki-gpu/0016_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/stucki-gpu/0016_metal_float32_indexes.c
+
+dither/stucki-gpu/test_runner-0016_metal_float32_indexes.obj: dither/stucki-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/stucki-gpu/test_runner-0016_metal_float32_indexes.obj -MD -MP -MF dither/stucki-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo -c -o dither/stucki-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/stucki-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/stucki-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/stucki-gpu/0016_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/stucki-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo dither/stucki-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/stucki-gpu/0016_metal_float32_indexes.c' object='dither/stucki-gpu/test_runner-0016_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/stucki-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/stucki-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/stucki-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/stucki-gpu/0016_metal_float32_indexes.c'; fi`
+
+dither/burkes-gpu/test_runner-0016_metal_float32_indexes.o: dither/burkes-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/burkes-gpu/test_runner-0016_metal_float32_indexes.o -MD -MP -MF dither/burkes-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo -c -o dither/burkes-gpu/test_runner-0016_metal_float32_indexes.o `test -f 'dither/burkes-gpu/0016_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/burkes-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/burkes-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo dither/burkes-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/burkes-gpu/0016_metal_float32_indexes.c' object='dither/burkes-gpu/test_runner-0016_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/burkes-gpu/test_runner-0016_metal_float32_indexes.o `test -f 'dither/burkes-gpu/0016_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/burkes-gpu/0016_metal_float32_indexes.c
+
+dither/burkes-gpu/test_runner-0016_metal_float32_indexes.obj: dither/burkes-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/burkes-gpu/test_runner-0016_metal_float32_indexes.obj -MD -MP -MF dither/burkes-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo -c -o dither/burkes-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/burkes-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/burkes-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/burkes-gpu/0016_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/burkes-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo dither/burkes-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/burkes-gpu/0016_metal_float32_indexes.c' object='dither/burkes-gpu/test_runner-0016_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/burkes-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/burkes-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/burkes-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/burkes-gpu/0016_metal_float32_indexes.c'; fi`
 
 lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.o: lookup/delaunay/0120_gpu_delaunay_fractional_cache.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.o -MD -MP -MF lookup/delaunay/$(DEPDIR)/test_runner-0120_gpu_delaunay_fractional_cache.Tpo -c -o lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.o `test -f 'lookup/delaunay/0120_gpu_delaunay_fractional_cache.c' || echo '$(srcdir)/'`lookup/delaunay/0120_gpu_delaunay_fractional_cache.c

@@ -19,7 +19,7 @@
 #include "gpu-statistics.h"
 
 static char const *const jajuni_gpu_chunks[] = {
-#include <generated-metal/dither-policy-jajuni-gpu-shader.inc.h>
+#include <generated-metal/dither-policy-jajuni-metal-8bit-shader.inc.h>
 };
 
 typedef struct jajuni_gpu_params {

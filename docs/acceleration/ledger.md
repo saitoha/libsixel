@@ -56,15 +56,15 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | DITHER-A-DITHER | Apply arithmetic positional dither during palette mapping | done | done | 8bit | 8bit | Metal FP32 uses exhaustive lookup on opaque gamma RGB frames. The CPU resolves overlapping distance bounds in double precision. |
 | DITHER-ATKINSON | Apply Atkinson diffusion during palette mapping | done | done | 8bit | 8bit | Metal FP32 follows the CPU raster or serpentine scan on whole opaque gamma RGB frames with exhaustive lookup. Metal propagates the six fixed 1/8 taps. The CPU resolves exceptional clamps and ambiguous distances in double precision, and preserves subnormal feedback before the scan resumes. |
 | DITHER-BLUENOISE | Apply blue-noise dither during palette mapping | done | done | 8bit | 8bit | Metal FP32 uses the 64×64 tile and optional gradient attenuation on opaque gamma RGB frames with exhaustive lookup. The CPU resolves overlapping distance bounds in double precision. |
-| DITHER-BURKES | Apply Burkes diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
+| DITHER-BURKES | Apply Burkes diffusion during palette mapping | done | done | 8bit | 8bit | Metal FP32 follows the CPU raster or serpentine scan and propagates its 7 fixed taps on whole opaque gamma RGB frames with exhaustive lookup. The CPU resolves exceptional clamps and ambiguous distances in double precision and preserves subnormal feedback. |
 | DITHER-FS | Apply Floyd–Steinberg diffusion during palette mapping | done | done | 8bit | 8bit | Metal FP32 follows the CPU raster or serpentine scan on whole opaque gamma RGB frames with exhaustive lookup. Metal propagates the fixed FS error taps. The CPU resolves exceptional clamps and ambiguous distances in double precision, and preserves subnormal feedback before the scan resumes. |
-| DITHER-JAJUNI | Apply Jarvis–Judice–Ninke diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
+| DITHER-JAJUNI | Apply Jarvis–Judice–Ninke diffusion during palette mapping | done | done | 8bit | 8bit | Metal FP32 follows the CPU raster or serpentine scan and propagates its 12 fixed taps on whole opaque gamma RGB frames with exhaustive lookup. The CPU resolves exceptional clamps and ambiguous distances in double precision and preserves subnormal feedback. |
 | DITHER-LSO2 | Apply LSO2 diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-NONE | Apply plain lookup without dither during palette mapping | done | done | 8bit | 8bit | Metal FP32 uses exhaustive lookup on opaque gamma RGB frames. |
 | DITHER-SIERRA1 | Apply one-row Sierra diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-SIERRA2 | Apply two-row Sierra diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-SIERRA3 | Apply three-row Sierra diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
-| DITHER-STUCKI | Apply Stucki diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
+| DITHER-STUCKI | Apply Stucki diffusion during palette mapping | done | done | 8bit | 8bit | Metal FP32 follows the CPU raster or serpentine scan and propagates its 12 fixed taps on whole opaque gamma RGB frames with exhaustive lookup. The CPU resolves exceptional clamps and ambiguous distances in double precision and preserves subnormal feedback. |
 | DITHER-X-DITHER | Apply XOR positional dither during palette mapping | done | done | 8bit | 8bit | Metal FP32 uses exhaustive lookup on opaque gamma RGB frames. The CPU resolves overlapping distance bounds in double precision. |
 | HECKBERT-MEDIAN-CUT | Solve the median cut on the GPU | done | 8bit | 8bit | planned | Vulkan uses a separate compute queue when available and the shared measured GPU headroom rule, with CPU median cut as the fallback. |
 | HECKBERT-RESIDENT-REP | Build the reversible RGB888 histogram, order SSE boxes, and compute representatives in the resident palette path | done | 8bit | 8bit | planned | |
@@ -89,7 +89,7 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | LOOKUP-ORDERED | Build or query ordered lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-RBC | Build or query random ball cover lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-VPTREE | Build or query VP-tree lookup on the GPU | done | 8bit | 8bit | 8bit | |
-| PALETTE-MAP | Set up palette mapping queries and write GPU palette indexes | done | done | n/a | 8bit | Metal maps RGBFLOAT32 with `offload` or `force` using exhaustive lookup with no dithering, A-dither, X-dither, blue-noise dither, or fixed-tap diffusion with Floyd–Steinberg or Atkinson. |
+| PALETTE-MAP | Set up palette mapping queries and write GPU palette indexes | done | done | n/a | 8bit | Metal maps RGBFLOAT32 with `offload` or `force` using exhaustive lookup with no dithering, A-dither, X-dither, blue-noise dither, or fixed-tap diffusion with Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke, Stucki, or Burkes. |
 | PALETTE-WARD | Select ordered Ward merge pairs for byte RGB palette construction | done | 8bit | 8bit | planned | Native GPU backends return the ordered pairs for FP64 centroid and representative-statistics updates. |
 | PALETTE-WARD-RESIDENT | Apply byte Ward merges, refine integer moments and export resident representatives | done | 8bit | 8bit | planned | |
 | PROGRESSIVE-REPAIR-LOOKUP | Map samples selected by progressive repair to palette indexes | done | 8bit | 8bit | planned | |

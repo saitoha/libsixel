@@ -2,7 +2,7 @@
 /* Accel: DITHER-STUCKI vulkan */
 /*
  * Stucki diffusion in four spatial phases and two cycles, the
- * Vulkan port of dither-policy-stucki-gpu.metal. k is a subpass, never video
+ * Vulkan port of dither-policy-stucki-metal-8bit.metal. k is a subpass, never video
  * time. This source follows the injected lookup policy. Each tap names the
  * sender of an error contribution: dy rows above, and dx columns behind it
  * along the sender row's scan direction. The carry follows the CPU kernel:
