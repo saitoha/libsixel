@@ -51,7 +51,9 @@ test_parallel_float_0011(int argc, char **argv)
     status = sixel_helper_convert_colorspace((unsigned char *)serial, size,
         SIXEL_PIXELFORMAT_RGBFLOAT32, SIXEL_COLORSPACE_SRGB,
         SIXEL_COLORSPACE_SRGB_LINEAR);
-    ok = status == SIXEL_BAD_INPUT;
+    ok = status == SIXEL_BAD_INPUT && memcmp(serial, pixels, size) == 0;
+    ok &= strcmp(sixel_helper_get_additional_message(),
+        "float frame conversion: nonfinite or domain error.") == 0;
     for (initial = 1; initial <= 4; initial *= 2) {
         for (i = 0; i < 131073 * 3; ++i) {
             pixels[i] = (float)(i % 251) / 250.0f;
