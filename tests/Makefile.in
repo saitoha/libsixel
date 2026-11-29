@@ -890,6 +890,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	dither/x-dither/0054_metal_float32_indexes.c \
 	dither/bluenoise/0066_metal_float32_indexes.c \
 	dither/fs-gpu/0026_metal_float32_indexes.c \
+	dither/atkinson-gpu/0016_metal_float32_indexes.c \
 	lookup/delaunay/0120_gpu_delaunay_fractional_cache.c \
 	lookup/vptree/0057_gpu_vptree_fractional_cache.c \
 	lookup/rbc/0084_gpu_rbc_fractional_cache.c \
@@ -2312,6 +2313,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/x-dither/test_runner-0054_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/bluenoise/test_runner-0066_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0026_metal_float32_indexes.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/vptree/test_runner-0057_gpu_vptree_fractional_cache.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/rbc/test_runner-0084_gpu_rbc_fractional_cache.$(OBJEXT) \
@@ -4949,6 +4951,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	dither/atkinson-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po \
 	dither/atkinson-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po \
 	dither/atkinson-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po \
+	dither/atkinson-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po \
 	dither/bluenoise/$(DEPDIR)/test_runner-0008_positional_8bit_bluenoise_gpu_force_keep_offset.Po \
 	dither/bluenoise/$(DEPDIR)/test_runner-0048_blue_strength_override.Po \
 	dither/bluenoise/$(DEPDIR)/test_runner-0049_fade_history.Po \
@@ -6784,6 +6787,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0054_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0066_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0026_METAL_FLOAT32_INDEXES \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0016_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0082_GPU_RBC_FRACTIONAL_EXACT \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0083_GPU_RBC_FRACTIONAL_TIES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0084_GPU_RBC_FRACTIONAL_CACHE \
@@ -12721,6 +12725,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/x-dither/0054_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/bluenoise/0066_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0026_metal_float32_indexes.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    dither/atkinson-gpu/0016_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/delaunay/0120_gpu_delaunay_fractional_cache.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/vptree/0057_gpu_vptree_fractional_cache.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/rbc/0084_gpu_rbc_fractional_cache.c \
@@ -13928,6 +13933,8 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	dither/bluenoise/0066_metal_float32_indexes.t \
 	dither/fs-gpu/0025_metal_float32_wire.t \
 	dither/fs-gpu/0026_metal_float32_indexes.t \
+	dither/atkinson-gpu/0015_metal_float32_wire.t \
+	dither/atkinson-gpu/0016_metal_float32_indexes.t \
 	lookup/none/0009_metal_rgbf32_wire.t \
 	lookup/none/0010_metal_rgbf32_indexes.t \
 	lookup/gridlut/0044_float_policy_identity.t \
@@ -22816,6 +22823,9 @@ dither/bluenoise/test_runner-0066_metal_float32_indexes.$(OBJEXT):  \
 dither/fs-gpu/test_runner-0026_metal_float32_indexes.$(OBJEXT):  \
 	dither/fs-gpu/$(am__dirstamp) \
 	dither/fs-gpu/$(DEPDIR)/$(am__dirstamp)
+dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.$(OBJEXT):  \
+	dither/atkinson-gpu/$(am__dirstamp) \
+	dither/atkinson-gpu/$(DEPDIR)/$(am__dirstamp)
 lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.$(OBJEXT):  \
 	lookup/delaunay/$(am__dirstamp) \
 	lookup/delaunay/$(DEPDIR)/$(am__dirstamp)
@@ -28510,6 +28520,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@dither/atkinson-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/atkinson-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/atkinson-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@dither/atkinson-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/bluenoise/$(DEPDIR)/test_runner-0008_positional_8bit_bluenoise_gpu_force_keep_offset.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/bluenoise/$(DEPDIR)/test_runner-0048_blue_strength_override.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/bluenoise/$(DEPDIR)/test_runner-0049_fade_history.Po@am__quote@ # am--include-marker
@@ -38923,6 +38934,20 @@ dither/fs-gpu/test_runner-0026_metal_float32_indexes.obj: dither/fs-gpu/0026_met
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0026_metal_float32_indexes.c' object='dither/fs-gpu/test_runner-0026_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0026_metal_float32_indexes.obj `if test -f 'dither/fs-gpu/0026_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/fs-gpu/0026_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0026_metal_float32_indexes.c'; fi`
+
+dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.o: dither/atkinson-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.o -MD -MP -MF dither/atkinson-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo -c -o dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.o `test -f 'dither/atkinson-gpu/0016_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/atkinson-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/atkinson-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo dither/atkinson-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/atkinson-gpu/0016_metal_float32_indexes.c' object='dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.o `test -f 'dither/atkinson-gpu/0016_metal_float32_indexes.c' || echo '$(srcdir)/'`dither/atkinson-gpu/0016_metal_float32_indexes.c
+
+dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.obj: dither/atkinson-gpu/0016_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.obj -MD -MP -MF dither/atkinson-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo -c -o dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/atkinson-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/atkinson-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/atkinson-gpu/0016_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/atkinson-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Tpo dither/atkinson-gpu/$(DEPDIR)/test_runner-0016_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/atkinson-gpu/0016_metal_float32_indexes.c' object='dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/atkinson-gpu/test_runner-0016_metal_float32_indexes.obj `if test -f 'dither/atkinson-gpu/0016_metal_float32_indexes.c'; then $(CYGPATH_W) 'dither/atkinson-gpu/0016_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/dither/atkinson-gpu/0016_metal_float32_indexes.c'; fi`
 
 lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.o: lookup/delaunay/0120_gpu_delaunay_fractional_cache.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.o -MD -MP -MF lookup/delaunay/$(DEPDIR)/test_runner-0120_gpu_delaunay_fractional_cache.Tpo -c -o lookup/delaunay/test_runner-0120_gpu_delaunay_fractional_cache.o `test -f 'lookup/delaunay/0120_gpu_delaunay_fractional_cache.c' || echo '$(srcdir)/'`lookup/delaunay/0120_gpu_delaunay_fractional_cache.c

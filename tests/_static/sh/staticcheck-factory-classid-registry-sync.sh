@@ -60,6 +60,7 @@ if ! awk -f "$generator" \
     "$src_root"/src/dither-policy-x-dither-metal-float32.h \
     "$src_root"/src/dither-policy-bluenoise-metal-float32.h \
     "$src_root"/src/dither-policy-fs-metal-float32.h \
+    "$src_root"/src/dither-policy-atkinson-metal-float32.h \
     "$src_root"/src/dither-policy-a-dither-gpu.h \
     "$src_root"/src/dither-policy-x-dither-gpu.h \
     "$src_root"/src/dither-policy-bluenoise-gpu.h \

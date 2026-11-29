@@ -418,6 +418,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_gpu_bluenoise_rgbf32_request_t blue_request;
     sixel_gpu_fs_dither_rgbf32_interface_t *fs;
     sixel_gpu_fs_rgbf32_request_t fs_request;
+    sixel_gpu_atkinson_dither_rgbf32_interface_t *atkinson;
+    sixel_gpu_atkinson_rgbf32_request_t atkinson_request;
     void *service;
     void *object;
     SIXELSTATUS status;
@@ -443,6 +445,16 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             return SIXEL_FEATURE_ERROR;
         }
         class_id = "dither/fs.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_ATKINSON:
+        if (request->has_parallel_bands ||
+                request->atkinson_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 Atkinson needs whole-frame"
+                " scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/atkinson.metal.float32";
         break;
     default:
         return SIXEL_FEATURE_ERROR;
@@ -470,6 +482,19 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             fs = object;
             status = fs->vtbl->apply(fs, &fs_request, request->dest);
             fs->vtbl->unref(fs);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
+            atkinson_request.pixels = (float const *)request->pixels;
+            atkinson_request.width = request->width;
+            atkinson_request.height = request->height;
+            atkinson_request.palette = request->palette_float;
+            atkinson_request.ncolors = request->ncolors;
+            atkinson_request.scan = request->method_for_scan;
+            atkinson_request.options = request->atkinson_fp32_options;
+            atkinson = object;
+            status = atkinson->vtbl->apply(atkinson, &atkinson_request,
+                request->dest);
+            atkinson->vtbl->unref(atkinson);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
             blue_request.pixels = (float const *)request->pixels;
@@ -548,7 +573,8 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
              request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
              request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
              request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_FS) &&
+             request->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) &&
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {

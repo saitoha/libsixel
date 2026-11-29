@@ -1761,6 +1761,7 @@ int test_a_dither_metal_float32_indexes(int, char **);
 int test_x_dither_metal_float32_indexes(int, char **);
 int test_bluenoise_metal_float32_indexes(int, char **);
 int test_fs_metal_float32_indexes(int, char **);
+int test_atkinson_metal_float32_indexes(int, char **);
 int test_blockcull_gpu_scalar_equivalence(int, char **);
 int test_ordered_float_policy_identity(int, char **);
 int test_gridlut_float_policy_identity(int, char **);
@@ -8660,6 +8661,8 @@ static test_entry_t const test_entries[] = {
         test_bluenoise_metal_float32_indexes },
     { "dither/fs-gpu/metal_float32_indexes",
         test_fs_metal_float32_indexes },
+    { "dither/atkinson-gpu/metal_float32_indexes",
+        test_atkinson_metal_float32_indexes },
     { "blockcull/gpu_scalar_equivalence",
         test_blockcull_gpu_scalar_equivalence },
     { "ordered/float_policy_identity", test_ordered_float_policy_identity },

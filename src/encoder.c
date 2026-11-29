@@ -9007,7 +9007,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
              encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
              encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
              encoder->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_FS) &&
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) &&
             !encoder->sixdelta_enabled) {
         gpu_blocks_native_palette = 0;
     }

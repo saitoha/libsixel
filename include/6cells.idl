@@ -1849,6 +1849,35 @@ coclass dither_policy_fs_metal_float32 {
     [default] interface gpu_fs_dither_rgbf32;
 };
 
+/* Borrow dense RGB triples and resolved options until apply completes. */
+struct gpu_atkinson_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    dither_policy_options const *options;
+};
+
+[component, refcounted]
+[responsibility("diffuse Atkinson error through RGBFLOAT32 samples")]
+[forbid_state("frame_history", "terminal_callback")]
+interface gpu_atkinson_dither_rgbf32 {
+    [lifetime(retained)]
+    void ref();
+    [lifetime(release)]
+    void unref();
+    [mutates]
+    SIXELSTATUS apply(in gpu_atkinson_rgbf32_request const *request,
+        out sixel_index_t *indexes);
+};
+
+[classid("dither/atkinson.metal.float32")]
+coclass dither_policy_atkinson_metal_float32 {
+    [default] interface gpu_atkinson_dither_rgbf32;
+};
+
 [classid("dither/a_dither.gpu")]
 coclass dither_policy_a_dither_gpu {
     [default] interface gpu_dither_preparer;
