@@ -11,17 +11,24 @@ struct PositionalParams {
 kernel void sixel_gpu_palette_rgbf32_x_dither(
     device const packed_float3 *pixels [[buffer(0)]],
     constant const packed_float3 *palette [[buffer(1)]],
+#if defined(X_FP32_LOOKUP_PROGRAM)
+    device uchar *packed_indexes [[buffer(2)]],
+#else
     device ushort *indexes [[buffer(2)]],
+#endif
     constant PositionalParams &params [[buffer(3)]],
 #if defined(X_FP32_LOOKUP_PROGRAM)
     device const uchar *workspace [[buffer(7)]],
+    device atomic_uint *recheck_masks [[buffer(8)]],
 #endif
     uint gid [[thread_position_in_grid]])
 {
     uint x, y;
     uint3 phase;
     float3 sample, noise, shift, query, uncertainty;
-#if !defined(X_FP32_LOOKUP_PROGRAM)
+#if defined(X_FP32_LOOKUP_PROGRAM)
+    uint index;
+#else
     uint i, index;
     float3 gap;
     float minimum, best_lower, best_upper, other_lower;
@@ -47,8 +54,14 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
 #if defined(X_FP32_LOOKUP_PROGRAM)
     /* Twice the L1 bound conservatively covers norm and endpoint rounding. */
     float error = 2.0f * (uncertainty.x + uncertainty.y + uncertainty.z);
-    indexes[gid] = ushort(lookup_rgbf32_certified(query, palette, params.colors,
-                                                  workspace, error));
+    index = lookup_rgbf32_certified(query, palette, params.colors,
+                                    workspace, error);
+    packed_indexes[gid] = uchar(index);
+    /* Mark only the pixels the host must revisit. One word covers 32
+     * output bytes, independent of the GPU's execution width. */
+    if (index >= params.colors)
+        atomic_fetch_or_explicit(&recheck_masks[gid / 32u], 1u << (gid % 32u),
+                                 memory_order_relaxed);
 #else
     minimum = INFINITY;
     best_lower = INFINITY;
