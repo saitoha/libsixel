@@ -331,18 +331,24 @@ fi
 awk '
 {
     if ($0 ~ /^sixel_encode[ \t]*\(/) {
-        seen_name = 1
+        pending = "public"
+    } else if ($0 ~ /^sixel_encode_with_frame[ \t]*\(/) {
+        pending = "frame"
     }
-    if (seen_name && $0 ~ /\{/) {
-        seen_function = 1
-        in_function = 1
+    if (pending && $0 ~ /\{/) {
+        active = pending
+        pending = ""
+        seen[active] = 1
         depth = 1
-        seen_name = 0
         next
     }
-    if (in_function) {
-        if ($0 ~ /sixel_encoder_core_encode_dispatch/) {
-            seen_dispatch = 1
+    if (active) {
+        if ($0 ~ /^[ \t]*(return|status[ \t]*=)[ \t]+sixel_encoder_core_encode_dispatch[ \t]*\(/) {
+            dispatch[active] = 1
+        }
+        if (active == "public" &&
+                $0 ~ /^[ \t]*return[ \t]+sixel_encode_with_frame[ \t]*\(/) {
+            delegates_to_frame = 1
         }
         if ($0 ~ /sixel_encode_(dither|highcolor)[ \t]*\(/) {
             print FILENAME ":" FNR ":direct helper dispatch: " $0
@@ -353,17 +359,17 @@ awk '
         close_count = gsub(/\}/, "}", line)
         depth += open_count - close_count
         if (depth <= 0) {
-            in_function = 0
+            active = ""
         }
     }
 }
 END {
-    if (!seen_function) {
+    # Verify the frame-aware adapter as well when the public wrapper uses it.
+    if (!seen["public"]) {
         print "public sixel_encode not found"
-    } else {
-        if (!seen_dispatch) {
-            print "public sixel_encode does not enter its composition adapter"
-        }
+    } else if (!dispatch["public"] &&
+            !(delegates_to_frame && dispatch["frame"])) {
+        print "public sixel_encode does not enter its composition adapter"
     }
 }
 ' "$src_root/src/encoder-core-encode.c" > "$public_encode"

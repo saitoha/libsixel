@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "compat_stub.h"
 #include "filter-sample.h"
 #include "gpu-compute-vulkan.h"
 #include "planner-feedback.h"
@@ -291,8 +292,9 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
     if (frame_input == NULL)
         sixel_vk_buffer_record_upload(command, input, length);
     if (sixel_trace_topic_is_enabled("gpu_contract")) {
-        fprintf(stderr, "LSXRGB|stage=%s|upload=%zu\n",
-            grid != NULL ? "grid" : "sample", frame_input == NULL ? length : 0);
+        fprintf(stderr, "LSXRGB|stage=%s|upload=%" SIXEL_PRI_SIZE "\n",
+            grid != NULL ? "grid" : "sample",
+            SIXEL_PRINTF_SIZE(frame_input == NULL ? length : 0));
     }
     if (grid == NULL)
         sixel_vk_buffer_record_upload(command, &sample_buffers[1], cell_bytes);

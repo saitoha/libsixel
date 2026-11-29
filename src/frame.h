@@ -52,7 +52,7 @@ sixel_frame_borrow_pixels(sixel_frame_t *frame,
                          sixel_frame_pixels_request_t const *request);
 
 /* Borrow the native RGB buffer for the lifetime of the frame. */
-SIXEL_INTERNAL_API sixel_gpu_buffer_interface_t *
+sixel_gpu_buffer_interface_t *
 sixel_frame_get_gpu_pixels(sixel_frame_interface_t const *frame);
 
 /* Adapt public layouts at the boundary to existing work-buffer kernels. */
