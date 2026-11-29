@@ -18,6 +18,14 @@ function expansion_end(text, start,    i, ch, quote, nested, limit) {
     }
     return 0
 }
+function backtick_end(text, start,    i, ch) {
+    for (i = start + 1; i <= length(text); i++) {
+        ch = substr(text, i, 1)
+        if (ch == "\\") i++
+        else if (ch == "`") return i + 1
+    }
+    return 0
+}
 function shell_words(text, tokens, starts, ends,    count, i, start, ch, quote, nested, limit) {
     i = 1; limit = length(text)
     while (i <= limit) {
@@ -35,6 +43,10 @@ function shell_words(text, tokens, starts, ends,    count, i, start, ch, quote, 
                 if (ch == "\\" && quote != "\047") { i += 2; continue }
                 if (quote == "\047") {
                     if (ch == quote) quote = ""
+                } else if (ch == "`") {
+                    nested = backtick_end(text, i)
+                    if (!nested) return -1
+                    i = nested; continue
                 } else if (substr(text, i, 2) == "${") {
                     nested = expansion_end(text, i)
                     if (!nested) return -1
