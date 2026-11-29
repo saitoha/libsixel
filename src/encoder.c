@@ -20528,7 +20528,9 @@ sixel_encoder_encode_owned(
             (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
              encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
              encoder->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER)) {
-        sixel_gpu_palette_metal_prepare_async();
+        sixel_gpu_palette_metal_prepare_async(
+            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
+            ? encoder->method_for_diffuse : SIXEL_DIFFUSE_NONE);
     }
 #endif
     (void)sixel_timeline_logger_prepare_env(encoder->allocator, &logger);

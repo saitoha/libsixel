@@ -2867,6 +2867,8 @@ typedef struct sixel_gpu_positional_dither_rgbf32_interface
  *         in float strength, in int strength_override,
  *         in gpu_lookup_rgbf32_program_view const *lookup,
  *         out sixel_index_t *indexes);
+ *     [mutates]
+ *     void prepare_lookup(in gpu_lookup_rgbf32_program_view const *lookup);
  * };
  */
 
@@ -2894,6 +2896,9 @@ typedef struct sixel_gpu_positional_dither_rgbf32_vtbl {
         int strength_override,
         sixel_gpu_lookup_rgbf32_program_view_t const *lookup,
         sixel_index_t *indexes);
+    void (*prepare_lookup)(
+        sixel_gpu_positional_dither_rgbf32_interface_t *self,
+        sixel_gpu_lookup_rgbf32_program_view_t const *lookup);
 } sixel_gpu_positional_dither_rgbf32_vtbl_t;
 
 struct sixel_gpu_positional_dither_rgbf32_interface {
@@ -2963,6 +2968,8 @@ typedef struct sixel_gpu_bluenoise_dither_rgbf32_interface
  *         in gpu_bluenoise_rgbf32_request const *request,
  *         in gpu_lookup_rgbf32_program_view const *lookup,
  *         out sixel_index_t *indexes);
+ *     [mutates]
+ *     void prepare_lookup(in gpu_lookup_rgbf32_program_view const *lookup);
  * };
  */
 
@@ -2978,6 +2985,9 @@ typedef struct sixel_gpu_bluenoise_dither_rgbf32_vtbl {
         sixel_gpu_bluenoise_rgbf32_request_t const *request,
         sixel_gpu_lookup_rgbf32_program_view_t const *lookup,
         sixel_index_t *indexes);
+    void (*prepare_lookup)(
+        sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
+        sixel_gpu_lookup_rgbf32_program_view_t const *lookup);
 } sixel_gpu_bluenoise_dither_rgbf32_vtbl_t;
 
 struct sixel_gpu_bluenoise_dither_rgbf32_interface {

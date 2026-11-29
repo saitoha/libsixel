@@ -568,11 +568,28 @@ sixel_blue_rgbf32_ref(sixel_gpu_bluenoise_dither_rgbf32_interface_t *self)
     (void)self;
 }
 
+static void
+sixel_blue_rgbf32_prepare_lookup(
+    sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
+    sixel_gpu_lookup_rgbf32_program_view_t const *program)
+{
+    (void)self;
+    if (program == NULL || program->chunks == NULL ||
+            program->build_entry == NULL) return;
+    (void)pthread_mutex_lock(&g_blue_rgbf32_lock);
+    @autoreleasepool {
+        if (sixel_blue_rgbf32_prepare_device())
+            (void)sixel_blue_rgbf32_prepare_pipeline(program);
+    }
+    (void)pthread_mutex_unlock(&g_blue_rgbf32_lock);
+}
+
 static sixel_gpu_bluenoise_dither_rgbf32_vtbl_t const sixel_blue_rgbf32_vtbl = {
     sixel_blue_rgbf32_ref,
     sixel_blue_rgbf32_ref,
     sixel_blue_rgbf32_apply,
-    sixel_blue_rgbf32_apply_with_lookup
+    sixel_blue_rgbf32_apply_with_lookup,
+    sixel_blue_rgbf32_prepare_lookup
 };
 
 static sixel_gpu_bluenoise_dither_rgbf32_interface_t

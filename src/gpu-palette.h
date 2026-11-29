@@ -271,7 +271,10 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request);
 
 #if defined(HAVE_METAL)
 void
-sixel_gpu_palette_metal_prepare_async(void);
+sixel_gpu_palette_metal_prepare_async(int method);
+
+void
+sixel_gpu_palette_prepare_rgbf32(int method);
 
 SIXEL_INTERNAL_API int
 sixel_gpu_palette_metal_rgbf32_is_available(void);

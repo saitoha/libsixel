@@ -1824,6 +1824,8 @@ interface gpu_positional_dither_rgbf32 {
         in float strength, in int strength_override,
         in gpu_lookup_rgbf32_program_view const *lookup,
         out sixel_index_t *indexes);
+    [mutates]
+    void prepare_lookup(in gpu_lookup_rgbf32_program_view const *lookup);
 };
 
 [classid("dither/a_dither.metal.float32")]
@@ -1867,6 +1869,8 @@ interface gpu_bluenoise_dither_rgbf32 {
         in gpu_bluenoise_rgbf32_request const *request,
         in gpu_lookup_rgbf32_program_view const *lookup,
         out sixel_index_t *indexes);
+    [mutates]
+    void prepare_lookup(in gpu_lookup_rgbf32_program_view const *lookup);
 };
 
 [classid("dither/bluenoise.metal.float32")]
