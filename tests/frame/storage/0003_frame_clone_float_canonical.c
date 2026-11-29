@@ -2653,6 +2653,8 @@ test_ycbcr_frame_view(char const *scenario, int format)
     /* Store the brighter pair in logical row zero with padding at the middle.
      * Pack neutral chroma in both byte orders. */
     unsigned char bytes[] = {32, 128, 64, 128, 255, 96, 128, 160, 128};
+    static unsigned char const uyvy[] = {128, 32, 128, 64, 255,
+                                        128, 96, 128, 160};
     static float const luma[] = {96, 160, 32, 64};
     sixel_ycbcr_frame_view_t view = {sizeof(view), format, 2, 2, 1,
                                     {{bytes, sizeof(bytes), 5, -5}}, NULL};
@@ -2668,8 +2670,8 @@ test_ycbcr_frame_view(char const *scenario, int format)
     int i, pass = 0;
 
     if (format == SIXEL_PIXELFORMAT_UYVY) {
-        memcpy(bytes, (unsigned char[]){128, 32, 128, 64, 255,
-                                         128, 96, 128, 160}, sizeof(bytes));
+        /* OpenVMS libc can define memcpy as a function-like macro. */
+        memcpy(bytes, uyvy, sizeof(bytes));
     }
     rgb = sixel_color_def_new_named("srgb");
     color.rgb = rgb;
@@ -4064,6 +4066,7 @@ test_ycbcr422(char const *scenario, int format, int encoding, int range,
 {
     unsigned char data[] = {0, 1, 2, 3, 4, 99, 5, 6, 7, 8, 99};
     unsigned char expected[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static unsigned char const original[] = {0, 1, 2, 3, 4, 99, 5, 6, 7, 8};
     unsigned char *input = data + 1;
     sixel_frame_t *frame = NULL;
     sixel_frame_interface_t *iface, *clone = NULL;
@@ -4144,7 +4147,7 @@ test_ycbcr422(char const *scenario, int format, int encoding, int range,
                 expected, 3, 2, 1, 4, SIXEL_PIXELFORMAT_YUYV, definition)) ||
             sixel_frame_get_delay(frame) != 45 ||
             sixel_frame_get_pixels(frame) != input ||
-            memcmp(data, (unsigned char[]){0,1,2,3,4,99,5,6,7,8}, 10) ||
+            memcmp(data, original, sizeof(original)) ||
             SIXEL_SUCCEEDED(sixel_frame_init_borrowed(frame, input, 2, 2,
                 format, NULL, -1))) {
             goto end;
