@@ -14,12 +14,13 @@
 
 #include "compat_stub.h"
 #include "dither-policy-stucki-metal-float32.h"
+#include "gpu-runtime-metal.h"
 #include "loader-common.h"
 #include "bluenoise_64x64.h"
 
 typedef struct sixel_stucki_rgbf32_params {
     uint32_t width, height, colors, serpentine;
-    uint32_t step, tiles_x, clamp_policy;
+    uint32_t step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
 } sixel_stucki_rgbf32_params_t;
 
@@ -29,10 +30,13 @@ static id<MTLCommandQueue> g_stucki_rgbf32_queue;
 static id<MTLComputePipelineState> g_stucki_rgbf32_pipeline;
 static id<MTLComputePipelineState> g_stucki_rgbf32_lookup_pipeline;
 static id<MTLComputePipelineState> g_stucki_rgbf32_lookup_builder;
+static id<MTLComputePipelineState> g_stucki_rgbf32_tile_pipeline;
+static char const *const *g_stucki_rgbf32_tile_chunks;
 static char const *const *g_stucki_rgbf32_lookup_chunks;
 static char const *g_stucki_rgbf32_lookup_entry;
 static id<MTLBuffer> g_stucki_rgbf32_phase;
 static id<MTLBuffer> g_stucki_rgbf32_positions;
+static id<MTLBuffer> g_stucki_rgbf32_tile_positions;
 static char const *const stucki_rgbf32_source[] = {
 #include <generated-metal/dither-policy-stucki-metal-float32-shader.inc.h>
     NULL
@@ -91,6 +95,38 @@ sixel_stucki_rgbf32_prepare_device(void)
     return 1;
 }
 
+static int
+sixel_stucki_rgbf32_prepare_tile_positions(void)
+{
+    unsigned char const *phase;
+    uint32_t tile_positions[4096];
+    uint32_t counts[4] = { 0 };
+    uint32_t tile, x, y, position, bucket;
+    uint32_t tile_x, tile_y;
+
+    if (g_stucki_rgbf32_tile_positions != nil) return 1;
+    phase = [g_stucki_rgbf32_phase contents];
+    /* Reorder only within each phase. Morton-ordered 8x8 blocks keep each
+     * collective's corrected samples spatially close while its neighbors
+     * retain exactly the same residual generation. */
+    for (tile = 0; tile < 64U; ++tile) {
+        tile_x = (tile & 1U) | ((tile >> 1U) & 2U) | ((tile >> 2U) & 4U);
+        tile_y = ((tile >> 1U) & 1U) | ((tile >> 2U) & 2U) |
+                 ((tile >> 3U) & 4U);
+        for (y = 0; y < 8U; ++y) {
+            for (x = 0; x < 8U; ++x) {
+                position = (tile_y * 8U + y) * 64U + tile_x * 8U + x;
+                bucket = phase[position];
+                tile_positions[bucket * 1024U + counts[bucket]++] = position;
+            }
+        }
+    }
+    g_stucki_rgbf32_tile_positions = [g_stucki_rgbf32_device
+        newBufferWithBytes:tile_positions length:sizeof(tile_positions)
+        options:MTLResourceStorageModeShared];
+    return g_stucki_rgbf32_tile_positions != nil;
+}
+
 /* Source chunks identify an immutable lookup program. Retain the selected
  * pipelines for this call before permitting replacement of the cached pair. */
 static int
@@ -114,8 +150,15 @@ sixel_stucki_rgbf32_prepare(
     *builder = nil;
     (void)pthread_mutex_lock(&g_stucki_rgbf32_lock);
     if (!sixel_stucki_rgbf32_prepare_device()) goto end;
+    if (program != NULL && program->tile_edge != 0 &&
+            !sixel_stucki_rgbf32_prepare_tile_positions()) goto end;
     if (program == NULL && g_stucki_rgbf32_pipeline != nil) {
         *pipeline = [g_stucki_rgbf32_pipeline retain];
+        goto end;
+    }
+    if (program != NULL && program->tile_edge != 0 &&
+            program->chunks == g_stucki_rgbf32_tile_chunks) {
+        *pipeline = [g_stucki_rgbf32_tile_pipeline retain];
         goto end;
     }
     if (program != NULL && program->chunks == g_stucki_rgbf32_lookup_chunks &&
@@ -154,7 +197,7 @@ sixel_stucki_rgbf32_prepare(
         newComputePipelineStateWithFunction:function error:&error] : nil;
     [function release];
     build = nil;
-    if (compiled != nil && program != NULL) {
+    if (compiled != nil && program != NULL && program->build_entry != NULL) {
         function = [library newFunctionWithName:
             [NSString stringWithUTF8String:program->build_entry]];
         if (function != nil) {
@@ -164,12 +207,17 @@ sixel_stucki_rgbf32_prepare(
         [function release];
     }
     [library release];
-    if (compiled == nil || (program != NULL && build == nil)) {
+    if (compiled == nil || (program != NULL &&
+            program->build_entry != NULL && build == nil)) {
         [compiled release];
         goto end;
     }
     if (program == NULL) {
         g_stucki_rgbf32_pipeline = compiled;
+    } else if (program->tile_edge != 0) {
+        [g_stucki_rgbf32_tile_pipeline release];
+        g_stucki_rgbf32_tile_chunks = program->chunks;
+        g_stucki_rgbf32_tile_pipeline = compiled;
     } else {
         [g_stucki_rgbf32_lookup_builder release];
         [g_stucki_rgbf32_lookup_pipeline release];
@@ -186,9 +234,22 @@ end:
     if (*pipeline == nil) {
         detail = [[error localizedDescription] UTF8String];
         sixel_helper_set_additional_message(detail != NULL ? detail :
-            "gpu palette apply: Metal FP32 STUCKI is unavailable.");
+            "gpu palette apply: Metal FP32 stucki is unavailable.");
     }
     return *pipeline != nil;
+}
+
+void
+sixel_stucki_rgbf32_prepare_lookup(
+    sixel_gpu_lookup_rgbf32_program_view_t const *program)
+{
+    id<MTLComputePipelineState> pipeline, builder;
+
+    @autoreleasepool {
+        (void)sixel_stucki_rgbf32_prepare(program, &pipeline, &builder);
+        [builder release];
+        [pipeline release];
+    }
 }
 
 static id<MTLBuffer>
@@ -216,21 +277,34 @@ static SIXELSTATUS
 sixel_stucki_rgbf32_run(sixel_gpu_stucki_rgbf32_request_t const *r,
     sixel_index_t *dest, sixel_stucki_rgbf32_params_t *params, size_t count)
 {
-    id<MTLBuffer> pixels, palette, result, a, b, invalid, lookup;
+    id<MTLBuffer> pixels, borrowed, upload, palette, result, positions;
+    id<MTLBuffer> a, b, invalid, lookup;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
     uint32_t counts[2];
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
-    NSUInteger pass, lanes, groups, group_width, phase_lanes;
+    NSUInteger pass, lanes, groups, group_width, phase_lanes, initial_lanes;
+    size_t bytes, borrowed_bytes;
     SIXELSTATUS status;
+    int tiled;
 
     program = r->lookup_program;
     if (!sixel_stucki_rgbf32_prepare(program, &pipeline, &builder)) {
         return SIXEL_FEATURE_ERROR;
     }
-    pixels = [g_stucki_rgbf32_device newBufferWithBytes:r->pixels
-        length:count * 3U * sizeof(float) options:MTLResourceStorageModeShared];
+    tiled = program != NULL && program->tile_edge != 0;
+    bytes = count * 3U * sizeof(float);
+    borrowed_bytes = 0;
+    borrowed = tiled ? sixel_gpu_metal_borrow_pages(g_stucki_rgbf32_device,
+        r->pixels, bytes, 3U * sizeof(float), &borrowed_bytes) : nil;
+    upload = borrowed_bytes < bytes ? [g_stucki_rgbf32_device
+        newBufferWithBytes:(unsigned char const *)r->pixels + borrowed_bytes
+        length:bytes - borrowed_bytes options:MTLResourceStorageModeShared]
+        : nil;
+    pixels = borrowed == nil ? upload : borrowed;
+    params->source_tail = borrowed != nil && upload != nil
+        ? (uint32_t)(borrowed_bytes / (3U * sizeof(float))) : (uint32_t)count;
     palette = [g_stucki_rgbf32_device newBufferWithBytes:r->palette
         length:(size_t)r->ncolors * 3U * sizeof(float)
         options:MTLResourceStorageModeShared];
@@ -244,17 +318,20 @@ sixel_stucki_rgbf32_run(sixel_gpu_stucki_rgbf32_request_t const *r,
         options:MTLResourceStorageModeShared];
     lookup = program == NULL
         ? sixel_stucki_rgbf32_lookup(r->palette, params->colors)
-        : [g_stucki_rgbf32_device newBufferWithLength:program->workspace_size
+        : tiled ? nil : [g_stucki_rgbf32_device
+            newBufferWithLength:program->workspace_size
             options:MTLResourceStorageModePrivate];
     status = SIXEL_BAD_ALLOCATION;
     if (pixels == nil || palette == nil || result == nil || invalid == nil ||
-            lookup == nil || a == nil || b == nil) {
+            (!tiled && lookup == nil) ||
+            (borrowed_bytes < bytes && upload == nil) ||
+            a == nil || b == nil) {
         goto end;
     }
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_stucki_rgbf32_queue commandBuffer];
-    if (program != NULL) {
+    if (builder != nil) {
         if (program->build_threads > [builder maxTotalThreadsPerThreadgroup])
             goto end;
         compute = [command computeCommandEncoder];
@@ -272,11 +349,24 @@ sixel_stucki_rgbf32_run(sixel_gpu_stucki_rgbf32_request_t const *r,
     phase_lanes = (NSUInteger)params->tiles_x *
         ((params->height + 63U) / 64U) * 1024U;
     group_width = [pipeline threadExecutionWidth] * 4U;
+    if (tiled && (group_width != 128U ||
+                  [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
+        sixel_helper_set_additional_message(
+            "gpu palette apply: Metal FP32 stucki tile dispatch unavailable.");
+        goto end;
+    }
+    initial_lanes = count;
+    positions = g_stucki_rgbf32_positions;
+    if (tiled && params->colors > 32U) {
+        positions = g_stucki_rgbf32_tile_positions;
+        initial_lanes = ((params->width + 7U) / 8U) *
+            (NSUInteger)((params->height + 3U) / 4U) * 32U;
+    }
     for (pass = 0; pass < 9; ++pass) {
         compute = [command computeCommandEncoder];
         if (compute == nil) goto end;
         params->step = pass == 0 ? 8U : (uint32_t)(pass - 1U);
-        lanes = pass == 0 ? count : phase_lanes;
+        lanes = pass == 0 ? initial_lanes : phase_lanes;
         groups = (lanes + group_width - 1U) / group_width;
         [compute setComputePipelineState:pipeline];
         [compute setBuffer:pixels offset:0 atIndex:0];
@@ -285,10 +375,15 @@ sixel_stucki_rgbf32_run(sixel_gpu_stucki_rgbf32_request_t const *r,
         [compute setBuffer:b offset:0 atIndex:3];
         [compute setBuffer:result offset:0 atIndex:4];
         [compute setBuffer:g_stucki_rgbf32_phase offset:0 atIndex:5];
-        [compute setBuffer:g_stucki_rgbf32_positions offset:0 atIndex:6];
+        [compute setBuffer:positions offset:0 atIndex:6];
         [compute setBytes:params length:sizeof(*params) atIndex:7];
         [compute setBuffer:invalid offset:0 atIndex:8];
-        [compute setBuffer:lookup offset:0 atIndex:10];
+        if (tiled) {
+            [compute setBuffer:upload == nil ? pixels : upload
+                        offset:0 atIndex:10];
+        } else {
+            [compute setBuffer:lookup offset:0 atIndex:10];
+        }
         [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(group_width, 1, 1)];
         [compute endEncoding];
@@ -324,7 +419,8 @@ end:
     [a release];
     [result release];
     [palette release];
-    [pixels release];
+    [upload release];
+    [borrowed release];
     return status;
 }
 
@@ -352,10 +448,14 @@ sixel_stucki_rgbf32_apply(sixel_gpu_stucki_dither_rgbf32_interface_t *self,
             (r->lookup_program->logical_name == NULL ||
              r->lookup_program->chunks == NULL ||
              r->lookup_program->chunk_count == 0 ||
-             r->lookup_program->workspace_size == 0 ||
-             r->lookup_program->build_entry == NULL ||
-             r->lookup_program->build_groups == 0 ||
-             r->lookup_program->build_threads == 0)) {
+             (r->lookup_program->tile_edge == 0 &&
+              (r->lookup_program->workspace_size == 0 ||
+               r->lookup_program->build_entry == NULL ||
+               r->lookup_program->build_groups == 0 ||
+               r->lookup_program->build_threads == 0)) ||
+             (r->lookup_program->tile_edge != 0 &&
+              (r->lookup_program->tile_edge != 8U ||
+               r->lookup_program->build_entry != NULL)))) {
         return SIXEL_BAD_ARGUMENT;
     }
     clamp = r->options->clamp_policy;

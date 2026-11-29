@@ -20525,14 +20525,15 @@ sixel_encoder_encode_owned(
             (encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32) &&
             !encoder->sixdelta_enabled) {
-        if ((encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED ||
-             encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) &&
+        if ((encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
                 (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
                  encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
                  encoder->method_for_diffuse ==
-                     SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-                 (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
-                  encoder->method_for_diffuse == SIXEL_DIFFUSE_FS))) {
+                     SIXEL_DIFFUSE_BLUENOISE_DITHER)) ||
+            (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
+             encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
+             sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                 encoder->method_for_diffuse))) {
             sixel_gpu_palette_metal_prepare_async(
                 encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
                 ? encoder->method_for_diffuse : SIXEL_DIFFUSE_NONE,

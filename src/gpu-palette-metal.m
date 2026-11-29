@@ -412,11 +412,11 @@ sixel_gpu_palette_metal_prepare_device_locked(void)
 void
 sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
 {
-    static dispatch_once_t submitted[2][SIXEL_DIFFUSE_BLUENOISE_DITHER + 1];
+    static dispatch_once_t submitted[2][SIXEL_DIFFUSE_SIERRA3 + 1];
     int tile_program;
 
     if (method < SIXEL_DIFFUSE_NONE ||
-            method > SIXEL_DIFFUSE_BLUENOISE_DITHER) return;
+            method > SIXEL_DIFFUSE_SIERRA3) return;
 
     /* Device discovery and first queue setup can block on the driver.
      * Overlap them with input loading. The normal acquisition path uses
