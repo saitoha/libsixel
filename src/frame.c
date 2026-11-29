@@ -362,9 +362,24 @@ sixel_frame_release_owned_pixels(sixel_frame_t *frame)
         sixel_frame_unref(frame->pixel_owner);
         frame->pixel_owner = NULL;
     }
+    if (frame->gpu_pixels != NULL) {
+        frame->gpu_pixels->vtbl->unref(frame->gpu_pixels);
+        frame->gpu_pixels = NULL;
+    }
     frame->pixels.u8ptr = NULL;
     frame->pixel_extent = 0;
     frame->owns_pixels = 1;
+}
+
+sixel_gpu_buffer_interface_t *
+sixel_frame_get_gpu_pixels(sixel_frame_interface_t const *frame)
+{
+    sixel_frame_t const *storage;
+
+    if (frame == NULL || frame->vtbl != &g_sixel_frame_vtbl)
+        return NULL;
+    storage = sixel_frame_from_interface_const(frame);
+    return storage->gpu_pixels;
 }
 
 static void
@@ -3395,7 +3410,8 @@ sixel_ycbcr_gpu_readback(unsigned char *dst, size_t stride,
 
 static SIXELSTATUS
 sixel_ycbcr_rgb8_run_gpu(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
-                       unsigned char *dst, size_t stride, int nv12)
+    unsigned char *dst, size_t stride, int nv12,
+    sixel_gpu_buffer_interface_t **buffer, unsigned char **mapping)
 {
     sixel_ycbcr_gpu_params_t p = {0};
     sixel_ycbcr_frame_view_t view = {0};
@@ -3419,7 +3435,59 @@ sixel_ycbcr_rgb8_run_gpu(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
                                   (uint32_t)c->gpu_plan.chroma_bytes);
     p.chroma_step = nv12 ? 2 : 1;
     sixel_frame_ycbcr_matrix(source->ycbcr, &p.offset, &p.scale, p.matrix);
-    return c->gpu->run(c->device, &c->gpu_plan, &p, &view, dst, stride);
+    return c->gpu->run(c->device, &c->gpu_plan, &p, &view, dst, stride,
+                       buffer, mapping);
+}
+
+static int
+sixel_ycbcr_rgb8_accepts(sixel_ycbcr_rgb8_t const *c,
+                        sixel_frame_t const *source)
+{
+    return (source->format.layout == SIXEL_PIXELFORMAT_NV12 ||
+            source->format.layout == SIXEL_PIXELFORMAT_YUV420P) &&
+        source->width == c->sw && source->height == c->sh &&
+        source->ycbcr->chroma_x_half == c->xphase &&
+        source->ycbcr->chroma_y_half == c->yphase &&
+        source->ycbcr->nearest_chroma == c->nearest &&
+        source->transparent_mask == NULL && source->alpha == NULL;
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_run_frame(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
+                          sixel_frame_t **out)
+{
+    sixel_frame_t *frame;
+    sixel_gpu_buffer_interface_t *buffer;
+    unsigned char *mapping;
+    SIXELSTATUS status;
+
+    if (c == NULL || source == NULL || source->ycbcr == NULL || out == NULL)
+        return SIXEL_BAD_ARGUMENT;
+    *out = NULL;
+    if (c->gpu == NULL || !sixel_ycbcr_rgb8_accepts(c, source) ||
+        !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL))
+        return SIXEL_NOT_IMPLEMENTED;
+    status = sixel_frame_new(&frame, c->allocator);
+    if (SIXEL_FAILED(status))
+        return status;
+    buffer = NULL;
+    mapping = NULL;
+    status = sixel_ycbcr_rgb8_run_gpu(c, source, NULL, 0,
+        source->format.layout == SIXEL_PIXELFORMAT_NV12, &buffer, &mapping);
+    if (SIXEL_SUCCEEDED(status)) {
+        status = sixel_frame_init_borrowed(frame, mapping, c->width,
+            c->height, SIXEL_PIXELFORMAT_RGB888, NULL, -1);
+    }
+    if (SIXEL_FAILED(status)) {
+        if (buffer != NULL)
+            buffer->vtbl->unref(buffer);
+        sixel_frame_unref(frame);
+        return status;
+    }
+    frame->gpu_pixels = buffer;
+    frame->handoff_shareable = 1;
+    *out = frame;
+    return SIXEL_OK;
 }
 
 static void
@@ -3456,19 +3524,15 @@ sixel_ycbcr_rgb8_run(sixel_ycbcr_rgb8_t *converter,
         return SIXEL_BAD_ARGUMENT;
     }
     nv12 = source->format.layout == SIXEL_PIXELFORMAT_NV12;
-    if ((!nv12 && source->format.layout != SIXEL_PIXELFORMAT_YUV420P) ||
-        source->width != converter->sw || source->height != converter->sh ||
-        source->ycbcr->chroma_x_half != converter->xphase ||
-        source->ycbcr->chroma_y_half != converter->yphase ||
-        source->ycbcr->nearest_chroma != converter->nearest ||
-        source->transparent_mask != NULL || source->alpha != NULL) {
+    if (!sixel_ycbcr_rgb8_accepts(converter, source)) {
         return SIXEL_NOT_IMPLEMENTED;
     }
     if (converter->gpu != NULL) {
         if (to_linear != NULL) {
             return SIXEL_BAD_ARGUMENT;
         }
-        return sixel_ycbcr_rgb8_run_gpu(converter, source, dst, stride, nv12);
+        return sixel_ycbcr_rgb8_run_gpu(converter, source, dst, stride, nv12,
+                                         NULL, NULL);
     }
     simd_level = sixel_cpu_simd_level();
     input.frame = source;

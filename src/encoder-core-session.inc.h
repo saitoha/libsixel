@@ -724,7 +724,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
          * complete indexed image. Give ordinary apply the bound coverage. */
         include_mask = capture && dither->keycolor >= 0 &&
             dither->pipeline_transparent_mask != NULL;
-        status = sixel_indexed_prepare(request, NULL, &local, include_mask);
+        status = sixel_indexed_prepare(request, request->source, &local,
+                                       include_mask);
         if (status != SIXEL_OK) goto end;
         if (prepared != NULL) local.capture = prepared->capture;
         prepared = &local;

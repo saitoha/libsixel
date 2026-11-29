@@ -9,6 +9,9 @@
 #include "filter-sample.h"
 #include "gpu-compute-vulkan.h"
 #include "gpu-statistics.h"
+#include "gpu-palette-vulkan.h"
+#include "frame.h"
+#include "loader-common.h"
 
 static char const *const sample_source[] = {
 #include "generated-vulkan/filter-sample-gpu-shader.inc.h"
@@ -16,7 +19,7 @@ static char const *const sample_source[] = {
 
 typedef struct sample_params {
     int32_t width, height, clip_x, clip_y;
-    uint32_t points, rows, tolerance;
+    uint32_t points, rows, tolerance, stride;
 } sample_params_t;
 
 /* The process-wide runtime lock protects these reusable allocations. */
@@ -141,22 +144,25 @@ sixel_filter_sample_vulkan_finish_preplan(sixel_frame_t *owner,
         sixel_frame_unref(released[slot]);
 }
 
-SIXELSTATUS
-sixel_filter_sample_solid_gpu(unsigned char const *pixels,
+static SIXELSTATUS
+sixel_filter_sample_vulkan_run(unsigned char const *pixels,
     int width, int height, int clip_x, int clip_y, int clip_width,
-    int clip_height, sixel_frame_t *share_owner, unsigned int *cells)
+    int clip_height, sixel_frame_t *share_owner, unsigned int *cells,
+    unsigned char *grid, int stride)
 {
     sixel_vk_runtime_t *runtime;
     sixel_frame_t *evicted_owner;
     sixel_vk_buffer_t *input;
     sixel_vk_buffer_t const *bound[3];
+    sixel_vk_buffer_t const *frame_input;
     sample_shared_input_t *entry;
     VkQueryPoolCreateInfo query_info;
     VkCommandBuffer command;
     sample_params_t params;
     uint64_t stamps[4];
     size_t length;
-    size_t cell_bytes;
+    size_t cell_bytes, points, j;
+    uint32_t const *words;
     uint32_t groups;
     double entered, locked, staged, finished;
     double period;
@@ -165,23 +171,26 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
     int slot;
     int i;
 
-    if (pixels == NULL || cells == NULL || width <= 0 || height <= 0 ||
+    if (pixels == NULL || (cells == NULL && grid == NULL) ||
+        width <= 0 || height <= 0 ||
         clip_x < 0 || clip_y < 0 || clip_width <= 0 || clip_height <= 0 ||
         clip_x > width - clip_width || clip_y > height - clip_height ||
         (size_t)width * (size_t)height > UINT32_MAX / 3u)
         return SIXEL_BAD_ARGUMENT;
     length = (size_t)width * (size_t)height * 3u;
-    cell_bytes = (size_t)SIXEL_SAMPLE_SOLID_CELLS * 5u * sizeof(uint32_t);
     params.width = width;
     params.height = height;
     params.clip_x = clip_x;
     params.clip_y = clip_y;
-    params.points = (uint32_t)(1 + (clip_width - 1) /
-        SIXEL_SAMPLE_SOLID_STRIDE);
-    params.rows = (uint32_t)(1 + (clip_height - 1) /
-        SIXEL_SAMPLE_SOLID_STRIDE);
+    params.stride = grid != NULL ? (uint32_t)stride : 0;
+    stride = grid != NULL ? stride : SIXEL_SAMPLE_SOLID_STRIDE;
+    params.points = (uint32_t)(1 + (clip_width - 1) / stride);
+    params.rows = (uint32_t)(1 + (clip_height - 1) / stride);
     params.tolerance = SIXEL_SAMPLE_SOLID_TOL;
-    groups = (params.points * params.rows + 511u) / 512u;
+    points = (size_t)params.points * params.rows;
+    cell_bytes = (grid != NULL ? points :
+        (size_t)SIXEL_SAMPLE_SOLID_CELLS * 5u) * sizeof(uint32_t);
+    groups = (uint32_t)((points + 511u) / 512u);
     entered = sixel_vk_now_ms();
     evicted_owner = NULL;
     sixel_vk_submission_enter(&sample_submission);
@@ -194,7 +203,11 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
      * into the stage input and remain valid through the submission fence. */
     slot = -1;
     input = &sample_buffers[0];
-    if (share_owner != NULL) {
+    frame_input = sixel_gpu_vulkan_frame_buffer(
+        sixel_frame_get_gpu_pixels(sixel_frame_as_interface(share_owner)),
+        pixels, length);
+    if (grid != NULL && frame_input == NULL) goto end;
+    if (share_owner != NULL && frame_input == NULL) {
         for (i = 0; i < SIXEL_SAMPLE_SHARED_SLOTS; ++i) {
             if (!sample_shared[i].borrowed &&
                     sample_shared[i].owner == NULL) {
@@ -223,11 +236,14 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
         sample_source, sizeof(sample_source) / sizeof(sample_source[0]),
         "sample_solid", 3);
     if (status != SIXEL_OK) goto end;
-    status = sixel_vk_buffer_reserve(runtime, input, length, 1);
-    if (status != SIXEL_OK) goto end;
-    if (share_owner != NULL && !input->device_local) {
-        status = SIXEL_FEATURE_ERROR;
-        goto end;
+    if (frame_input == NULL) {
+        status = sixel_vk_buffer_reserve(runtime, input, length, 1);
+        if (status != SIXEL_OK) goto end;
+        if (share_owner != NULL && !input->device_local) {
+            status = SIXEL_FEATURE_ERROR;
+            goto end;
+        }
+        memcpy(input->mapped, pixels, length);
     }
     status = sixel_vk_buffer_reserve_readback(runtime, &sample_buffers[1],
         cell_bytes);
@@ -235,14 +251,16 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
     status = sixel_vk_buffer_reserve(runtime, &sample_buffers[2],
         sizeof(params), 1);
     if (status != SIXEL_OK) goto end;
-    memcpy(input->mapped, pixels, length);
-    memset(sample_buffers[1].mapped, 0, cell_bytes);
+    if (grid == NULL)
+        memset(sample_buffers[1].mapped, 0, cell_bytes);
     memcpy(sample_buffers[2].mapped, &params, sizeof(params));
-    bound[0] = input;
+    bound[0] = frame_input != NULL ? frame_input : input;
     bound[1] = &sample_buffers[1];
     bound[2] = &sample_buffers[2];
-    status = sixel_vk_buffer_flush(runtime, &sample_buffers[1], cell_bytes);
-    if (status != SIXEL_OK) goto end;
+    if (grid == NULL) {
+        status = sixel_vk_buffer_flush(runtime, &sample_buffers[1], cell_bytes);
+        if (status != SIXEL_OK) goto end;
+    }
     status = sixel_vk_compute_bind(runtime, &sample_stage, bound);
     if (status != SIXEL_OK) goto end;
     timing = runtime->debug && runtime->timestamps_supported;
@@ -264,8 +282,14 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
         vkCmdWriteTimestamp(command, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
             sample_times, 0);
     }
-    sixel_vk_buffer_record_upload(command, input, length);
-    sixel_vk_buffer_record_upload(command, &sample_buffers[1], cell_bytes);
+    if (frame_input == NULL)
+        sixel_vk_buffer_record_upload(command, input, length);
+    if (sixel_trace_topic_is_enabled("gpu_contract")) {
+        fprintf(stderr, "LSXRGB|stage=%s|upload=%zu\n",
+            grid != NULL ? "grid" : "sample", frame_input == NULL ? length : 0);
+    }
+    if (grid == NULL)
+        sixel_vk_buffer_record_upload(command, &sample_buffers[1], cell_bytes);
     sixel_vk_buffer_record_upload(command, &sample_buffers[2],
         sizeof(params));
     if (timing)
@@ -288,7 +312,16 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
     status = sixel_vk_buffer_invalidate(runtime, &sample_buffers[1],
         cell_bytes);
     if (status != SIXEL_OK) goto end;
-    memcpy(cells, sample_buffers[1].mapped, cell_bytes);
+    if (grid == NULL) {
+        memcpy(cells, sample_buffers[1].mapped, cell_bytes);
+    } else {
+        words = sample_buffers[1].mapped;
+        for (j = 0; j < points; ++j) {
+            grid[j * 3] = (unsigned char)words[j];
+            grid[j * 3 + 1] = (unsigned char)(words[j] >> 8);
+            grid[j * 3 + 2] = (unsigned char)(words[j] >> 16);
+        }
+    }
     if (slot >= 0) {
         entry = &sample_shared[slot];
         sixel_frame_ref(share_owner);
@@ -318,5 +351,23 @@ end:
     sixel_vk_submission_leave(&sample_submission);
     sixel_frame_unref(evicted_owner);
     return status;
+}
+
+SIXELSTATUS
+sixel_filter_sample_solid_gpu(unsigned char const *pixels,
+    int width, int height, int clip_x, int clip_y, int clip_width,
+    int clip_height, sixel_frame_t *owner, unsigned int *cells)
+{
+    return sixel_filter_sample_vulkan_run(pixels, width, height, clip_x,
+        clip_y, clip_width, clip_height, owner, cells, NULL, 0);
+}
+
+SIXELSTATUS
+sixel_filter_sample_grid_vulkan(unsigned char const *pixels,
+    int width, int height, int clip_x, int clip_y, int clip_width,
+    int clip_height, sixel_frame_t *owner, unsigned char *grid, int stride)
+{
+    return sixel_filter_sample_vulkan_run(pixels, width, height, clip_x,
+        clip_y, clip_width, clip_height, owner, NULL, grid, stride);
 }
 #endif

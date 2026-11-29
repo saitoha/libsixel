@@ -11763,7 +11763,7 @@ sixel_encoder_output_without_macro(
     int output_colorspace;
     sixel_encode_session_t session;
     SIXELSTATUS binding_status;
-    int borrowed, published;
+    int borrowed, published, gpu_source;
 
     status = sixel_output_publish_prepared(output, &published);
     if (published)
@@ -11778,6 +11778,12 @@ sixel_encoder_output_without_macro(
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
+
+    gpu_source = dither->gpu_policy == SIXEL_GPU_POLICY_FORCE &&
+        dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+        encoder->working_icc == NULL &&
+        sixel_frame_get_gpu_pixels(sixel_frame_as_interface(frame)) != NULL;
+    borrowed |= gpu_source;
 
     output_colorspace = encoder->output_colorspace;
 
@@ -11945,8 +11951,11 @@ sixel_encoder_output_without_macro(
     if (encoder->residual_enabled || sixel_encoder_refresh_enabled(encoder)) {
         dither->pipeline_residual_mask = encoder->residual_state.mask;
     }
-    status = sixel_encoder_encode_pixels(encoder, p, width, height, depth,
-                                         dither, output);
+    status = gpu_source ?
+        sixel_encode_with_frame(p, width, height, depth, dither, output,
+                                frame) :
+        sixel_encoder_encode_pixels(encoder, p, width, height, depth,
+                                    dither, output);
     if (status != SIXEL_OK) {
         goto end;
     }
