@@ -9399,6 +9399,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     tools/compare/data/octet-different.bin \
     tools/compare/data/newline.txt tools/compare/data/no-newline.txt \
     writer/png/uniform.six writer/png/colors.six writer/png/redefine.six \
+    encoder/allocation/stateless-overlap.sh \
     _support/loader/libpng/chrm_trace_control.sh \
     meson.build \
     meson-python-tap-wrapper.sh \
