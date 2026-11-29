@@ -12,7 +12,7 @@
 layout(local_size_x = 512) in;
 struct Params {
     int width, height, clip_x, clip_y;
-    uint points, rows, tolerance;
+    uint points, rows, tolerance, stride;
 };
 layout(std430, binding = 0) readonly buffer B0 { uint8_t pixels[]; };
 layout(std430, binding = 1) buffer B1 { uint cells[]; };
@@ -42,6 +42,18 @@ void sample_solid()
 {
     uint group = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
     uint gid = group * 512u + gl_LocalInvocationIndex;
+    /* Adaptive grid uses the same origin and integer stride as the CPU.
+     * Each lane writes one word so adjacent RGB triplets never alias. */
+    if (p.stride != 0u) {
+        if (gid < p.points * p.rows) {
+            uint x = uint(p.clip_x) + (gid % p.points) * p.stride;
+            uint y = uint(p.clip_y) + (gid / p.points) * p.stride;
+            uint at = (y * uint(p.width) + x) * 3u;
+            cells[gid] = uint(pixels[at]) |
+                (uint(pixels[at + 1u]) << 8) | (uint(pixels[at + 2u]) << 16);
+        }
+        return;
+    }
     bool pending = false;
     uint key = 0xffffffffu;
     uvec3 rgb = uvec3(0);

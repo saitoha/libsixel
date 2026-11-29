@@ -5760,14 +5760,15 @@ sixel_encoder_core_encode_dispatch(
     return status;
 }
 
-SIXELAPI SIXELSTATUS
-sixel_encode(
+SIXELSTATUS
+sixel_encode_with_frame(
     unsigned char  /* in */ *pixels,   /* pixel bytes */
     int            /* in */ width,     /* image width */
     int            /* in */ height,    /* image height */
     int const      /* in */ depth,     /* color depth */
     sixel_dither_t /* in */ *dither,   /* dither context */
-    sixel_output_t /* in */ *output)   /* output context */
+    sixel_output_t /* in */ *output,   /* output context */
+    sixel_frame_t *source)
 {
     SIXELSTATUS status = SIXEL_FALSE;
     sixel_legacy_encode_request_t request;
@@ -5813,6 +5814,7 @@ sixel_encode(
         goto end;
     }
 
+    request.source = source;
     request.pixels = pixels;
     request.width = width;
     request.height = height;
@@ -5828,6 +5830,14 @@ end:
     return status;
 }
 
+
+SIXELAPI SIXELSTATUS
+sixel_encode(unsigned char *pixels, int width, int height, int depth,
+    sixel_dither_t *dither, sixel_output_t *output)
+{
+    return sixel_encode_with_frame(pixels, width, height, depth, dither,
+                                   output, NULL);
+}
 
 /* A staged indexed packet uses the ordinary non-overpainting bit planes and
  * RLE encoder, but checkpoints classification and emission so small caller

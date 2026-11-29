@@ -310,6 +310,52 @@ sixel_gpu_vulkan_is_device(sixel_gpu_device_interface_t const *device)
     return device == &g_sixel_vk_device;
 }
 
+/* The converter owns one reference. No new frame can acquire this buffer
+ * after the last consumer drops its reference and before the next run. */
+int
+sixel_gpu_vulkan_buffer_idle(sixel_gpu_buffer_interface_t *iface)
+{
+    sixel_gpu_vulkan_native_buffer_t *buffer;
+
+    buffer = (sixel_gpu_vulkan_native_buffer_t *)iface;
+    return sixel_atomic_fetch_add_u32(&buffer->refs, 0U) == 1U;
+}
+
+SIXELSTATUS
+sixel_gpu_vulkan_create_rgb_buffer(size_t bytes,
+    sixel_gpu_buffer_interface_t **out)
+{
+    sixel_gpu_vulkan_native_buffer_t *buffer;
+    sixel_vk_runtime_t *runtime;
+    SIXELSTATUS status;
+
+    *out = NULL;
+    buffer = calloc(1, sizeof(*buffer));
+    if (buffer == NULL)
+        return SIXEL_BAD_ALLOCATION;
+    sixel_vk_lock();
+    runtime = sixel_vk_runtime_get_locked();
+    status = runtime == NULL ? SIXEL_NOT_IMPLEMENTED :
+        sixel_vk_buffer_reserve(runtime, &buffer->storage, bytes, 1);
+    if (status == SIXEL_OK &&
+            (!buffer->storage.device_local || buffer->storage.noncoherent ||
+             buffer->storage.staging != VK_NULL_HANDLE)) {
+        sixel_vk_buffer_release(runtime, &buffer->storage);
+        status = SIXEL_NOT_IMPLEMENTED;
+    }
+    sixel_vk_unlock();
+    if (SIXEL_FAILED(status)) {
+        free(buffer);
+        return status;
+    }
+    buffer->iface.vtbl = &g_sixel_vk_buffer_vtbl;
+    buffer->refs = 1U;
+    buffer->runtime = runtime;
+    buffer->size = bytes;
+    *out = &buffer->iface;
+    return SIXEL_OK;
+}
+
 /* --- builders ---------------------------------------------------------- */
 
 /* The builder layout of the program ABI: storage buffers 0..3 and no push
@@ -1119,6 +1165,7 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
     sixel_gpu_lookup_binding_view_t binding_view;
     sixel_vk_buffer_t const *workspace;
     sixel_vk_buffer_t const *frame_dest;
+    sixel_vk_buffer_t const *frame_source;
     sixel_vk_buffer_t const *frame_accumulation;
     sixel_vk_buffer_t const *bound[SIXEL_VK_BINDINGS];
     sixel_vk_buffer_t const *builder_bound[4];
@@ -1225,6 +1272,8 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
     has_valid = has_accumulation && request->accumulation_valid_mask != NULL;
 
     /* Shared frame planes take the results by transfer copies. */
+    frame_source = sixel_gpu_vulkan_frame_buffer(request->source_buffer,
+        request->pixels, pixel_count * 3U);
     frame_dest = sixel_gpu_vulkan_frame_buffer(request->dest_buffer,
         request->dest, pixel_count);
     frame_accumulation = request->accumulation_result_mask != NULL
@@ -1233,7 +1282,7 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
             request->accumulation_result_mask_size) : NULL;
     status = sixel_vk_buffer_reserve_readback(runtime,
         &state->buffers[SIXEL_VK_RESULT], pixel_count);
-    if (SIXEL_SUCCEEDED(status)) {
+    if (SIXEL_SUCCEEDED(status) && frame_source == NULL) {
         status = sixel_gpu_vulkan_upload(runtime, SIXEL_VK_PIXELS,
             request->pixels, pixel_count * 3U);
     }
@@ -1325,6 +1374,12 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
 
     for (index = 0; index < SIXEL_VK_BINDINGS; ++index) {
         bound[index] = &state->buffers[index];
+    }
+    if (frame_source != NULL)
+        bound[SIXEL_VK_PIXELS] = frame_source;
+    if (sixel_trace_topic_is_enabled("gpu_contract")) {
+        fprintf(stderr, "LSXRGB|stage=palette|upload=%zu\n",
+            state->upload[SIXEL_VK_PIXELS]);
     }
     if (request->transparent_mask == NULL) {
         bound[SIXEL_VK_TRANSPARENT] = &state->dummy;

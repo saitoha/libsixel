@@ -1945,6 +1945,16 @@ sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
     sixel_frame_t const *source, int width, int height, int backend,
     int transfer, sixel_allocator_t *allocator);
 
+/* Convert to a read-only RGB888 frame backed by the Vulkan device. The
+ * caller owns one reference and may release the converter before the
+ * frame. Consumers that accept host RGB may read the coherent mapping.
+ * The input RGB definition must match sRGB. A non-Vulkan converter or a
+ * device without mapped local storage returns SIXEL_NOT_IMPLEMENTED.
+ * Serialize calls on each converter as for run(). */
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_run_frame(sixel_ycbcr_rgb8_t *converter,
+    sixel_frame_t const *source, sixel_frame_t **out);
+
 /* get pixels */
 SIXELAPI unsigned char *
 sixel_frame_get_pixels(sixel_frame_t /* in */ *frame);  /* frame object */

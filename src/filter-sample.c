@@ -1237,6 +1237,12 @@ sixel_filter_sample_collect_solid(unsigned char const *pixels,
     int have_best;
     unsigned int score;
     unsigned int d;
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN) || defined(HAVE_WEBGPU)
+    int gpu_scan;
+#endif
+#if defined(HAVE_VULKAN)
+    int resident;
+#endif
 
     found = 0u;
     seen = 0u;
@@ -1261,18 +1267,24 @@ sixel_filter_sample_collect_solid(unsigned char const *pixels,
      * the scanner's own input buffer under the same headroom policy.
      * WebGPU's separate upload and histogram readback need larger clips
      * before the end-to-end scan pays off. OFFLOAD has no size floor. */
-    if (gpu != SIXEL_GPU_POLICY_OFF && mask == NULL && depth == 3
-            && sizeof(*cells) == 5u * sizeof(unsigned int)
-            && (gpu == SIXEL_GPU_POLICY_OFFLOAD
-                || (size_t)clip_width * (size_t)clip_height
+    gpu_scan = gpu != SIXEL_GPU_POLICY_OFF &&
+        (gpu == SIXEL_GPU_POLICY_OFFLOAD ||
+         (size_t)clip_width * (size_t)clip_height >=
 #if defined(HAVE_WEBGPU)
-               >= sixel_runtime_policy_sample_min_pixels(1048576u)
+             sixel_runtime_policy_sample_min_pixels(1048576u));
 #else
-               >= sixel_runtime_policy_sample_min_pixels(524288u)
+             sixel_runtime_policy_sample_min_pixels(524288u));
 #endif
-               )
 #if defined(HAVE_VULKAN)
-            && sixel_filter_sample_vulkan_choose(gpu)
+    /* A VRAM mapping is much slower than cached RAM for CPU solid scans. */
+    resident = sixel_frame_get_gpu_pixels(
+        sixel_frame_as_interface(share_owner)) != NULL;
+    gpu_scan |= resident;
+#endif
+    if (gpu_scan && mask == NULL && depth == 3 &&
+            sizeof(*cells) == 5u * sizeof(unsigned int)
+#if defined(HAVE_VULKAN)
+            && (resident || sixel_filter_sample_vulkan_choose(gpu))
 #endif
             && sixel_filter_sample_solid_gpu(pixels, width, height,
                    clip_x, clip_y, clip_width, clip_height,
@@ -1681,10 +1693,10 @@ sixel_filter_sample_copy_frame(
     solid_count = 0u;
     /* The pre-plan will confirm whether this loaded RGB storage remains
      * unchanged. Keep the owner alive until dither or eviction. */
-    if (config != NULL && config->share_gpu_input &&
-            config->source ==
-                SIXEL_PALETTE_SAMPLING_SOURCE_LOADED_FRAME &&
-            src_pixels == sixel_frame_get_pixels(frame)) {
+    if (src_pixels == sixel_frame_get_pixels(frame) &&
+            (sixel_frame_get_gpu_pixels(frame_if) != NULL ||
+             (config != NULL && config->share_gpu_input &&
+              config->source == SIXEL_PALETTE_SAMPLING_SOURCE_LOADED_FRAME))) {
         share_owner = frame;
     }
     if (config == NULL || !config->skip_solid) {
@@ -1861,7 +1873,17 @@ sixel_filter_sample_copy_frame(
     ctx.sample_width = sample_width;
     ctx.jobs = sixel_filter_sample_threads(width, height, ctx.rows);
     ctx.logger = logger;
-    sixel_filter_sample_dispatch(&ctx);
+#if defined(HAVE_VULKAN)
+    if (sixel_frame_get_gpu_pixels(
+            sixel_frame_as_interface(share_owner)) == NULL ||
+        src_mask != NULL || depth != 3 ||
+        sixel_filter_sample_grid_vulkan(src_pixels, src_width, src_height,
+            clip_x, clip_y, width, height, share_owner, dst_pixels,
+            (int)stride) != SIXEL_OK)
+#endif
+    {
+        sixel_filter_sample_dispatch(&ctx);
+    }
     dst_index = (size_t)ctx.rows * (size_t)sample_width;
 
     /*

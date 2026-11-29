@@ -5819,6 +5819,139 @@ test_ycbcr420_lifecycle(char const *name, int layout, int resize)
 #endif
 }
 
+/* Keep both frames alive across conversion and release the plan before
+ * playback drains. The first frame must retain its own RGB storage. */
+static int
+test_ycbcr_vulkan_rgb_handoff(void)
+{
+    enum { W = 48, H = 24, N = W * H };
+    unsigned char luma[N], cb[N / 4], cr[N / 4], bytes[2][N * 3];
+    unsigned char rgba[2][2 * N * 4];
+    sixel_frame_t *yuv = NULL, *frames[2][2] = {{0}};
+    sixel_ycbcr_rgb8_t *converter = NULL;
+    sixel_color_def_t *rgb = NULL;
+    sixel_ycbcr_def_t *definition = NULL;
+    sixel_ycbcr_frame_view_t view = {sizeof(view), SIXEL_PIXELFORMAT_YUV420P,
+        W, H, 3, {{0}}, NULL};
+    sixel_encoder_t *encoder = NULL;
+    sixel_output_t *output = NULL;
+    sixel_playback_t *playback = NULL;
+    sixel_playback_config_t config;
+    y422_capture_t capture[2] = {0};
+    SIXELSTATUS status;
+    int i, j, x, y, result = EXIT_FAILURE;
+
+    rgb = sixel_color_def_new_named("srgb");
+    definition = y422_test_definition(SIXEL_YCBCR_ENCODING_BT709,
+        SIXEL_YCBCR_RANGE_FULL, 1, rgb);
+    view.definition = definition;
+    view.planes[0] = (sixel_frame_plane_view_t){luma, sizeof(luma), 0, W};
+    view.planes[1] = (sixel_frame_plane_view_t){cb, sizeof(cb), 0, W / 2};
+    view.planes[2] = (sixel_frame_plane_view_t){cr, sizeof(cr), 0, W / 2};
+    memset(cb, 128, sizeof(cb));
+    memset(cr, 128, sizeof(cr));
+    if (rgb == NULL || definition == NULL || sixel_frame_new(&yuv, NULL) ||
+        sixel_frame_init_ycbcr_borrowed(yuv, &view))
+        goto end;
+    status = sixel_ycbcr_rgb8_new_gpu(&converter, yuv, W, H,
+        SIXEL_YCBCR_GPU_VULKAN, SIXEL_YCBCR_GPU_SIGNAL, NULL);
+    if (status == SIXEL_NOT_IMPLEMENTED) {
+        result = 77;
+        goto end;
+    }
+    if (status != SIXEL_OK)
+        goto end;
+
+    for (i = 0; i < 2; ++i) {
+        memset(luma, 28, sizeof(luma));
+        for (y = 6; y < 18; ++y) {
+            for (x = 6 + i * 4; x < 26 + i * 4; ++x)
+                luma[y * W + x] = 215;
+        }
+        if (sixel_frame_new(&frames[0][i], NULL) ||
+            sixel_frame_init_borrowed(frames[0][i], bytes[i], W, H,
+                SIXEL_PIXELFORMAT_RGB888, NULL, -1) ||
+            sixel_ycbcr_rgb8_run(converter, yuv, bytes[i], sizeof(bytes[i]),
+                W * 3, NULL, NULL))
+            goto end;
+        status = sixel_ycbcr_rgb8_run_frame(converter, yuv, &frames[1][i]);
+        if (status == SIXEL_NOT_IMPLEMENTED && i == 0) {
+            result = 77;
+            goto end;
+        }
+        if (status != SIXEL_OK)
+            goto end;
+    }
+    sixel_ycbcr_rgb8_free(converter);
+    converter = NULL;
+
+    for (i = 0; i < 2; ++i) {
+        if (sixel_encoder_new(&encoder, NULL) ||
+            sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_GPU_POLICY, "force") ||
+            sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_DIFFUSION, "none") ||
+            sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
+                                 "delta:T0") ||
+            sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_THREADING_POLICY,
+                                 "balanced:B4") ||
+            sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_SAMPLING_POLICY,
+                                 "adaptive-grid") ||
+            sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_COLORS, "8") ||
+            sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_QUANTIZE_MODEL,
+                                 "auto:sample_target=128") ||
+            sixel_encoder_set_6delta_plane_size(encoder, W, H) ||
+            sixel_output_new(&output, playback_test_write, &capture[i].stream,
+                             NULL) ||
+            sixel_playback_config_init(&config, sizeof(config)))
+            goto end;
+        config.palette_mode = SIXEL_PLAYBACK_PALETTE_PER_FRAME;
+        config.done = y422_playback_done;
+        config.done_context = &capture[i];
+        if (sixel_playback_new(&playback, encoder, output, &config, NULL))
+            goto end;
+        for (j = 0; j < 2; ++j) {
+            if (sixel_playback_submit(playback, frames[i][j],
+                                      SIXEL_PLAYBACK_WAIT, -1, NULL))
+                goto end;
+            if (i == 1) {
+                sixel_frame_unref(frames[i][j]);
+                frames[i][j] = NULL;
+            }
+        }
+        if (sixel_playback_drain(playback, -1) || capture[i].failed ||
+            capture[i].completed != 2 ||
+            !ycbcr_capture_pixels(&capture[i], rgba[i], W, H, 2))
+            goto end;
+        sixel_playback_unref(playback);
+        sixel_output_unref(output);
+        sixel_encoder_unref(encoder);
+        playback = NULL;
+        output = NULL;
+        encoder = NULL;
+    }
+    if (capture[0].painted[0] == N && capture[0].painted[1] > 0 &&
+        capture[0].painted[1] < N &&
+        capture[1].painted[1] == capture[0].painted[1] &&
+        memcmp(rgba[0], rgba[1], sizeof(rgba[0])) == 0)
+        result = EXIT_SUCCESS;
+end:
+    if (result == EXIT_FAILURE)
+        fprintf(stderr, "Vulkan RGB handoff: %s\n",
+                sixel_helper_get_additional_message());
+    sixel_playback_unref(playback);
+    sixel_output_unref(output);
+    sixel_encoder_unref(encoder);
+    sixel_ycbcr_rgb8_free(converter);
+    sixel_frame_unref(yuv);
+    sixel_ycbcr_def_free(definition);
+    sixel_color_def_free(rgb);
+    for (i = 0; i < 2; ++i) {
+        for (j = 0; j < 2; ++j)
+            sixel_frame_unref(frames[i][j]);
+        free(capture[i].stream.bytes);
+    }
+    return result;
+}
+
 int
 test_frame_0014_clone_float(int argc, char **argv)
 {
@@ -5839,6 +5972,9 @@ test_frame_0014_clone_float(int argc, char **argv)
     unsigned char background[] = {10, 20, 30};
     int result;
 
+    if (argc == 2 && strcmp(argv[1], "vulkan-rgb-handoff") == 0) {
+        return test_ycbcr_vulkan_rgb_handoff();
+    }
     if (argc == 3 && strcmp(argv[1], "ycbcr411") == 0) {
         c = strcmp(argv[2], "nearest") == 0;
         return test_ycbcr411(0, c) || test_ycbcr411(1, c);
