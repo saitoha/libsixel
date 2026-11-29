@@ -16107,6 +16107,9 @@ sixel_encoder_open_sixel_outfile(sixel_encoder_t *encoder)
     int flags;
     int fd;
     int require_new;
+#if HAVE_WASI_API_H && HAVE_FSTAT
+    struct stat output;
+#endif
 
     path = encoder->sixel_output_path;
     require_new = sixel_encoder_require_new_outfile(encoder);
@@ -16136,6 +16139,22 @@ sixel_encoder_open_sixel_outfile(sixel_encoder_t *encoder)
     flags |= O_BINARY;
 #endif
     fd = sixel_compat_open(path, flags, S_IRUSR | S_IWUSR);
+#if HAVE_WASI_API_H && HAVE_FSTAT
+    if (fd < 0 && require_new && errno == EEXIST &&
+            strcmp(path, "/dev/null") == 0) {
+        /* Open the discard device without creation or truncation. Check the
+         * descriptor itself in case a guest maps a file at this path. */
+        fd = sixel_compat_open(path, O_WRONLY | O_NONBLOCK);
+        if (fd >= 0 && (fstat(fd, &output) != 0 ||
+                        !S_ISCHR(output.st_mode))) {
+            (void)sixel_compat_close(fd);
+            fd = -1;
+        }
+        if (fd < 0) {
+            errno = EEXIST;
+        }
+    }
+#endif
     if (fd < 0) {
         if (require_new && errno == EEXIST) {
             return sixel_encoder_reject_unverified_outfile();
