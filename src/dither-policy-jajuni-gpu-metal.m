@@ -9,7 +9,7 @@
 #include "frame.h"
 #include <pthread.h>
 #include <string.h>
-#include "dither-policy-stucki-gpu.h"
+#include "dither-policy-jajuni-gpu.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
 #include "palette.h"
@@ -18,11 +18,11 @@
 #include "bluenoise_64x64.h"
 #include "gpu-statistics.h"
 
-static char const *const stucki_gpu_chunks[] = {
-#include <generated-metal/dither-policy-stucki-metal-8bit-shader.inc.h>
+static char const *const jajuni_gpu_chunks[] = {
+#include <generated-metal/dither-policy-jajuni-gpu-shader.inc.h>
 };
 
-typedef struct stucki_gpu_params {
+typedef struct jajuni_gpu_params {
     uint32_t width, height, ncolors, step;
     uint32_t tiles_x, keycolor, delta, threshold;
     uint32_t metric, columns, rows, tiled, selected_threshold;
@@ -31,9 +31,9 @@ typedef struct stucki_gpu_params {
     uint32_t serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
     uint32_t variable;
-} stucki_gpu_params_t;
+} jajuni_gpu_params_t;
 
-typedef struct stucki_gpu_plan {
+typedef struct jajuni_gpu_plan {
     sixel_gpu_dither_plan_interface_t iface;
     sixel_gpu_dither_deferred_interface_t deferred;
     sixel_gpu_dither_solution_interface_t solution;
@@ -49,25 +49,25 @@ typedef struct stucki_gpu_plan {
     id<MTLCommandQueue> queue;
     NSArray *pipelines;
     id<MTLBuffer> buffers[19];
-    stucki_gpu_params_t params;
-} stucki_gpu_plan_t;
+    jajuni_gpu_params_t params;
+} jajuni_gpu_plan_t;
 
 /* Idle storage is local to this dither, never shared by live plans. Reuse
  * avoids the first-touch cost of two large state planes on every frame.
  * Two bundles, each at most 128 MiB, bound retained memory. Initialization
  * rewrites every readable state value before use; no error crosses images. */
-typedef struct stucki_gpu_idle {
+typedef struct jajuni_gpu_idle {
     id<MTLCommandQueue> queue;
     id<MTLBuffer> buffers[19];
-} stucki_gpu_idle_t;
+} jajuni_gpu_idle_t;
 
-static pthread_mutex_t stucki_gpu_scratch_gate = PTHREAD_MUTEX_INITIALIZER;
-static stucki_gpu_idle_t stucki_gpu_idle[2];
-static unsigned int stucki_gpu_idle_next;
+static pthread_mutex_t jajuni_gpu_scratch_gate = PTHREAD_MUTEX_INITIALIZER;
+static jajuni_gpu_idle_t jajuni_gpu_idle[2];
+static unsigned int jajuni_gpu_idle_next;
 
-static void stucki_gpu_recycle(stucki_gpu_plan_t *plan)
+static void jajuni_gpu_recycle(jajuni_gpu_plan_t *plan)
 {
-    stucki_gpu_idle_t old;
+    jajuni_gpu_idle_t old;
     size_t i, bytes;
     unsigned int slot;
 
@@ -76,63 +76,63 @@ static void stucki_gpu_recycle(stucki_gpu_plan_t *plan)
         bytes += [plan->buffers[i] length];
     if (plan->queue == nil || bytes > 128U * 1024U * 1024U)
         return;
-    (void)pthread_mutex_lock(&stucki_gpu_scratch_gate);
+    (void)pthread_mutex_lock(&jajuni_gpu_scratch_gate);
     /* Fill an empty slot first. Replacing a held bundle while another slot
      * is empty frees memory that the next plan would allocate again. */
     for (slot = 0; slot < 2; ++slot) {
-        if (stucki_gpu_idle[slot].queue == nil) {
+        if (jajuni_gpu_idle[slot].queue == nil) {
             break;
         }
     }
     if (slot == 2) {
-        slot = stucki_gpu_idle_next++ % 2;
+        slot = jajuni_gpu_idle_next++ % 2;
     }
-    old = stucki_gpu_idle[slot];
-    stucki_gpu_idle[slot].queue = plan->queue;
+    old = jajuni_gpu_idle[slot];
+    jajuni_gpu_idle[slot].queue = plan->queue;
     plan->queue = nil;
     for (i = 0; i < 19; ++i) {
-        stucki_gpu_idle[slot].buffers[i] = plan->buffers[i];
+        jajuni_gpu_idle[slot].buffers[i] = plan->buffers[i];
         plan->buffers[i] = nil;
     }
-    (void)pthread_mutex_unlock(&stucki_gpu_scratch_gate);
+    (void)pthread_mutex_unlock(&jajuni_gpu_scratch_gate);
     for (i = 0; i < 19; ++i)
         [old.buffers[i] release];
     [old.queue release];
 }
 
-static void stucki_gpu_borrow(stucki_gpu_plan_t *plan, id<MTLDevice> device,
+static void jajuni_gpu_borrow(jajuni_gpu_plan_t *plan, id<MTLDevice> device,
                               size_t const *lengths)
 {
     size_t i, slot;
     int fits;
 
-    (void)pthread_mutex_lock(&stucki_gpu_scratch_gate);
+    (void)pthread_mutex_lock(&jajuni_gpu_scratch_gate);
     for (slot = 0; slot < 2; ++slot) {
-        fits = stucki_gpu_idle[slot].queue != nil &&
-               [stucki_gpu_idle[slot].queue device] == device;
+        fits = jajuni_gpu_idle[slot].queue != nil &&
+               [jajuni_gpu_idle[slot].queue device] == device;
         for (i = 0; fits && i < 19; ++i)
-            fits = [stucki_gpu_idle[slot].buffers[i] length] >= lengths[i];
+            fits = [jajuni_gpu_idle[slot].buffers[i] length] >= lengths[i];
         if (!fits)
             continue;
-        plan->queue = stucki_gpu_idle[slot].queue;
-        stucki_gpu_idle[slot].queue = nil;
+        plan->queue = jajuni_gpu_idle[slot].queue;
+        jajuni_gpu_idle[slot].queue = nil;
         for (i = 0; i < 19; ++i) {
-            plan->buffers[i] = stucki_gpu_idle[slot].buffers[i];
-            stucki_gpu_idle[slot].buffers[i] = nil;
+            plan->buffers[i] = jajuni_gpu_idle[slot].buffers[i];
+            jajuni_gpu_idle[slot].buffers[i] = nil;
         }
         break;
     }
-    (void)pthread_mutex_unlock(&stucki_gpu_scratch_gate);
+    (void)pthread_mutex_unlock(&jajuni_gpu_scratch_gate);
 }
 
 /* Code is cached independently of palettes and scratch. A bounded cache
  * avoids recompiling the same injected lookup on every video frame. Live
  * plans retain their pipeline array even when a cache entry is evicted. */
-static pthread_mutex_t stucki_gpu_code_gate = PTHREAD_MUTEX_INITIALIZER;
-static NSMutableDictionary *stucki_gpu_code_cache;
+static pthread_mutex_t jajuni_gpu_code_gate = PTHREAD_MUTEX_INITIALIZER;
+static NSMutableDictionary *jajuni_gpu_code_cache;
 
 static SIXELSTATUS
-stucki_gpu_compile(id<MTLDevice> device,
+jajuni_gpu_compile(id<MTLDevice> device,
                    sixel_gpu_lookup_program_view_t const *view,
                    NSArray **result)
 {
@@ -156,7 +156,7 @@ stucki_gpu_compile(id<MTLDevice> device,
     options = nil;
     error = nil;
     status = SIXEL_FEATURE_ERROR;
-    [source appendFormat:@"#define STUCKI_GPU_BATCH %d\n", view->batch != NULL];
+    [source appendFormat:@"#define JAJUNI_GPU_BATCH %d\n", view->batch != NULL];
     if (view->batch != NULL &&
         (view->batch->entry_point == NULL || view->batch->tile[0] == 0 ||
          view->batch->tile[1] == 0 || view->batch->tile[0] > UINT32_MAX ||
@@ -167,9 +167,9 @@ stucki_gpu_compile(id<MTLDevice> device,
             return SIXEL_BAD_ARGUMENT;
         [source appendString:@(view->chunks[i])];
     }
-    for (i = 0; i < sizeof(stucki_gpu_chunks) / sizeof(*stucki_gpu_chunks);
+    for (i = 0; i < sizeof(jajuni_gpu_chunks) / sizeof(*jajuni_gpu_chunks);
          ++i) {
-        [source appendString:@(stucki_gpu_chunks[i])];
+        [source appendString:@(jajuni_gpu_chunks[i])];
     }
     [key appendFormat:@"%p:%@", (void *)device, source];
     for (i = 0; i < view->build_pass_count; ++i) {
@@ -179,11 +179,11 @@ stucki_gpu_compile(id<MTLDevice> device,
     }
     if (view->batch != NULL)
         [key appendFormat:@"|batch:%s", view->batch->entry_point];
-    (void)pthread_mutex_lock(&stucki_gpu_code_gate);
-    if (stucki_gpu_code_cache == nil) {
-        stucki_gpu_code_cache = [[NSMutableDictionary alloc] init];
+    (void)pthread_mutex_lock(&jajuni_gpu_code_gate);
+    if (jajuni_gpu_code_cache == nil) {
+        jajuni_gpu_code_cache = [[NSMutableDictionary alloc] init];
     }
-    pipelines = stucki_gpu_code_cache[key];
+    pipelines = jajuni_gpu_code_cache[key];
     if (pipelines == nil) {
         options = [[MTLCompileOptions alloc] init];
 #pragma clang diagnostic push
@@ -196,7 +196,7 @@ stucki_gpu_compile(id<MTLDevice> device,
         if (library == nil) {
             sixel_helper_set_additional_message(
                 error != nil ? [[error localizedDescription] UTF8String]
-                             : "stucki gpu: shader compilation failed");
+                             : "jajuni gpu: shader compilation failed");
             goto end;
         }
         pipelines = [NSMutableArray array];
@@ -207,9 +207,9 @@ stucki_gpu_compile(id<MTLDevice> device,
                     : i < view->build_pass_count
                         ? @(view->build_passes[i].entry_point)
                         : @[
-                              @"stucki_gpu_initialize", @"stucki_gpu_iterate",
-                              @"stucki_gpu_finish", @"stucki_gpu_solve_tail",
-                              @"stucki_gpu_resolve"
+                              @"jajuni_gpu_initialize", @"jajuni_gpu_iterate",
+                              @"jajuni_gpu_finish", @"jajuni_gpu_solve_tail",
+                              @"jajuni_gpu_resolve"
                           ][i - view->build_pass_count];
             function = [library newFunctionWithName:entry];
             if (function == nil)
@@ -222,9 +222,9 @@ stucki_gpu_compile(id<MTLDevice> device,
             [pipelines addObject:pipeline];
             [pipeline release];
         }
-        if ([stucki_gpu_code_cache count] >= 8)
-            [stucki_gpu_code_cache removeAllObjects];
-        stucki_gpu_code_cache[key] = pipelines;
+        if ([jajuni_gpu_code_cache count] >= 8)
+            [jajuni_gpu_code_cache removeAllObjects];
+        jajuni_gpu_code_cache[key] = pipelines;
     }
     limits = [device maxThreadsPerThreadgroup];
     for (i = 0; i < view->build_pass_count; ++i) {
@@ -263,25 +263,25 @@ stucki_gpu_compile(id<MTLDevice> device,
 end:
     [options release];
     [library release];
-    (void)pthread_mutex_unlock(&stucki_gpu_code_gate);
+    (void)pthread_mutex_unlock(&jajuni_gpu_code_gate);
     return status;
 }
 
-static void stucki_gpu_plan_ref(sixel_gpu_dither_plan_interface_t *self)
+static void jajuni_gpu_plan_ref(sixel_gpu_dither_plan_interface_t *self)
 {
-    stucki_gpu_plan_t *plan;
+    jajuni_gpu_plan_t *plan;
 
-    plan = (stucki_gpu_plan_t *)self;
+    plan = (jajuni_gpu_plan_t *)self;
     (void)sixel_atomic_fetch_add_u32(&plan->ref, 1);
 }
 
-static void stucki_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
+static void jajuni_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
 {
-    stucki_gpu_plan_t *plan;
+    jajuni_gpu_plan_t *plan;
     sixel_allocator_t *allocator;
     size_t i;
 
-    plan = (stucki_gpu_plan_t *)self;
+    plan = (jajuni_gpu_plan_t *)self;
     if (sixel_atomic_fetch_sub_u32(&plan->ref, 1) != 1)
         return;
     allocator = plan->allocator;
@@ -291,7 +291,7 @@ static void stucki_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
         plan->device->vtbl->unref(plan->device);
     if (plan->output.palette != NULL)
         sixel_wire_palette_unref(plan->output.palette);
-    stucki_gpu_recycle(plan);
+    jajuni_gpu_recycle(plan);
     for (i = 0; i < 19; ++i)
         [plan->buffers[i] release];
     [plan->pipelines release];
@@ -303,11 +303,11 @@ static void stucki_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
 /* Validate without touching scratch so bad arguments do not consume a
  * ready solution. The caller must keep the borrowed request stable. */
 static SIXELSTATUS
-stucki_gpu_validate(stucki_gpu_plan_t *plan,
+jajuni_gpu_validate(jajuni_gpu_plan_t *plan,
                     sixel_gpu_dither_run_request_t const *request,
-                    stucki_gpu_params_t *resolved)
+                    jajuni_gpu_params_t *resolved)
 {
-    stucki_gpu_params_t params;
+    jajuni_gpu_params_t params;
     sixel_retained_read_view_t baseline;
     size_t cells;
     SIXELSTATUS status;
@@ -396,7 +396,7 @@ stucki_gpu_validate(stucki_gpu_plan_t *plan,
 /* A batch lookup borrows only corrected queries and its output indexes.
  * Separate encoders order query writes, collective lookup and state writes;
  * the point path continues to use a single fused dispatch per subpass. */
-static SIXELSTATUS stucki_gpu_encode_batch(stucki_gpu_plan_t *plan,
+static SIXELSTATUS jajuni_gpu_encode_batch(jajuni_gpu_plan_t *plan,
                                            id<MTLCommandBuffer> commands,
                                            id<MTLBuffer> workspace)
 {
@@ -435,7 +435,7 @@ static SIXELSTATUS stucki_gpu_encode_batch(stucki_gpu_plan_t *plan,
 /* Both deferred calls drain their commands. Only solve owns a lookup
  * lease; resolve uses the completed private planes and current history. */
 static SIXELSTATUS
-stucki_gpu_run_impl(stucki_gpu_plan_t *plan,
+jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
                     sixel_gpu_dither_run_request_t const *request, int mode)
 {
     sixel_frame_pixels_view_t source;
@@ -448,7 +448,7 @@ stucki_gpu_run_impl(stucki_gpu_plan_t *plan,
     id<MTLCommandBuffer> commands;
     id<MTLComputeCommandEncoder> encoder;
     id<MTLComputePipelineState> pipeline;
-    stucki_gpu_params_t params;
+    jajuni_gpu_params_t params;
     size_t pixels, i, y, offset, count, threads, stage, stages;
     uint32_t ncolors, zero;
     SIXELSTATUS status, finish;
@@ -457,7 +457,7 @@ stucki_gpu_run_impl(stucki_gpu_plan_t *plan,
         return SIXEL_BAD_ARGUMENT;
     params = plan->params;
     if (mode != 1) {
-        status = stucki_gpu_validate(plan, request, &params);
+        status = jajuni_gpu_validate(plan, request, &params);
         if (status != SIXEL_OK)
             return status;
     }
@@ -601,7 +601,7 @@ stucki_gpu_run_impl(stucki_gpu_plan_t *plan,
                 threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
             [encoder endEncoding];
             if (stages == 2 && stage == 0) {
-                status = stucki_gpu_encode_batch(plan, commands, workspace);
+                status = jajuni_gpu_encode_batch(plan, commands, workspace);
                 if (status != SIXEL_OK)
                     goto end;
             }
@@ -633,19 +633,19 @@ end:
     return status != SIXEL_OK ? status : finish;
 }
 
-static SIXELSTATUS stucki_gpu_run(sixel_gpu_dither_plan_interface_t *self,
+static SIXELSTATUS jajuni_gpu_run(sixel_gpu_dither_plan_interface_t *self,
                                   sixel_gpu_dither_run_request_t const *request)
 {
-    stucki_gpu_plan_t *plan;
+    jajuni_gpu_plan_t *plan;
     SIXELSTATUS status;
 
-    plan = (stucki_gpu_plan_t *)self;
+    plan = (jajuni_gpu_plan_t *)self;
     if (sixel_atomic_fetch_add_u32(&plan->busy, 1) != 0) {
         (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
         return SIXEL_LOGIC_ERROR;
     }
     @autoreleasepool {
-        status = stucki_gpu_run_impl(plan, request, 0);
+        status = jajuni_gpu_run_impl(plan, request, 0);
     }
     (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
     return status;
@@ -653,72 +653,72 @@ static SIXELSTATUS stucki_gpu_run(sixel_gpu_dither_plan_interface_t *self,
 
 /* Facets share the frozen plan but have independent reference ownership.
  * A live solution holds busy until its final release, even after resolve. */
-static stucki_gpu_plan_t *
-stucki_gpu_from_deferred(sixel_gpu_dither_deferred_interface_t const *self)
+static jajuni_gpu_plan_t *
+jajuni_gpu_from_deferred(sixel_gpu_dither_deferred_interface_t const *self)
 {
-    return (stucki_gpu_plan_t *)((char *)self -
-                                 offsetof(stucki_gpu_plan_t, deferred));
+    return (jajuni_gpu_plan_t *)((char *)self -
+                                 offsetof(jajuni_gpu_plan_t, deferred));
 }
 
-static stucki_gpu_plan_t *
-stucki_gpu_from_solution(sixel_gpu_dither_solution_interface_t const *self)
+static jajuni_gpu_plan_t *
+jajuni_gpu_from_solution(sixel_gpu_dither_solution_interface_t const *self)
 {
-    return (stucki_gpu_plan_t *)((char *)self -
-                                 offsetof(stucki_gpu_plan_t, solution));
+    return (jajuni_gpu_plan_t *)((char *)self -
+                                 offsetof(jajuni_gpu_plan_t, solution));
 }
 
-static void stucki_gpu_deferred_ref(sixel_gpu_dither_deferred_interface_t *self)
+static void jajuni_gpu_deferred_ref(sixel_gpu_dither_deferred_interface_t *self)
 {
-    stucki_gpu_plan_ref(&stucki_gpu_from_deferred(self)->iface);
+    jajuni_gpu_plan_ref(&jajuni_gpu_from_deferred(self)->iface);
 }
 
 static void
-stucki_gpu_deferred_unref(sixel_gpu_dither_deferred_interface_t *self)
+jajuni_gpu_deferred_unref(sixel_gpu_dither_deferred_interface_t *self)
 {
-    stucki_gpu_plan_unref(&stucki_gpu_from_deferred(self)->iface);
+    jajuni_gpu_plan_unref(&jajuni_gpu_from_deferred(self)->iface);
 }
 
-static void stucki_gpu_solution_ref(sixel_gpu_dither_solution_interface_t *self)
+static void jajuni_gpu_solution_ref(sixel_gpu_dither_solution_interface_t *self)
 {
     (void)sixel_atomic_fetch_add_u32(
-        &stucki_gpu_from_solution(self)->solution_ref, 1);
+        &jajuni_gpu_from_solution(self)->solution_ref, 1);
 }
 
 static void
-stucki_gpu_solution_unref(sixel_gpu_dither_solution_interface_t *self)
+jajuni_gpu_solution_unref(sixel_gpu_dither_solution_interface_t *self)
 {
-    stucki_gpu_plan_t *plan;
+    jajuni_gpu_plan_t *plan;
 
-    plan = stucki_gpu_from_solution(self);
+    plan = jajuni_gpu_from_solution(self);
     if (sixel_atomic_fetch_sub_u32(&plan->solution_ref, 1) != 1)
         return;
     (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
-    stucki_gpu_plan_unref(&plan->iface);
+    jajuni_gpu_plan_unref(&plan->iface);
 }
 
-static SIXELSTATUS stucki_gpu_solution_description(
+static SIXELSTATUS jajuni_gpu_solution_description(
     sixel_gpu_dither_solution_interface_t const *self,
     sixel_indexed_frame_description_t *description)
 {
     if (self == NULL || description == NULL)
         return SIXEL_BAD_ARGUMENT;
-    *description = stucki_gpu_from_solution(self)->output;
+    *description = jajuni_gpu_from_solution(self)->output;
     return SIXEL_OK;
 }
 
 static SIXELSTATUS
-stucki_gpu_solve(sixel_gpu_dither_deferred_interface_t *self,
+jajuni_gpu_solve(sixel_gpu_dither_deferred_interface_t *self,
                  sixel_gpu_dither_solve_request_t const *request,
                  sixel_gpu_dither_solution_interface_t **solution)
 {
-    stucki_gpu_plan_t *plan;
+    jajuni_gpu_plan_t *plan;
     sixel_gpu_dither_run_request_t run;
     SIXELSTATUS status;
 
     if (self == NULL || request == NULL || solution == NULL)
         return SIXEL_BAD_ARGUMENT;
     *solution = NULL;
-    plan = stucki_gpu_from_deferred(self);
+    plan = jajuni_gpu_from_deferred(self);
     if (sixel_atomic_fetch_add_u32(&plan->busy, 1) != 0) {
         (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
         return SIXEL_LOGIC_ERROR;
@@ -729,12 +729,12 @@ stucki_gpu_solve(sixel_gpu_dither_deferred_interface_t *self,
     run.cancel = request->cancel;
     run.cancel_context = request->cancel_context;
     @autoreleasepool {
-        status = stucki_gpu_run_impl(plan, &run, 1);
+        status = jajuni_gpu_run_impl(plan, &run, 1);
     }
     if (status == SIXEL_OK) {
         plan->solution_ref = 1;
         plan->consumed = 0;
-        stucki_gpu_plan_ref(&plan->iface);
+        jajuni_gpu_plan_ref(&plan->iface);
         *solution = &plan->solution;
     } else {
         (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
@@ -743,17 +743,17 @@ stucki_gpu_solve(sixel_gpu_dither_deferred_interface_t *self,
 }
 
 static SIXELSTATUS
-stucki_gpu_resolve(sixel_gpu_dither_solution_interface_t *self,
+jajuni_gpu_resolve(sixel_gpu_dither_solution_interface_t *self,
                    sixel_gpu_dither_resolve_request_t const *request)
 {
-    stucki_gpu_plan_t *plan;
+    jajuni_gpu_plan_t *plan;
     sixel_gpu_dither_run_request_t run;
-    stucki_gpu_params_t params;
+    jajuni_gpu_params_t params;
     SIXELSTATUS status;
 
     if (self == NULL || request == NULL)
         return SIXEL_BAD_ARGUMENT;
-    plan = stucki_gpu_from_solution(self);
+    plan = jajuni_gpu_from_solution(self);
     if (sixel_atomic_fetch_add_u32(&plan->consumed, 0) != 0)
         return SIXEL_LOGIC_ERROR;
     memset(&run, 0, sizeof(run));
@@ -763,7 +763,7 @@ stucki_gpu_resolve(sixel_gpu_dither_solution_interface_t *self,
     run.logger = request->logger;
     run.cancel = request->cancel;
     run.cancel_context = request->cancel_context;
-    status = stucki_gpu_validate(plan, &run, &params);
+    status = jajuni_gpu_validate(plan, &run, &params);
     if (status != SIXEL_OK)
         return status;
     if (sixel_atomic_fetch_add_u32(&plan->consumed, 1) != 0) {
@@ -771,43 +771,43 @@ stucki_gpu_resolve(sixel_gpu_dither_solution_interface_t *self,
         return SIXEL_LOGIC_ERROR;
     }
     @autoreleasepool {
-        status = stucki_gpu_run_impl(plan, &run, 2);
+        status = jajuni_gpu_run_impl(plan, &run, 2);
     }
     return status;
 }
 
 static SIXELSTATUS
-stucki_gpu_get_deferred(sixel_gpu_dither_plan_interface_t const *self,
+jajuni_gpu_get_deferred(sixel_gpu_dither_plan_interface_t const *self,
                         sixel_gpu_dither_deferred_interface_t **deferred)
 {
-    stucki_gpu_plan_t *plan;
+    jajuni_gpu_plan_t *plan;
 
     if (self == NULL || deferred == NULL)
         return SIXEL_BAD_ARGUMENT;
-    plan = (stucki_gpu_plan_t *)self;
-    stucki_gpu_plan_ref(&plan->iface);
+    plan = (jajuni_gpu_plan_t *)self;
+    jajuni_gpu_plan_ref(&plan->iface);
     *deferred = &plan->deferred;
     return SIXEL_OK;
 }
 
-static sixel_gpu_dither_deferred_vtbl_t const stucki_gpu_deferred_vtbl = {
-    stucki_gpu_deferred_ref, stucki_gpu_deferred_unref, stucki_gpu_solve};
+static sixel_gpu_dither_deferred_vtbl_t const jajuni_gpu_deferred_vtbl = {
+    jajuni_gpu_deferred_ref, jajuni_gpu_deferred_unref, jajuni_gpu_solve};
 
-static sixel_gpu_dither_solution_vtbl_t const stucki_gpu_solution_vtbl = {
-    stucki_gpu_solution_ref, stucki_gpu_solution_unref,
-    stucki_gpu_solution_description, stucki_gpu_resolve};
+static sixel_gpu_dither_solution_vtbl_t const jajuni_gpu_solution_vtbl = {
+    jajuni_gpu_solution_ref, jajuni_gpu_solution_unref,
+    jajuni_gpu_solution_description, jajuni_gpu_resolve};
 
-static sixel_gpu_dither_plan_vtbl_t const stucki_gpu_plan_vtbl = {
-    stucki_gpu_plan_ref, stucki_gpu_plan_unref, stucki_gpu_run,
-    stucki_gpu_get_deferred};
+static sixel_gpu_dither_plan_vtbl_t const jajuni_gpu_plan_vtbl = {
+    jajuni_gpu_plan_ref, jajuni_gpu_plan_unref, jajuni_gpu_run,
+    jajuni_gpu_get_deferred};
 
-static SIXELSTATUS stucki_gpu_prepare_impl(
+static SIXELSTATUS jajuni_gpu_prepare_impl(
     sixel_allocator_t *allocator,
     sixel_dither_policy_prepare_request_t const *configuration,
     sixel_gpu_dither_prepare_request_t const *request,
     sixel_gpu_dither_plan_interface_t **result)
 {
-    stucki_gpu_plan_t *plan;
+    jajuni_gpu_plan_t *plan;
     sixel_palette_t *palette;
     sixel_palette_entries_request_t entries;
     sixel_wire_palette_view_t wire;
@@ -852,9 +852,9 @@ static SIXELSTATUS stucki_gpu_prepare_impl(
     plan = sixel_allocator_calloc(allocator, 1, sizeof(*plan));
     if (plan == NULL)
         return SIXEL_BAD_ALLOCATION;
-    plan->iface.vtbl = &stucki_gpu_plan_vtbl;
-    plan->deferred.vtbl = &stucki_gpu_deferred_vtbl;
-    plan->solution.vtbl = &stucki_gpu_solution_vtbl;
+    plan->iface.vtbl = &jajuni_gpu_plan_vtbl;
+    plan->deferred.vtbl = &jajuni_gpu_deferred_vtbl;
+    plan->solution.vtbl = &jajuni_gpu_solution_vtbl;
     plan->ref = 1;
     plan->allocator = allocator;
     sixel_allocator_ref(allocator);
@@ -913,7 +913,7 @@ static SIXELSTATUS stucki_gpu_prepare_impl(
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
-    status = stucki_gpu_compile(device, &plan->view, &plan->pipelines);
+    status = jajuni_gpu_compile(device, &plan->view, &plan->pipelines);
     if (status != SIXEL_OK)
         goto end;
     /* Reserve lookup capacity during preparation. No builder is submitted,
@@ -947,7 +947,7 @@ static SIXELSTATUS stucki_gpu_prepare_impl(
         lengths[16] = pixels * 16;
         lengths[17] = pixels * 4;
     }
-    stucki_gpu_borrow(plan, device, lengths);
+    jajuni_gpu_borrow(plan, device, lengths);
     if (plan->queue == nil)
         plan->queue = [device newCommandQueue];
     for (i = 0; i < 19; ++i) {
@@ -1006,12 +1006,12 @@ end:
     if (palette != NULL)
         palette->vtbl->unref(palette);
     if (status != SIXEL_OK)
-        stucki_gpu_plan_unref(&plan->iface);
+        jajuni_gpu_plan_unref(&plan->iface);
     return status;
 }
 
 SIXELSTATUS
-sixel_dither_stucki_gpu_metal_prepare(
+sixel_dither_jajuni_gpu_metal_prepare(
     sixel_allocator_t *allocator,
     sixel_dither_policy_prepare_request_t const *configuration,
     sixel_gpu_dither_prepare_request_t const *request,
@@ -1021,7 +1021,7 @@ sixel_dither_stucki_gpu_metal_prepare(
 
     @autoreleasepool {
         status =
-            stucki_gpu_prepare_impl(allocator, configuration, request, result);
+            jajuni_gpu_prepare_impl(allocator, configuration, request, result);
     }
     return status;
 }

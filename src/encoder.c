@@ -8995,7 +8995,7 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
 #if defined(HAVE_METAL)
     /* Native palette construction and RGB101 output remain on the CPU.
      * Metal can produce indexes for exhaustive lookup with no dither
-     * or with a supported RGBFLOAT32 dither. */
+     * or with positional dithering. */
     if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
             encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
@@ -9006,12 +9006,7 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             (encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
              encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
              encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_FS ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_BURKES) &&
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) &&
             !encoder->sixdelta_enabled) {
         gpu_blocks_native_palette = 0;
     }

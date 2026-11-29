@@ -13,11 +13,11 @@ SIXEL_SHEBANG_HELPER = $(top_srcdir)/build-aux/sixel-apply-shebang.sh
 # Metal text is translated into build-tree C literals, not runtime files.
 SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-lso2-gpu.metal \
-    $(srcdir)/dither-policy-fs-metal-8bit.metal \
-    $(srcdir)/dither-policy-atkinson-metal-8bit.metal \
-    $(srcdir)/dither-policy-jajuni-metal-8bit.metal \
-    $(srcdir)/dither-policy-stucki-metal-8bit.metal \
-    $(srcdir)/dither-policy-burkes-metal-8bit.metal \
+    $(srcdir)/dither-policy-fs-gpu.metal \
+    $(srcdir)/dither-policy-atkinson-gpu.metal \
+    $(srcdir)/dither-policy-jajuni-gpu.metal \
+    $(srcdir)/dither-policy-stucki-gpu.metal \
+    $(srcdir)/dither-policy-burkes-gpu.metal \
     $(srcdir)/dither-policy-sierra1-gpu.metal \
     $(srcdir)/dither-policy-sierra2-gpu.metal \
     $(srcdir)/dither-policy-sierra3-gpu.metal \
@@ -55,11 +55,6 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-a-dither-metal-float32.metal \
     $(srcdir)/dither-policy-x-dither-metal-float32.metal \
     $(srcdir)/dither-policy-bluenoise-metal-float32.metal \
-    $(srcdir)/dither-policy-fs-metal-float32.metal \
-    $(srcdir)/dither-policy-atkinson-metal-float32.metal \
-    $(srcdir)/dither-policy-jajuni-metal-float32.metal \
-    $(srcdir)/dither-policy-stucki-metal-float32.metal \
-    $(srcdir)/dither-policy-burkes-metal-float32.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-5bit-gpu-apply.metal \
     $(srcdir)/lookup-policy-6bit-gpu-apply.metal \
@@ -258,11 +253,11 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-a-dither-gpu.lo \
     libsixel_la-dither-policy-x-dither-gpu.lo \
     libsixel_la-dither-policy-bluenoise-gpu.lo \
-    libsixel_la-dither-policy-fs-metal-8bit.lo \
-    libsixel_la-dither-policy-atkinson-metal-8bit.lo \
-    libsixel_la-dither-policy-jajuni-metal-8bit.lo \
-    libsixel_la-dither-policy-stucki-metal-8bit.lo \
-    libsixel_la-dither-policy-burkes-metal-8bit.lo \
+    libsixel_la-dither-policy-fs-gpu-metal.lo \
+    libsixel_la-dither-policy-atkinson-gpu-metal.lo \
+    libsixel_la-dither-policy-jajuni-gpu-metal.lo \
+    libsixel_la-dither-policy-stucki-gpu-metal.lo \
+    libsixel_la-dither-policy-burkes-gpu-metal.lo \
     libsixel_la-dither-policy-sierra1-gpu-metal.lo \
     libsixel_la-dither-policy-sierra2-gpu-metal.lo \
     libsixel_la-dither-policy-sierra3-gpu-metal.lo \
@@ -289,11 +284,6 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-a-dither-metal-float32.lo \
     libsixel_la-dither-policy-x-dither-metal-float32.lo \
     libsixel_la-dither-policy-bluenoise-metal-float32.lo \
-    libsixel_la-dither-policy-fs-metal-float32.lo \
-    libsixel_la-dither-policy-atkinson-metal-float32.lo \
-    libsixel_la-dither-policy-jajuni-metal-float32.lo \
-    libsixel_la-dither-policy-stucki-metal-float32.lo \
-    libsixel_la-dither-policy-burkes-metal-float32.lo \
     libsixel_la-palette-heckbert-gpu-metal.lo
 $(SIXEL_METAL_CONSUMERS): $(SIXEL_METAL_FRAGMENTS)
 
@@ -602,11 +592,6 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-a-dither-metal-float32.h \
                 $(srcdir)/dither-policy-x-dither-metal-float32.h \
                 $(srcdir)/dither-policy-bluenoise-metal-float32.h \
-                $(srcdir)/dither-policy-fs-metal-float32.h \
-                $(srcdir)/dither-policy-atkinson-metal-float32.h \
-                $(srcdir)/dither-policy-jajuni-metal-float32.h \
-                $(srcdir)/dither-policy-stucki-metal-float32.h \
-                $(srcdir)/dither-policy-burkes-metal-float32.h \
                 $(srcdir)/dither-policy-a-dither-gpu.c \
                 $(srcdir)/dither-policy-a-dither-gpu.h \
                 $(srcdir)/dither-policy-x-dither-gpu.c \
@@ -908,11 +893,11 @@ endif
 if HAVE_METAL
 libsixel_la_SOURCES += \
 $(srcdir)/dither-policy-lso2-gpu-metal.m \
-$(srcdir)/dither-policy-fs-metal-8bit.m \
-$(srcdir)/dither-policy-atkinson-metal-8bit.m \
-$(srcdir)/dither-policy-jajuni-metal-8bit.m \
-$(srcdir)/dither-policy-stucki-metal-8bit.m \
-$(srcdir)/dither-policy-burkes-metal-8bit.m \
+$(srcdir)/dither-policy-fs-gpu-metal.m \
+$(srcdir)/dither-policy-atkinson-gpu-metal.m \
+$(srcdir)/dither-policy-jajuni-gpu-metal.m \
+$(srcdir)/dither-policy-stucki-gpu-metal.m \
+$(srcdir)/dither-policy-burkes-gpu-metal.m \
 $(srcdir)/dither-policy-sierra1-gpu-metal.m \
 $(srcdir)/dither-policy-sierra2-gpu-metal.m \
 $(srcdir)/dither-policy-sierra3-gpu-metal.m \
@@ -921,11 +906,6 @@ $(srcdir)/dither-policy-none-metal-float32.m \
 $(srcdir)/dither-policy-a-dither-metal-float32.m \
 $(srcdir)/dither-policy-x-dither-metal-float32.m \
 $(srcdir)/dither-policy-bluenoise-metal-float32.m \
-$(srcdir)/dither-policy-fs-metal-float32.m \
-$(srcdir)/dither-policy-atkinson-metal-float32.m \
-$(srcdir)/dither-policy-jajuni-metal-float32.m \
-$(srcdir)/dither-policy-stucki-metal-float32.m \
-$(srcdir)/dither-policy-burkes-metal-float32.m \
 $(srcdir)/encoder-body-gpu-metal.m \
 $(srcdir)/retained-plane-metal.m \
 $(srcdir)/filter-sample-metal.m \
@@ -1061,11 +1041,6 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-a-dither-metal-float32.h \
     $(srcdir)/dither-policy-x-dither-metal-float32.h \
     $(srcdir)/dither-policy-bluenoise-metal-float32.h \
-    $(srcdir)/dither-policy-fs-metal-float32.h \
-    $(srcdir)/dither-policy-atkinson-metal-float32.h \
-    $(srcdir)/dither-policy-jajuni-metal-float32.h \
-    $(srcdir)/dither-policy-stucki-metal-float32.h \
-    $(srcdir)/dither-policy-burkes-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-gpu.h \
     $(srcdir)/dither-policy-x-dither-gpu.h \
     $(srcdir)/dither-policy-bluenoise-gpu.h \

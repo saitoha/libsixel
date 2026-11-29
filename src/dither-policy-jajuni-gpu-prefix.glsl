@@ -6,7 +6,7 @@
  * "vulkan.lookup-rgb8.v1" program ABI: the declarations a lookup policy's
  * GLSL needs. The policy's chunks follow this prefix and supply
  * point or collective lookup; the dither body closes the program.
- * The buffer indexes follow dither-policy-jajuni-metal-8bit.metal: the palette at 1,
+ * The buffer indexes follow dither-policy-jajuni-gpu.metal: the palette at 1,
  * the plan constants as words at 12 and the policy's workspace at 13.
  */
 #extension GL_EXT_shader_8bit_storage : require
