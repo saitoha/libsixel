@@ -53,7 +53,7 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | BODY-SPELL | Spell composed SIXEL spans into body bytes on the GPU, so encode workers only copy bands | done | 8bit | 8bit | 8bit | The grouped order stage looks up the next span start from a column table when the encoded width is at most 2048. Vulkan starts on the CPU and is the first stage the planner admits from the shared device load window ([load headroom](../encoder/execution-map/README.md#gpu-construction-and-load-headroom)): windows of at least 8 observations and 20 ms, averaged load below 0.50 to admit and above 0.70 to return to CPU emission. GPU policy off keeps CPU emission. WebGPU runs in thread-disabled builds only and binds the palette indexes it kept on the device. Under `auto`, frames of at least `body_threshold` pixels (default 262,144) use the device when the planner's [feedback placement](../encoder/execution-map/README.md#feedback-placement) measures a warm CPU chain, index readback plus emission, of at least 4 ms, and fall back to the CPU for fifteen frames after two device frames that are not faster. |
 | DECODE-BAND-PARSE | Parse kept band-column bodies in chunks on the GPU under the decoder GPU policy | done | 8bit | 8bit | planned | Vulkan implements the 8-bit path under the force GPU policy. The borrowed-device API keeps band columns in an owned storage buffer and downloads only parser flags. |
 | DECODE-DEQUANT-FAST4 | Reconstruct RGB with the fast4 dequantizer | done | 8bit | 8bit | planned | |
-| DITHER-A-DITHER | Apply arithmetic positional dither during palette mapping | done | 8bit | 8bit | 8bit | |
+| DITHER-A-DITHER | Apply arithmetic positional dither during palette mapping | done | done | 8bit | 8bit | Metal FP32 uses exhaustive lookup on opaque gamma RGB frames. The CPU resolves overlapping distance bounds in double precision. |
 | DITHER-ATKINSON | Apply Atkinson diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-BLUENOISE | Apply blue-noise dither during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-BURKES | Apply Burkes diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
@@ -89,7 +89,7 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | LOOKUP-ORDERED | Build or query ordered lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-RBC | Build or query random ball cover lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-VPTREE | Build or query VP-tree lookup on the GPU | done | 8bit | 8bit | 8bit | |
-| PALETTE-MAP | Set up palette mapping queries and write GPU palette indexes | done | done | n/a | 8bit | Metal maps RGBFLOAT32 with `offload` or `force` and supports the combination of exhaustive lookup and no dithering. |
+| PALETTE-MAP | Set up palette mapping queries and write GPU palette indexes | done | done | n/a | 8bit | Metal maps RGBFLOAT32 with `offload` or `force` using exhaustive lookup with no dithering or A-dither. |
 | PALETTE-WARD | Select ordered Ward merge pairs for byte RGB palette construction | done | 8bit | 8bit | planned | Native GPU backends return the ordered pairs for FP64 centroid and representative-statistics updates. |
 | PALETTE-WARD-RESIDENT | Apply byte Ward merges, refine integer moments and export resident representatives | done | 8bit | 8bit | planned | |
 | PROGRESSIVE-REPAIR-LOOKUP | Map samples selected by progressive repair to palette indexes | done | 8bit | 8bit | planned | |

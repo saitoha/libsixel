@@ -208,6 +208,7 @@ srcs = [
   'dither-policy-none-vulkan-8bit.h',
   'dither-policy-none-webgpu-8bit.h',
   'dither-policy-none-metal-float32.h',
+  'dither-policy-a-dither-metal-float32.h',
   'dither-policy-a-dither-gpu.c',
   'dither-policy-a-dither-gpu.h',
   'dither-policy-x-dither-gpu.c',
@@ -485,7 +486,8 @@ srcs = [
 if have_metal
   srcs += ['dither-policy-lso2-gpu-metal.m', 'dither-policy-fs-gpu-metal.m', 'dither-policy-atkinson-gpu-metal.m', 'dither-policy-jajuni-gpu-metal.m', 'dither-policy-stucki-gpu-metal.m', 'dither-policy-burkes-gpu-metal.m', 'dither-policy-sierra1-gpu-metal.m', 'dither-policy-sierra2-gpu-metal.m', 'dither-policy-sierra3-gpu-metal.m', 'retained-plane-metal.m', 'filter-sample-metal.m', 'decoder-gpu-metal.m', 'gpu-palette-metal.m', 'palette-kmeans-metal.m', 'palette-heckbert-gpu-metal.m', 'palette-ward-metal.m',
            'encoder-body-gpu-metal.m', 'progressive-gpu-metal.m',
-           'gpu-ycbcr-metal.m', 'dither-policy-none-metal-float32.m']
+           'gpu-ycbcr-metal.m', 'dither-policy-none-metal-float32.m',
+           'dither-policy-a-dither-metal-float32.m']
 endif
 
 if have_vulkan

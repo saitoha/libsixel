@@ -409,13 +409,17 @@ sixel_gpu_palette_policy_claims_apply_stage(int gpu_policy,
 static SIXELSTATUS
 sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
 {
+    char const *class_id;
     sixel_allocator_t *allocator;
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
+    sixel_gpu_positional_dither_rgbf32_interface_t *positional;
     void *service;
     void *object;
     SIXELSTATUS status;
 
+    class_id = request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER
+        ? "dither/a_dither.metal.float32" : "dither/none.metal.float32";
     allocator = request->allocator;
     if (allocator == NULL) {
         status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
@@ -425,10 +429,18 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     status = sixel_factory_get_default(&service);
     if (status == SIXEL_OK) {
         factory = service;
-        status = factory->vtbl->create(factory, "dither/none.metal.float32",
-            allocator, &object);
+        status = factory->vtbl->create(factory, class_id, allocator, &object);
         factory->vtbl->unref(factory);
-        if (status == SIXEL_OK) {
+        if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER) {
+            positional = object;
+            status = positional->vtbl->apply(positional,
+                (float const *)request->pixels, request->width, request->height,
+                request->palette_float, request->ncolors,
+                request->positional_strength,
+                request->positional_strength_override, request->dest);
+            positional->vtbl->unref(positional);
+        } else if (status == SIXEL_OK) {
             component = object;
             status = component->vtbl->apply(component,
                 (float const *)request->pixels, request->pixel_count,
@@ -477,7 +489,8 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             request->palette_float_size >= (size_t)request->ncolors *
                 (size_t)request->palette_float_depth &&
             request->lut_policy == SIXEL_LUT_POLICY_NONE &&
-            request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+            (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER) &&
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {
