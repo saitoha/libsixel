@@ -40,12 +40,12 @@ blockcull_metal_tiles(unsigned char const *palette,
 
 static sixel_gpu_metal_cached_buffer_t blockcull_tiles = { nil, 0U };
 static char const *const blockcull_metal_chunks[] = {
-#include <generated-metal/lookup-policy-blockcull-gpu-apply-shader.inc.h>
+#include <generated-metal/lookup-policy-blockcull-metal-8bit-apply-shader.inc.h>
 NULL
 };
 static char const *const blockcull_matrix_chunks[] = {
-#include <generated-metal/lookup-policy-blockcull-gpu-scan-shader.inc.h>
-#include <generated-metal/lookup-policy-blockcull-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-blockcull-metal-8bit-scan-shader.inc.h>
+#include <generated-metal/lookup-policy-blockcull-metal-8bit-shader.inc.h>
 NULL
 };
 

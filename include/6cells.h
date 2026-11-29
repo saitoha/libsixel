@@ -2775,6 +2775,62 @@ struct sixel_gpu_lookup_rgbf32_interface {
  * };
  */
 
+/* The dense rectangle lets blockcull share one bound across a square
+ * tile. Pixels and indexes are packed in raster order. */
+typedef struct sixel_gpu_blockcull_rgbf32_interface
+    sixel_gpu_blockcull_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - map dense RGBFLOAT32 tiles with block culling
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("map dense RGBFLOAT32 tiles with block culling")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_blockcull_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS map(in float const *pixels, in int width, in int height,
+ *         in float const *palette, in int ncolors, out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_blockcull_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_blockcull_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_blockcull_rgbf32_interface_t *self);
+    SIXELSTATUS (*map)(
+        sixel_gpu_blockcull_rgbf32_interface_t *self,
+        float const *pixels,
+        int width,
+        int height,
+        float const *palette,
+        int ncolors,
+        sixel_index_t *indexes);
+} sixel_gpu_blockcull_rgbf32_vtbl_t;
+
+struct sixel_gpu_blockcull_rgbf32_interface {
+    sixel_gpu_blockcull_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("lookup/blockcull.metal.float32")]
+ * coclass lookup_policy_blockcull_metal_float32 {
+ *     [default] interface gpu_blockcull_rgbf32;
+ * };
+ */
+
 /* Synchronous dense RGBFLOAT32 application borrows three floats per pixel
  * and palette entry. The caller supplies one output index per pixel. */
 typedef struct sixel_gpu_dither_rgbf32_interface

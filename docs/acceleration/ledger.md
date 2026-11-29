@@ -78,7 +78,7 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | KMEANS-RESIDENT-SNAP | Apply the final byte snap map before RGB888 cover repair | done | 8bit | 8bit | planned | |
 | LOOKUP-5BIT | Build or query 5-bit cell tables on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-6BIT | Build or query 6-bit cell tables on the GPU | done | 8bit | 8bit | 8bit | |
-| LOOKUP-BLOCKCULL | Build or query block culling on the GPU | done | 8bit | 8bit | 8bit | |
+| LOOKUP-BLOCKCULL | Build or query block culling on the GPU | done | done | 8bit | 8bit | Metal accepts dense opaque gamma RGBFLOAT32 frames and FP32 palettes with `-d none`. For palettes above 32 colors the GPU prunes candidates with conservative bounds on 8×8 tiles. The CPU resolves ambiguous distances in double precision. |
 | LOOKUP-CERTLUT | Build or query certified lookup tables on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-DELAUNAY | Build or query Delaunay lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-EYTZINGER | Build or query Eytzinger lookup on the GPU | done | 8bit | 8bit | 8bit | |

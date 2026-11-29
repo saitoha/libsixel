@@ -147,6 +147,7 @@
 #include "filter-factory.h"
 #include "gpu-palette.h"
 #include "gpu-program.h"
+#include "lookup-policy-blockcull-metal-float32.h"
 #include "lookup-policy-gpu.h"
 #include "filter-palette.h"
 #include "filter-fhedt.h"
@@ -8994,8 +8995,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
         !sixel_encoder_gpu_kmeans(encoder);
 #if defined(HAVE_METAL)
     /* Native palette construction and RGB101 output remain on the CPU.
-     * Metal can produce indexes for exhaustive lookup with no dither
-     * or with a supported RGBFLOAT32 dither. */
+     * Metal can produce indexes for supported RGBFLOAT32 lookups and
+     * dithers. */
     if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
             encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
@@ -20523,14 +20524,24 @@ sixel_encoder_encode_owned(
          encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
             (encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32) &&
-            encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
-            !encoder->sixdelta_enabled &&
-            (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER)) {
-        sixel_gpu_palette_metal_prepare_async(
-            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
-            ? encoder->method_for_diffuse : SIXEL_DIFFUSE_NONE);
+            !encoder->sixdelta_enabled) {
+        if (encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
+                (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+                 encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+                 encoder->method_for_diffuse ==
+                     SIXEL_DIFFUSE_BLUENOISE_DITHER)) {
+            sixel_gpu_palette_metal_prepare_async(
+                encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
+                ? encoder->method_for_diffuse : SIXEL_DIFFUSE_NONE);
+        } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
+                   encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
+            if (encoder->precision_requested ==
+                    SIXEL_OPTION_PRECISION_FLOAT32) {
+                sixel_lookup_policy_blockcull_metal_float32_prepare_async();
+            } else {
+                sixel_gpu_palette_metal_prepare_async(SIXEL_DIFFUSE_NONE);
+            }
+        }
     }
 #endif
     (void)sixel_timeline_logger_prepare_env(encoder->allocator, &logger);

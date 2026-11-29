@@ -1784,6 +1784,25 @@ coclass lookup_policy_ordered_metal_float32 {
     [default] interface gpu_lookup_rgbf32;
 };
 
+/* The dense rectangle lets blockcull share one bound across a square
+ * tile. Pixels and indexes are packed in raster order. */
+[component, refcounted]
+[responsibility("map dense RGBFLOAT32 tiles with block culling")]
+[forbid_state("frame_history", "terminal_callback")]
+interface gpu_blockcull_rgbf32 {
+    [lifetime(retained)]
+    void ref();
+    void unref();
+    [mutates]
+    SIXELSTATUS map(in float const *pixels, in int width, in int height,
+        in float const *palette, in int ncolors, out sixel_index_t *indexes);
+};
+
+[classid("lookup/blockcull.metal.float32")]
+coclass lookup_policy_blockcull_metal_float32 {
+    [default] interface gpu_blockcull_rgbf32;
+};
+
 /* Synchronous dense RGBFLOAT32 application borrows three floats per pixel
  * and palette entry. The caller supplies one output index per pixel. */
 [component, refcounted]
