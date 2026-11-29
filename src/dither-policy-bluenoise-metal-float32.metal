@@ -42,6 +42,8 @@ kernel void sixel_gpu_palette_rgbf32_bluenoise(
 #if defined(BLUE_FP32_LOOKUP_PROGRAM)
     device const uchar *workspace [[buffer(7)]],
     device atomic_uint *recheck_masks [[buffer(8)]],
+    device const packed_float3 *tail [[buffer(9)]],
+    constant uint &tail_start [[buffer(10)]],
 #endif
     uint gid [[thread_position_in_grid]])
 {
@@ -70,7 +72,12 @@ kernel void sixel_gpu_palette_rgbf32_bluenoise(
         if (offset < params.gradient_size)
             weight = weights[gradient[offset]];
     }
+#if defined(BLUE_FP32_LOOKUP_PROGRAM)
+    sample = gid < tail_start ? float3(pixels[gid])
+        : float3(tail[gid - tail_start]);
+#else
     sample = float3(pixels[gid]);
+#endif
     noise = float3(bluenoise_sample(tile, x, y, 0u, params),
                    bluenoise_sample(tile, x, y, 1u, params),
                    bluenoise_sample(tile, x, y, 2u, params));

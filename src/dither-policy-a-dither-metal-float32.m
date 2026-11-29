@@ -18,6 +18,7 @@
 #include "compat_stub.h"
 #include "dither-policy-a-dither-metal-float32.h"
 #include "dither-common-pipeline.h"
+#include "gpu-runtime-metal.h"
 #include "loader-common.h"
 #include "options.h"
 
@@ -227,7 +228,9 @@ sixel_a_rgbf32_apply_with_lookup(
     SIXELSTATUS status;
     id<MTLBuffer> pixels, palette, result;
     id<MTLComputePipelineState> pipeline;
-    id<MTLBuffer> workspace, masks;
+    id<MTLBuffer> workspace, masks, borrowed, upload;
+    uint32_t tail_start;
+    size_t borrowed_bytes, upload_bytes;
     uint32_t counts[2];
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
@@ -279,6 +282,8 @@ sixel_a_rgbf32_apply_with_lookup(
     params.width = (uint32_t)width;
     params.strength = strength;
     rechecks = 0;
+    borrowed = nil;
+    borrowed_bytes = 0;
     (void)pthread_mutex_lock(&g_a_rgbf32_lock);
     @autoreleasepool {
         if (!sixel_a_rgbf32_prepare_device()) {
@@ -297,17 +302,30 @@ sixel_a_rgbf32_apply_with_lookup(
             goto end;
         }
         palette_bytes = (size_t)ncolors * 3U * sizeof(float);
-        pixels = sixel_a_rgbf32_reserve(&g_a_rgbf32_pixels, pixel_bytes);
+        if (program != NULL) {
+            borrowed = sixel_gpu_metal_borrow_input_pages(g_a_rgbf32_device,
+                samples, pixel_bytes, 3U * sizeof(float), &borrowed_bytes);
+        }
+        upload_bytes = pixel_bytes - borrowed_bytes;
+        upload = upload_bytes == 0U ? nil :
+            sixel_a_rgbf32_reserve(&g_a_rgbf32_pixels, upload_bytes);
+        pixels = borrowed == nil ? upload : borrowed;
+        tail_start = (uint32_t)(borrowed_bytes / (3U * sizeof(float)));
+        if (borrowed == nil || upload == nil) tail_start = params.count;
         palette = sixel_a_rgbf32_reserve(&g_a_rgbf32_palette, palette_bytes);
         result = sixel_a_rgbf32_reserve(&g_a_rgbf32_indexes,
             count * (program == NULL ? sizeof(*indexes) : sizeof(*dest)));
-        if (pixels == nil || palette == nil || result == nil) {
+        if (pixels == nil || (upload_bytes != 0U && upload == nil) ||
+                palette == nil || result == nil) {
             sixel_helper_set_additional_message(
                 "gpu palette apply: Metal FP32 buffer allocation failed.");
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
-        memcpy([pixels contents], samples, pixel_bytes);
+        if (upload_bytes != 0U) {
+            memcpy([upload contents],
+                (unsigned char const *)samples + borrowed_bytes, upload_bytes);
+        }
         memcpy([palette contents], colors, palette_bytes);
         command = [g_a_rgbf32_queue commandBuffer];
         pipeline = g_a_rgbf32_pipeline;
@@ -378,6 +396,9 @@ sixel_a_rgbf32_apply_with_lookup(
         if (workspace != nil) {
             [compute setBuffer:workspace offset:0 atIndex:7];
             [compute setBuffer:masks offset:0 atIndex:8];
+            [compute setBuffer:upload == nil ? pixels : upload
+                        offset:0 atIndex:9];
+            [compute setBytes:&tail_start length:sizeof(tail_start) atIndex:10];
         }
         [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
@@ -428,9 +449,11 @@ sixel_a_rgbf32_apply_with_lookup(
             fprintf(stderr,
                 "LSXGPU2|consumer=palette-apply|"
                 "kernel=sixel_gpu_palette_rgbf32_a_dither|pixels=%"
-                SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "|lookup=%s\n",
+                SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE
+                "|lookup=%s|upload_bytes=%" SIXEL_PRI_SIZE "\n",
                 SIXEL_PRINTF_SIZE(count), SIXEL_PRINTF_SIZE(rechecks),
-                program == NULL ? "none" : program->logical_name);
+                program == NULL ? "none" : program->logical_name,
+                SIXEL_PRINTF_SIZE(upload_bytes));
         }
         status = SIXEL_OK;
         goto end;
@@ -439,6 +462,7 @@ sixel_a_rgbf32_apply_with_lookup(
         sixel_helper_set_additional_message(
             "gpu palette apply: FP32 query has no finite distance.");
     end:
+        [borrowed release];
         (void)pthread_mutex_unlock(&g_a_rgbf32_lock);
     }
     return status;
