@@ -23,10 +23,12 @@
 static pthread_mutex_t g_ordered_fp32_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLDevice> g_ordered_fp32_device = nil;
 static id<MTLCommandQueue> g_ordered_fp32_queue = nil;
-static id<MTLComputePipelineState> g_ordered_fp32_pipeline[3];
-static id<MTLBuffer> g_ordered_fp32_rows;
-static id<MTLBuffer> g_ordered_fp32_coords;
-static id<MTLBuffer> g_ordered_fp32_seeds;
+enum {
+    ordered_fp32_workspace_size =
+        256 * 256 * (sizeof(uint32_t) + 3 * sizeof(float)) + 32768
+};
+static id<MTLComputePipelineState> g_ordered_fp32_pipeline[2];
+static id<MTLBuffer> g_ordered_fp32_workspace;
 static float g_ordered_fp32_key[SIXEL_PALETTE_MAX * 3];
 static int g_ordered_fp32_colors;
 static id<MTLBuffer> g_ordered_fp32_pixels = nil;
@@ -126,12 +128,12 @@ ordered_fp32_prepare_pipeline(void)
     NSError *error;
 
     static NSString *const entries[] = {
-        @"ordered_fp32_build_rows", @"ordered_fp32_build_seeds",
+        @"ordered_fp32_build",
         @"sixel_gpu_palette_rgbf32_ordered"
     };
     NSUInteger pass;
 
-    if (g_ordered_fp32_pipeline[2] != nil) {
+    if (g_ordered_fp32_pipeline[1] != nil) {
         return 1;
     }
     source = [NSMutableString string];
@@ -155,7 +157,7 @@ ordered_fp32_prepare_pipeline(void)
     library = [g_ordered_fp32_device newLibraryWithSource:source
         options:options error:&error];
     [options release];
-    for (pass = 0; pass < 3; ++pass) {
+    for (pass = 0; pass < 2; ++pass) {
         function = [library newFunctionWithName:entries[pass]];
         if (function == nil) break;
         g_ordered_fp32_pipeline[pass] = [g_ordered_fp32_device
@@ -164,9 +166,9 @@ ordered_fp32_prepare_pipeline(void)
         if (g_ordered_fp32_pipeline[pass] == nil) break;
     }
     [library release];
-    if (pass != 3 ||
+    if (pass != 2 ||
             [g_ordered_fp32_pipeline[0] maxTotalThreadsPerThreadgroup] < 256) {
-        for (pass = 0; pass < 3; ++pass) {
+        for (pass = 0; pass < 2; ++pass) {
             [g_ordered_fp32_pipeline[pass] release];
             g_ordered_fp32_pipeline[pass] = nil;
         }
@@ -187,7 +189,7 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
     id<MTLBuffer> pixels, palette, result;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
-    NSUInteger group, groups, lanes, pass;
+    NSUInteger group, groups, pass;
     int rebuild;
     uint32_t counts[2];
     uint16_t *indexes;
@@ -230,20 +232,14 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
         palette = ordered_fp32_reserve(&g_ordered_fp32_palette, palette_bytes);
         result = ordered_fp32_reserve(&g_ordered_fp32_indexes,
             count * sizeof(*indexes));
-        if (g_ordered_fp32_rows == nil)
-            g_ordered_fp32_rows = [g_ordered_fp32_device newBufferWithLength:
-                65536U * sizeof(uint32_t)
-                options:MTLResourceStorageModePrivate];
-        if (g_ordered_fp32_coords == nil)
-            g_ordered_fp32_coords = [g_ordered_fp32_device newBufferWithLength:
-                65536U * 3U * sizeof(float)
-                options:MTLResourceStorageModePrivate];
-        if (g_ordered_fp32_seeds == nil)
-            g_ordered_fp32_seeds = [g_ordered_fp32_device newBufferWithLength:
-                32768U options:MTLResourceStorageModePrivate];
+        if (g_ordered_fp32_workspace == nil) {
+            g_ordered_fp32_workspace =
+                [g_ordered_fp32_device newBufferWithLength:
+                    ordered_fp32_workspace_size
+                    options:MTLResourceStorageModePrivate];
+        }
         if (pixels == nil || palette == nil || result == nil ||
-                g_ordered_fp32_rows == nil || g_ordered_fp32_coords == nil ||
-                g_ordered_fp32_seeds == nil) {
+                g_ordered_fp32_workspace == nil) {
             sixel_helper_set_additional_message(
                 "gpu palette apply: Metal FP32 ordered allocation failed.");
             status = SIXEL_BAD_ALLOCATION;
@@ -258,7 +254,7 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
             /* A failed or incomplete build cannot be reused by a later call. */
             g_ordered_fp32_colors = 0;
         }
-        for (pass = rebuild ? 0U : 2U; pass < 3U; ++pass) {
+        for (pass = rebuild ? 0U : 1U; pass < 2U; ++pass) {
             compute = [command computeCommandEncoder];
             if (compute == nil) {
                 sixel_helper_set_additional_message(
@@ -268,18 +264,15 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
             [compute setComputePipelineState:g_ordered_fp32_pipeline[pass]];
             [compute setBuffer:palette offset:0 atIndex:0];
             [compute setBytes:counts length:sizeof(counts) atIndex:1];
-            [compute setBuffer:g_ordered_fp32_rows offset:0 atIndex:2];
-            [compute setBuffer:g_ordered_fp32_coords offset:0 atIndex:3];
-            [compute setBuffer:g_ordered_fp32_seeds offset:0 atIndex:4];
+            [compute setBuffer:g_ordered_fp32_workspace offset:0 atIndex:2];
             [compute setBuffer:pixels offset:0 atIndex:5];
             [compute setBuffer:result offset:0 atIndex:6];
             if (pass == 0) {
                 group = 256U;
-                groups = (NSUInteger)ncolors;
+                groups = (NSUInteger)ncolors + 128U;
             } else {
                 group = [g_ordered_fp32_pipeline[pass] threadExecutionWidth];
-                lanes = pass == 1 ? 32768U : count;
-                groups = (lanes - 1U) / group + 1U;
+                groups = (count - 1U) / group + 1U;
             }
             [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                      threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
@@ -336,10 +329,30 @@ sixel_gpu_lookup_rgbf32_ref(sixel_gpu_lookup_rgbf32_interface_t *self)
     (void)self;
 }
 
+static SIXELSTATUS
+ordered_fp32_describe(sixel_gpu_lookup_rgbf32_interface_t const *self,
+                     int ncolors, sixel_gpu_lookup_rgbf32_program_view_t *view)
+{
+    (void)self;
+    if (view == NULL || ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    view->logical_name = "ordered";
+    view->chunks = ordered_fp32_source;
+    view->chunk_count = sizeof(ordered_fp32_source) /
+        sizeof(*ordered_fp32_source) - 1U;
+    view->workspace_size = ordered_fp32_workspace_size;
+    view->build_entry = "ordered_fp32_build";
+    view->build_groups = (unsigned int)ncolors + 128U;
+    view->build_threads = 256U;
+    return SIXEL_OK;
+}
+
 static sixel_gpu_lookup_rgbf32_vtbl_t const sixel_gpu_lookup_rgbf32_vtbl = {
     sixel_gpu_lookup_rgbf32_ref,
     sixel_gpu_lookup_rgbf32_ref,
-    ordered_fp32_apply
+    ordered_fp32_apply,
+    ordered_fp32_describe
 };
 
 static sixel_gpu_lookup_rgbf32_interface_t sixel_gpu_lookup_rgbf32_singleton = {

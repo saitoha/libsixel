@@ -21,14 +21,14 @@ fs_test_phase(int x, int y)
 }
 
 static sixel_index_t
-fs_test_nearest(float const *q, float const *palette)
+fs_test_nearest(float const *q, float const *palette, int colors)
 {
     int i, c, index;
     double gap, sum, best;
 
     best = 1.0e100;
     index = 0;
-    for (i = 0; i < fs_test_colors; ++i) {
+    for (i = 0; i < colors; ++i) {
         sum = 0.0;
         for (c = 0; c < 3; ++c) {
             gap = (double)q[c] - palette[i * 3 + c];
@@ -46,7 +46,7 @@ fs_test_nearest(float const *q, float const *palette)
  * neighbors. Merge a phase's new residuals only when the phase completes. */
 static void
 fs_test_reference(float const *pixels, float const *palette,
-                  int serpentine, sixel_index_t *indexes)
+                  int colors, int serpentine, sixel_index_t *indexes)
 {
     static int const dx[4] = { 1, -1, 0, 1 };
     static int const dy[4] = { 0, 1, 1, 1 };
@@ -71,7 +71,7 @@ fs_test_reference(float const *pixels, float const *palette,
                 }
                 q[c] += pixels[i * 3 + c];
             }
-            indexes[i] = fs_test_nearest(q, palette);
+            indexes[i] = fs_test_nearest(q, palette, colors);
             for (c = 0; c < 3; ++c)
                 next[i][c] = q[c] - palette[indexes[i] * 3 + c];
         }
@@ -89,15 +89,17 @@ int
 test_fs_metal_float32_indexes(int argc, char **argv)
 {
 #if defined(HAVE_METAL)
-    static float const palette[] = {
+    static float const initial_palette[] = {
         0.125f, 0.375f, 0.250f,
         0.875f, 0.250f, 0.500f,
         0.375f, 0.875f, 0.875f
     };
     static int const scans[] = { SIXEL_SCAN_RASTER, SIXEL_SCAN_SERPENTINE };
-    float pixels[fs_test_count * 3];
+    float pixels[fs_test_count * 3], palette[33 * 3];
     sixel_index_t expect[fs_test_count], actual[fs_test_count];
     sixel_gpu_fs_rgbf32_request_t request;
+    sixel_gpu_lookup_rgbf32_program_view_t program;
+    sixel_gpu_lookup_rgbf32_interface_t *lookup;
     sixel_dither_policy_options_t options;
     sixel_factory_t *factory;
     sixel_allocator_t *allocator;
@@ -105,7 +107,7 @@ test_fs_metal_float32_indexes(int argc, char **argv)
     void *service, *object;
     unsigned int i, scan, hash;
     SIXELSTATUS status;
-    int result;
+    int result, ordered;
 #endif
 
     (void)argc;
@@ -119,13 +121,23 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         sixel_allocator_unref(allocator);
         return 1;
     }
+    ordered = argc == 2 && strcmp(argv[1], "--ordered") == 0;
+    lookup = NULL;
     factory = service;
     status = factory->vtbl->create(factory, "dither/fs.metal.float32",
                                     allocator, &object);
+    fs = status == SIXEL_OK ? object : NULL;
+    if (ordered && status == SIXEL_OK) {
+        status = factory->vtbl->create(factory, "lookup/ordered.metal.float32",
+                                       allocator, &object);
+        if (status == SIXEL_OK) lookup = object;
+    }
     factory->vtbl->unref(factory);
     sixel_allocator_unref(allocator);
-    if (status != SIXEL_OK) return 1;
-    fs = object;
+    if (status != SIXEL_OK) {
+        if (fs != NULL) fs->vtbl->unref(fs);
+        return 1;
+    }
 
     memset(&options, 0, sizeof(options));
     options.clamp_policy = SIXEL_DITHER_CLAMP_NONE;
@@ -134,17 +146,31 @@ test_fs_metal_float32_indexes(int argc, char **argv)
     request.palette = palette;
     request.width = fs_test_width;
     request.height = fs_test_height;
-    request.ncolors = fs_test_colors;
+    request.ncolors = ordered ? 33 : fs_test_colors;
     request.options = &options;
+    request.lookup_program = NULL;
     hash = 1;
     for (i = 0; i < fs_test_count * 3U; ++i) {
         hash = hash * 1664525U + 1013904223U;
         pixels[i] = (float)(hash >> 8) * 0x1.4p-24f - 0.125f;
     }
+    memcpy(palette, initial_palette, sizeof(initial_palette));
+    for (i = fs_test_colors * 3U; i < (unsigned int)request.ncolors * 3U;
+            ++i) {
+        hash = hash * 1664525U + 1013904223U;
+        palette[i] = (float)(hash >> 8) * 0x1p-24f;
+    }
+    result = 1;
+    if (lookup != NULL) {
+        status = lookup->vtbl->describe_program(lookup, request.ncolors,
+                                               &program);
+        if (status != SIXEL_OK) goto end;
+        request.lookup_program = &program;
+    }
     result = 0;
     for (scan = 0; scan < sizeof(scans) / sizeof(scans[0]); ++scan) {
         request.scan = scans[scan];
-        fs_test_reference(pixels, palette, scan != 0U, expect);
+        fs_test_reference(pixels, palette, request.ncolors, scan != 0U, expect);
         if (fs->vtbl->apply(fs, &request, actual) != SIXEL_OK ||
                 memcmp(expect, actual, sizeof(actual)) != 0) {
             fprintf(stderr, "Phased FS differs from reference for scan %d\n",
@@ -153,6 +179,8 @@ test_fs_metal_float32_indexes(int argc, char **argv)
             break;
         }
     }
+end:
+    if (lookup != NULL) lookup->vtbl->unref(lookup);
     fs->vtbl->unref(fs);
     return result;
 #else

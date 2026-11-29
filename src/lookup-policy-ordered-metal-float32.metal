@@ -2,25 +2,56 @@
 #include <metal_stdlib>
 using namespace metal;
 
+constant uint ordered_fp32_coord_offset = 256u * 256u * sizeof(uint);
+constant uint ordered_fp32_seed_offset = ordered_fp32_coord_offset +
+    256u * 256u * 3u * sizeof(float);
+
 static float
 ordered_fp32_norm(float3 d)
 {
     return (d.x * d.x + d.y * d.y) + d.z * d.z;
 }
 
-/* Drop only the low eight bits of the nonnegative radius. They hold the
- * register ID for sorting. This weakens the bound by rounding it down. */
+/* The workspace holds 256 fixed-stride rows, their transposed RGB
+ * coordinates and the seed grid. The contract exposes only its size. */
+static uchar
+ordered_fp32_seed(uint cell, constant packed_float3 *palette, uint colors)
+{
+    float3 q = (float3(cell >> 10, (cell >> 5) & 31u, cell & 31u)
+                + 0.5f) / 32.0f;
+    float best = INFINITY;
+    uint seed = 0;
+    for (uint i = 0; i < colors; ++i) {
+        float distance = ordered_fp32_norm(q - float3(palette[i]));
+        if (distance < best) {
+            best = distance;
+            seed = i;
+        }
+    }
+    return uchar(seed);
+}
+
 /* Accel: LOOKUP-ORDERED metal-fp32 */
 kernel void
-ordered_fp32_build_rows(
+ordered_fp32_build(
     constant packed_float3 *palette [[buffer(0)]],
     constant uint2 &counts [[buffer(1)]],
-    device uint *rows [[buffer(2)]],
-    device float *coords [[buffer(3)]],
+    device uchar *workspace [[buffer(2)]],
     uint row [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_threadgroup]])
 {
     threadgroup uint keys[256];
+    if (row >= counts.y) {
+        uint cell = (row - counts.y) * 256u + lane;
+        workspace[ordered_fp32_seed_offset + cell] =
+            ordered_fp32_seed(cell, palette, counts.y);
+        return;
+    }
+    device uint *rows = (device uint *)workspace;
+    device float *coords =
+        (device float *)(workspace + ordered_fp32_coord_offset);
+
+    // Drop the low eight radius bits to make room for the register ID.
     uint key = 0xffffffffu;
     if (lane < counts.y) {
         float3 diff = float3(palette[row]) - float3(palette[lane]);
@@ -51,68 +82,28 @@ ordered_fp32_build_rows(
     coords[base + 8u] = color.z;
 }
 
-/* Accel: LOOKUP-ORDERED metal-fp32 */
-kernel void
-ordered_fp32_build_seeds(
-    constant packed_float3 *palette [[buffer(0)]],
-    constant uint2 &counts [[buffer(1)]],
-    device uchar *seeds [[buffer(4)]],
-    uint cell [[thread_position_in_grid]])
+static uint
+ordered_fp32_search(float3 q, constant packed_float3 *palette,
+    uint colors, device const uchar *workspace, bool certify)
 {
-    if (cell >= 32768u) return;
-    float3 q = (float3(cell >> 10, (cell >> 5) & 31u, cell & 31u)
-                + 0.5f) / 32.0f;
-    float best = INFINITY;
-    uint seed = 0;
-    for (uint i = 0; i < counts.y; ++i) {
-        float distance = ordered_fp32_norm(q - float3(palette[i]));
-        if (distance < best) {
-            best = distance;
-            seed = i;
-        }
-    }
-    seeds[cell] = uchar(seed);
-}
-
-/* Accel: LOOKUP-ORDERED metal-fp32 */
-kernel void
-sixel_gpu_palette_rgbf32_ordered(
-    constant packed_float3 *palette [[buffer(0)]],
-    constant uint2 &counts [[buffer(1)]],
-    device const uint4 *rows [[buffer(2)]],
-    device const float4 *coords [[buffer(3)]],
-    device const uchar *seeds [[buffer(4)]],
-    device const packed_float3 *pixels [[buffer(5)]],
-    device ushort *indexes [[buffer(6)]],
-    uint pos [[thread_position_in_grid]])
-{
-    if (pos >= counts.x) return;
-
-    const ushort uncertain = 256u;
-    float3 q = float3(pixels[pos]);
-    if (!all(isfinite(q))) {
-        indexes[pos] = uncertain;
-        return;
-    }
+    device const uint4 *rows = (device const uint4 *)workspace;
+    device const float4 *coords =
+        (device const float4 *)(workspace + ordered_fp32_coord_offset);
+    device const uchar *seeds = workspace + ordered_fp32_seed_offset;
+    if (!all(isfinite(q))) return colors;
     uint3 cell = min(uint3(clamp(q, 0.0f, 1.0f) * 32.0f), 31u);
     uint seed = seeds[(cell.x << 10) | (cell.y << 5) | cell.z];
     float best = ordered_fp32_norm(q - float3(palette[seed]));
-    if (!isfinite(best)) {
-        indexes[pos] = uncertain;
-        return;
-    }
+    if (!isfinite(best)) return colors;
 
     // A competitor within the seed distance lies inside twice that
     // distance from the seed. Round the squared cutoff outward to cover
     // the FP32 errors in both norms. The stored radius is rounded down.
     float limit = best * (4.0f + 0x1p-15f) + 0x1p-112f;
-    if (!isfinite(limit)) {
-        indexes[pos] = uncertain;
-        return;
-    }
+    if (certify && !isfinite(limit)) return colors;
     float next = INFINITY;
     uint index = seed;
-    for (uint i = 0; i < (counts.y + 3u) / 4u; ++i) {
+    for (uint i = 0; i < (colors + 3u) / 4u; ++i) {
         uint4 keys = rows[seed * 64u + i];
         if (as_type<float>(keys.x & ~255u) > limit) break;
 
@@ -125,7 +116,7 @@ sixel_gpu_palette_rgbf32_ordered(
         d = select(d, float4(INFINITY), (ids == seed) | (keys == 0xffffffffu));
         for (uint lane = 0; lane < 4u; ++lane) {
             float v = d[lane];
-            if (v < best) {
+            if (v < best || (v == best && ids[lane] < index)) {
                 next = best;
                 best = v;
                 index = ids[lane];
@@ -137,7 +128,32 @@ sixel_gpu_palette_rgbf32_ordered(
 
     // Retain the first register across exact ties by repairing overlapping
     // FP32 intervals in double on the host, before publishing the indexes.
-    float margin = next * 0x1p-19f + 0x1p-118f;
-    indexes[pos] = isinf(next) || next - best > margin
-        ? ushort(index) : uncertain;
+    if (certify) {
+        float margin = next * 0x1p-19f + 0x1p-118f;
+        if (!isinf(next) && next - best <= margin) return colors;
+    }
+    return index;
+}
+
+/* Feedback consumers require the FP32 result before the next phase. */
+static uint
+lookup_rgbf32(float3 q, constant packed_float3 *palette, uint colors,
+             device const uchar *workspace)
+{
+    return ordered_fp32_search(q, palette, colors, workspace, false);
+}
+
+/* Accel: LOOKUP-ORDERED metal-fp32 */
+kernel void
+sixel_gpu_palette_rgbf32_ordered(
+    constant packed_float3 *palette [[buffer(0)]],
+    constant uint2 &counts [[buffer(1)]],
+    device const uchar *workspace [[buffer(2)]],
+    device const packed_float3 *pixels [[buffer(5)]],
+    device ushort *indexes [[buffer(6)]],
+    uint pos [[thread_position_in_grid]])
+{
+    if (pos >= counts.x) return;
+    indexes[pos] = ushort(ordered_fp32_search(float3(pixels[pos]),
+        palette, counts.y, workspace, true));
 }

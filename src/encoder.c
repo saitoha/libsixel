@@ -9003,7 +9003,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
             encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
             ((encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
-              encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
+              (encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+               encoder->method_for_diffuse == SIXEL_DIFFUSE_FS)) ||
              (encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
               (encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
                encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||

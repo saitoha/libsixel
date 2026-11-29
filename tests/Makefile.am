@@ -10008,7 +10008,9 @@ EXTRA_DIST += dither/x-dither/0053_metal_float32_wire.t \
 EXTRA_DIST += dither/bluenoise/0065_metal_float32_wire.t \
     dither/bluenoise/0066_metal_float32_indexes.t
 EXTRA_DIST += dither/fs-gpu/0025_metal_float32_wire.t \
-    dither/fs-gpu/0026_metal_float32_indexes.t
+    dither/fs-gpu/0026_metal_float32_indexes.t \
+    dither/fs-gpu/0027_metal_float32_ordered_indexes.t \
+    dither/fs-gpu/0028_metal_float32_ordered_wire.t
 EXTRA_DIST += dither/gpu-direct/0102_metal_float32_diffusion_phases.t \
     dither/atkinson-gpu/0015_metal_float32_wire.t \
     dither/jajuni-gpu/0015_metal_float32_wire.t \

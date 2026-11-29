@@ -414,6 +414,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
     sixel_gpu_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_lookup_rgbf32_program_view_t program;
+    void *lookup_object;
     sixel_gpu_positional_dither_rgbf32_interface_t *positional;
     sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
     sixel_gpu_bluenoise_rgbf32_request_t blue_request;
@@ -555,8 +557,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     if (status == SIXEL_OK) {
         factory = service;
         status = factory->vtbl->create(factory, class_id, allocator, &object);
-        factory->vtbl->unref(factory);
         if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
                 request->lut_policy == SIXEL_LUT_POLICY_ORDERED) {
             lookup = object;
             status = lookup->vtbl->map(lookup,
@@ -572,8 +574,23 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             fs_request.ncolors = request->ncolors;
             fs_request.scan = request->method_for_scan;
             fs_request.options = request->fs_fp32_options;
+            fs_request.lookup_program = NULL;
             fs = object;
-            status = fs->vtbl->apply(fs, &fs_request, request->dest);
+            lookup = NULL;
+            if (request->lut_policy == SIXEL_LUT_POLICY_ORDERED) {
+                status = factory->vtbl->create(factory,
+                    "lookup/ordered.metal.float32", allocator, &lookup_object);
+                if (status == SIXEL_OK) {
+                    lookup = lookup_object;
+                    status = lookup->vtbl->describe_program(lookup,
+                        request->ncolors, &program);
+                    fs_request.lookup_program = &program;
+                }
+            }
+            if (status == SIXEL_OK) {
+                status = fs->vtbl->apply(fs, &fs_request, request->dest);
+            }
+            if (lookup != NULL) lookup->vtbl->unref(lookup);
             fs->vtbl->unref(fs);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
@@ -711,6 +728,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                 request->palette_float, request->ncolors, request->dest);
             component->vtbl->unref(component);
         }
+        factory->vtbl->unref(factory);
     }
     if (request->allocator == NULL) sixel_allocator_unref(allocator);
     return status;
@@ -753,7 +771,8 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             request->palette_float_size >= (size_t)request->ncolors *
                 (size_t)request->palette_float_depth &&
             ((request->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
-              request->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
+              (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_FS)) ||
              (request->lut_policy == SIXEL_LUT_POLICY_NONE &&
               (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
                request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||

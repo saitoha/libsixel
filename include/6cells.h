@@ -2692,6 +2692,23 @@ struct sixel_gpu_dither_preparer_interface {
  * };
  */
 
+/* Metal point programs expose lookup_rgbf32(query, palette, ncolors,
+ * workspace). The builder binds packed float triples, uint2 {pixels,
+ * ncolors}, and its private workspace at buffers 0, 1, and 2. The provider
+ * owns static source chunks and the workspace layout. The consumer owns
+ * the per-call buffer and finishes the build before invoking the query.
+ * The point query returns ncolors for invalid input and resolves ties
+ * within FP32 so feedback consumers can stay on the device. */
+typedef struct sixel_gpu_lookup_rgbf32_program_view {
+    char const *logical_name;
+    char const * const *chunks;
+    size_t chunk_count;
+    size_t workspace_size;
+    char const *build_entry;
+    unsigned int build_groups;
+    unsigned int build_threads;
+} sixel_gpu_lookup_rgbf32_program_view_t;
+
 /* A dense RGBFLOAT32 lookup borrows RGB triples and writes caller-owned
  * indexes synchronously. A component may cache the palette's search data. */
 typedef struct sixel_gpu_lookup_rgbf32_interface
@@ -2721,6 +2738,9 @@ typedef struct sixel_gpu_lookup_rgbf32_interface
  *     [mutates]
  *     SIXELSTATUS map(in float const *pixels, in size_t pixel_count,
  *         in float const *palette, in int ncolors, out sixel_index_t *indexes);
+ *     [const]
+ *     SIXELSTATUS describe_program(in int ncolors,
+ *         out gpu_lookup_rgbf32_program_view *view);
  * };
  */
 
@@ -2734,6 +2754,10 @@ typedef struct sixel_gpu_lookup_rgbf32_vtbl {
         float const *palette,
         int ncolors,
         sixel_index_t *indexes);
+    SIXELSTATUS (*describe_program)(
+        sixel_gpu_lookup_rgbf32_interface_t const *self,
+        int ncolors,
+        sixel_gpu_lookup_rgbf32_program_view_t *view);
 } sixel_gpu_lookup_rgbf32_vtbl_t;
 
 struct sixel_gpu_lookup_rgbf32_interface {
@@ -2947,6 +2971,7 @@ typedef struct sixel_gpu_fs_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_fs_rgbf32_request_t;
 
 typedef struct sixel_gpu_fs_dither_rgbf32_interface

@@ -15,6 +15,12 @@ constant float fs_float32_weights[] = {
     7.0f / 16.0f, 3.0f / 16.0f, 5.0f / 16.0f, 1.0f / 16.0f
 };
 
+#if defined(FS_FP32_LOOKUP_PROGRAM)
+#define FS_FP32_LOOKUP_BUFFER device const uchar *workspace [[buffer(9)]],
+#define FS_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, workspace)
+#else
+#define FS_FP32_LOOKUP_BUFFER
+#define FS_FP32_NEAREST(q) fs_float32_nearest(q, palette, p.colors)
 static uint
 fs_float32_nearest(float3 query, constant packed_float3 *palette, uint colors)
 {
@@ -30,6 +36,8 @@ fs_float32_nearest(float3 query, constant packed_float3 *palette, uint colors)
     }
     return index;
 }
+
+#endif
 
 static float3
 fs_float32_candidate(float3 source, float3 incoming,
@@ -74,6 +82,7 @@ sixel_gpu_palette_rgbf32_fs(
     constant uint *positions [[buffer(6)]],
     constant FsFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
+    FS_FP32_LOOKUP_BUFFER
     uint lane [[thread_position_in_grid]])
 {
     if (p.step == 8u) {
@@ -83,7 +92,7 @@ sixel_gpu_palette_rgbf32_fs(
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
             query = float3(0.0f);
         }
-        uint index = fs_float32_nearest(query, palette, p.colors);
+        uint index = FS_FP32_NEAREST(query);
         if (index == p.colors) {
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
             index = 0u;
@@ -119,7 +128,7 @@ sixel_gpu_palette_rgbf32_fs(
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         query = float3(0.0f);
     }
-    uint index = fs_float32_nearest(query, palette, p.colors);
+    uint index = FS_FP32_NEAREST(query);
     if (index == p.colors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;
