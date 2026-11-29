@@ -2,7 +2,6 @@
 #include <metal_stdlib>
 using namespace metal;
 
-constant uint dense5_side = 32U;
 constant uint dense5_parent_side = 8U;
 constant uint dense5_overflow = 0U;
 constant uint dense5_repair_limit = 4096U;
@@ -18,7 +17,7 @@ struct Dense5Cell {
 
 struct Dense5Params {
     uint count, colors, input_tail, bounded_palette;
-    uint output_tail, fine_grid;
+    uint output_tail, grid_side;
 };
 
 static uint3 dense5_coordinates(uint cell, uint side)
@@ -85,22 +84,19 @@ kernel void dense5_fp32_cells(
     constant packed_float3 *palette [[buffer(0)]],
     device const Dense5Parent *parents [[buffer(1)]],
     device Dense5Cell *cells [[buffer(2)]],
+    constant uint &side [[buffer(3)]],
     uint gid [[thread_position_in_grid]])
 {
-    if (gid >= dense5_side * dense5_side * dense5_side) return;
-    uint3 xyz = dense5_coordinates(gid, dense5_side);
-    uint3 parent_xyz = xyz / (dense5_side / dense5_parent_side);
+    if (gid >= side * side * side) return;
+    uint3 xyz = dense5_coordinates(gid, side);
+    uint3 parent_xyz = xyz / (side / dense5_parent_side);
     uint parent = (parent_xyz.x * 8U + parent_xyz.y) * 8U + parent_xyz.z;
     uint n = parents[parent].count;
-    if (n <= 3U) {
-        /* A short parent list is already cheap to evaluate. */
-        uint word = n;
-        for (uint i = 1U; i <= n; ++i)
-            word |= uint(parents[parent].index[i - 1U]) << (8U * i);
-        cells[gid].first.x = word;
+    if (n == 1U) {
+        cells[gid].first.x = 1U | (uint(parents[parent].index[0]) << 8U);
         return;
     }
-    const float diameter = 1.0f / float(dense5_side);
+    const float diameter = 1.0f / float(side);
     float3 center = (float3(xyz) + 0.5f) * diameter;
     float best = INFINITY;
     float3 seed = float3(0.0f);
@@ -152,14 +148,14 @@ kernel void sixel_gpu_palette_rgbf32_5bit(
         : indexes_tail + (gid - params.output_tail);
     float3 q = gid < params.input_tail ? float3(pixels[gid])
                                       : float3(tail[gid - params.input_tail]);
-    if (!all(isfinite(q))) {
+    bool grid = params.bounded_palette != 0U &&
+        all(q >= 0.0f) && all(q <= 1.0f);
+    if (!grid && !all(isfinite(q))) {
         *out = 0U;
         return;
     }
-    bool grid = params.bounded_palette != 0U &&
-        all(q >= 0.0f) && all(q <= 1.0f);
-    uint cell = grid ? dense5_address(q, dense5_side) : 0U;
-    uint first = grid && params.fine_grid ? cells[cell].first.x : 0U;
+    uint cell = grid ? dense5_address(q, params.grid_side) : 0U;
+    uint first = grid ? cells[cell].first.x : 0U;
     uint count = first & 255U;
     if (count == 1U) {
         *out = uchar(first >> 8U);
