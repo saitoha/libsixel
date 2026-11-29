@@ -2683,7 +2683,7 @@ sixel_decoder_parallel_request_start(int direct_mode,
     int trust_raster_size;
     int undither_prepared;
     int gather_keep;
-#if defined(HAVE_METAL) && !defined(SIXEL_DECODE_PIXELS_NO_GPU)
+#if defined(SIXEL_HAVE_DECODER_BAND_GPU)
     int gpu_outside;
 #endif
 
@@ -2741,7 +2741,7 @@ sixel_decoder_parallel_request_start(int direct_mode,
         goto cleanup;
     }
 
-#if defined(HAVE_METAL) && !defined(SIXEL_DECODE_PIXELS_NO_GPU)
+#if defined(SIXEL_HAVE_DECODER_BAND_GPU)
     /* A kept band-column block of an ordinary body can be parsed on the
      * device; it declines anything the workers would treat specially. */
     if ((decode_flags & SIXEL_DECODE_PIXELS_OPTION_GPU_INTERNAL) != 0U &&
@@ -2749,22 +2749,38 @@ sixel_decoder_parallel_request_start(int direct_mode,
             image->capture == 0 && image->band_block != NULL &&
             image->band_width == image->width &&
             image->band_height == image->height &&
-            ((size_t)payload_len >= SIXEL_DECODER_GPU_MIN_BODY ||
+            (
+#if defined(HAVE_METAL)
+             (size_t)payload_len >= SIXEL_DECODER_GPU_MIN_BODY ||
+#endif
+             /* Measure the Vulkan crossover before enabling auto. */
              (decode_flags &
-                 SIXEL_DECODE_PIXELS_OPTION_GPU_FORCE_INTERNAL) != 0U) &&
-            sixel_decoder_gpu_parse_columns(input, (size_t)length,
+                 SIXEL_DECODE_PIXELS_OPTION_GPU_FORCE_INTERNAL) != 0U)) {
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+        if ((decode_flags &
+                SIXEL_DECODE_PIXELS_OPTION_GPU_RESIDENT_INTERNAL) != 0U) {
+            status = sixel_decoder_gpu_parse_resident(input, (size_t)length,
+                (size_t)payload_start, image->width, image->height,
+                initial_color_index, trust_raster_size, &image->alpha_opaque,
+                &gpu_outside, image->prescan, logger);
+        } else
+#endif
+        {
+            status = sixel_decoder_gpu_parse_columns(input, (size_t)length,
                 (size_t)payload_start, image->width, image->height,
                 initial_color_index, trust_raster_size,
                 (uint64_t *)(void *)(image->band_block +
                     SIXEL_BANDCOLUMNS_PALETTE_BYTES),
                 &image->alpha_opaque, &gpu_outside, image->prescan,
-                logger) == SIXEL_OK) {
-        if (painted_outside_raster != NULL) {
-            *painted_outside_raster = gpu_outside;
+                logger);
         }
-        image->band_kept = 1;
-        status = SIXEL_OK;
-        goto cleanup;
+        if (status == SIXEL_OK) {
+            if (painted_outside_raster != NULL) {
+                *painted_outside_raster = gpu_outside;
+            }
+            image->band_kept = 1;
+            goto cleanup;
+        }
     }
 #endif
 
