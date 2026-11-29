@@ -6752,6 +6752,9 @@ test_runner_SOURCES = \
     dither/bluenoise/0066_metal_float32_indexes.c \
     dither/fs-gpu/0026_metal_float32_indexes.c \
     dither/atkinson-gpu/0016_metal_float32_indexes.c \
+    dither/jajuni-gpu/0016_metal_float32_indexes.c \
+    dither/stucki-gpu/0016_metal_float32_indexes.c \
+    dither/burkes-gpu/0016_metal_float32_indexes.c \
     lookup/delaunay/0120_gpu_delaunay_fractional_cache.c \
     lookup/vptree/0057_gpu_vptree_fractional_cache.c \
     lookup/rbc/0084_gpu_rbc_fractional_cache.c \
@@ -10009,6 +10012,12 @@ EXTRA_DIST += dither/fs-gpu/0025_metal_float32_wire.t \
     dither/fs-gpu/0026_metal_float32_indexes.t
 EXTRA_DIST += dither/atkinson-gpu/0015_metal_float32_wire.t \
     dither/atkinson-gpu/0016_metal_float32_indexes.t
+EXTRA_DIST += dither/jajuni-gpu/0015_metal_float32_wire.t \
+    dither/jajuni-gpu/0016_metal_float32_indexes.t
+EXTRA_DIST += dither/stucki-gpu/0015_metal_float32_wire.t \
+    dither/stucki-gpu/0016_metal_float32_indexes.t
+EXTRA_DIST += dither/burkes-gpu/0015_metal_float32_wire.t \
+    dither/burkes-gpu/0016_metal_float32_indexes.t
 EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
     lookup/none/0010_metal_rgbf32_indexes.t
 

@@ -19,7 +19,7 @@
 #include "gpu-statistics.h"
 
 static char const *const burkes_gpu_chunks[] = {
-#include <generated-metal/dither-policy-burkes-gpu-shader.inc.h>
+#include <generated-metal/dither-policy-burkes-metal-8bit-shader.inc.h>
 };
 
 typedef struct burkes_gpu_params {

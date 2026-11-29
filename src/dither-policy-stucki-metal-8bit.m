@@ -19,7 +19,7 @@
 #include "gpu-statistics.h"
 
 static char const *const stucki_gpu_chunks[] = {
-#include <generated-metal/dither-policy-stucki-gpu-shader.inc.h>
+#include <generated-metal/dither-policy-stucki-metal-8bit-shader.inc.h>
 };
 
 typedef struct stucki_gpu_params {
