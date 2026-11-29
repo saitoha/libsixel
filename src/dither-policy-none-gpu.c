@@ -180,6 +180,7 @@ d_none_execute(d_none_plan_t *plan,
     request.dither_program = &sixel_dither_none_gpu_program;
     request.dest = run->result->indexes;
     request.pixels = source.pixels;
+    request.source_buffer = sixel_frame_get_gpu_pixels(run->source);
     request.pixel_count = run->result->pixels;
     request.width = source.width;
     request.height = source.height;

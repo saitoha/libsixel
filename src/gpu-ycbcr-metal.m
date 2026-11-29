@@ -94,7 +94,8 @@ sixel_ycbcr_metal_create(void **out, sixel_ycbcr_gpu_plan_t const *plan,
 static SIXELSTATUS
 sixel_ycbcr_metal_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
     sixel_ycbcr_gpu_params_t const *p, sixel_ycbcr_frame_view_t const *source,
-    unsigned char *dst, size_t stride)
+    unsigned char *dst, size_t stride, sixel_gpu_buffer_interface_t **buffer,
+    unsigned char **mapping)
 {
     sixel_ycbcr_metal_state_t *c = state;
     id<MTLCommandBuffer> command;
@@ -103,6 +104,8 @@ sixel_ycbcr_metal_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
     SIXELSTATUS status = SIXEL_RUNTIME_ERROR;
 
     (void)plan;
+    if (buffer != NULL || mapping != NULL)
+        return SIXEL_NOT_IMPLEMENTED;
     sixel_ycbcr_gpu_upload([c->input contents], p, source);
     @autoreleasepool {
         command = [c->queue commandBuffer];

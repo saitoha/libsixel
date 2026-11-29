@@ -149,6 +149,11 @@ sixel_filter_sample_solid_gpu(
 #if defined(HAVE_VULKAN)
 SIXEL_INTERNAL_API int
 sixel_filter_sample_vulkan_choose(int gpu_policy);
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_filter_sample_grid_vulkan(unsigned char const *pixels,
+    int width, int height, int clip_x, int clip_y, int clip_width,
+    int clip_height, sixel_frame_t *owner, unsigned char *grid, int stride);
 /* These leases are protected by the Vulkan runtime lock. A held source
  * frame keeps the key's pixel address unique until the dither consumes it. */
 SIXEL_INTERNAL_API int

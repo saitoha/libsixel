@@ -86,6 +86,7 @@ typedef struct sixel_gpu_palette_request {
     size_t auto_threshold;
     sixel_index_t *dest;
     unsigned char const *pixels;
+    sixel_gpu_buffer_interface_t *source_buffer;
     size_t pixel_count;
     int width;
     int height;
