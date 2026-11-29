@@ -33,6 +33,7 @@
 
 #include "compat_stub.h"
 #include "factory.h"
+#include "dither-policy-fs-metal-float32.h"
 #include "gpu-palette.h"
 #include "lookup-policy-gpu.h"
 #include "dither-policy-gpu.h"
@@ -411,6 +412,7 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 #if defined(HAVE_METAL)
     if (lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
         return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+            method_for_diffuse == SIXEL_DIFFUSE_FS ||
             method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
             method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
             method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
@@ -504,7 +506,7 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
     SIXELSTATUS status;
 
     class_id = sixel_gpu_palette_rgbf32_positional_class(method);
-    if (class_id == NULL) return;
+    if (class_id == NULL && method != SIXEL_DIFFUSE_FS) return;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return;
     status = sixel_factory_get_default(&service);
@@ -513,6 +515,11 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
     /* Only the shader and entry points are needed for precompilation. */
     status = sixel_gpu_palette_describe_rgbf32_lookup(factory, allocator,
                                                        lut_policy, 1, &program);
+    if (method == SIXEL_DIFFUSE_FS) {
+        if (status == SIXEL_OK) sixel_fs_rgbf32_prepare_lookup(&program);
+        factory->vtbl->unref(factory);
+        goto end;
+    }
     if (status == SIXEL_OK) {
         status = factory->vtbl->create(factory, class_id, allocator, &object);
     }

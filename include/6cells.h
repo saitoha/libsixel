@@ -2704,7 +2704,10 @@ struct sixel_gpu_dither_preparer_interface {
  * returns ncolors when the host must resolve overlapping distances.
  * A nonzero tile_edge selects a tile query fragment with no table builder.
  * lookup_rgbf32_tile_pair accepts two queries and their rounding bounds
- * per lane, and uses threadgroup scratch for up to 256 color indexes.
+ * per lane. lookup_rgbf32_tile_nearest accepts one corrected query per
+ * lane and resolves ties within FP32 for feedback. Padded lanes pass
+ * nonfinite queries and still join the tile bounds reduction. Both
+ * tile functions use threadgroup scratch for up to 256 color indexes.
  * Source chunks have process lifetime. */
 typedef struct sixel_gpu_lookup_rgbf32_program_view {
     char const *logical_name;

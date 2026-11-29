@@ -95,19 +95,21 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         0.375f, 0.875f, 0.875f
     };
     static int const scans[] = { SIXEL_SCAN_RASTER, SIXEL_SCAN_SERPENTINE };
-    float pixels[fs_test_count * 3], palette[33 * 3];
+    static int const tile_sizes[] = { 16, 33, 256 };
+    float pixels[fs_test_count * 3], palette[256 * 3];
     sixel_index_t expect[fs_test_count], actual[fs_test_count];
     sixel_gpu_fs_rgbf32_request_t request;
     sixel_gpu_lookup_rgbf32_program_view_t program;
     sixel_gpu_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_blockcull_rgbf32_interface_t *tile_lookup;
     sixel_dither_policy_options_t options;
     sixel_factory_t *factory;
     sixel_allocator_t *allocator;
     sixel_gpu_fs_dither_rgbf32_interface_t *fs;
     void *service, *object;
-    unsigned int i, scan, hash;
+    unsigned int i, scan, hash, pass, passes;
     SIXELSTATUS status;
-    int result, ordered;
+    int result, ordered, blockcull;
 #endif
 
     (void)argc;
@@ -122,7 +124,9 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         return 1;
     }
     ordered = argc == 2 && strcmp(argv[1], "--ordered") == 0;
+    blockcull = argc == 2 && strcmp(argv[1], "--blockcull") == 0;
     lookup = NULL;
+    tile_lookup = NULL;
     factory = service;
     status = factory->vtbl->create(factory, "dither/fs.metal.float32",
                                     allocator, &object);
@@ -131,6 +135,10 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         status = factory->vtbl->create(factory, "lookup/ordered.metal.float32",
                                        allocator, &object);
         if (status == SIXEL_OK) lookup = object;
+    } else if (blockcull && status == SIXEL_OK) {
+        status = factory->vtbl->create(factory,
+            "lookup/blockcull.metal.float32", allocator, &object);
+        if (status == SIXEL_OK) tile_lookup = object;
     }
     factory->vtbl->unref(factory);
     sixel_allocator_unref(allocator);
@@ -155,8 +163,7 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         pixels[i] = (float)(hash >> 8) * 0x1.4p-24f - 0.125f;
     }
     memcpy(palette, initial_palette, sizeof(initial_palette));
-    for (i = fs_test_colors * 3U; i < (unsigned int)request.ncolors * 3U;
-            ++i) {
+    for (i = fs_test_colors * 3U; i < sizeof(palette) / sizeof(*palette); ++i) {
         hash = hash * 1664525U + 1013904223U;
         palette[i] = (float)(hash >> 8) * 0x1p-24f;
     }
@@ -167,19 +174,30 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         if (status != SIXEL_OK) goto end;
         request.lookup_program = &program;
     }
-    result = 0;
-    for (scan = 0; scan < sizeof(scans) / sizeof(scans[0]); ++scan) {
-        request.scan = scans[scan];
-        fs_test_reference(pixels, palette, request.ncolors, scan != 0U, expect);
-        if (fs->vtbl->apply(fs, &request, actual) != SIXEL_OK ||
-                memcmp(expect, actual, sizeof(actual)) != 0) {
-            fprintf(stderr, "Phased FS differs from reference for scan %d\n",
-                request.scan);
-            result = 1;
-            break;
+    passes = blockcull ? sizeof(tile_sizes) / sizeof(*tile_sizes) : 1U;
+    for (pass = 0; pass < passes; ++pass) {
+        if (tile_lookup != NULL) {
+            request.ncolors = tile_sizes[pass];
+            status = tile_lookup->vtbl->describe_program(tile_lookup,
+                request.ncolors, &program);
+            if (status != SIXEL_OK) goto end;
+            request.lookup_program = &program;
+        }
+        for (scan = 0; scan < sizeof(scans) / sizeof(scans[0]); ++scan) {
+            request.scan = scans[scan];
+            fs_test_reference(pixels, palette, request.ncolors,
+                              scan != 0U, expect);
+            if (fs->vtbl->apply(fs, &request, actual) != SIXEL_OK ||
+                    memcmp(expect, actual, sizeof(actual)) != 0) {
+                fprintf(stderr, "Phased FS differs for scan %d, %d colors\n",
+                    request.scan, request.ncolors);
+                goto end;
+            }
         }
     }
+    result = 0;
 end:
+    if (tile_lookup != NULL) tile_lookup->vtbl->unref(tile_lookup);
     if (lookup != NULL) lookup->vtbl->unref(lookup);
     fs->vtbl->unref(fs);
     return result;
