@@ -62,17 +62,30 @@ typedef struct image_buffer {
     int alpha_opaque;
     /* Band-column output (SIXEL_PIXELFORMAT_BANDCOLUMNS): requested by the
      * caller; the block holds the palette header and then the columns, and
-     * is allocated before parallel workers start, while the RGBA pixels are
-     * still untouched.  band_kept says the gather filled it in place of the
-     * RGBA pixels, which then hold nothing. */
+     * is allocated before a CPU gather writes it. A Metal resident attempt
+     * starts with just the palette header and a borrowed allocator. A CPU
+     * gather replaces that header with a full block if the device declines.
+     * band_kept selects the band result in place of the RGBA pixels. */
     int keep_columns;
     /* The decode call owns this optional input metadata. */
     sixel_decode_prescan_t const *prescan;
     unsigned char *band_block;
+    sixel_allocator_t *band_allocator; /* Only while band_block is a header. */
     int band_width;
     int band_height;
     int band_kept;
 } image_buffer_t;
+
+static inline unsigned char *
+sixel_decoder_image_allocate_band_block(image_buffer_t const *image,
+                                        sixel_allocator_t *allocator)
+{
+    size_t words;
+
+    words = (size_t)image->width * (size_t)((image->height + 5) / 6);
+    return (unsigned char *)sixel_allocator_calloc(
+        allocator, 1u, SIXEL_BANDCOLUMNS_PALETTE_BYTES + words * 8u);
+}
 
 /* The palette count includes the highest painted register, even when the
  * stream paints with the initial foreground before any color command. */

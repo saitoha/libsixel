@@ -175,6 +175,7 @@ image_buffer_release_columns(image_buffer_t *image,
     }
     image->normal_columns = NULL;
     image->band_block = NULL;
+    image->band_allocator = NULL;
     image->band_kept = 0;
 }
 
@@ -942,6 +943,7 @@ image_buffer_init(
     image->ormode_high_planes = NULL;
     image->normal_columns = NULL;
     image->band_block = NULL;
+    image->band_allocator = NULL;
     image->band_width = 0;
     image->band_height = 0;
     image->band_kept = 0;
@@ -1285,15 +1287,14 @@ image_buffer_expand_rows(unsigned char **pixels, size_t stride,
 #if SIXEL_ENABLE_THREADS
 /* Band-column output needs pristine RGBA pixels: no serial columns, no paint
  * before the workers' anchor (paint after it is parsed again by them), and no
- * row expansion or OR mode later.  Allocate the
- * output block before the workers start so the gather can fill it. */
+ * row expansion or OR mode later. The resident Metal decoder keeps its
+ * column words on the device and needs only the palette on the host. */
 static void
 image_buffer_prepare_band_block(image_buffer_t *image,
                                 parser_context_t const *context,
-                                sixel_allocator_t *allocator)
+                                sixel_allocator_t *allocator,
+                                unsigned int decode_flags)
 {
-    size_t words;
-
     if (!image->keep_columns || image->band_block != NULL) {
         return;
     }
@@ -1304,9 +1305,22 @@ image_buffer_prepare_band_block(image_buffer_t *image,
         image->keep_columns = 0;
         return;
     }
-    words = (size_t)image->width * (size_t)((image->height + 5) / 6);
-    image->band_block = (unsigned char *)sixel_allocator_calloc(
-        allocator, 1u, SIXEL_BANDCOLUMNS_PALETTE_BYTES + words * 8u);
+#if defined(HAVE_METAL) && !defined(SIXEL_DECODE_PIXELS_NO_GPU)
+    if ((decode_flags & SIXEL_DECODE_PIXELS_OPTION_GPU_RESIDENT_INTERNAL) !=
+            0U) {
+        image->band_block = (unsigned char *)sixel_allocator_malloc(
+            allocator, SIXEL_BANDCOLUMNS_PALETTE_BYTES);
+        if (image->band_block != NULL) {
+            image->band_allocator = allocator;
+        }
+    } else
+#else
+    (void)decode_flags;
+#endif
+    {
+        image->band_block =
+            sixel_decoder_image_allocate_band_block(image, allocator);
+    }
     if (image->band_block == NULL) {
         image->keep_columns = 0;
         return;
@@ -2008,7 +2022,8 @@ sixel_decode_raw_body(
                                                                allocator);
                         context->normal_disabled = 1;
                     }
-                    image_buffer_prepare_band_block(image, context, allocator);
+                    image_buffer_prepare_band_block(image, context, allocator,
+                                                    decode_flags);
                     status = sixel_decoder_parallel_request_start(
                         image->depth == 4U ? 1: 0,
                         context->ormode,
@@ -2069,7 +2084,8 @@ sixel_decode_raw_body(
                                                                allocator);
                         context->normal_disabled = 1;
                     }
-                    image_buffer_prepare_band_block(image, context, allocator);
+                    image_buffer_prepare_band_block(image, context, allocator,
+                                                    decode_flags);
                     status = sixel_decoder_parallel_request_start(
                         image->depth == 4U ? 1: 0,
                         context->ormode,
@@ -2225,7 +2241,8 @@ sixel_decode_raw_body(
                             context->normal_disabled = 1;
                         }
                         image_buffer_prepare_band_block(image, context,
-                                                        allocator);
+                                                        allocator,
+                                                        decode_flags);
                         status = sixel_decoder_parallel_request_start(
                             image->depth == 4U ? 1: 0,
                             context->ormode,
@@ -3160,6 +3177,7 @@ sixel_decode_image(unsigned char *p, int len, int initial_width,
     image->prescan = NULL;
     image->keep_columns = 0;
     image->band_block = NULL;
+    image->band_allocator = NULL;
     image->band_width = 0;
     image->band_height = 0;
     image->band_kept = 0;
@@ -3344,6 +3362,7 @@ retry:
             /* The workers did not fill it; the RGBA pixels are the result. */
             sixel_allocator_free(allocator, image->band_block);
             image->band_block = NULL;
+            image->band_allocator = NULL;
         }
     }
     if (SIXEL_FAILED(status)) {
@@ -3710,6 +3729,7 @@ sixel_decode_kundither_fast4_with_options(unsigned char *p,
     image->normal_columns = NULL;
     image->keep_columns = 0;
     image->band_block = NULL;
+    image->band_allocator = NULL;
     image->band_width = 0;
     image->band_height = 0;
     image->band_kept = 0;
@@ -4956,6 +4976,7 @@ sixel_decode_direct_prescanned(
         sixel_allocator_free(allocator, image->pixels.p);
         image->pixels.p = image->band_block;
         image->band_block = NULL;
+        image->band_allocator = NULL;
         image->band_kept = 0;
     }
     if (palette != NULL && ncolors != NULL) {
