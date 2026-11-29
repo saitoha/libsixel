@@ -439,6 +439,68 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 }
 
 #if defined(HAVE_METAL)
+static char const *
+sixel_gpu_palette_rgbf32_positional_class(int method)
+{
+    switch (method) {
+    case SIXEL_DIFFUSE_A_DITHER:
+        return "dither/a_dither.metal.float32";
+    case SIXEL_DIFFUSE_X_DITHER:
+        return "dither/x_dither.metal.float32";
+    case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+        return "dither/bluenoise.metal.float32";
+    default:
+        return NULL;
+    }
+}
+
+void
+sixel_gpu_palette_prepare_rgbf32(int method)
+{
+    char const *class_id;
+    sixel_allocator_t *allocator;
+    sixel_factory_t *factory;
+    sixel_gpu_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_lookup_rgbf32_program_view_t program;
+    sixel_gpu_positional_dither_rgbf32_interface_t *positional;
+    sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
+    void *service, *object;
+    SIXELSTATUS status;
+
+    class_id = sixel_gpu_palette_rgbf32_positional_class(method);
+    if (class_id == NULL) return;
+    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
+        return;
+    status = sixel_factory_get_default(&service);
+    if (status != SIXEL_OK) goto end;
+    factory = service;
+    status = factory->vtbl->create(factory, "lookup/ordered.metal.float32",
+                                  allocator, &object);
+    if (status == SIXEL_OK) {
+        lookup = object;
+        /* Only source and entry points are needed. The frame supplies
+         * the actual palette size and builder geometry at application. */
+        status = lookup->vtbl->describe_program(lookup, 1, &program);
+        if (status == SIXEL_OK) {
+            status = factory->vtbl->create(factory, class_id, allocator,
+                                           &object);
+        }
+        if (status == SIXEL_OK && method == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
+            bluenoise = object;
+            bluenoise->vtbl->prepare_lookup(bluenoise, &program);
+            bluenoise->vtbl->unref(bluenoise);
+        } else if (status == SIXEL_OK) {
+            positional = object;
+            positional->vtbl->prepare_lookup(positional, &program);
+            positional->vtbl->unref(positional);
+        }
+        lookup->vtbl->unref(lookup);
+    }
+    factory->vtbl->unref(factory);
+end:
+    sixel_allocator_unref(allocator);
+}
+
 static SIXELSTATUS
 sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
 {
@@ -481,13 +543,10 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             ? "lookup/ordered.metal.float32" : "dither/none.metal.float32";
         break;
     case SIXEL_DIFFUSE_A_DITHER:
-        class_id = "dither/a_dither.metal.float32";
-        break;
     case SIXEL_DIFFUSE_X_DITHER:
-        class_id = "dither/x_dither.metal.float32";
-        break;
     case SIXEL_DIFFUSE_BLUENOISE_DITHER:
-        class_id = "dither/bluenoise.metal.float32";
+        class_id = sixel_gpu_palette_rgbf32_positional_class(
+            request->method_for_diffuse);
         break;
     case SIXEL_DIFFUSE_FS:
         if (request->has_parallel_bands || request->fs_fp32_target_offset) {
