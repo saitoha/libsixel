@@ -46,6 +46,11 @@ static id<MTLComputePipelineState> blockcull_fp32_pipeline;
 static id<MTLBuffer> blockcull_fp32_input;
 static id<MTLBuffer> blockcull_fp32_output;
 static id<MTLBuffer> blockcull_fp32_masks;
+static char const *const blockcull_fp32_query_source[] = {
+#include \
+    <generated-metal/lookup-policy-blockcull-metal-float32-query-shader.inc.h>
+    NULL
+};
 static char const *const blockcull_fp32_source[] = {
 #include <generated-metal/lookup-policy-blockcull-metal-float32-shader.inc.h>
     NULL
@@ -94,6 +99,10 @@ blockcull_fp32_prepare(int report_error)
     }
 
     source = [NSMutableString string];
+    for (i = 0; blockcull_fp32_query_source[i] != NULL; ++i) {
+        [source appendString:
+            [NSString stringWithUTF8String:blockcull_fp32_query_source[i]]];
+    }
     for (i = 0; blockcull_fp32_source[i] != NULL; ++i) {
         [source appendString:
             [NSString stringWithUTF8String:blockcull_fp32_source[i]]];
@@ -351,10 +360,28 @@ blockcull_fp32_ref(sixel_gpu_blockcull_rgbf32_interface_t *self)
     (void)self;
 }
 
+static SIXELSTATUS
+blockcull_fp32_describe(sixel_gpu_blockcull_rgbf32_interface_t const *self,
+    int colors, sixel_gpu_lookup_rgbf32_program_view_t *view)
+{
+    (void)self;
+    if (view == NULL || colors < 1 || colors > SIXEL_PALETTE_MAX) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    memset(view, 0, sizeof(*view));
+    view->logical_name = "blockcull";
+    view->chunks = blockcull_fp32_query_source;
+    view->chunk_count = sizeof(blockcull_fp32_query_source) /
+        sizeof(*blockcull_fp32_query_source) - 1U;
+    view->tile_edge = blockcull_fp32_tile_edge;
+    return SIXEL_OK;
+}
+
 static sixel_gpu_blockcull_rgbf32_vtbl_t const blockcull_fp32_vtbl = {
     blockcull_fp32_ref,
     blockcull_fp32_ref,
-    blockcull_fp32_map
+    blockcull_fp32_map,
+    blockcull_fp32_describe
 };
 
 static sixel_gpu_blockcull_rgbf32_interface_t blockcull_fp32_component = {

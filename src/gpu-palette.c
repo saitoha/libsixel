@@ -410,7 +410,10 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
     if (lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
-        return method_for_diffuse == SIXEL_DIFFUSE_NONE;
+        return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+            method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+            method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
     }
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED) {
@@ -457,13 +460,43 @@ sixel_gpu_palette_rgbf32_positional_class(int method)
     }
 }
 
+static SIXELSTATUS
+sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
+    sixel_allocator_t *allocator, int lut_policy, int ncolors,
+    sixel_gpu_lookup_rgbf32_program_view_t *program)
+{
+    sixel_gpu_lookup_rgbf32_interface_t *ordered;
+    sixel_gpu_blockcull_rgbf32_interface_t *blockcull;
+    void *object;
+    SIXELSTATUS status;
+
+    if (lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
+        status = factory->vtbl->create(factory,
+            "lookup/blockcull.metal.float32", allocator, &object);
+        if (status == SIXEL_OK) {
+            blockcull = object;
+            status = blockcull->vtbl->describe_program(blockcull, ncolors,
+                                                        program);
+            blockcull->vtbl->unref(blockcull);
+        }
+    } else {
+        status = factory->vtbl->create(factory, "lookup/ordered.metal.float32",
+                                       allocator, &object);
+        if (status == SIXEL_OK) {
+            ordered = object;
+            status = ordered->vtbl->describe_program(ordered, ncolors, program);
+            ordered->vtbl->unref(ordered);
+        }
+    }
+    return status;
+}
+
 void
-sixel_gpu_palette_prepare_rgbf32(int method)
+sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
 {
     char const *class_id;
     sixel_allocator_t *allocator;
     sixel_factory_t *factory;
-    sixel_gpu_lookup_rgbf32_interface_t *lookup;
     sixel_gpu_lookup_rgbf32_program_view_t program;
     sixel_gpu_positional_dither_rgbf32_interface_t *positional;
     sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
@@ -477,27 +510,20 @@ sixel_gpu_palette_prepare_rgbf32(int method)
     status = sixel_factory_get_default(&service);
     if (status != SIXEL_OK) goto end;
     factory = service;
-    status = factory->vtbl->create(factory, "lookup/ordered.metal.float32",
-                                  allocator, &object);
+    /* Only the shader and entry points are needed for precompilation. */
+    status = sixel_gpu_palette_describe_rgbf32_lookup(factory, allocator,
+                                                       lut_policy, 1, &program);
     if (status == SIXEL_OK) {
-        lookup = object;
-        /* Only source and entry points are needed. The frame supplies
-         * the actual palette size and builder geometry at application. */
-        status = lookup->vtbl->describe_program(lookup, 1, &program);
-        if (status == SIXEL_OK) {
-            status = factory->vtbl->create(factory, class_id, allocator,
-                                           &object);
-        }
-        if (status == SIXEL_OK && method == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
-            bluenoise = object;
-            bluenoise->vtbl->prepare_lookup(bluenoise, &program);
-            bluenoise->vtbl->unref(bluenoise);
-        } else if (status == SIXEL_OK) {
-            positional = object;
-            positional->vtbl->prepare_lookup(positional, &program);
-            positional->vtbl->unref(positional);
-        }
-        lookup->vtbl->unref(lookup);
+        status = factory->vtbl->create(factory, class_id, allocator, &object);
+    }
+    if (status == SIXEL_OK && method == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
+        bluenoise = object;
+        bluenoise->vtbl->prepare_lookup(bluenoise, &program);
+        bluenoise->vtbl->unref(bluenoise);
+    } else if (status == SIXEL_OK) {
+        positional = object;
+        positional->vtbl->prepare_lookup(positional, &program);
+        positional->vtbl->unref(positional);
     }
     factory->vtbl->unref(factory);
 end:
@@ -511,11 +537,10 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_allocator_t *allocator;
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
-    sixel_gpu_lookup_rgbf32_interface_t *lookup, *program_lookup;
+    sixel_gpu_lookup_rgbf32_interface_t *lookup;
     sixel_gpu_blockcull_rgbf32_interface_t *blockcull;
     sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
     sixel_gpu_lookup_rgbf32_program_view_t program;
-    void *lookup_object;
     sixel_gpu_positional_dither_rgbf32_interface_t *positional;
     sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
     sixel_gpu_bluenoise_rgbf32_request_t blue_request;
@@ -657,18 +682,13 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     status = sixel_factory_get_default(&service);
     if (status == SIXEL_OK) {
         factory = service;
-        program_lookup = NULL;
         lookup_program = NULL;
-        if (request->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
+        if ((request->lut_policy == SIXEL_LUT_POLICY_ORDERED ||
+             request->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
-            status = factory->vtbl->create(factory,
-                "lookup/ordered.metal.float32", allocator, &lookup_object);
-            if (status == SIXEL_OK) {
-                program_lookup = lookup_object;
-                status = program_lookup->vtbl->describe_program(program_lookup,
-                    request->ncolors, &program);
-                lookup_program = &program;
-            }
+            status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
+                allocator, request->lut_policy, request->ncolors, &program);
+            if (status == SIXEL_OK) lookup_program = &program;
         }
         if (status == SIXEL_OK) {
             status = factory->vtbl->create(factory, class_id,
@@ -851,9 +871,6 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                 (float const *)request->pixels, request->pixel_count,
                 request->palette_float, request->ncolors, request->dest);
             component->vtbl->unref(component);
-        }
-        if (program_lookup != NULL) {
-            program_lookup->vtbl->unref(program_lookup);
         }
         factory->vtbl->unref(factory);
     }

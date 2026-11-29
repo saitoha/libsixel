@@ -26,7 +26,7 @@
 enum { sixel_a_rgbf32_recheck_limit = 1024 };
 
 typedef struct sixel_a_rgbf32_params {
-    uint32_t count, colors, width;
+    uint32_t count, colors, width, height;
     float strength;
 } sixel_a_rgbf32_params_t;
 
@@ -37,6 +37,8 @@ static id<MTLCommandQueue> g_a_rgbf32_queue = nil;
 static id<MTLComputePipelineState> g_a_rgbf32_pipeline = nil;
 static id<MTLComputePipelineState> g_a_rgbf32_lookup_pipeline;
 static id<MTLComputePipelineState> g_a_rgbf32_lookup_builder;
+static id<MTLComputePipelineState> g_a_rgbf32_tile_pipeline;
+static char const *const *g_a_rgbf32_tile_chunks;
 static id<MTLBuffer> g_a_rgbf32_workspace;
 static char const *const *g_a_rgbf32_lookup_chunks;
 static char const *g_a_rgbf32_lookup_entry;
@@ -121,6 +123,7 @@ sixel_a_rgbf32_exact_index(float const *pixel, float const *palette,
     index = -1;
     minimum = DBL_MAX;
     for (i = 0; i < params->colors; ++i) {
+#pragma clang fp contract(off)
         distance = 0.0;
         for (channel = 0; channel < 3; ++channel) {
             difference = (double)query[channel] -
@@ -152,6 +155,10 @@ sixel_a_rgbf32_prepare_pipeline(
         return 1;
     }
     /* The lock keeps the cached pipelines stable through command completion. */
+    if (program != NULL && program->tile_edge != 0 &&
+            program->chunks == g_a_rgbf32_tile_chunks) {
+        return 1;
+    }
     if (program != NULL && program->chunks == g_a_rgbf32_lookup_chunks &&
             program->build_entry == g_a_rgbf32_lookup_entry) {
         return 1;
@@ -192,7 +199,7 @@ sixel_a_rgbf32_prepare_pipeline(
         newComputePipelineStateWithFunction:function error:&error];
     [function release];
     builder = nil;
-    if (pipeline != nil && program != NULL) {
+    if (pipeline != nil && program != NULL && program->build_entry != NULL) {
         function = [library newFunctionWithName:
             [NSString stringWithUTF8String:program->build_entry]];
         if (function != nil) {
@@ -202,7 +209,8 @@ sixel_a_rgbf32_prepare_pipeline(
         [function release];
     }
     [library release];
-    if (pipeline == nil || (program != NULL && builder == nil)) {
+    if (pipeline == nil || (program != NULL &&
+            program->build_entry != NULL && builder == nil)) {
         [pipeline release];
         sixel_a_rgbf32_set_message(
             "gpu palette apply: Metal FP32 pipeline unavailable", error);
@@ -210,6 +218,10 @@ sixel_a_rgbf32_prepare_pipeline(
     }
     if (program == NULL) {
         g_a_rgbf32_pipeline = pipeline;
+    } else if (program->tile_edge != 0) {
+        [g_a_rgbf32_tile_pipeline release];
+        g_a_rgbf32_tile_pipeline = pipeline;
+        g_a_rgbf32_tile_chunks = program->chunks;
     } else {
         [g_a_rgbf32_lookup_pipeline release];
         [g_a_rgbf32_lookup_builder release];
@@ -239,17 +251,17 @@ sixel_a_rgbf32_apply_to(
     uint32_t counts[2];
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
-    NSUInteger group, groups, build_threads;
+    NSUInteger group, groups, group_rows, build_threads;
     sixel_a_rgbf32_params_t params;
     uint16_t *indexes;
     sixel_index_t *packed_indexes, *packed_tail, *entry;
     uint32_t const *flags;
     uint32_t *counter;
     uint32_t mask;
-    NSUInteger tile, tiles, words;
+    NSUInteger tile, tiles, words, tile_edge, tile_columns;
     size_t slot;
     size_t i, rechecks, count, pixel_bytes, palette_bytes;
-    int index;
+    int index, sparse_rechecks;
 
     (void)self;
     if (samples == NULL || colors == NULL || dest == NULL ||
@@ -261,9 +273,13 @@ sixel_a_rgbf32_apply_to(
     }
     if (program != NULL) {
         if (program->logical_name == NULL || program->chunks == NULL ||
-                program->chunk_count == 0 || program->build_entry == NULL ||
-                program->workspace_size == 0 || program->build_groups == 0 ||
-                program->build_threads == 0) {
+                program->chunk_count == 0 ||
+                (program->tile_edge == 0 &&
+                 (program->build_entry == NULL ||
+                  program->workspace_size == 0 || program->build_groups == 0 ||
+                  program->build_threads == 0)) ||
+                (program->tile_edge != 0 &&
+                 (program->tile_edge != 8U || program->build_entry != NULL))) {
             return SIXEL_BAD_ARGUMENT;
         }
         for (i = 0; i < (size_t)ncolors * 3U; ++i) {
@@ -287,6 +303,7 @@ sixel_a_rgbf32_apply_to(
     params.count = (uint32_t)count;
     params.colors = (uint32_t)ncolors;
     params.width = (uint32_t)width;
+    params.height = (uint32_t)height;
     params.strength = strength;
     rechecks = 0;
     borrowed = nil;
@@ -350,7 +367,13 @@ sixel_a_rgbf32_apply_to(
         command = [g_a_rgbf32_queue commandBuffer];
         pipeline = g_a_rgbf32_pipeline;
         workspace = nil;
-        if (program != NULL) {
+        tile_edge = program == NULL ? 0 : program->tile_edge;
+        /* On tile lookup, even register 255 is safe in the sparse format.
+         * Only overflow scans it, and resolving a true 255 is idempotent. */
+        sparse_rechecks = params.colors < 256U || tile_edge != 0;
+        if (tile_edge != 0) {
+            pipeline = g_a_rgbf32_tile_pipeline;
+        } else if (program != NULL) {
             /* Build and query the private table in one command buffer. */
             build_threads =
                 [g_a_rgbf32_lookup_builder maxTotalThreadsPerThreadgroup];
@@ -390,10 +413,20 @@ sixel_a_rgbf32_apply_to(
         state = nil;
         tiles = 0U;
         if (program != NULL) {
-            if (group * 4U <= [pipeline maxTotalThreadsPerThreadgroup])
+            if (tile_edge != 0 &&
+                    (group != 32U ||
+                     [pipeline maxTotalThreadsPerThreadgroup] < 128U)) {
+                status = SIXEL_FEATURE_ERROR;
+                goto end;
+            }
+            if (tile_edge != 0 && params.colors > 32U &&
+                    group * 8U <= [pipeline maxTotalThreadsPerThreadgroup]) {
+                group *= 8U;
+            } else if (group * 4U <= [pipeline maxTotalThreadsPerThreadgroup]) {
                 group *= 4U;
+            }
             tiles = (count - 1U) / 32U + 1U;
-            words = params.colors < 256U
+            words = sparse_rechecks
                 ? sixel_a_rgbf32_recheck_limit + 1U : tiles;
             state = sixel_a_rgbf32_reserve(&g_a_rgbf32_recheck_state,
                 words * sizeof(*flags));
@@ -402,13 +435,21 @@ sixel_a_rgbf32_apply_to(
                 goto end;
             }
             counter = [state contents];
-            if (params.colors < 256U) {
+            if (sparse_rechecks) {
                 *counter = 0;
             } else {
                 memset(counter, 0, words * sizeof(*flags));
             }
         }
         groups = (count - 1U) / group + 1U;
+        group_rows = 1U;
+        if (tile_edge != 0 && params.colors > 32U) {
+            /* Submit rows of adjacent tiles so the shader needs no
+             * division to find a tile's origin. */
+            tile_columns = (params.width - 1U) / tile_edge + 1U;
+            groups = (tile_columns - 1U) / (group / 32U) + 1U;
+            group_rows = (params.height - 1U) / tile_edge + 1U;
+        }
         compute = [command computeCommandEncoder];
         if (compute == nil) {
             sixel_helper_set_additional_message(
@@ -420,8 +461,9 @@ sixel_a_rgbf32_apply_to(
         [compute setBuffer:palette offset:0 atIndex:1];
         [compute setBuffer:result offset:0 atIndex:2];
         [compute setBytes:&params length:sizeof(params) atIndex:3];
-        if (workspace != nil) {
+        if (workspace != nil)
             [compute setBuffer:workspace offset:0 atIndex:7];
+        if (program != NULL) {
             [compute setBuffer:state offset:0 atIndex:8];
             [compute setBuffer:upload == nil ? pixels : upload
                         offset:0 atIndex:9];
@@ -431,7 +473,7 @@ sixel_a_rgbf32_apply_to(
             [compute setBytes:&index_tail_start
                 length:sizeof(index_tail_start) atIndex:12];
         }
-        [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+        [compute dispatchThreadgroups:MTLSizeMake(groups, group_rows, 1)
                  threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
         [command commit];
@@ -448,7 +490,7 @@ sixel_a_rgbf32_apply_to(
             packed_indexes = [result contents];
             packed_tail = [staged_indexes contents];
             flags = [state contents];
-            if (params.colors < 256U &&
+            if (sparse_rechecks &&
                     flags[0] <= sixel_a_rgbf32_recheck_limit) {
                 for (slot = 1U; slot <= flags[0]; ++slot) {
                     i = flags[slot];
@@ -460,7 +502,7 @@ sixel_a_rgbf32_apply_to(
                     *entry = (sixel_index_t)index;
                 }
                 rechecks = flags[0];
-            } else if (params.colors < 256U) {
+            } else if (sparse_rechecks) {
                 /* An overflowing list leaves complete sentinel coverage
                  * in the output, including the prefix written in place. */
                 for (i = 0; i < count; ++i) {
@@ -579,7 +621,8 @@ sixel_a_rgbf32_prepare_lookup(
 {
     (void)self;
     if (program == NULL || program->chunks == NULL ||
-            program->build_entry == NULL) return;
+            (program->tile_edge == 0 && program->build_entry == NULL))
+        return;
     (void)pthread_mutex_lock(&g_a_rgbf32_lock);
     @autoreleasepool {
         if (sixel_a_rgbf32_prepare_device())

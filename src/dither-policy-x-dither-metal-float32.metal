@@ -3,7 +3,7 @@
 using namespace metal;
 
 struct PositionalParams {
-    uint count, colors, width;
+    uint count, colors, width, height;
     float strength;
 };
 
@@ -11,52 +11,19 @@ struct PositionalParams {
 constant uint x_rgbf32_recheck_limit = 1024u;
 #endif
 
-/* Accel: DITHER-X-DITHER metal-fp32 */
-kernel void sixel_gpu_palette_rgbf32_x_dither(
-    device const packed_float3 *pixels [[buffer(0)]],
-    constant const packed_float3 *palette [[buffer(1)]],
-#if defined(X_FP32_LOOKUP_PROGRAM)
-    device uchar *packed_indexes [[buffer(2)]],
-#else
-    device ushort *indexes [[buffer(2)]],
-#endif
-    constant PositionalParams &params [[buffer(3)]],
-#if defined(X_FP32_LOOKUP_PROGRAM)
-    device const uchar *workspace [[buffer(7)]],
-    device uint *recheck_state [[buffer(8)]],
-    device const packed_float3 *tail [[buffer(9)]],
-    constant uint &tail_start [[buffer(10)]],
-    device uchar *index_tail [[buffer(11)]],
-    constant uint &index_tail_start [[buffer(12)]],
-#endif
-    uint gid [[thread_position_in_grid]])
+/* Form exactly the dither's palette-space query and bound the CPU/GPU
+ * rounding difference before passing it to the selected lookup. */
+static float3 x_rgbf32_query(float3 sample, uint x, uint y,
+    constant PositionalParams &params,
+    thread float3 &uncertainty)
 {
-    uint x, y;
     uint3 phase;
-    float3 sample, noise, shift, query, uncertainty;
-#if defined(X_FP32_LOOKUP_PROGRAM)
-    uint index;
-#else
-    uint i, index;
-    float3 gap;
-    float minimum, best_lower, best_upper, other_lower;
-    float distance, margin, lower, upper;
-    ushort const uncertain = 256;
-#endif
+    float3 noise, shift, query;
 
-    if (gid >= params.count) {
-        return;
-    }
     /* Use the low nine coordinate bits for the 512-period XOR mask. */
-    x = (gid % params.width) & 511u;
-    y = (gid / params.width) & 511u;
+    x = x & 511u;
+    y = y & 511u;
     phase = ((x + uint3(0u, 29u, 58u)) ^ (149u * y)) * 1234u;
-#if defined(X_FP32_LOOKUP_PROGRAM)
-    sample = gid < tail_start ? float3(pixels[gid])
-        : float3(tail[gid - tail_start]);
-#else
-    sample = float3(pixels[gid]);
-#endif
     noise = (float3(phase & 511u) / 256.0f - 1.0f) * params.strength;
     shift = noise * (32.0f / 255.0f);
     query = sample + shift;
@@ -64,16 +31,24 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     /* Bound the query change from multiply/add rounding on CPU and GPU,
      * including contraction of the final add and subnormal operands. */
     uncertainty = (abs(sample) + abs(shift)) * 0x1p-21f + 0x1p-116f;
+    return query;
+}
+
 #if defined(X_FP32_LOOKUP_PROGRAM)
-    /* Twice the L1 bound conservatively covers norm and endpoint rounding. */
-    float error = 2.0f * (uncertainty.x + uncertainty.y + uncertainty.z);
-    index = lookup_rgbf32_certified(query, palette, params.colors,
-                                    workspace, error);
-    if (index >= params.colors) {
+static void x_rgbf32_write_index(uint gid, uint index, uint colors,
+    device uchar *packed_indexes, device uchar *index_tail,
+    uint index_tail_start, device uint *recheck_state)
+{
+    if (index >= colors) {
         device atomic_uint *flags = (device atomic_uint *)recheck_state;
-        if (params.colors < 256u) {
-            /* Reserve 255 for uncertain output. Once the sparse list
-             * fills, the host finds those entries in the byte plane. */
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+        const bool sparse = true;
+#else
+        const bool sparse = colors < 256u;
+#endif
+        if (sparse) {
+            /* Use 255 for an ambiguous output. If the sparse list fills,
+             * the host also checks valid 255s when the palette has 256. */
             if (atomic_load_explicit(flags, memory_order_relaxed) <=
                     x_rgbf32_recheck_limit) {
                 uint slot = atomic_fetch_add_explicit(flags, 1u,
@@ -92,6 +67,128 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     } else {
         index_tail[gid - index_tail_start] = uchar(index);
     }
+}
+#endif
+
+/* Accel: DITHER-X-DITHER metal-fp32 */
+kernel void sixel_gpu_palette_rgbf32_x_dither(
+    device const packed_float3 *pixels [[buffer(0)]],
+    constant const packed_float3 *palette [[buffer(1)]],
+#if defined(X_FP32_LOOKUP_PROGRAM)
+    device uchar *packed_indexes [[buffer(2)]],
+#else
+    device ushort *indexes [[buffer(2)]],
+#endif
+    constant PositionalParams &params [[buffer(3)]],
+#if defined(X_FP32_LOOKUP_PROGRAM)
+#if !defined(SIXEL_RGBF32_TILE_LOOKUP)
+    device const uchar *workspace [[buffer(7)]],
+#endif
+    device uint *recheck_state [[buffer(8)]],
+    device const packed_float3 *tail [[buffer(9)]],
+    constant uint &tail_start [[buffer(10)]],
+    device uchar *index_tail [[buffer(11)]],
+    constant uint &index_tail_start [[buffer(12)]],
+#endif
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    uint2 position [[thread_position_in_grid]],
+    uint2 grid_group [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint group [[simdgroup_index_in_threadgroup]],
+    uint groups [[simdgroups_per_threadgroup]])
+#else
+    uint gid [[thread_position_in_grid]])
+#endif
+{
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    threadgroup uchar candidates[8][256];
+    uint gid = position.x;
+    bool cull = params.colors > 32u;
+    uint primary = gid;
+    uint secondary = params.count;
+    uint2 xy = uint2(0u);
+    uint2 second_xy = uint2(0u);
+    if (cull) {
+        uint2 origin = uint2((grid_group.x * groups + group) * 8u,
+                             grid_group.y * 8u);
+        if (origin.x >= params.width) {
+            return;
+        }
+        xy = origin + uint2(lane % 8u, lane / 8u);
+        second_xy = xy + uint2(0u, 4u);
+        primary = xy.x < params.width && xy.y < params.height
+            ? xy.y * params.width + xy.x : params.count;
+        secondary = second_xy.x < params.width && second_xy.y < params.height
+            ? second_xy.y * params.width + second_xy.x : params.count;
+    } else {
+        if (gid >= params.count) {
+            return;
+        }
+        xy = uint2(gid % params.width, gid / params.width);
+    }
+
+    float3 q = float3(INFINITY);
+    float3 r = float3(INFINITY);
+    float3 q_uncertainty = float3(0.0f);
+    float3 r_uncertainty = float3(0.0f);
+    if (primary < params.count) {
+        float3 rgb = primary < tail_start ? float3(pixels[primary])
+            : float3(tail[primary - tail_start]);
+        q = x_rgbf32_query(rgb, xy.x, xy.y, params, q_uncertainty);
+    }
+    if (secondary < params.count) {
+        float3 rgb = secondary < tail_start ? float3(pixels[secondary])
+            : float3(tail[secondary - tail_start]);
+        r = x_rgbf32_query(rgb, second_xy.x, second_xy.y, params,
+            r_uncertainty);
+    }
+
+    /* Twice the L1 bound covers norm and tile endpoint rounding. */
+    float q_error = 2.0f *
+        (q_uncertainty.x + q_uncertainty.y + q_uncertainty.z);
+    float r_error = 2.0f *
+        (r_uncertainty.x + r_uncertainty.y + r_uncertainty.z);
+    uint2 match = lookup_rgbf32_tile_pair(q, q_error, r, r_error, palette,
+                                         params.colors, candidates[group],
+                                         lane);
+    if (primary < params.count) {
+        x_rgbf32_write_index(primary, match.x, params.colors, packed_indexes,
+            index_tail, index_tail_start, recheck_state);
+    }
+    if (secondary < params.count) {
+        x_rgbf32_write_index(secondary, match.y, params.colors, packed_indexes,
+            index_tail, index_tail_start, recheck_state);
+    }
+#else
+    float3 sample, query, uncertainty;
+#if defined(X_FP32_LOOKUP_PROGRAM)
+    uint index;
+#else
+    uint i, index;
+    float3 gap;
+    float minimum, best_lower, best_upper, other_lower;
+    float distance, margin, lower, upper;
+    ushort const uncertain = 256;
+#endif
+
+    if (gid >= params.count) {
+        return;
+    }
+#if defined(X_FP32_LOOKUP_PROGRAM)
+    sample = gid < tail_start ? float3(pixels[gid])
+        : float3(tail[gid - tail_start]);
+#else
+    sample = float3(pixels[gid]);
+#endif
+    query = x_rgbf32_query(sample, gid % params.width, gid / params.width,
+        params, uncertainty);
+#if defined(X_FP32_LOOKUP_PROGRAM)
+    /* Twice the L1 bound conservatively covers norm and endpoint rounding. */
+    float error = 2.0f * (uncertainty.x + uncertainty.y + uncertainty.z);
+    index = lookup_rgbf32_certified(query, palette, params.colors,
+                                    workspace, error);
+    x_rgbf32_write_index(gid, index, params.colors, packed_indexes, index_tail,
+        index_tail_start, recheck_state);
 #else
     minimum = INFINITY;
     best_lower = INFINITY;
@@ -122,5 +219,6 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
         }
     }
     indexes[gid] = best_upper < other_lower ? ushort(index) : uncertain;
+#endif
 #endif
 }

@@ -1759,6 +1759,7 @@ int test_none_gpu_scalar_equivalence(int, char **);
 int test_none_metal_rgbf32_indexes(int, char **);
 int test_ordered_metal_rgbf32_indexes(int, char **);
 int test_blockcull_metal_rgbf32_indexes(int, char **);
+int test_blockcull_metal_positional_indexes(int, char **);
 int test_a_dither_metal_float32_indexes(int, char **);
 int test_x_dither_metal_float32_indexes(int, char **);
 int test_bluenoise_metal_float32_indexes(int, char **);
@@ -8657,6 +8658,8 @@ static test_entry_t const test_entries[] = {
     { "none/metal_rgbf32_indexes", test_none_metal_rgbf32_indexes },
     { "ordered/metal_rgbf32_indexes", test_ordered_metal_rgbf32_indexes },
     { "blockcull/metal_rgbf32_indexes", test_blockcull_metal_rgbf32_indexes },
+    { "blockcull/metal_positional_indexes",
+        test_blockcull_metal_positional_indexes },
     { "dither/a-dither/metal_float32_indexes",
         test_a_dither_metal_float32_indexes },
     { "dither/x-dither/metal_float32_indexes",

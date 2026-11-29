@@ -410,9 +410,10 @@ sixel_gpu_palette_metal_prepare_device_locked(void)
 }
 
 void
-sixel_gpu_palette_metal_prepare_async(int method)
+sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
 {
-    static dispatch_once_t submitted[SIXEL_DIFFUSE_BLUENOISE_DITHER + 1];
+    static dispatch_once_t submitted[2][SIXEL_DIFFUSE_BLUENOISE_DITHER + 1];
+    int tile_program;
 
     if (method < SIXEL_DIFFUSE_NONE ||
             method > SIXEL_DIFFUSE_BLUENOISE_DITHER) return;
@@ -420,7 +421,9 @@ sixel_gpu_palette_metal_prepare_async(int method)
     /* Device discovery and first queue setup can block on the driver.
      * Overlap them with input loading. The normal acquisition path uses
      * the same lock and remains responsible for checking availability. */
-    dispatch_once(&submitted[method], ^{
+    tile_program = method != SIXEL_DIFFUSE_NONE &&
+        lut_policy == SIXEL_LUT_POLICY_BLOCKCULL;
+    dispatch_once(&submitted[tile_program][method], ^{
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
             ^{
                 @autoreleasepool {
@@ -430,7 +433,7 @@ sixel_gpu_palette_metal_prepare_async(int method)
                     available = sixel_gpu_palette_metal_prepare_device_locked();
                     (void)pthread_mutex_unlock(&g_sixel_gpu_metal_lock);
                     if (available && method != SIXEL_DIFFUSE_NONE)
-                        sixel_gpu_palette_prepare_rgbf32(method);
+                        sixel_gpu_palette_prepare_rgbf32(method, lut_policy);
                 }
             });
     });

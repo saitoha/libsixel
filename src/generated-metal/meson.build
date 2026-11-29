@@ -55,6 +55,7 @@ metal_sources = files(
   '../dither-policy-none-metal-float32.metal',
   '../lookup-policy-ordered-metal-float32.metal',
   '../lookup-policy-blockcull-metal-float32.metal',
+  '../lookup-policy-blockcull-metal-float32-query.metal',
   '../dither-policy-a-dither-metal-float32.metal',
   '../dither-policy-x-dither-metal-float32.metal',
   '../dither-policy-bluenoise-metal-float32.metal',
