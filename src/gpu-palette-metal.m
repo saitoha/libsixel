@@ -30,6 +30,7 @@
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <dispatch/dispatch.h>
 
 #include <pthread.h>
 #include <stdint.h>
@@ -399,6 +400,26 @@ sixel_gpu_palette_metal_prepare_device_locked(void)
 
     available = 1;
     return 1;
+}
+
+void
+sixel_gpu_palette_metal_prepare_async(void)
+{
+    static dispatch_once_t submitted;
+
+    /* Device discovery and first queue setup can block on the driver.
+     * Overlap them with input loading. The normal acquisition path uses
+     * the same lock and remains responsible for checking availability. */
+    dispatch_once(&submitted, ^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+            ^{
+                @autoreleasepool {
+                    (void)pthread_mutex_lock(&g_sixel_gpu_metal_lock);
+                    (void)sixel_gpu_palette_metal_prepare_device_locked();
+                    (void)pthread_mutex_unlock(&g_sixel_gpu_metal_lock);
+                }
+            });
+    });
 }
 
 static id<MTLComputePipelineState>

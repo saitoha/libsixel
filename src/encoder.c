@@ -20518,6 +20518,18 @@ sixel_encoder_encode_owned(
             goto end;
         }
     }
+#if defined(HAVE_METAL)
+    if ((encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
+            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+            encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
+            !encoder->sixdelta_enabled &&
+            (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER)) {
+        sixel_gpu_palette_metal_prepare_async();
+    }
+#endif
     (void)sixel_timeline_logger_prepare_env(encoder->allocator, &logger);
     logger_prepared = logger != NULL;
 
