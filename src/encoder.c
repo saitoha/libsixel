@@ -12014,7 +12014,9 @@ end:
                                               frame_colorspace,
                                               output_colorspace);
     }
-    if (!borrowed) sixel_allocator_free(encoder->allocator, p);
+    if (!borrowed && p != NULL) {
+        sixel_allocator_free(encoder->allocator, p);
+    }
 
     return status;
 }
