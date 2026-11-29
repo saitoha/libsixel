@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * Vulkan execution of the Atkinson GPU dither, the counterpart
- * of dither-policy-atkinson-metal-8bit.m. The injected lookup plan supplies the
+ * of dither-policy-atkinson-gpu-metal.m. The injected lookup plan supplies the
  * fractional query as "vulkan.lookup-rgb8.v1" chunks; this component
  * composes them between dither-policy-atkinson-gpu-prefix.glsl and
  * dither-policy-atkinson-gpu.glsl, runs the plan's builder passes when its
@@ -41,7 +41,7 @@ static char const * const atkinson_gpu_vk_suffix[] = {
 #define ATKINSON_GPU_VK_IDLE 2
 #define ATKINSON_GPU_VK_IDLE_BYTES (128U * 1024U * 1024U)
 
-/* Buffer indexes follow dither-policy-atkinson-metal-8bit.metal; 7 is unused. The
+/* Buffer indexes follow dither-policy-atkinson-gpu.metal; 7 is unused. The
  * builder color count is private to the builder set. */
 enum {
     ATKINSON_GPU_VK_SOURCE = 0,

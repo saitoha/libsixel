@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * Vulkan execution of the Burkes GPU dither, the counterpart
- * of dither-policy-burkes-metal-8bit.m. The injected lookup plan supplies the
+ * of dither-policy-burkes-gpu-metal.m. The injected lookup plan supplies the
  * fractional query as "vulkan.lookup-rgb8.v1" chunks; this component
  * composes them between dither-policy-burkes-gpu-prefix.glsl and
  * dither-policy-burkes-gpu.glsl, runs the plan's builder passes when its
@@ -41,7 +41,7 @@ static char const * const burkes_gpu_vk_suffix[] = {
 #define BURKES_GPU_VK_IDLE 2
 #define BURKES_GPU_VK_IDLE_BYTES (128U * 1024U * 1024U)
 
-/* Buffer indexes follow dither-policy-burkes-metal-8bit.metal; 7 is unused. The
+/* Buffer indexes follow dither-policy-burkes-gpu.metal; 7 is unused. The
  * builder color count is private to the builder set. */
 enum {
     BURKES_GPU_VK_SOURCE = 0,
