@@ -653,6 +653,11 @@ emit_all_headers() {
                     emit_header_unit "${unit}" ""
                 fi
                 ;;
+            include/sixel_vulkan.h)
+                # The public Vulkan header depends on the optional SDK.
+                emit_header_unit "${unit}" \
+                    "defined(HAVE_VULKAN) && !defined(HAVE_METAL)"
+                ;;
             *)
                 emit_header_unit "${unit}" ""
                 ;;

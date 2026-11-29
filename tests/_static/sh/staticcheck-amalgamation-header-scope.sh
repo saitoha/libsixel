@@ -12,6 +12,7 @@ trap 'rm -rf "$fixture"' EXIT HUP INT TERM
 mkdir "$fixture/include" "$fixture/tests" "$fixture/src"
 : > "$fixture/config.h"
 : > "$fixture/include/sixel.h"
+printf '%s\n' '#include <vulkan/vulkan.h>' > "$fixture/include/sixel_vulkan.h"
 printf '%s\n' '#pragma once' '#include "data.h"' \
     'static int scope_helper(void) { return scope_data; }' \
     > "$fixture/tests/helper.h"
@@ -39,7 +40,10 @@ awk '
 /^#if defined\(SIXEL_AMALGAMATION_USE_HEADER_/ { guarded = 1 }
 /^#endif \/\* defined\(SIXEL_AMALGAMATION_USE_HEADER_/ { guarded = 0 }
 /^static int scope_/ { bodies++; if (!guarded) bad = 1 }
-END { exit bad || helpers != 2 || data != 2 || bodies != 3 }
+/^#if defined\(HAVE_VULKAN\) && !defined\(HAVE_METAL\)$/ { vulkan = 1 }
+/^#endif \/\* defined\(HAVE_VULKAN\)/ { vulkan = 0 }
+/^#include <vulkan\/vulkan.h>$/ { sdk++; if (!vulkan) bad = 1 }
+END { exit bad || helpers != 2 || data != 2 || bodies != 3 || sdk != 1 }
 ' "$fixture/sixel.c" || {
     echo 'not ok' '1 - header selection must follow each consuming unit'
     exit 0
