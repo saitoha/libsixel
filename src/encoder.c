@@ -20530,7 +20530,9 @@ sixel_encoder_encode_owned(
                 (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
                  encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
                  encoder->method_for_diffuse ==
-                     SIXEL_DIFFUSE_BLUENOISE_DITHER)) {
+                     SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+                 (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
+                  encoder->method_for_diffuse == SIXEL_DIFFUSE_FS))) {
             sixel_gpu_palette_metal_prepare_async(
                 encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
                 ? encoder->method_for_diffuse : SIXEL_DIFFUSE_NONE,

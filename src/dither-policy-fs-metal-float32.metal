@@ -4,7 +4,7 @@ using namespace metal;
 
 struct FsFloat32Params {
     uint width, height, colors, serpentine;
-    uint step, tiles_x, clamp_policy;
+    uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
 };
 
@@ -15,6 +15,11 @@ constant float fs_float32_weights[] = {
     7.0f / 16.0f, 3.0f / 16.0f, 5.0f / 16.0f, 1.0f / 16.0f
 };
 
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+#define FS_FP32_LOOKUP_BUFFER device const packed_float3 *tail [[buffer(9)]],
+#define FS_FP32_NEAREST(q) \
+    lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], simd)
+#else
 #if defined(FS_FP32_LOOKUP_PROGRAM)
 #define FS_FP32_LOOKUP_BUFFER device const uchar *workspace [[buffer(9)]],
 #define FS_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, workspace)
@@ -37,6 +42,7 @@ fs_float32_nearest(float3 query, constant packed_float3 *palette, uint colors)
     return index;
 }
 
+#endif
 #endif
 
 static float3
@@ -83,35 +89,50 @@ sixel_gpu_palette_rgbf32_fs(
     constant FsFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     FS_FP32_LOOKUP_BUFFER
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    uint lane [[thread_position_in_grid]],
+    uint group [[simdgroup_index_in_threadgroup]],
+    uint simd [[thread_index_in_simdgroup]])
+#else
     uint lane [[thread_position_in_grid]])
+#endif
 {
-    if (p.step == 8u) {
-        if (lane >= p.width * p.height) return;
-        float3 query = float3(source[lane]);
-        if (!all(isfinite(query))) {
-            atomic_store_explicit(invalid, 1u, memory_order_relaxed);
-            query = float3(0.0f);
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    threadgroup uchar candidates[4][256];
+#endif
+    bool initialize = p.step == 8u;
+    uint x;
+    uint y;
+    if (initialize) {
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+        if (p.colors > 32u) {
+            /* Give each SIMD group a compact 8x4 source rectangle. */
+            uint columns = (p.width + 7u) / 8u;
+            uint tile = lane / 32u;
+            x = (tile % columns) * 8u + lane % 8u;
+            y = (tile / columns) * 4u + (lane % 32u) / 8u;
+        } else
+#endif
+        {
+            x = lane % p.width;
+            y = lane / p.width;
         }
-        uint index = FS_FP32_NEAREST(query);
-        if (index == p.colors) {
-            atomic_store_explicit(invalid, 1u, memory_order_relaxed);
-            index = 0u;
-        }
-        a[lane] = float4(query - float3(palette[index]), 0.0f);
-        return;
+    } else {
+        uint tile = lane / 1024u;
+        uint position = positions[(p.step % 4u) * 1024u + lane % 1024u];
+        x = (tile % p.tiles_x) * 64u + position % 64u;
+        y = (tile / p.tiles_x) * 64u + position / 64u;
     }
 
-    uint tile = lane / 1024u;
-    uint position = positions[(p.step % 4u) * 1024u + lane % 1024u];
-    uint x = (tile % p.tiles_x) * 64u + position % 64u;
-    uint y = (tile / p.tiles_x) * 64u + position / 64u;
-    if (x >= p.width || y >= p.height) return;
-
+    bool active = x < p.width && y < p.height;
+#if !defined(SIXEL_RGBF32_TILE_LOOKUP)
+    if (!active) return;
+#endif
     // Each phase reads the old residuals for its own phase and the new
     // ones of earlier phases. No thread reads a same-dispatch write.
     uint cycle = p.step / 4u;
     float3 incoming = float3(0.0f);
-    for (uint i = 0; i < 4u; ++i) {
+    for (uint i = 0; active && !initialize && i < 4u; ++i) {
         int sy = int(y) - fs_float32_offsets[i].y;
         int direction = (p.serpentine != 0 && (sy & 1)) ? -1 : 1;
         int sx = int(x) - direction * fs_float32_offsets[i].x;
@@ -123,15 +144,29 @@ sixel_gpu_palette_rgbf32_fs(
                     * fs_float32_weights[i];
     }
     uint pos = y * p.width + x;
-    float3 query = fs_float32_candidate(float3(source[pos]), incoming, p);
-    if (!all(isfinite(query))) {
-        atomic_store_explicit(invalid, 1u, memory_order_relaxed);
-        query = float3(0.0f);
+    float3 query = float3(INFINITY);
+    if (active) {
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+        float3 src = pos < p.source_tail ? float3(source[pos])
+                                       : float3(tail[pos - p.source_tail]);
+#else
+        float3 src = float3(source[pos]);
+#endif
+        query = initialize ? src : fs_float32_candidate(src, incoming, p);
+        if (!all(isfinite(query))) {
+            atomic_store_explicit(invalid, 1u, memory_order_relaxed);
+            query = float3(0.0f);
+        }
     }
     uint index = FS_FP32_NEAREST(query);
+    if (!active) return;
     if (index == p.colors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;
+    }
+    if (initialize) {
+        a[pos] = float4(query - float3(palette[index]), 0.0f);
+        return;
     }
     if (cycle == 0u) {
         b[pos] = float4(query - float3(palette[index]), 0.0f);
