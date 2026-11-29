@@ -62,7 +62,7 @@ typedef struct image_buffer {
     int alpha_opaque;
     /* Band-column output (SIXEL_PIXELFORMAT_BANDCOLUMNS): requested by the
      * caller; the block holds the palette header and then the columns, and
-     * is allocated before a CPU gather writes it. A Metal resident attempt
+     * is allocated before a CPU gather writes it. A resident GPU attempt
      * starts with just the palette header and a borrowed allocator. A CPU
      * gather replaces that header with a full block if the device declines.
      * band_kept selects the band result in place of the RGBA pixels. */

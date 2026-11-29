@@ -3003,7 +3003,7 @@ sixel_decoder_parallel_request_start(int direct_mode,
                 image->band_width == image->width &&
                 image->band_height == image->height;
             if (gather_keep && image->band_allocator != NULL) {
-                /* Metal declined the body. Only a CPU gather requesting
+                /* The GPU declined the body. Only a CPU gather requesting
                  * columns needs the full block. If allocation fails, the
                  * same workers gather into the initialized RGBA raster. */
                 sixel_allocator_free(image->band_allocator, image->band_block);

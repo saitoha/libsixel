@@ -65,6 +65,7 @@
 #include <sixel.h>
 #include "output.h"
 #include "colorspace.h"
+#include "decoder-gpu.h"
 #include "decoder-image.h"
 #include "fromsixel-internal.h"
 #include "decoder-ormode.h"
@@ -1287,7 +1288,7 @@ image_buffer_expand_rows(unsigned char **pixels, size_t stride,
 #if SIXEL_ENABLE_THREADS
 /* Band-column output needs pristine RGBA pixels: no serial columns, no paint
  * before the workers' anchor (paint after it is parsed again by them), and no
- * row expansion or OR mode later. The resident Metal decoder keeps its
+ * row expansion or OR mode later. A resident GPU decoder keeps its
  * column words on the device and needs only the palette on the host. */
 static void
 image_buffer_prepare_band_block(image_buffer_t *image,
@@ -1305,7 +1306,7 @@ image_buffer_prepare_band_block(image_buffer_t *image,
         image->keep_columns = 0;
         return;
     }
-#if defined(HAVE_METAL) && !defined(SIXEL_DECODE_PIXELS_NO_GPU)
+#ifdef SIXEL_HAVE_DECODER_BAND_GPU
     if ((decode_flags & SIXEL_DECODE_PIXELS_OPTION_GPU_RESIDENT_INTERNAL) !=
             0U) {
         image->band_block = (unsigned char *)sixel_allocator_malloc(
