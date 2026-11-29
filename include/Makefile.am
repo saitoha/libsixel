@@ -1,4 +1,4 @@
-include_HEADERS = sixel.h 6cells.h sixel_vulkan.h
+include_HEADERS = sixel.h 6cells.h sixel_vulkan.h sixel_metal.h
 BUILT_SOURCES = 6cells.h
 EXTRA_DIST = 6cells.idl
 
