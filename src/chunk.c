@@ -559,6 +559,7 @@ sixel_chunk_from_file(
     int ret;
     int fd;
     int is_console;
+    int at_eof;
     FILE *f = NULL;
     size_t n;
     size_t const bucket_size = 4096;
@@ -575,6 +576,7 @@ sixel_chunk_from_file(
 
     fd = sixel_fileno(f);
     is_console = sixel_fd_is_console(fd);
+    at_eof = 0;
 #if HAVE_UNISTD_H && HAVE_FCNTL_H && HAVE_SYS_SELECT_H \
     && !defined(_WIN32) && !defined(__EMSCRIPTEN__)
     if (is_console) {
@@ -639,11 +641,14 @@ sixel_chunk_from_file(
 #endif
         {
             n = fread(pchunk->buffer + pchunk->size, 1, bucket_size, f);
-        }
-        if (n == 0) {
-            break;
+            /* A GNV mailbox can return its last bytes with EOF set.
+             * Another fread after that EOF can block. */
+            at_eof = feof(f);
         }
         pchunk->size += n;
+        if (n == 0 || at_eof) {
+            break;
+        }
     }
 
     status = SIXEL_OK;
