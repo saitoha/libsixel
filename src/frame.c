@@ -1088,7 +1088,7 @@ sixel_frame_get_transparency(
 static int
 sixel_frame_palette_entries(sixel_frame_t const *frame)
 {
-    int entries, bits, mask, x, y;
+    int entries, layout, bits, mask, x, y;
     unsigned char const *row;
     int index;
 
@@ -1100,13 +1100,12 @@ sixel_frame_palette_entries(sixel_frame_t const *frame)
     }
     /* With no declared count, copy through the highest referenced entry.
      * Unused padding bits and unused registers do not establish capacity. */
-    switch (frame->format.layout) {
-    case SIXEL_PIXELFORMAT_PAL1: bits = 1; break;
-    case SIXEL_PIXELFORMAT_PAL2: bits = 2; break;
-    case SIXEL_PIXELFORMAT_PAL4: bits = 4; break;
-    case SIXEL_PIXELFORMAT_PAL8: bits = 8; break;
-    default: return entries;
+    layout = frame->format.layout;
+    if (layout < SIXEL_PIXELFORMAT_PAL1 || layout > SIXEL_PIXELFORMAT_PAL8) {
+        return entries;
     }
+    /* PAL1 through PAL8 encode the base-two exponent of the index width. */
+    bits = 1 << (layout - SIXEL_PIXELFORMAT_PAL1);
     mask = (1 << bits) - 1;
     row = frame->pixels.u8ptr;
     for (y = 0; y < frame->height && entries <= mask; ++y) {
