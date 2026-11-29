@@ -16102,6 +16102,16 @@ sixel_encoder_open_sixel_outfile(sixel_encoder_t *encoder)
     path = encoder->sixel_output_path;
     require_new = sixel_encoder_require_new_outfile(encoder);
     flags = O_RDWR | O_CREAT;
+#if defined(LIBSIXEL_OPENVMS) && SIXEL_HAVE_FD_TRUNCATE
+    if (encoder->defer_sixel_outfile) {
+        /* RMS can deny the writer open while redirected stdin holds the
+         * file. Check its identity before acquiring the writer lock too. */
+        status = sixel_encoder_check_outfile_inputs(encoder, -1, path);
+        if (SIXEL_FAILED(status)) {
+            return status;
+        }
+    }
+#endif
     if (require_new) {
         flags |= O_EXCL;
     } else if (!encoder->defer_sixel_outfile || !SIXEL_HAVE_FD_TRUNCATE) {

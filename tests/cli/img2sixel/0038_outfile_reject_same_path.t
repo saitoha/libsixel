@@ -13,11 +13,15 @@ set -v
 test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}"
 fixture="${TOP_SRCDIR}/tests/data/inputs/snake_16.png"
 input="${ARTIFACT_LOCAL_DIR}/$$-input.six"
-cat "$fixture" >"$input"
+# Use a binary copy because GNV cat can append a record newline.
+dd if="$fixture" of="$input" 2>/dev/null || {
+    printf '\n%s\n' 'not ok 1 - could not seed the test file'
+    exit 0
+}
 status=0
 trace=$(set +xv; ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -7 '-Lbuiltin!' \
     -o "$input" "$input" 2>&1 >"${ARTIFACT_LOCAL_DIR}/stdout") || status=$?
-cmp -s "$fixture" "$input" || {
+"$SIXEL_TEST_COMPARE" -s "$fixture" "$input" || {
     printf '\n%s\n' 'not ok 1 - same-path input contents changed'
     exit 0
 }

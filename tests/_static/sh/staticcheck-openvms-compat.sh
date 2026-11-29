@@ -185,6 +185,75 @@ for cmp_probe_status in 0 1 2; do
         -s "$src_root/tests/first file" "$src_root/second file"
 done
 
+# GNV can add a record newline when cat reads a binary fixture or a converter
+# writes through redirected stdout. These tests compare actual file bytes.
+for output_test in \
+    "$src_root"/tests/cli/img2sixel/003[89]_outfile_*.t \
+    "$src_root"/tests/cli/img2sixel/004[0-4]_outfile_*.t \
+    "$src_root"/tests/cli/progressive/001[56]_*.t
+do
+    test_path=${output_test#"$src_root/"}
+    # shellcheck disable=SC2016
+    require_fixed 'dd if="$fixture" of=' "$test_path"
+    # shellcheck disable=SC2016
+    require_fixed '"$SIXEL_TEST_COMPARE" -s ' "$test_path"
+    if grep -E '^[[:space:]]*cat[[:space:]].*>' "$output_test" >/dev/null; then
+        fail "$test_path must seed its file without GNV text conversion"
+    fi
+done
+
+progressive_override=tests/cli/progressive/0017_icc_overrides_keep_outfile.t
+progressive_named=tests/cli/progressive/0018_progressive_named_outfile.t
+# shellcheck disable=SC2016
+require_fixed '-o "${ARTIFACT_LOCAL_DIR}/expected"' "$progressive_override"
+# shellcheck disable=SC2016
+require_fixed '-o "$expected"' "$progressive_named"
+for test_path in "$progressive_override" "$progressive_named"; do
+    # shellcheck disable=SC2016
+    require_fixed '"$SIXEL_TEST_COMPARE" -s ' "$test_path"
+    if grep -E '>[[:space:]]*"[^"]*expected"' \
+            "$src_root/$test_path" >/dev/null; then
+        fail "$test_path must capture its reference through a named output"
+    fi
+done
+
+# RMS can deny a writer open while redirected stdin holds the same file.
+# Keep both the pre-open alias check and the opened-descriptor check.
+awk '
+    /^sixel_encoder_open_sixel_outfile\(/ { output = 1 }
+    output && /^}/ { exit }
+    output && /^#if defined\(LIBSIXEL_OPENVMS\)/ { vms = 1 }
+    output && /^#endif/ { vms = 0 }
+    vms && /sixel_encoder_check_outfile_inputs\(encoder, -1, path\)/ &&
+        !opened { precheck = 1 }
+    vms && precheck && /if \(SIXEL_FAILED\(status\)\)/ { reject = 1 }
+    vms && reject && /return status;/ { rejected = 1 }
+    output && /fd = sixel_compat_open\(/ { opened = rejected ? 1 : -1 }
+    opened == 1 &&
+        /sixel_encoder_check_outfile_inputs\(encoder, fd, path\)/ {
+        descriptor = 1
+    }
+    descriptor && /SIXEL_SUCCEEDED\(status\).*sixel_compat_truncate_output/ {
+        guarded = 1
+    }
+    END { exit !guarded }
+' "$src_root/src/encoder.c" ||
+    fail "OpenVMS output must reject aliases before open and recheck before truncation"
+
+# A GNV mailbox can report bytes and EOF together. Preserve those bytes and
+# leave the loop without asking the C runtime to read again.
+awk '
+    /^sixel_chunk_from_file\(/ { chunk = 1 }
+    chunk && /^}/ { exit }
+    chunk && /n = fread\(/ { read_bytes = 1 }
+    read_bytes && /at_eof = feof\(f\);/ { eof = 1 }
+    eof && /pchunk->size \+= n;/ { saved = 1 }
+    saved && /if \(n == 0 \|\| at_eof\)/ { finished = 1 }
+    finished && /^[[:space:]]*break;/ { stopped = 1 }
+    END { exit !stopped }
+' "$src_root/src/chunk.c" ||
+    fail "image input must save the final bytes and stop once fread reports EOF"
+
 require_fixed 'extern void __posix_exit(int);' \
     tests/test_runner.c
 require_fixed '__posix_exit(status);' \
