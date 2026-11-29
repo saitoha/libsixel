@@ -12,6 +12,8 @@
 #include "src/palette.h"
 
 #if defined(HAVE_METAL)
+#include <sys/mman.h>
+
 static float
 test_x_noise(unsigned int x, unsigned int y, unsigned int channel)
 {
@@ -26,7 +28,7 @@ test_x_frame(sixel_allocator_t *allocator,
     sixel_gpu_positional_dither_rgbf32_interface_t *dither, int width,
     int height, sixel_gpu_lookup_rgbf32_program_view_t const *view)
 {
-    enum { capacity = 1030 };
+    enum { capacity = 4129 };
     /* Adjacent FP32 values and a duplicate exercise distance repairs.
      * The other entries distinguish ordinary and extended queries. */
     static float const palette[] = {
@@ -47,14 +49,19 @@ test_x_frame(sixel_allocator_t *allocator,
     sixel_dither_t *cpu;
     sixel_palette_float32_entries_request_t entries;
     unsigned char bytes[15] = { 0 };
-    float pixels[3 * capacity], noise;
+    float *pixels, noise;
     sixel_index_t *expected, indexes[capacity];
     unsigned int i, c, count, stride;
+    size_t pixel_bytes;
     SIXELSTATUS status;
     int result;
 
     stride = (unsigned int)width;
     count = stride * (unsigned int)height;
+    pixel_bytes = (size_t)count * 3U * sizeof(*pixels);
+    pixels = mmap(NULL, pixel_bytes, PROT_READ | PROT_WRITE,
+        MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (pixels == MAP_FAILED) return 1;
     for (i = 0; i < count; ++i) {
         for (c = 0; c < 3; ++c) {
             noise = test_x_noise(i % stride, i / stride, c);
@@ -62,7 +69,10 @@ test_x_frame(sixel_allocator_t *allocator,
         }
     }
     status = sixel_dither_new(&cpu, 5, allocator);
-    if (status != SIXEL_OK) return 1;
+    if (status != SIXEL_OK) {
+        (void)munmap(pixels, pixel_bytes);
+        return 1;
+    }
     sixel_dither_set_palette(cpu, bytes);
     sixel_dither_set_diffusion_type(cpu, SIXEL_DIFFUSE_X_DITHER);
     sixel_dither_set_lut_policy(cpu, SIXEL_LUT_POLICY_NONE);
@@ -111,6 +121,7 @@ test_x_frame(sixel_allocator_t *allocator,
 end:
     if (expected != NULL) sixel_allocator_free(allocator, expected);
     sixel_dither_unref(cpu);
+    (void)munmap(pixels, pixel_bytes);
     return result;
 }
 #endif
@@ -168,6 +179,9 @@ test_x_dither_metal_float32_indexes(int argc, char **argv)
     /* Cross the 512-coordinate period separately on both axes. */
     result = test_x_frame(allocator, dither, 515, 2, view) ||
         test_x_frame(allocator, dither, 2, 514, view);
+    /* Exercise a shared whole-page prefix followed by a staged tail. */
+    if (result == 0 && view != NULL)
+        result = test_x_frame(allocator, dither, 4129, 1, view);
     dither->vtbl->unref(dither);
     sixel_allocator_unref(allocator);
     return result;

@@ -31,6 +31,8 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <dispatch/dispatch.h>
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
 
 #include <pthread.h>
 #include <stdint.h>
@@ -47,6 +49,11 @@
 #include "gpu-runtime-metal.h"
 #include "gpu-lookup-metal.h"
 #include "loader-common.h"
+
+/* Older Metal SDKs lack this declaration. Probe the selector before use. */
+@protocol SixelMetalUnifiedMemory
+- (BOOL)hasUnifiedMemory;
+@end
 
 typedef struct sixel_gpu_metal_params {
     uint32_t pixel_count;
@@ -420,6 +427,52 @@ sixel_gpu_palette_metal_prepare_async(void)
                 }
             });
     });
+}
+
+id<MTLBuffer>
+sixel_gpu_metal_borrow_input_pages(id<MTLDevice> device, void const *pixels,
+    size_t size, size_t stride, size_t *borrowed)
+{
+    mach_vm_address_t address, start;
+    mach_vm_size_t region_size;
+    vm_region_basic_info_data_64_t info;
+    mach_msg_type_number_t info_count;
+    mach_port_t object;
+    kern_return_t result;
+    id<MTLBuffer> buffer;
+    size_t length;
+
+    *borrowed = 0;
+    if (pixels == NULL || stride == 0 || stride > vm_page_size) return nil;
+    if (![device respondsToSelector:@selector(hasUnifiedMemory)] ||
+            ![(id<SixelMetalUnifiedMemory>)device hasUnifiedMemory]) {
+        return nil;
+    }
+    if ((uintptr_t)pixels % vm_page_size != 0) return nil;
+    /* Never map bytes beyond the input or split a packed pixel. */
+    length = size - size % vm_page_size;
+    while (length % stride != 0) length -= vm_page_size;
+    if (length == 0) return nil;
+
+    address = (mach_vm_address_t)(uintptr_t)pixels;
+    start = address;
+    info_count = VM_REGION_BASIC_INFO_COUNT_64;
+    object = MACH_PORT_NULL;
+    result = mach_vm_region(mach_task_self(), &start, &region_size,
+        VM_REGION_BASIC_INFO_64, (vm_region_info_t)&info, &info_count, &object);
+    if (object != MACH_PORT_NULL)
+        (void)mach_port_deallocate(mach_task_self(), object);
+    if (result != KERN_SUCCESS || start > address ||
+            address - start > region_size ||
+            length > region_size - (address - start) ||
+            (info.protection & (VM_PROT_READ | VM_PROT_WRITE)) !=
+                (VM_PROT_READ | VM_PROT_WRITE)) {
+        return nil;
+    }
+    buffer = [device newBufferWithBytesNoCopy:(void *)pixels length:length
+        options:MTLResourceStorageModeShared deallocator:nil];
+    if (buffer != nil) *borrowed = length;
+    return buffer;
 }
 
 static id<MTLComputePipelineState>

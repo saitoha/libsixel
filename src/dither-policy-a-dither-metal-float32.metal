@@ -20,6 +20,8 @@ kernel void sixel_gpu_palette_rgbf32_a_dither(
 #if defined(A_FP32_LOOKUP_PROGRAM)
     device const uchar *workspace [[buffer(7)]],
     device atomic_uint *recheck_masks [[buffer(8)]],
+    device const packed_float3 *tail [[buffer(9)]],
+    constant uint &tail_start [[buffer(10)]],
 #endif
     uint gid [[thread_position_in_grid]])
 {
@@ -42,7 +44,12 @@ kernel void sixel_gpu_palette_rgbf32_a_dither(
     x = (gid % params.width) & 255u;
     y = (gid / params.width) & 255u;
     phase = ((x + 236u * y) + uint3(0u, 67u, 134u)) * 119u;
+#if defined(A_FP32_LOOKUP_PROGRAM)
+    sample = gid < tail_start ? float3(pixels[gid])
+        : float3(tail[gid - tail_start]);
+#else
     sample = float3(pixels[gid]);
+#endif
     noise = (float3(phase & 255u) / 128.0f - 1.0f) * params.strength;
     shift = noise * (32.0f / 255.0f);
     query = sample + shift;
