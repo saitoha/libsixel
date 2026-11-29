@@ -57,6 +57,7 @@ if ! awk -f "$generator" \
     "$src_root"/src/dither-policy-none-webgpu-8bit.h \
     "$src_root"/src/dither-policy-none-metal-float32.h \
     "$src_root"/src/dither-policy-a-dither-metal-float32.h \
+    "$src_root"/src/dither-policy-x-dither-metal-float32.h \
     "$src_root"/src/dither-policy-a-dither-gpu.h \
     "$src_root"/src/dither-policy-x-dither-gpu.h \
     "$src_root"/src/dither-policy-bluenoise-gpu.h \

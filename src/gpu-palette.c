@@ -418,8 +418,19 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     void *object;
     SIXELSTATUS status;
 
-    class_id = request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER
-        ? "dither/a_dither.metal.float32" : "dither/none.metal.float32";
+    switch (request->method_for_diffuse) {
+    case SIXEL_DIFFUSE_NONE:
+        class_id = "dither/none.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_A_DITHER:
+        class_id = "dither/a_dither.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_X_DITHER:
+        class_id = "dither/x_dither.metal.float32";
+        break;
+    default:
+        return SIXEL_FEATURE_ERROR;
+    }
     allocator = request->allocator;
     if (allocator == NULL) {
         status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
@@ -432,7 +443,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         status = factory->vtbl->create(factory, class_id, allocator, &object);
         factory->vtbl->unref(factory);
         if (status == SIXEL_OK &&
-                request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER) {
+                request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             positional = object;
             status = positional->vtbl->apply(positional,
                 (float const *)request->pixels, request->width, request->height,
@@ -490,7 +501,8 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
                 (size_t)request->palette_float_depth &&
             request->lut_policy == SIXEL_LUT_POLICY_NONE &&
             (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER) &&
+             request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER) &&
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {
