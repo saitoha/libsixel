@@ -147,6 +147,8 @@
 #include "filter-factory.h"
 #include "gpu-palette.h"
 #include "gpu-program.h"
+#include "lookup-policy-5bit-metal-float32.h"
+#include "lookup-policy-6bit-metal-float32.h"
 #include "lookup-policy-blockcull-metal-float32.h"
 #include "lookup-policy-gpu.h"
 #include "filter-palette.h"
@@ -20538,15 +20540,20 @@ sixel_encoder_encode_owned(
                 encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
                 ? encoder->method_for_diffuse : SIXEL_DIFFUSE_NONE,
                 encoder->lut_policy);
+        } else if (encoder->precision_requested ==
+                   SIXEL_OPTION_PRECISION_FLOAT32 &&
+                   encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
+            if (encoder->lut_policy == SIXEL_LUT_POLICY_5BIT) {
+                sixel_lookup_policy_5bit_metal_float32_prepare_async();
+            } else if (encoder->lut_policy == SIXEL_LUT_POLICY_6BIT) {
+                sixel_lookup_policy_6bit_metal_float32_prepare_async();
+            } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
+                sixel_lookup_policy_blockcull_metal_float32_prepare_async();
+            }
         } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
                    encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
-            if (encoder->precision_requested ==
-                    SIXEL_OPTION_PRECISION_FLOAT32) {
-                sixel_lookup_policy_blockcull_metal_float32_prepare_async();
-            } else {
-                sixel_gpu_palette_metal_prepare_async(SIXEL_DIFFUSE_NONE,
-                                                     encoder->lut_policy);
-            }
+            sixel_gpu_palette_metal_prepare_async(SIXEL_DIFFUSE_NONE,
+                                                 encoder->lut_policy);
         }
     }
 #endif

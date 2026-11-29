@@ -10,9 +10,9 @@
 #if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 #include <pthread.h>
 #endif
-/* Readable source: lookup-policy-5bit-fractional-gpu.metal. */
+/* Readable source: lookup-policy-5bit-metal-8bit-fractional.metal. */
 static char const * const lookup5_chunks[] = {
-#include <generated-metal/lookup-policy-5bit-fractional-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-5bit-metal-8bit-fractional-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-5bit-gpu.glsl. */

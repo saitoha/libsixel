@@ -712,8 +712,8 @@ static char const *const sixel_hb_resident_source[] = {
 };
 
 static char const *const sixel_km_resident_sources[] = {
-#include <generated-metal/lookup-policy-6bit-gpu-shader.inc.h>
-#include <generated-metal/lookup-policy-6bit-gpu-query-shader.inc.h>
+#include <generated-metal/lookup-policy-6bit-metal-8bit-shader.inc.h>
+#include <generated-metal/lookup-policy-6bit-metal-8bit-query-shader.inc.h>
 #include <generated-metal/palette-kmeans-resident-shader.inc.h>
 };
 

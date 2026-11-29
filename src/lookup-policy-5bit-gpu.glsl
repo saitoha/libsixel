@@ -2,7 +2,7 @@
 /* Accel: LOOKUP-5BIT vulkan */
 /*
  * 5bit cell-center lookup in the "vulkan.lookup-rgb8.v1" program ABI,
- * a port of lookup-policy-5bit-gpu.metal and its fractional form. The
+ * a port of lookup-policy-5bit-metal-8bit.metal and its fractional form. The
  * builder fills one byte per cell with the palette entry nearest to that
  * cell's center, lowest index on ties. The table is immutable for a
  * palette, so it does not depend on the CPU first-query memo's traversal

@@ -91,6 +91,8 @@
 #include "loader-manager.h"
 #include "timeline-logger.h"
 #include "lookup-policy-blockcull-metal-float32.h"
+#include "lookup-policy-5bit-metal-float32.h"
+#include "lookup-policy-6bit-metal-float32.h"
 
 typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
     sixel_allocator_t *allocator,
@@ -661,6 +663,16 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_113 0
 #endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_114 sixel_lookup_policy_5bit_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_114 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_115 sixel_lookup_policy_6bit_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_115 0
+#endif
 %}
 struct sixel_factory_classid_entry {
     char const *name;
@@ -780,4 +792,6 @@ quant/heckbert.gpu, SIXEL_FACTORY_CLASSID_CREATE_110
 loader/manager, SIXEL_FACTORY_CLASSID_CREATE_111
 diagnostics/timeline-logger, SIXEL_FACTORY_CLASSID_CREATE_112
 lookup/blockcull.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_113
+lookup/5bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_114
+lookup/6bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_115
 %%

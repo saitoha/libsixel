@@ -2783,6 +2783,72 @@ struct sixel_gpu_lookup_rgbf32_interface {
     sixel_gpu_lookup_rgbf32_vtbl_t const *vtbl;
 };
 
+/* The scratch flag proves the destination can be written before a command
+ * completes. Callers publish scratch output only on success. */
+typedef struct sixel_gpu_cell_lookup_rgbf32_interface
+    sixel_gpu_cell_lookup_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - map FP32 RGB queries through conservative palette cells
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("map FP32 RGB queries through conservative palette cells")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_cell_lookup_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS map(in float const *pixels, in size_t pixel_count,
+ *         in float const *palette, in int ncolors, out sixel_index_t *indexes,
+ *         in int scratch);
+ * };
+ */
+
+typedef struct sixel_gpu_cell_lookup_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_cell_lookup_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_cell_lookup_rgbf32_interface_t *self);
+    SIXELSTATUS (*map)(
+        sixel_gpu_cell_lookup_rgbf32_interface_t *self,
+        float const *pixels,
+        size_t pixel_count,
+        float const *palette,
+        int ncolors,
+        sixel_index_t *indexes,
+        int scratch);
+} sixel_gpu_cell_lookup_rgbf32_vtbl_t;
+
+struct sixel_gpu_cell_lookup_rgbf32_interface {
+    sixel_gpu_cell_lookup_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("lookup/5bit.metal.float32")]
+ * coclass lookup_policy_5bit_metal_float32 {
+ *     [default] interface gpu_cell_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/6bit.metal.float32")]
+ * coclass lookup_policy_6bit_metal_float32 {
+ *     [default] interface gpu_cell_lookup_rgbf32;
+ * };
+ */
+
 /*
  * IDL coclass:
  * [classid("lookup/ordered.metal.float32")]

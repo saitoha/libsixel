@@ -1795,6 +1795,32 @@ interface gpu_lookup_rgbf32 {
         out gpu_lookup_rgbf32_program_view *view);
 };
 
+/* The scratch flag proves the destination can be written before a command
+ * completes. Callers publish scratch output only on success. */
+[component, refcounted]
+[responsibility("map FP32 RGB queries through conservative palette cells")]
+[forbid_state("frame_history", "terminal_callback")]
+interface gpu_cell_lookup_rgbf32 {
+    [lifetime(retained)]
+    void ref();
+    [lifetime(release)]
+    void unref();
+    [mutates]
+    SIXELSTATUS map(in float const *pixels, in size_t pixel_count,
+        in float const *palette, in int ncolors, out sixel_index_t *indexes,
+        in int scratch);
+};
+
+[classid("lookup/5bit.metal.float32")]
+coclass lookup_policy_5bit_metal_float32 {
+    [default] interface gpu_cell_lookup_rgbf32;
+};
+
+[classid("lookup/6bit.metal.float32")]
+coclass lookup_policy_6bit_metal_float32 {
+    [default] interface gpu_cell_lookup_rgbf32;
+};
+
 [classid("lookup/ordered.metal.float32")]
 coclass lookup_policy_ordered_metal_float32 {
     [default] interface gpu_lookup_rgbf32;

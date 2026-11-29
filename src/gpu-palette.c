@@ -418,6 +418,10 @@ int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
+    if (lut_policy == SIXEL_LUT_POLICY_5BIT ||
+            lut_policy == SIXEL_LUT_POLICY_6BIT) {
+        return method_for_diffuse == SIXEL_DIFFUSE_NONE;
+    }
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
             lut_policy != SIXEL_LUT_POLICY_BLOCKCULL) {
@@ -578,6 +582,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
     sixel_gpu_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_cell_lookup_rgbf32_interface_t *cell;
     sixel_gpu_blockcull_rgbf32_interface_t *blockcull;
     sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
     sixel_gpu_lookup_rgbf32_program_view_t program;
@@ -613,6 +618,10 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             class_id = "lookup/ordered.metal.float32";
         } else if (request->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
             class_id = "lookup/blockcull.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_5BIT) {
+            class_id = "lookup/5bit.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_6BIT) {
+            class_id = "lookup/6bit.metal.float32";
         }
         break;
     case SIXEL_DIFFUSE_A_DITHER:
@@ -742,6 +751,16 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                 (float const *)request->pixels, request->width, request->height,
                 request->palette_float, request->ncolors, request->dest);
             blockcull->vtbl->unref(blockcull);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+                (request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
+                 request->lut_policy == SIXEL_LUT_POLICY_6BIT)) {
+            cell = object;
+            status = cell->vtbl->map(cell,
+                (float const *)request->pixels, request->pixel_count,
+                request->palette_float, request->ncolors, request->dest,
+                request->fp32_dest_scratch);
+            cell->vtbl->unref(cell);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
                 request->lut_policy == SIXEL_LUT_POLICY_ORDERED) {
