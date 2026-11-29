@@ -657,8 +657,8 @@ sixel_gpu_palette_metal_fill_params(
 }
 
 #include "lookup-policy-none-metal-8bit-host.inc.h"
-#include "lookup-policy-5bit-gpu-metal.inc.h"
-#include "lookup-policy-6bit-gpu-metal.inc.h"
+#include "lookup-policy-5bit-metal-8bit-host.inc.h"
+#include "lookup-policy-6bit-metal-8bit-host.inc.h"
 #include "lookup-policy-fhedt-gpu-metal.inc.h"
 #include "lookup-policy-eytzinger-gpu-metal.inc.h"
 #include "lookup-policy-gridlut-gpu-metal.inc.h"

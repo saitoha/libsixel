@@ -9990,6 +9990,8 @@ EXTRA_DIST += dither/bluenoise/0056_gpu_blue_reconfigure.t
 EXTRA_DIST += lookup/none/0007_gpu_interleaved_consumers.t \
     lookup/5bit/0066_gpu_interleaved_consumers.t \
     lookup/6bit/0066_gpu_interleaved_consumers.t \
+    lookup/5bit/0067_metal_float32_wire.t \
+    lookup/6bit/0067_metal_float32_wire.t \
     lookup/fhedt/0173_gpu_interleaved_consumers.t \
     lookup/eytzinger/0063_gpu_interleaved_consumers.t \
     lookup/ordered/0088_gpu_interleaved_consumers.t \

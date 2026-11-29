@@ -117,6 +117,8 @@
 #include "loader-manager.h"
 #include "timeline-logger.h"
 #include "lookup-policy-blockcull-metal-float32.h"
+#include "lookup-policy-5bit-metal-float32.h"
+#include "lookup-policy-6bit-metal-float32.h"
 
 typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
     sixel_allocator_t *allocator,
@@ -687,17 +689,27 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_113 0
 #endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_114 sixel_lookup_policy_5bit_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_114 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_115 sixel_lookup_policy_6bit_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_115 0
+#endif
 struct sixel_factory_classid_entry {
     char const *name;
     sixel_factory_class_new_fn create;
 };
 
-#define TOTAL_KEYWORDS 113
+#define TOTAL_KEYWORDS 115
 #define MIN_WORD_LENGTH 9
 #define MAX_WORD_LENGTH 30
-#define MIN_HASH_VALUE 16
+#define MIN_HASH_VALUE 20
 #define MAX_HASH_VALUE 188
-/* maximum key range = 173, duplicates = 0 */
+/* maximum key range = 169, duplicates = 0 */
 
 #ifdef __GNUC__
 __inline
@@ -716,13 +728,13 @@ sixel_factory_classid_hash (register const char *str, register unsigned int len)
       189, 189, 189, 189, 189, 189, 189, 189, 189, 189,
       189, 189, 189, 189, 189, 189, 189, 189, 189, 189,
       189, 189, 189, 189, 189,   7,   3,   7, 189,  77,
-       31,  52, 189,  12,   8, 189,  52, 189, 189, 189,
+       31,  52, 189,   7,   6, 189,  52, 189, 189, 189,
       189, 189, 189, 189, 189, 189, 189, 189, 189, 189,
       189, 189, 189, 189, 189, 189, 189, 189, 189, 189,
       189, 189, 189, 189, 189, 189, 189, 189, 189, 189,
       189, 189, 189, 189, 189, 189, 189,   3,   8,  71,
-       25,   4,   4,  95,   9,   7,  25,  68,   3,  45,
-       23,  12,  11,  14,   3,  12,   3,  42,  10,   3,
+       25,   4,   4,  95,   6,   7,  25,  68,   3,  45,
+       23,  12,  11,  14,   3,  12,   3,  42,  13,   7,
        65, 189,  16, 189, 189, 189, 189, 189, 189, 189,
       189, 189, 189, 189, 189, 189, 189, 189, 189, 189,
       189, 189, 189, 189, 189, 189, 189, 189, 189, 189,
@@ -779,9 +791,10 @@ sixel_factory_classid_hash (register const char *str, register unsigned int len)
 static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[] =
   {
     {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"", 0}, {"", 0},
     {"loader/wic", SIXEL_FACTORY_CLASSID_CREATE_100},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"image/frame", SIXEL_FACTORY_CLASSID_CREATE_108},
     {"", 0},
     {"loader/libtiff", SIXEL_FACTORY_CLASSID_CREATE_97},
@@ -790,16 +803,17 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"lookup/rbc.8bit", SIXEL_FACTORY_CLASSID_CREATE_19},
     {"io/sixel-writer", SIXEL_FACTORY_CLASSID_CREATE_103},
     {"quant/palette", SIXEL_FACTORY_CLASSID_CREATE_109},
-    {"loader/libwebp", SIXEL_FACTORY_CLASSID_CREATE_98},
-    {"", 0},
     {"lookup/6bit.float32", SIXEL_FACTORY_CLASSID_CREATE_4},
-    {"lookup/vptree.8bit", SIXEL_FACTORY_CLASSID_CREATE_21},
-    {"lookup/6bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_3},
-    {"lookup/rbc.float32", SIXEL_FACTORY_CLASSID_CREATE_20},
     {"lookup/5bit.float32", SIXEL_FACTORY_CLASSID_CREATE_2},
-    {"", 0},
+    {"lookup/6bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_3},
     {"lookup/5bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_1},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"loader/libwebp", SIXEL_FACTORY_CLASSID_CREATE_98},
+    {"lookup/rbc.float32", SIXEL_FACTORY_CLASSID_CREATE_20},
+    {"lookup/vptree.8bit", SIXEL_FACTORY_CLASSID_CREATE_21},
+    {"", 0}, {"", 0}, {"", 0},
+    {"lookup/6bit.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_115},
+    {"lookup/5bit.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_114},
+    {"", 0},
     {"quant/heckbert.gpu", SIXEL_FACTORY_CLASSID_CREATE_110},
     {"", 0}, {"", 0}, {"", 0},
     {"loader/builtin", SIXEL_FACTORY_CLASSID_CREATE_89},
@@ -843,10 +857,10 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"dither/sierra2.gpu", SIXEL_FACTORY_CLASSID_CREATE_79},
     {"dither/sierra2.8bit", SIXEL_FACTORY_CLASSID_CREATE_68},
     {"dither/lso2.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_50},
-    {"lookup/vptree.float32", SIXEL_FACTORY_CLASSID_CREATE_22},
+    {"image/chunk", SIXEL_FACTORY_CLASSID_CREATE_107},
     {"lookup/mono-darkbg.float32", SIXEL_FACTORY_CLASSID_CREATE_14},
     {"lookup/mono-lightbg.8bit", SIXEL_FACTORY_CLASSID_CREATE_15},
-    {"image/chunk", SIXEL_FACTORY_CLASSID_CREATE_107},
+    {"lookup/vptree.float32", SIXEL_FACTORY_CLASSID_CREATE_22},
     {"dither/sierra2.float32", SIXEL_FACTORY_CLASSID_CREATE_69},
     {"lookup/mono-lightbg.float32", SIXEL_FACTORY_CLASSID_CREATE_16},
     {"dither/fs.8bit", SIXEL_FACTORY_CLASSID_CREATE_56},
