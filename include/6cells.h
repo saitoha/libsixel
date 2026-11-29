@@ -2833,6 +2833,7 @@ struct sixel_gpu_dither_rgbf32_interface {
 
 /* Synchronous positional dither uses full-frame coordinates and the
  * caller's optional strength override. It borrows dense RGB triples. */
+    /* Scratch indexes cannot alias an input and can change on error. */
 typedef struct sixel_gpu_positional_dither_rgbf32_interface
     sixel_gpu_positional_dither_rgbf32_interface_t;
 
@@ -2869,6 +2870,13 @@ typedef struct sixel_gpu_positional_dither_rgbf32_interface
  *         out sixel_index_t *indexes);
  *     [mutates]
  *     void prepare_lookup(in gpu_lookup_rgbf32_program_view const *lookup);
+ *     [mutates]
+ *     SIXELSTATUS apply_in_scratch(
+ *         in float const *pixels, in int width,
+ *         in int height, in float const *palette, in int ncolors,
+ *         in float strength, in int strength_override,
+ *         in gpu_lookup_rgbf32_program_view const *lookup,
+ *         out sixel_index_t *indexes);
  * };
  */
 
@@ -2899,6 +2907,17 @@ typedef struct sixel_gpu_positional_dither_rgbf32_vtbl {
     void (*prepare_lookup)(
         sixel_gpu_positional_dither_rgbf32_interface_t *self,
         sixel_gpu_lookup_rgbf32_program_view_t const *lookup);
+    SIXELSTATUS (*apply_in_scratch)(
+        sixel_gpu_positional_dither_rgbf32_interface_t *self,
+        float const *pixels,
+        int width,
+        int height,
+        float const *palette,
+        int ncolors,
+        float strength,
+        int strength_override,
+        sixel_gpu_lookup_rgbf32_program_view_t const *lookup,
+        sixel_index_t *indexes);
 } sixel_gpu_positional_dither_rgbf32_vtbl_t;
 
 struct sixel_gpu_positional_dither_rgbf32_interface {
@@ -2936,6 +2955,7 @@ typedef struct sixel_gpu_bluenoise_rgbf32_request {
     int gradient_height;
 } sixel_gpu_bluenoise_rgbf32_request_t;
 
+    /* Scratch indexes cannot alias an input and can change on error. */
 typedef struct sixel_gpu_bluenoise_dither_rgbf32_interface
     sixel_gpu_bluenoise_dither_rgbf32_interface_t;
 
@@ -2970,6 +2990,11 @@ typedef struct sixel_gpu_bluenoise_dither_rgbf32_interface
  *         out sixel_index_t *indexes);
  *     [mutates]
  *     void prepare_lookup(in gpu_lookup_rgbf32_program_view const *lookup);
+ *     [mutates]
+ *     SIXELSTATUS apply_in_scratch(
+ *         in gpu_bluenoise_rgbf32_request const *request,
+ *         in gpu_lookup_rgbf32_program_view const *lookup,
+ *         out sixel_index_t *indexes);
  * };
  */
 
@@ -2988,6 +3013,11 @@ typedef struct sixel_gpu_bluenoise_dither_rgbf32_vtbl {
     void (*prepare_lookup)(
         sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
         sixel_gpu_lookup_rgbf32_program_view_t const *lookup);
+    SIXELSTATUS (*apply_in_scratch)(
+        sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
+        sixel_gpu_bluenoise_rgbf32_request_t const *request,
+        sixel_gpu_lookup_rgbf32_program_view_t const *lookup,
+        sixel_index_t *indexes);
 } sixel_gpu_bluenoise_dither_rgbf32_vtbl_t;
 
 struct sixel_gpu_bluenoise_dither_rgbf32_interface {

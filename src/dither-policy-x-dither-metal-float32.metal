@@ -7,6 +7,10 @@ struct PositionalParams {
     float strength;
 };
 
+#if defined(X_FP32_LOOKUP_PROGRAM)
+constant uint x_rgbf32_recheck_limit = 1024u;
+#endif
+
 /* Accel: DITHER-X-DITHER metal-fp32 */
 kernel void sixel_gpu_palette_rgbf32_x_dither(
     device const packed_float3 *pixels [[buffer(0)]],
@@ -19,9 +23,11 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     constant PositionalParams &params [[buffer(3)]],
 #if defined(X_FP32_LOOKUP_PROGRAM)
     device const uchar *workspace [[buffer(7)]],
-    device atomic_uint *recheck_masks [[buffer(8)]],
+    device uint *recheck_state [[buffer(8)]],
     device const packed_float3 *tail [[buffer(9)]],
     constant uint &tail_start [[buffer(10)]],
+    device uchar *index_tail [[buffer(11)]],
+    constant uint &index_tail_start [[buffer(12)]],
 #endif
     uint gid [[thread_position_in_grid]])
 {
@@ -63,12 +69,29 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     float error = 2.0f * (uncertainty.x + uncertainty.y + uncertainty.z);
     index = lookup_rgbf32_certified(query, palette, params.colors,
                                     workspace, error);
-    packed_indexes[gid] = uchar(index);
-    /* Mark only the pixels the host must revisit. One word covers 32
-     * output bytes, independent of the GPU's execution width. */
-    if (index >= params.colors)
-        atomic_fetch_or_explicit(&recheck_masks[gid / 32u], 1u << (gid % 32u),
-                                 memory_order_relaxed);
+    if (index >= params.colors) {
+        device atomic_uint *flags = (device atomic_uint *)recheck_state;
+        if (params.colors < 256u) {
+            /* Reserve 255 for uncertain output. Once the sparse list
+             * fills, the host finds those entries in the byte plane. */
+            if (atomic_load_explicit(flags, memory_order_relaxed) <=
+                    x_rgbf32_recheck_limit) {
+                uint slot = atomic_fetch_add_explicit(flags, 1u,
+                                                     memory_order_relaxed);
+                if (slot < x_rgbf32_recheck_limit)
+                    recheck_state[1u + slot] = gid;
+            }
+            index = 255u;
+        } else {
+            atomic_fetch_or_explicit(&flags[gid / 32u], 1u << (gid % 32u),
+                                     memory_order_relaxed);
+        }
+    }
+    if (gid < index_tail_start) {
+        packed_indexes[gid] = uchar(index);
+    } else {
+        index_tail[gid - index_tail_start] = uchar(index);
+    }
 #else
     minimum = INFINITY;
     best_lower = INFINITY;

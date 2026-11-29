@@ -5049,6 +5049,7 @@ sixel_dither_apply_palette(
         gpu_request.policy = dither->gpu_policy;
         gpu_request.auto_threshold = dither->gpu_palette_threshold;
         gpu_request.dest = dest;
+        gpu_request.fp32_dest_scratch = dest_owned;
         gpu_request.pixels = input_pixels;
         gpu_request.pixel_count = total_pixels;
         gpu_request.width = width;

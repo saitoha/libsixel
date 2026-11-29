@@ -1826,6 +1826,14 @@ interface gpu_positional_dither_rgbf32 {
         out sixel_index_t *indexes);
     [mutates]
     void prepare_lookup(in gpu_lookup_rgbf32_program_view const *lookup);
+    /* Scratch indexes cannot alias an input and can change on error. */
+    [mutates]
+    SIXELSTATUS apply_in_scratch(
+        in float const *pixels, in int width,
+        in int height, in float const *palette, in int ncolors,
+        in float strength, in int strength_override,
+        in gpu_lookup_rgbf32_program_view const *lookup,
+        out sixel_index_t *indexes);
 };
 
 [classid("dither/a_dither.metal.float32")]
@@ -1871,6 +1879,12 @@ interface gpu_bluenoise_dither_rgbf32 {
         out sixel_index_t *indexes);
     [mutates]
     void prepare_lookup(in gpu_lookup_rgbf32_program_view const *lookup);
+    /* Scratch indexes cannot alias an input and can change on error. */
+    [mutates]
+    SIXELSTATUS apply_in_scratch(
+        in gpu_bluenoise_rgbf32_request const *request,
+        in gpu_lookup_rgbf32_program_view const *lookup,
+        out sixel_index_t *indexes);
 };
 
 [classid("dither/bluenoise.metal.float32")]
