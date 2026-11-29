@@ -36,9 +36,16 @@ directive_matches=$(cd "$tests_root" &&
         }
     ' _support/tools/tap-directive.sh tools/tap/*.t)
 
-if test -n "$matches$directive_matches"; then
+shell_status=0
+shell_matches=$(sh "$source_files_helper" "$tests_root" \
+    --name '*.t' --exclude-path '*/data/*' --exec \
+    awk -v root="$tests_root" \
+        -f "$tests_root/_static/awk/shell-words.awk" \
+        -f "$tests_root/_static/awk/test-shell-invocation.awk") || shell_status=$?
+
+if test -n "$matches$directive_matches" || test "$shell_status" -ne 0; then
     echo "not ok 1 - shell TAP tests use utilities according to policy"
-    printf '%s\n' "$matches" "$directive_matches" | sed '/^$/d; s/^/# /'
+    printf '%s\n' "$matches" "$directive_matches" "$shell_matches" | sed '/^$/d; s/^/# /'
     exit 1
 fi
 

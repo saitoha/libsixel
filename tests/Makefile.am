@@ -9399,7 +9399,6 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     tools/compare/data/octet-different.bin \
     tools/compare/data/newline.txt tools/compare/data/no-newline.txt \
     writer/png/uniform.six writer/png/colors.six writer/png/redefine.six \
-    encoder/allocation/stateless-overlap.sh \
     _support/loader/libpng/chrm_trace_control.sh \
     meson.build \
     meson-python-tap-wrapper.sh \
@@ -9527,6 +9526,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/sh/staticcheck-test-plan-single.sh \
     _static/sh/staticcheck-test-executable.sh \
     _static/sh/staticcheck-test-no-grep-awk.sh \
+    _static/awk/test-shell-invocation.awk \
     _static/sh/staticcheck-test-pattern-match.sh \
     _static/python/test_pattern_match.py \
     _static/data/test-pattern-match-whitelist.json \
