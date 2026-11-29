@@ -3034,6 +3034,7 @@ typedef struct sixel_gpu_atkinson_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_atkinson_rgbf32_request_t;
 
 typedef struct sixel_gpu_atkinson_dither_rgbf32_interface
@@ -3096,6 +3097,7 @@ typedef struct sixel_gpu_jajuni_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_jajuni_rgbf32_request_t;
 
 typedef struct sixel_gpu_jajuni_dither_rgbf32_interface
@@ -3158,6 +3160,7 @@ typedef struct sixel_gpu_stucki_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_stucki_rgbf32_request_t;
 
 typedef struct sixel_gpu_stucki_dither_rgbf32_interface
@@ -3220,6 +3223,7 @@ typedef struct sixel_gpu_burkes_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_burkes_rgbf32_request_t;
 
 typedef struct sixel_gpu_burkes_dither_rgbf32_interface
@@ -3282,6 +3286,7 @@ typedef struct sixel_gpu_sierra1_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_sierra1_rgbf32_request_t;
 
 typedef struct sixel_gpu_sierra1_dither_rgbf32_interface
@@ -3344,6 +3349,7 @@ typedef struct sixel_gpu_sierra2_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_sierra2_rgbf32_request_t;
 
 typedef struct sixel_gpu_sierra2_dither_rgbf32_interface
@@ -3406,6 +3412,7 @@ typedef struct sixel_gpu_sierra3_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_sierra3_rgbf32_request_t;
 
 typedef struct sixel_gpu_sierra3_dither_rgbf32_interface
@@ -3468,6 +3475,7 @@ typedef struct sixel_gpu_lso2_rgbf32_request {
     int ncolors;
     int scan;
     sixel_dither_policy_options_t const *options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_lso2_rgbf32_request_t;
 
 typedef struct sixel_gpu_lso2_dither_rgbf32_interface

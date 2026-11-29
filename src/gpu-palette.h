@@ -263,6 +263,9 @@ sixel_gpu_palette_lookup_available(int kind);
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_palette_apply_prepared(sixel_gpu_palette_request_t const *request);
 
+int
+sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse);
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request);
 

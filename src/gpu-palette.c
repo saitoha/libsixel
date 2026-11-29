@@ -405,6 +405,40 @@ sixel_gpu_palette_policy_claims_apply_stage(int gpu_policy,
     return 1;
 }
 
+int
+sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
+{
+#if defined(HAVE_METAL)
+    if (lut_policy != SIXEL_LUT_POLICY_NONE &&
+            lut_policy != SIXEL_LUT_POLICY_ORDERED) {
+        return 0;
+    }
+    switch (method_for_diffuse) {
+    case SIXEL_DIFFUSE_NONE:
+    case SIXEL_DIFFUSE_FS:
+    case SIXEL_DIFFUSE_ATKINSON:
+    case SIXEL_DIFFUSE_JAJUNI:
+    case SIXEL_DIFFUSE_STUCKI:
+    case SIXEL_DIFFUSE_BURKES:
+    case SIXEL_DIFFUSE_SIERRA1:
+    case SIXEL_DIFFUSE_SIERRA2:
+    case SIXEL_DIFFUSE_SIERRA3:
+    case SIXEL_DIFFUSE_LSO2:
+        return 1;
+    case SIXEL_DIFFUSE_A_DITHER:
+    case SIXEL_DIFFUSE_X_DITHER:
+    case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+        return lut_policy == SIXEL_LUT_POLICY_NONE;
+    default:
+        return 0;
+    }
+#else
+    (void)lut_policy;
+    (void)method_for_diffuse;
+    return 0;
+#endif
+}
+
 #if defined(HAVE_METAL)
 static SIXELSTATUS
 sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
@@ -413,7 +447,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_allocator_t *allocator;
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
-    sixel_gpu_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_lookup_rgbf32_interface_t *lookup, *program_lookup;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
     sixel_gpu_lookup_rgbf32_program_view_t program;
     void *lookup_object;
     sixel_gpu_positional_dither_rgbf32_interface_t *positional;
@@ -556,7 +591,23 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     status = sixel_factory_get_default(&service);
     if (status == SIXEL_OK) {
         factory = service;
-        status = factory->vtbl->create(factory, class_id, allocator, &object);
+        program_lookup = NULL;
+        lookup_program = NULL;
+        if (request->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
+                request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
+            status = factory->vtbl->create(factory,
+                "lookup/ordered.metal.float32", allocator, &lookup_object);
+            if (status == SIXEL_OK) {
+                program_lookup = lookup_object;
+                status = program_lookup->vtbl->describe_program(program_lookup,
+                    request->ncolors, &program);
+                lookup_program = &program;
+            }
+        }
+        if (status == SIXEL_OK) {
+            status = factory->vtbl->create(factory, class_id,
+                                           allocator, &object);
+        }
         if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
                 request->lut_policy == SIXEL_LUT_POLICY_ORDERED) {
@@ -574,23 +625,9 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             fs_request.ncolors = request->ncolors;
             fs_request.scan = request->method_for_scan;
             fs_request.options = request->fs_fp32_options;
-            fs_request.lookup_program = NULL;
+            fs_request.lookup_program = lookup_program;
             fs = object;
-            lookup = NULL;
-            if (request->lut_policy == SIXEL_LUT_POLICY_ORDERED) {
-                status = factory->vtbl->create(factory,
-                    "lookup/ordered.metal.float32", allocator, &lookup_object);
-                if (status == SIXEL_OK) {
-                    lookup = lookup_object;
-                    status = lookup->vtbl->describe_program(lookup,
-                        request->ncolors, &program);
-                    fs_request.lookup_program = &program;
-                }
-            }
-            if (status == SIXEL_OK) {
-                status = fs->vtbl->apply(fs, &fs_request, request->dest);
-            }
-            if (lookup != NULL) lookup->vtbl->unref(lookup);
+            status = fs->vtbl->apply(fs, &fs_request, request->dest);
             fs->vtbl->unref(fs);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
@@ -601,6 +638,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             atkinson_request.ncolors = request->ncolors;
             atkinson_request.scan = request->method_for_scan;
             atkinson_request.options = request->atkinson_fp32_options;
+            atkinson_request.lookup_program = lookup_program;
             atkinson = object;
             status = atkinson->vtbl->apply(atkinson, &atkinson_request,
                 request->dest);
@@ -614,6 +652,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             jajuni_request.ncolors = request->ncolors;
             jajuni_request.scan = request->method_for_scan;
             jajuni_request.options = request->jajuni_fp32_options;
+            jajuni_request.lookup_program = lookup_program;
             jajuni = object;
             status = jajuni->vtbl->apply(jajuni, &jajuni_request,
                 request->dest);
@@ -627,6 +666,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             stucki_request.ncolors = request->ncolors;
             stucki_request.scan = request->method_for_scan;
             stucki_request.options = request->stucki_fp32_options;
+            stucki_request.lookup_program = lookup_program;
             stucki = object;
             status = stucki->vtbl->apply(stucki, &stucki_request,
                 request->dest);
@@ -640,6 +680,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             burkes_request.ncolors = request->ncolors;
             burkes_request.scan = request->method_for_scan;
             burkes_request.options = request->burkes_fp32_options;
+            burkes_request.lookup_program = lookup_program;
             burkes = object;
             status = burkes->vtbl->apply(burkes, &burkes_request,
                 request->dest);
@@ -653,6 +694,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra1_request.ncolors = request->ncolors;
             sierra1_request.scan = request->method_for_scan;
             sierra1_request.options = request->sierra1_fp32_options;
+            sierra1_request.lookup_program = lookup_program;
             sierra1 = object;
             status = sierra1->vtbl->apply(sierra1, &sierra1_request,
                 request->dest);
@@ -666,6 +708,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra2_request.ncolors = request->ncolors;
             sierra2_request.scan = request->method_for_scan;
             sierra2_request.options = request->sierra2_fp32_options;
+            sierra2_request.lookup_program = lookup_program;
             sierra2 = object;
             status = sierra2->vtbl->apply(sierra2, &sierra2_request,
                 request->dest);
@@ -679,6 +722,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra3_request.ncolors = request->ncolors;
             sierra3_request.scan = request->method_for_scan;
             sierra3_request.options = request->sierra3_fp32_options;
+            sierra3_request.lookup_program = lookup_program;
             sierra3 = object;
             status = sierra3->vtbl->apply(sierra3, &sierra3_request,
                 request->dest);
@@ -692,6 +736,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             lso2_request.ncolors = request->ncolors;
             lso2_request.scan = request->method_for_scan;
             lso2_request.options = request->lso2_fp32_options;
+            lso2_request.lookup_program = lookup_program;
             lso2 = object;
             status = lso2->vtbl->apply(lso2, &lso2_request,
                 request->dest);
@@ -727,6 +772,9 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                 (float const *)request->pixels, request->pixel_count,
                 request->palette_float, request->ncolors, request->dest);
             component->vtbl->unref(component);
+        }
+        if (program_lookup != NULL) {
+            program_lookup->vtbl->unref(program_lookup);
         }
         factory->vtbl->unref(factory);
     }
@@ -770,23 +818,8 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             request->palette_float_depth == 3 * (int)sizeof(float) &&
             request->palette_float_size >= (size_t)request->ncolors *
                 (size_t)request->palette_float_depth &&
-            ((request->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
-              (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_FS)) ||
-             (request->lut_policy == SIXEL_LUT_POLICY_NONE &&
-              (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_FS ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
-               request->method_for_diffuse == SIXEL_DIFFUSE_LSO2))) &&
+            sixel_gpu_palette_supports_rgbf32(request->lut_policy,
+                request->method_for_diffuse) &&
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {

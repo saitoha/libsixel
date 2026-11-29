@@ -12,6 +12,12 @@ constant int2 lso2_float32_offsets[] = {
     { 1, 0 }, { 4, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 }, { 0, 4 }
 };
 
+#if defined(LSO2_FP32_LOOKUP_PROGRAM)
+#define LSO2_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
+#define LSO2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#else
+#define LSO2_FP32_LOOKUP_BUFFER constant float4 *lookup [[buffer(10)]],
+#define LSO2_FP32_NEAREST(q) lso2_float32_nearest(q, lookup, p.colors)
 /* Score four palette entries at once. Lane minima keep the earliest
  * entry on ties, then the final reduction resolves ties across lanes. */
 static uint
@@ -34,6 +40,8 @@ lso2_float32_nearest(float3 query, constant float4 *palette,
     uint4 tied = select(uint4(colors), index, best == minimum);
     return min(min(tied.x, tied.y), min(tied.z, tied.w));
 }
+
+#endif
 
 static float3
 lso2_float32_candidate(float3 source, float3 incoming,
@@ -82,7 +90,7 @@ sixel_gpu_palette_rgbf32_lso2(
     constant Lso2Float32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     constant float *weights [[buffer(9)]],
-    constant float4 *lookup [[buffer(10)]],
+    LSO2_FP32_LOOKUP_BUFFER
     uint lane [[thread_position_in_grid]])
 {
     if (p.step == 8u) {
@@ -92,7 +100,7 @@ sixel_gpu_palette_rgbf32_lso2(
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
             query = float3(0.0f);
         }
-        uint index = lso2_float32_nearest(query, lookup, p.colors);
+        uint index = LSO2_FP32_NEAREST(query);
         if (index == p.colors) {
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
             index = 0u;
@@ -134,7 +142,7 @@ sixel_gpu_palette_rgbf32_lso2(
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         query = float3(0.0f);
     }
-    uint index = lso2_float32_nearest(query, lookup, p.colors);
+    uint index = LSO2_FP32_NEAREST(query);
     if (index == p.colors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;
