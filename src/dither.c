@@ -5041,7 +5041,8 @@ sixel_dither_apply_palette(
             (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
              dither->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
              dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
-             dither->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
+             (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER)) ||
             dither->gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
             dither->gpu_policy != SIXEL_GPU_POLICY_OFF) {
         memset(&gpu_request, 0, sizeof(gpu_request));
