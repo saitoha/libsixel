@@ -1,0 +1,161 @@
+/* SPDX-License-Identifier: MIT */
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#endif
+
+#include <stdio.h>
+#include <string.h>
+
+#include "src/bluenoise_64x64.h"
+#include "src/factory.h"
+#include "src/gpu-palette.h"
+
+#if defined(HAVE_METAL)
+enum { fs_test_width = 69, fs_test_height = 67, fs_test_colors = 3 };
+enum { fs_test_count = fs_test_width * fs_test_height };
+
+static unsigned int
+fs_test_phase(int x, int y)
+{
+    return sixel_bn64[((y + 7) & 63) * 64 + ((x + 43) & 63)] / 64U;
+}
+
+static sixel_index_t
+fs_test_nearest(float const *q, float const *palette)
+{
+    int i, c, index;
+    double gap, sum, best;
+
+    best = 1.0e100;
+    index = 0;
+    for (i = 0; i < fs_test_colors; ++i) {
+        sum = 0.0;
+        for (c = 0; c < 3; ++c) {
+            gap = (double)q[c] - palette[i * 3 + c];
+            sum += gap * gap;
+        }
+        if (sum < best) {
+            best = sum;
+            index = i;
+        }
+    }
+    return (sixel_index_t)index;
+}
+
+/* Keep two state arrays so each phase observes a stable view of its
+ * neighbors. Merge a phase's new residuals only when the phase completes. */
+static void
+fs_test_reference(float const *pixels, float const *palette,
+                  int serpentine, sixel_index_t *indexes)
+{
+    static int const dx[4] = { 1, -1, 0, 1 };
+    static int const dy[4] = { 0, 1, 1, 1 };
+    static int const weight[4] = { 7, 3, 5, 1 };
+    float state[fs_test_count][3], next[fs_test_count][3], q[3];
+    int pass, i, x, y, sx, sy, tap, c, sender;
+
+    for (pass = -1; pass < 8; ++pass) {
+        for (i = 0; i < fs_test_count; ++i) {
+            x = i % fs_test_width;
+            y = i / fs_test_width;
+            if (pass >= 0 && fs_test_phase(x, y) != (unsigned int)pass % 4U)
+                continue;
+            for (c = 0; c < 3; ++c) {
+                q[c] = 0.0f;
+                for (tap = 0; pass >= 0 && tap < 4; ++tap) {
+                    sy = y - dy[tap];
+                    sx = x - (serpentine && sy % 2 != 0 ? -1 : 1) * dx[tap];
+                    if (sy < 0 || sx < 0 || sx >= fs_test_width) continue;
+                    sender = sy * fs_test_width + sx;
+                    q[c] += state[sender][c] * ((float)weight[tap] / 16.0f);
+                }
+                q[c] += pixels[i * 3 + c];
+            }
+            indexes[i] = fs_test_nearest(q, palette);
+            for (c = 0; c < 3; ++c)
+                next[i][c] = q[c] - palette[indexes[i] * 3 + c];
+        }
+        for (i = 0; i < fs_test_count; ++i) {
+            if (pass < 0 || fs_test_phase(i % fs_test_width,
+                    i / fs_test_width) == (unsigned int)pass % 4U) {
+                memcpy(state[i], next[i], sizeof(state[i]));
+            }
+        }
+    }
+}
+#endif
+
+int
+test_fs_metal_float32_indexes(int argc, char **argv)
+{
+#if defined(HAVE_METAL)
+    static float const palette[] = {
+        0.125f, 0.375f, 0.250f,
+        0.875f, 0.250f, 0.500f,
+        0.375f, 0.875f, 0.875f
+    };
+    static int const scans[] = { SIXEL_SCAN_RASTER, SIXEL_SCAN_SERPENTINE };
+    float pixels[fs_test_count * 3];
+    sixel_index_t expect[fs_test_count], actual[fs_test_count];
+    sixel_gpu_fs_rgbf32_request_t request;
+    sixel_dither_policy_options_t options;
+    sixel_factory_t *factory;
+    sixel_allocator_t *allocator;
+    sixel_gpu_fs_dither_rgbf32_interface_t *fs;
+    void *service, *object;
+    unsigned int i, scan, hash;
+    SIXELSTATUS status;
+    int result;
+#endif
+
+    (void)argc;
+    (void)argv;
+#if defined(HAVE_METAL)
+    if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
+        return 1;
+    status = sixel_factory_get_default(&service);
+    if (status != SIXEL_OK) {
+        sixel_allocator_unref(allocator);
+        return 1;
+    }
+    factory = service;
+    status = factory->vtbl->create(factory, "dither/fs.metal.float32",
+                                    allocator, &object);
+    factory->vtbl->unref(factory);
+    sixel_allocator_unref(allocator);
+    if (status != SIXEL_OK) return 1;
+    fs = object;
+
+    memset(&options, 0, sizeof(options));
+    options.clamp_policy = SIXEL_DITHER_CLAMP_NONE;
+    options.clamp_threshold = 1.01;
+    request.pixels = pixels;
+    request.palette = palette;
+    request.width = fs_test_width;
+    request.height = fs_test_height;
+    request.ncolors = fs_test_colors;
+    request.options = &options;
+    hash = 1;
+    for (i = 0; i < fs_test_count * 3U; ++i) {
+        hash = hash * 1664525U + 1013904223U;
+        pixels[i] = (float)(hash >> 8) * 0x1.4p-24f - 0.125f;
+    }
+    result = 0;
+    for (scan = 0; scan < sizeof(scans) / sizeof(scans[0]); ++scan) {
+        request.scan = scans[scan];
+        fs_test_reference(pixels, palette, scan != 0U, expect);
+        if (fs->vtbl->apply(fs, &request, actual) != SIXEL_OK ||
+                memcmp(expect, actual, sizeof(actual)) != 0) {
+            fprintf(stderr, "Phased FS differs from reference for scan %d\n",
+                request.scan);
+            result = 1;
+            break;
+        }
+    }
+    fs->vtbl->unref(fs);
+    return result;
+#else
+    return 77;
+#endif
+}

@@ -416,6 +416,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_gpu_positional_dither_rgbf32_interface_t *positional;
     sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
     sixel_gpu_bluenoise_rgbf32_request_t blue_request;
+    sixel_gpu_fs_dither_rgbf32_interface_t *fs;
+    sixel_gpu_fs_rgbf32_request_t fs_request;
     void *service;
     void *object;
     SIXELSTATUS status;
@@ -433,6 +435,15 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     case SIXEL_DIFFUSE_BLUENOISE_DITHER:
         class_id = "dither/bluenoise.metal.float32";
         break;
+    case SIXEL_DIFFUSE_FS:
+        if (request->has_parallel_bands || request->fs_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 FS needs whole-frame scanning"
+                " without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/fs.metal.float32";
+        break;
     default:
         return SIXEL_FEATURE_ERROR;
     }
@@ -448,6 +459,18 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         status = factory->vtbl->create(factory, class_id, allocator, &object);
         factory->vtbl->unref(factory);
         if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_FS) {
+            fs_request.pixels = (float const *)request->pixels;
+            fs_request.width = request->width;
+            fs_request.height = request->height;
+            fs_request.palette = request->palette_float;
+            fs_request.ncolors = request->ncolors;
+            fs_request.scan = request->method_for_scan;
+            fs_request.options = request->fs_fp32_options;
+            fs = object;
+            status = fs->vtbl->apply(fs, &fs_request, request->dest);
+            fs->vtbl->unref(fs);
+        } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
             blue_request.pixels = (float const *)request->pixels;
             blue_request.width = request->width;
@@ -524,7 +547,8 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
              request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
              request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) &&
+             request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_FS) &&
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {
