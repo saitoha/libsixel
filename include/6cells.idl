@@ -1741,6 +1741,23 @@ coclass dither_policy_none_webgpu_8bit {
     [default] interface gpu_dither_preparer;
 };
 
+/* Metal point programs expose lookup_rgbf32(query, palette, ncolors,
+ * workspace). The builder binds packed float triples, uint2 {pixels,
+ * ncolors}, and its private workspace at buffers 0, 1, and 2. The provider
+ * owns static source chunks and the workspace layout. The consumer owns
+ * the per-call buffer and finishes the build before invoking the query.
+ * The point query returns ncolors for invalid input and resolves ties
+ * within FP32 so feedback consumers can stay on the device. */
+struct gpu_lookup_rgbf32_program_view {
+    char const *logical_name;
+    char const * const *chunks;
+    size_t chunk_count;
+    size_t workspace_size;
+    char const *build_entry;
+    unsigned int build_groups;
+    unsigned int build_threads;
+};
+
 /* A dense RGBFLOAT32 lookup borrows RGB triples and writes caller-owned
  * indexes synchronously. A component may cache the palette's search data. */
 [component, refcounted]
@@ -1754,6 +1771,9 @@ interface gpu_lookup_rgbf32 {
     [mutates]
     SIXELSTATUS map(in float const *pixels, in size_t pixel_count,
         in float const *palette, in int ncolors, out sixel_index_t *indexes);
+    [const]
+    SIXELSTATUS describe_program(in int ncolors,
+        out gpu_lookup_rgbf32_program_view *view);
 };
 
 [classid("lookup/ordered.metal.float32")]
@@ -1849,6 +1869,7 @@ struct gpu_fs_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]
