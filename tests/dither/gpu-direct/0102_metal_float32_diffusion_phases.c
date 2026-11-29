@@ -165,13 +165,14 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
         0.375f, 0.875f, 0.875f
     };
     static int const scans[] = { SIXEL_SCAN_RASTER, SIXEL_SCAN_SERPENTINE };
-    float pixels[phased_test_count * 3], palette[33 * 3];
+    static int const tile_sizes[] = { 16, 33, 256 };
+    float pixels[phased_test_count * 3], palette[256 * 3];
     sixel_index_t expect[phased_test_count], actual[phased_test_count];
     sixel_gpu_palette_request_t request;
     sixel_dither_policy_options_t options;
     phased_test_method_t const *method;
-    unsigned int i, scan, hash, d;
-    int gain, gain_variants, ordered;
+    unsigned int i, scan, hash, d, pass, passes;
+    int gain, gain_variants, ordered, blockcull;
 #endif
 
     (void)argc;
@@ -179,13 +180,14 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
 #if defined(HAVE_METAL)
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     ordered = argc == 2 && strcmp(argv[1], "--ordered") == 0;
+    blockcull = argc == 2 && strcmp(argv[1], "--blockcull") == 0;
     memset(&options, 0, sizeof(options));
     options.clamp_policy = SIXEL_DITHER_CLAMP_NONE;
     options.clamp_threshold = 1.01;
     memset(&request, 0, sizeof(request));
     request.policy = SIXEL_GPU_POLICY_FORCE;
-    request.lut_policy = ordered ? SIXEL_LUT_POLICY_ORDERED :
-                                   SIXEL_LUT_POLICY_NONE;
+    request.lut_policy = blockcull ? SIXEL_LUT_POLICY_BLOCKCULL :
+        ordered ? SIXEL_LUT_POLICY_ORDERED : SIXEL_LUT_POLICY_NONE;
     request.pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
     request.dest = actual;
     request.pixels = (unsigned char const *)pixels;
@@ -211,33 +213,39 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
     }
 
     memcpy(palette, initial_palette, sizeof(initial_palette));
-    for (i = phased_test_colors * 3U; i < (unsigned int)request.ncolors * 3U;
+    for (i = phased_test_colors * 3U; i < sizeof(palette) / sizeof(*palette);
             ++i) {
         hash = hash * 1664525U + 1013904223U;
         palette[i] = (float)(hash >> 8) * 0x1p-24f;
     }
 
-    for (d = 0; d < sizeof(phased_test_methods) /
-            sizeof(*phased_test_methods); ++d) {
-        method = phased_test_methods + d;
-        request.method_for_diffuse = method->method;
-        gain_variants = method->method == SIXEL_DIFFUSE_LSO2 ? 2 : 1;
-        for (gain = 0; gain < gain_variants; ++gain) {
-            options.lso2_gain = gain == 0 ? SIXEL_LSO2_GAIN_STANDARD :
-                                            SIXEL_LSO2_GAIN_SMALL_ERROR;
-            for (scan = 0; scan < sizeof(scans) / sizeof(*scans); ++scan) {
-                if (method->method == SIXEL_DIFFUSE_LSO2 && scan == 0) {
-                    continue;
-                }
-                request.method_for_scan = scans[scan];
-                phased_test_reference(pixels, palette, request.ncolors,
-                                      scan != 0U, method, gain != 0, expect);
-                if (sixel_gpu_palette_apply(&request) != SIXEL_OK ||
+    passes = blockcull ? sizeof(tile_sizes) / sizeof(*tile_sizes) : 1U;
+    for (pass = 0; pass < passes; ++pass) {
+        if (blockcull) request.ncolors = tile_sizes[pass];
+        for (d = 0; d < sizeof(phased_test_methods) /
+                sizeof(*phased_test_methods); ++d) {
+            method = phased_test_methods + d;
+            request.method_for_diffuse = method->method;
+            gain_variants = method->method == SIXEL_DIFFUSE_LSO2 ? 2 : 1;
+            for (gain = 0; gain < gain_variants; ++gain) {
+                options.lso2_gain = gain == 0 ? SIXEL_LSO2_GAIN_STANDARD :
+                                                SIXEL_LSO2_GAIN_SMALL_ERROR;
+                for (scan = 0; scan < sizeof(scans) / sizeof(*scans); ++scan) {
+                    if (method->method == SIXEL_DIFFUSE_LSO2 && scan == 0) {
+                        continue;
+                    }
+                    request.method_for_scan = scans[scan];
+                    phased_test_reference(pixels, palette, request.ncolors,
+                                           scan != 0U, method, gain != 0,
+                                           expect);
+                    if (sixel_gpu_palette_apply(&request) != SIXEL_OK ||
                         memcmp(expect, actual, sizeof(actual)) != 0) {
-                    fprintf(stderr,
-                        "Phased method %d differs for scan %d and gain %d\n",
-                        method->method, scans[scan], gain);
-                    return 1;
+                        fprintf(stderr,
+                            "Phased method %d differs for scan %d, gain %d, "
+                            "%d colors\n", method->method, scans[scan], gain,
+                            request.ncolors);
+                        return 1;
+                    }
                 }
             }
         }

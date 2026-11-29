@@ -8,4 +8,7 @@
 SIXELSTATUS sixel_dither_policy_sierra3_metal_float32_new(
     sixel_allocator_t *, void **);
 
+void sixel_sierra3_rgbf32_prepare_lookup(
+    sixel_gpu_lookup_rgbf32_program_view_t const *);
+
 #endif

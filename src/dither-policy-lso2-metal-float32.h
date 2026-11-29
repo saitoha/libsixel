@@ -8,4 +8,7 @@
 SIXELSTATUS sixel_dither_policy_lso2_metal_float32_new(
     sixel_allocator_t *, void **);
 
+void sixel_lso2_rgbf32_prepare_lookup(
+    sixel_gpu_lookup_rgbf32_program_view_t const *);
+
 #endif

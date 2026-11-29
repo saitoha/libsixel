@@ -10035,6 +10035,15 @@ EXTRA_DIST += dither/gpu-direct/0103_metal_float32_ordered_phases.t \
     dither/sierra2-gpu/0016_metal_float32_ordered_wire.t \
     dither/sierra3-gpu/0016_metal_float32_ordered_wire.t \
     dither/lso2-gpu/0088_metal_float32_ordered_wire.t
+EXTRA_DIST += dither/gpu-direct/0104_metal_float32_blockcull_phases.t \
+    dither/atkinson-gpu/0017_metal_float32_blockcull_wire.t \
+    dither/jajuni-gpu/0017_metal_float32_blockcull_wire.t \
+    dither/stucki-gpu/0017_metal_float32_blockcull_wire.t \
+    dither/burkes-gpu/0017_metal_float32_blockcull_wire.t \
+    dither/sierra1-gpu/0017_metal_float32_blockcull_wire.t \
+    dither/sierra2-gpu/0017_metal_float32_blockcull_wire.t \
+    dither/sierra3-gpu/0017_metal_float32_blockcull_wire.t \
+    dither/lso2-gpu/0089_metal_float32_blockcull_wire.t
 EXTRA_DIST += dither/a-dither/0049_metal_float32_ordered_wire.t \
     dither/a-dither/0050_metal_float32_ordered_indexes.t \
     dither/x-dither/0055_metal_float32_ordered_wire.t \

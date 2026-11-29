@@ -141,10 +141,12 @@ static uint2 lookup_rgbf32_tile_pair(
 }
 
 /* Feedback consumes the FP32 first minimum in the same dispatch. The
- * outward-rounded box keeps the winner of the exhaustive FP32 scan. */
+ * outward-rounded box keeps the winner of the exhaustive FP32 scan.
+ * Match the consumer's distance expression at rounded ties so it feeds
+ * back the same residual as its exhaustive solver. */
 static uint lookup_rgbf32_tile_nearest(float3 query,
     constant packed_float3 *palette, uint colors,
-    threadgroup uchar *candidates, uint lane)
+    threadgroup uchar *candidates, uint lane, bool separate_products = false)
 {
     bool valid = all(isfinite(query));
     uint count = colors > 32U
@@ -158,7 +160,9 @@ static uint lookup_rgbf32_tile_nearest(float3 query,
     for (uint i = 0; i < (count == 0U ? colors : count); ++i) {
         uint c = count == 0U ? i : candidates[i];
         float3 gap = query - float3(palette[c]);
-        float distance = dot(gap, gap);
+        float distance = separate_products
+            ? (gap.x * gap.x + gap.y * gap.y) + gap.z * gap.z
+            : dot(gap, gap);
         if (distance < best) {
             best = distance;
             index = c;

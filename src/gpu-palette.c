@@ -34,6 +34,14 @@
 #include "compat_stub.h"
 #include "factory.h"
 #include "dither-policy-fs-metal-float32.h"
+#include "dither-policy-atkinson-metal-float32.h"
+#include "dither-policy-jajuni-metal-float32.h"
+#include "dither-policy-stucki-metal-float32.h"
+#include "dither-policy-burkes-metal-float32.h"
+#include "dither-policy-sierra1-metal-float32.h"
+#include "dither-policy-sierra2-metal-float32.h"
+#include "dither-policy-sierra3-metal-float32.h"
+#include "dither-policy-lso2-metal-float32.h"
 #include "gpu-palette.h"
 #include "lookup-policy-gpu.h"
 #include "dither-policy-gpu.h"
@@ -410,15 +418,9 @@ int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
-    if (lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
-        return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-            method_for_diffuse == SIXEL_DIFFUSE_FS ||
-            method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-            method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
-    }
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
-            lut_policy != SIXEL_LUT_POLICY_ORDERED) {
+            lut_policy != SIXEL_LUT_POLICY_ORDERED &&
+            lut_policy != SIXEL_LUT_POLICY_BLOCKCULL) {
         return 0;
     }
     switch (method_for_diffuse) {
@@ -493,6 +495,35 @@ sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
     return status;
 }
 
+/* Precompile the same per-component solver used by explicit FP32 offload. */
+static void (*
+sixel_gpu_palette_rgbf32_diffusion_prepare(int method))(
+    sixel_gpu_lookup_rgbf32_program_view_t const *)
+{
+    switch (method) {
+    case SIXEL_DIFFUSE_FS:
+        return sixel_fs_rgbf32_prepare_lookup;
+    case SIXEL_DIFFUSE_ATKINSON:
+        return sixel_atkinson_rgbf32_prepare_lookup;
+    case SIXEL_DIFFUSE_JAJUNI:
+        return sixel_jajuni_rgbf32_prepare_lookup;
+    case SIXEL_DIFFUSE_STUCKI:
+        return sixel_stucki_rgbf32_prepare_lookup;
+    case SIXEL_DIFFUSE_BURKES:
+        return sixel_burkes_rgbf32_prepare_lookup;
+    case SIXEL_DIFFUSE_SIERRA1:
+        return sixel_sierra1_rgbf32_prepare_lookup;
+    case SIXEL_DIFFUSE_SIERRA2:
+        return sixel_sierra2_rgbf32_prepare_lookup;
+    case SIXEL_DIFFUSE_SIERRA3:
+        return sixel_sierra3_rgbf32_prepare_lookup;
+    case SIXEL_DIFFUSE_LSO2:
+        return sixel_lso2_rgbf32_prepare_lookup;
+    default:
+        return NULL;
+    }
+}
+
 void
 sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
 {
@@ -503,10 +534,12 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
     sixel_gpu_positional_dither_rgbf32_interface_t *positional;
     sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
     void *service, *object;
+    void (*prepare)(sixel_gpu_lookup_rgbf32_program_view_t const *);
     SIXELSTATUS status;
 
     class_id = sixel_gpu_palette_rgbf32_positional_class(method);
-    if (class_id == NULL && method != SIXEL_DIFFUSE_FS) return;
+    prepare = sixel_gpu_palette_rgbf32_diffusion_prepare(method);
+    if (class_id == NULL && prepare == NULL) return;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return;
     status = sixel_factory_get_default(&service);
@@ -515,8 +548,8 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
     /* Only the shader and entry points are needed for precompilation. */
     status = sixel_gpu_palette_describe_rgbf32_lookup(factory, allocator,
                                                        lut_policy, 1, &program);
-    if (method == SIXEL_DIFFUSE_FS) {
-        if (status == SIXEL_OK) sixel_fs_rgbf32_prepare_lookup(&program);
+    if (prepare != NULL) {
+        if (status == SIXEL_OK) prepare(&program);
         factory->vtbl->unref(factory);
         goto end;
     }
