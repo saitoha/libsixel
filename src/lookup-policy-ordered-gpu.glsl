@@ -2,7 +2,7 @@
 /* Accel: LOOKUP-ORDERED vulkan */
 /*
  * Ordered candidate lookup in the "vulkan.lookup-rgb8.v1" program ABI, a
- * port of lookup-policy-ordered-gpu.metal. This implementation owns its
+ * port of lookup-policy-ordered-metal-8bit.metal. This implementation owns its
  * builders, table layout and queries together; it does not include or call
  * another lookup implementation.
  *

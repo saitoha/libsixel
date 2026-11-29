@@ -837,6 +837,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0005_GPU_NONE_FRACTIONAL_TIES \
     -DBUILD_TEST_0006_GPU_NONE_FRACTIONAL_CACHE \
     -DBUILD_TEST_0010_METAL_RGBF32_INDEXES \
+    -DBUILD_TEST_0091_METAL_RGBF32_INDEXES \
     -DBUILD_TEST_0048_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0054_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0066_METAL_FLOAT32_INDEXES \
@@ -6747,6 +6748,7 @@ test_runner_SOURCES = \
     lookup/blockcull/0047_blockcull_vulkan_byte_opt_in.c \
     lookup/none/0006_gpu_none_fractional_cache.c \
     lookup/none/0010_metal_rgbf32_indexes.c \
+    lookup/ordered/0091_metal_rgbf32_indexes.c \
     dither/a-dither/0048_metal_float32_indexes.c \
     dither/x-dither/0054_metal_float32_indexes.c \
     dither/bluenoise/0066_metal_float32_indexes.c \
@@ -10018,6 +10020,8 @@ EXTRA_DIST += dither/gpu-direct/0102_metal_float32_diffusion_phases.t \
     dither/lso2-gpu/0087_metal_float32_wire.t
 EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
     lookup/none/0010_metal_rgbf32_indexes.t
+EXTRA_DIST += lookup/ordered/0090_metal_rgbf32_wire.t \
+    lookup/ordered/0091_metal_rgbf32_indexes.t
 
 EXTRA_DIST += lookup/gridlut/0044_float_policy_identity.t
 

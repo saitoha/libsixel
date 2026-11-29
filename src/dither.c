@@ -5041,20 +5041,22 @@ sixel_dither_apply_palette(
     if ((pipeline_pixelformat == SIXEL_PIXELFORMAT_RGB888 ||
             (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
              dither->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
-             dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
-             (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_LSO2)) ||
+             ((dither->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
+               dither->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
+              (dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
+               (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
+                dither->method_for_diffuse == SIXEL_DIFFUSE_LSO2)))) ||
             dither->gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
             dither->gpu_policy != SIXEL_GPU_POLICY_OFF) {
         memset(&gpu_request, 0, sizeof(gpu_request));

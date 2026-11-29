@@ -413,6 +413,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_allocator_t *allocator;
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
+    sixel_gpu_lookup_rgbf32_interface_t *lookup;
     sixel_gpu_positional_dither_rgbf32_interface_t *positional;
     sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
     sixel_gpu_bluenoise_rgbf32_request_t blue_request;
@@ -440,7 +441,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
 
     switch (request->method_for_diffuse) {
     case SIXEL_DIFFUSE_NONE:
-        class_id = "dither/none.metal.float32";
+        class_id = request->lut_policy == SIXEL_LUT_POLICY_ORDERED
+            ? "lookup/ordered.metal.float32" : "dither/none.metal.float32";
         break;
     case SIXEL_DIFFUSE_A_DITHER:
         class_id = "dither/a_dither.metal.float32";
@@ -555,6 +557,13 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         status = factory->vtbl->create(factory, class_id, allocator, &object);
         factory->vtbl->unref(factory);
         if (status == SIXEL_OK &&
+                request->lut_policy == SIXEL_LUT_POLICY_ORDERED) {
+            lookup = object;
+            status = lookup->vtbl->map(lookup,
+                (float const *)request->pixels, request->pixel_count,
+                request->palette_float, request->ncolors, request->dest);
+            lookup->vtbl->unref(lookup);
+        } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_FS) {
             fs_request.pixels = (float const *)request->pixels;
             fs_request.width = request->width;
@@ -743,20 +752,22 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             request->palette_float_depth == 3 * (int)sizeof(float) &&
             request->palette_float_size >= (size_t)request->ncolors *
                 (size_t)request->palette_float_depth &&
-            request->lut_policy == SIXEL_LUT_POLICY_NONE &&
-            (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_FS ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_LSO2) &&
+            ((request->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
+              request->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
+             (request->lut_policy == SIXEL_LUT_POLICY_NONE &&
+              (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
+               request->method_for_diffuse == SIXEL_DIFFUSE_LSO2))) &&
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {
