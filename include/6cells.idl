@@ -1899,6 +1899,7 @@ struct gpu_atkinson_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]
@@ -1928,6 +1929,7 @@ struct gpu_jajuni_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]
@@ -1957,6 +1959,7 @@ struct gpu_stucki_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]
@@ -1986,6 +1989,7 @@ struct gpu_burkes_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]
@@ -2015,6 +2019,7 @@ struct gpu_sierra1_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]
@@ -2044,6 +2049,7 @@ struct gpu_sierra2_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]
@@ -2073,6 +2079,7 @@ struct gpu_sierra3_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]
@@ -2102,6 +2109,7 @@ struct gpu_lso2_rgbf32_request {
     int ncolors;
     int scan;
     dither_policy_options const *options;
+    gpu_lookup_rgbf32_program_view const *lookup_program;
 };
 
 [component, refcounted]

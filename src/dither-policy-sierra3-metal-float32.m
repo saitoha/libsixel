@@ -27,6 +27,10 @@ static pthread_mutex_t g_sierra3_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLDevice> g_sierra3_rgbf32_device;
 static id<MTLCommandQueue> g_sierra3_rgbf32_queue;
 static id<MTLComputePipelineState> g_sierra3_rgbf32_pipeline;
+static id<MTLComputePipelineState> g_sierra3_rgbf32_lookup_pipeline;
+static id<MTLComputePipelineState> g_sierra3_rgbf32_lookup_builder;
+static char const *const *g_sierra3_rgbf32_lookup_chunks;
+static char const *g_sierra3_rgbf32_lookup_entry;
 static id<MTLBuffer> g_sierra3_rgbf32_phase;
 static id<MTLBuffer> g_sierra3_rgbf32_positions;
 static char const *const sierra3_rgbf32_source[] = {
@@ -59,81 +63,132 @@ sixel_sierra3_rgbf32_make_phases(unsigned char *phase, uint32_t *positions)
 }
 
 static int
-sixel_sierra3_rgbf32_prepare(void)
+sixel_sierra3_rgbf32_prepare_device(void)
 {
-    NSMutableString *source;
-    MTLCompileOptions *options;
-    id<MTLCommandQueue> queue;
-    id<MTLLibrary> library;
-    id<MTLFunction> function;
-    NSError *error;
-    char const *detail;
     unsigned char phase[4096];
     uint32_t positions[4096];
-    size_t i;
-    int ready;
 
+    if (g_sierra3_rgbf32_queue != nil) return 1;
+    if (!sixel_sierra3_rgbf32_make_phases(phase, positions)) return 0;
+    if (g_sierra3_rgbf32_device == nil) {
+        g_sierra3_rgbf32_device = MTLCreateSystemDefaultDevice();
+    }
+    g_sierra3_rgbf32_queue = [g_sierra3_rgbf32_device newCommandQueue];
+    g_sierra3_rgbf32_phase = [g_sierra3_rgbf32_device
+        newBufferWithBytes:phase
+        length:sizeof(phase) options:MTLResourceStorageModeShared];
+    g_sierra3_rgbf32_positions = [g_sierra3_rgbf32_device
+        newBufferWithBytes:positions
+        length:sizeof(positions) options:MTLResourceStorageModeShared];
+    if (g_sierra3_rgbf32_queue == nil || g_sierra3_rgbf32_phase == nil ||
+            g_sierra3_rgbf32_positions == nil) {
+        [g_sierra3_rgbf32_positions release];
+        [g_sierra3_rgbf32_phase release];
+        [g_sierra3_rgbf32_queue release];
+        g_sierra3_rgbf32_queue = nil;
+        return 0;
+    }
+    return 1;
+}
+
+/* Source chunks identify an immutable lookup program. Retain the selected
+ * pipelines for this call before permitting replacement of the cached pair. */
+static int
+sixel_sierra3_rgbf32_prepare(
+    sixel_gpu_lookup_rgbf32_program_view_t const *program,
+    id<MTLComputePipelineState> *pipeline,
+    id<MTLComputePipelineState> *builder)
+{
+    NSMutableString *source;
+    NSString *chunk;
+    MTLCompileOptions *options;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    id<MTLComputePipelineState> compiled, build;
+    NSError *error;
+    char const *detail;
+    size_t i;
+
+    error = nil;
+    *pipeline = nil;
+    *builder = nil;
     (void)pthread_mutex_lock(&g_sierra3_rgbf32_lock);
-    if (g_sierra3_rgbf32_pipeline == nil) {
-        error = nil;
-        if (g_sierra3_rgbf32_device == nil) {
-            g_sierra3_rgbf32_device = MTLCreateSystemDefaultDevice();
+    if (!sixel_sierra3_rgbf32_prepare_device()) goto end;
+    if (program == NULL && g_sierra3_rgbf32_pipeline != nil) {
+        *pipeline = [g_sierra3_rgbf32_pipeline retain];
+        goto end;
+    }
+    if (program != NULL && program->chunks == g_sierra3_rgbf32_lookup_chunks &&
+            program->build_entry == g_sierra3_rgbf32_lookup_entry) {
+        *pipeline = [g_sierra3_rgbf32_lookup_pipeline retain];
+        *builder = [g_sierra3_rgbf32_lookup_builder retain];
+        goto end;
+    }
+
+    source = [NSMutableString string];
+    if (program != NULL) {
+        [source appendString:@"#define SIERRA3_FP32_LOOKUP_PROGRAM 1\n"];
+        for (i = 0; i < program->chunk_count; ++i) {
+            if (program->chunks[i] == NULL) goto end;
+            chunk = [NSString stringWithUTF8String:program->chunks[i]];
+            if (chunk == nil) goto end;
+            [source appendString:chunk];
         }
-        queue = [g_sierra3_rgbf32_device newCommandQueue];
-        source = [NSMutableString string];
-        for (i = 0; sierra3_rgbf32_source[i] != NULL; ++i) {
-            [source appendString:
-                [NSString stringWithUTF8String:sierra3_rgbf32_source[i]]];
-        }
-        options = [[[MTLCompileOptions alloc] init] autorelease];
-        /* Keep separate FP32 operations and retain nonfinite checks.
-         * The legacy property also works on SDKs before mathMode. */
+    }
+    for (i = 0; sierra3_rgbf32_source[i] != NULL; ++i) {
+        [source appendString:
+            [NSString stringWithUTF8String:sierra3_rgbf32_source[i]]];
+    }
+    options = [[[MTLCompileOptions alloc] init] autorelease];
+    /* Keep separate FP32 operations and retain nonfinite checks.
+     * The legacy property also works on SDKs before mathMode. */
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        options.fastMathEnabled = NO;
+    options.fastMathEnabled = NO;
 #pragma clang diagnostic pop
-        library = [g_sierra3_rgbf32_device newLibraryWithSource:source
-            options:options error:&error];
-        function = [library
-            newFunctionWithName:@"sixel_gpu_palette_rgbf32_sierra3"];
-        if (function != nil && queue != nil) {
-            g_sierra3_rgbf32_pipeline = [g_sierra3_rgbf32_device
+    library = [g_sierra3_rgbf32_device newLibraryWithSource:source
+        options:options error:&error];
+    function = [library
+        newFunctionWithName:@"sixel_gpu_palette_rgbf32_sierra3"];
+    compiled = function != nil ? [g_sierra3_rgbf32_device
+        newComputePipelineStateWithFunction:function error:&error] : nil;
+    [function release];
+    build = nil;
+    if (compiled != nil && program != NULL) {
+        function = [library newFunctionWithName:
+            [NSString stringWithUTF8String:program->build_entry]];
+        if (function != nil) {
+            build = [g_sierra3_rgbf32_device
                 newComputePipelineStateWithFunction:function error:&error];
         }
-        if (g_sierra3_rgbf32_pipeline != nil &&
-                !sixel_sierra3_rgbf32_make_phases(phase, positions)) {
-            [g_sierra3_rgbf32_pipeline release];
-            g_sierra3_rgbf32_pipeline = nil;
-        }
-        if (g_sierra3_rgbf32_pipeline != nil) {
-            g_sierra3_rgbf32_phase = [g_sierra3_rgbf32_device
-                newBufferWithBytes:phase
-                length:sizeof(phase) options:MTLResourceStorageModeShared];
-            g_sierra3_rgbf32_positions = [g_sierra3_rgbf32_device
-                newBufferWithBytes:positions length:sizeof(positions)
-                options:MTLResourceStorageModeShared];
-            if (g_sierra3_rgbf32_phase == nil ||
-                    g_sierra3_rgbf32_positions == nil) {
-                [g_sierra3_rgbf32_phase release];
-                [g_sierra3_rgbf32_positions release];
-                [g_sierra3_rgbf32_pipeline release];
-                g_sierra3_rgbf32_pipeline = nil;
-            }
-        }
-        if (g_sierra3_rgbf32_pipeline != nil) {
-            g_sierra3_rgbf32_queue = queue;
-        } else {
-            [queue release];
-            detail = [[error localizedDescription] UTF8String];
-            sixel_helper_set_additional_message(detail != NULL ? detail :
-                "gpu palette apply: Metal FP32 sierra3 is unavailable.");
-        }
         [function release];
-        [library release];
     }
-    ready = g_sierra3_rgbf32_pipeline != nil;
+    [library release];
+    if (compiled == nil || (program != NULL && build == nil)) {
+        [compiled release];
+        goto end;
+    }
+    if (program == NULL) {
+        g_sierra3_rgbf32_pipeline = compiled;
+    } else {
+        [g_sierra3_rgbf32_lookup_builder release];
+        [g_sierra3_rgbf32_lookup_pipeline release];
+        g_sierra3_rgbf32_lookup_chunks = program->chunks;
+        g_sierra3_rgbf32_lookup_entry = program->build_entry;
+        g_sierra3_rgbf32_lookup_pipeline = compiled;
+        g_sierra3_rgbf32_lookup_builder = build;
+    }
+    *pipeline = [compiled retain];
+    *builder = [build retain];
+
+end:
     (void)pthread_mutex_unlock(&g_sierra3_rgbf32_lock);
-    return ready;
+    if (*pipeline == nil) {
+        detail = [[error localizedDescription] UTF8String];
+        sixel_helper_set_additional_message(detail != NULL ? detail :
+            "gpu palette apply: Metal FP32 SIERRA3 is unavailable.");
+    }
+    return *pipeline != nil;
 }
 
 static id<MTLBuffer>
@@ -162,12 +217,16 @@ sixel_sierra3_rgbf32_run(sixel_gpu_sierra3_rgbf32_request_t const *r,
     sixel_index_t *dest, sixel_sierra3_rgbf32_params_t *params, size_t count)
 {
     id<MTLBuffer> pixels, palette, result, a, b, invalid, lookup;
+    id<MTLComputePipelineState> pipeline, builder;
+    sixel_gpu_lookup_rgbf32_program_view_t const *program;
+    uint32_t counts[2];
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     NSUInteger pass, lanes, groups, group_width, phase_lanes;
     SIXELSTATUS status;
 
-    if (!sixel_sierra3_rgbf32_prepare()) {
+    program = r->lookup_program;
+    if (!sixel_sierra3_rgbf32_prepare(program, &pipeline, &builder)) {
         return SIXEL_FEATURE_ERROR;
     }
     pixels = [g_sierra3_rgbf32_device newBufferWithBytes:r->pixels
@@ -183,7 +242,10 @@ sixel_sierra3_rgbf32_run(sixel_gpu_sierra3_rgbf32_request_t const *r,
         options:MTLResourceStorageModePrivate];
     invalid = [g_sierra3_rgbf32_device newBufferWithLength:sizeof(uint32_t)
         options:MTLResourceStorageModeShared];
-    lookup = sixel_sierra3_rgbf32_lookup(r->palette, params->colors);
+    lookup = program == NULL
+        ? sixel_sierra3_rgbf32_lookup(r->palette, params->colors)
+        : [g_sierra3_rgbf32_device newBufferWithLength:program->workspace_size
+            options:MTLResourceStorageModePrivate];
     status = SIXEL_BAD_ALLOCATION;
     if (pixels == nil || palette == nil || result == nil || invalid == nil ||
             lookup == nil || a == nil || b == nil) {
@@ -192,16 +254,31 @@ sixel_sierra3_rgbf32_run(sixel_gpu_sierra3_rgbf32_request_t const *r,
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_sierra3_rgbf32_queue commandBuffer];
+    if (program != NULL) {
+        if (program->build_threads > [builder maxTotalThreadsPerThreadgroup])
+            goto end;
+        compute = [command computeCommandEncoder];
+        if (compute == nil) goto end;
+        counts[0] = (uint32_t)count;
+        counts[1] = params->colors;
+        [compute setComputePipelineState:builder];
+        [compute setBuffer:palette offset:0 atIndex:0];
+        [compute setBytes:counts length:sizeof(counts) atIndex:1];
+        [compute setBuffer:lookup offset:0 atIndex:2];
+        [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
+        [compute endEncoding];
+    }
     phase_lanes = (NSUInteger)params->tiles_x *
         ((params->height + 63U) / 64U) * 1024U;
-    group_width = [g_sierra3_rgbf32_pipeline threadExecutionWidth] * 4U;
+    group_width = [pipeline threadExecutionWidth] * 4U;
     for (pass = 0; pass < 9; ++pass) {
         compute = [command computeCommandEncoder];
         if (compute == nil) goto end;
         params->step = pass == 0 ? 8U : (uint32_t)(pass - 1U);
         lanes = pass == 0 ? count : phase_lanes;
         groups = (lanes + group_width - 1U) / group_width;
-        [compute setComputePipelineState:g_sierra3_rgbf32_pipeline];
+        [compute setComputePipelineState:pipeline];
         [compute setBuffer:pixels offset:0 atIndex:0];
         [compute setBuffer:palette offset:0 atIndex:1];
         [compute setBuffer:a offset:0 atIndex:2];
@@ -232,12 +309,15 @@ sixel_sierra3_rgbf32_run(sixel_gpu_sierra3_rgbf32_request_t const *r,
     if (sixel_trace_topic_is_enabled("gpu_contract")) {
         fprintf(stderr, "LSXGPU2|consumer=palette-apply|"
             "kernel=sixel_gpu_palette_rgbf32_sierra3|pixels=%" SIXEL_PRI_SIZE
-            "|phases=8|scan=%s\n", SIXEL_PRINTF_SIZE(count),
-            params->serpentine ? "serpentine" : "raster");
+            "|phases=8|scan=%s|lookup=%s\n", SIXEL_PRINTF_SIZE(count),
+            params->serpentine ? "serpentine" : "raster",
+            program == NULL ? "none" : program->logical_name);
     }
     status = SIXEL_OK;
 
 end:
+    [builder release];
+    [pipeline release];
     [lookup release];
     [invalid release];
     [b release];
@@ -266,6 +346,16 @@ sixel_sierra3_rgbf32_apply(sixel_gpu_sierra3_dither_rgbf32_interface_t *self,
             (size_t)r->width > SIZE_MAX / (3U * sizeof(float)) /
                 (size_t)r->height ||
             (uint32_t)r->width > UINT32_MAX / (uint32_t)r->height) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    if (r->lookup_program != NULL &&
+            (r->lookup_program->logical_name == NULL ||
+             r->lookup_program->chunks == NULL ||
+             r->lookup_program->chunk_count == 0 ||
+             r->lookup_program->workspace_size == 0 ||
+             r->lookup_program->build_entry == NULL ||
+             r->lookup_program->build_groups == 0 ||
+             r->lookup_program->build_threads == 0)) {
         return SIXEL_BAD_ARGUMENT;
     }
     clamp = r->options->clamp_policy;

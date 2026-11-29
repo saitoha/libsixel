@@ -74,14 +74,14 @@ phased_test_phase(int x, int y)
 }
 
 static sixel_index_t
-phased_test_nearest(float const *q, float const *palette)
+phased_test_nearest(float const *q, float const *palette, int colors)
 {
     int i, c, index;
     double gap, sum, best;
 
     best = 1.0e100;
     index = 0;
-    for (i = 0; i < phased_test_colors; ++i) {
+    for (i = 0; i < colors; ++i) {
         sum = 0.0;
         for (c = 0; c < 3; ++c) {
             gap = (double)q[c] - palette[i * 3 + c];
@@ -99,7 +99,8 @@ phased_test_nearest(float const *q, float const *palette)
  * neighbors. Merge a phase's new residuals only when the phase completes. */
 static void
 phased_test_reference(float const *pixels, float const *palette,
-                  int serpentine, phased_test_method_t const *method,
+                  int colors, int serpentine,
+                  phased_test_method_t const *method,
                   int attenuate, sixel_index_t *indexes)
 {
     float state[phased_test_count][3], next[phased_test_count][3], q[3];
@@ -140,7 +141,7 @@ phased_test_reference(float const *pixels, float const *palette,
                 }
                 q[c] += pixels[i * 3 + c];
             }
-            indexes[i] = phased_test_nearest(q, palette);
+            indexes[i] = phased_test_nearest(q, palette, colors);
             for (c = 0; c < 3; ++c)
                 next[i][c] = q[c] - palette[indexes[i] * 3 + c];
         }
@@ -158,31 +159,33 @@ int
 test_metal_float32_diffusion_phases(int argc, char **argv)
 {
 #if defined(HAVE_METAL)
-    static float const palette[] = {
+    static float const initial_palette[] = {
         0.125f, 0.375f, 0.250f,
         0.875f, 0.250f, 0.500f,
         0.375f, 0.875f, 0.875f
     };
     static int const scans[] = { SIXEL_SCAN_RASTER, SIXEL_SCAN_SERPENTINE };
-    float pixels[phased_test_count * 3];
+    float pixels[phased_test_count * 3], palette[33 * 3];
     sixel_index_t expect[phased_test_count], actual[phased_test_count];
     sixel_gpu_palette_request_t request;
     sixel_dither_policy_options_t options;
     phased_test_method_t const *method;
     unsigned int i, scan, hash, d;
-    int gain, gain_variants;
+    int gain, gain_variants, ordered;
 #endif
 
     (void)argc;
     (void)argv;
 #if defined(HAVE_METAL)
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+    ordered = argc == 2 && strcmp(argv[1], "--ordered") == 0;
     memset(&options, 0, sizeof(options));
     options.clamp_policy = SIXEL_DITHER_CLAMP_NONE;
     options.clamp_threshold = 1.01;
     memset(&request, 0, sizeof(request));
     request.policy = SIXEL_GPU_POLICY_FORCE;
-    request.lut_policy = SIXEL_LUT_POLICY_NONE;
+    request.lut_policy = ordered ? SIXEL_LUT_POLICY_ORDERED :
+                                   SIXEL_LUT_POLICY_NONE;
     request.pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
     request.dest = actual;
     request.pixels = (unsigned char const *)pixels;
@@ -192,7 +195,7 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
     request.palette_float_depth = 3 * (int)sizeof(float);
     request.width = phased_test_width;
     request.height = phased_test_height;
-    request.ncolors = phased_test_colors;
+    request.ncolors = ordered ? 33 : phased_test_colors;
     request.atkinson_fp32_options = &options;
     request.jajuni_fp32_options = &options;
     request.stucki_fp32_options = &options;
@@ -205,6 +208,13 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
     for (i = 0; i < phased_test_count * 3U; ++i) {
         hash = hash * 1664525U + 1013904223U;
         pixels[i] = (float)(hash >> 8) * 0x1.4p-24f - 0.125f;
+    }
+
+    memcpy(palette, initial_palette, sizeof(initial_palette));
+    for (i = phased_test_colors * 3U; i < (unsigned int)request.ncolors * 3U;
+            ++i) {
+        hash = hash * 1664525U + 1013904223U;
+        palette[i] = (float)(hash >> 8) * 0x1p-24f;
     }
 
     for (d = 0; d < sizeof(phased_test_methods) /
@@ -220,8 +230,8 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
                     continue;
                 }
                 request.method_for_scan = scans[scan];
-                phased_test_reference(pixels, palette, scan != 0U, method,
-                                      gain != 0, expect);
+                phased_test_reference(pixels, palette, request.ncolors,
+                                      scan != 0U, method, gain != 0, expect);
                 if (sixel_gpu_palette_apply(&request) != SIXEL_OK ||
                         memcmp(expect, actual, sizeof(actual)) != 0) {
                     fprintf(stderr,

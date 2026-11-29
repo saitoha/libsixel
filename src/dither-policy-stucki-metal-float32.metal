@@ -18,6 +18,12 @@ constant float stucki_float32_weights[] = {
     0x1.861862p-5f, 0x1.861862p-4f, 0x1.861862p-5f, 0x1.861862p-6f
 };
 
+#if defined(STUCKI_FP32_LOOKUP_PROGRAM)
+#define STUCKI_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
+#define STUCKI_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#else
+#define STUCKI_FP32_LOOKUP_BUFFER constant float4 *lookup [[buffer(10)]],
+#define STUCKI_FP32_NEAREST(q) stucki_float32_nearest(q, lookup, p.colors)
 /* Score four palette entries at once. Lane minima keep the earliest
  * entry on ties, then the final reduction resolves ties across lanes. */
 static uint
@@ -40,6 +46,8 @@ stucki_float32_nearest(float3 query, constant float4 *palette,
     uint4 tied = select(uint4(colors), index, best == minimum);
     return min(min(tied.x, tied.y), min(tied.z, tied.w));
 }
+
+#endif
 
 static float3
 stucki_float32_candidate(float3 source, float3 incoming,
@@ -87,7 +95,7 @@ sixel_gpu_palette_rgbf32_stucki(
     constant uint *positions [[buffer(6)]],
     constant StuckiFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
-    constant float4 *lookup [[buffer(10)]],
+    STUCKI_FP32_LOOKUP_BUFFER
     uint lane [[thread_position_in_grid]])
 {
     if (p.step == 8u) {
@@ -97,7 +105,7 @@ sixel_gpu_palette_rgbf32_stucki(
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
             query = float3(0.0f);
         }
-        uint index = stucki_float32_nearest(query, lookup, p.colors);
+        uint index = STUCKI_FP32_NEAREST(query);
         if (index == p.colors) {
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
             index = 0u;
@@ -134,7 +142,7 @@ sixel_gpu_palette_rgbf32_stucki(
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         query = float3(0.0f);
     }
-    uint index = stucki_float32_nearest(query, lookup, p.colors);
+    uint index = STUCKI_FP32_NEAREST(query);
     if (index == p.colors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;

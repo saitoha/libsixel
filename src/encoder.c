@@ -9002,23 +9002,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             encoder->working->space == SIXEL_COLORSPACE_SRGB &&
             encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
             encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
-            ((encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
-              (encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_FS)) ||
-             (encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
-              (encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_FS ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
-               encoder->method_for_diffuse == SIXEL_DIFFUSE_LSO2))) &&
+            sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                encoder->method_for_diffuse) &&
             !encoder->sixdelta_enabled) {
         gpu_blocks_native_palette = 0;
     }
