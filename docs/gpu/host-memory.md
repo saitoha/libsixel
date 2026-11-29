@@ -85,7 +85,7 @@ The retained plane of delta encoding owns coherent RGB and validity buffers for 
 
 - [src/gpu-runtime-vulkan.c](../../src/gpu-runtime-vulkan.c): memory-type selection, the host-written, readback, host-shared and device-only reservations, staging on discrete GPUs, flush and invalidate, and the one-time move to shared memory.
 - [src/gpu-palette-vulkan.c](../../src/gpu-palette-vulkan.c): the Vulkan GPU device, its decision whether to share frames, frame-buffer creation, and recognition of a shared frame by a consumer.
-- [src/gpu-palette-program.inc.h](../../src/gpu-palette-program.inc.h): the Metal GPU device, whose buffers use shared storage.
+- [src/gpu-palette-metal-program.inc.h](../../src/gpu-palette-metal-program.inc.h): the Metal GPU device, whose buffers use shared storage.
 - [src/encode-result.c](../../src/encode-result.c): indexed frames on a device, their fallback to allocator memory, and the idle slots that reuse frame storage.
 - [src/encoder-body-gpu-vulkan.c](../../src/encoder-body-gpu-vulkan.c) and [src/encoder-body-gpu-metal.m](../../src/encoder-body-gpu-metal.m): band composition reading shared frames and writing nodes the CPU emits from.
 - [src/retained-plane-vulkan.c](../../src/retained-plane-vulkan.c): retained-plane staging and cached readback of its paint and statistics.

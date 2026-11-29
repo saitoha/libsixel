@@ -250,7 +250,7 @@ srcs = [
   'lookup-policy-mahalanobis-gpu.h',
   'lookup-policy-certlut-gpu.h',
   'gpu-program.h',
-  'gpu-palette-program.inc.h',
+  'gpu-palette-metal-program.inc.h',
   'lookup-policy-none-metal-8bit-host.inc.h',
   'lookup-policy-5bit-gpu-metal.inc.h',
   'lookup-policy-6bit-gpu-metal.inc.h',
@@ -485,7 +485,7 @@ srcs = [
 if have_metal
   srcs += ['dither-policy-lso2-gpu-metal.m', 'dither-policy-fs-gpu-metal.m', 'dither-policy-atkinson-gpu-metal.m', 'dither-policy-jajuni-gpu-metal.m', 'dither-policy-stucki-gpu-metal.m', 'dither-policy-burkes-gpu-metal.m', 'dither-policy-sierra1-gpu-metal.m', 'dither-policy-sierra2-gpu-metal.m', 'dither-policy-sierra3-gpu-metal.m', 'retained-plane-metal.m', 'filter-sample-metal.m', 'decoder-gpu-metal.m', 'gpu-palette-metal.m', 'palette-kmeans-metal.m', 'palette-heckbert-gpu-metal.m', 'palette-ward-metal.m',
            'encoder-body-gpu-metal.m', 'progressive-gpu-metal.m',
-           'gpu-ycbcr-metal.m', 'gpu-palette-rgbf32-metal.m']
+           'gpu-ycbcr-metal.m', 'dither-policy-none-metal-float32.m']
 endif
 
 if have_vulkan
@@ -573,8 +573,8 @@ if webgpu
     'encoder-body-webgpu',
     'filter-sample-gpu',
     'gpu-palette',
-    'gpu-palette-batch',
-    'gpu-palette-point',
+    'gpu-palette-webgpu-8bit-batch',
+    'gpu-palette-webgpu-8bit-point',
     'lookup-policy-5bit',
     'lookup-policy-6bit',
     'lookup-policy-blockcull',

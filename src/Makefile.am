@@ -42,15 +42,15 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-ward.metal \
     $(srcdir)/palette-ward-resident.metal \
     $(srcdir)/palette-kmeans-resident.metal \
-    $(srcdir)/gpu-palette-legacy-types.metal \
-    $(srcdir)/gpu-palette-legacy-query.metal \
+    $(srcdir)/gpu-palette-metal-8bit-legacy-types.metal \
+    $(srcdir)/gpu-palette-metal-8bit-legacy-query.metal \
     $(srcdir)/lookup-policy-gridlut-gpu.metal \
     $(srcdir)/lookup-policy-delaunay-gpu.metal \
     $(srcdir)/lookup-policy-eytzinger-gpu.metal \
     $(srcdir)/lookup-policy-fhedt-gpu-query.metal \
     $(srcdir)/lookup-policy-5bit-gpu-query.metal \
     $(srcdir)/lookup-policy-6bit-gpu-query.metal \
-    $(srcdir)/gpu-palette-legacy-pixel.metal \
+    $(srcdir)/gpu-palette-metal-8bit-legacy-pixel.metal \
     $(srcdir)/dither-policy-none-metal-float32.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-5bit-gpu-apply.metal \
@@ -277,7 +277,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-lookup-policy-mahalanobis-gpu.lo \
     libsixel_la-lookup-policy-certlut-gpu.lo \
     libsixel_la-gpu-palette-metal.lo \
-    libsixel_la-gpu-palette-rgbf32-metal.lo \
+    libsixel_la-dither-policy-none-metal-float32.lo \
     libsixel_la-palette-heckbert-gpu-metal.lo
 $(SIXEL_METAL_CONSUMERS): $(SIXEL_METAL_FRAGMENTS)
 
@@ -625,7 +625,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-mahalanobis-gpu.h \
                 $(srcdir)/lookup-policy-certlut-gpu.h \
                 $(srcdir)/gpu-program.h \
-                $(srcdir)/gpu-palette-program.inc.h \
+                $(srcdir)/gpu-palette-metal-program.inc.h \
                 $(srcdir)/lookup-policy-none-metal-8bit-host.inc.h \
                 $(srcdir)/lookup-policy-5bit-gpu-metal.inc.h \
                 $(srcdir)/lookup-policy-6bit-gpu-metal.inc.h \
@@ -893,7 +893,7 @@ $(srcdir)/dither-policy-sierra1-gpu-metal.m \
 $(srcdir)/dither-policy-sierra2-gpu-metal.m \
 $(srcdir)/dither-policy-sierra3-gpu-metal.m \
 $(srcdir)/gpu-palette-metal.m \
-$(srcdir)/gpu-palette-rgbf32-metal.m \
+$(srcdir)/dither-policy-none-metal-float32.m \
 $(srcdir)/encoder-body-gpu-metal.m \
 $(srcdir)/retained-plane-metal.m \
 $(srcdir)/filter-sample-metal.m \
@@ -1170,8 +1170,8 @@ webgpu_shaders = \
     encoder-body-webgpu.wgsl \
     filter-sample-gpu.wgsl \
     gpu-palette.wgsl \
-    gpu-palette-batch.wgsl \
-    gpu-palette-point.wgsl \
+    gpu-palette-webgpu-8bit-batch.wgsl \
+    gpu-palette-webgpu-8bit-point.wgsl \
     lookup-policy-5bit.wgsl \
     lookup-policy-6bit.wgsl \
     lookup-policy-blockcull.wgsl \
