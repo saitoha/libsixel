@@ -3002,6 +3002,16 @@ sixel_decoder_parallel_request_start(int direct_mode,
             gather_keep = image->band_block != NULL &&
                 image->band_width == image->width &&
                 image->band_height == image->height;
+            if (gather_keep && image->band_allocator != NULL) {
+                /* Metal declined the body. Only a CPU gather requesting
+                 * columns needs the full block. If allocation fails, the
+                 * same workers gather into the initialized RGBA raster. */
+                sixel_allocator_free(image->band_allocator, image->band_block);
+                image->band_block = sixel_decoder_image_allocate_band_block(
+                    image, image->band_allocator);
+                image->band_allocator = NULL;
+                gather_keep = image->band_block != NULL;
+            }
             for (i = 0; i < threads; ++i) {
                 contexts[i].result = (-1);
                 contexts[i].gather_bands = 0;
