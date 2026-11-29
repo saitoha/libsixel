@@ -5046,7 +5046,15 @@ sixel_dither_apply_palette(
               dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
               dither->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
               dither->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_FS)) ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_LSO2)) ||
             dither->gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
             dither->gpu_policy != SIXEL_GPU_POLICY_OFF) {
         memset(&gpu_request, 0, sizeof(gpu_request));
@@ -5207,6 +5215,70 @@ sixel_dither_apply_palette(
             if (SIXEL_FAILED(status)) goto end;
             gpu_request.fs_fp32_options = &fp32_configuration.options;
             gpu_request.fs_fp32_target_offset = target_nonzero;
+        }
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.atkinson_fp32_options = &fp32_configuration.options;
+            gpu_request.atkinson_fp32_target_offset = target_nonzero;
+        }
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.jajuni_fp32_options = &fp32_configuration.options;
+            gpu_request.jajuni_fp32_target_offset = target_nonzero;
+        }
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.stucki_fp32_options = &fp32_configuration.options;
+            gpu_request.stucki_fp32_target_offset = target_nonzero;
+        }
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.burkes_fp32_options = &fp32_configuration.options;
+            gpu_request.burkes_fp32_target_offset = target_nonzero;
+        }
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.sierra1_fp32_options = &fp32_configuration.options;
+            gpu_request.sierra1_fp32_target_offset = target_nonzero;
+        }
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.sierra2_fp32_options = &fp32_configuration.options;
+            gpu_request.sierra2_fp32_target_offset = target_nonzero;
+        }
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.sierra3_fp32_options = &fp32_configuration.options;
+            gpu_request.sierra3_fp32_target_offset = target_nonzero;
+        }
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_LSO2) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.lso2_fp32_options = &fp32_configuration.options;
+            gpu_request.lso2_fp32_target_offset = target_nonzero;
         }
         gpu_status = sixel_gpu_palette_apply(&gpu_request);
         if (gpu_status == SIXEL_OK) {

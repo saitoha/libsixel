@@ -19,7 +19,7 @@
 #include "gpu-statistics.h"
 
 static char const *const atkinson_gpu_chunks[] = {
-#include <generated-metal/dither-policy-atkinson-gpu-shader.inc.h>
+#include <generated-metal/dither-policy-atkinson-metal-8bit-shader.inc.h>
 };
 
 typedef struct atkinson_gpu_params {

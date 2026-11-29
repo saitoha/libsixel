@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * Vulkan execution of the Sierra-3 GPU dither, the counterpart
- * of dither-policy-sierra3-gpu-metal.m. The injected lookup plan supplies the
+ * of dither-policy-sierra3-metal-8bit.m. The injected lookup plan supplies the
  * fractional query as "vulkan.lookup-rgb8.v1" chunks; this component
  * composes them between dither-policy-sierra3-gpu-prefix.glsl and
  * dither-policy-sierra3-gpu.glsl, runs the plan's builder passes when its
@@ -41,7 +41,7 @@ static char const * const sierra3_gpu_vk_suffix[] = {
 #define SIERRA3_GPU_VK_IDLE 2
 #define SIERRA3_GPU_VK_IDLE_BYTES (128U * 1024U * 1024U)
 
-/* Buffer indexes follow dither-policy-sierra3-gpu.metal; 7 is unused. The
+/* Buffer indexes follow dither-policy-sierra3-metal-8bit.metal; 7 is unused. The
  * builder color count is private to the builder set. */
 enum {
     SIERRA3_GPU_VK_SOURCE = 0,

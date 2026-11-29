@@ -841,6 +841,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0054_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0066_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0026_METAL_FLOAT32_INDEXES \
+    -DBUILD_TEST_0102_METAL_FLOAT32_DIFFUSION_PHASES \
     -DBUILD_TEST_0082_GPU_RBC_FRACTIONAL_EXACT \
     -DBUILD_TEST_0083_GPU_RBC_FRACTIONAL_TIES \
     -DBUILD_TEST_0084_GPU_RBC_FRACTIONAL_CACHE \
@@ -6750,6 +6751,7 @@ test_runner_SOURCES = \
     dither/x-dither/0054_metal_float32_indexes.c \
     dither/bluenoise/0066_metal_float32_indexes.c \
     dither/fs-gpu/0026_metal_float32_indexes.c \
+    dither/gpu-direct/0102_metal_float32_diffusion_phases.c \
     lookup/delaunay/0120_gpu_delaunay_fractional_cache.c \
     lookup/vptree/0057_gpu_vptree_fractional_cache.c \
     lookup/rbc/0084_gpu_rbc_fractional_cache.c \
@@ -10005,6 +10007,15 @@ EXTRA_DIST += dither/bluenoise/0065_metal_float32_wire.t \
     dither/bluenoise/0066_metal_float32_indexes.t
 EXTRA_DIST += dither/fs-gpu/0025_metal_float32_wire.t \
     dither/fs-gpu/0026_metal_float32_indexes.t
+EXTRA_DIST += dither/gpu-direct/0102_metal_float32_diffusion_phases.t \
+    dither/atkinson-gpu/0015_metal_float32_wire.t \
+    dither/jajuni-gpu/0015_metal_float32_wire.t \
+    dither/stucki-gpu/0015_metal_float32_wire.t \
+    dither/burkes-gpu/0015_metal_float32_wire.t \
+    dither/sierra1-gpu/0015_metal_float32_wire.t \
+    dither/sierra2-gpu/0015_metal_float32_wire.t \
+    dither/sierra3-gpu/0015_metal_float32_wire.t \
+    dither/lso2-gpu/0087_metal_float32_wire.t
 EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
     lookup/none/0010_metal_rgbf32_indexes.t
 

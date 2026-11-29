@@ -130,21 +130,29 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-gpu-vulkan.c
 
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__append_8 = \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-lso2-gpu-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-lso2-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-fs-metal-8bit.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-atkinson-gpu-metal.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-jajuni-gpu-metal.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-stucki-gpu-metal.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-burkes-gpu-metal.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra1-gpu-metal.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra2-gpu-metal.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-gpu-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-atkinson-metal-8bit.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-jajuni-metal-8bit.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-stucki-metal-8bit.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-burkes-metal-8bit.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra1-metal-8bit.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra2-metal-8bit.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-palette-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-none-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-a-dither-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-x-dither-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-bluenoise-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-fs-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-atkinson-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-jajuni-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-stucki-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-burkes-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra1-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra2-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-lso2-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-gpu-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal.m \
@@ -424,6 +432,14 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-x-dither-metal-float32.h \
 	$(srcdir)/dither-policy-bluenoise-metal-float32.h \
 	$(srcdir)/dither-policy-fs-metal-float32.h \
+	$(srcdir)/dither-policy-atkinson-metal-float32.h \
+	$(srcdir)/dither-policy-jajuni-metal-float32.h \
+	$(srcdir)/dither-policy-stucki-metal-float32.h \
+	$(srcdir)/dither-policy-burkes-metal-float32.h \
+	$(srcdir)/dither-policy-sierra1-metal-float32.h \
+	$(srcdir)/dither-policy-sierra2-metal-float32.h \
+	$(srcdir)/dither-policy-sierra3-metal-float32.h \
+	$(srcdir)/dither-policy-lso2-metal-float32.h \
 	$(srcdir)/dither-policy-a-dither-gpu.c \
 	$(srcdir)/dither-policy-a-dither-gpu.h \
 	$(srcdir)/dither-policy-x-dither-gpu.c \
@@ -601,21 +617,29 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-sierra1-gpu-vulkan.c \
 	$(srcdir)/dither-policy-sierra2-gpu-vulkan.c \
 	$(srcdir)/dither-policy-sierra3-gpu-vulkan.c \
-	$(srcdir)/dither-policy-lso2-gpu-metal.m \
+	$(srcdir)/dither-policy-lso2-metal-8bit.m \
 	$(srcdir)/dither-policy-fs-metal-8bit.m \
-	$(srcdir)/dither-policy-atkinson-gpu-metal.m \
-	$(srcdir)/dither-policy-jajuni-gpu-metal.m \
-	$(srcdir)/dither-policy-stucki-gpu-metal.m \
-	$(srcdir)/dither-policy-burkes-gpu-metal.m \
-	$(srcdir)/dither-policy-sierra1-gpu-metal.m \
-	$(srcdir)/dither-policy-sierra2-gpu-metal.m \
-	$(srcdir)/dither-policy-sierra3-gpu-metal.m \
+	$(srcdir)/dither-policy-atkinson-metal-8bit.m \
+	$(srcdir)/dither-policy-jajuni-metal-8bit.m \
+	$(srcdir)/dither-policy-stucki-metal-8bit.m \
+	$(srcdir)/dither-policy-burkes-metal-8bit.m \
+	$(srcdir)/dither-policy-sierra1-metal-8bit.m \
+	$(srcdir)/dither-policy-sierra2-metal-8bit.m \
+	$(srcdir)/dither-policy-sierra3-metal-8bit.m \
 	$(srcdir)/gpu-palette-metal.m \
 	$(srcdir)/dither-policy-none-metal-float32.m \
 	$(srcdir)/dither-policy-a-dither-metal-float32.m \
 	$(srcdir)/dither-policy-x-dither-metal-float32.m \
 	$(srcdir)/dither-policy-bluenoise-metal-float32.m \
 	$(srcdir)/dither-policy-fs-metal-float32.m \
+	$(srcdir)/dither-policy-atkinson-metal-float32.m \
+	$(srcdir)/dither-policy-jajuni-metal-float32.m \
+	$(srcdir)/dither-policy-stucki-metal-float32.m \
+	$(srcdir)/dither-policy-burkes-metal-float32.m \
+	$(srcdir)/dither-policy-sierra1-metal-float32.m \
+	$(srcdir)/dither-policy-sierra2-metal-float32.m \
+	$(srcdir)/dither-policy-sierra3-metal-float32.m \
+	$(srcdir)/dither-policy-lso2-metal-float32.m \
 	$(srcdir)/encoder-body-gpu-metal.m \
 	$(srcdir)/retained-plane-metal.m \
 	$(srcdir)/filter-sample-metal.m $(srcdir)/gpu-ycbcr-metal.m \
@@ -652,21 +676,29 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra1-gpu-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra2-gpu-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-gpu-vulkan.lo
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_3 = libsixel_la-dither-policy-lso2-gpu-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_3 = libsixel_la-dither-policy-lso2-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-fs-metal-8bit.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-atkinson-gpu-metal.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-jajuni-gpu-metal.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-stucki-gpu-metal.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-burkes-gpu-metal.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra1-gpu-metal.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra2-gpu-metal.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-gpu-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-atkinson-metal-8bit.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-jajuni-metal-8bit.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-stucki-metal-8bit.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-burkes-metal-8bit.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra1-metal-8bit.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra2-metal-8bit.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-a-dither-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-x-dither-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-bluenoise-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-fs-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-atkinson-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-jajuni-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-stucki-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-burkes-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra1-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra2-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-lso2-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-gpu-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal.lo \
@@ -972,16 +1004,18 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-dither-policy-a-dither-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-a-dither.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-atkinson.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-bluenoise-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-bluenoise-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-bluenoise.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-burkes-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-burkes-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-burkes.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-contract.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-fs-gpu-vulkan.Plo \
@@ -990,13 +1024,15 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-dither-policy-fs-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-fs.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-gpu.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-jajuni.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-lso2-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-lso2-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-lso2.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo \
@@ -1004,21 +1040,25 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-dither-policy-none-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra1.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra2.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-sierra3.Plo \
-	./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-metal.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-stucki-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-dither-policy-stucki-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-stucki.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-x-dither-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-x-dither-metal-float32.Plo \
@@ -1557,15 +1597,15 @@ zshcompletiondir = @zshcompletiondir@
 
 # Metal text is translated into build-tree C literals, not runtime files.
 SIXEL_METAL_INPUTS = \
-    $(srcdir)/dither-policy-lso2-gpu.metal \
+    $(srcdir)/dither-policy-lso2-metal-8bit.metal \
     $(srcdir)/dither-policy-fs-metal-8bit.metal \
-    $(srcdir)/dither-policy-atkinson-gpu.metal \
-    $(srcdir)/dither-policy-jajuni-gpu.metal \
-    $(srcdir)/dither-policy-stucki-gpu.metal \
-    $(srcdir)/dither-policy-burkes-gpu.metal \
-    $(srcdir)/dither-policy-sierra1-gpu.metal \
-    $(srcdir)/dither-policy-sierra2-gpu.metal \
-    $(srcdir)/dither-policy-sierra3-gpu.metal \
+    $(srcdir)/dither-policy-atkinson-metal-8bit.metal \
+    $(srcdir)/dither-policy-jajuni-metal-8bit.metal \
+    $(srcdir)/dither-policy-stucki-metal-8bit.metal \
+    $(srcdir)/dither-policy-burkes-metal-8bit.metal \
+    $(srcdir)/dither-policy-sierra1-metal-8bit.metal \
+    $(srcdir)/dither-policy-sierra2-metal-8bit.metal \
+    $(srcdir)/dither-policy-sierra3-metal-8bit.metal \
     $(srcdir)/retained-plane-gpu.metal \
     $(srcdir)/filter-sample-gpu.metal \
     $(srcdir)/decoder-gpu.metal \
@@ -1601,6 +1641,14 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-x-dither-metal-float32.metal \
     $(srcdir)/dither-policy-bluenoise-metal-float32.metal \
     $(srcdir)/dither-policy-fs-metal-float32.metal \
+    $(srcdir)/dither-policy-atkinson-metal-float32.metal \
+    $(srcdir)/dither-policy-jajuni-metal-float32.metal \
+    $(srcdir)/dither-policy-stucki-metal-float32.metal \
+    $(srcdir)/dither-policy-burkes-metal-float32.metal \
+    $(srcdir)/dither-policy-sierra1-metal-float32.metal \
+    $(srcdir)/dither-policy-sierra2-metal-float32.metal \
+    $(srcdir)/dither-policy-sierra3-metal-float32.metal \
+    $(srcdir)/dither-policy-lso2-metal-float32.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-5bit-gpu-apply.metal \
     $(srcdir)/lookup-policy-6bit-gpu-apply.metal \
@@ -1779,19 +1827,19 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
 SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-ward-metal.lo \
     libsixel_la-palette-kmeans-metal.lo \
-    libsixel_la-dither-policy-lso2-gpu-metal.lo \
+    libsixel_la-dither-policy-lso2-metal-8bit.lo \
     libsixel_la-dither-policy-none-metal-8bit.lo \
     libsixel_la-dither-policy-a-dither-gpu.lo \
     libsixel_la-dither-policy-x-dither-gpu.lo \
     libsixel_la-dither-policy-bluenoise-gpu.lo \
     libsixel_la-dither-policy-fs-metal-8bit.lo \
-    libsixel_la-dither-policy-atkinson-gpu-metal.lo \
-    libsixel_la-dither-policy-jajuni-gpu-metal.lo \
-    libsixel_la-dither-policy-stucki-gpu-metal.lo \
-    libsixel_la-dither-policy-burkes-gpu-metal.lo \
-    libsixel_la-dither-policy-sierra1-gpu-metal.lo \
-    libsixel_la-dither-policy-sierra2-gpu-metal.lo \
-    libsixel_la-dither-policy-sierra3-gpu-metal.lo \
+    libsixel_la-dither-policy-atkinson-metal-8bit.lo \
+    libsixel_la-dither-policy-jajuni-metal-8bit.lo \
+    libsixel_la-dither-policy-stucki-metal-8bit.lo \
+    libsixel_la-dither-policy-burkes-metal-8bit.lo \
+    libsixel_la-dither-policy-sierra1-metal-8bit.lo \
+    libsixel_la-dither-policy-sierra2-metal-8bit.lo \
+    libsixel_la-dither-policy-sierra3-metal-8bit.lo \
     libsixel_la-retained-plane-metal.lo \
     libsixel_la-filter-sample-metal.lo \
     libsixel_la-gpu-ycbcr-metal.lo \
@@ -1816,6 +1864,14 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-x-dither-metal-float32.lo \
     libsixel_la-dither-policy-bluenoise-metal-float32.lo \
     libsixel_la-dither-policy-fs-metal-float32.lo \
+    libsixel_la-dither-policy-atkinson-metal-float32.lo \
+    libsixel_la-dither-policy-jajuni-metal-float32.lo \
+    libsixel_la-dither-policy-stucki-metal-float32.lo \
+    libsixel_la-dither-policy-burkes-metal-float32.lo \
+    libsixel_la-dither-policy-sierra1-metal-float32.lo \
+    libsixel_la-dither-policy-sierra2-metal-float32.lo \
+    libsixel_la-dither-policy-sierra3-metal-float32.lo \
+    libsixel_la-dither-policy-lso2-metal-float32.lo \
     libsixel_la-palette-heckbert-gpu-metal.lo
 
 @WANT_AMALGAMATED_LIB_TRUE@AMALGAMATION_SIXEL = $(top_builddir)/amalgamation/sixel.c
@@ -2078,6 +2134,14 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-x-dither-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-bluenoise-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-fs-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-atkinson-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-jajuni-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-stucki-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-burkes-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-sierra1-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-sierra2-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-sierra3-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-lso2-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-a-dither-gpu.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-a-dither-gpu.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-x-dither-gpu.c \
@@ -2465,6 +2529,14 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-x-dither-metal-float32.h \
     $(srcdir)/dither-policy-bluenoise-metal-float32.h \
     $(srcdir)/dither-policy-fs-metal-float32.h \
+    $(srcdir)/dither-policy-atkinson-metal-float32.h \
+    $(srcdir)/dither-policy-jajuni-metal-float32.h \
+    $(srcdir)/dither-policy-stucki-metal-float32.h \
+    $(srcdir)/dither-policy-burkes-metal-float32.h \
+    $(srcdir)/dither-policy-sierra1-metal-float32.h \
+    $(srcdir)/dither-policy-sierra2-metal-float32.h \
+    $(srcdir)/dither-policy-sierra3-metal-float32.h \
+    $(srcdir)/dither-policy-lso2-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-gpu.h \
     $(srcdir)/dither-policy-x-dither-gpu.h \
     $(srcdir)/dither-policy-bluenoise-gpu.h \
@@ -2728,16 +2800,18 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-a-dither-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-a-dither.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-atkinson.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-bluenoise-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-bluenoise-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-bluenoise.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-burkes-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-burkes-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-burkes.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-contract.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-fs-gpu-vulkan.Plo@am__quote@ # am--include-marker
@@ -2746,13 +2820,15 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-fs-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-fs.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-gpu.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-jajuni.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-lso2.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo@am__quote@ # am--include-marker
@@ -2760,21 +2836,25 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra1.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra2.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-sierra3.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-stucki-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-stucki-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-stucki.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-x-dither-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-x-dither-metal-float32.Plo@am__quote@ # am--include-marker
@@ -4822,12 +4902,12 @@ libsixel_la-quicklook_thumbnailing.lo: quicklook_thumbnailing.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-quicklook_thumbnailing.lo `test -f 'quicklook_thumbnailing.m' || echo '$(srcdir)/'`quicklook_thumbnailing.m
 
-libsixel_la-dither-policy-lso2-gpu-metal.lo: dither-policy-lso2-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-lso2-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-metal.Tpo -c -o libsixel_la-dither-policy-lso2-gpu-metal.lo `test -f 'dither-policy-lso2-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-lso2-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-metal.Tpo $(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-lso2-gpu-metal.m' object='libsixel_la-dither-policy-lso2-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-lso2-metal-8bit.lo: dither-policy-lso2-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-lso2-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-lso2-metal-8bit.Tpo -c -o libsixel_la-dither-policy-lso2-metal-8bit.lo `test -f 'dither-policy-lso2-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-lso2-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-lso2-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-lso2-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-lso2-metal-8bit.m' object='libsixel_la-dither-policy-lso2-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-lso2-gpu-metal.lo `test -f 'dither-policy-lso2-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-lso2-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-lso2-metal-8bit.lo `test -f 'dither-policy-lso2-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-lso2-metal-8bit.m
 
 libsixel_la-dither-policy-fs-metal-8bit.lo: dither-policy-fs-metal-8bit.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-fs-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-fs-metal-8bit.Tpo -c -o libsixel_la-dither-policy-fs-metal-8bit.lo `test -f 'dither-policy-fs-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-fs-metal-8bit.m
@@ -4836,54 +4916,54 @@ libsixel_la-dither-policy-fs-metal-8bit.lo: dither-policy-fs-metal-8bit.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-fs-metal-8bit.lo `test -f 'dither-policy-fs-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-fs-metal-8bit.m
 
-libsixel_la-dither-policy-atkinson-gpu-metal.lo: dither-policy-atkinson-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-atkinson-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-metal.Tpo -c -o libsixel_la-dither-policy-atkinson-gpu-metal.lo `test -f 'dither-policy-atkinson-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-atkinson-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-metal.Tpo $(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-atkinson-gpu-metal.m' object='libsixel_la-dither-policy-atkinson-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-atkinson-metal-8bit.lo: dither-policy-atkinson-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-atkinson-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-8bit.Tpo -c -o libsixel_la-dither-policy-atkinson-metal-8bit.lo `test -f 'dither-policy-atkinson-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-atkinson-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-atkinson-metal-8bit.m' object='libsixel_la-dither-policy-atkinson-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-atkinson-gpu-metal.lo `test -f 'dither-policy-atkinson-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-atkinson-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-atkinson-metal-8bit.lo `test -f 'dither-policy-atkinson-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-atkinson-metal-8bit.m
 
-libsixel_la-dither-policy-jajuni-gpu-metal.lo: dither-policy-jajuni-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-jajuni-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-metal.Tpo -c -o libsixel_la-dither-policy-jajuni-gpu-metal.lo `test -f 'dither-policy-jajuni-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-jajuni-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-metal.Tpo $(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-jajuni-gpu-metal.m' object='libsixel_la-dither-policy-jajuni-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-jajuni-metal-8bit.lo: dither-policy-jajuni-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-jajuni-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-8bit.Tpo -c -o libsixel_la-dither-policy-jajuni-metal-8bit.lo `test -f 'dither-policy-jajuni-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-jajuni-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-jajuni-metal-8bit.m' object='libsixel_la-dither-policy-jajuni-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-jajuni-gpu-metal.lo `test -f 'dither-policy-jajuni-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-jajuni-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-jajuni-metal-8bit.lo `test -f 'dither-policy-jajuni-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-jajuni-metal-8bit.m
 
-libsixel_la-dither-policy-stucki-gpu-metal.lo: dither-policy-stucki-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-stucki-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-metal.Tpo -c -o libsixel_la-dither-policy-stucki-gpu-metal.lo `test -f 'dither-policy-stucki-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-stucki-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-metal.Tpo $(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-stucki-gpu-metal.m' object='libsixel_la-dither-policy-stucki-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-stucki-metal-8bit.lo: dither-policy-stucki-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-stucki-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-stucki-metal-8bit.Tpo -c -o libsixel_la-dither-policy-stucki-metal-8bit.lo `test -f 'dither-policy-stucki-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-stucki-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-stucki-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-stucki-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-stucki-metal-8bit.m' object='libsixel_la-dither-policy-stucki-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-stucki-gpu-metal.lo `test -f 'dither-policy-stucki-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-stucki-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-stucki-metal-8bit.lo `test -f 'dither-policy-stucki-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-stucki-metal-8bit.m
 
-libsixel_la-dither-policy-burkes-gpu-metal.lo: dither-policy-burkes-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-burkes-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-metal.Tpo -c -o libsixel_la-dither-policy-burkes-gpu-metal.lo `test -f 'dither-policy-burkes-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-burkes-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-metal.Tpo $(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-burkes-gpu-metal.m' object='libsixel_la-dither-policy-burkes-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-burkes-metal-8bit.lo: dither-policy-burkes-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-burkes-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-burkes-metal-8bit.Tpo -c -o libsixel_la-dither-policy-burkes-metal-8bit.lo `test -f 'dither-policy-burkes-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-burkes-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-burkes-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-burkes-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-burkes-metal-8bit.m' object='libsixel_la-dither-policy-burkes-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-burkes-gpu-metal.lo `test -f 'dither-policy-burkes-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-burkes-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-burkes-metal-8bit.lo `test -f 'dither-policy-burkes-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-burkes-metal-8bit.m
 
-libsixel_la-dither-policy-sierra1-gpu-metal.lo: dither-policy-sierra1-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra1-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Tpo -c -o libsixel_la-dither-policy-sierra1-gpu-metal.lo `test -f 'dither-policy-sierra1-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-sierra1-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra1-gpu-metal.m' object='libsixel_la-dither-policy-sierra1-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-sierra1-metal-8bit.lo: dither-policy-sierra1-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra1-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-8bit.Tpo -c -o libsixel_la-dither-policy-sierra1-metal-8bit.lo `test -f 'dither-policy-sierra1-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-sierra1-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra1-metal-8bit.m' object='libsixel_la-dither-policy-sierra1-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra1-gpu-metal.lo `test -f 'dither-policy-sierra1-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-sierra1-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra1-metal-8bit.lo `test -f 'dither-policy-sierra1-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-sierra1-metal-8bit.m
 
-libsixel_la-dither-policy-sierra2-gpu-metal.lo: dither-policy-sierra2-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra2-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-metal.Tpo -c -o libsixel_la-dither-policy-sierra2-gpu-metal.lo `test -f 'dither-policy-sierra2-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-sierra2-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-metal.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra2-gpu-metal.m' object='libsixel_la-dither-policy-sierra2-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-sierra2-metal-8bit.lo: dither-policy-sierra2-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra2-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-8bit.Tpo -c -o libsixel_la-dither-policy-sierra2-metal-8bit.lo `test -f 'dither-policy-sierra2-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-sierra2-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra2-metal-8bit.m' object='libsixel_la-dither-policy-sierra2-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra2-gpu-metal.lo `test -f 'dither-policy-sierra2-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-sierra2-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra2-metal-8bit.lo `test -f 'dither-policy-sierra2-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-sierra2-metal-8bit.m
 
-libsixel_la-dither-policy-sierra3-gpu-metal.lo: dither-policy-sierra3-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra3-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-metal.Tpo -c -o libsixel_la-dither-policy-sierra3-gpu-metal.lo `test -f 'dither-policy-sierra3-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-sierra3-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-metal.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra3-gpu-metal.m' object='libsixel_la-dither-policy-sierra3-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-policy-sierra3-metal-8bit.lo: dither-policy-sierra3-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra3-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-8bit.Tpo -c -o libsixel_la-dither-policy-sierra3-metal-8bit.lo `test -f 'dither-policy-sierra3-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-sierra3-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-8bit.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra3-metal-8bit.m' object='libsixel_la-dither-policy-sierra3-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra3-gpu-metal.lo `test -f 'dither-policy-sierra3-gpu-metal.m' || echo '$(srcdir)/'`dither-policy-sierra3-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra3-metal-8bit.lo `test -f 'dither-policy-sierra3-metal-8bit.m' || echo '$(srcdir)/'`dither-policy-sierra3-metal-8bit.m
 
 libsixel_la-gpu-palette-metal.lo: gpu-palette-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-gpu-palette-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-gpu-palette-metal.Tpo -c -o libsixel_la-gpu-palette-metal.lo `test -f 'gpu-palette-metal.m' || echo '$(srcdir)/'`gpu-palette-metal.m
@@ -4926,6 +5006,62 @@ libsixel_la-dither-policy-fs-metal-float32.lo: dither-policy-fs-metal-float32.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-fs-metal-float32.m' object='libsixel_la-dither-policy-fs-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-fs-metal-float32.lo `test -f 'dither-policy-fs-metal-float32.m' || echo '$(srcdir)/'`dither-policy-fs-metal-float32.m
+
+libsixel_la-dither-policy-atkinson-metal-float32.lo: dither-policy-atkinson-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-atkinson-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-float32.Tpo -c -o libsixel_la-dither-policy-atkinson-metal-float32.lo `test -f 'dither-policy-atkinson-metal-float32.m' || echo '$(srcdir)/'`dither-policy-atkinson-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-atkinson-metal-float32.m' object='libsixel_la-dither-policy-atkinson-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-atkinson-metal-float32.lo `test -f 'dither-policy-atkinson-metal-float32.m' || echo '$(srcdir)/'`dither-policy-atkinson-metal-float32.m
+
+libsixel_la-dither-policy-jajuni-metal-float32.lo: dither-policy-jajuni-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-jajuni-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-float32.Tpo -c -o libsixel_la-dither-policy-jajuni-metal-float32.lo `test -f 'dither-policy-jajuni-metal-float32.m' || echo '$(srcdir)/'`dither-policy-jajuni-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-jajuni-metal-float32.m' object='libsixel_la-dither-policy-jajuni-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-jajuni-metal-float32.lo `test -f 'dither-policy-jajuni-metal-float32.m' || echo '$(srcdir)/'`dither-policy-jajuni-metal-float32.m
+
+libsixel_la-dither-policy-stucki-metal-float32.lo: dither-policy-stucki-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-stucki-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-stucki-metal-float32.Tpo -c -o libsixel_la-dither-policy-stucki-metal-float32.lo `test -f 'dither-policy-stucki-metal-float32.m' || echo '$(srcdir)/'`dither-policy-stucki-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-stucki-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-stucki-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-stucki-metal-float32.m' object='libsixel_la-dither-policy-stucki-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-stucki-metal-float32.lo `test -f 'dither-policy-stucki-metal-float32.m' || echo '$(srcdir)/'`dither-policy-stucki-metal-float32.m
+
+libsixel_la-dither-policy-burkes-metal-float32.lo: dither-policy-burkes-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-burkes-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-burkes-metal-float32.Tpo -c -o libsixel_la-dither-policy-burkes-metal-float32.lo `test -f 'dither-policy-burkes-metal-float32.m' || echo '$(srcdir)/'`dither-policy-burkes-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-burkes-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-burkes-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-burkes-metal-float32.m' object='libsixel_la-dither-policy-burkes-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-burkes-metal-float32.lo `test -f 'dither-policy-burkes-metal-float32.m' || echo '$(srcdir)/'`dither-policy-burkes-metal-float32.m
+
+libsixel_la-dither-policy-sierra1-metal-float32.lo: dither-policy-sierra1-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra1-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-float32.Tpo -c -o libsixel_la-dither-policy-sierra1-metal-float32.lo `test -f 'dither-policy-sierra1-metal-float32.m' || echo '$(srcdir)/'`dither-policy-sierra1-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra1-metal-float32.m' object='libsixel_la-dither-policy-sierra1-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra1-metal-float32.lo `test -f 'dither-policy-sierra1-metal-float32.m' || echo '$(srcdir)/'`dither-policy-sierra1-metal-float32.m
+
+libsixel_la-dither-policy-sierra2-metal-float32.lo: dither-policy-sierra2-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra2-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-float32.Tpo -c -o libsixel_la-dither-policy-sierra2-metal-float32.lo `test -f 'dither-policy-sierra2-metal-float32.m' || echo '$(srcdir)/'`dither-policy-sierra2-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra2-metal-float32.m' object='libsixel_la-dither-policy-sierra2-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra2-metal-float32.lo `test -f 'dither-policy-sierra2-metal-float32.m' || echo '$(srcdir)/'`dither-policy-sierra2-metal-float32.m
+
+libsixel_la-dither-policy-sierra3-metal-float32.lo: dither-policy-sierra3-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-sierra3-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-float32.Tpo -c -o libsixel_la-dither-policy-sierra3-metal-float32.lo `test -f 'dither-policy-sierra3-metal-float32.m' || echo '$(srcdir)/'`dither-policy-sierra3-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-sierra3-metal-float32.m' object='libsixel_la-dither-policy-sierra3-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-sierra3-metal-float32.lo `test -f 'dither-policy-sierra3-metal-float32.m' || echo '$(srcdir)/'`dither-policy-sierra3-metal-float32.m
+
+libsixel_la-dither-policy-lso2-metal-float32.lo: dither-policy-lso2-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-lso2-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-lso2-metal-float32.Tpo -c -o libsixel_la-dither-policy-lso2-metal-float32.lo `test -f 'dither-policy-lso2-metal-float32.m' || echo '$(srcdir)/'`dither-policy-lso2-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-lso2-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-lso2-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-policy-lso2-metal-float32.m' object='libsixel_la-dither-policy-lso2-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-lso2-metal-float32.lo `test -f 'dither-policy-lso2-metal-float32.m' || echo '$(srcdir)/'`dither-policy-lso2-metal-float32.m
 
 libsixel_la-encoder-body-gpu-metal.lo: encoder-body-gpu-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-encoder-body-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Tpo -c -o libsixel_la-encoder-body-gpu-metal.lo `test -f 'encoder-body-gpu-metal.m' || echo '$(srcdir)/'`encoder-body-gpu-metal.m
@@ -5219,16 +5355,18 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-bluenoise-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-bluenoise-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-bluenoise.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-contract.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-fs-gpu-vulkan.Plo
@@ -5237,13 +5375,15 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-fs-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-fs.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-gpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo
@@ -5251,21 +5391,25 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-x-dither-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-x-dither-metal-float32.Plo
@@ -5545,16 +5689,18 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-atkinson.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-bluenoise-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-bluenoise-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-bluenoise.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-burkes.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-contract.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-fs-gpu-vulkan.Plo
@@ -5563,13 +5709,15 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-fs-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-fs.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-gpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-jajuni.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-lso2.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-cpu-float32.Plo
@@ -5577,21 +5725,25 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-none-webgpu-8bit.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra1.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra2.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-sierra3.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-stucki.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-x-dither-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-x-dither-metal-float32.Plo

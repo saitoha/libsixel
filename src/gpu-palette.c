@@ -418,6 +418,22 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_gpu_bluenoise_rgbf32_request_t blue_request;
     sixel_gpu_fs_dither_rgbf32_interface_t *fs;
     sixel_gpu_fs_rgbf32_request_t fs_request;
+    sixel_gpu_atkinson_dither_rgbf32_interface_t *atkinson;
+    sixel_gpu_atkinson_rgbf32_request_t atkinson_request;
+    sixel_gpu_jajuni_dither_rgbf32_interface_t *jajuni;
+    sixel_gpu_jajuni_rgbf32_request_t jajuni_request;
+    sixel_gpu_stucki_dither_rgbf32_interface_t *stucki;
+    sixel_gpu_stucki_rgbf32_request_t stucki_request;
+    sixel_gpu_burkes_dither_rgbf32_interface_t *burkes;
+    sixel_gpu_burkes_rgbf32_request_t burkes_request;
+    sixel_gpu_sierra1_dither_rgbf32_interface_t *sierra1;
+    sixel_gpu_sierra1_rgbf32_request_t sierra1_request;
+    sixel_gpu_sierra2_dither_rgbf32_interface_t *sierra2;
+    sixel_gpu_sierra2_rgbf32_request_t sierra2_request;
+    sixel_gpu_sierra3_dither_rgbf32_interface_t *sierra3;
+    sixel_gpu_sierra3_rgbf32_request_t sierra3_request;
+    sixel_gpu_lso2_dither_rgbf32_interface_t *lso2;
+    sixel_gpu_lso2_rgbf32_request_t lso2_request;
     void *service;
     void *object;
     SIXELSTATUS status;
@@ -443,6 +459,86 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             return SIXEL_FEATURE_ERROR;
         }
         class_id = "dither/fs.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_ATKINSON:
+        if (request->has_parallel_bands ||
+                request->atkinson_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 atkinson needs"
+                " whole-frame scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/atkinson.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_JAJUNI:
+        if (request->has_parallel_bands ||
+                request->jajuni_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 jajuni needs"
+                " whole-frame scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/jajuni.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_STUCKI:
+        if (request->has_parallel_bands ||
+                request->stucki_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 stucki needs"
+                " whole-frame scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/stucki.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_BURKES:
+        if (request->has_parallel_bands ||
+                request->burkes_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 burkes needs"
+                " whole-frame scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/burkes.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_SIERRA1:
+        if (request->has_parallel_bands ||
+                request->sierra1_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 sierra1 needs"
+                " whole-frame scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/sierra1.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_SIERRA2:
+        if (request->has_parallel_bands ||
+                request->sierra2_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 sierra2 needs"
+                " whole-frame scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/sierra2.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_SIERRA3:
+        if (request->has_parallel_bands ||
+                request->sierra3_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 sierra3 needs"
+                " whole-frame scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/sierra3.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_LSO2:
+        if (request->has_parallel_bands ||
+                request->lso2_fp32_target_offset) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 lso2 needs"
+                " whole-frame scanning without a target color offset.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        class_id = "dither/lso2.metal.float32";
         break;
     default:
         return SIXEL_FEATURE_ERROR;
@@ -470,6 +566,110 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             fs = object;
             status = fs->vtbl->apply(fs, &fs_request, request->dest);
             fs->vtbl->unref(fs);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
+            atkinson_request.pixels = (float const *)request->pixels;
+            atkinson_request.width = request->width;
+            atkinson_request.height = request->height;
+            atkinson_request.palette = request->palette_float;
+            atkinson_request.ncolors = request->ncolors;
+            atkinson_request.scan = request->method_for_scan;
+            atkinson_request.options = request->atkinson_fp32_options;
+            atkinson = object;
+            status = atkinson->vtbl->apply(atkinson, &atkinson_request,
+                request->dest);
+            atkinson->vtbl->unref(atkinson);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI) {
+            jajuni_request.pixels = (float const *)request->pixels;
+            jajuni_request.width = request->width;
+            jajuni_request.height = request->height;
+            jajuni_request.palette = request->palette_float;
+            jajuni_request.ncolors = request->ncolors;
+            jajuni_request.scan = request->method_for_scan;
+            jajuni_request.options = request->jajuni_fp32_options;
+            jajuni = object;
+            status = jajuni->vtbl->apply(jajuni, &jajuni_request,
+                request->dest);
+            jajuni->vtbl->unref(jajuni);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_STUCKI) {
+            stucki_request.pixels = (float const *)request->pixels;
+            stucki_request.width = request->width;
+            stucki_request.height = request->height;
+            stucki_request.palette = request->palette_float;
+            stucki_request.ncolors = request->ncolors;
+            stucki_request.scan = request->method_for_scan;
+            stucki_request.options = request->stucki_fp32_options;
+            stucki = object;
+            status = stucki->vtbl->apply(stucki, &stucki_request,
+                request->dest);
+            stucki->vtbl->unref(stucki);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_BURKES) {
+            burkes_request.pixels = (float const *)request->pixels;
+            burkes_request.width = request->width;
+            burkes_request.height = request->height;
+            burkes_request.palette = request->palette_float;
+            burkes_request.ncolors = request->ncolors;
+            burkes_request.scan = request->method_for_scan;
+            burkes_request.options = request->burkes_fp32_options;
+            burkes = object;
+            status = burkes->vtbl->apply(burkes, &burkes_request,
+                request->dest);
+            burkes->vtbl->unref(burkes);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1) {
+            sierra1_request.pixels = (float const *)request->pixels;
+            sierra1_request.width = request->width;
+            sierra1_request.height = request->height;
+            sierra1_request.palette = request->palette_float;
+            sierra1_request.ncolors = request->ncolors;
+            sierra1_request.scan = request->method_for_scan;
+            sierra1_request.options = request->sierra1_fp32_options;
+            sierra1 = object;
+            status = sierra1->vtbl->apply(sierra1, &sierra1_request,
+                request->dest);
+            sierra1->vtbl->unref(sierra1);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2) {
+            sierra2_request.pixels = (float const *)request->pixels;
+            sierra2_request.width = request->width;
+            sierra2_request.height = request->height;
+            sierra2_request.palette = request->palette_float;
+            sierra2_request.ncolors = request->ncolors;
+            sierra2_request.scan = request->method_for_scan;
+            sierra2_request.options = request->sierra2_fp32_options;
+            sierra2 = object;
+            status = sierra2->vtbl->apply(sierra2, &sierra2_request,
+                request->dest);
+            sierra2->vtbl->unref(sierra2);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3) {
+            sierra3_request.pixels = (float const *)request->pixels;
+            sierra3_request.width = request->width;
+            sierra3_request.height = request->height;
+            sierra3_request.palette = request->palette_float;
+            sierra3_request.ncolors = request->ncolors;
+            sierra3_request.scan = request->method_for_scan;
+            sierra3_request.options = request->sierra3_fp32_options;
+            sierra3 = object;
+            status = sierra3->vtbl->apply(sierra3, &sierra3_request,
+                request->dest);
+            sierra3->vtbl->unref(sierra3);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_LSO2) {
+            lso2_request.pixels = (float const *)request->pixels;
+            lso2_request.width = request->width;
+            lso2_request.height = request->height;
+            lso2_request.palette = request->palette_float;
+            lso2_request.ncolors = request->ncolors;
+            lso2_request.scan = request->method_for_scan;
+            lso2_request.options = request->lso2_fp32_options;
+            lso2 = object;
+            status = lso2->vtbl->apply(lso2, &lso2_request,
+                request->dest);
+            lso2->vtbl->unref(lso2);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
             blue_request.pixels = (float const *)request->pixels;
@@ -548,7 +748,15 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
              request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
              request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
              request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_FS) &&
+             request->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_LSO2) &&
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {

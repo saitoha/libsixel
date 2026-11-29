@@ -9,7 +9,7 @@
 #include "frame.h"
 #include <pthread.h>
 #include <string.h>
-#include "dither-policy-sierra3-gpu.h"
+#include "dither-policy-burkes-gpu.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
 #include "palette.h"
@@ -18,11 +18,11 @@
 #include "bluenoise_64x64.h"
 #include "gpu-statistics.h"
 
-static char const *const sierra3_gpu_chunks[] = {
-#include <generated-metal/dither-policy-sierra3-gpu-shader.inc.h>
+static char const *const burkes_gpu_chunks[] = {
+#include <generated-metal/dither-policy-burkes-metal-8bit-shader.inc.h>
 };
 
-typedef struct sierra3_gpu_params {
+typedef struct burkes_gpu_params {
     uint32_t width, height, ncolors, step;
     uint32_t tiles_x, keycolor, delta, threshold;
     uint32_t metric, columns, rows, tiled, selected_threshold;
@@ -31,9 +31,9 @@ typedef struct sierra3_gpu_params {
     uint32_t serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
     uint32_t variable;
-} sierra3_gpu_params_t;
+} burkes_gpu_params_t;
 
-typedef struct sierra3_gpu_plan {
+typedef struct burkes_gpu_plan {
     sixel_gpu_dither_plan_interface_t iface;
     sixel_gpu_dither_deferred_interface_t deferred;
     sixel_gpu_dither_solution_interface_t solution;
@@ -49,25 +49,25 @@ typedef struct sierra3_gpu_plan {
     id<MTLCommandQueue> queue;
     NSArray *pipelines;
     id<MTLBuffer> buffers[19];
-    sierra3_gpu_params_t params;
-} sierra3_gpu_plan_t;
+    burkes_gpu_params_t params;
+} burkes_gpu_plan_t;
 
 /* Idle storage is local to this dither, never shared by live plans. Reuse
  * avoids the first-touch cost of two large state planes on every frame.
  * Two bundles, each at most 128 MiB, bound retained memory. Initialization
  * rewrites every readable state value before use; no error crosses images. */
-typedef struct sierra3_gpu_idle {
+typedef struct burkes_gpu_idle {
     id<MTLCommandQueue> queue;
     id<MTLBuffer> buffers[19];
-} sierra3_gpu_idle_t;
+} burkes_gpu_idle_t;
 
-static pthread_mutex_t sierra3_gpu_scratch_gate = PTHREAD_MUTEX_INITIALIZER;
-static sierra3_gpu_idle_t sierra3_gpu_idle[2];
-static unsigned int sierra3_gpu_idle_next;
+static pthread_mutex_t burkes_gpu_scratch_gate = PTHREAD_MUTEX_INITIALIZER;
+static burkes_gpu_idle_t burkes_gpu_idle[2];
+static unsigned int burkes_gpu_idle_next;
 
-static void sierra3_gpu_recycle(sierra3_gpu_plan_t *plan)
+static void burkes_gpu_recycle(burkes_gpu_plan_t *plan)
 {
-    sierra3_gpu_idle_t old;
+    burkes_gpu_idle_t old;
     size_t i, bytes;
     unsigned int slot;
 
@@ -76,65 +76,65 @@ static void sierra3_gpu_recycle(sierra3_gpu_plan_t *plan)
         bytes += [plan->buffers[i] length];
     if (plan->queue == nil || bytes > 128U * 1024U * 1024U)
         return;
-    (void)pthread_mutex_lock(&sierra3_gpu_scratch_gate);
+    (void)pthread_mutex_lock(&burkes_gpu_scratch_gate);
     /* Fill an empty slot first. Replacing a held bundle while another slot
      * is empty frees memory that the next plan would allocate again. */
     for (slot = 0; slot < 2; ++slot) {
-        if (sierra3_gpu_idle[slot].queue == nil) {
+        if (burkes_gpu_idle[slot].queue == nil) {
             break;
         }
     }
     if (slot == 2) {
-        slot = sierra3_gpu_idle_next++ % 2;
+        slot = burkes_gpu_idle_next++ % 2;
     }
-    old = sierra3_gpu_idle[slot];
-    sierra3_gpu_idle[slot].queue = plan->queue;
+    old = burkes_gpu_idle[slot];
+    burkes_gpu_idle[slot].queue = plan->queue;
     plan->queue = nil;
     for (i = 0; i < 19; ++i) {
-        sierra3_gpu_idle[slot].buffers[i] = plan->buffers[i];
+        burkes_gpu_idle[slot].buffers[i] = plan->buffers[i];
         plan->buffers[i] = nil;
     }
-    (void)pthread_mutex_unlock(&sierra3_gpu_scratch_gate);
+    (void)pthread_mutex_unlock(&burkes_gpu_scratch_gate);
     for (i = 0; i < 19; ++i)
         [old.buffers[i] release];
     [old.queue release];
 }
 
-static void sierra3_gpu_borrow(sierra3_gpu_plan_t *plan, id<MTLDevice> device,
-                               size_t const *lengths)
+static void burkes_gpu_borrow(burkes_gpu_plan_t *plan, id<MTLDevice> device,
+                              size_t const *lengths)
 {
     size_t i, slot;
     int fits;
 
-    (void)pthread_mutex_lock(&sierra3_gpu_scratch_gate);
+    (void)pthread_mutex_lock(&burkes_gpu_scratch_gate);
     for (slot = 0; slot < 2; ++slot) {
-        fits = sierra3_gpu_idle[slot].queue != nil &&
-               [sierra3_gpu_idle[slot].queue device] == device;
+        fits = burkes_gpu_idle[slot].queue != nil &&
+               [burkes_gpu_idle[slot].queue device] == device;
         for (i = 0; fits && i < 19; ++i)
-            fits = [sierra3_gpu_idle[slot].buffers[i] length] >= lengths[i];
+            fits = [burkes_gpu_idle[slot].buffers[i] length] >= lengths[i];
         if (!fits)
             continue;
-        plan->queue = sierra3_gpu_idle[slot].queue;
-        sierra3_gpu_idle[slot].queue = nil;
+        plan->queue = burkes_gpu_idle[slot].queue;
+        burkes_gpu_idle[slot].queue = nil;
         for (i = 0; i < 19; ++i) {
-            plan->buffers[i] = sierra3_gpu_idle[slot].buffers[i];
-            sierra3_gpu_idle[slot].buffers[i] = nil;
+            plan->buffers[i] = burkes_gpu_idle[slot].buffers[i];
+            burkes_gpu_idle[slot].buffers[i] = nil;
         }
         break;
     }
-    (void)pthread_mutex_unlock(&sierra3_gpu_scratch_gate);
+    (void)pthread_mutex_unlock(&burkes_gpu_scratch_gate);
 }
 
 /* Code is cached independently of palettes and scratch. A bounded cache
  * avoids recompiling the same injected lookup on every video frame. Live
  * plans retain their pipeline array even when a cache entry is evicted. */
-static pthread_mutex_t sierra3_gpu_code_gate = PTHREAD_MUTEX_INITIALIZER;
-static NSMutableDictionary *sierra3_gpu_code_cache;
+static pthread_mutex_t burkes_gpu_code_gate = PTHREAD_MUTEX_INITIALIZER;
+static NSMutableDictionary *burkes_gpu_code_cache;
 
 static SIXELSTATUS
-sierra3_gpu_compile(id<MTLDevice> device,
-                    sixel_gpu_lookup_program_view_t const *view,
-                    NSArray **result)
+burkes_gpu_compile(id<MTLDevice> device,
+                   sixel_gpu_lookup_program_view_t const *view,
+                   NSArray **result)
 {
     NSMutableString *source, *key;
     NSMutableArray *pipelines;
@@ -156,8 +156,7 @@ sierra3_gpu_compile(id<MTLDevice> device,
     options = nil;
     error = nil;
     status = SIXEL_FEATURE_ERROR;
-    [source
-        appendFormat:@"#define SIERRA3_GPU_BATCH %d\n", view->batch != NULL];
+    [source appendFormat:@"#define BURKES_GPU_BATCH %d\n", view->batch != NULL];
     if (view->batch != NULL &&
         (view->batch->entry_point == NULL || view->batch->tile[0] == 0 ||
          view->batch->tile[1] == 0 || view->batch->tile[0] > UINT32_MAX ||
@@ -168,9 +167,9 @@ sierra3_gpu_compile(id<MTLDevice> device,
             return SIXEL_BAD_ARGUMENT;
         [source appendString:@(view->chunks[i])];
     }
-    for (i = 0; i < sizeof(sierra3_gpu_chunks) / sizeof(*sierra3_gpu_chunks);
+    for (i = 0; i < sizeof(burkes_gpu_chunks) / sizeof(*burkes_gpu_chunks);
          ++i) {
-        [source appendString:@(sierra3_gpu_chunks[i])];
+        [source appendString:@(burkes_gpu_chunks[i])];
     }
     [key appendFormat:@"%p:%@", (void *)device, source];
     for (i = 0; i < view->build_pass_count; ++i) {
@@ -180,11 +179,11 @@ sierra3_gpu_compile(id<MTLDevice> device,
     }
     if (view->batch != NULL)
         [key appendFormat:@"|batch:%s", view->batch->entry_point];
-    (void)pthread_mutex_lock(&sierra3_gpu_code_gate);
-    if (sierra3_gpu_code_cache == nil) {
-        sierra3_gpu_code_cache = [[NSMutableDictionary alloc] init];
+    (void)pthread_mutex_lock(&burkes_gpu_code_gate);
+    if (burkes_gpu_code_cache == nil) {
+        burkes_gpu_code_cache = [[NSMutableDictionary alloc] init];
     }
-    pipelines = sierra3_gpu_code_cache[key];
+    pipelines = burkes_gpu_code_cache[key];
     if (pipelines == nil) {
         options = [[MTLCompileOptions alloc] init];
 #pragma clang diagnostic push
@@ -197,7 +196,7 @@ sierra3_gpu_compile(id<MTLDevice> device,
         if (library == nil) {
             sixel_helper_set_additional_message(
                 error != nil ? [[error localizedDescription] UTF8String]
-                             : "sierra3 gpu: shader compilation failed");
+                             : "burkes gpu: shader compilation failed");
             goto end;
         }
         pipelines = [NSMutableArray array];
@@ -208,9 +207,9 @@ sierra3_gpu_compile(id<MTLDevice> device,
                     : i < view->build_pass_count
                         ? @(view->build_passes[i].entry_point)
                         : @[
-                              @"sierra3_gpu_initialize", @"sierra3_gpu_iterate",
-                              @"sierra3_gpu_finish", @"sierra3_gpu_solve_tail",
-                              @"sierra3_gpu_resolve"
+                              @"burkes_gpu_initialize", @"burkes_gpu_iterate",
+                              @"burkes_gpu_finish", @"burkes_gpu_solve_tail",
+                              @"burkes_gpu_resolve"
                           ][i - view->build_pass_count];
             function = [library newFunctionWithName:entry];
             if (function == nil)
@@ -223,9 +222,9 @@ sierra3_gpu_compile(id<MTLDevice> device,
             [pipelines addObject:pipeline];
             [pipeline release];
         }
-        if ([sierra3_gpu_code_cache count] >= 8)
-            [sierra3_gpu_code_cache removeAllObjects];
-        sierra3_gpu_code_cache[key] = pipelines;
+        if ([burkes_gpu_code_cache count] >= 8)
+            [burkes_gpu_code_cache removeAllObjects];
+        burkes_gpu_code_cache[key] = pipelines;
     }
     limits = [device maxThreadsPerThreadgroup];
     for (i = 0; i < view->build_pass_count; ++i) {
@@ -264,25 +263,25 @@ sierra3_gpu_compile(id<MTLDevice> device,
 end:
     [options release];
     [library release];
-    (void)pthread_mutex_unlock(&sierra3_gpu_code_gate);
+    (void)pthread_mutex_unlock(&burkes_gpu_code_gate);
     return status;
 }
 
-static void sierra3_gpu_plan_ref(sixel_gpu_dither_plan_interface_t *self)
+static void burkes_gpu_plan_ref(sixel_gpu_dither_plan_interface_t *self)
 {
-    sierra3_gpu_plan_t *plan;
+    burkes_gpu_plan_t *plan;
 
-    plan = (sierra3_gpu_plan_t *)self;
+    plan = (burkes_gpu_plan_t *)self;
     (void)sixel_atomic_fetch_add_u32(&plan->ref, 1);
 }
 
-static void sierra3_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
+static void burkes_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
 {
-    sierra3_gpu_plan_t *plan;
+    burkes_gpu_plan_t *plan;
     sixel_allocator_t *allocator;
     size_t i;
 
-    plan = (sierra3_gpu_plan_t *)self;
+    plan = (burkes_gpu_plan_t *)self;
     if (sixel_atomic_fetch_sub_u32(&plan->ref, 1) != 1)
         return;
     allocator = plan->allocator;
@@ -292,7 +291,7 @@ static void sierra3_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
         plan->device->vtbl->unref(plan->device);
     if (plan->output.palette != NULL)
         sixel_wire_palette_unref(plan->output.palette);
-    sierra3_gpu_recycle(plan);
+    burkes_gpu_recycle(plan);
     for (i = 0; i < 19; ++i)
         [plan->buffers[i] release];
     [plan->pipelines release];
@@ -304,11 +303,11 @@ static void sierra3_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
 /* Validate without touching scratch so bad arguments do not consume a
  * ready solution. The caller must keep the borrowed request stable. */
 static SIXELSTATUS
-sierra3_gpu_validate(sierra3_gpu_plan_t *plan,
-                     sixel_gpu_dither_run_request_t const *request,
-                     sierra3_gpu_params_t *resolved)
+burkes_gpu_validate(burkes_gpu_plan_t *plan,
+                    sixel_gpu_dither_run_request_t const *request,
+                    burkes_gpu_params_t *resolved)
 {
-    sierra3_gpu_params_t params;
+    burkes_gpu_params_t params;
     sixel_retained_read_view_t baseline;
     size_t cells;
     SIXELSTATUS status;
@@ -397,9 +396,9 @@ sierra3_gpu_validate(sierra3_gpu_plan_t *plan,
 /* A batch lookup borrows only corrected queries and its output indexes.
  * Separate encoders order query writes, collective lookup and state writes;
  * the point path continues to use a single fused dispatch per subpass. */
-static SIXELSTATUS sierra3_gpu_encode_batch(sierra3_gpu_plan_t *plan,
-                                            id<MTLCommandBuffer> commands,
-                                            id<MTLBuffer> workspace)
+static SIXELSTATUS burkes_gpu_encode_batch(burkes_gpu_plan_t *plan,
+                                           id<MTLCommandBuffer> commands,
+                                           id<MTLBuffer> workspace)
 {
     sixel_gpu_lookup_batch_dispatch_t const *batch;
     id<MTLComputeCommandEncoder> encoder;
@@ -436,8 +435,8 @@ static SIXELSTATUS sierra3_gpu_encode_batch(sierra3_gpu_plan_t *plan,
 /* Both deferred calls drain their commands. Only solve owns a lookup
  * lease; resolve uses the completed private planes and current history. */
 static SIXELSTATUS
-sierra3_gpu_run_impl(sierra3_gpu_plan_t *plan,
-                     sixel_gpu_dither_run_request_t const *request, int mode)
+burkes_gpu_run_impl(burkes_gpu_plan_t *plan,
+                    sixel_gpu_dither_run_request_t const *request, int mode)
 {
     sixel_frame_pixels_view_t source;
     sixel_frame_transparency_t transparency;
@@ -449,7 +448,7 @@ sierra3_gpu_run_impl(sierra3_gpu_plan_t *plan,
     id<MTLCommandBuffer> commands;
     id<MTLComputeCommandEncoder> encoder;
     id<MTLComputePipelineState> pipeline;
-    sierra3_gpu_params_t params;
+    burkes_gpu_params_t params;
     size_t pixels, i, y, offset, count, threads, stage, stages;
     uint32_t ncolors, zero;
     SIXELSTATUS status, finish;
@@ -458,7 +457,7 @@ sierra3_gpu_run_impl(sierra3_gpu_plan_t *plan,
         return SIXEL_BAD_ARGUMENT;
     params = plan->params;
     if (mode != 1) {
-        status = sierra3_gpu_validate(plan, request, &params);
+        status = burkes_gpu_validate(plan, request, &params);
         if (status != SIXEL_OK)
             return status;
     }
@@ -602,7 +601,7 @@ sierra3_gpu_run_impl(sierra3_gpu_plan_t *plan,
                 threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
             [encoder endEncoding];
             if (stages == 2 && stage == 0) {
-                status = sierra3_gpu_encode_batch(plan, commands, workspace);
+                status = burkes_gpu_encode_batch(plan, commands, workspace);
                 if (status != SIXEL_OK)
                     goto end;
             }
@@ -634,20 +633,19 @@ end:
     return status != SIXEL_OK ? status : finish;
 }
 
-static SIXELSTATUS
-sierra3_gpu_run(sixel_gpu_dither_plan_interface_t *self,
-                sixel_gpu_dither_run_request_t const *request)
+static SIXELSTATUS burkes_gpu_run(sixel_gpu_dither_plan_interface_t *self,
+                                  sixel_gpu_dither_run_request_t const *request)
 {
-    sierra3_gpu_plan_t *plan;
+    burkes_gpu_plan_t *plan;
     SIXELSTATUS status;
 
-    plan = (sierra3_gpu_plan_t *)self;
+    plan = (burkes_gpu_plan_t *)self;
     if (sixel_atomic_fetch_add_u32(&plan->busy, 1) != 0) {
         (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
         return SIXEL_LOGIC_ERROR;
     }
     @autoreleasepool {
-        status = sierra3_gpu_run_impl(plan, request, 0);
+        status = burkes_gpu_run_impl(plan, request, 0);
     }
     (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
     return status;
@@ -655,74 +653,72 @@ sierra3_gpu_run(sixel_gpu_dither_plan_interface_t *self,
 
 /* Facets share the frozen plan but have independent reference ownership.
  * A live solution holds busy until its final release, even after resolve. */
-static sierra3_gpu_plan_t *
-sierra3_gpu_from_deferred(sixel_gpu_dither_deferred_interface_t const *self)
+static burkes_gpu_plan_t *
+burkes_gpu_from_deferred(sixel_gpu_dither_deferred_interface_t const *self)
 {
-    return (sierra3_gpu_plan_t *)((char *)self -
-                                  offsetof(sierra3_gpu_plan_t, deferred));
+    return (burkes_gpu_plan_t *)((char *)self -
+                                 offsetof(burkes_gpu_plan_t, deferred));
 }
 
-static sierra3_gpu_plan_t *
-sierra3_gpu_from_solution(sixel_gpu_dither_solution_interface_t const *self)
+static burkes_gpu_plan_t *
+burkes_gpu_from_solution(sixel_gpu_dither_solution_interface_t const *self)
 {
-    return (sierra3_gpu_plan_t *)((char *)self -
-                                  offsetof(sierra3_gpu_plan_t, solution));
+    return (burkes_gpu_plan_t *)((char *)self -
+                                 offsetof(burkes_gpu_plan_t, solution));
 }
 
-static void
-sierra3_gpu_deferred_ref(sixel_gpu_dither_deferred_interface_t *self)
+static void burkes_gpu_deferred_ref(sixel_gpu_dither_deferred_interface_t *self)
 {
-    sierra3_gpu_plan_ref(&sierra3_gpu_from_deferred(self)->iface);
-}
-
-static void
-sierra3_gpu_deferred_unref(sixel_gpu_dither_deferred_interface_t *self)
-{
-    sierra3_gpu_plan_unref(&sierra3_gpu_from_deferred(self)->iface);
+    burkes_gpu_plan_ref(&burkes_gpu_from_deferred(self)->iface);
 }
 
 static void
-sierra3_gpu_solution_ref(sixel_gpu_dither_solution_interface_t *self)
+burkes_gpu_deferred_unref(sixel_gpu_dither_deferred_interface_t *self)
+{
+    burkes_gpu_plan_unref(&burkes_gpu_from_deferred(self)->iface);
+}
+
+static void burkes_gpu_solution_ref(sixel_gpu_dither_solution_interface_t *self)
 {
     (void)sixel_atomic_fetch_add_u32(
-        &sierra3_gpu_from_solution(self)->solution_ref, 1);
+        &burkes_gpu_from_solution(self)->solution_ref, 1);
 }
 
 static void
-sierra3_gpu_solution_unref(sixel_gpu_dither_solution_interface_t *self)
+burkes_gpu_solution_unref(sixel_gpu_dither_solution_interface_t *self)
 {
-    sierra3_gpu_plan_t *plan;
+    burkes_gpu_plan_t *plan;
 
-    plan = sierra3_gpu_from_solution(self);
+    plan = burkes_gpu_from_solution(self);
     if (sixel_atomic_fetch_sub_u32(&plan->solution_ref, 1) != 1)
         return;
     (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
-    sierra3_gpu_plan_unref(&plan->iface);
+    burkes_gpu_plan_unref(&plan->iface);
 }
 
-static SIXELSTATUS sierra3_gpu_solution_description(
+static SIXELSTATUS burkes_gpu_solution_description(
     sixel_gpu_dither_solution_interface_t const *self,
     sixel_indexed_frame_description_t *description)
 {
     if (self == NULL || description == NULL)
         return SIXEL_BAD_ARGUMENT;
-    *description = sierra3_gpu_from_solution(self)->output;
+    *description = burkes_gpu_from_solution(self)->output;
     return SIXEL_OK;
 }
 
 static SIXELSTATUS
-sierra3_gpu_solve(sixel_gpu_dither_deferred_interface_t *self,
-                  sixel_gpu_dither_solve_request_t const *request,
-                  sixel_gpu_dither_solution_interface_t **solution)
+burkes_gpu_solve(sixel_gpu_dither_deferred_interface_t *self,
+                 sixel_gpu_dither_solve_request_t const *request,
+                 sixel_gpu_dither_solution_interface_t **solution)
 {
-    sierra3_gpu_plan_t *plan;
+    burkes_gpu_plan_t *plan;
     sixel_gpu_dither_run_request_t run;
     SIXELSTATUS status;
 
     if (self == NULL || request == NULL || solution == NULL)
         return SIXEL_BAD_ARGUMENT;
     *solution = NULL;
-    plan = sierra3_gpu_from_deferred(self);
+    plan = burkes_gpu_from_deferred(self);
     if (sixel_atomic_fetch_add_u32(&plan->busy, 1) != 0) {
         (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
         return SIXEL_LOGIC_ERROR;
@@ -733,12 +729,12 @@ sierra3_gpu_solve(sixel_gpu_dither_deferred_interface_t *self,
     run.cancel = request->cancel;
     run.cancel_context = request->cancel_context;
     @autoreleasepool {
-        status = sierra3_gpu_run_impl(plan, &run, 1);
+        status = burkes_gpu_run_impl(plan, &run, 1);
     }
     if (status == SIXEL_OK) {
         plan->solution_ref = 1;
         plan->consumed = 0;
-        sierra3_gpu_plan_ref(&plan->iface);
+        burkes_gpu_plan_ref(&plan->iface);
         *solution = &plan->solution;
     } else {
         (void)sixel_atomic_fetch_sub_u32(&plan->busy, 1);
@@ -747,17 +743,17 @@ sierra3_gpu_solve(sixel_gpu_dither_deferred_interface_t *self,
 }
 
 static SIXELSTATUS
-sierra3_gpu_resolve(sixel_gpu_dither_solution_interface_t *self,
-                    sixel_gpu_dither_resolve_request_t const *request)
+burkes_gpu_resolve(sixel_gpu_dither_solution_interface_t *self,
+                   sixel_gpu_dither_resolve_request_t const *request)
 {
-    sierra3_gpu_plan_t *plan;
+    burkes_gpu_plan_t *plan;
     sixel_gpu_dither_run_request_t run;
-    sierra3_gpu_params_t params;
+    burkes_gpu_params_t params;
     SIXELSTATUS status;
 
     if (self == NULL || request == NULL)
         return SIXEL_BAD_ARGUMENT;
-    plan = sierra3_gpu_from_solution(self);
+    plan = burkes_gpu_from_solution(self);
     if (sixel_atomic_fetch_add_u32(&plan->consumed, 0) != 0)
         return SIXEL_LOGIC_ERROR;
     memset(&run, 0, sizeof(run));
@@ -767,7 +763,7 @@ sierra3_gpu_resolve(sixel_gpu_dither_solution_interface_t *self,
     run.logger = request->logger;
     run.cancel = request->cancel;
     run.cancel_context = request->cancel_context;
-    status = sierra3_gpu_validate(plan, &run, &params);
+    status = burkes_gpu_validate(plan, &run, &params);
     if (status != SIXEL_OK)
         return status;
     if (sixel_atomic_fetch_add_u32(&plan->consumed, 1) != 0) {
@@ -775,43 +771,43 @@ sierra3_gpu_resolve(sixel_gpu_dither_solution_interface_t *self,
         return SIXEL_LOGIC_ERROR;
     }
     @autoreleasepool {
-        status = sierra3_gpu_run_impl(plan, &run, 2);
+        status = burkes_gpu_run_impl(plan, &run, 2);
     }
     return status;
 }
 
 static SIXELSTATUS
-sierra3_gpu_get_deferred(sixel_gpu_dither_plan_interface_t const *self,
-                         sixel_gpu_dither_deferred_interface_t **deferred)
+burkes_gpu_get_deferred(sixel_gpu_dither_plan_interface_t const *self,
+                        sixel_gpu_dither_deferred_interface_t **deferred)
 {
-    sierra3_gpu_plan_t *plan;
+    burkes_gpu_plan_t *plan;
 
     if (self == NULL || deferred == NULL)
         return SIXEL_BAD_ARGUMENT;
-    plan = (sierra3_gpu_plan_t *)self;
-    sierra3_gpu_plan_ref(&plan->iface);
+    plan = (burkes_gpu_plan_t *)self;
+    burkes_gpu_plan_ref(&plan->iface);
     *deferred = &plan->deferred;
     return SIXEL_OK;
 }
 
-static sixel_gpu_dither_deferred_vtbl_t const sierra3_gpu_deferred_vtbl = {
-    sierra3_gpu_deferred_ref, sierra3_gpu_deferred_unref, sierra3_gpu_solve};
+static sixel_gpu_dither_deferred_vtbl_t const burkes_gpu_deferred_vtbl = {
+    burkes_gpu_deferred_ref, burkes_gpu_deferred_unref, burkes_gpu_solve};
 
-static sixel_gpu_dither_solution_vtbl_t const sierra3_gpu_solution_vtbl = {
-    sierra3_gpu_solution_ref, sierra3_gpu_solution_unref,
-    sierra3_gpu_solution_description, sierra3_gpu_resolve};
+static sixel_gpu_dither_solution_vtbl_t const burkes_gpu_solution_vtbl = {
+    burkes_gpu_solution_ref, burkes_gpu_solution_unref,
+    burkes_gpu_solution_description, burkes_gpu_resolve};
 
-static sixel_gpu_dither_plan_vtbl_t const sierra3_gpu_plan_vtbl = {
-    sierra3_gpu_plan_ref, sierra3_gpu_plan_unref, sierra3_gpu_run,
-    sierra3_gpu_get_deferred};
+static sixel_gpu_dither_plan_vtbl_t const burkes_gpu_plan_vtbl = {
+    burkes_gpu_plan_ref, burkes_gpu_plan_unref, burkes_gpu_run,
+    burkes_gpu_get_deferred};
 
-static SIXELSTATUS sierra3_gpu_prepare_impl(
+static SIXELSTATUS burkes_gpu_prepare_impl(
     sixel_allocator_t *allocator,
     sixel_dither_policy_prepare_request_t const *configuration,
     sixel_gpu_dither_prepare_request_t const *request,
     sixel_gpu_dither_plan_interface_t **result)
 {
-    sierra3_gpu_plan_t *plan;
+    burkes_gpu_plan_t *plan;
     sixel_palette_t *palette;
     sixel_palette_entries_request_t entries;
     sixel_wire_palette_view_t wire;
@@ -856,9 +852,9 @@ static SIXELSTATUS sierra3_gpu_prepare_impl(
     plan = sixel_allocator_calloc(allocator, 1, sizeof(*plan));
     if (plan == NULL)
         return SIXEL_BAD_ALLOCATION;
-    plan->iface.vtbl = &sierra3_gpu_plan_vtbl;
-    plan->deferred.vtbl = &sierra3_gpu_deferred_vtbl;
-    plan->solution.vtbl = &sierra3_gpu_solution_vtbl;
+    plan->iface.vtbl = &burkes_gpu_plan_vtbl;
+    plan->deferred.vtbl = &burkes_gpu_deferred_vtbl;
+    plan->solution.vtbl = &burkes_gpu_solution_vtbl;
     plan->ref = 1;
     plan->allocator = allocator;
     sixel_allocator_ref(allocator);
@@ -917,7 +913,7 @@ static SIXELSTATUS sierra3_gpu_prepare_impl(
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
-    status = sierra3_gpu_compile(device, &plan->view, &plan->pipelines);
+    status = burkes_gpu_compile(device, &plan->view, &plan->pipelines);
     if (status != SIXEL_OK)
         goto end;
     /* Reserve lookup capacity during preparation. No builder is submitted,
@@ -951,7 +947,7 @@ static SIXELSTATUS sierra3_gpu_prepare_impl(
         lengths[16] = pixels * 16;
         lengths[17] = pixels * 4;
     }
-    sierra3_gpu_borrow(plan, device, lengths);
+    burkes_gpu_borrow(plan, device, lengths);
     if (plan->queue == nil)
         plan->queue = [device newCommandQueue];
     for (i = 0; i < 19; ++i) {
@@ -1010,12 +1006,12 @@ end:
     if (palette != NULL)
         palette->vtbl->unref(palette);
     if (status != SIXEL_OK)
-        sierra3_gpu_plan_unref(&plan->iface);
+        burkes_gpu_plan_unref(&plan->iface);
     return status;
 }
 
 SIXELSTATUS
-sixel_dither_sierra3_gpu_metal_prepare(
+sixel_dither_burkes_gpu_metal_prepare(
     sixel_allocator_t *allocator,
     sixel_dither_policy_prepare_request_t const *configuration,
     sixel_gpu_dither_prepare_request_t const *request,
@@ -1025,7 +1021,7 @@ sixel_dither_sierra3_gpu_metal_prepare(
 
     @autoreleasepool {
         status =
-            sierra3_gpu_prepare_impl(allocator, configuration, request, result);
+            burkes_gpu_prepare_impl(allocator, configuration, request, result);
     }
     return status;
 }

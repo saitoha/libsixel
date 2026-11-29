@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * Vulkan execution of the LSO2 GPU dither, the counterpart of
- * dither-policy-lso2-gpu-metal.m. The injected lookup plan supplies the
+ * dither-policy-lso2-metal-8bit.m. The injected lookup plan supplies the
  * fractional query as "vulkan.lookup-rgb8.v1" chunks; this component
  * composes them between dither-policy-lso2-gpu-prefix.glsl and
  * dither-policy-lso2-gpu.glsl, runs the plan's builder passes when its
@@ -43,7 +43,7 @@ static char const * const lso2_gpu_vk_suffix[] = {
 #define LSO2_GPU_VK_IDLE 2
 #define LSO2_GPU_VK_IDLE_BYTES (128U * 1024U * 1024U)
 
-/* Buffer indexes follow dither-policy-lso2-gpu.metal. The builder color
+/* Buffer indexes follow dither-policy-lso2-metal-8bit.metal. The builder color
  * count is private to the builder set. */
 enum {
     LSO2_GPU_VK_SOURCE = 0,
