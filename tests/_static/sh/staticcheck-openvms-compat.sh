@@ -190,6 +190,7 @@ done
 for output_test in \
     "$src_root"/tests/cli/img2sixel/003[89]_outfile_*.t \
     "$src_root"/tests/cli/img2sixel/004[0-4]_outfile_*.t \
+    "$src_root"/tests/cli/img2sixel/0054_png_outfile_reject_stdin_file.t \
     "$src_root"/tests/cli/progressive/001[56]_*.t
 do
     test_path=${output_test#"$src_root/"}
