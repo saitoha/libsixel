@@ -47,6 +47,6 @@ sixcells_h = custom_target(
   install_tag: 'devel',
   install_dir: get_option('includedir'))
 # Match Autotools and libsixel.pc: consumers include <sixel.h>.
-install_headers(sixel_h)
+install_headers(sixel_h, 'sixel_vulkan.h')
 
 # vim: set et ts=2:

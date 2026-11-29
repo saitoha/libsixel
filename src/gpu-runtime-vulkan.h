@@ -3,6 +3,7 @@
 #define LIBSIXEL_GPU_RUNTIME_VULKAN_H
 #if defined(HAVE_VULKAN)
 #include <stddef.h>
+#include <pthread.h>
 #include <vulkan/vulkan.h>
 #include <sixel.h>
 #include "gpu-statistics.h"
@@ -31,6 +32,7 @@ typedef struct sixel_vk_runtime {
     VkDevice device;
     VkQueue queue;
     uint32_t queue_family;
+    pthread_mutex_t *queue_gate; /* Borrowed queues share this host lock. */
     /* Heckbert uses another compute queue when the device provides one. */
     VkQueue compute_queue;
     uint32_t compute_queue_family;

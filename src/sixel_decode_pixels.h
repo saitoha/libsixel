@@ -56,6 +56,7 @@
 #define SIXEL_DECODE_PIXELS_OPTION_GPU_INTERNAL          0x20000000u
 /* Decode flag: the GPU policy is FORCE; try the device for any body size. */
 #define SIXEL_DECODE_PIXELS_OPTION_GPU_FORCE_INTERNAL    0x10000000u
+#define SIXEL_DECODE_PIXELS_OPTION_GPU_RESIDENT_INTERNAL 0x08000000u
 
 /* Pull one complete paint into a retained canvas. Input bytes are borrowed
  * until close; returned RGBA is borrowed until the next call. Offsets include

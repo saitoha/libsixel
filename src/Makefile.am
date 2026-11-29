@@ -112,7 +112,8 @@ SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-gpu-prefix.glsl:$(src
     $(srcdir)/dither-policy-sierra1-gpu-prefix.glsl:$(srcdir)/dither-policy-sierra1-gpu.glsl \
     $(srcdir)/dither-policy-sierra2-gpu-prefix.glsl:$(srcdir)/dither-policy-sierra2-gpu.glsl \
     $(srcdir)/dither-policy-sierra3-gpu-prefix.glsl:$(srcdir)/dither-policy-sierra3-gpu.glsl
-SIXEL_VULKAN_STAGES = $(srcdir)/gpu-dequant-fast4.glsl \
+SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
+    $(srcdir)/gpu-dequant-fast4.glsl \
     $(srcdir)/gpu-ycbcr.glsl \
     $(srcdir)/filter-sample-gpu.glsl \
     $(srcdir)/palette-kmeans-gpu.glsl \
@@ -195,6 +196,7 @@ generated-vulkan/lookup-programs-spirv.inc.h: $(SIXEL_VULKAN_INPUTS) \
 # compile rule.
 SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-gpu-palette-vulkan.lo \
+    libsixel_la-decoder-gpu-vulkan.lo \
     libsixel_la-gpu-dequant-vulkan.lo \
     libsixel_la-gpu-ycbcr-vulkan.lo \
     libsixel_la-palette-kmeans-vulkan.lo \
@@ -785,6 +787,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/decoder.h \
                 $(srcdir)/decoder-parallel.c \
                 $(srcdir)/decoder-parallel.h \
+                $(srcdir)/decoder-gpu-chunks.h \
                 $(srcdir)/decoder-gpu.h \
                 $(srcdir)/decoder-prescan.c \
                 $(srcdir)/decoder-prescan.h \
@@ -840,6 +843,7 @@ if HAVE_VULKAN
 libsixel_la_SOURCES += \
 $(srcdir)/gpu-runtime-vulkan.c \
 $(srcdir)/gpu-compute-vulkan.c \
+$(srcdir)/decoder-gpu-vulkan.c \
 $(srcdir)/gpu-dequant-vulkan.c \
 $(srcdir)/gpu-ycbcr-vulkan.c \
 $(srcdir)/palette-kmeans-vulkan.c \

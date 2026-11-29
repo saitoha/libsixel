@@ -390,6 +390,7 @@ srcs = [
   'decoder-parallel.c',
   'decoder-parallel.h',
   'decoder-gpu.h',
+  'decoder-gpu-chunks.h',
   'decoder-prescan.c',
   'decoder-prescan.h',
   'decoder-image.h',
@@ -477,6 +478,7 @@ endif
 if have_vulkan
   srcs += ['gpu-runtime-vulkan.c', 'gpu-palette-vulkan.c',
            'gpu-compute-vulkan.c', 'gpu-dequant-vulkan.c', 'gpu-ycbcr-vulkan.c',
+           'decoder-gpu-vulkan.c',
            'filter-sample-vulkan.c',
            'progressive-gpu-vulkan.c',
            'retained-plane-vulkan.c',
