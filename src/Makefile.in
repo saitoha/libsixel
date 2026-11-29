@@ -141,6 +141,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-palette-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-none-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-ordered-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-a-dither-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-x-dither-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-bluenoise-metal-float32.m \
@@ -428,6 +429,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-none-vulkan-8bit.h \
 	$(srcdir)/dither-policy-none-webgpu-8bit.h \
 	$(srcdir)/dither-policy-none-metal-float32.h \
+	$(srcdir)/lookup-policy-ordered-metal-float32.h \
 	$(srcdir)/dither-policy-a-dither-metal-float32.h \
 	$(srcdir)/dither-policy-x-dither-metal-float32.h \
 	$(srcdir)/dither-policy-bluenoise-metal-float32.h \
@@ -628,6 +630,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-sierra3-metal-8bit.m \
 	$(srcdir)/gpu-palette-metal.m \
 	$(srcdir)/dither-policy-none-metal-float32.m \
+	$(srcdir)/lookup-policy-ordered-metal-float32.m \
 	$(srcdir)/dither-policy-a-dither-metal-float32.m \
 	$(srcdir)/dither-policy-x-dither-metal-float32.m \
 	$(srcdir)/dither-policy-bluenoise-metal-float32.m \
@@ -687,6 +690,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-ordered-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-a-dither-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-x-dither-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-bluenoise-metal-float32.lo \
@@ -1180,6 +1184,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-lookup-policy-ordered-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-rbc.Plo \
@@ -1610,7 +1615,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/filter-sample-gpu.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
-    $(srcdir)/lookup-policy-ordered-gpu.metal \
+    $(srcdir)/lookup-policy-ordered-metal-8bit.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-eytzinger-fractional-gpu.metal \
     $(srcdir)/lookup-policy-gridlut-fractional-gpu.metal \
@@ -1637,6 +1642,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-6bit-gpu-query.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-pixel.metal \
     $(srcdir)/dither-policy-none-metal-float32.metal \
+    $(srcdir)/lookup-policy-ordered-metal-float32.metal \
     $(srcdir)/dither-policy-a-dither-metal-float32.metal \
     $(srcdir)/dither-policy-x-dither-metal-float32.metal \
     $(srcdir)/dither-policy-bluenoise-metal-float32.metal \
@@ -1860,6 +1866,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-lookup-policy-certlut-gpu.lo \
     libsixel_la-gpu-palette-metal.lo \
     libsixel_la-dither-policy-none-metal-float32.lo \
+    libsixel_la-lookup-policy-ordered-metal-float32.lo \
     libsixel_la-dither-policy-a-dither-metal-float32.lo \
     libsixel_la-dither-policy-x-dither-metal-float32.lo \
     libsixel_la-dither-policy-bluenoise-metal-float32.lo \
@@ -2130,6 +2137,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-vulkan-8bit.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-webgpu-8bit.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-ordered-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-a-dither-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-x-dither-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-bluenoise-metal-float32.h \
@@ -2525,6 +2533,7 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-none-vulkan-8bit.h \
     $(srcdir)/dither-policy-none-webgpu-8bit.h \
     $(srcdir)/dither-policy-none-metal-float32.h \
+    $(srcdir)/lookup-policy-ordered-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-metal-float32.h \
     $(srcdir)/dither-policy-x-dither-metal-float32.h \
     $(srcdir)/dither-policy-bluenoise-metal-float32.h \
@@ -2976,6 +2985,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-ordered-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-rbc.Plo@am__quote@ # am--include-marker
@@ -4979,6 +4989,13 @@ libsixel_la-dither-policy-none-metal-float32.lo: dither-policy-none-metal-float3
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-none-metal-float32.lo `test -f 'dither-policy-none-metal-float32.m' || echo '$(srcdir)/'`dither-policy-none-metal-float32.m
 
+libsixel_la-lookup-policy-ordered-metal-float32.lo: lookup-policy-ordered-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-lookup-policy-ordered-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-ordered-metal-float32.Tpo -c -o libsixel_la-lookup-policy-ordered-metal-float32.lo `test -f 'lookup-policy-ordered-metal-float32.m' || echo '$(srcdir)/'`lookup-policy-ordered-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-ordered-metal-float32.Tpo $(DEPDIR)/libsixel_la-lookup-policy-ordered-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='lookup-policy-ordered-metal-float32.m' object='libsixel_la-lookup-policy-ordered-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-lookup-policy-ordered-metal-float32.lo `test -f 'lookup-policy-ordered-metal-float32.m' || echo '$(srcdir)/'`lookup-policy-ordered-metal-float32.m
+
 libsixel_la-dither-policy-a-dither-metal-float32.lo: dither-policy-a-dither-metal-float32.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-policy-a-dither-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-float32.Tpo -c -o libsixel_la-dither-policy-a-dither-metal-float32.lo `test -f 'dither-policy-a-dither-metal-float32.m' || echo '$(srcdir)/'`dither-policy-a-dither-metal-float32.m
 @am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-float32.Plo
@@ -5531,6 +5548,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-rbc.Plo
@@ -5865,6 +5883,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-none-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-ordered.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-rbc-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-rbc.Plo

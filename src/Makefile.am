@@ -25,7 +25,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/filter-sample-gpu.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
-    $(srcdir)/lookup-policy-ordered-gpu.metal \
+    $(srcdir)/lookup-policy-ordered-metal-8bit.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-eytzinger-fractional-gpu.metal \
     $(srcdir)/lookup-policy-gridlut-fractional-gpu.metal \
@@ -52,6 +52,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-6bit-gpu-query.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-pixel.metal \
     $(srcdir)/dither-policy-none-metal-float32.metal \
+    $(srcdir)/lookup-policy-ordered-metal-float32.metal \
     $(srcdir)/dither-policy-a-dither-metal-float32.metal \
     $(srcdir)/dither-policy-x-dither-metal-float32.metal \
     $(srcdir)/dither-policy-bluenoise-metal-float32.metal \
@@ -290,6 +291,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-lookup-policy-certlut-gpu.lo \
     libsixel_la-gpu-palette-metal.lo \
     libsixel_la-dither-policy-none-metal-float32.lo \
+    libsixel_la-lookup-policy-ordered-metal-float32.lo \
     libsixel_la-dither-policy-a-dither-metal-float32.lo \
     libsixel_la-dither-policy-x-dither-metal-float32.lo \
     libsixel_la-dither-policy-bluenoise-metal-float32.lo \
@@ -607,6 +609,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-none-vulkan-8bit.h \
                 $(srcdir)/dither-policy-none-webgpu-8bit.h \
                 $(srcdir)/dither-policy-none-metal-float32.h \
+                $(srcdir)/lookup-policy-ordered-metal-float32.h \
                 $(srcdir)/dither-policy-a-dither-metal-float32.h \
                 $(srcdir)/dither-policy-x-dither-metal-float32.h \
                 $(srcdir)/dither-policy-bluenoise-metal-float32.h \
@@ -930,6 +933,7 @@ $(srcdir)/dither-policy-sierra2-metal-8bit.m \
 $(srcdir)/dither-policy-sierra3-metal-8bit.m \
 $(srcdir)/gpu-palette-metal.m \
 $(srcdir)/dither-policy-none-metal-float32.m \
+$(srcdir)/lookup-policy-ordered-metal-float32.m \
 $(srcdir)/dither-policy-a-dither-metal-float32.m \
 $(srcdir)/dither-policy-x-dither-metal-float32.m \
 $(srcdir)/dither-policy-bluenoise-metal-float32.m \
@@ -1074,6 +1078,7 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-none-vulkan-8bit.h \
     $(srcdir)/dither-policy-none-webgpu-8bit.h \
     $(srcdir)/dither-policy-none-metal-float32.h \
+    $(srcdir)/lookup-policy-ordered-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-metal-float32.h \
     $(srcdir)/dither-policy-x-dither-metal-float32.h \
     $(srcdir)/dither-policy-bluenoise-metal-float32.h \

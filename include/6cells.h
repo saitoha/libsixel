@@ -2692,6 +2692,62 @@ struct sixel_gpu_dither_preparer_interface {
  * };
  */
 
+/* A dense RGBFLOAT32 lookup borrows RGB triples and writes caller-owned
+ * indexes synchronously. A component may cache the palette's search data. */
+typedef struct sixel_gpu_lookup_rgbf32_interface
+    sixel_gpu_lookup_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - search dense RGBFLOAT32 queries in a float32 palette
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("search dense RGBFLOAT32 queries in a float32 palette")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_lookup_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS map(in float const *pixels, in size_t pixel_count,
+ *         in float const *palette, in int ncolors, out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_lookup_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_lookup_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_lookup_rgbf32_interface_t *self);
+    SIXELSTATUS (*map)(
+        sixel_gpu_lookup_rgbf32_interface_t *self,
+        float const *pixels,
+        size_t pixel_count,
+        float const *palette,
+        int ncolors,
+        sixel_index_t *indexes);
+} sixel_gpu_lookup_rgbf32_vtbl_t;
+
+struct sixel_gpu_lookup_rgbf32_interface {
+    sixel_gpu_lookup_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("lookup/ordered.metal.float32")]
+ * coclass lookup_policy_ordered_metal_float32 {
+ *     [default] interface gpu_lookup_rgbf32;
+ * };
+ */
+
 /* Synchronous dense RGBFLOAT32 application borrows three floats per pixel
  * and palette entry. The caller supplies one output index per pixel. */
 typedef struct sixel_gpu_dither_rgbf32_interface

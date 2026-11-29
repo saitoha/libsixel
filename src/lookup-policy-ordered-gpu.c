@@ -6,9 +6,9 @@
 #include "lookup-policy-ordered-gpu.h"
 #include "threading.h"
 #include "sixel_atomic.h"
-/* The readable source is lookup-policy-ordered-gpu.metal. */
+/* The readable source is lookup-policy-ordered-metal-8bit.metal. */
 static char const * const ordered_chunks[] = {
-#include <generated-metal/lookup-policy-ordered-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-ordered-metal-8bit-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-ordered-gpu.glsl. */
