@@ -47,7 +47,14 @@ typedef struct sixel_output_options {
     size_t gpu_body_threshold;
 } sixel_output_options_t;
 
+/* Internal extension of sixel_encode for a preprocessed, retained frame. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_encode_with_frame(unsigned char *pixels, int width, int height,
+    int depth, sixel_dither_t *dither, sixel_output_t *output,
+    sixel_frame_t *source);
+
 typedef struct sixel_legacy_encode_request {
+    sixel_frame_t *source;
     unsigned char *pixels;
     int width;
     int height;

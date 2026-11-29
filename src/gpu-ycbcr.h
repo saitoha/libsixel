@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include <sixel.h>
+#include "6cells.h"
 
 /* std430 in GLSL and scalar struct layout in Metal. The host derives taps
  * once, using the CPU's reconstruction, phase, and edge normalization. */
@@ -29,7 +30,8 @@ typedef struct sixel_ycbcr_gpu_ops {
     void (*destroy)(void *, sixel_allocator_t *);
     SIXELSTATUS (*run)(void *, sixel_ycbcr_gpu_plan_t const *,
         sixel_ycbcr_gpu_params_t const *, sixel_ycbcr_frame_view_t const *,
-        unsigned char *, size_t);
+        unsigned char *, size_t, sixel_gpu_buffer_interface_t **,
+        unsigned char **);
 } sixel_ycbcr_gpu_ops_t;
 
 #ifdef HAVE_METAL

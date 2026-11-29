@@ -467,7 +467,8 @@ set -- \
 # A single invocation keeps every .trs and the combined suite report.
 # Hardware-dependent conversions can SKIP on the Linux compatibility runner.
 gpu_tests='frame/storage/0155_ycbcr_rgb8_metal.t
-frame/storage/0156_ycbcr_rgb8_vulkan.t'
+frame/storage/0156_ycbcr_rgb8_vulkan.t
+frame/storage/0157_ycbcr_vulkan_rgb_handoff.t'
 make -j"$jobs" -C tests check TESTS="$required_pass $* $gpu_tests"
 check_results PASS "$required_pass"
 check_results XFAIL "$*"
