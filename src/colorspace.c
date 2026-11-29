@@ -2410,9 +2410,34 @@ sixel_convert_pixels_via_linear_float_serial(float *pixels,
                                              int colorspace_dst)
 {
     sixel_float_memo_entry_t *memo;
+    float *converted;
+    size_t bytes;
     SIXELSTATUS status;
 
     memo = sixel_float_memo_create(pixel_total);
+    /* A frame larger than the memo can repeatedly evict converted colors
+     * between validation and writeback. Convert into scratch once and
+     * publish only after the whole frame succeeds. Allocation failure
+     * keeps the bounded-memory, two-pass implementation available. */
+    if (pixel_total > SIXEL_FLOAT_MEMO_SIZE &&
+            pixel_total <= SIZE_MAX / (3U * sizeof(float))) {
+        bytes = pixel_total * 3U * sizeof(float);
+        converted = malloc(bytes);
+        if (converted != NULL) {
+            status = sixel_convert_pixels_via_linear_float_chunk(pixels,
+                pixel_total, colorspace_src, colorspace_dst, converted, memo);
+            if (SIXEL_SUCCEEDED(status)) {
+                memcpy(pixels, converted, bytes);
+            } else {
+                /* Preserve the diagnostic from the validation-only path. */
+                (void)sixel_convert_pixels_via_linear_float_chunk(pixels,
+                    pixel_total, colorspace_src, colorspace_dst, NULL, memo);
+            }
+            free(converted);
+            free(memo);
+            return status;
+        }
+    }
     status = sixel_convert_pixels_via_linear_float_chunk(pixels,
         pixel_total, colorspace_src, colorspace_dst, NULL, memo);
     if (SIXEL_SUCCEEDED(status)) {
