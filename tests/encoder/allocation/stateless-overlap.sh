@@ -1,21 +1,5 @@
 #!/bin/sh
-# Policy: docs/threading/encoder.md
-# Stateless policies retain exact pixels with automatic or explicit overlap.
-
-set -eux
-
-test "${HAVE_IMG2SIXEL-}" = 1 || {
-    echo "1..0 # SKIP img2sixel is disabled"
-    set -v
-    exit 0
-}
-test "${SIXEL_ENABLE_THREADS-0}" = 1 || {
-    echo "1..0 # SKIP threading is disabled"
-    set -v
-    exit 0
-}
-echo "1..1"
-set -v
+# Shared TAP body for the stateless overlap tests.
 
 # Every output below is consumed by the decoded-pixel comparison.
 test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}"
@@ -25,14 +9,11 @@ export SIXEL_DITHER_PARALLEL_BAND_WIDTH=
 export SIXEL_DITHER_PARALLEL_BAND_OVERWRAP=
 
 # Sixteen colors exercise the low-color geometry where overlap is otherwise
-# useful for diffusion. This is exact pixel coverage, not a quality gate.
-set -- 'none --precision-policy=8bit' 'none -Xlab-d65' \
-    'a_dither --precision-policy=8bit' 'a_dither -Xlab-d65' \
-    'x_dither --precision-policy=8bit' 'x_dither -Xlab-d65' \
-    'bluenoise --precision-policy=8bit' 'bluenoise -Xlab-d65'
+# useful for diffusion. Keep byte and float invocations in separate TAP
+# cases so repeated process-exit waits under TSan fit the test deadline.
+set -- none a_dither x_dither bluenoise
 while test "$#" -gt 0; do
-    kernel=${1%% *}
-    precision=${1#* }
+    kernel=$1
     shift
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -Goff -Efast -=greedy:B1 -p16 \
         "${precision}" -d "${kernel}" \
