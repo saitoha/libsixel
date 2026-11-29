@@ -58,10 +58,13 @@ static char const *const sixel_body_gpu_kernels[BODY_PIPELINES] = {
 };
 
 struct sixel_body_gpu {
-    void *device;           /* id<MTLDevice>, retained */
-    void *queue;            /* id<MTLCommandQueue> */
-    void *pipelines[BODY_PIPELINES];    /* id<MTLComputePipelineState> */
-    void *buffers[BODY_SLOTS];  /* id<MTLBuffer>, grown on demand */
+    /* Each slot takes the reference returned by Create or new. Resizing a
+     * buffer or dropping a body after a damage rectangle must release that
+     * reference, even if pipeline setup stopped before the first frame. */
+    id<MTLDevice> device;
+    id<MTLCommandQueue> queue;
+    id<MTLComputePipelineState> pipelines[BODY_PIPELINES];
+    id<MTLBuffer> buffers[BODY_SLOTS];
     size_t lengths[BODY_SLOTS];
     uint32_t group_limit;
     int resident;
@@ -78,12 +81,12 @@ sixel_body_gpu_buffer(sixel_body_gpu_t *context, int slot, size_t length)
     if (length == 0) {
         length = 16;
     }
-    if (context->buffers[slot] != NULL && context->lengths[slot] >= length) {
-        return (__bridge id<MTLBuffer>)context->buffers[slot];
+    if (context->buffers[slot] != nil && context->lengths[slot] >= length) {
+        return context->buffers[slot];
     }
-    if (context->buffers[slot] != NULL) {
-        CFRelease(context->buffers[slot]);
-        context->buffers[slot] = NULL;
+    if (context->buffers[slot] != nil) {
+        [context->buffers[slot] release];
+        context->buffers[slot] = nil;
         context->lengths[slot] = 0;
     }
     /* Grow by half again so slowly growing frames do not reallocate each
@@ -91,12 +94,11 @@ sixel_body_gpu_buffer(sixel_body_gpu_t *context, int slot, size_t length)
     length += length / 2;
     storage = context->resident && slot != BODY_BYTES && slot != BODY_BYTE_COUNT
         ? MTLResourceStorageModePrivate : MTLResourceStorageModeShared;
-    buffer = [(__bridge id<MTLDevice>)context->device
-        newBufferWithLength:length options:storage];
+    buffer = [context->device newBufferWithLength:length options:storage];
     if (buffer == nil) {
         return nil;
     }
-    context->buffers[slot] = (void *)CFBridgingRetain(buffer);
+    context->buffers[slot] = buffer;
     context->lengths[slot] = length;
     return buffer;
 }
@@ -107,7 +109,13 @@ sixel_body_metal_new(sixel_body_gpu_t **result, int resident)
     sixel_body_gpu_t *context;
     SIXELSTATUS status;
     NSMutableString *source;
+    id<MTLDevice> device;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    id<MTLComputePipelineState> pipeline;
+    NSError *error;
     size_t chunk;
+    int i;
 
     *result = NULL;
     context = (sixel_body_gpu_t *)calloc(1, sizeof(*context));
@@ -117,17 +125,12 @@ sixel_body_metal_new(sixel_body_gpu_t **result, int resident)
     context->resident = resident;
     status = SIXEL_FEATURE_ERROR;
     @autoreleasepool {
-        id<MTLDevice> device;
-        id<MTLLibrary> library;
-        id<MTLComputePipelineState> pipeline;
-        id<MTLCommandQueue> queue;
-        NSError *error;
-        int i;
-
+        library = nil;
         error = nil;
         sixel_trace_topic_message("metal_body", "%.6f device begin",
             sixel_timer_monotonic());
         device = MTLCreateSystemDefaultDevice();
+        context->device = device;
         sixel_trace_topic_message("metal_body", "%.6f device end ok=%d",
             sixel_timer_monotonic(), device != nil);
         if (device == nil) {
@@ -149,15 +152,16 @@ sixel_body_metal_new(sixel_body_gpu_t **result, int resident)
         if (library == nil) {
             goto end;
         }
-        context->device = (void *)CFBridgingRetain(device);
         for (i = 0; i < (resident ? BODY_PIPELINES : BODY_RESIDENT_LOCAL);
                 ++i) {
             sixel_trace_topic_message("metal_body", "%.6f pipeline %s begin",
                 sixel_timer_monotonic(), sixel_body_gpu_kernels[i]);
-            pipeline = [device newComputePipelineStateWithFunction:
-                [library newFunctionWithName:
-                    [NSString stringWithUTF8String:
-                        sixel_body_gpu_kernels[i]]] error:&error];
+            function = [library newFunctionWithName:
+                [NSString stringWithUTF8String:sixel_body_gpu_kernels[i]]];
+            pipeline = function == nil ? nil :
+                [device newComputePipelineStateWithFunction:function
+                                                      error:&error];
+            [function release];
             sixel_trace_topic_message("metal_body",
                 "%.6f pipeline %s end ok=%d", sixel_timer_monotonic(),
                 sixel_body_gpu_kernels[i], pipeline != nil);
@@ -169,9 +173,13 @@ sixel_body_metal_new(sixel_body_gpu_t **result, int resident)
                         pipeline.staticThreadgroupMemoryLength >
                             device.maxThreadgroupMemoryLength ||
                         pipeline.maxTotalThreadsPerThreadgroup <
-                            SIXEL_BODY_GROUP_THREADS) continue;
+                            SIXEL_BODY_GROUP_THREADS) {
+                    [pipeline release];
+                    continue;
+                }
                 context->group_limit = SIXEL_BODY_GROUP_NODES;
             }
+            context->pipelines[i] = pipeline;
             if (pipeline == nil || (resident &&
                     ((i == BODY_CLASSIFY &&
                         pipeline.maxTotalThreadsPerThreadgroup < 256) ||
@@ -182,20 +190,19 @@ sixel_body_metal_new(sixel_body_gpu_t **result, int resident)
                         pipeline.maxTotalThreadsPerThreadgroup < 32)))) {
                 goto end;
             }
-            context->pipelines[i] = (void *)CFBridgingRetain(pipeline);
         }
         sixel_trace_topic_message("metal_body", "%.6f queue begin",
             sixel_timer_monotonic());
-        queue = [device newCommandQueue];
+        context->queue = [device newCommandQueue];
         sixel_trace_topic_message("metal_body", "%.6f queue end ok=%d",
-            sixel_timer_monotonic(), queue != nil);
-        if (queue == nil) {
+            sixel_timer_monotonic(), context->queue != nil);
+        if (context->queue == nil) {
             goto end;
         }
-        context->queue = (void *)CFBridgingRetain(queue);
         status = SIXEL_OK;
+    end:
+        [library release];
     }
-end:
     if (SIXEL_FAILED(status)) {
         sixel_body_gpu_destroy(context);
         return status;
@@ -224,17 +231,14 @@ sixel_body_gpu_destroy(sixel_body_gpu_t *context)
     if (context == NULL) {
         return;
     }
-    for (i = 0; i < sizeof(context->buffers) / sizeof(context->buffers[0]);
-            ++i) {
-        if (context->buffers[i] != NULL) {
-            CFRelease(context->buffers[i]);
-        }
+    for (i = 0; i < BODY_SLOTS; ++i) {
+        [context->buffers[i] release];
     }
     for (i = 0; i < BODY_PIPELINES; ++i) {
-        if (context->pipelines[i] != NULL) CFRelease(context->pipelines[i]);
+        [context->pipelines[i] release];
     }
-    if (context->queue != NULL) CFRelease(context->queue);
-    if (context->device != NULL) CFRelease(context->device);
+    [context->queue release];
+    [context->device release];
     free(context->band_first);
     free(context);
 }
@@ -255,21 +259,18 @@ sixel_body_gpu_encode_spans(id<MTLComputeCommandEncoder> encoder,
     NSUInteger group;
     id<MTLComputePipelineState> pipeline;
 
-    pipeline = (__bridge id<MTLComputePipelineState>)
-        context->pipelines[BODY_SPANS];
+    pipeline = context->pipelines[BODY_SPANS];
     [encoder setComputePipelineState:pipeline];
     for (i = 0; i < sizeof(slots) / sizeof(slots[0]); ++i) {
-        [encoder setBuffer:(__bridge id<MTLBuffer>)context->buffers[slots[i]]
+        [encoder setBuffer:context->buffers[slots[i]]
                     offset:0 atIndex:i];
     }
     [encoder setBuffer:indexes offset:0 atIndex:7];
     [encoder setBuffer:mask offset:0 atIndex:8];
     [encoder setBytes:params length:sizeof(*params) atIndex:9];
     [encoder setBytes:&write_pass length:sizeof(write_pass) atIndex:10];
-    [encoder setBuffer:(__bridge id<MTLBuffer>)
-        context->buffers[BODY_FIRST_SEEN] offset:0 atIndex:11];
-    [encoder setBuffer:(__bridge id<MTLBuffer>)
-        context->buffers[BODY_NODE_BAND] offset:0 atIndex:12];
+    [encoder setBuffer:context->buffers[BODY_FIRST_SEEN] offset:0 atIndex:11];
+    [encoder setBuffer:context->buffers[BODY_NODE_BAND] offset:0 atIndex:12];
     threads = (NSUInteger)params->bands * params->ncolors;
     group = [pipeline maxTotalThreadsPerThreadgroup];
     if (group > 256) group = 256;
@@ -283,8 +284,8 @@ static void
 sixel_body_metal_dispatch_nodes(id<MTLComputeCommandEncoder> encoder,
                               sixel_body_gpu_t *context)
 {
-    [encoder dispatchThreadgroupsWithIndirectBuffer:(__bridge id<MTLBuffer>)
-        context->buffers[BODY_GRID] indirectBufferOffset:0
+    [encoder dispatchThreadgroupsWithIndirectBuffer:context->buffers[BODY_GRID]
+                               indirectBufferOffset:0
         threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
 }
 
@@ -294,8 +295,8 @@ sixel_body_metal_bind_emit(id<MTLComputeCommandEncoder> encoder,
     NSUInteger index)
 {
     if (context->resident) {
-        [encoder setBuffer:(__bridge id<MTLBuffer>)
-            context->buffers[BODY_EMIT_PARAMS] offset:0 atIndex:index];
+        [encoder setBuffer:context->buffers[BODY_EMIT_PARAMS]
+                    offset:0 atIndex:index];
     } else {
         [encoder setBytes:params length:sizeof(*params) atIndex:index];
     }
@@ -315,20 +316,17 @@ sixel_body_gpu_encode_map(id<MTLComputeCommandEncoder> encoder,
     NSUInteger i;
     NSUInteger group;
 
-    pipeline = (__bridge id<MTLComputePipelineState>)
-        context->pipelines[BODY_MAP_BUILD];
+    pipeline = context->pipelines[BODY_MAP_BUILD];
     [encoder setComputePipelineState:pipeline];
     for (i = 0; i < sizeof(slots) / sizeof(slots[0]); ++i) {
-        [encoder setBuffer:(__bridge id<MTLBuffer>)context->buffers[slots[i]]
+        [encoder setBuffer:context->buffers[slots[i]]
                     offset:0 atIndex:i];
     }
     [encoder setBuffer:indexes offset:0 atIndex:3];
     [encoder setBuffer:mask offset:0 atIndex:4];
-    [encoder setBuffer:(__bridge id<MTLBuffer>)
-        context->buffers[BODY_FIRST_SEEN] offset:0 atIndex:5];
+    [encoder setBuffer:context->buffers[BODY_FIRST_SEEN] offset:0 atIndex:5];
     if (context->resident) {
-        [encoder setBuffer:(__bridge id<MTLBuffer>)
-            context->buffers[BODY_SHAPE] offset:0 atIndex:6];
+        [encoder setBuffer:context->buffers[BODY_SHAPE] offset:0 atIndex:6];
         sixel_body_metal_dispatch_nodes(encoder, context);
         return;
     }
@@ -351,11 +349,10 @@ sixel_body_gpu_dispatch(id<MTLComputeCommandEncoder> encoder,
     NSUInteger group;
     NSUInteger i;
 
-    pipeline = (__bridge id<MTLComputePipelineState>)
-        context->pipelines[kernel];
+    pipeline = context->pipelines[kernel];
     [encoder setComputePipelineState:pipeline];
     for (i = 0; i < count; ++i) {
-        [encoder setBuffer:(__bridge id<MTLBuffer>)context->buffers[slots[i]]
+        [encoder setBuffer:context->buffers[slots[i]]
                     offset:0 atIndex:i];
     }
     sixel_body_metal_bind_emit(encoder, context, params, count);
@@ -402,12 +399,10 @@ sixel_body_gpu_encode_emit(id<MTLComputeCommandEncoder> encoder,
     sixel_body_gpu_dispatch(encoder, context, BODY_ORDER, order,
         sizeof(order) / sizeof(order[0]), params, params->bands);
     if (params->group_limit != 0) {
-        pipeline = (__bridge id<MTLComputePipelineState>)
-            context->pipelines[BODY_ORDER_GROUP];
+        pipeline = context->pipelines[BODY_ORDER_GROUP];
         [encoder setComputePipelineState:pipeline];
         for (i = 0; i < sizeof(group) / sizeof(group[0]); ++i) {
-            [encoder setBuffer:(__bridge id<MTLBuffer>)
-                context->buffers[group[i]] offset:0 atIndex:i];
+            [encoder setBuffer:context->buffers[group[i]] offset:0 atIndex:i];
         }
         sixel_body_metal_bind_emit(encoder, context, params,
             sizeof(group) / sizeof(group[0]));
@@ -416,23 +411,22 @@ sixel_body_gpu_encode_emit(id<MTLComputeCommandEncoder> encoder,
                     SIXEL_BODY_GROUP_THREADS, 1, 1)];
     }
     if (context->resident) {
-        [encoder setComputePipelineState:(__bridge id<MTLComputePipelineState>)
+        [encoder setComputePipelineState:
             context->pipelines[BODY_RESIDENT_BASES]];
         for (i = 0; i < sizeof(bases) / sizeof(bases[0]); ++i) {
-            [encoder setBuffer:(__bridge id<MTLBuffer>)
-                context->buffers[bases[i]] offset:0 atIndex:i];
+            [encoder setBuffer:context->buffers[bases[i]] offset:0 atIndex:i];
         }
         [encoder setBuffer:palette->rgb offset:0 atIndex:3];
         [encoder setBuffer:palette->count offset:palette->count_offset
                     atIndex:4];
         [encoder setBuffer:palette->state offset:palette->failure_offset
                     atIndex:5];
-        [encoder setBuffer:(__bridge id<MTLBuffer>)
-            context->buffers[BODY_BYTE_COUNT] offset:0 atIndex:6];
+        [encoder setBuffer:context->buffers[BODY_BYTE_COUNT]
+                    offset:0 atIndex:6];
         sixel_body_metal_bind_emit(encoder, context, params, 7);
         for (i = 0; i < sizeof(trim) / sizeof(trim[0]); ++i) {
-            [encoder setBuffer:(__bridge id<MTLBuffer>)
-                context->buffers[trim[i]] offset:0 atIndex:8u + i];
+            [encoder setBuffer:context->buffers[trim[i]]
+                        offset:0 atIndex:8u + i];
         }
         [encoder dispatchThreads:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
@@ -449,12 +443,10 @@ sixel_body_metal_classify(id<MTLComputeCommandEncoder> encoder,
     sixel_body_gpu_t *context, sixel_body_gpu_params_t const *params,
     id<MTLBuffer> indexes, id<MTLBuffer> mask)
 {
-    [encoder setComputePipelineState:(__bridge id<MTLComputePipelineState>)
-        context->pipelines[BODY_CLASSIFY]];
+    [encoder setComputePipelineState:context->pipelines[BODY_CLASSIFY]];
     [encoder setBuffer:indexes offset:0 atIndex:0];
     [encoder setBuffer:mask offset:0 atIndex:1];
-    [encoder setBuffer:(__bridge id<MTLBuffer>)
-        context->buffers[BODY_OCCUPANCY] offset:0 atIndex:2];
+    [encoder setBuffer:context->buffers[BODY_OCCUPANCY] offset:0 atIndex:2];
     [encoder setBytes:params length:sizeof(*params) atIndex:3];
     [encoder dispatchThreads:MTLSizeMake(params->width, params->height, 1)
        threadsPerThreadgroup:MTLSizeMake(32, 8, 1)];
@@ -540,7 +532,7 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         mask = nil;
         if (request->device != NULL &&
                 sixel_gpu_metal_device(request->device) ==
-                    (__bridge id<MTLDevice>)context->device) {
+                    context->device) {
             indexes = sixel_gpu_metal_buffer(request->device,
                 request->indexes_buffer);
             mask = request->mask != NULL
@@ -566,10 +558,12 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         if (indexes == nil || mask == nil ||
                 sixel_body_gpu_buffer(context, BODY_OCCUPANCY,
                     occupancy_words * 4U) == nil ||
-                sixel_body_gpu_buffer(context, BODY_COUNTS, pairs * 4U) == nil ||
+                sixel_body_gpu_buffer(context, BODY_COUNTS,
+                    pairs * 4U) == nil ||
                 sixel_body_gpu_buffer(context, BODY_FIRST_SEEN,
                     pairs * 4U) == nil ||
-                sixel_body_gpu_buffer(context, BODY_WIDTHS, pairs * 4U) == nil ||
+                sixel_body_gpu_buffer(context, BODY_WIDTHS,
+                    pairs * 4U) == nil ||
                 sixel_body_gpu_buffer(context, BODY_NODE_FIRST,
                     pairs * 4U) == nil ||
                 sixel_body_gpu_buffer(context, BODY_MAP_FIRST,
@@ -588,13 +582,12 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
             }
         }
 
-        queue = (__bridge id<MTLCommandQueue>)context->queue;
+        queue = context->queue;
         sixel_trace_topic_message("metal_body", "%.6f classify-count encode",
             sixel_timer_monotonic());
         command = [queue commandBuffer];
         blit = [command blitCommandEncoder];
-        [blit fillBuffer:(__bridge id<MTLBuffer>)
-                context->buffers[BODY_OCCUPANCY]
+        [blit fillBuffer:context->buffers[BODY_OCCUPANCY]
                    range:NSMakeRange(0, occupancy_words * 4U) value:0];
         [blit endEncoding];
         encoder = [command computeCommandEncoder];
@@ -620,14 +613,10 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
             }
             context->band_first_count = (size_t)params.bands + 1U;
         }
-        counts = (uint32_t *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_COUNTS] contents];
-        widths = (uint32_t *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_WIDTHS] contents];
-        node_first = (uint32_t *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_NODE_FIRST] contents];
-        map_first = (uint32_t *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_MAP_FIRST] contents];
+        counts = (uint32_t *)[context->buffers[BODY_COUNTS] contents];
+        widths = (uint32_t *)[context->buffers[BODY_WIDTHS] contents];
+        node_first = (uint32_t *)[context->buffers[BODY_NODE_FIRST] contents];
+        map_first = (uint32_t *)[context->buffers[BODY_MAP_FIRST] contents];
         nodes_total = 0;
         map_total = 0;
         for (b = 0; b < params.bands; ++b) {
@@ -707,11 +696,9 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
                         == nil) {
                 return SIXEL_BAD_ALLOCATION;
             }
-            memcpy([(__bridge id<MTLBuffer>)
-                    context->buffers[BODY_BAND_FIRST] contents],
+            memcpy([context->buffers[BODY_BAND_FIRST] contents],
                 context->band_first, ((size_t)params.bands + 1U) * 4U);
-            memcpy([(__bridge id<MTLBuffer>)
-                    context->buffers[BODY_REGISTERS] contents],
+            memcpy([context->buffers[BODY_REGISTERS] contents],
                 request->registers, (size_t)params.ncolors * 4U);
         }
 
@@ -733,19 +720,18 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         if ([command status] != MTLCommandBufferStatusCompleted) {
             return SIXEL_RUNTIME_ERROR;
         }
-        result->nodes = (sixel_body_gpu_node_t const *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_NODES] contents];
-        result->map = (unsigned char *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_MAP] contents];
+        result->nodes = (sixel_body_gpu_node_t const *)
+            [context->buffers[BODY_NODES] contents];
+        result->map = (unsigned char *)[context->buffers[BODY_MAP] contents];
         result->band_first = context->band_first;
-        result->first_seen = (uint32_t const *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_FIRST_SEEN] contents];
+        result->first_seen = (uint32_t const *)
+            [context->buffers[BODY_FIRST_SEEN] contents];
         result->ncolors = (int)params.ncolors;
         result->band_count = (int)params.bands;
-        result->bytes = spell ? (unsigned char const *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_BYTES] contents] : NULL;
-        result->band_bytes = spell ? (uint32_t const *)[(__bridge id<MTLBuffer>)
-            context->buffers[BODY_BAND_BYTES] contents] : NULL;
+        result->bytes = spell
+            ? [context->buffers[BODY_BYTES] contents] : NULL;
+        result->band_bytes = spell
+            ? [context->buffers[BODY_BAND_BYTES] contents] : NULL;
     }
     return SIXEL_OK;
 }
@@ -755,10 +741,9 @@ sixel_body_metal_bind(id<MTLComputeCommandEncoder> encoder,
 {
     NSUInteger i;
 
-    [encoder setComputePipelineState:(__bridge id<MTLComputePipelineState>)
-        context->pipelines[stage]];
+    [encoder setComputePipelineState:context->pipelines[stage]];
     for (i = 0; i < count; ++i) {
-        [encoder setBuffer:(__bridge id<MTLBuffer>)context->buffers[slots[i]]
+        [encoder setBuffer:context->buffers[slots[i]]
                     offset:0 atIndex:i];
     }
 }
@@ -787,7 +772,7 @@ sixel_body_metal_record(sixel_body_gpu_t *context, id<MTLCommandBuffer> command,
 
     if (!width || !height || width > 2048u || height > 2048u ||
             width * height > 1024u * 1024u ||
-            indices.device != (__bridge id<MTLDevice>)context->device)
+            indices.device != context->device)
         return SIXEL_FALSE;
     p = (sixel_body_gpu_params_t){width, height, width, height, 0, 0,
         SIXEL_PALETTE_MAX, -1, (width + 31u) / 32u, (height + 5u) / 6u,
@@ -839,11 +824,11 @@ sixel_body_metal_record(sixel_body_gpu_t *context, id<MTLCommandBuffer> command,
         if (sixel_body_gpu_buffer(context, i, lengths[i]) == nil)
             return SIXEL_BAD_ALLOCATION;
     }
-    mask = (__bridge id<MTLBuffer>)context->buffers[BODY_MASK];
+    mask = context->buffers[BODY_MASK];
     blit = [command blitCommandEncoder];
     if (blit == nil)
         return SIXEL_RUNTIME_ERROR;
-    [blit fillBuffer:(__bridge id<MTLBuffer>)context->buffers[BODY_OCCUPANCY]
+    [blit fillBuffer:context->buffers[BODY_OCCUPANCY]
         range:NSMakeRange(0, lengths[BODY_OCCUPANCY]) value:0];
     [blit endEncoding];
     encoder = [command computeCommandEncoder];
@@ -884,9 +869,8 @@ sixel_body_metal_copy(sixel_body_gpu_t *context, unsigned char **bytes,
     uint32_t count;
     id<MTLBuffer> data;
 
-    count = *(uint32_t const *)[(__bridge id<MTLBuffer>)
-        context->buffers[BODY_BYTE_COUNT] contents];
-    data = (__bridge id<MTLBuffer>)context->buffers[BODY_BYTES];
+    count = *(uint32_t const *)[context->buffers[BODY_BYTE_COUNT] contents];
+    data = context->buffers[BODY_BYTES];
     if (count == 0 || count > INT_MAX || count > data.length)
         return SIXEL_FALSE;
     *bytes = malloc(count);
