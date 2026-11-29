@@ -19,7 +19,7 @@
 #include "gpu-statistics.h"
 
 static char const *const fs_gpu_chunks[] = {
-#include <generated-metal/dither-policy-fs-gpu-shader.inc.h>
+#include <generated-metal/dither-policy-fs-metal-8bit-shader.inc.h>
 };
 
 typedef struct fs_gpu_params {
