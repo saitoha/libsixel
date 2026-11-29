@@ -144,6 +144,14 @@ static uint2 lookup_rgbf32_tile_pair(
  * outward-rounded box keeps the winner of the exhaustive FP32 scan.
  * Match the consumer's distance expression at rounded ties so it feeds
  * back the same residual as its exhaustive solver. */
+static float blockcull_fp32_feedback_distance(float3 gap,
+    bool separate_products)
+{
+    return separate_products
+        ? (gap.x * gap.x + gap.y * gap.y) + gap.z * gap.z
+        : dot(gap, gap);
+}
+
 static uint lookup_rgbf32_tile_nearest(float3 query,
     constant packed_float3 *palette, uint colors,
     threadgroup uchar *candidates, uint lane, bool separate_products = false)
@@ -157,15 +165,43 @@ static uint lookup_rgbf32_tile_nearest(float3 query,
 
     uint index = colors;
     float best = INFINITY;
-    for (uint i = 0; i < (count == 0U ? colors : count); ++i) {
-        uint c = count == 0U ? i : candidates[i];
-        float3 gap = query - float3(palette[c]);
-        float distance = separate_products
-            ? (gap.x * gap.x + gap.y * gap.y) + gap.z * gap.z
-            : dot(gap, gap);
-        if (distance < best) {
-            best = distance;
-            index = c;
+    if (count != 0U) {
+        for (uint i = 0; i < count; ++i) {
+            uint c = candidates[i];
+            float distance = blockcull_fp32_feedback_distance(
+                query - float3(palette[c]), separate_products);
+            if (distance < best) {
+                best = distance;
+                index = c;
+            }
+        }
+    } else {
+        /* Independent minima hide the small palette scan's recurrence.
+         * Compare indexes explicitly when merging equal lane minima. */
+        float4 minima = float4(INFINITY);
+        uint4 indexes = uint4(colors);
+        for (uint c = 0; c + 3U < colors; c += 4U) {
+            uint4 ids = c + uint4(0, 1, 2, 3);
+            float4 scores;
+#pragma unroll
+            for (uint j = 0; j < 4U; ++j) {
+                scores[j] = blockcull_fp32_feedback_distance(
+                    query - float3(palette[ids[j]]), separate_products);
+            }
+            bool4 better = scores < minima;
+            minima = select(minima, scores, better);
+            indexes = select(indexes, ids, better);
+        }
+        best = min(min(minima.x, minima.y), min(minima.z, minima.w));
+        indexes = select(uint4(colors), indexes, minima == best);
+        index = min(min(indexes.x, indexes.y), min(indexes.z, indexes.w));
+        for (uint c = colors & ~3U; c < colors; ++c) {
+            float distance = blockcull_fp32_feedback_distance(
+                query - float3(palette[c]), separate_products);
+            if (distance < best) {
+                best = distance;
+                index = c;
+            }
         }
     }
     return index;

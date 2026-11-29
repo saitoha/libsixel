@@ -96,17 +96,21 @@ sixel_fs_rgbf32_prepare_device(void)
 static int
 sixel_fs_rgbf32_prepare_tile_positions(void)
 {
+    /* Keep these sender offsets in the shader's accumulation order. */
+    static int const offsets[][2] = {
+        { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 }
+    };
     unsigned char const *phase;
-    uint32_t tile_positions[4096];
+    uint32_t tile_positions[4096][2];
     uint32_t counts[4] = { 0 };
-    uint32_t tile, x, y, position, bucket;
-    uint32_t tile_x, tile_y;
+    uint32_t tile, x, y, position, bucket, tile_x, tile_y, tap;
+    uint32_t entry, packed, scan;
+    int sx, sy, direction;
 
     if (g_fs_rgbf32_tile_positions != nil) return 1;
     phase = [g_fs_rgbf32_phase contents];
-    /* Reorder only within each phase. Morton-ordered 8x8 blocks keep each
-     * collective's corrected samples spatially close while its neighbors
-     * retain exactly the same residual generation. */
+    /* Morton order keeps the collective's samples close. The 64-pixel
+     * rank tile also repeats the sender phases and serpentine row parity. */
     for (tile = 0; tile < 64U; ++tile) {
         tile_x = (tile & 1U) | ((tile >> 1U) & 2U) | ((tile >> 2U) & 4U);
         tile_y = ((tile >> 1U) & 1U) | ((tile >> 2U) & 2U) |
@@ -115,7 +119,22 @@ sixel_fs_rgbf32_prepare_tile_positions(void)
             for (x = 0; x < 8U; ++x) {
                 position = (tile_y * 8U + y) * 64U + tile_x * 8U + x;
                 bucket = phase[position];
-                tile_positions[bucket * 1024U + counts[bucket]++] = position;
+                entry = bucket * 1024U + counts[bucket]++;
+                for (scan = 0; scan < 2U; ++scan) {
+                    packed = position;
+                    for (tap = 0;
+                            tap < sizeof(offsets) / sizeof(*offsets); ++tap) {
+                        sy = (int)(position / 64U) - offsets[tap][1];
+                        direction = scan && (sy & 1) ? -1 : 1;
+                        sx = (int)(position % 64U) -
+                            direction * offsets[tap][0];
+                        if (phase[((unsigned int)sy & 63U) * 64U +
+                                  ((unsigned int)sx & 63U)] < bucket) {
+                            packed |= 1U << (12U + tap);
+                        }
+                    }
+                    tile_positions[entry][scan] = packed;
+                }
             }
         }
     }
@@ -288,9 +307,12 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
         options:MTLResourceStorageModeShared];
     result = [g_fs_rgbf32_device newBufferWithLength:count
         options:MTLResourceStorageModeShared];
-    a = [g_fs_rgbf32_device newBufferWithLength:count * 4U * sizeof(float)
+    /* Interleave the two packed residuals of each pixel for tiled lookup. */
+    a = [g_fs_rgbf32_device
+        newBufferWithLength:count * (tiled ? 6U : 4U) * sizeof(float)
         options:MTLResourceStorageModePrivate];
-    b = [g_fs_rgbf32_device newBufferWithLength:count * 4U * sizeof(float)
+    b = tiled ? nil : [g_fs_rgbf32_device
+        newBufferWithLength:count * 4U * sizeof(float)
         options:MTLResourceStorageModePrivate];
     invalid = [g_fs_rgbf32_device newBufferWithLength:sizeof(uint32_t)
         options:MTLResourceStorageModeShared];
@@ -299,7 +321,8 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
             options:MTLResourceStorageModePrivate];
     status = SIXEL_BAD_ALLOCATION;
     if (pixels == nil || palette == nil || result == nil || invalid == nil ||
-            a == nil || b == nil || (builder != nil && workspace == nil) ||
+            a == nil || (!tiled && b == nil) ||
+            (builder != nil && workspace == nil) ||
             (borrowed_bytes < bytes && upload == nil)) {
         goto end;
     }
@@ -331,9 +354,9 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
         goto end;
     }
     initial_lanes = count;
-    positions = g_fs_rgbf32_positions;
+    positions = tiled ? g_fs_rgbf32_tile_positions
+                      : g_fs_rgbf32_positions;
     if (tiled && params->colors > 32U) {
-        positions = g_fs_rgbf32_tile_positions;
         initial_lanes = ((params->width + 7U) / 8U) *
             (NSUInteger)((params->height + 3U) / 4U) * 32U;
     }
@@ -347,7 +370,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
         [compute setBuffer:pixels offset:0 atIndex:0];
         [compute setBuffer:palette offset:0 atIndex:1];
         [compute setBuffer:a offset:0 atIndex:2];
-        [compute setBuffer:b offset:0 atIndex:3];
+        if (!tiled) [compute setBuffer:b offset:0 atIndex:3];
         [compute setBuffer:result offset:0 atIndex:4];
         [compute setBuffer:g_fs_rgbf32_phase offset:0 atIndex:5];
         [compute setBuffer:positions offset:0 atIndex:6];

@@ -92,7 +92,11 @@ sixel_gpu_palette_rgbf32_lso2(
     device packed_float3 *b [[buffer(3)]],
     device uchar *indexes [[buffer(4)]],
     constant uchar *phase [[buffer(5)]],
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    constant uint2 *positions [[buffer(6)]],
+#else
     constant uint *positions [[buffer(6)]],
+#endif
     constant Lso2Float32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     constant float *weights [[buffer(9)]],
@@ -111,6 +115,9 @@ sixel_gpu_palette_rgbf32_lso2(
     bool initialize = p.step == 8u;
     uint x;
     uint y;
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    uint earlier = 0U;
+#endif
     if (initialize) {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
         if (p.colors > 32u) {
@@ -127,7 +134,15 @@ sixel_gpu_palette_rgbf32_lso2(
         }
     } else {
         uint tile = lane / 1024u;
-        uint position = positions[(p.step % 4u) * 1024u + lane % 1024u];
+        uint entry = (p.step % 4u) * 1024u + lane % 1024u;
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+        uint packed = p.serpentine != 0U ? positions[entry].y
+                                        : positions[entry].x;
+        uint position = packed & 4095U;
+        earlier = packed >> 12U;
+#else
+        uint position = positions[entry];
+#endif
         x = (tile % p.tiles_x) * 64u + position % 64u;
         y = (tile / p.tiles_x) * 64u + position / 64u;
     }
@@ -148,8 +163,12 @@ sixel_gpu_palette_rgbf32_lso2(
             int sx = int(x) - direction * lso2_float32_offsets[i].x;
             if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
             uint sender = uint(sy) * p.width + uint(sx);
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+            uint version = cycle ^ ((earlier >> i) & 1U);
+#else
             uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
             uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
+#endif
             float3 error = version == 0 ? float3(a[sender]) : float3(b[sender]);
             // Only coefficient row selection uses normalized byte units.
             uint3 row = uint3(clamp(floor(abs(error) * 255.0f + 0.5f),
