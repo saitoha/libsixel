@@ -12,10 +12,10 @@
 #include "gpu-statistics.h"
 
 static char const *const palette_point_main[] = {
-#include <gpu-palette-point-wgsl.inc.h>
+#include <gpu-palette-webgpu-8bit-point-wgsl.inc.h>
 };
 static char const *const palette_batch_main[] = {
-#include <gpu-palette-batch-wgsl.inc.h>
+#include <gpu-palette-webgpu-8bit-batch-wgsl.inc.h>
 };
 
 /* Keep these scalar words in the same order as WGSL Params. */

@@ -165,16 +165,16 @@ static NSUInteger g_sixel_gpu_metal_palette_shadow_length = 0U;
 static int g_sixel_gpu_metal_palette_shadow_valid = 0;
 
 static char const * const g_sixel_gpu_metal_source_chunks[] = {
-#include <generated-metal/gpu-palette-legacy-types-shader.inc.h>
-#include <generated-metal/gpu-palette-legacy-query-shader.inc.h>
+#include <generated-metal/gpu-palette-metal-8bit-legacy-types-shader.inc.h>
+#include <generated-metal/gpu-palette-metal-8bit-legacy-query-shader.inc.h>
 NULL
 };
 static char const *const gpu_legacy_suffix[] = {
-#include <generated-metal/gpu-palette-legacy-pixel-shader.inc.h>
+#include <generated-metal/gpu-palette-metal-8bit-legacy-pixel-shader.inc.h>
 NULL
 };
 static char const *const gpu_dequant_source[] = {
-#include <generated-metal/gpu-palette-legacy-types-shader.inc.h>
+#include <generated-metal/gpu-palette-metal-8bit-legacy-types-shader.inc.h>
 #include <generated-metal/gpu-dequant-fast4-shader.inc.h>
 NULL
 };
@@ -581,7 +581,7 @@ sixel_gpu_palette_metal_fill_params(
 #include "lookup-policy-delaunay-gpu-metal.inc.h"
 #include "lookup-policy-blockcull-gpu-metal.inc.h"
 
-#include "gpu-palette-program.inc.h"
+#include "gpu-palette-metal-program.inc.h"
 
 /* An indexed frame in this device's shared storage is its own result
  * buffer: the kernel writes the frame in place, with no wrap or copy. */
