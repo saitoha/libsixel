@@ -1758,6 +1758,7 @@ int test_delaunay_gpu_interleaved_consumers(int, char **);
 int test_none_gpu_scalar_equivalence(int, char **);
 int test_none_metal_rgbf32_indexes(int, char **);
 int test_a_dither_metal_float32_indexes(int, char **);
+int test_x_dither_metal_float32_indexes(int, char **);
 int test_blockcull_gpu_scalar_equivalence(int, char **);
 int test_ordered_float_policy_identity(int, char **);
 int test_gridlut_float_policy_identity(int, char **);
@@ -8651,6 +8652,8 @@ static test_entry_t const test_entries[] = {
     { "none/metal_rgbf32_indexes", test_none_metal_rgbf32_indexes },
     { "dither/a-dither/metal_float32_indexes",
         test_a_dither_metal_float32_indexes },
+    { "dither/x-dither/metal_float32_indexes",
+        test_x_dither_metal_float32_indexes },
     { "blockcull/gpu_scalar_equivalence",
         test_blockcull_gpu_scalar_equivalence },
     { "ordered/float_policy_identity", test_ordered_float_policy_identity },

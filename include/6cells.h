@@ -2810,6 +2810,14 @@ struct sixel_gpu_positional_dither_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("dither/x_dither.metal.float32")]
+ * coclass dither_policy_x_dither_metal_float32 {
+ *     [default] interface gpu_positional_dither_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("dither/a_dither.gpu")]
  * coclass dither_policy_a_dither_gpu {
  *     [default] interface gpu_dither_preparer;

@@ -54,6 +54,7 @@ metal_sources = files(
   '../gpu-palette-metal-8bit-legacy-pixel.metal',
   '../dither-policy-none-metal-float32.metal',
   '../dither-policy-a-dither-metal-float32.metal',
+  '../dither-policy-x-dither-metal-float32.metal',
   '../lookup-policy-none-metal-8bit-apply.metal',
   '../lookup-policy-5bit-gpu-apply.metal',
   '../lookup-policy-6bit-gpu-apply.metal',
