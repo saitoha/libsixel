@@ -5274,8 +5274,17 @@ sixel_dither_apply_palette(
             gpu_applied = 1;
             parallel_active = 0;
             status = SIXEL_OK;
-            for (row_index = 0; row_index < height; ++row_index) {
-                sixel_dither_pipeline_row_notify(dither, row_index);
+            /* These Metal lookups publish every row together. The frame
+             * completion event covers the whole indexed plane when there
+             * is no row consumer or transparent key to apply. */
+            if (dither->pipeline_row_callback != NULL ||
+                    dither->pipeline_transparent_mask != NULL ||
+                    pipeline_pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+                    (dither->lut_policy != SIXEL_LUT_POLICY_5BIT &&
+                     dither->lut_policy != SIXEL_LUT_POLICY_6BIT)) {
+                for (row_index = 0; row_index < height; ++row_index) {
+                    sixel_dither_pipeline_row_notify(dither, row_index);
+                }
             }
         } else if (gpu_status != SIXEL_FALSE) {
             status = gpu_status;

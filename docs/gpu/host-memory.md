@@ -45,6 +45,8 @@ A shader that reads system RAM on a discrete GPU crosses PCIe on every access. W
 
 Each Vulkan stage owns a submission gate that guards its command buffer, descriptors, staging buffers and fence for as long as one submission is in flight. A stage takes its gate before the shared runtime lock, records and submits under both, and releases only the runtime lock while it waits on its fence. Another stage can therefore record and submit on the shared queue while the first one waits, and the runtime lock still serializes `vkQueueSubmit` and buffer reservations. A stage with a ring of command buffers keeps one fence per slot and waits the same way. The median-cut solver submits on the runtime's compute queue, which differs from the shared queue unless the device offers neither a compute-only family nor a second queue in the main family; see [the GPU median-cut solver](../encoder/palette-construction/quantization/README.md#gpu-median-cut-solver).
 
+Metal palette application accepts `SIXEL_TRACE_TOPIC=gpu_wait` for byte dispatch and the FP32 5bit and 6bit dispatches. Each record uses host uptime for the interval from the call to submit the command buffer to GPU start, the interval from GPU start to GPU end, and the interval from GPU end to return on the waiting CPU thread. These timestamps describe the command buffer, including table construction when it runs in the same buffer.
+
 ## Sharing indexed frames
 
 Palette application produces an indexed frame: one index byte and one skip byte per pixel. The CPU encoder then reads both planes to emit SIXEL, and GPU stages such as band composition read them again. Copying the planes between private GPU buffers and the frame would cost two full-frame copies per stage.

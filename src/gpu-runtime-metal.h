@@ -3,6 +3,7 @@
 #define LIBSIXEL_GPU_RUNTIME_METAL_H
 #if defined(HAVE_METAL)
 #import <Metal/Metal.h>
+#include <stdint.h>
 #include <6cells.h>
 
 /* Backend-only resource adaptation. These accessors reject foreign device
@@ -19,6 +20,14 @@ sixel_gpu_metal_buffer(sixel_gpu_device_interface_t *device,
 id<MTLBuffer>
 sixel_gpu_metal_borrow_pages(id<MTLDevice> device, void const *pixels,
     size_t size, size_t stride, size_t *borrowed);
+
+/* Host ticks and Metal's GPU timestamps use the same uptime clock. */
+uint64_t
+sixel_gpu_metal_host_tick(void);
+
+void
+sixel_gpu_metal_trace_wait(id<MTLCommandBuffer> command, char const *path,
+    uint64_t submitted, uint64_t returned);
 
 /* Record one completed command buffer in the process GPU statistics. Call
  * after waitUntilCompleted; a command that never ran adds no busy time. */

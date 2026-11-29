@@ -66,7 +66,7 @@ Construction and application use the same command buffer with an encoder boundar
 
 RGB888 application supports `none`, arithmetic `a`/`x`, and `bluenoise` dithering, transparency, and eligible partial-rectangle delta comparison. The public feature macro `SIXEL_HAVE_GPU_PREBUILT_BIT_LOOKUP` lets clients admit this policy without relying on older libraries that could reinterpret forced unsupported lookup as direct scanning. GPU-only preparation needs the existing lookup kind and builds no CPU memo table; an automatic GPU rejection can still prepare the CPU policy before output.
 
-For dense opaque gamma RGBFLOAT32 with `-d none`, the [Metal FP32 component](../../../../src/lookup-policy-6bit-metal-float32.m) uses conservative candidates on the unit RGB cube to preserve the CPU policy's exhaustive result. Small palettes use coarse cells directly. Larger palettes refine the candidates into a `64^3` grid. Ambiguous FP32 distances are resolved in FP64, and the earliest palette entry wins an exact tie. The FP32 palette has its own table cache.
+For dense opaque gamma RGBFLOAT32 with `-d none`, the [Metal FP32 component](../../../../src/lookup-policy-6bit-metal-float32.m) uses conservative candidates on the unit RGB cube to preserve the CPU policy's exhaustive result. Up to 32 colors use a smaller 16³ candidate grid. Larger palettes refine the candidates into a `64^3` grid. Ambiguous FP32 distances are resolved in FP64, and the earliest palette entry wins an exact tie. The FP32 palette has its own table cache.
 
 The Metal implementation is [lookup-policy-6bit-metal-8bit-host.inc.h](../../../../src/lookup-policy-6bit-metal-8bit-host.inc.h). The [execution map](../../execution-map/README.md) describes component ownership.
 

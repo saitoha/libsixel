@@ -30,6 +30,7 @@
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <mach/mach_time.h>
 #include <dispatch/dispatch.h>
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
@@ -703,6 +704,7 @@ typedef struct sixel_gpu_metal_dispatch {
 
 typedef struct sixel_gpu_metal_range {
     id<MTLCommandBuffer> command;
+    uint64_t submitted;
     int first;
     int rows;
     int completed;
@@ -728,6 +730,7 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
     uint32_t *invalid;
     size_t offset;
     size_t length;
+    int trace_wait;
     int streamed;
     int chunk;
     int next;
@@ -739,6 +742,7 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
     SIXELSTATUS status;
 
     memset(ranges, 0, sizeof(ranges));
+    trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     hooks = request->test_hooks;
     streamed = dispatch->generic && request->rows_ready != NULL &&
         request->rows_per_chunk > 0 &&
@@ -809,6 +813,7 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
             [encoder endEncoding];
             encoder = nil;
             range->command = [command retain];
+            if (trace_wait) range->submitted = sixel_gpu_metal_host_tick();
             [command commit];
             ++submitted;
             ++pending;
@@ -822,6 +827,10 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
         }
         range = &ranges[head];
         [range->command waitUntilCompleted];
+        if (trace_wait) {
+            sixel_gpu_metal_trace_wait(range->command, "8bit", range->submitted,
+                                      sixel_gpu_metal_host_tick());
+        }
         sixel_gpu_statistics_record_metal(range->command);
         range->completed = 1;
         if (hooks != NULL) ++hooks->completed_chunks;
@@ -1503,7 +1512,36 @@ sixel_gpu_dequant_metal_fast4_rgba(
     return status;
 }
 
-SIXEL_INTERNAL_API void
+SIXEL_INTERNAL_API uint64_t
+sixel_gpu_metal_host_tick(void)
+{
+    return mach_absolute_time();
+}
+
+void
+sixel_gpu_metal_trace_wait(id<MTLCommandBuffer> command, char const *path,
+    uint64_t submitted, uint64_t returned)
+{
+    mach_timebase_info_data_t timebase;
+    double seconds_per_tick, gpu_start, gpu_end, host_submit, host_return;
+
+    gpu_start = [command GPUStartTime];
+    gpu_end = [command GPUEndTime];
+    if (!(gpu_start > 0.0 && gpu_end >= gpu_start) ||
+            mach_timebase_info(&timebase) != KERN_SUCCESS) {
+        return;
+    }
+    seconds_per_tick = 1.0e-9 * (double)timebase.numer / timebase.denom;
+    host_submit = (double)submitted * seconds_per_tick;
+    host_return = (double)returned * seconds_per_tick;
+    if (gpu_start < host_submit || gpu_end > host_return) return;
+    fprintf(stderr, "LSXGPUWAIT|path=%s|submit_to_start_ms=%.4f|"
+        "gpu_ms=%.4f|end_to_return_ms=%.4f\n", path,
+        (gpu_start - host_submit) * 1000.0, (gpu_end - gpu_start) * 1000.0,
+        (host_return - gpu_end) * 1000.0);
+}
+
+void
 sixel_gpu_statistics_record_metal(id<MTLCommandBuffer> command)
 {
     static dispatch_once_t published;

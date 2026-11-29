@@ -22,14 +22,13 @@
 #include "loader-common.h"
 
 enum {
-    dense6_fp32_cells = 1U << (3U * 6U),
     dense6_fp32_parent_bytes = 512U * 260U,
     dense6_fp32_repair_limit = 4096U
 };
 
 typedef struct dense6_fp32_params {
     uint32_t count, colors, input_tail, bounded_palette;
-    uint32_t output_tail, fine_grid;
+    uint32_t output_tail, grid_side;
 } dense6_fp32_params_t;
 
 /* The queue, palette cache and staging buffers belong to this component. */
@@ -170,7 +169,6 @@ dense6_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     float const *pixels, size_t count, float const *palette, int colors,
     sixel_index_t *dest, int scratch)
 {
-    static size_t const build_lanes[] = { 512U, dense6_fp32_cells };
     dense6_fp32_params_t params;
     SIXELSTATUS status;
     id<MTLBuffer> prefix, input, tail;
@@ -179,9 +177,11 @@ dense6_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     id<MTLComputeCommandEncoder> compute;
     id<MTLComputePipelineState> pipeline;
     NSUInteger group;
+    uint64_t submitted;
+    int trace_wait;
     int rebuild;
     size_t bytes, borrowed, upload, palette_bytes, i, pass, lanes;
-    size_t direct_count;
+    size_t direct_count, cells;
     uint32_t *counter;
     uint32_t const *repairs;
     uint32_t repairs_count;
@@ -198,7 +198,9 @@ dense6_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     params.colors = (uint32_t)colors;
     params.input_tail = params.count;
     params.bounded_palette = 1U;
-    params.fine_grid = colors > 32;
+    /* Small palettes need fewer cells to certify a single winner. */
+    params.grid_side = colors <= 32 ? 16U : 64U;
+    cells = (size_t)params.grid_side * params.grid_side * params.grid_side;
     params.output_tail = params.count;
     for (i = 0; i < (size_t)colors * 3U; ++i) {
         if (!isfinite(palette[i])) return SIXEL_BAD_INPUT;
@@ -206,6 +208,7 @@ dense6_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     }
     bytes = count * 3U * sizeof(float);
     palette_bytes = (size_t)colors * 3U * sizeof(float);
+    trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = nil;
     direct = nil;
     direct_count = 0;
@@ -239,8 +242,8 @@ dense6_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
             !dense6_fp32_reserve(&dense6_fp32_parents, dense6_fp32_parent_bytes,
                              MTLResourceStorageModePrivate) ||
             !dense6_fp32_reserve(&dense6_fp32_table,
-                (params.fine_grid ? dense6_fp32_cells : 1U) *
-                8U * sizeof(uint32_t), MTLResourceStorageModePrivate)) {
+                cells * 8U * sizeof(uint32_t),
+                MTLResourceStorageModePrivate)) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
@@ -272,13 +275,15 @@ dense6_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         [compute setBuffer:dense6_fp32_parents offset:0 atIndex:1];
         [compute setBuffer:dense6_fp32_table offset:0 atIndex:2];
         for (pass = rebuild ? 0U : 2U; pass < 3U; ++pass) {
-            if (pass == 1U && !params.fine_grid) continue;
             pipeline = dense6_fp32_pipeline[pass];
             [compute setComputePipelineState:pipeline];
             if (pass == 0U) {
                 [compute setBytes:&params.colors length:sizeof(params.colors)
                            atIndex:3];
-            } else if (pass == 2U) {
+            } else if (pass == 1U) {
+                [compute setBytes:&params.grid_side
+                    length:sizeof(params.grid_side) atIndex:3];
+            } else {
                 [compute setBytes:&params length:sizeof(params) atIndex:3];
                 [compute setBuffer:input offset:0 atIndex:4];
                 [compute setBuffer:tail offset:0 atIndex:5];
@@ -287,7 +292,7 @@ dense6_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
                 [compute setBuffer:dense6_fp32_repairs offset:0 atIndex:8];
                 [compute setBuffer:output_tail offset:0 atIndex:9];
             }
-            lanes = pass < 2U ? build_lanes[pass] : count;
+            lanes = pass == 0U ? 512U : pass == 1U ? cells : count;
             group = [pipeline threadExecutionWidth] * (pass == 2U ? 8U : 4U);
             if (group > [pipeline maxTotalThreadsPerThreadgroup])
                 group = [pipeline threadExecutionWidth];
@@ -296,8 +301,13 @@ dense6_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
                 threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         }
         [compute endEncoding];
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
         [command commit];
         [command waitUntilCompleted];
+        if (trace_wait) {
+            sixel_gpu_metal_trace_wait(command, "6bit.float32", submitted,
+                                      sixel_gpu_metal_host_tick());
+        }
         if ([command status] != MTLCommandBufferStatusCompleted) {
             sixel_helper_set_additional_message(
                 "GPU palette apply: Metal FP32 6bit command failed.");
