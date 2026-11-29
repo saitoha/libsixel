@@ -1787,6 +1787,39 @@ coclass dither_policy_x_dither_metal_float32 {
     [default] interface gpu_positional_dither_rgbf32;
 };
 
+/* The caller borrows dense RGB triples, resolved dither options and an
+ * optional gradient map until the synchronous apply call returns. */
+struct gpu_bluenoise_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    dither_policy_options const *options;
+    unsigned char const *gradient;
+    size_t gradient_size;
+    int gradient_width;
+    int gradient_height;
+};
+
+[component, refcounted]
+[responsibility("apply blue-noise dither to dense RGBFLOAT32 samples")]
+[forbid_state("frame_history", "terminal_callback")]
+interface gpu_bluenoise_dither_rgbf32 {
+    [lifetime(retained)]
+    void ref();
+    [lifetime(release)]
+    void unref();
+    [mutates]
+    SIXELSTATUS apply(in gpu_bluenoise_rgbf32_request const *request,
+        out sixel_index_t *indexes);
+};
+
+[classid("dither/bluenoise.metal.float32")]
+coclass dither_policy_bluenoise_metal_float32 {
+    [default] interface gpu_bluenoise_dither_rgbf32;
+};
+
 [classid("dither/a_dither.gpu")]
 coclass dither_policy_a_dither_gpu {
     [default] interface gpu_dither_preparer;

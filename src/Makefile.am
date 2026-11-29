@@ -54,6 +54,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-none-metal-float32.metal \
     $(srcdir)/dither-policy-a-dither-metal-float32.metal \
     $(srcdir)/dither-policy-x-dither-metal-float32.metal \
+    $(srcdir)/dither-policy-bluenoise-metal-float32.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-5bit-gpu-apply.metal \
     $(srcdir)/lookup-policy-6bit-gpu-apply.metal \
@@ -282,6 +283,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-none-metal-float32.lo \
     libsixel_la-dither-policy-a-dither-metal-float32.lo \
     libsixel_la-dither-policy-x-dither-metal-float32.lo \
+    libsixel_la-dither-policy-bluenoise-metal-float32.lo \
     libsixel_la-palette-heckbert-gpu-metal.lo
 $(SIXEL_METAL_CONSUMERS): $(SIXEL_METAL_FRAGMENTS)
 
@@ -589,6 +591,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-none-metal-float32.h \
                 $(srcdir)/dither-policy-a-dither-metal-float32.h \
                 $(srcdir)/dither-policy-x-dither-metal-float32.h \
+                $(srcdir)/dither-policy-bluenoise-metal-float32.h \
                 $(srcdir)/dither-policy-a-dither-gpu.c \
                 $(srcdir)/dither-policy-a-dither-gpu.h \
                 $(srcdir)/dither-policy-x-dither-gpu.c \
@@ -902,6 +905,7 @@ $(srcdir)/gpu-palette-metal.m \
 $(srcdir)/dither-policy-none-metal-float32.m \
 $(srcdir)/dither-policy-a-dither-metal-float32.m \
 $(srcdir)/dither-policy-x-dither-metal-float32.m \
+$(srcdir)/dither-policy-bluenoise-metal-float32.m \
 $(srcdir)/encoder-body-gpu-metal.m \
 $(srcdir)/retained-plane-metal.m \
 $(srcdir)/filter-sample-metal.m \
@@ -1036,6 +1040,7 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-none-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-metal-float32.h \
     $(srcdir)/dither-policy-x-dither-metal-float32.h \
+    $(srcdir)/dither-policy-bluenoise-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-gpu.h \
     $(srcdir)/dither-policy-x-dither-gpu.h \
     $(srcdir)/dither-policy-bluenoise-gpu.h \

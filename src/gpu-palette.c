@@ -414,6 +414,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
     sixel_gpu_positional_dither_rgbf32_interface_t *positional;
+    sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
+    sixel_gpu_bluenoise_rgbf32_request_t blue_request;
     void *service;
     void *object;
     SIXELSTATUS status;
@@ -427,6 +429,9 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         break;
     case SIXEL_DIFFUSE_X_DITHER:
         class_id = "dither/x_dither.metal.float32";
+        break;
+    case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+        class_id = "dither/bluenoise.metal.float32";
         break;
     default:
         return SIXEL_FEATURE_ERROR;
@@ -443,6 +448,22 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         status = factory->vtbl->create(factory, class_id, allocator, &object);
         factory->vtbl->unref(factory);
         if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
+            blue_request.pixels = (float const *)request->pixels;
+            blue_request.width = request->width;
+            blue_request.height = request->height;
+            blue_request.palette = request->palette_float;
+            blue_request.ncolors = request->ncolors;
+            blue_request.options = request->bluenoise_fp32_options;
+            blue_request.gradient = request->bluenoise_gradient_map;
+            blue_request.gradient_size = request->bluenoise_gradient_map_size;
+            blue_request.gradient_width = request->bluenoise_gradient_width;
+            blue_request.gradient_height = request->bluenoise_gradient_height;
+            bluenoise = object;
+            status = bluenoise->vtbl->apply(bluenoise, &blue_request,
+                request->dest);
+            bluenoise->vtbl->unref(bluenoise);
+        } else if (status == SIXEL_OK &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             positional = object;
             status = positional->vtbl->apply(positional,
@@ -502,7 +523,8 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             request->lut_policy == SIXEL_LUT_POLICY_NONE &&
             (request->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
              request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-             request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER) &&
+             request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+             request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) &&
             request->transparent_mask == NULL && !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {

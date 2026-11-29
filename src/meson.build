@@ -210,6 +210,7 @@ srcs = [
   'dither-policy-none-metal-float32.h',
   'dither-policy-a-dither-metal-float32.h',
   'dither-policy-x-dither-metal-float32.h',
+  'dither-policy-bluenoise-metal-float32.h',
   'dither-policy-a-dither-gpu.c',
   'dither-policy-a-dither-gpu.h',
   'dither-policy-x-dither-gpu.c',
@@ -489,7 +490,8 @@ if have_metal
            'encoder-body-gpu-metal.m', 'progressive-gpu-metal.m',
            'gpu-ycbcr-metal.m', 'dither-policy-none-metal-float32.m',
            'dither-policy-a-dither-metal-float32.m',
-           'dither-policy-x-dither-metal-float32.m']
+           'dither-policy-x-dither-metal-float32.m',
+           'dither-policy-bluenoise-metal-float32.m']
 endif
 
 if have_vulkan

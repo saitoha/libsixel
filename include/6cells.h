@@ -2816,6 +2816,72 @@ struct sixel_gpu_positional_dither_rgbf32_interface {
  * };
  */
 
+/* The caller borrows dense RGB triples, resolved dither options and an
+ * optional gradient map until the synchronous apply call returns. */
+typedef struct sixel_gpu_bluenoise_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    sixel_dither_policy_options_t const *options;
+    unsigned char const *gradient;
+    size_t gradient_size;
+    int gradient_width;
+    int gradient_height;
+} sixel_gpu_bluenoise_rgbf32_request_t;
+
+typedef struct sixel_gpu_bluenoise_dither_rgbf32_interface
+    sixel_gpu_bluenoise_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - apply blue-noise dither to dense RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("apply blue-noise dither to dense RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_bluenoise_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_bluenoise_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_bluenoise_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_bluenoise_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_bluenoise_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
+        sixel_gpu_bluenoise_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_bluenoise_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_bluenoise_dither_rgbf32_interface {
+    sixel_gpu_bluenoise_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/bluenoise.metal.float32")]
+ * coclass dither_policy_bluenoise_metal_float32 {
+ *     [default] interface gpu_bluenoise_dither_rgbf32;
+ * };
+ */
+
 /*
  * IDL coclass:
  * [classid("dither/a_dither.gpu")]
