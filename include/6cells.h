@@ -2944,6 +2944,502 @@ struct sixel_gpu_fs_dither_rgbf32_interface {
  * };
  */
 
+/* Borrow dense RGB triples and resolved options until apply completes. */
+typedef struct sixel_gpu_atkinson_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    sixel_dither_policy_options_t const *options;
+} sixel_gpu_atkinson_rgbf32_request_t;
+
+typedef struct sixel_gpu_atkinson_dither_rgbf32_interface
+    sixel_gpu_atkinson_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - diffuse Atkinson error through RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("diffuse Atkinson error through RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_atkinson_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_atkinson_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_atkinson_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_atkinson_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_atkinson_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_atkinson_dither_rgbf32_interface_t *self,
+        sixel_gpu_atkinson_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_atkinson_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_atkinson_dither_rgbf32_interface {
+    sixel_gpu_atkinson_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/atkinson.metal.float32")]
+ * coclass dither_policy_atkinson_metal_float32 {
+ *     [default] interface gpu_atkinson_dither_rgbf32;
+ * };
+ */
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+typedef struct sixel_gpu_jajuni_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    sixel_dither_policy_options_t const *options;
+} sixel_gpu_jajuni_rgbf32_request_t;
+
+typedef struct sixel_gpu_jajuni_dither_rgbf32_interface
+    sixel_gpu_jajuni_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - diffuse Jarvis-Judice-Ninke error through RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("diffuse Jarvis-Judice-Ninke error through RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_jajuni_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_jajuni_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_jajuni_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_jajuni_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_jajuni_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_jajuni_dither_rgbf32_interface_t *self,
+        sixel_gpu_jajuni_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_jajuni_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_jajuni_dither_rgbf32_interface {
+    sixel_gpu_jajuni_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/jajuni.metal.float32")]
+ * coclass dither_policy_jajuni_metal_float32 {
+ *     [default] interface gpu_jajuni_dither_rgbf32;
+ * };
+ */
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+typedef struct sixel_gpu_stucki_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    sixel_dither_policy_options_t const *options;
+} sixel_gpu_stucki_rgbf32_request_t;
+
+typedef struct sixel_gpu_stucki_dither_rgbf32_interface
+    sixel_gpu_stucki_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - diffuse Stucki error through RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("diffuse Stucki error through RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_stucki_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_stucki_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_stucki_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_stucki_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_stucki_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_stucki_dither_rgbf32_interface_t *self,
+        sixel_gpu_stucki_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_stucki_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_stucki_dither_rgbf32_interface {
+    sixel_gpu_stucki_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/stucki.metal.float32")]
+ * coclass dither_policy_stucki_metal_float32 {
+ *     [default] interface gpu_stucki_dither_rgbf32;
+ * };
+ */
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+typedef struct sixel_gpu_burkes_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    sixel_dither_policy_options_t const *options;
+} sixel_gpu_burkes_rgbf32_request_t;
+
+typedef struct sixel_gpu_burkes_dither_rgbf32_interface
+    sixel_gpu_burkes_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - diffuse Burkes error through RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("diffuse Burkes error through RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_burkes_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_burkes_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_burkes_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_burkes_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_burkes_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_burkes_dither_rgbf32_interface_t *self,
+        sixel_gpu_burkes_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_burkes_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_burkes_dither_rgbf32_interface {
+    sixel_gpu_burkes_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/burkes.metal.float32")]
+ * coclass dither_policy_burkes_metal_float32 {
+ *     [default] interface gpu_burkes_dither_rgbf32;
+ * };
+ */
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+typedef struct sixel_gpu_sierra1_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    sixel_dither_policy_options_t const *options;
+} sixel_gpu_sierra1_rgbf32_request_t;
+
+typedef struct sixel_gpu_sierra1_dither_rgbf32_interface
+    sixel_gpu_sierra1_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - diffuse Sierra 1 error through RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("diffuse Sierra 1 error through RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_sierra1_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_sierra1_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_sierra1_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_sierra1_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_sierra1_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_sierra1_dither_rgbf32_interface_t *self,
+        sixel_gpu_sierra1_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_sierra1_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_sierra1_dither_rgbf32_interface {
+    sixel_gpu_sierra1_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra1.metal.float32")]
+ * coclass dither_policy_sierra1_metal_float32 {
+ *     [default] interface gpu_sierra1_dither_rgbf32;
+ * };
+ */
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+typedef struct sixel_gpu_sierra2_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    sixel_dither_policy_options_t const *options;
+} sixel_gpu_sierra2_rgbf32_request_t;
+
+typedef struct sixel_gpu_sierra2_dither_rgbf32_interface
+    sixel_gpu_sierra2_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - diffuse Sierra 2 error through RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("diffuse Sierra 2 error through RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_sierra2_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_sierra2_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_sierra2_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_sierra2_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_sierra2_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_sierra2_dither_rgbf32_interface_t *self,
+        sixel_gpu_sierra2_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_sierra2_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_sierra2_dither_rgbf32_interface {
+    sixel_gpu_sierra2_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra2.metal.float32")]
+ * coclass dither_policy_sierra2_metal_float32 {
+ *     [default] interface gpu_sierra2_dither_rgbf32;
+ * };
+ */
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+typedef struct sixel_gpu_sierra3_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    sixel_dither_policy_options_t const *options;
+} sixel_gpu_sierra3_rgbf32_request_t;
+
+typedef struct sixel_gpu_sierra3_dither_rgbf32_interface
+    sixel_gpu_sierra3_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - diffuse Sierra 3 error through RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("diffuse Sierra 3 error through RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_sierra3_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_sierra3_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_sierra3_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_sierra3_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_sierra3_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_sierra3_dither_rgbf32_interface_t *self,
+        sixel_gpu_sierra3_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_sierra3_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_sierra3_dither_rgbf32_interface {
+    sixel_gpu_sierra3_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra3.metal.float32")]
+ * coclass dither_policy_sierra3_metal_float32 {
+ *     [default] interface gpu_sierra3_dither_rgbf32;
+ * };
+ */
+
+/* Borrow dense RGB triples and resolved options until apply completes. */
+typedef struct sixel_gpu_lso2_rgbf32_request {
+    float const *pixels;
+    int width;
+    int height;
+    float const *palette;
+    int ncolors;
+    int scan;
+    sixel_dither_policy_options_t const *options;
+} sixel_gpu_lso2_rgbf32_request_t;
+
+typedef struct sixel_gpu_lso2_dither_rgbf32_interface
+    sixel_gpu_lso2_dither_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - diffuse LSO2 error through RGBFLOAT32 samples
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("diffuse LSO2 error through RGBFLOAT32 samples")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_lso2_dither_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS apply(in gpu_lso2_rgbf32_request const *request,
+ *         out sixel_index_t *indexes);
+ * };
+ */
+
+typedef struct sixel_gpu_lso2_dither_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_lso2_dither_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_lso2_dither_rgbf32_interface_t *self);
+    SIXELSTATUS (*apply)(
+        sixel_gpu_lso2_dither_rgbf32_interface_t *self,
+        sixel_gpu_lso2_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+} sixel_gpu_lso2_dither_rgbf32_vtbl_t;
+
+struct sixel_gpu_lso2_dither_rgbf32_interface {
+    sixel_gpu_lso2_dither_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("dither/lso2.metal.float32")]
+ * coclass dither_policy_lso2_metal_float32 {
+ *     [default] interface gpu_lso2_dither_rgbf32;
+ * };
+ */
+
 /*
  * IDL coclass:
  * [classid("dither/a_dither.gpu")]

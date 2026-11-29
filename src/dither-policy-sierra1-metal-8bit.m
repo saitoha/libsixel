@@ -19,7 +19,7 @@
 #include "gpu-statistics.h"
 
 static char const *const sierra1_gpu_chunks[] = {
-#include <generated-metal/dither-policy-sierra1-gpu-shader.inc.h>
+#include <generated-metal/dither-policy-sierra1-metal-8bit-shader.inc.h>
 };
 
 typedef struct sierra1_gpu_params {

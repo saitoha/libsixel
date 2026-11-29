@@ -2,7 +2,7 @@
 /* Accel: DITHER-LSO2 vulkan */
 /*
  * LSO2 diffusion in four spatial phases and two cycles, the Vulkan port
- * of dither-policy-lso2-gpu.metal. k is a subpass, never video time. This
+ * of dither-policy-lso2-metal-8bit.metal. k is a subpass, never video time. This
  * source follows the injected lookup policy. Six serpentine taps carry
  * the error with per-magnitude weights from the measured LSO2 ratios.
  *

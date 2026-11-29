@@ -20,7 +20,7 @@
 #include "gpu-statistics.h"
 
 static char const * const lso2_gpu_chunks[] = {
-#include <generated-metal/dither-policy-lso2-gpu-shader.inc.h>
+#include <generated-metal/dither-policy-lso2-metal-8bit-shader.inc.h>
 };
 
 typedef struct lso2_gpu_params {

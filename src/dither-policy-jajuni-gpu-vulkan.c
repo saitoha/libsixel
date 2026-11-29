@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * Vulkan execution of the Jarvis, Judice and Ninke GPU dither, the counterpart
- * of dither-policy-jajuni-gpu-metal.m. The injected lookup plan supplies the
+ * of dither-policy-jajuni-metal-8bit.m. The injected lookup plan supplies the
  * fractional query as "vulkan.lookup-rgb8.v1" chunks; this component
  * composes them between dither-policy-jajuni-gpu-prefix.glsl and
  * dither-policy-jajuni-gpu.glsl, runs the plan's builder passes when its
@@ -41,7 +41,7 @@ static char const * const jajuni_gpu_vk_suffix[] = {
 #define JAJUNI_GPU_VK_IDLE 2
 #define JAJUNI_GPU_VK_IDLE_BYTES (128U * 1024U * 1024U)
 
-/* Buffer indexes follow dither-policy-jajuni-gpu.metal; 7 is unused. The
+/* Buffer indexes follow dither-policy-jajuni-metal-8bit.metal; 7 is unused. The
  * builder color count is private to the builder set. */
 enum {
     JAJUNI_GPU_VK_SOURCE = 0,
