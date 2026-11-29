@@ -1374,7 +1374,15 @@ struct gpu_lookup_build_pass {
  * for the dispatch. The provider owns grouping, candidate reduction and
  * search. It never receives source pixels, residuals or retained history.
  * Commands order query generation, lookup and result consumption with GPU
- * write/read visibility. No CPU readback is part of this ABI. */
+ * write/read visibility. No CPU readback is part of this ABI.
+ *
+ * An optional first source chunk "#define SIXEL_GPU_LOOKUP_SIMD32_V1 1\n"
+ * advertises lookup_rgb8_fractional_simd32. The consumer defines
+ * SIXEL_GPU_INLINE_LOOKUP before assembling the source and provides
+ * 256 bytes of threadgroup scratch per SIMD group.
+ * All 32 lanes participate. Each lane supplies one query and an active
+ * flag. An inactive lane returns ncolors. The point entry remains
+ * available for callers with nonuniform control flow. */
 struct gpu_lookup_batch_dispatch {
     char const *entry_point;
     size_t tile[2];

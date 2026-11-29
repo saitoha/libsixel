@@ -4,7 +4,8 @@
 
 /* Compare the tile ABI with the independently tested exhaustive point ABI.
  * Palettes and inputs are frozen across both runs. The first image block
- * spans the RGB cube, forcing candidate overflow for the 255-color case. */
+ * spans the RGB cube and exercises large candidate sets. The standalone
+ * batch path can overflow while the inline path keeps the full list. */
 int
 lso2_gpu_batch_equivalence(unsigned int count, int transparent, int deferred,
     int refresh)
@@ -16,6 +17,7 @@ lso2_gpu_batch_equivalence(unsigned int count, int transparent, int deferred,
     sixel_wire_color_definition_t definitions[256];
     sixel_frame_transparency_t alpha;
     unsigned char colors[768], expected[LSO2_GPU_PIXELS];
+    unsigned char expected_skip[LSO2_GPU_PIXELS];
     uint32_t selection[128];
     unsigned int i, c, x, y;
     int outcome;
@@ -94,6 +96,7 @@ lso2_gpu_batch_equivalence(unsigned int count, int transparent, int deferred,
     LSO2_GPU_CHECK(lso2_gpu_fixture_prepare(&f) == SIXEL_OK);
     LSO2_GPU_CHECK(lso2_gpu_fixture_run(&f) == SIXEL_OK);
     memcpy(expected,f.image->indexes,sizeof(expected));
+    memcpy(expected_skip, f.image->skip, sizeof(expected_skip));
     f.lookup->vtbl->unref(f.lookup);
     f.lookup = NULL;
     config.kind = SIXEL_LUT_POLICY_BLOCKCULL;
@@ -105,6 +108,8 @@ lso2_gpu_batch_equivalence(unsigned int count, int transparent, int deferred,
     LSO2_GPU_CHECK((deferred ? lso2_gpu_fixture_deferred(&f) :
         lso2_gpu_fixture_run(&f)) == SIXEL_OK);
     LSO2_GPU_CHECK(memcmp(expected,f.image->indexes,sizeof(expected)) == 0);
+    LSO2_GPU_CHECK(memcmp(expected_skip, f.image->skip,
+        sizeof(expected_skip)) == 0);
     outcome = 0;
 end:
     lso2_gpu_fixture_close(&f);

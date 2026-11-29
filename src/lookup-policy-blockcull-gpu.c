@@ -14,6 +14,7 @@
 #pragma clang diagnostic ignored "-Wstring-concatenation"
 #endif
 static char const * const blockcull_chunks[] = {
+    "#define SIXEL_GPU_LOOKUP_SIMD32_V1 1\n",
 #include <generated-metal/lookup-policy-blockcull-metal-8bit-fractional-shader.inc.h>
 };
 #if defined(__clang__)

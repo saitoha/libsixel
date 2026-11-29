@@ -129,3 +129,88 @@ kernel void blockcull_fractional(
         indexes[at[h]] = best;
     }
 }
+
+#if SIXEL_GPU_INLINE_LOOKUP
+/* The SIMD entry knows only queries and the byte palette. All lanes
+ * participate, so padded or transparent pixels must pass active=false. */
+static uint blockcull_fractional_scan(float3 query, constant uchar *palette,
+                                      threadgroup const uchar *candidates,
+                                      uint count)
+{
+    float minimum = INFINITY;
+    uint best = 0;
+    for (uint i = 0u; i < count; ++i) {
+        uint c = candidates == nullptr ? i : uint(candidates[i]);
+        float3 gap = query - float3(palette[3u * c], palette[3u * c + 1u],
+                                   palette[3u * c + 2u]);
+        float distance = dot(gap, gap);
+        if (distance < minimum) {
+            minimum = distance;
+            best = c;
+        }
+    }
+    return best;
+}
+
+static uint lookup_rgb8_fractional(float3 query, constant uchar *palette,
+    uint ncolors, constant uchar *configuration,
+    device const uchar *workspace)
+{
+    (void)configuration;
+    (void)workspace;
+    return blockcull_fractional_scan(query, palette, nullptr, ncolors);
+}
+
+static uint lookup_rgb8_fractional_simd32(float3 query, bool active,
+    constant uchar *palette, uint ncolors, threadgroup uchar *candidates,
+    uint lane)
+{
+    if (ncolors <= 32u) {
+        return active ? blockcull_fractional_scan(query, palette, nullptr,
+                                                ncolors) : ncolors;
+    }
+    if (!simd_any(active)) return ncolors;
+    int3 lo = simd_min(active ? int3(floor(query)) : int3(255));
+    int3 hi = simd_max(active ? int3(ceil(query)) : int3(0));
+    uint upper = UINT_MAX;
+    uint lower[8];
+    /* Both bounds are exact in integer RGB8 code space. Keep the lower
+     * distances in registers to load each palette entry once per group. */
+#pragma unroll
+    for (uint stripe = 0u; stripe < 8u; ++stripe) {
+        uint base = stripe * 32u;
+        if (base < ncolors) {
+            uint c = min(base + lane, ncolors - 1u);
+            int3 color = int3(palette[3u * c], palette[3u * c + 1u],
+                              palette[3u * c + 2u]);
+            int3 a = color - lo;
+            int3 b = hi - color;
+            int3 far = max(a, b);
+            int3 near = max(max(-a, -b), 0);
+            upper = min(upper, uint(far.x * far.x + far.y * far.y +
+                                    far.z * far.z));
+            lower[stripe] = uint(near.x * near.x + near.y * near.y +
+                                 near.z * near.z);
+        }
+    }
+    upper = simd_min(upper);
+    uint count = 0u;
+    uint bit = 1u << lane;
+#pragma unroll
+    for (uint stripe = 0u; stripe < 8u; ++stripe) {
+        uint base = stripe * 32u;
+        if (base < ncolors) {
+            uint c = base + lane;
+            bool keep = c < ncolors && lower[stripe] <= upper;
+            uint mask = simd_sum(keep ? bit : 0u);
+            if (keep) {
+                candidates[count + popcount(mask & (bit - 1u))] = uchar(c);
+            }
+            count += popcount(mask);
+        }
+    }
+    simdgroup_barrier(mem_flags::mem_threadgroup);
+    return active ? blockcull_fractional_scan(query, palette, candidates,
+                                            count) : ncolors;
+}
+#endif

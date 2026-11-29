@@ -45,6 +45,7 @@ typedef struct burkes_gpu_plan {
     sixel_gpu_device_interface_t *device;
     sixel_gpu_lookup_plan_interface_t *lookup;
     sixel_gpu_lookup_program_view_t view;
+    int inline_lookup;
     sixel_indexed_frame_description_t output;
     id<MTLCommandQueue> queue;
     NSArray *pipelines;
@@ -134,7 +135,7 @@ static NSMutableDictionary *burkes_gpu_code_cache;
 static SIXELSTATUS
 burkes_gpu_compile(id<MTLDevice> device,
                    sixel_gpu_lookup_program_view_t const *view,
-                   NSArray **result)
+                   int inline_lookup, NSArray **result)
 {
     NSMutableString *source, *key;
     NSMutableArray *pipelines;
@@ -157,6 +158,8 @@ burkes_gpu_compile(id<MTLDevice> device,
     error = nil;
     status = SIXEL_FEATURE_ERROR;
     [source appendFormat:@"#define BURKES_GPU_BATCH %d\n", view->batch != NULL];
+    [source appendFormat:@"#define SIXEL_GPU_INLINE_LOOKUP %d\n",
+                         inline_lookup];
     if (view->batch != NULL &&
         (view->batch->entry_point == NULL || view->batch->tile[0] == 0 ||
          view->batch->tile[1] == 0 || view->batch->tile[0] > UINT32_MAX ||
@@ -219,6 +222,12 @@ burkes_gpu_compile(id<MTLDevice> device,
             [function release];
             if (pipeline == nil)
                 goto end;
+            if (inline_lookup && i >= view->build_pass_count &&
+                    i < view->build_pass_count + 2 &&
+                    [pipeline threadExecutionWidth] != 32) {
+                [pipeline release];
+                goto end;
+            }
             [pipelines addObject:pipeline];
             [pipeline release];
         }
@@ -597,8 +606,16 @@ burkes_gpu_run_impl(burkes_gpu_plan_t *plan,
             threads = [pipeline maxTotalThreadsPerThreadgroup];
             if (threads > 128)
                 threads = 128;
-            [encoder dispatchThreads:MTLSizeMake(count, 1, 1)
-                threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+            if (plan->inline_lookup && i < 9) {
+                /* Full SIMD groups participate even at the image edge. */
+                threads -= threads % 32U;
+                [encoder dispatchThreadgroups:
+                    MTLSizeMake((count - 1U) / threads + 1U, 1, 1)
+                    threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+            } else {
+                [encoder dispatchThreads:MTLSizeMake(count, 1, 1)
+                    threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+            }
             [encoder endEncoding];
             if (stages == 2 && stage == 0) {
                 status = burkes_gpu_encode_batch(plan, commands, workspace);
@@ -817,7 +834,7 @@ static SIXELSTATUS burkes_gpu_prepare_impl(
     unsigned char colors[768], phase[4096];
     uint32_t positions[4096], counts[4];
     double margin;
-    size_t lengths[19], pixels, i, x, y, bucket;
+    size_t lengths[19], pixels, i, x, y, bucket, tile, tile_x, tile_y;
     SIXELSTATUS status;
 
     if (request->device == NULL || request->lookup == NULL ||
@@ -913,7 +930,14 @@ static SIXELSTATUS burkes_gpu_prepare_impl(
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
-    status = burkes_gpu_compile(device, &plan->view, &plan->pipelines);
+    plan->inline_lookup = plan->view.batch != NULL &&
+        plan->view.chunks[0] != NULL &&
+        strcmp(plan->view.chunks[0],
+               "#define SIXEL_GPU_LOOKUP_SIMD32_V1 1\n") == 0 &&
+        [device supportsFamily:MTLGPUFamilyApple7];
+    if (plan->inline_lookup) plan->view.batch = NULL;
+    status = burkes_gpu_compile(device, &plan->view, plan->inline_lookup,
+                            &plan->pipelines);
     if (status != SIXEL_OK)
         goto end;
     /* Reserve lookup capacity during preparation. No builder is submitted,
@@ -966,17 +990,28 @@ static SIXELSTATUS burkes_gpu_prepare_impl(
         goto end;
     }
     memset(counts, 0, sizeof(counts));
-    for (y = 0; y < 64; ++y) {
-        for (x = 0; x < 64; ++x) {
-            bucket = sixel_bn64[((y + 7) & 63) * 64 + ((x + 43) & 63)] / 64;
-            phase[y * 64 + x] = (unsigned char)bucket;
-            if (counts[bucket] >= 1024) {
-                status = SIXEL_LOGIC_ERROR;
-                goto end;
-            }
-            positions[bucket * 1024 + counts[bucket]++] =
-                (uint32_t)(y * 64 + x);
+    for (i = 0; i < 4096; ++i) {
+        if (plan->inline_lookup && lookup_request.ncolors > 32U) {
+            /* Visit Morton-ordered 8x8 tiles within each phase so the
+             * lookup bounds cover nearby pixels of the same generation. */
+            tile = i / 64U;
+            tile_x = (tile & 1U) | ((tile >> 1U) & 2U) |
+                     ((tile >> 2U) & 4U);
+            tile_y = ((tile >> 1U) & 1U) | ((tile >> 2U) & 2U) |
+                     ((tile >> 3U) & 4U);
+            x = tile_x * 8U + i % 8U;
+            y = tile_y * 8U + (i / 8U) % 8U;
+        } else {
+            x = i % 64U;
+            y = i / 64U;
         }
+        bucket = sixel_bn64[((y + 7) & 63U) * 64U + ((x + 43) & 63U)] / 64U;
+        if (counts[bucket] >= 1024) {
+            status = SIXEL_LOGIC_ERROR;
+            goto end;
+        }
+        phase[y * 64U + x] = (unsigned char)bucket;
+        positions[bucket * 1024U + counts[bucket]++] = (uint32_t)(y * 64U + x);
     }
     memcpy([plan->buffers[1] contents], plan->view.palette,
            plan->view.palette_size);

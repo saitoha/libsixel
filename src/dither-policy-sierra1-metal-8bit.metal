@@ -112,6 +112,14 @@ static float3 sierra1_gpu_candidate(device const uchar *source,
     configuration, workspace)
 #endif
 
+#if SIXEL_GPU_INLINE_LOOKUP
+#define SIXEL_GPU_INLINE_ARGUMENTS \
+    , uint simd_lane [[thread_index_in_simdgroup]] \
+    , uint simd_group [[simdgroup_index_in_threadgroup]]
+#else
+#define SIXEL_GPU_INLINE_ARGUMENTS
+#endif
+
 /* Accel: DITHER-SIERRA1 metal */
 kernel void sierra1_gpu_initialize(device const uchar *source [[buffer(0)]],
     constant uchar *palette [[buffer(1)]],
@@ -122,11 +130,23 @@ kernel void sierra1_gpu_initialize(device const uchar *source [[buffer(0)]],
     device const uchar *workspace [[buffer(13)]],
     device atomic_uint *invalid [[buffer(14)]],
     SIERRA1_GPU_QUERY_BUFFERS
-    uint i [[thread_position_in_grid]])
+    uint i [[thread_position_in_grid]] SIXEL_GPU_INLINE_ARGUMENTS)
 {
     float3 query;
     uint best;
 
+#if SIXEL_GPU_INLINE_LOOKUP
+    threadgroup uchar candidates[4][256];
+    bool inside = i < p.width * p.height;
+    bool active = inside && !transparent[i];
+
+    query = active ? float3(source[3*i], source[3*i+1], source[3*i+2])
+                   : float3(0.f);
+    best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
+                                         candidates[simd_group], simd_lane);
+    if (!inside) return;
+    if (!active) { a[i] = float4(0.f); return; }
+#else
     if (i >= p.width*p.height) return;
 #if SIERRA1_GPU_BATCH
     if (p.batch_stage == 1) {
@@ -138,6 +158,7 @@ kernel void sierra1_gpu_initialize(device const uchar *source [[buffer(0)]],
     if (transparent[i]) { a[i] = float4(0.f); return; }
     query = float3(source[3*i], source[3*i+1], source[3*i+2]);
     best = SIERRA1_GPU_LOOKUP(query, i);
+#endif
     if (best >= p.ncolors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         a[i] = float4(0.f);
@@ -158,7 +179,7 @@ kernel void sierra1_gpu_iterate(device const uchar *source [[buffer(0)]],
     device const uchar *workspace [[buffer(13)]],
     device atomic_uint *invalid [[buffer(14)]],
     SIERRA1_GPU_QUERY_BUFFERS
-    uint lane [[thread_position_in_grid]])
+    uint lane [[thread_position_in_grid]] SIXEL_GPU_INLINE_ARGUMENTS)
 {
     uint tile, position, i, best;
     int x, y;
@@ -178,6 +199,28 @@ kernel void sierra1_gpu_iterate(device const uchar *source [[buffer(0)]],
     x = int((tile % p.tiles_x)*64 + position % 64);
     y = int((tile / p.tiles_x)*64 + position / 64);
 #endif
+#if SIXEL_GPU_INLINE_LOOKUP
+    threadgroup uchar candidates[4][256];
+    bool inside = x < int(p.width) && y < int(p.height);
+    i = inside ? uint(y) * p.width + uint(x) : 0u;
+    bool active = inside && !transparent[i];
+
+    candidate = active ? sierra1_gpu_candidate(source, a, b, phase, x, y, p)
+                       : float3(0.f);
+    query = clamp(candidate, 0.f, 255.f);
+    best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
+                                         candidates[simd_group], simd_lane);
+    if (!inside) return;
+    updated = float4(0.f);
+    if (active) {
+        if (best >= p.ncolors) {
+            atomic_store_explicit(invalid, 1u, memory_order_relaxed);
+        } else {
+            updated = float4(candidate - sierra1_gpu_color(palette, best),
+                             float(best));
+        }
+    }
+#else
     if (x >= int(p.width) || y >= int(p.height)) return;
     i = uint(y)*p.width + uint(x);
     updated = float4(0.f);
@@ -202,6 +245,7 @@ kernel void sierra1_gpu_iterate(device const uchar *source [[buffer(0)]],
     }
 #if SIERRA1_GPU_BATCH
     if (p.batch_stage == 1) { queries[i] = float4(0.f); return; }
+#endif
 #endif
     /* Earlier phases read new generations; this phase reads the old one.
      * No thread can read another same-phase thread's incomplete write. */
