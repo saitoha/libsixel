@@ -1,0 +1,422 @@
+/* SPDX-License-Identifier: MIT */
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#endif
+
+#if defined(HAVE_METAL)
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+
+#include <float.h>
+#include <math.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "compat_stub.h"
+#include "dither-policy-bluenoise-metal-float32.h"
+#include "loader-common.h"
+#include "bluenoise_64x64.h"
+
+typedef struct sixel_blue_rgbf32_params {
+    uint32_t count, colors, width;
+    uint32_t phase_x, phase_y, channel_rgb;
+    uint32_t gradient_width, gradient_height, gradient_size;
+    float strength;
+} sixel_blue_rgbf32_params_t;
+
+/* Serialize staging and readback within the FP32 Metal context. */
+static pthread_mutex_t g_blue_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLDevice> g_blue_rgbf32_device = nil;
+static id<MTLCommandQueue> g_blue_rgbf32_queue = nil;
+static id<MTLComputePipelineState> g_blue_rgbf32_pipeline = nil;
+static id<MTLBuffer> g_blue_rgbf32_pixels = nil;
+static id<MTLBuffer> g_blue_rgbf32_palette = nil;
+static id<MTLBuffer> g_blue_rgbf32_indexes = nil;
+static id<MTLBuffer> g_blue_rgbf32_tile = nil;
+static id<MTLBuffer> g_blue_rgbf32_gradient = nil;
+static char const *const blue_rgbf32_source[] = {
+#include <generated-metal/dither-policy-bluenoise-metal-float32-shader.inc.h>
+    NULL
+};
+
+static void
+sixel_blue_rgbf32_set_message(char const *prefix, NSError *error)
+{
+    char const *detail;
+    char message[512];
+
+    detail = [[error localizedDescription] UTF8String];
+    if (detail == NULL) {
+        sixel_helper_set_additional_message(prefix);
+        return;
+    }
+    (void)snprintf(message, sizeof(message), "%s: %s", prefix, detail);
+    sixel_helper_set_additional_message(message);
+}
+
+/* Pre-round each tile tap with the CPU expression before uploading it. */
+static float
+sixel_blue_rgbf32_tap(unsigned int index)
+{
+    float mask;
+
+    mask = (float)sixel_bn64[index] / 127.5f - 1.0f;
+    return (mask + 1.0f) * 0.5f;
+}
+
+static int
+sixel_blue_rgbf32_prepare_device(void)
+{
+    float tile[SIXEL_BN_W * SIXEL_BN_H];
+    unsigned int i;
+
+    if (g_blue_rgbf32_queue != nil) {
+        return 1;
+    }
+    g_blue_rgbf32_device = MTLCreateSystemDefaultDevice();
+    if (g_blue_rgbf32_device == nil) {
+        return 0;
+    }
+    g_blue_rgbf32_queue = [g_blue_rgbf32_device newCommandQueue];
+    for (i = 0; i < SIXEL_BN_W * SIXEL_BN_H; ++i)
+        tile[i] = sixel_blue_rgbf32_tap(i);
+    g_blue_rgbf32_tile = [g_blue_rgbf32_device newBufferWithBytes:tile
+        length:sizeof(tile) options:MTLResourceStorageModeShared];
+    if (g_blue_rgbf32_queue == nil || g_blue_rgbf32_tile == nil) {
+        [g_blue_rgbf32_tile release];
+        [g_blue_rgbf32_queue release];
+        g_blue_rgbf32_tile = nil;
+        g_blue_rgbf32_queue = nil;
+        [g_blue_rgbf32_device release];
+        g_blue_rgbf32_device = nil;
+        return 0;
+    }
+    return 1;
+}
+
+static id<MTLBuffer>
+sixel_blue_rgbf32_reserve(id<MTLBuffer> *buffer, NSUInteger size)
+{
+    id<MTLBuffer> replacement;
+
+    if ([*buffer length] >= size) {
+        return *buffer;
+    }
+    replacement = [g_blue_rgbf32_device newBufferWithLength:size
+        options:MTLResourceStorageModeShared];
+    if (replacement != nil) {
+        [*buffer release];
+        *buffer = replacement;
+    }
+    return replacement;
+}
+
+/* One table preserves the CPU powf result for every gradient code. */
+static void
+sixel_blue_rgbf32_weights(float *weights, float factor)
+{
+    float attenuation;
+    unsigned int i;
+
+    weights[0] = 1.0f;
+    for (i = 1; i < 255U; ++i) {
+        attenuation = powf((float)i / 255.0f, factor);
+        weights[i] = 1.0f - fminf(fmaxf(attenuation, 0.0f), 1.0f);
+    }
+    weights[255] = 0.0f;
+}
+
+/* Recreate the CPU query before resolving overlapping distance bounds
+ * in double. Use the first register when distances tie. */
+static int
+sixel_blue_rgbf32_exact_index(sixel_gpu_bluenoise_rgbf32_request_t const *r,
+    sixel_blue_rgbf32_params_t const *params, float const *weights,
+    size_t position)
+{
+    double minimum, distance, difference;
+    float query[3], noise, weight, tap0, tap1;
+    unsigned int x, y, ix, iy, offset_x, offset_y, i;
+    int channel, index;
+    size_t offset;
+
+    x = (unsigned int)(position % params->width);
+    y = (unsigned int)(position / params->width);
+    weight = 1.0f;
+    if (x < params->gradient_width && y < params->gradient_height) {
+        offset = (size_t)y * params->gradient_width + x;
+        if (offset < params->gradient_size)
+            weight = weights[r->gradient[offset]];
+    }
+    for (channel = 0; channel < 3; ++channel) {
+        offset_x = params->channel_rgb * (unsigned int)(channel + 1) * 17U;
+        offset_y = params->channel_rgb * (unsigned int)(channel + 1) * 31U;
+        ix = (x + params->phase_x + offset_x) & 63U;
+        iy = (y + params->phase_y + offset_y) & 63U;
+        tap0 = sixel_blue_rgbf32_tap(iy * SIXEL_BN_W + ix);
+        tap1 = sixel_blue_rgbf32_tap(((iy + 29U) & 63U) * SIXEL_BN_W +
+                                   ((ix + 13U) & 63U));
+        noise = ((tap0 + tap1) - 1.0f) * params->strength * weight;
+        query[channel] = r->pixels[position * 3U + (unsigned int)channel]
+            + noise * (32.0f / 255.0f);
+    }
+    index = -1;
+    minimum = DBL_MAX;
+    for (i = 0; i < params->colors; ++i) {
+        distance = 0.0;
+        for (channel = 0; channel < 3; ++channel) {
+            difference = (double)query[channel] -
+                         (double)r->palette[3U * i + (unsigned int)channel];
+            distance += difference * difference;
+        }
+        if (distance < minimum) {
+            minimum = distance;
+            index = i;
+        }
+    }
+    return index;
+}
+
+static int
+sixel_blue_rgbf32_prepare_pipeline(void)
+{
+    NSMutableString *source;
+    NSString *chunk;
+    size_t i;
+    MTLCompileOptions *options;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    NSError *error;
+
+    if (g_blue_rgbf32_pipeline != nil) {
+        return 1;
+    }
+    source = [NSMutableString string];
+    for (i = 0; blue_rgbf32_source[i] != NULL; ++i) {
+        chunk = [NSString stringWithUTF8String:blue_rgbf32_source[i]];
+        if (chunk == nil) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: could not assemble Metal FP32 source.");
+            return 0;
+        }
+        [source appendString:chunk];
+    }
+    /* The query's error bound and nonfinite checks require safe math. */
+    options = [MTLCompileOptions new];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    /* This option is also available on Metal SDKs before mathMode. */
+    options.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+    error = nil;
+    library = [g_blue_rgbf32_device newLibraryWithSource:source
+        options:options error:&error];
+    [options release];
+    function = [library
+        newFunctionWithName:@"sixel_gpu_palette_rgbf32_bluenoise"];
+    if (function != nil) {
+        g_blue_rgbf32_pipeline = [g_blue_rgbf32_device
+            newComputePipelineStateWithFunction:function error:&error];
+    }
+    [function release];
+    [library release];
+    if (g_blue_rgbf32_pipeline == nil) {
+        sixel_blue_rgbf32_set_message(
+            "gpu palette apply: Metal FP32 pipeline unavailable", error);
+        return 0;
+    }
+    return 1;
+}
+
+static SIXELSTATUS
+sixel_blue_rgbf32_apply(sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
+    sixel_gpu_bluenoise_rgbf32_request_t const *r, sixel_index_t *dest)
+{
+    SIXELSTATUS status;
+    id<MTLBuffer> pixels, palette, result, gradient;
+    id<MTLCommandBuffer> command;
+    id<MTLComputeCommandEncoder> compute;
+    NSUInteger group, groups;
+    sixel_blue_rgbf32_params_t params;
+    sixel_dither_policy_options_t const *options;
+    float weights[256];
+    size_t gradient_size;
+    uint16_t *indexes;
+    size_t i, rechecks, count, pixel_bytes, palette_bytes;
+    int index;
+
+    (void)self;
+    if (r == NULL || dest == NULL || r->pixels == NULL || r->palette == NULL ||
+            r->options == NULL || r->width <= 0 || r->height <= 0 ||
+            (size_t)r->width >
+                SIZE_MAX / (3U * sizeof(float)) / (size_t)r->height ||
+            (size_t)r->width > UINT32_MAX / (size_t)r->height ||
+            r->ncolors < 1 || r->ncolors > SIXEL_PALETTE_MAX) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    options = r->options;
+    if (options->bluenoise_size != SIXEL_BN_W) {
+        return SIXEL_FEATURE_ERROR;
+    }
+    if (!isfinite(options->bluenoise_strength) ||
+            !isfinite(options->bluenoise_gradient_factor)) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+
+    memset(&params, 0, sizeof(params));
+    count = (size_t)r->width * (size_t)r->height;
+    pixel_bytes = count * 3U * sizeof(float);
+    params.count = (uint32_t)count;
+    params.colors = (uint32_t)r->ncolors;
+    params.width = (uint32_t)r->width;
+    params.strength = options->bluenoise_strength;
+    params.phase_x = (uint32_t)options->bluenoise_phase_x & 63U;
+    params.phase_y = (uint32_t)options->bluenoise_phase_y & 63U;
+    params.channel_rgb = options->bluenoise_channel_rgb != 0;
+    gradient_size = 0U;
+    if (options->bluenoise_gradient_factor > 0.0f && r->gradient != NULL &&
+            r->gradient_width > 0 && r->gradient_height > 0 &&
+            r->gradient_size > 0U) {
+        if (r->gradient_size > UINT32_MAX) return SIXEL_BAD_ARGUMENT;
+        gradient_size = r->gradient_size;
+        params.gradient_width = (uint32_t)r->gradient_width;
+        params.gradient_height = (uint32_t)r->gradient_height;
+        params.gradient_size = (uint32_t)gradient_size;
+        sixel_blue_rgbf32_weights(weights, options->bluenoise_gradient_factor);
+    } else {
+        weights[0] = 1.0f;
+    }
+
+    status = SIXEL_RUNTIME_ERROR;
+    rechecks = 0;
+    (void)pthread_mutex_lock(&g_blue_rgbf32_lock);
+    @autoreleasepool {
+        if (!sixel_blue_rgbf32_prepare_device()) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal is unavailable.");
+            status = SIXEL_FEATURE_ERROR;
+            goto end;
+        }
+        if (pixel_bytes > [g_blue_rgbf32_device maxBufferLength] ||
+                gradient_size > [g_blue_rgbf32_device maxBufferLength]) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: FP32 frame exceeds Metal buffer limits.");
+            status = SIXEL_BAD_ARGUMENT;
+            goto end;
+        }
+        if (!sixel_blue_rgbf32_prepare_pipeline()) {
+            goto end;
+        }
+        palette_bytes = (size_t)r->ncolors * 3U * sizeof(float);
+        pixels = sixel_blue_rgbf32_reserve(&g_blue_rgbf32_pixels, pixel_bytes);
+        palette = sixel_blue_rgbf32_reserve(&g_blue_rgbf32_palette,
+            palette_bytes);
+        result = sixel_blue_rgbf32_reserve(&g_blue_rgbf32_indexes,
+            count * sizeof(*indexes));
+        gradient = sixel_blue_rgbf32_reserve(&g_blue_rgbf32_gradient,
+            gradient_size != 0 ? gradient_size : 1U);
+        if (pixels == nil || palette == nil || result == nil ||
+                gradient == nil) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 buffer allocation failed.");
+            status = SIXEL_BAD_ALLOCATION;
+            goto end;
+        }
+        memcpy([pixels contents], r->pixels, pixel_bytes);
+        memcpy([palette contents], r->palette, palette_bytes);
+        if (gradient_size != 0)
+            memcpy([gradient contents], r->gradient, gradient_size);
+        command = [g_blue_rgbf32_queue commandBuffer];
+        compute = [command computeCommandEncoder];
+        if (compute == nil) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 command encoder failed.");
+            goto end;
+        }
+        [compute setComputePipelineState:g_blue_rgbf32_pipeline];
+        [compute setBuffer:pixels offset:0 atIndex:0];
+        [compute setBuffer:palette offset:0 atIndex:1];
+        [compute setBuffer:result offset:0 atIndex:2];
+        [compute setBytes:&params length:sizeof(params) atIndex:3];
+        [compute setBuffer:g_blue_rgbf32_tile offset:0 atIndex:4];
+        [compute setBuffer:gradient offset:0 atIndex:5];
+        [compute setBytes:weights length:gradient_size != 0
+            ? sizeof(weights) : sizeof(weights[0]) atIndex:6];
+        group = [g_blue_rgbf32_pipeline threadExecutionWidth];
+        groups = (count - 1U) / group + 1U;
+        [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+                 threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
+        [compute endEncoding];
+        [command commit];
+        [command waitUntilCompleted];
+        if ([command status] != MTLCommandBufferStatusCompleted) {
+            sixel_blue_rgbf32_set_message(
+                "gpu palette apply: Metal FP32 command failed",
+                [command error]);
+            goto end;
+        }
+
+        /* Complete exact repairs before publishing any rows to the caller. */
+        indexes = [result contents];
+        for (i = 0; i < count; ++i) {
+            if (indexes[i] < params.colors) {
+                continue;
+            }
+            index = sixel_blue_rgbf32_exact_index(r, &params, weights, i);
+            if (index < 0) {
+                sixel_helper_set_additional_message(
+                    "gpu palette apply: FP32 query has no finite distance.");
+                goto end;
+            }
+            indexes[i] = (uint16_t)index;
+            ++rechecks;
+        }
+        for (i = 0; i < count; ++i) {
+            dest[i] = (sixel_index_t)indexes[i];
+        }
+        if (sixel_trace_topic_is_enabled("gpu_contract")) {
+            fprintf(stderr,
+                "LSXGPU2|consumer=palette-apply|"
+                "kernel=sixel_gpu_palette_rgbf32_bluenoise|pixels=%"
+                SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE
+                "|gradient_bytes=%u\n", SIXEL_PRINTF_SIZE(count),
+                SIXEL_PRINTF_SIZE(rechecks), (unsigned int)gradient_size);
+        }
+        status = SIXEL_OK;
+
+    end:
+        (void)pthread_mutex_unlock(&g_blue_rgbf32_lock);
+    }
+    return status;
+}
+
+/* The Metal FP32 blue-noise interface borrows each call's buffers and keeps
+ * a process-lifetime device context. Reference operations are no-ops. */
+static void
+sixel_blue_rgbf32_ref(sixel_gpu_bluenoise_dither_rgbf32_interface_t *self)
+{
+    (void)self;
+}
+
+static sixel_gpu_bluenoise_dither_rgbf32_vtbl_t const sixel_blue_rgbf32_vtbl = {
+    sixel_blue_rgbf32_ref,
+    sixel_blue_rgbf32_ref,
+    sixel_blue_rgbf32_apply
+};
+
+static sixel_gpu_bluenoise_dither_rgbf32_interface_t
+    sixel_blue_rgbf32_singleton = { &sixel_blue_rgbf32_vtbl };
+
+SIXELSTATUS
+sixel_dither_policy_bluenoise_metal_float32_new(sixel_allocator_t *allocator,
+    void **result)
+{
+    if (allocator == NULL || result == NULL) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    *result = &sixel_blue_rgbf32_singleton;
+    return SIXEL_OK;
+}
+
+#endif /* HAVE_METAL */

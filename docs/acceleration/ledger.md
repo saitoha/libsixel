@@ -55,7 +55,7 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | DECODE-DEQUANT-FAST4 | Reconstruct RGB with the fast4 dequantizer | done | 8bit | 8bit | planned | |
 | DITHER-A-DITHER | Apply arithmetic positional dither during palette mapping | done | done | 8bit | 8bit | Metal FP32 uses exhaustive lookup on opaque gamma RGB frames. The CPU resolves overlapping distance bounds in double precision. |
 | DITHER-ATKINSON | Apply Atkinson diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
-| DITHER-BLUENOISE | Apply blue-noise dither during palette mapping | done | 8bit | 8bit | 8bit | |
+| DITHER-BLUENOISE | Apply blue-noise dither during palette mapping | done | done | 8bit | 8bit | Metal FP32 uses the 64×64 tile and optional gradient attenuation on opaque gamma RGB frames with exhaustive lookup. The CPU resolves overlapping distance bounds in double precision. |
 | DITHER-BURKES | Apply Burkes diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-FS | Apply Floyd–Steinberg diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
 | DITHER-JAJUNI | Apply Jarvis–Judice–Ninke diffusion during palette mapping | done | 8bit | 8bit | 8bit | |
@@ -89,7 +89,7 @@ The `8bit` entries identify GPU implementations awaiting an FP32 data path. See 
 | LOOKUP-ORDERED | Build or query ordered lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-RBC | Build or query random ball cover lookup on the GPU | done | 8bit | 8bit | 8bit | |
 | LOOKUP-VPTREE | Build or query VP-tree lookup on the GPU | done | 8bit | 8bit | 8bit | |
-| PALETTE-MAP | Set up palette mapping queries and write GPU palette indexes | done | done | n/a | 8bit | Metal maps RGBFLOAT32 with `offload` or `force` using exhaustive lookup with no dithering, A-dither, or X-dither. |
+| PALETTE-MAP | Set up palette mapping queries and write GPU palette indexes | done | done | n/a | 8bit | Metal maps RGBFLOAT32 with `offload` or `force` using exhaustive lookup with no dithering, A-dither, X-dither, or blue-noise dither. |
 | PALETTE-WARD | Select ordered Ward merge pairs for byte RGB palette construction | done | 8bit | 8bit | planned | Native GPU backends return the ordered pairs for FP64 centroid and representative-statistics updates. |
 | PALETTE-WARD-RESIDENT | Apply byte Ward merges, refine integer moments and export resident representatives | done | 8bit | 8bit | planned | |
 | PROGRESSIVE-REPAIR-LOOKUP | Map samples selected by progressive repair to palette indexes | done | 8bit | 8bit | planned | |

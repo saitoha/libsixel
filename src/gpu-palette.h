@@ -168,6 +168,8 @@ typedef struct sixel_gpu_palette_request {
     /* Resolved with the selected arithmetic method's registry defaults. */
     int positional_strength_override;
     float positional_strength;
+    /* FP32 consumes the same prepared settings as the CPU fallback. */
+    sixel_dither_policy_options_t const *bluenoise_fp32_options;
     unsigned char const *bluenoise_tile;  /* Borrowed 64 x 64 noise tile. */
     int bluenoise_strength_override;
     float bluenoise_strength;

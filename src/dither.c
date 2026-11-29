@@ -4445,6 +4445,7 @@ sixel_dither_apply_palette(
     sixel_palette_float32_entries_view_t float32_view;
     sixel_gpu_palette_request_t gpu_request;
     sixel_lookup_policy_configuration_t gpu_configuration;
+    sixel_dither_policy_prepare_request_t fp32_configuration;
     unsigned char gpu_comparison_palette[SIXEL_PALETTE_MAX * 3];
     size_t gpu_palette_byte;
     SIXELSTATUS gpu_status;
@@ -5043,7 +5044,8 @@ sixel_dither_apply_palette(
              dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
              (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
               dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-              dither->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER)) ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+              dither->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER)) ||
             dither->gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
             dither->gpu_policy != SIXEL_GPU_POLICY_OFF) {
         memset(&gpu_request, 0, sizeof(gpu_request));
@@ -5190,6 +5192,13 @@ sixel_dither_apply_palette(
             dither->bluenoise_gradient_width;
         gpu_request.bluenoise_gradient_height =
             dither->bluenoise_gradient_height;
+        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                dither->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
+            status = sixel_dither_policy_get_configuration(dither_policy,
+                &fp32_configuration);
+            if (SIXEL_FAILED(status)) goto end;
+            gpu_request.bluenoise_fp32_options = &fp32_configuration.options;
+        }
         gpu_status = sixel_gpu_palette_apply(&gpu_request);
         if (gpu_status == SIXEL_OK) {
             gpu_applied = 1;
