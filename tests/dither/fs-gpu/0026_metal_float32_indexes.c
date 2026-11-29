@@ -95,7 +95,7 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         0.375f, 0.875f, 0.875f
     };
     static int const scans[] = { SIXEL_SCAN_RASTER, SIXEL_SCAN_SERPENTINE };
-    static int const tile_sizes[] = { 16, 33, 256 };
+    static int const tile_sizes[] = { 15, 16, 17, 32, 33, 256 };
     float pixels[fs_test_count * 3], palette[256 * 3];
     sixel_index_t expect[fs_test_count], actual[fs_test_count];
     sixel_gpu_fs_rgbf32_request_t request;
@@ -166,6 +166,10 @@ test_fs_metal_float32_indexes(int argc, char **argv)
     for (i = fs_test_colors * 3U; i < sizeof(palette) / sizeof(*palette); ++i) {
         hash = hash * 1664525U + 1013904223U;
         palette[i] = (float)(hash >> 8) * 0x1p-24f;
+    }
+    /* Duplicate a color across scan lanes to exercise the first-index tie. */
+    if (blockcull) {
+        memcpy(palette + 15U * 3U, initial_palette, 3U * sizeof(float));
     }
     result = 1;
     if (lookup != NULL) {
