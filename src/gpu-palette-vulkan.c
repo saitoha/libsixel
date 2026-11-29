@@ -33,6 +33,7 @@
 
 #if defined(HAVE_VULKAN)
 
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1378,7 +1379,7 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
     if (frame_source != NULL)
         bound[SIXEL_VK_PIXELS] = frame_source;
     if (sixel_trace_topic_is_enabled("gpu_contract")) {
-        fprintf(stderr, "LSXRGB|stage=palette|upload=%zu\n",
+        fprintf(stderr, "LSXRGB|stage=palette|upload=%" PRIu64 "\n",
             state->upload[SIXEL_VK_PIXELS]);
     }
     if (request->transparent_mask == NULL) {

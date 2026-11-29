@@ -5,6 +5,7 @@
 #if defined(HAVE_VULKAN)
 #include <stdio.h>
 #include <string.h>
+#include "compat_stub.h"
 #include "gpu-ycbcr.h"
 #include "gpu-compute-vulkan.h"
 #include "gpu-palette-vulkan.h"
@@ -233,8 +234,8 @@ sixel_ycbcr_vk_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
         *mapping = memory;
     }
     if (sixel_trace_topic_is_enabled("gpu_contract")) {
-        fprintf(stderr, "LSXRGB|stage=convert|readback=%zu\n",
-            buffer == NULL ? plan->output_bytes : 0);
+        fprintf(stderr, "LSXRGB|stage=convert|readback=%" SIXEL_PRI_SIZE "\n",
+            SIXEL_PRINTF_SIZE(buffer == NULL ? plan->output_bytes : 0));
     }
     return SIXEL_OK;
 }

@@ -16,17 +16,20 @@ test "$status" = 0 || {
     printf '\n%s\n' 'not ok 1 - RGB handoff matches decoded delta canvas'
     exit 0
 }
-printf '%s\n' "$trace" | awk '
-/^LSXRGB[|]stage=convert[|]readback=0$/ { direct++ }
-/^LSXRGB[|]stage=convert[|]readback=3456$/ { readback++ }
-/^LSXRGB[|]stage=palette[|]upload=0$/ { resident++ }
-/^LSXRGB[|]stage=palette[|]upload=3456$/ { staged++ }
-/^LSXRGB[|]stage=grid[|]upload=0$/ { grid++ }
-/^LSXRGB[|]stage=sample[|]upload=0$/ { solid++ }
-END {
-    exit !(direct == 2 && readback == 2 && resident == 2 && staged == 2 &&
-           grid == 2 && solid == 2)
-}' || {
+direct=0 readback=0 resident=0 staged=0 grid=0 solid=0
+while IFS= read -r line; do
+    case "$line" in
+        'LSXRGB|stage=convert|readback=0') direct=$((direct + 1)) ;;
+        'LSXRGB|stage=convert|readback=3456') readback=$((readback + 1)) ;;
+        'LSXRGB|stage=palette|upload=0') resident=$((resident + 1)) ;;
+        'LSXRGB|stage=palette|upload=3456') staged=$((staged + 1)) ;;
+        'LSXRGB|stage=grid|upload=0') grid=$((grid + 1)) ;;
+        'LSXRGB|stage=sample|upload=0') solid=$((solid + 1)) ;;
+    esac
+done <<EOF
+$trace
+EOF
+test "$direct:$readback:$resident:$staged:$grid:$solid" = 2:2:2:2:2:2 || {
     printf '\n%s\n' 'not ok 1 - RGB handoff bypasses full-frame transfers'
     exit 0
 }
