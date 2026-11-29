@@ -121,6 +121,12 @@ probe_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (provider->batch_fault != 0) {
         if (p->view.batch == NULL) { status = SIXEL_LOGIC_ERROR; goto fail; }
         p->batch = *p->view.batch;
+        /* Inject the fault in the standalone batch dispatch. */
+        if (p->view.chunk_count > 1 && strcmp(p->view.chunks[0],
+                "#define SIXEL_GPU_LOOKUP_SIMD32_V1 1\n") == 0) {
+            ++p->view.chunks;
+            --p->view.chunk_count;
+        }
         p->view.batch = &p->batch;
         if (provider->batch_fault == 1) p->batch.tile[0] = 0;
         if (provider->batch_fault == 2) p->batch.threads[0] = SIZE_MAX;
