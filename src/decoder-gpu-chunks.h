@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 #ifndef LIBSIXEL_DECODER_GPU_CHUNKS_H
 #define LIBSIXEL_DECODER_GPU_CHUNKS_H
+
+/* The amalgamation emits this header even when both decoders are disabled. */
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
+
 #include "bit-scan.h"
 #include "simd-config.h"
 #if SIXEL_SIMD_NEON_A64 && SIXEL_SIMD_LITTLE_ENDIAN
@@ -214,4 +218,5 @@ decoder_gpu_rebase(sixel_decode_prescan_t const *plan,
     return count;
 }
 
+#endif /* HAVE_METAL || HAVE_VULKAN */
 #endif

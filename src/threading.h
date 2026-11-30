@@ -46,6 +46,7 @@ struct sixel_clipboard_policy_options;
 
 #if defined(_WIN32) && !defined(__CYGWIN__) && !defined(__MSYS__) \
     && !defined(WITH_WINPTHREAD)
+#define SIXEL_THREADING_WIN32 1
 #include <windows.h>
 #include <fenv.h>
 

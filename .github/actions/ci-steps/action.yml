@@ -1658,6 +1658,21 @@ runs:
           meson compile -C builddir
           meson ${{ fromJSON(inputs.matrix_json).check_target || 'test' }} -C builddir
 
+    - name: Set up host Python for LLVM coverage
+      id: coverage-python
+      if: >-
+        ${{ always()
+            && fromJSON(inputs.matrix_json).exec_type == 'bash'
+            && (contains(fromJSON(inputs.matrix_json).label, 'emscripten-coverage')
+                || (runner.os == 'macOS'
+                    && (contains(fromJSON(inputs.matrix_json).setup_options, '--enable-gcov')
+                        || contains(fromJSON(inputs.matrix_json).setup_options, '--enable-coverage')
+                        || contains(fromJSON(inputs.matrix_json).setup_options, '-Db_coverage=true')))) }}
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.14'
+        update-environment: false
+
     - name: Capture coverage
       if: >-
         ${{ always()
@@ -1669,13 +1684,15 @@ runs:
       shell: bash
       env:
         COVERAGE_SETUP_PREFIX: ${{ fromJSON(inputs.matrix_json).setup_prefix || '' }}
+        COVERAGE_PYTHON: ${{ steps.coverage-python.outputs.python-path }}
+        COVERAGE_EMSCRIPTEN: ${{ contains(fromJSON(inputs.matrix_json).label, 'emscripten-coverage') }}
       run: |
         if test -f coverage.info; then
           echo "coverage.info already exists; skipping capture"
           exit 0
         fi
         GCOV_TOOL=""
-        if [[ "${{ fromJSON(inputs.matrix_json).label || '' }}" == *"emscripten-coverage"* ]]; then
+        if test "$COVERAGE_EMSCRIPTEN" = true; then
           # Use the SDK reader for its gcov counters. The separate source-
           # profiling runtime can have a different ABI from the SDK clang.
           for tool_dir in "$PWD/emsdk/upstream/bin" "$HOME/emsdk/upstream/bin"; do
@@ -1693,16 +1710,16 @@ runs:
           # lcov rejects before publishing the rest of the coverage.
           GCOV_TOOL="$(xcrun --find llvm-cov) gcov"
         fi
-        if [[ "${{ fromJSON(inputs.matrix_json).label || '' }}" == *"emscripten-coverage"* ]] ||
-            test "$RUNNER_OS" = macOS; then
+        if test "$COVERAGE_EMSCRIPTEN" = true || test "$RUNNER_OS" = macOS; then
           # Coverage is part of this matrix contract, including actual
           # counters. Do not replace a failed read with an initial-only map.
           # Distribution gcovr can predate LLVM's $$$$$ block-count records.
           # Isolate the known-compatible reader from the runner's packages.
+          # Host wheels also keep the SDK compiler out of Python installation.
           coverage_env="$RUNNER_TEMP/libsixel-gcovr"
-          python3 -m venv "$coverage_env"
+          "$COVERAGE_PYTHON" -m venv "$coverage_env"
           "$coverage_env/bin/python" -m pip install \
-            --disable-pip-version-check 'gcovr==8.8'
+            --disable-pip-version-check --only-binary=:all: 'gcovr==8.8'
           # The full suite can legitimately exceed gcovr's 2^32 hit heuristic.
           # Retain those 64-bit counters; other parse errors still fail capture.
           "$coverage_env/bin/gcovr" -r . --lcov -o coverage.info \
