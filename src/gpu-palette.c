@@ -421,7 +421,9 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
     if (lut_policy == SIXEL_LUT_POLICY_5BIT ||
             lut_policy == SIXEL_LUT_POLICY_6BIT) {
         return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER;
+            method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+            method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
     }
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
@@ -918,16 +920,21 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             blue_request.gradient_width = request->bluenoise_gradient_width;
             blue_request.gradient_height = request->bluenoise_gradient_height;
             bluenoise = object;
-            status = (request->fp32_dest_scratch
-                ? bluenoise->vtbl->apply_in_scratch
-                : bluenoise->vtbl->apply_with_lookup)(bluenoise,
-                &blue_request, lookup_program, request->dest);
+            if (request->fp32_dest_scratch && request->metal_input != NULL) {
+                status = bluenoise->vtbl->apply_in_native_scratch(bluenoise,
+                    &blue_request, lookup_program, request->metal_input,
+                    request->dest);
+            } else {
+                status = (request->fp32_dest_scratch
+                    ? bluenoise->vtbl->apply_in_scratch
+                    : bluenoise->vtbl->apply_with_lookup)(bluenoise,
+                    &blue_request, lookup_program, request->dest);
+            }
             bluenoise->vtbl->unref(bluenoise);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             positional = object;
-            if (request->fp32_dest_scratch && request->metal_input != NULL &&
-                    request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER) {
+            if (request->fp32_dest_scratch && request->metal_input != NULL) {
                 status = positional->vtbl->apply_in_native_scratch(positional,
                     (float const *)request->pixels, request->width,
                     request->height, request->palette_float, request->ncolors,

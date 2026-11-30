@@ -45,13 +45,17 @@ test_a_dither_metal_float32_indexes(int argc, char **argv)
     sixel_factory_t *factory;
     sixel_gpu_positional_dither_rgbf32_interface_t *dither;
     sixel_gpu_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_cell_lookup_rgbf32_interface_t *cell;
     sixel_gpu_lookup_rgbf32_program_view_t program;
     sixel_gpu_lookup_rgbf32_program_view_t const *view;
     void *service, *object, *provider;
     float pixels[18], query[3], noise;
     sixel_index_t expected[6], indexes[6];
     double distance, gap, minimum;
-    unsigned int i, c, k;
+    static char const *const cell_ids[] = {
+        "lookup/5bit.metal.float32", "lookup/6bit.metal.float32"
+    };
+    unsigned int i, c, k, method;
     SIXELSTATUS status;
 #endif
 
@@ -102,16 +106,36 @@ test_a_dither_metal_float32_indexes(int argc, char **argv)
                 dither->vtbl->unref(dither);
             }
         }
+        if (status == SIXEL_OK) {
+            dither = object;
+            status = view == NULL
+                ? dither->vtbl->apply(dither, pixels, 3, 2,
+                    palette, 5, 0.5f, 1, indexes)
+                : dither->vtbl->apply_with_lookup(dither, pixels, 3, 2,
+                    palette, 5, 0.5f, 1, view, indexes);
+            if (view == NULL) {
+                for (method = 0; status == SIXEL_OK && method < 2; ++method) {
+                    if (memcmp(expected, indexes, sizeof(expected)) != 0) {
+                        sixel_helper_set_additional_message(
+                            "A-dither indexes differ from the CPU oracle.");
+                        status = SIXEL_LOGIC_ERROR;
+                        break;
+                    }
+                    status = factory->vtbl->create(factory, cell_ids[method],
+                        allocator, &provider);
+                    if (status != SIXEL_OK) break;
+                    cell = provider;
+                    status = cell->vtbl->describe_program(cell, 5, &program);
+                    cell->vtbl->unref(cell);
+                    if (status == SIXEL_OK)
+                        status = dither->vtbl->apply_with_lookup(dither,
+                            pixels, 3, 2, palette, 5, 0.5f, 1, &program,
+                            indexes);
+                }
+            }
+            dither->vtbl->unref(dither);
+        }
         factory->vtbl->unref(factory);
-    }
-    if (status == SIXEL_OK) {
-        dither = object;
-        status = view == NULL
-            ? dither->vtbl->apply(dither, pixels, 3, 2,
-                palette, 5, 0.5f, 1, indexes)
-            : dither->vtbl->apply_with_lookup(dither, pixels, 3, 2,
-                palette, 5, 0.5f, 1, view, indexes);
-        dither->vtbl->unref(dither);
     }
     sixel_allocator_unref(allocator);
     if (status != SIXEL_OK) {

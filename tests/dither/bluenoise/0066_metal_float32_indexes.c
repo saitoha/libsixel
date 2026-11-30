@@ -12,10 +12,10 @@
 #include "src/gpu-palette.h"
 #include "src/palette.h"
 
-int
-test_bluenoise_metal_float32_indexes(int argc, char **argv)
-{
 #if defined(HAVE_METAL)
+static int
+test_blue_indexes(int lut_policy)
+{
     enum { width = 67, height = 66, count = width * height };
     enum { map_width = width - 1, map_height = height - 1 };
     static float const palette[] = {
@@ -45,12 +45,7 @@ test_bluenoise_metal_float32_indexes(int argc, char **argv)
     unsigned int i, c, pass;
     SIXELSTATUS status;
     int result;
-#endif
 
-    (void)argc;
-    (void)argv;
-#if defined(HAVE_METAL)
-    if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     allocator = NULL;
     dither = NULL;
     gradient = NULL;
@@ -60,7 +55,7 @@ test_bluenoise_metal_float32_indexes(int argc, char **argv)
     if (sixel_dither_new(&dither, 5, allocator) != SIXEL_OK) goto end;
     sixel_dither_set_palette(dither, bytes);
     sixel_dither_set_diffusion_type(dither, SIXEL_DIFFUSE_BLUENOISE_DITHER);
-    sixel_dither_set_lut_policy(dither, SIXEL_LUT_POLICY_NONE);
+    sixel_dither_set_lut_policy(dither, lut_policy);
     sixel_dither_set_pixelformat(dither, SIXEL_PIXELFORMAT_RGBFLOAT32);
     dither->prefer_float32 = 1;
     dither->use_rgb101_palette = 1;
@@ -109,8 +104,6 @@ test_bluenoise_metal_float32_indexes(int argc, char **argv)
             gradient = NULL;
         }
         dither->gpu_policy = policies[pass];
-        if (pass == 2U && argc == 2 && strcmp(argv[1], "--ordered") == 0)
-            sixel_dither_set_lut_policy(dither, SIXEL_LUT_POLICY_ORDERED);
         indexes[pass] = sixel_dither_apply_palette(dither,
             (unsigned char *)pixels, width, height);
         if (indexes[pass] == NULL) goto end;
@@ -137,7 +130,22 @@ end:
     sixel_dither_unref(dither);
     sixel_allocator_unref(allocator);
     return result;
+}
+#endif
+
+int
+test_bluenoise_metal_float32_indexes(int argc, char **argv)
+{
+#if defined(HAVE_METAL)
+    if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+    if (argc == 2 && strcmp(argv[1], "--ordered") == 0)
+        return test_blue_indexes(SIXEL_LUT_POLICY_ORDERED);
+    return test_blue_indexes(SIXEL_LUT_POLICY_NONE) ||
+        test_blue_indexes(SIXEL_LUT_POLICY_5BIT) ||
+        test_blue_indexes(SIXEL_LUT_POLICY_6BIT);
 #else
+    (void)argc;
+    (void)argv;
     return 77;
 #endif
 }
