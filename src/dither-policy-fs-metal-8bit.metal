@@ -45,6 +45,9 @@ static float3 fs_gpu_carry(float3 source, float3 incoming,
     if (dot(incoming,incoming) < p.deadzone*p.deadzone) return source;
     value = source + incoming;
     if (p.clamp_hard) return rint(clamp(value, 0.f, 255.f));
+    // In-bounds corrections keep unit scale before the byte rounding.
+    if (all(value >= p.clamp_lower) && all(value <= p.clamp_upper))
+        return rint(value);
     scale = 1.f;
     for (n = 0; n < 3; ++n) {
         if (value[n] < p.clamp_lower)

@@ -198,7 +198,10 @@ sixel_fs_rgbf32_prepare(
     }
 
     source = [NSMutableString string];
-    if (cell) [source appendString:@"#define FS_FP32_CELL_LOOKUP 1\n"];
+    if (cell) {
+        [source appendString:@"#define FS_FP32_CELL_LOOKUP 1\n"
+                              "#define SIXEL_RGBF32_FEEDBACK_LOOKUP 1\n"];
+    }
     if (program != NULL) {
         [source appendString:@"#define FS_FP32_LOOKUP_PROGRAM 1\n"];
         for (i = 0; i < program->chunk_count; ++i) {

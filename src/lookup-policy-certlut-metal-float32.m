@@ -48,8 +48,8 @@ static char const *const certlut_fp32_source[] = {
     NULL
 };
 
-static char const *const certlut_fp32_positional_source[] = {
-    "#define CERTLUT_FP32_POSITIONAL 1\n",
+static char const *const certlut_fp32_lookup_source[] = {
+    "#define CERTLUT_FP32_LOOKUP_PROGRAM 1\n",
 #include <generated-metal/lookup-policy-certlut-metal-float32-shader.inc.h>
 };
 
@@ -470,14 +470,14 @@ certlut_fp32_describe(sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
         return SIXEL_BAD_ARGUMENT;
     memset(view, 0, sizeof(*view));
     view->logical_name = "certlut";
-    view->chunks = certlut_fp32_positional_source;
-    view->chunk_count = sizeof(certlut_fp32_positional_source) /
-        sizeof(*certlut_fp32_positional_source);
+    view->chunks = certlut_fp32_lookup_source;
+    view->chunk_count = sizeof(certlut_fp32_lookup_source) /
+        sizeof(*certlut_fp32_lookup_source);
     view->build_groups = ncolors <= 32 ? 32U : 256U;
     view->build_threads = 128U;
     view->workspace_size = view->build_groups * view->build_threads *
         certlut_fp32_cell_bytes;
-    view->build_entry = "certlut_float32_build_positional";
+    view->build_entry = "certlut_float32_build_lookup";
     view->prepare_repair = certlut_fp32_prepare_repair;
     view->repair_index = certlut_fp32_exact;
     return SIXEL_OK;

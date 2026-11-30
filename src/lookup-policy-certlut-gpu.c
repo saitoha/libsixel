@@ -78,15 +78,15 @@ typedef struct certlut_preparer {
 } certlut_preparer_t;
 
 #if defined(HAVE_METAL)
-/* Success transfers one completed byte table to an idle slot. Live leases
- * are exclusive, so a different plan can reuse it only after completion. */
-static pthread_mutex_t certlut_metal_byte_idle_gate = PTHREAD_MUTEX_INITIALIZER;
-static struct {
+/* Keep one completed table per query domain. Live leases are exclusive,
+ * and a fractional search needs the wider upper faces of its own table. */
+static pthread_mutex_t certlut_metal_idle_gate = PTHREAD_MUTEX_INITIALIZER;
+static struct certlut_metal_idle {
     sixel_gpu_device_interface_t *device;
     sixel_gpu_buffer_interface_t *workspace;
     unsigned char palette[768];
     unsigned int count;
-} certlut_metal_byte_idle;
+} certlut_metal_idle[2];
 
 #endif
 
@@ -99,44 +99,47 @@ certlut_metal_byte_table(certlut_plan_t const *plan)
 
 #if defined(HAVE_METAL)
 static void
-certlut_metal_byte_borrow(certlut_plan_t *plan)
+certlut_metal_borrow(certlut_plan_t *plan)
 {
     sixel_gpu_device_interface_t *device;
+    struct certlut_metal_idle *idle;
 
-    if (!certlut_metal_byte_table(plan) || plan->workspace != NULL) return;
+    if (plan->vulkan || plan->webgpu || plan->workspace != NULL) return;
     device = NULL;
-    (void)pthread_mutex_lock(&certlut_metal_byte_idle_gate);
-    if (certlut_metal_byte_idle.device == plan->device) {
-        plan->workspace = certlut_metal_byte_idle.workspace;
-        plan->valid = certlut_metal_byte_idle.count == plan->count &&
-            memcmp(certlut_metal_byte_idle.palette, plan->palette,
-                   plan->count * 3U) == 0;
-        device = certlut_metal_byte_idle.device;
-        certlut_metal_byte_idle.device = NULL;
-        certlut_metal_byte_idle.workspace = NULL;
+    idle = &certlut_metal_idle[plan->fractional != 0U];
+    (void)pthread_mutex_lock(&certlut_metal_idle_gate);
+    if (idle->device == plan->device) {
+        plan->workspace = idle->workspace;
+        plan->valid = idle->count == plan->count &&
+            memcmp(idle->palette, plan->palette, plan->count * 3U) == 0;
+        device = idle->device;
+        idle->device = NULL;
+        idle->workspace = NULL;
     }
-    (void)pthread_mutex_unlock(&certlut_metal_byte_idle_gate);
+    (void)pthread_mutex_unlock(&certlut_metal_idle_gate);
     if (device != NULL) device->vtbl->unref(device);
 }
 
 static void
-certlut_metal_byte_recycle(certlut_plan_t *plan)
+certlut_metal_recycle(certlut_plan_t *plan)
 {
     sixel_gpu_device_interface_t *device;
     sixel_gpu_buffer_interface_t *workspace;
+    struct certlut_metal_idle *idle;
 
-    if (!certlut_metal_byte_table(plan) || !plan->valid) return;
+    if (plan->vulkan || plan->webgpu || !plan->valid) return;
     plan->device->vtbl->ref(plan->device);
-    (void)pthread_mutex_lock(&certlut_metal_byte_idle_gate);
-    device = certlut_metal_byte_idle.device;
-    workspace = certlut_metal_byte_idle.workspace;
-    certlut_metal_byte_idle.device = plan->device;
-    certlut_metal_byte_idle.workspace = plan->workspace;
-    certlut_metal_byte_idle.count = plan->count;
-    memcpy(certlut_metal_byte_idle.palette, plan->palette, plan->count * 3U);
+    idle = &certlut_metal_idle[plan->fractional != 0U];
+    (void)pthread_mutex_lock(&certlut_metal_idle_gate);
+    device = idle->device;
+    workspace = idle->workspace;
+    idle->device = plan->device;
+    idle->workspace = plan->workspace;
+    idle->count = plan->count;
+    memcpy(idle->palette, plan->palette, plan->count * 3U);
     plan->workspace = NULL;
     plan->valid = 0;
-    (void)pthread_mutex_unlock(&certlut_metal_byte_idle_gate);
+    (void)pthread_mutex_unlock(&certlut_metal_idle_gate);
     if (workspace != NULL) workspace->vtbl->unref(workspace);
     if (device != NULL) device->vtbl->unref(device);
 }
@@ -275,7 +278,7 @@ certlut_finish(sixel_gpu_lookup_binding_interface_t *self,
     if (binding->rebuild) plan->valid = outcome == SIXEL_OK;
     plan->busy = 0;
 #if defined(HAVE_METAL)
-    if (outcome == SIXEL_OK) certlut_metal_byte_recycle(plan);
+    if (outcome == SIXEL_OK) certlut_metal_recycle(plan);
 #endif
     sixel_mutex_unlock(&plan->gate);
     return SIXEL_OK;
@@ -304,7 +307,7 @@ certlut_begin(sixel_gpu_lookup_plan_interface_t *self,
     }
     status = SIXEL_OK;
 #if defined(HAVE_METAL)
-    certlut_metal_byte_borrow(plan);
+    certlut_metal_borrow(plan);
 #endif
     if (plan->workspace == NULL && !plan->webgpu) {
         status = plan->device->vtbl->create_buffer(plan->device,

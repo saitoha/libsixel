@@ -133,6 +133,8 @@ fs_test_metal_float32_indexes(char const *mode)
         cell_class = "lookup/6bit.metal.float32";
     if (strcmp(mode, "--gridlut") == 0)
         cell_class = "lookup/gridlut.metal.float32";
+    if (strcmp(mode, "--certlut") == 0)
+        cell_class = "lookup/certlut.metal.float32";
     cell = cell_class != NULL;
     cell_lookup = NULL;
     lookup = NULL;
@@ -223,6 +225,25 @@ fs_test_metal_float32_indexes(char const *mode)
             }
         }
     }
+    if (strcmp(mode, "--certlut") == 0) {
+        /* Dot rounding ties at this pixel, even though the exact winner
+         * is register 1 and the corner distances can distinguish them. */
+        pixels[0] = 0.1875f;
+        pixels[1] = pixels[2] = 0.55f;
+        palette[0] = 0.1875f - 0x1p-15f;
+        palette[3] = palette[0] + 0x1p-26f;
+        palette[1] = palette[2] = palette[4] = palette[5] = 0.5f;
+        request.width = request.height = 1;
+        request.ncolors = 2;
+        request.lookup_program = NULL;
+        if (fs->vtbl->apply(fs, &request, expect) != SIXEL_OK ||
+                expect[0] != 0) goto end;
+        if (cell_lookup->vtbl->describe_program(cell_lookup, 2, &program) !=
+                SIXEL_OK) goto end;
+        request.lookup_program = &program;
+        if (fs->vtbl->apply_cells(fs, &request, NULL, 0, actual) != SIXEL_OK ||
+                actual[0] != expect[0]) goto end;
+    }
     result = 0;
 end:
     if (cell_lookup != NULL) cell_lookup->vtbl->unref(cell_lookup);
@@ -245,5 +266,6 @@ test_fs_metal_float32_indexes(int argc, char **argv)
     if (result != 0) return result;
     return fs_test_metal_float32_indexes("--5bit") ||
         fs_test_metal_float32_indexes("--6bit") ||
-        fs_test_metal_float32_indexes("--gridlut");
+        fs_test_metal_float32_indexes("--gridlut") ||
+        fs_test_metal_float32_indexes("--certlut");
 }
