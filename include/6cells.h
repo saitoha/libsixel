@@ -3142,6 +3142,7 @@ typedef struct sixel_gpu_bluenoise_rgbf32_request {
 } sixel_gpu_bluenoise_rgbf32_request_t;
 
     /* Scratch indexes cannot alias an input and can change on error. */
+    /* A Metal input handle borrows the samples through command completion. */
 typedef struct sixel_gpu_bluenoise_dither_rgbf32_interface
     sixel_gpu_bluenoise_dither_rgbf32_interface_t;
 
@@ -3181,6 +3182,11 @@ typedef struct sixel_gpu_bluenoise_dither_rgbf32_interface
  *         in gpu_bluenoise_rgbf32_request const *request,
  *         in gpu_lookup_rgbf32_program_view const *lookup,
  *         out sixel_index_t *indexes);
+ *     [mutates]
+ *     SIXELSTATUS apply_in_native_scratch(
+ *         in gpu_bluenoise_rgbf32_request const *request,
+ *         in gpu_lookup_rgbf32_program_view const *lookup,
+ *         in void *metal_input, out sixel_index_t *indexes);
  * };
  */
 
@@ -3203,6 +3209,12 @@ typedef struct sixel_gpu_bluenoise_dither_rgbf32_vtbl {
         sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
         sixel_gpu_bluenoise_rgbf32_request_t const *request,
         sixel_gpu_lookup_rgbf32_program_view_t const *lookup,
+        sixel_index_t *indexes);
+    SIXELSTATUS (*apply_in_native_scratch)(
+        sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
+        sixel_gpu_bluenoise_rgbf32_request_t const *request,
+        sixel_gpu_lookup_rgbf32_program_view_t const *lookup,
+        void *metal_input,
         sixel_index_t *indexes);
 } sixel_gpu_bluenoise_dither_rgbf32_vtbl_t;
 

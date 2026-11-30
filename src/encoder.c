@@ -11763,10 +11763,10 @@ sixel_encoder_metal_float_pixels(sixel_encoder_t const *encoder)
     return encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
-        (encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-         encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER) &&
         (encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
          encoder->lut_policy == SIXEL_LUT_POLICY_6BIT) &&
+        sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                                         encoder->method_for_diffuse) &&
         encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
         !encoder->sixdelta_enabled && !encoder->fdrcs && !encoder->ormode &&
         !encoder->fuse_macro && encoder->macro_number < 0;
@@ -11844,10 +11844,10 @@ sixel_encoder_output_without_macro(
     frame_colorspace = sixel_frame_get_colorspace(frame);
     metal_input = sixel_encoder_metal_float_pixels(encoder) &&
         pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
-        (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-         dither->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER) &&
         (dither->lut_policy == SIXEL_LUT_POLICY_5BIT ||
          dither->lut_policy == SIXEL_LUT_POLICY_6BIT) &&
+        sixel_gpu_palette_supports_rgbf32(dither->lut_policy,
+                                         dither->method_for_diffuse) &&
         !sixel_encoder_frame_has_transparent_mask(frame) &&
         sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
     borrowed |= metal_input;
@@ -20564,7 +20564,9 @@ sixel_encoder_encode_owned(
         if (((encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
               encoder->lut_policy == SIXEL_LUT_POLICY_6BIT) &&
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
-             encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER) ||
+             encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
+             sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                 encoder->method_for_diffuse)) ||
             (encoder->lut_policy == SIXEL_LUT_POLICY_ORDERED &&
                 (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
                  encoder->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||

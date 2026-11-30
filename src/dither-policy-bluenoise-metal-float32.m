@@ -29,6 +29,7 @@ typedef struct sixel_blue_rgbf32_params {
     uint32_t phase_x, phase_y, channel_rgb;
     uint32_t gradient_width, gradient_height, gradient_size;
     float strength;
+    uint32_t row_grid, sparse_rechecks;
 } sixel_blue_rgbf32_params_t;
 
 /* Serialize staging and readback within the FP32 Metal context. */
@@ -41,6 +42,10 @@ static id<MTLComputePipelineState> g_blue_rgbf32_lookup_builder;
 static id<MTLComputePipelineState> g_blue_rgbf32_tile_pipeline;
 static char const *const *g_blue_rgbf32_tile_chunks;
 static id<MTLBuffer> g_blue_rgbf32_workspace;
+static uint32_t g_blue_rgbf32_build_counts[2];
+static size_t g_blue_rgbf32_build_shape[3];
+static float g_blue_rgbf32_build_palette[SIXEL_PALETTE_MAX * 3];
+static int g_blue_rgbf32_workspace_valid;
 static char const *const *g_blue_rgbf32_lookup_chunks;
 static char const *g_blue_rgbf32_lookup_entry;
 static id<MTLBuffer> g_blue_rgbf32_pixels = nil;
@@ -69,7 +74,7 @@ sixel_blue_rgbf32_set_message(char const *prefix, NSError *error)
     sixel_helper_set_additional_message(message);
 }
 
-/* Pre-round each tile tap with the CPU expression before uploading it. */
+/* Apply the CPU tap rounding before combining the periodic tile. */
 static float
 sixel_blue_rgbf32_tap(unsigned int index)
 {
@@ -83,7 +88,7 @@ static int
 sixel_blue_rgbf32_prepare_device(void)
 {
     float tile[SIXEL_BN_W * SIXEL_BN_H];
-    unsigned int i;
+    unsigned int i, next;
 
     if (g_blue_rgbf32_queue != nil) {
         return 1;
@@ -93,8 +98,13 @@ sixel_blue_rgbf32_prepare_device(void)
         return 0;
     }
     g_blue_rgbf32_queue = [g_blue_rgbf32_device newCommandQueue];
-    for (i = 0; i < SIXEL_BN_W * SIXEL_BN_H; ++i)
-        tile[i] = sixel_blue_rgbf32_tap(i);
+    /* Store the sum at each phase so a query uses one tap per channel. */
+    for (i = 0; i < SIXEL_BN_W * SIXEL_BN_H; ++i) {
+        next = ((i / SIXEL_BN_W + 29U) % SIXEL_BN_H) * SIXEL_BN_W
+            + (i % SIXEL_BN_W + 13U) % SIXEL_BN_W;
+        tile[i] = (sixel_blue_rgbf32_tap(i) + sixel_blue_rgbf32_tap(next))
+            - 1.0f;
+    }
     g_blue_rgbf32_tile = [g_blue_rgbf32_device newBufferWithBytes:tile
         length:sizeof(tile) options:MTLResourceStorageModeShared];
     if (g_blue_rgbf32_queue == nil || g_blue_rgbf32_tile == nil) {
@@ -283,6 +293,7 @@ sixel_blue_rgbf32_prepare_pipeline(
         g_blue_rgbf32_lookup_builder = builder;
         g_blue_rgbf32_lookup_chunks = program->chunks;
         g_blue_rgbf32_lookup_entry = program->build_entry;
+        g_blue_rgbf32_workspace_valid = 0;
     }
     return 1;
 }
@@ -292,7 +303,7 @@ sixel_blue_rgbf32_apply_to(
     sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
     sixel_gpu_bluenoise_rgbf32_request_t const *r,
     sixel_gpu_lookup_rgbf32_program_view_t const *program, int scratch,
-    sixel_index_t *dest)
+    void *metal_input, sixel_index_t *dest)
 {
     SIXELSTATUS status;
     id<MTLBuffer> pixels, palette, result, gradient;
@@ -302,6 +313,8 @@ sixel_blue_rgbf32_apply_to(
     uint32_t tail_start, index_tail_start;
     size_t borrowed_bytes, upload_bytes, direct_bytes, index_copy_bytes;
     uint32_t counts[2];
+    size_t shape[3];
+    uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     NSUInteger group, groups, group_rows, build_threads;
@@ -317,7 +330,7 @@ sixel_blue_rgbf32_apply_to(
     NSUInteger tile, tiles, words, tile_edge, tile_columns;
     size_t slot;
     size_t i, rechecks, count, pixel_bytes, palette_bytes;
-    int index, sparse_rechecks;
+    int index, sparse_rechecks, rebuild, trace_wait, native_source;
 
     (void)self;
     if (r == NULL || dest == NULL || r->pixels == NULL || r->palette == NULL ||
@@ -378,11 +391,13 @@ sixel_blue_rgbf32_apply_to(
     }
 
     status = SIXEL_RUNTIME_ERROR;
+    trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     rechecks = 0;
     borrowed = nil;
     borrowed_bytes = 0;
     direct_indexes = nil;
     direct_bytes = 0;
+    native_source = 0;
     (void)pthread_mutex_lock(&g_blue_rgbf32_lock);
     @autoreleasepool {
         if (!sixel_blue_rgbf32_prepare_device()) {
@@ -403,8 +418,18 @@ sixel_blue_rgbf32_apply_to(
         }
         palette_bytes = (size_t)r->ncolors * 3U * sizeof(float);
         if (program != NULL) {
-            borrowed = sixel_gpu_metal_borrow_pages(g_blue_rgbf32_device,
-                r->pixels, pixel_bytes, 3U * sizeof(float), &borrowed_bytes);
+            borrowed = (id<MTLBuffer>)metal_input;
+            if (borrowed != nil && [borrowed device] == g_blue_rgbf32_device &&
+                    [borrowed contents] == r->pixels &&
+                    [borrowed length] >= pixel_bytes) {
+                [borrowed retain];
+                borrowed_bytes = pixel_bytes;
+                native_source = 1;
+            } else {
+                borrowed = sixel_gpu_metal_borrow_pages(g_blue_rgbf32_device,
+                    r->pixels, pixel_bytes, 3U * sizeof(float),
+                    &borrowed_bytes);
+            }
         }
         upload_bytes = pixel_bytes - borrowed_bytes;
         upload = upload_bytes == 0U ? nil :
@@ -448,10 +473,14 @@ sixel_blue_rgbf32_apply_to(
         command = [g_blue_rgbf32_queue commandBuffer];
         pipeline = g_blue_rgbf32_pipeline;
         workspace = nil;
+        rebuild = 0;
         tile_edge = program == NULL ? 0 : program->tile_edge;
-        /* On tile lookup, even register 255 is safe in the sparse format.
-         * Only overflow scans it, and resolving a true 255 is idempotent. */
-        sparse_rechecks = params.colors < 256U || tile_edge != 0;
+        /* Native cell mapping normally repairs only a handful of indexes.
+         * The overflow path also checks valid register 255; resolving it
+         * again is idempotent. Keep the bitmap for other 256-color plans. */
+        sparse_rechecks = params.colors < 256U || tile_edge != 0 ||
+            native_source;
+        params.sparse_rechecks = (uint32_t)sparse_rechecks;
         if (tile_edge != 0) {
             pipeline = g_blue_rgbf32_tile_pipeline;
         } else if (program != NULL) {
@@ -473,21 +502,35 @@ sixel_blue_rgbf32_apply_to(
                 }
                 [g_blue_rgbf32_workspace release];
                 g_blue_rgbf32_workspace = workspace;
+                g_blue_rgbf32_workspace_valid = 0;
             }
             workspace = g_blue_rgbf32_workspace;
-            compute = [command computeCommandEncoder];
-            if (compute == nil) goto end;
             counts[0] = params.count;
             counts[1] = params.colors;
-            [compute setComputePipelineState:g_blue_rgbf32_lookup_builder];
-            [compute setBuffer:palette offset:0 atIndex:0];
-            [compute setBytes:counts length:sizeof(counts) atIndex:1];
-            [compute setBuffer:workspace offset:0 atIndex:2];
-            [compute dispatchThreadgroups:
-                MTLSizeMake(program->build_groups, 1, 1)
-                threadsPerThreadgroup:
-                MTLSizeMake(program->build_threads, 1, 1)];
-            [compute endEncoding];
+            shape[0] = program->workspace_size;
+            shape[1] = program->build_groups;
+            shape[2] = program->build_threads;
+            rebuild = !g_blue_rgbf32_workspace_valid ||
+                memcmp(g_blue_rgbf32_build_shape, shape, sizeof(shape)) != 0 ||
+                memcmp(g_blue_rgbf32_build_counts, counts,
+                       sizeof(counts)) != 0 ||
+                memcmp(g_blue_rgbf32_build_palette, r->palette,
+                       palette_bytes) != 0;
+            if (rebuild) {
+                /* A failed dispatch cannot publish its table for reuse. */
+                g_blue_rgbf32_workspace_valid = 0;
+                compute = [command computeCommandEncoder];
+                if (compute == nil) goto end;
+                [compute setComputePipelineState:g_blue_rgbf32_lookup_builder];
+                [compute setBuffer:palette offset:0 atIndex:0];
+                [compute setBytes:counts length:sizeof(counts) atIndex:1];
+                [compute setBuffer:workspace offset:0 atIndex:2];
+                [compute dispatchThreadgroups:
+                    MTLSizeMake(program->build_groups, 1, 1)
+                    threadsPerThreadgroup:
+                    MTLSizeMake(program->build_threads, 1, 1)];
+                [compute endEncoding];
+            }
             pipeline = g_blue_rgbf32_lookup_pipeline;
         }
         group = [pipeline threadExecutionWidth];
@@ -522,9 +565,16 @@ sixel_blue_rgbf32_apply_to(
                 memset(counter, 0, words * sizeof(*flags));
             }
         }
-        groups = (count - 1U) / group + 1U;
-        group_rows = 1U;
-        if (tile_edge != 0 && params.colors > 32U) {
+        params.row_grid = tile_edge == 0 && params.width >= 64U &&
+            params.height <= 16384U;
+        if (params.row_grid != 0U) {
+            /* One grid row per source row avoids division in each query. */
+            groups = (params.width - 1U) / group + 1U;
+            group_rows = params.height;
+        } else if (tile_edge == 0 || params.colors <= 32U) {
+            groups = (count - 1U) / group + 1U;
+            group_rows = 1U;
+        } else {
             /* Submit rows of adjacent tiles so the shader needs no
              * division to find a tile's origin. */
             tile_columns = (params.width - 1U) / tile_edge + 1U;
@@ -561,8 +611,14 @@ sixel_blue_rgbf32_apply_to(
         [compute dispatchThreadgroups:MTLSizeMake(groups, group_rows, 1)
                  threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
         [command commit];
         [command waitUntilCompleted];
+        if (trace_wait) {
+            sixel_gpu_metal_trace_wait(command,
+                program == NULL ? "bluenoise" : program->logical_name,
+                submitted, sixel_gpu_metal_host_tick());
+        }
         if ([command status] != MTLCommandBufferStatusCompleted) {
             sixel_blue_rgbf32_set_message(
                 "gpu palette apply: Metal FP32 command failed",
@@ -570,6 +626,12 @@ sixel_blue_rgbf32_apply_to(
             goto end;
         }
 
+        if (rebuild) {
+            memcpy(g_blue_rgbf32_build_counts, counts, sizeof(counts));
+            memcpy(g_blue_rgbf32_build_shape, shape, sizeof(shape));
+            memcpy(g_blue_rgbf32_build_palette, r->palette, palette_bytes);
+            g_blue_rgbf32_workspace_valid = 1;
+        }
         /* Complete exact repairs before publishing any rows to the caller. */
         if (state != nil) {
             packed_indexes = [result contents];
@@ -640,11 +702,11 @@ sixel_blue_rgbf32_apply_to(
                 SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE
                 "|gradient_bytes=%u|lookup=%s|upload_bytes=%" SIXEL_PRI_SIZE
                 "|index_copy_bytes=%" SIXEL_PRI_SIZE
-                "\n", SIXEL_PRINTF_SIZE(count),
+                "|rebuild=%d\n", SIXEL_PRINTF_SIZE(count),
                 SIXEL_PRINTF_SIZE(rechecks), (unsigned int)gradient_size,
                 program == NULL ? "none" : program->logical_name,
                 SIXEL_PRINTF_SIZE(upload_bytes),
-                SIXEL_PRINTF_SIZE(index_copy_bytes));
+                SIXEL_PRINTF_SIZE(index_copy_bytes), rebuild);
         }
         status = SIXEL_OK;
         goto end;
@@ -666,7 +728,7 @@ sixel_blue_rgbf32_apply_with_lookup(
     sixel_gpu_bluenoise_rgbf32_request_t const *r,
     sixel_gpu_lookup_rgbf32_program_view_t const *program, sixel_index_t *dest)
 {
-    return sixel_blue_rgbf32_apply_to(self, r, program, 0, dest);
+    return sixel_blue_rgbf32_apply_to(self, r, program, 0, NULL, dest);
 }
 
 static SIXELSTATUS
@@ -675,7 +737,17 @@ sixel_blue_rgbf32_apply_in_scratch(
     sixel_gpu_bluenoise_rgbf32_request_t const *r,
     sixel_gpu_lookup_rgbf32_program_view_t const *program, sixel_index_t *dest)
 {
-    return sixel_blue_rgbf32_apply_to(self, r, program, 1, dest);
+    return sixel_blue_rgbf32_apply_to(self, r, program, 1, NULL, dest);
+}
+
+static SIXELSTATUS
+sixel_blue_rgbf32_apply_in_native_scratch(
+    sixel_gpu_bluenoise_dither_rgbf32_interface_t *self,
+    sixel_gpu_bluenoise_rgbf32_request_t const *r,
+    sixel_gpu_lookup_rgbf32_program_view_t const *program, void *metal_input,
+    sixel_index_t *dest)
+{
+    return sixel_blue_rgbf32_apply_to(self, r, program, 1, metal_input, dest);
 }
 
 static SIXELSTATUS
@@ -716,7 +788,8 @@ static sixel_gpu_bluenoise_dither_rgbf32_vtbl_t const sixel_blue_rgbf32_vtbl = {
     sixel_blue_rgbf32_apply,
     sixel_blue_rgbf32_apply_with_lookup,
     sixel_blue_rgbf32_prepare_lookup,
-    sixel_blue_rgbf32_apply_in_scratch
+    sixel_blue_rgbf32_apply_in_scratch,
+    sixel_blue_rgbf32_apply_in_native_scratch
 };
 
 static sixel_gpu_bluenoise_dither_rgbf32_interface_t

@@ -7,6 +7,7 @@ struct BluenoiseParams {
     uint phase_x, phase_y, channel_rgb;
     uint gradient_width, gradient_height, gradient_size;
     float strength;
+    uint row_grid, sparse_rechecks;
 };
 
 /* Match the CPU's two-tap, channel-offset 64x64 mask. The host
@@ -15,15 +16,13 @@ static float
 bluenoise_sample(device const float *tile, uint x, uint y, uint c,
     constant BluenoiseParams &params)
 {
-    uint offset_x, offset_y, ix, iy, ix1, iy1;
+    uint offset_x, offset_y, ix, iy;
 
     offset_x = params.channel_rgb * (c + 1u) * 17u;
     offset_y = params.channel_rgb * (c + 1u) * 31u;
     ix = (x + params.phase_x + offset_x) & 63u;
     iy = (y + params.phase_y + offset_y) & 63u;
-    ix1 = (ix + 13u) & 63u;
-    iy1 = (iy + 29u) & 63u;
-    return (tile[iy * 64u + ix] + tile[iy1 * 64u + ix1]) - 1.0f;
+    return tile[iy * 64u + ix];
 }
 
 #if defined(BLUE_FP32_LOOKUP_PROGRAM)
@@ -48,9 +47,11 @@ static float3 blue_rgbf32_query(float3 sample, uint x, uint y,
         if (offset < params.gradient_size)
             weight = weights[gradient[offset]];
     }
-    noise = float3(bluenoise_sample(tile, x, y, 0u, params),
-                   bluenoise_sample(tile, x, y, 1u, params),
-                   bluenoise_sample(tile, x, y, 2u, params));
+    noise = float3(bluenoise_sample(tile, x, y, 0u, params));
+    if (params.channel_rgb != 0u) {
+        noise.y = bluenoise_sample(tile, x, y, 1u, params);
+        noise.z = bluenoise_sample(tile, x, y, 2u, params);
+    }
     noise = (noise * params.strength) * weight;
     shift = noise * (32.0f / 255.0f);
     query = sample + shift;
@@ -64,15 +65,10 @@ static float3 blue_rgbf32_query(float3 sample, uint x, uint y,
 #if defined(BLUE_FP32_LOOKUP_PROGRAM)
 static void blue_rgbf32_write_index(uint gid, uint index, uint colors,
     device uchar *packed_indexes, device uchar *index_tail,
-    uint index_tail_start, device uint *recheck_state)
+    uint index_tail_start, device uint *recheck_state, bool sparse)
 {
     if (index >= colors) {
         device atomic_uint *flags = (device atomic_uint *)recheck_state;
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
-        const bool sparse = true;
-#else
-        const bool sparse = colors < 256u;
-#endif
         if (sparse) {
             /* Use 255 for an ambiguous output. If the sparse list fills,
              * the host also checks valid 255s when the palette has 256. */
@@ -127,7 +123,7 @@ kernel void sixel_gpu_palette_rgbf32_bluenoise(
     uint group [[simdgroup_index_in_threadgroup]],
     uint groups [[simdgroups_per_threadgroup]])
 #else
-    uint gid [[thread_position_in_grid]])
+    uint2 position [[thread_position_in_grid]])
 #endif
 {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
@@ -184,13 +180,15 @@ kernel void sixel_gpu_palette_rgbf32_bluenoise(
                                          lane);
     if (primary < params.count) {
         blue_rgbf32_write_index(primary, match.x, params.colors, packed_indexes,
-            index_tail, index_tail_start, recheck_state);
+            index_tail, index_tail_start, recheck_state, true);
     }
     if (secondary < params.count) {
         blue_rgbf32_write_index(secondary, match.y, params.colors,
-            packed_indexes, index_tail, index_tail_start, recheck_state);
+            packed_indexes, index_tail, index_tail_start, recheck_state, true);
     }
 #else
+    uint gid;
+    uint2 xy;
     float3 sample, query, uncertainty;
 #if defined(BLUE_FP32_LOOKUP_PROGRAM)
     uint index;
@@ -202,8 +200,14 @@ kernel void sixel_gpu_palette_rgbf32_bluenoise(
     ushort const uncertain = 256;
 #endif
 
-    if (gid >= params.count) {
-        return;
+    if (params.row_grid != 0u) {
+        if (position.x >= params.width) return;
+        gid = position.y * params.width + position.x;
+        xy = position;
+    } else {
+        gid = position.x;
+        if (gid >= params.count) return;
+        xy = uint2(gid % params.width, gid / params.width);
     }
 #if defined(BLUE_FP32_LOOKUP_PROGRAM)
     sample = gid < tail_start ? float3(pixels[gid])
@@ -211,7 +215,7 @@ kernel void sixel_gpu_palette_rgbf32_bluenoise(
 #else
     sample = float3(pixels[gid]);
 #endif
-    query = blue_rgbf32_query(sample, gid % params.width, gid / params.width,
+    query = blue_rgbf32_query(sample, xy.x, xy.y,
         params, tile, gradient, weights, uncertainty);
 #if defined(BLUE_FP32_LOOKUP_PROGRAM)
     /* Twice the L1 bound conservatively covers norm and endpoint rounding. */
@@ -219,7 +223,8 @@ kernel void sixel_gpu_palette_rgbf32_bluenoise(
     index = lookup_rgbf32_certified(query, palette, params.colors,
                                     workspace, error);
     blue_rgbf32_write_index(gid, index, params.colors, packed_indexes,
-        index_tail, index_tail_start, recheck_state);
+        index_tail, index_tail_start, recheck_state,
+        params.sparse_rechecks != 0u);
 #else
     minimum = INFINITY;
     best_lower = INFINITY;
