@@ -418,17 +418,11 @@ int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
-    if (lut_policy == SIXEL_LUT_POLICY_5BIT ||
-            lut_policy == SIXEL_LUT_POLICY_6BIT) {
-        return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-            method_for_diffuse == SIXEL_DIFFUSE_FS ||
-            method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-            method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
-    }
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
-            lut_policy != SIXEL_LUT_POLICY_BLOCKCULL) {
+            lut_policy != SIXEL_LUT_POLICY_BLOCKCULL &&
+            lut_policy != SIXEL_LUT_POLICY_5BIT &&
+            lut_policy != SIXEL_LUT_POLICY_6BIT) {
         return 0;
     }
     switch (method_for_diffuse) {
@@ -516,28 +510,37 @@ sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
 
 /* Precompile the same per-component solver used by explicit FP32 offload. */
 static void (*
-sixel_gpu_palette_rgbf32_diffusion_prepare(int method))(
+sixel_gpu_palette_rgbf32_diffusion_prepare(int method, int cell))(
     sixel_gpu_lookup_rgbf32_program_view_t const *)
 {
     switch (method) {
     case SIXEL_DIFFUSE_FS:
-        return sixel_fs_rgbf32_prepare_lookup;
+        return cell ? sixel_fs_rgbf32_prepare_cell_lookup
+                    : sixel_fs_rgbf32_prepare_lookup;
     case SIXEL_DIFFUSE_ATKINSON:
-        return sixel_atkinson_rgbf32_prepare_lookup;
+        return cell ? sixel_atkinson_rgbf32_prepare_cell_lookup
+                    : sixel_atkinson_rgbf32_prepare_lookup;
     case SIXEL_DIFFUSE_JAJUNI:
-        return sixel_jajuni_rgbf32_prepare_lookup;
+        return cell ? sixel_jajuni_rgbf32_prepare_cell_lookup
+                    : sixel_jajuni_rgbf32_prepare_lookup;
     case SIXEL_DIFFUSE_STUCKI:
-        return sixel_stucki_rgbf32_prepare_lookup;
+        return cell ? sixel_stucki_rgbf32_prepare_cell_lookup
+                    : sixel_stucki_rgbf32_prepare_lookup;
     case SIXEL_DIFFUSE_BURKES:
-        return sixel_burkes_rgbf32_prepare_lookup;
+        return cell ? sixel_burkes_rgbf32_prepare_cell_lookup
+                    : sixel_burkes_rgbf32_prepare_lookup;
     case SIXEL_DIFFUSE_SIERRA1:
-        return sixel_sierra1_rgbf32_prepare_lookup;
+        return cell ? sixel_sierra1_rgbf32_prepare_cell_lookup
+                    : sixel_sierra1_rgbf32_prepare_lookup;
     case SIXEL_DIFFUSE_SIERRA2:
-        return sixel_sierra2_rgbf32_prepare_lookup;
+        return cell ? sixel_sierra2_rgbf32_prepare_cell_lookup
+                    : sixel_sierra2_rgbf32_prepare_lookup;
     case SIXEL_DIFFUSE_SIERRA3:
-        return sixel_sierra3_rgbf32_prepare_lookup;
+        return cell ? sixel_sierra3_rgbf32_prepare_cell_lookup
+                    : sixel_sierra3_rgbf32_prepare_lookup;
     case SIXEL_DIFFUSE_LSO2:
-        return sixel_lso2_rgbf32_prepare_lookup;
+        return cell ? sixel_lso2_rgbf32_prepare_cell_lookup
+                    : sixel_lso2_rgbf32_prepare_lookup;
     default:
         return NULL;
     }
@@ -557,7 +560,9 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
     SIXELSTATUS status;
 
     class_id = sixel_gpu_palette_rgbf32_positional_class(method);
-    prepare = sixel_gpu_palette_rgbf32_diffusion_prepare(method);
+    prepare = sixel_gpu_palette_rgbf32_diffusion_prepare(method,
+        lut_policy == SIXEL_LUT_POLICY_5BIT ||
+        lut_policy == SIXEL_LUT_POLICY_6BIT);
     if (class_id == NULL && prepare == NULL) return;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return;
@@ -568,15 +573,7 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
     status = sixel_gpu_palette_describe_rgbf32_lookup(factory, allocator,
                                                        lut_policy, 1, &program);
     if (prepare != NULL) {
-        if (status == SIXEL_OK) {
-            if (method == SIXEL_DIFFUSE_FS &&
-                    (lut_policy == SIXEL_LUT_POLICY_5BIT ||
-                     lut_policy == SIXEL_LUT_POLICY_6BIT)) {
-                sixel_fs_rgbf32_prepare_cell_lookup(&program);
-            } else {
-                prepare(&program);
-            }
-        }
+        if (status == SIXEL_OK) prepare(&program);
         factory->vtbl->unref(factory);
         goto end;
     }
@@ -632,6 +629,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_gpu_lso2_rgbf32_request_t lso2_request;
     void *service;
     void *object;
+    int cell_feedback;
     SIXELSTATUS status;
 
     switch (request->method_for_diffuse) {
@@ -745,6 +743,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     default:
         return SIXEL_FEATURE_ERROR;
     }
+    cell_feedback = request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
+           request->lut_policy == SIXEL_LUT_POLICY_6BIT;
     allocator = request->allocator;
     if (allocator == NULL) {
         status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
@@ -802,14 +802,11 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             fs_request.options = request->fs_fp32_options;
             fs_request.lookup_program = lookup_program;
             fs = object;
-            if (request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
-                    request->lut_policy == SIXEL_LUT_POLICY_6BIT) {
-                status = fs->vtbl->apply_cells(fs, &fs_request,
+            status = cell_feedback
+                ? fs->vtbl->apply_cells(fs, &fs_request,
                     request->metal_input, request->fp32_dest_scratch,
-                    request->dest);
-            } else {
-                status = fs->vtbl->apply(fs, &fs_request, request->dest);
-            }
+                    request->dest)
+                : fs->vtbl->apply(fs, &fs_request, request->dest);
             fs->vtbl->unref(fs);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
@@ -822,8 +819,12 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             atkinson_request.options = request->atkinson_fp32_options;
             atkinson_request.lookup_program = lookup_program;
             atkinson = object;
-            status = atkinson->vtbl->apply(atkinson, &atkinson_request,
-                request->dest);
+            status = cell_feedback
+                ? atkinson->vtbl->apply_cells(atkinson, &atkinson_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest)
+                : atkinson->vtbl->apply(atkinson, &atkinson_request,
+                    request->dest);
             atkinson->vtbl->unref(atkinson);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI) {
@@ -836,8 +837,11 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             jajuni_request.options = request->jajuni_fp32_options;
             jajuni_request.lookup_program = lookup_program;
             jajuni = object;
-            status = jajuni->vtbl->apply(jajuni, &jajuni_request,
-                request->dest);
+            status = cell_feedback
+                ? jajuni->vtbl->apply_cells(jajuni, &jajuni_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest)
+                : jajuni->vtbl->apply(jajuni, &jajuni_request, request->dest);
             jajuni->vtbl->unref(jajuni);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_STUCKI) {
@@ -850,8 +854,11 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             stucki_request.options = request->stucki_fp32_options;
             stucki_request.lookup_program = lookup_program;
             stucki = object;
-            status = stucki->vtbl->apply(stucki, &stucki_request,
-                request->dest);
+            status = cell_feedback
+                ? stucki->vtbl->apply_cells(stucki, &stucki_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest)
+                : stucki->vtbl->apply(stucki, &stucki_request, request->dest);
             stucki->vtbl->unref(stucki);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_BURKES) {
@@ -864,8 +871,11 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             burkes_request.options = request->burkes_fp32_options;
             burkes_request.lookup_program = lookup_program;
             burkes = object;
-            status = burkes->vtbl->apply(burkes, &burkes_request,
-                request->dest);
+            status = cell_feedback
+                ? burkes->vtbl->apply_cells(burkes, &burkes_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest)
+                : burkes->vtbl->apply(burkes, &burkes_request, request->dest);
             burkes->vtbl->unref(burkes);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1) {
@@ -878,8 +888,12 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra1_request.options = request->sierra1_fp32_options;
             sierra1_request.lookup_program = lookup_program;
             sierra1 = object;
-            status = sierra1->vtbl->apply(sierra1, &sierra1_request,
-                request->dest);
+            status = cell_feedback
+                ? sierra1->vtbl->apply_cells(sierra1, &sierra1_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest)
+                : sierra1->vtbl->apply(sierra1, &sierra1_request,
+                    request->dest);
             sierra1->vtbl->unref(sierra1);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2) {
@@ -892,8 +906,12 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra2_request.options = request->sierra2_fp32_options;
             sierra2_request.lookup_program = lookup_program;
             sierra2 = object;
-            status = sierra2->vtbl->apply(sierra2, &sierra2_request,
-                request->dest);
+            status = cell_feedback
+                ? sierra2->vtbl->apply_cells(sierra2, &sierra2_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest)
+                : sierra2->vtbl->apply(sierra2, &sierra2_request,
+                    request->dest);
             sierra2->vtbl->unref(sierra2);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3) {
@@ -906,8 +924,12 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra3_request.options = request->sierra3_fp32_options;
             sierra3_request.lookup_program = lookup_program;
             sierra3 = object;
-            status = sierra3->vtbl->apply(sierra3, &sierra3_request,
-                request->dest);
+            status = cell_feedback
+                ? sierra3->vtbl->apply_cells(sierra3, &sierra3_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest)
+                : sierra3->vtbl->apply(sierra3, &sierra3_request,
+                    request->dest);
             sierra3->vtbl->unref(sierra3);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_LSO2) {
@@ -920,8 +942,11 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             lso2_request.options = request->lso2_fp32_options;
             lso2_request.lookup_program = lookup_program;
             lso2 = object;
-            status = lso2->vtbl->apply(lso2, &lso2_request,
-                request->dest);
+            status = cell_feedback
+                ? lso2->vtbl->apply_cells(lso2, &lso2_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest)
+                : lso2->vtbl->apply(lso2, &lso2_request, request->dest);
             lso2->vtbl->unref(lso2);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {

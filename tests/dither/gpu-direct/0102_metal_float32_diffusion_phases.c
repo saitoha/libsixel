@@ -153,12 +153,45 @@ phased_test_reference(float const *pixels, float const *palette,
         }
     }
 }
-#endif
 
-int
-test_metal_float32_diffusion_phases(int argc, char **argv)
+/* RGB-ordered FP32 sums select register 1. Metal's dot rounds them to a
+ * tie on some GPUs. A single pixel isolates this choice from its neighbors. */
+static int
+phased_test_cell_rounding(int policy,
+    sixel_dither_policy_options_t const *options)
 {
-#if defined(HAVE_METAL)
+    static float const pixels[] = {
+        0x1.24d254p-1f, 0x1.4aa156p-2f, 0x1.ddd8a6p-2f
+    };
+    static float const palette[] = {
+        0x1.4958bcp-1f, 0x1.1b0ccp-6f, 0x1.954bfp-3f,
+        0x1.004beep-1f, 0x1.41c8fp-1f, 0x1.7885aap-1f
+    };
+    sixel_gpu_palette_request_t request;
+    sixel_index_t index;
+
+    memset(&request, 0, sizeof(request));
+    request.policy = SIXEL_GPU_POLICY_FORCE;
+    request.lut_policy = policy;
+    request.pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
+    request.dest = &index;
+    request.pixels = (unsigned char const *)pixels;
+    request.pixel_count = 1;
+    request.palette_float = palette;
+    request.palette_float_size = sizeof(palette);
+    request.palette_float_depth = 3 * (int)sizeof(float);
+    request.width = 1;
+    request.height = 1;
+    request.ncolors = 2;
+    request.method_for_diffuse = SIXEL_DIFFUSE_JAJUNI;
+    request.method_for_scan = SIXEL_SCAN_RASTER;
+    request.jajuni_fp32_options = options;
+    return sixel_gpu_palette_apply(&request) == SIXEL_OK && index == 1;
+}
+
+static int
+phased_test_run(int policy)
+{
     static float const initial_palette[] = {
         0.125f, 0.375f, 0.250f,
         0.875f, 0.250f, 0.500f,
@@ -172,22 +205,16 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
     sixel_dither_policy_options_t options;
     phased_test_method_t const *method;
     unsigned int i, scan, hash, d, pass, passes;
-    int gain, gain_variants, ordered, blockcull;
-#endif
+    int gain, gain_variants, ordered, blockcull, cell;
 
-    (void)argc;
-    (void)argv;
-#if defined(HAVE_METAL)
-    if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
-    ordered = argc == 2 && strcmp(argv[1], "--ordered") == 0;
-    blockcull = argc == 2 && strcmp(argv[1], "--blockcull") == 0;
+    ordered = policy == SIXEL_LUT_POLICY_ORDERED;
+    blockcull = policy == SIXEL_LUT_POLICY_BLOCKCULL;
+    cell = policy == SIXEL_LUT_POLICY_5BIT || policy == SIXEL_LUT_POLICY_6BIT;
     memset(&options, 0, sizeof(options));
     options.clamp_policy = SIXEL_DITHER_CLAMP_NONE;
     options.clamp_threshold = 1.01;
     memset(&request, 0, sizeof(request));
     request.policy = SIXEL_GPU_POLICY_FORCE;
-    request.lut_policy = blockcull ? SIXEL_LUT_POLICY_BLOCKCULL :
-        ordered ? SIXEL_LUT_POLICY_ORDERED : SIXEL_LUT_POLICY_NONE;
     request.pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
     request.dest = actual;
     request.pixels = (unsigned char const *)pixels;
@@ -197,7 +224,6 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
     request.palette_float_depth = 3 * (int)sizeof(float);
     request.width = phased_test_width;
     request.height = phased_test_height;
-    request.ncolors = ordered ? 33 : phased_test_colors;
     request.atkinson_fp32_options = &options;
     request.jajuni_fp32_options = &options;
     request.stucki_fp32_options = &options;
@@ -219,9 +245,17 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
         palette[i] = (float)(hash >> 8) * 0x1p-24f;
     }
 
-    passes = blockcull ? sizeof(tile_sizes) / sizeof(*tile_sizes) : 1U;
+    request.lut_policy = policy;
+    if (cell && !phased_test_cell_rounding(policy, &options)) {
+        fprintf(stderr, "Cell lookup %d changes the FP32 nearest tie\n",
+            policy);
+        return 1;
+    }
+    passes = (blockcull || cell) ?
+        sizeof(tile_sizes) / sizeof(*tile_sizes) : 1U;
     for (pass = 0; pass < passes; ++pass) {
-        if (blockcull) request.ncolors = tile_sizes[pass];
+        request.ncolors = ordered ? 33 : (blockcull || cell)
+            ? tile_sizes[pass] : phased_test_colors;
         for (d = 0; d < sizeof(phased_test_methods) /
                 sizeof(*phased_test_methods); ++d) {
             method = phased_test_methods + d;
@@ -241,9 +275,10 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
                     if (sixel_gpu_palette_apply(&request) != SIXEL_OK ||
                         memcmp(expect, actual, sizeof(actual)) != 0) {
                         fprintf(stderr,
-                            "Phased method %d differs for scan %d, gain %d, "
-                            "%d colors\n", method->method, scans[scan], gain,
-                            request.ncolors);
+                            "Lookup %d, phased method %d differs for "
+                            "scan %d, gain %d, %d colors\n",
+                            request.lut_policy, method->method,
+                            scans[scan], gain, request.ncolors);
                         return 1;
                     }
                 }
@@ -251,6 +286,23 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
         }
     }
     return 0;
+}
+#endif
+
+int
+test_metal_float32_diffusion_phases(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+#if defined(HAVE_METAL)
+    if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+    if (argc == 2 && strcmp(argv[1], "--ordered") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_ORDERED);
+    if (argc == 2 && strcmp(argv[1], "--blockcull") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_BLOCKCULL);
+    return phased_test_run(SIXEL_LUT_POLICY_NONE) ||
+        phased_test_run(SIXEL_LUT_POLICY_5BIT) ||
+        phased_test_run(SIXEL_LUT_POLICY_6BIT);
 #else
     return 77;
 #endif
