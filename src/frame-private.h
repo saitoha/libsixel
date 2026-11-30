@@ -54,6 +54,8 @@ struct sixel_frame {
         float *f32ptr;              /* loaded pixel data (float32) */
     } pixels;
     sixel_gpu_buffer_interface_t *gpu_pixels;
+    void *metal_pixels;             /* retained Metal buffer, when present */
+    int prefer_metal_pixels;        /* allocate the next FP32 pixel plane */
     sixel_frame_t *pixel_owner;     /* retained source of a private view */
     sixel_ycbcr_def_t *ycbcr;       /* shared immutable stream definition */
     sixel_frame_plane_view_t ycbcr_planes[3]; /* active storage descriptors */

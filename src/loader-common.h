@@ -98,6 +98,11 @@ typedef struct sixel_loader_timeline_callback_state {
  * Returning the previous pointer keeps nested loads balanced without copying
  * the option structure or exposing process-global mutable configuration.
  */
+#if defined(HAVE_METAL)
+int sixel_loader_scope_metal_pixels(int prefer);
+int sixel_loader_prefers_metal_pixels(void);
+#endif
+
 SIXEL_INTERNAL_API sixel_loader_suboptions_t const *
 sixel_loader_activate_suboptions(
     sixel_loader_suboptions_t const *suboptions);

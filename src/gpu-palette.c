@@ -756,10 +756,10 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                 (request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
                  request->lut_policy == SIXEL_LUT_POLICY_6BIT)) {
             cell = object;
-            status = cell->vtbl->map(cell,
+            status = cell->vtbl->map_native(cell,
                 (float const *)request->pixels, request->pixel_count,
                 request->palette_float, request->ncolors, request->dest,
-                request->fp32_dest_scratch);
+                request->fp32_dest_scratch, request->metal_input);
             cell->vtbl->unref(cell);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&

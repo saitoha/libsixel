@@ -247,6 +247,36 @@ static SIXEL_LOADER_TLS sixel_loader_suboptions_t const
     *loader_active_suboptions;
 /* The selected output black lasts only through a synchronous source load. */
 static SIXEL_LOADER_TLS double const *loader_output_black;
+#if defined(HAVE_METAL)
+#if SIXEL_LOADER_TLS_AVAILABLE
+static SIXEL_LOADER_TLS int loader_prefer_metal_pixels;
+#endif
+
+int
+sixel_loader_scope_metal_pixels(int prefer)
+{
+#if SIXEL_LOADER_TLS_AVAILABLE
+    int previous;
+
+    previous = loader_prefer_metal_pixels;
+    loader_prefer_metal_pixels = prefer;
+    return previous;
+#else
+    (void)prefer;
+    return 0;
+#endif
+}
+
+int
+sixel_loader_prefers_metal_pixels(void)
+{
+#if SIXEL_LOADER_TLS_AVAILABLE
+    return loader_prefer_metal_pixels;
+#else
+    return 0;
+#endif
+}
+#endif
 
 typedef struct sixel_loader_timeline_scope {
     sixel_timeline_logger_t *logger;

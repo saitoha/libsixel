@@ -48,6 +48,7 @@
 #include "gpu-dequant.h"
 #include "gpu-palette.h"
 #include "gpu-runtime-metal.h"
+#include "frame.h"
 #include "gpu-lookup-metal.h"
 #include "loader-common.h"
 
@@ -438,6 +439,62 @@ sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
                 }
             });
     });
+}
+
+/* Recycle at most one completed frame buffer. A later producer can write
+ * into the same allocation without making Metal map it for another frame. */
+static pthread_mutex_t g_sixel_gpu_metal_frame_lock = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLBuffer> g_sixel_gpu_metal_idle_frame;
+enum { SIXEL_METAL_FRAME_CACHE_LIMIT = 32 * 1024 * 1024 };
+
+SIXEL_INTERNAL_API void *
+sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage)
+{
+    id<MTLDevice> device;
+    id<MTLBuffer> buffer;
+
+    *storage = NULL;
+    buffer = nil;
+    (void)pthread_mutex_lock(&g_sixel_gpu_metal_frame_lock);
+    if ([g_sixel_gpu_metal_idle_frame length] == bytes) {
+        buffer = g_sixel_gpu_metal_idle_frame;
+        g_sixel_gpu_metal_idle_frame = nil;
+    }
+    (void)pthread_mutex_unlock(&g_sixel_gpu_metal_frame_lock);
+    if (buffer != nil) {
+        *storage = buffer;
+        return [buffer contents];
+    }
+
+    @autoreleasepool {
+        device = MTLCreateSystemDefaultDevice();
+        if (device == nil) {
+            return NULL;
+        }
+        buffer = bytes <= [device maxBufferLength]
+            ? [device newBufferWithLength:bytes
+                                options:MTLResourceStorageModeShared] : nil;
+        [device release];
+        *storage = buffer;
+        return [buffer contents];
+    }
+}
+
+SIXEL_INTERNAL_API void
+sixel_gpu_metal_release_frame_pixels(void *storage)
+{
+    id<MTLBuffer> buffer, old;
+
+    buffer = (id<MTLBuffer>)storage;
+    if ([buffer length] > SIXEL_METAL_FRAME_CACHE_LIMIT) {
+        [buffer release];
+        return;
+    }
+    (void)pthread_mutex_lock(&g_sixel_gpu_metal_frame_lock);
+    old = g_sixel_gpu_metal_idle_frame;
+    g_sixel_gpu_metal_idle_frame = buffer;
+    (void)pthread_mutex_unlock(&g_sixel_gpu_metal_frame_lock);
+    [old release];
 }
 
 id<MTLBuffer>

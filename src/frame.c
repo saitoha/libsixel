@@ -43,6 +43,7 @@
 #endif  /* HAVE_INTTYPES_H */
 
 #include "frame-private.h"
+#include "allocator.h"
 #include "cms.h"
 #include "frame-normalize.h"
 #include "pixelformat.h"
@@ -345,6 +346,61 @@ sixel_frame_pixel_storage(sixel_frame_t const *frame)
     return (void *)frame->pixels.u8ptr;
 }
 
+SIXEL_INTERNAL_API void *
+sixel_frame_metal_pixels(sixel_frame_t const *frame, void const *pixels)
+{
+    for (; frame != NULL && frame->pixels.u8ptr == pixels;
+         frame = frame->pixel_owner) {
+        if (frame->metal_pixels != NULL) {
+            return frame->metal_pixels;
+        }
+    }
+    return NULL;
+}
+
+/* A null output slot requests ordinary allocator-owned storage. */
+SIXEL_INTERNAL_API void *
+sixel_frame_allocate_float_pixels(sixel_allocator_t *allocator, size_t bytes,
+    void *volatile *metal)
+{
+#if defined(HAVE_METAL)
+    void *pixels;
+
+    if (metal != NULL) {
+        *metal = NULL;
+        /* Custom allocators must keep control of frame allocation. */
+        if (bytes == 0 || bytes > SIXEL_ALLOCATE_BYTES_MAX ||
+            allocator->fn_malloc != malloc || allocator->fn_free != free) {
+            return sixel_allocator_malloc(allocator, bytes);
+        }
+        pixels = sixel_gpu_metal_allocate_frame_pixels(bytes, metal);
+        if (pixels != NULL) {
+            return pixels;
+        }
+    }
+#else
+    if (metal != NULL) {
+        *metal = NULL;
+    }
+#endif
+    return sixel_allocator_malloc(allocator, bytes);
+}
+
+SIXEL_INTERNAL_API void
+sixel_frame_free_pixels(sixel_allocator_t *allocator, void *pixels,
+    void *metal)
+{
+#if defined(HAVE_METAL)
+    if (metal != NULL) {
+        sixel_gpu_metal_release_frame_pixels(metal);
+        return;
+    }
+#else
+    (void)metal;
+#endif
+    sixel_allocator_free(allocator, pixels);
+}
+
 static void
 sixel_frame_release_owned_pixels(sixel_frame_t *frame)
 {
@@ -355,9 +411,10 @@ sixel_frame_release_owned_pixels(sixel_frame_t *frame)
     }
 
     pixels = sixel_frame_pixel_storage(frame);
-    if (frame->owns_pixels != 0) {
-        sixel_allocator_free(frame->allocator, pixels);
+    if (frame->owns_pixels || frame->metal_pixels != NULL) {
+        sixel_frame_free_pixels(frame->allocator, pixels, frame->metal_pixels);
     }
+    frame->metal_pixels = NULL;
     if (frame->pixel_owner != NULL) {
         sixel_frame_unref(frame->pixel_owner);
         frame->pixel_owner = NULL;
@@ -4400,6 +4457,7 @@ static SIXELSTATUS
 sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
 {
     float *float_pixels;
+    void *metal;
     unsigned char *byte_pixels;
     unsigned char const *pixel;
     size_t pixel_total;
@@ -4532,7 +4590,9 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
         return SIXEL_BAD_INPUT;
     }
     bytes = pixel_total * 3U * sizeof(float);
-    float_pixels = (float *)sixel_allocator_malloc(frame->allocator, bytes);
+    metal = NULL;
+    float_pixels = sixel_frame_allocate_float_pixels(frame->allocator, bytes,
+        frame->prefer_metal_pixels ? &metal : NULL);
     if (float_pixels == NULL) {
         sixel_helper_set_additional_message(
             "sixel_frame_promote_to_float32: "
@@ -4565,7 +4625,7 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
         if (frame->format.layout != SIXEL_PIXELFORMAT_PAL8) {
             unpacked = sixel_allocator_malloc(frame->allocator, pixel_total);
             if (unpacked == NULL) {
-                sixel_allocator_free(frame->allocator, float_pixels);
+                sixel_frame_free_pixels(frame->allocator, float_pixels, metal);
                 return SIXEL_BAD_ALLOCATION;
             }
             status = sixel_helper_normalize_pixelformat(unpacked,
@@ -4630,6 +4690,7 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
     sixel_allocator_free(frame->allocator, unpacked);
     sixel_frame_release_owned_pixels(frame);
     frame->pixels.f32ptr = float_pixels;
+    frame->metal_pixels = metal;
     frame->pixel_extent = bytes;
     frame->owns_pixels = 1;
     sixel_frame_assign_layout(frame, SIXEL_PIXELFORMAT_RGBFLOAT32,
@@ -4638,7 +4699,7 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
 
 failed:
     sixel_allocator_free(frame->allocator, unpacked);
-    sixel_allocator_free(frame->allocator, float_pixels);
+    sixel_frame_free_pixels(frame->allocator, float_pixels, metal);
     return status;
 }
 

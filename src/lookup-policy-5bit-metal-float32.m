@@ -165,9 +165,9 @@ dense5_fp32_exact(float const *sample, float const *palette, int colors)
 }
 
 static SIXELSTATUS
-dense5_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
+dense5_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     float const *pixels, size_t count, float const *palette, int colors,
-    sixel_index_t *dest, int scratch)
+    sixel_index_t *dest, int scratch, void *metal_input)
 {
     dense5_fp32_params_t params;
     SIXELSTATUS status;
@@ -179,7 +179,7 @@ dense5_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     NSUInteger group;
     uint64_t submitted;
     int trace_wait;
-    int rebuild;
+    int rebuild, native_input;
     size_t bytes, borrowed, upload, palette_bytes, i, pass, lanes;
     size_t direct_count, cells;
     uint32_t *counter;
@@ -223,8 +223,16 @@ dense5_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
             status = SIXEL_BAD_ARGUMENT;
             goto end;
         }
-        prefix = sixel_gpu_metal_borrow_pages(dense5_fp32_device, pixels,
-            bytes, 3U * sizeof(float), &borrowed);
+        prefix = (id<MTLBuffer>)metal_input;
+        native_input = prefix != nil && [prefix device] == dense5_fp32_device &&
+            [prefix contents] == pixels && [prefix length] >= bytes;
+        if (native_input) {
+            [prefix retain];
+            borrowed = bytes;
+        } else {
+            prefix = sixel_gpu_metal_borrow_pages(dense5_fp32_device, pixels,
+                bytes, 3U * sizeof(float), &borrowed);
+        }
         upload = bytes - borrowed;
         if (scratch) {
             direct = sixel_gpu_metal_borrow_pages(dense5_fp32_device, dest,
@@ -342,9 +350,11 @@ dense5_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
             fprintf(stderr, "LSXGPU2|consumer=palette-apply|"
                 "kernel=sixel_gpu_palette_rgbf32_5bit|pixels=%"
                 SIXEL_PRI_SIZE "|cpu_rechecks=%u|rebuild=%d|borrowed=%"
-                SIXEL_PRI_SIZE "|direct_indexes=%" SIXEL_PRI_SIZE "\n",
+                SIXEL_PRI_SIZE "|direct_indexes=%" SIXEL_PRI_SIZE
+                "|native_input=%d|upload_bytes=%" SIXEL_PRI_SIZE "\n",
                 SIXEL_PRINTF_SIZE(count), repairs_count, rebuild,
-                SIXEL_PRINTF_SIZE(borrowed), SIXEL_PRINTF_SIZE(direct_count));
+                SIXEL_PRINTF_SIZE(borrowed), SIXEL_PRINTF_SIZE(direct_count),
+                native_input, SIXEL_PRINTF_SIZE(upload));
         }
         status = SIXEL_OK;
     end:
@@ -353,6 +363,15 @@ dense5_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         (void)pthread_mutex_unlock(&dense5_fp32_lock);
     }
     return status;
+}
+
+static SIXELSTATUS
+dense5_fp32_map(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
+    float const *pixels, size_t count, float const *palette, int colors,
+    sixel_index_t *dest, int scratch)
+{
+    return dense5_fp32_map_native(self, pixels, count, palette, colors,
+        dest, scratch, NULL);
 }
 
 /* This point-mapping component owns its device cache for the process. */
@@ -365,7 +384,8 @@ dense5_fp32_ref(sixel_gpu_cell_lookup_rgbf32_interface_t *self)
 static sixel_gpu_cell_lookup_rgbf32_vtbl_t const dense5_fp32_vtbl = {
     dense5_fp32_ref,
     dense5_fp32_ref,
-    dense5_fp32_map
+    dense5_fp32_map,
+    dense5_fp32_map_native
 };
 
 static sixel_gpu_cell_lookup_rgbf32_interface_t dense5_fp32_instance = {

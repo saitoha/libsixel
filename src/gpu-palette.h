@@ -171,6 +171,7 @@ typedef struct sixel_gpu_palette_request {
     /* Private index storage is disposable until palette application
      * succeeds. Other callers retain the staged publication contract. */
     int fp32_dest_scratch;
+    void *metal_input; /* borrowed for the duration of palette apply */
     /* FP32 consumes the same prepared settings as the CPU fallback. */
     sixel_dither_policy_options_t const *bluenoise_fp32_options;
     sixel_dither_policy_options_t const *fs_fp32_options;
