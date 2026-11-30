@@ -421,6 +421,7 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
     if (lut_policy == SIXEL_LUT_POLICY_5BIT ||
             lut_policy == SIXEL_LUT_POLICY_6BIT) {
         return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+            method_for_diffuse == SIXEL_DIFFUSE_FS ||
             method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
             method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
             method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
@@ -567,7 +568,15 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
     status = sixel_gpu_palette_describe_rgbf32_lookup(factory, allocator,
                                                        lut_policy, 1, &program);
     if (prepare != NULL) {
-        if (status == SIXEL_OK) prepare(&program);
+        if (status == SIXEL_OK) {
+            if (method == SIXEL_DIFFUSE_FS &&
+                    (lut_policy == SIXEL_LUT_POLICY_5BIT ||
+                     lut_policy == SIXEL_LUT_POLICY_6BIT)) {
+                sixel_fs_rgbf32_prepare_cell_lookup(&program);
+            } else {
+                prepare(&program);
+            }
+        }
         factory->vtbl->unref(factory);
         goto end;
     }
@@ -793,7 +802,14 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             fs_request.options = request->fs_fp32_options;
             fs_request.lookup_program = lookup_program;
             fs = object;
-            status = fs->vtbl->apply(fs, &fs_request, request->dest);
+            if (request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
+                    request->lut_policy == SIXEL_LUT_POLICY_6BIT) {
+                status = fs->vtbl->apply_cells(fs, &fs_request,
+                    request->metal_input, request->fp32_dest_scratch,
+                    request->dest);
+            } else {
+                status = fs->vtbl->apply(fs, &fs_request, request->dest);
+            }
             fs->vtbl->unref(fs);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {

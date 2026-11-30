@@ -2001,6 +2001,10 @@ interface gpu_fs_dither_rgbf32 {
     [mutates]
     SIXELSTATUS apply(in gpu_fs_rgbf32_request const *request,
         out sixel_index_t *indexes);
+    /* Scratch indexes remain unpublished until the command succeeds. */
+    [mutates]
+    SIXELSTATUS apply_cells(in gpu_fs_rgbf32_request const *request,
+        in void *metal_input, in int scratch, out sixel_index_t *indexes);
 };
 
 [classid("dither/fs.metal.float32")]

@@ -3242,6 +3242,7 @@ typedef struct sixel_gpu_fs_rgbf32_request {
     sixel_gpu_lookup_rgbf32_program_view_t const *lookup_program;
 } sixel_gpu_fs_rgbf32_request_t;
 
+    /* Scratch indexes remain unpublished until the command succeeds. */
 typedef struct sixel_gpu_fs_dither_rgbf32_interface
     sixel_gpu_fs_dither_rgbf32_interface_t;
 
@@ -3269,6 +3270,9 @@ typedef struct sixel_gpu_fs_dither_rgbf32_interface
  *     [mutates]
  *     SIXELSTATUS apply(in gpu_fs_rgbf32_request const *request,
  *         out sixel_index_t *indexes);
+ *     [mutates]
+ *     SIXELSTATUS apply_cells(in gpu_fs_rgbf32_request const *request,
+ *         in void *metal_input, in int scratch, out sixel_index_t *indexes);
  * };
  */
 
@@ -3278,6 +3282,12 @@ typedef struct sixel_gpu_fs_dither_rgbf32_vtbl {
     SIXELSTATUS (*apply)(
         sixel_gpu_fs_dither_rgbf32_interface_t *self,
         sixel_gpu_fs_rgbf32_request_t const *request,
+        sixel_index_t *indexes);
+    SIXELSTATUS (*apply_cells)(
+        sixel_gpu_fs_dither_rgbf32_interface_t *self,
+        sixel_gpu_fs_rgbf32_request_t const *request,
+        void *metal_input,
+        int scratch,
         sixel_index_t *indexes);
 } sixel_gpu_fs_dither_rgbf32_vtbl_t;
 

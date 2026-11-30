@@ -85,8 +85,8 @@ fs_test_reference(float const *pixels, float const *palette,
 }
 #endif
 
-int
-test_fs_metal_float32_indexes(int argc, char **argv)
+static int
+fs_test_metal_float32_indexes(char const *mode)
 {
 #if defined(HAVE_METAL)
     static float const initial_palette[] = {
@@ -101,6 +101,7 @@ test_fs_metal_float32_indexes(int argc, char **argv)
     sixel_gpu_fs_rgbf32_request_t request;
     sixel_gpu_lookup_rgbf32_program_view_t program;
     sixel_gpu_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_cell_lookup_rgbf32_interface_t *cell_lookup;
     sixel_gpu_blockcull_rgbf32_interface_t *tile_lookup;
     sixel_dither_policy_options_t options;
     sixel_factory_t *factory;
@@ -109,11 +110,10 @@ test_fs_metal_float32_indexes(int argc, char **argv)
     void *service, *object;
     unsigned int i, scan, hash, pass, passes;
     SIXELSTATUS status;
-    int result, ordered, blockcull;
+    int result, ordered, blockcull, cell;
 #endif
 
-    (void)argc;
-    (void)argv;
+    (void)mode;
 #if defined(HAVE_METAL)
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
@@ -123,8 +123,10 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         sixel_allocator_unref(allocator);
         return 1;
     }
-    ordered = argc == 2 && strcmp(argv[1], "--ordered") == 0;
-    blockcull = argc == 2 && strcmp(argv[1], "--blockcull") == 0;
+    ordered = strcmp(mode, "--ordered") == 0;
+    blockcull = strcmp(mode, "--blockcull") == 0;
+    cell = strcmp(mode, "--5bit") == 0 || strcmp(mode, "--6bit") == 0;
+    cell_lookup = NULL;
     lookup = NULL;
     tile_lookup = NULL;
     factory = service;
@@ -139,6 +141,11 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         status = factory->vtbl->create(factory,
             "lookup/blockcull.metal.float32", allocator, &object);
         if (status == SIXEL_OK) tile_lookup = object;
+    } else if (cell && status == SIXEL_OK) {
+        status = factory->vtbl->create(factory, mode[2] == '5' ?
+            "lookup/5bit.metal.float32" : "lookup/6bit.metal.float32",
+            allocator, &object);
+        if (status == SIXEL_OK) cell_lookup = object;
     }
     factory->vtbl->unref(factory);
     sixel_allocator_unref(allocator);
@@ -168,7 +175,7 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         palette[i] = (float)(hash >> 8) * 0x1p-24f;
     }
     /* Duplicate a color across scan lanes to exercise the first-index tie. */
-    if (blockcull) {
+    if (blockcull || cell) {
         memcpy(palette + 15U * 3U, initial_palette, 3U * sizeof(float));
     }
     result = 1;
@@ -178,7 +185,7 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         if (status != SIXEL_OK) goto end;
         request.lookup_program = &program;
     }
-    passes = blockcull ? sizeof(tile_sizes) / sizeof(*tile_sizes) : 1U;
+    passes = blockcull || cell ? sizeof(tile_sizes) / sizeof(*tile_sizes) : 1U;
     for (pass = 0; pass < passes; ++pass) {
         if (tile_lookup != NULL) {
             request.ncolors = tile_sizes[pass];
@@ -187,11 +194,21 @@ test_fs_metal_float32_indexes(int argc, char **argv)
             if (status != SIXEL_OK) goto end;
             request.lookup_program = &program;
         }
+        if (cell_lookup != NULL) {
+            request.ncolors = tile_sizes[pass];
+            status = cell_lookup->vtbl->describe_program(cell_lookup,
+                request.ncolors, &program);
+            if (status != SIXEL_OK) goto end;
+            request.lookup_program = &program;
+        }
         for (scan = 0; scan < sizeof(scans) / sizeof(scans[0]); ++scan) {
             request.scan = scans[scan];
             fs_test_reference(pixels, palette, request.ncolors,
                               scan != 0U, expect);
-            if (fs->vtbl->apply(fs, &request, actual) != SIXEL_OK ||
+            status = cell ?
+                fs->vtbl->apply_cells(fs, &request, NULL, 0, actual) :
+                fs->vtbl->apply(fs, &request, actual);
+            if (status != SIXEL_OK ||
                     memcmp(expect, actual, sizeof(actual)) != 0) {
                 fprintf(stderr, "Phased FS differs for scan %d, %d colors\n",
                     request.scan, request.ncolors);
@@ -201,6 +218,7 @@ test_fs_metal_float32_indexes(int argc, char **argv)
     }
     result = 0;
 end:
+    if (cell_lookup != NULL) cell_lookup->vtbl->unref(cell_lookup);
     if (tile_lookup != NULL) tile_lookup->vtbl->unref(tile_lookup);
     if (lookup != NULL) lookup->vtbl->unref(lookup);
     fs->vtbl->unref(fs);
@@ -208,4 +226,16 @@ end:
 #else
     return 77;
 #endif
+}
+
+int
+test_fs_metal_float32_indexes(int argc, char **argv)
+{
+    int result;
+
+    if (argc == 2) return fs_test_metal_float32_indexes(argv[1]);
+    result = fs_test_metal_float32_indexes("");
+    if (result != 0) return result;
+    return fs_test_metal_float32_indexes("--5bit") ||
+        fs_test_metal_float32_indexes("--6bit");
 }

@@ -451,4 +451,78 @@ static uint lookup_rgbf32_certified(float3 q,
     }
     return dense6_certify_pair(best, next, index, colors, error);
 }
+
+/* Spatial feedback needs the winning FP32 register within the dispatch.
+ * The cell bounds exclude impossible winners, and the residual solver
+ * uses the same squared distance and register order as exhaustive FS. */
+static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
+    uint colors, device const uchar *workspace)
+{
+    uint count = 0U;
+    device const uchar *list = workspace;
+    if (all(q >= -dense6_positional_halo) &&
+            all(q <= 1.0f + dense6_positional_halo)) {
+        uint side = colors <= 32U ? 16U : 64U;
+        float3 clamped = clamp(q, 0.0f, 1.0f);
+        uint cell = dense6_address(clamped, side);
+        device const Dense6Cell *entry =
+            (device const Dense6Cell *)workspace + cell;
+        uint first = entry->first.x;
+        count = first & 255U;
+        if (count == 1U) return first >> 8U;
+        if (count >= 2U && count <= 8U) {
+            uint4 packed = entry->first;
+            uint4 shifts = uint4(0U, 8U, 16U, 24U);
+            uint4 candidates = uint4(packed.x >> 8U | packed.y << 24U) >>
+                shifts & 255U;
+            float best = INFINITY;
+            uint index = colors;
+#pragma clang loop unroll(full)
+            for (uint i = 0U; i < 4U; ++i) {
+                uint c = i < count ? candidates[i] : 0U;
+                float3 gap = q - float3(palette[c]);
+                float d = dot(gap, gap);
+                if (i < count && d < best) {
+                    best = d;
+                    index = candidates[i];
+                }
+            }
+            if (count > 4U) {
+                candidates = uint4(packed.y >> 8U | packed.z << 24U) >>
+                    shifts & 255U;
+#pragma clang loop unroll(full)
+                for (uint i = 0U; i < 4U; ++i) {
+                    uint c = i + 4U < count ? candidates[i] : 0U;
+                    float3 gap = q - float3(palette[c]);
+                    float d = dot(gap, gap);
+                    if (i + 4U < count && d < best) {
+                        best = d;
+                        index = candidates[i];
+                    }
+                }
+            }
+            return index;
+        }
+        list = (device const uchar *)entry + 1U;
+        if (count == 0U) {
+            device const Dense6Parent *parents = (device const Dense6Parent *)
+                (workspace + side * side * side * sizeof(Dense6Cell));
+            uint parent = dense6_address(clamped, 8U);
+            count = parents[parent].count;
+            list = parents[parent].index;
+        }
+    }
+    float best = INFINITY;
+    uint index = colors;
+    for (uint i = 0U; i < (count == 0U ? colors : count); ++i) {
+        uint c = count == 0U ? i : list[i];
+        float3 gap = q - float3(palette[c]);
+        float distance = dot(gap, gap);
+        if (distance < best) {
+            best = distance;
+            index = c;
+        }
+    }
+    return index;
+}
 #endif
