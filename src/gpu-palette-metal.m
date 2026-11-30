@@ -416,7 +416,7 @@ sixel_gpu_palette_metal_prepare_device_locked(void)
 void
 sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
 {
-    static dispatch_once_t submitted[5][SIXEL_DIFFUSE_SIERRA3 + 1];
+    static dispatch_once_t submitted[6][SIXEL_DIFFUSE_SIERRA3 + 1];
     int program;
 
     if (method < SIXEL_DIFFUSE_NONE ||
@@ -432,6 +432,7 @@ sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
         case SIXEL_LUT_POLICY_5BIT: program = 2; break;
         case SIXEL_LUT_POLICY_6BIT: program = 3; break;
         case SIXEL_LUT_POLICY_GRIDLUT: program = 4; break;
+        case SIXEL_LUT_POLICY_CERTLUT: program = 5; break;
         default: break;
         }
     }

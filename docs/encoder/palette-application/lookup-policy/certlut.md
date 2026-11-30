@@ -24,7 +24,7 @@ nearest and second-nearest at cube center
 
 The top-level table has `64^3` entries because each initial cube spans four values on each byte channel.
 
-The Metal RGB8 implementation uses exact whole-cell certificates and boundary candidate lists, described under [Metal RGB8 execution](#metal-rgb8-execution). The CPU float32 implementation uses a kd-tree. Metal float32 uses affine cell certificates for plain RGBFLOAT32 palette mapping. The common policy name does not imply identical algorithms or guarantees across these representations.
+The Metal RGB8 implementation uses exact whole-cell certificates and boundary candidate lists, described under [Metal RGB8 execution](#metal-rgb8-execution). The CPU float32 implementation uses a kd-tree. Metal float32 uses affine cell certificates for plain and positional RGBFLOAT32 palette mapping. The common policy name does not imply identical algorithms or guarantees across these representations.
 
 ## Method
 
@@ -101,7 +101,7 @@ The CPU float32 representation is nearest-distance exact in its normalized polic
 
 The CPU 8-bit representation is approximate because a non-unit cube can be cached after checking only the center's nearest and second-nearest entries. Unit cells are exact for their individual byte-valued RGB coordinates, and many larger cubes will also have one true winner, but the current test does not prove that for every accepted cube.
 
-Metal float32 plain mapping for opaque gamma RGB uses the same normalized metric and tie order as CPU certlut. It retains boundary competitors when an affine bound or the winning distance is ambiguous under FP32 rounding. A 16³ grid divides cells with long candidate rows for palettes above 32 colors. A bounded repair list sends ambiguous queries to a host kd-tree with FP64 distances. Equal FP32 palettes reuse the completed GPU table. The Metal [host](../../../../src/lookup-policy-certlut-metal-float32.m) and [shader](../../../../src/lookup-policy-certlut-metal-float32.metal) own this path.
+Metal float32 plain mapping for opaque gamma RGB uses the same normalized metric and tie order as CPU certlut. It retains boundary competitors when an affine bound or the winning distance is ambiguous under FP32 rounding. A 16³ grid divides cells with long candidate rows for palettes above 32 colors. A bounded repair list sends ambiguous queries to a host kd-tree with FP64 distances. A-dither, X-dither, and blue-noise build a single 16³ or 32³ grid directly in parallel, depending on palette size. The positional cell bounds account for rounding in the dithered query, including queries just outside the nominal RGB interval. These modes use the same CPU certlut tie order when the GPU cannot certify a winner. Repeated applications with the same FP32 palette and frame size reuse the completed GPU table. The Metal [host](../../../../src/lookup-policy-certlut-metal-float32.m) and [shader](../../../../src/lookup-policy-certlut-metal-float32.metal) own this path.
 
 Tie order in the float32 tree can differ from an exhaustive scan, so its guarantee is nearest-distance exact rather than scan-index exact. For unequal-range float colorspaces, the normalized metric can also choose a different index from float32 `none`, which uses unnormalized stored coordinates.
 

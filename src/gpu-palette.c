@@ -419,7 +419,10 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
     if (lut_policy == SIXEL_LUT_POLICY_CERTLUT)
-        return method_for_diffuse == SIXEL_DIFFUSE_NONE;
+        return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+               method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+               method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+               method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
             lut_policy != SIXEL_LUT_POLICY_BLOCKCULL &&
@@ -492,8 +495,11 @@ sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
         }
     } else if (lut_policy == SIXEL_LUT_POLICY_5BIT ||
                lut_policy == SIXEL_LUT_POLICY_6BIT ||
-               lut_policy == SIXEL_LUT_POLICY_GRIDLUT) {
+               lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
+               lut_policy == SIXEL_LUT_POLICY_CERTLUT) {
         class_id = "lookup/gridlut.metal.float32";
+        if (lut_policy == SIXEL_LUT_POLICY_CERTLUT)
+            class_id = "lookup/certlut.metal.float32";
         if (lut_policy == SIXEL_LUT_POLICY_5BIT)
             class_id = "lookup/5bit.metal.float32";
         if (lut_policy == SIXEL_LUT_POLICY_6BIT)

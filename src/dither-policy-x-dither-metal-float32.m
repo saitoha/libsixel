@@ -108,10 +108,11 @@ sixel_x_rgbf32_reserve(id<MTLBuffer> *buffer, NSUInteger size)
 }
 
 /* Recreate the CPU positional expression before resolving overlapping
- * distance bounds in double. Use the first register when distances tie. */
+ * distance bounds in double with the lookup component's tie order. */
 static int
 sixel_x_rgbf32_exact_index(float const *pixel, float const *palette,
-    sixel_x_rgbf32_params_t const *params, size_t position)
+    sixel_x_rgbf32_params_t const *params, size_t position,
+    sixel_gpu_rgbf32_repair_index_t repair, int const *order)
 {
     double minimum, distance, difference;
     float query[3], noise;
@@ -126,6 +127,8 @@ sixel_x_rgbf32_exact_index(float const *pixel, float const *palette,
         noise = ((float)(phase & 511u) / 256.0f - 1.0f) * params->strength;
         query[channel] = pixel[channel] + noise * (32.0f / 255.0f);
     }
+    if (repair != NULL)
+        return repair(query, palette, order, (int)params->colors);
     index = -1;
     minimum = DBL_MAX;
     for (i = 0; i < params->colors; ++i) {
@@ -266,6 +269,8 @@ sixel_x_rgbf32_apply_to(
     sixel_index_t *packed_indexes, *packed_tail, *entry;
     uint32_t const *flags;
     uint32_t *counter;
+    sixel_gpu_rgbf32_repair_index_t repair;
+    int repair_order[SIXEL_PALETTE_MAX];
     uint32_t mask;
     NSUInteger tile, tiles, words, tile_edge, tile_columns;
     size_t slot;
@@ -540,6 +545,9 @@ sixel_x_rgbf32_apply_to(
             memcpy(g_x_rgbf32_build_palette, colors, palette_bytes);
             g_x_rgbf32_workspace_valid = 1;
         }
+        repair = program == NULL ? NULL : program->repair_index;
+        if (repair != NULL)
+            program->prepare_repair(colors, repair_order, (int)params.colors);
         /* Complete exact repairs before publishing any rows to the caller. */
         if (state != nil) {
             packed_indexes = [result contents];
@@ -552,7 +560,7 @@ sixel_x_rgbf32_apply_to(
                     entry = i < index_tail_start ? packed_indexes + i :
                         packed_tail + (i - index_tail_start);
                     index = sixel_x_rgbf32_exact_index(samples + 3U * i,
-                        colors, &params, i);
+                        colors, &params, i, repair, repair_order);
                     if (index < 0) goto invalid;
                     *entry = (sixel_index_t)index;
                 }
@@ -565,7 +573,7 @@ sixel_x_rgbf32_apply_to(
                         packed_tail + (i - index_tail_start);
                     if (*entry != 255U) continue;
                     index = sixel_x_rgbf32_exact_index(samples + 3U * i,
-                        colors, &params, i);
+                        colors, &params, i, repair, repair_order);
                     if (index < 0) goto invalid;
                     *entry = (sixel_index_t)index;
                     ++rechecks;
@@ -579,7 +587,7 @@ sixel_x_rgbf32_apply_to(
                         entry = i < index_tail_start ? packed_indexes + i :
                             packed_tail + (i - index_tail_start);
                         index = sixel_x_rgbf32_exact_index(samples + 3U * i,
-                            colors, &params, i);
+                            colors, &params, i, repair, repair_order);
                         if (index < 0) goto invalid;
                         *entry = (sixel_index_t)index;
                         ++rechecks;
@@ -595,7 +603,7 @@ sixel_x_rgbf32_apply_to(
                     continue;
                 }
                 index = sixel_x_rgbf32_exact_index(samples + 3U * i,
-                    colors, &params, i);
+                    colors, &params, i, repair, repair_order);
                 if (index < 0) goto invalid;
                 indexes[i] = (uint16_t)index;
                 ++rechecks;

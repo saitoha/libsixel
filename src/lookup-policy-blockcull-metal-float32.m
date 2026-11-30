@@ -369,6 +369,7 @@ blockcull_fp32_describe(sixel_gpu_blockcull_rgbf32_interface_t const *self,
         return SIXEL_BAD_ARGUMENT;
     }
     memset(view, 0, sizeof(*view));
+    memset(view, 0, sizeof(*view));
     view->logical_name = "blockcull";
     view->chunks = blockcull_fp32_query_source;
     view->chunk_count = sizeof(blockcull_fp32_query_source) /

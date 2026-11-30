@@ -337,6 +337,7 @@ ordered_fp32_describe(sixel_gpu_lookup_rgbf32_interface_t const *self,
     if (view == NULL || ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
+    memset(view, 0, sizeof(*view));
     view->logical_name = "ordered";
     view->chunks = ordered_fp32_source;
     view->chunk_count = sizeof(ordered_fp32_source) /
