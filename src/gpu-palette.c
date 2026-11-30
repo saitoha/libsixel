@@ -797,7 +797,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             status = cell->vtbl->map_native(cell,
                 (float const *)request->pixels, request->pixel_count,
                 request->palette_float, request->ncolors, request->dest,
-                request->fp32_dest_scratch, request->metal_input);
+                request->dest_scratch, request->metal_input);
             cell->vtbl->unref(cell);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
@@ -820,7 +820,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             fs = object;
             status = cell_feedback
                 ? fs->vtbl->apply_cells(fs, &fs_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : fs->vtbl->apply(fs, &fs_request, request->dest);
             fs->vtbl->unref(fs);
@@ -837,7 +837,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             atkinson = object;
             status = cell_feedback
                 ? atkinson->vtbl->apply_cells(atkinson, &atkinson_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : atkinson->vtbl->apply(atkinson, &atkinson_request,
                     request->dest);
@@ -855,7 +855,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             jajuni = object;
             status = cell_feedback
                 ? jajuni->vtbl->apply_cells(jajuni, &jajuni_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : jajuni->vtbl->apply(jajuni, &jajuni_request, request->dest);
             jajuni->vtbl->unref(jajuni);
@@ -872,7 +872,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             stucki = object;
             status = cell_feedback
                 ? stucki->vtbl->apply_cells(stucki, &stucki_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : stucki->vtbl->apply(stucki, &stucki_request, request->dest);
             stucki->vtbl->unref(stucki);
@@ -889,7 +889,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             burkes = object;
             status = cell_feedback
                 ? burkes->vtbl->apply_cells(burkes, &burkes_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : burkes->vtbl->apply(burkes, &burkes_request, request->dest);
             burkes->vtbl->unref(burkes);
@@ -906,7 +906,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra1 = object;
             status = cell_feedback
                 ? sierra1->vtbl->apply_cells(sierra1, &sierra1_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : sierra1->vtbl->apply(sierra1, &sierra1_request,
                     request->dest);
@@ -924,7 +924,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra2 = object;
             status = cell_feedback
                 ? sierra2->vtbl->apply_cells(sierra2, &sierra2_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : sierra2->vtbl->apply(sierra2, &sierra2_request,
                     request->dest);
@@ -942,7 +942,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             sierra3 = object;
             status = cell_feedback
                 ? sierra3->vtbl->apply_cells(sierra3, &sierra3_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : sierra3->vtbl->apply(sierra3, &sierra3_request,
                     request->dest);
@@ -960,7 +960,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             lso2 = object;
             status = cell_feedback
                 ? lso2->vtbl->apply_cells(lso2, &lso2_request,
-                    request->metal_input, request->fp32_dest_scratch,
+                    request->metal_input, request->dest_scratch,
                     request->dest)
                 : lso2->vtbl->apply(lso2, &lso2_request, request->dest);
             lso2->vtbl->unref(lso2);
@@ -977,12 +977,12 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             blue_request.gradient_width = request->bluenoise_gradient_width;
             blue_request.gradient_height = request->bluenoise_gradient_height;
             bluenoise = object;
-            if (request->fp32_dest_scratch && request->metal_input != NULL) {
+            if (request->dest_scratch && request->metal_input != NULL) {
                 status = bluenoise->vtbl->apply_in_native_scratch(bluenoise,
                     &blue_request, lookup_program, request->metal_input,
                     request->dest);
             } else {
-                status = (request->fp32_dest_scratch
+                status = (request->dest_scratch
                     ? bluenoise->vtbl->apply_in_scratch
                     : bluenoise->vtbl->apply_with_lookup)(bluenoise,
                     &blue_request, lookup_program, request->dest);
@@ -991,7 +991,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             positional = object;
-            if (request->fp32_dest_scratch && request->metal_input != NULL) {
+            if (request->dest_scratch && request->metal_input != NULL) {
                 status = positional->vtbl->apply_in_native_scratch(positional,
                     (float const *)request->pixels, request->width,
                     request->height, request->palette_float, request->ncolors,
@@ -999,7 +999,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                     request->positional_strength_override, lookup_program,
                     request->metal_input, request->dest);
             } else {
-                status = (request->fp32_dest_scratch
+                status = (request->dest_scratch
                     ? positional->vtbl->apply_in_scratch
                     : positional->vtbl->apply_with_lookup)(positional,
                     (float const *)request->pixels, request->width,

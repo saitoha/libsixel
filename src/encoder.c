@@ -149,6 +149,7 @@
 #include "gpu-program.h"
 #include "lookup-policy-5bit-metal-float32.h"
 #include "lookup-policy-6bit-metal-float32.h"
+#include "lookup-policy-certlut-gpu.h"
 #include "lookup-policy-certlut-metal-float32.h"
 #include "lookup-policy-gridlut-metal-float32.h"
 #include "lookup-policy-blockcull-metal-float32.h"
@@ -20604,6 +20605,9 @@ sixel_encoder_encode_owned(
         } else if (encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT &&
                    encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
             sixel_lookup_gridlut_metal_8bit_prepare_async();
+        } else if (encoder->lut_policy == SIXEL_LUT_POLICY_CERTLUT &&
+                   encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
+            sixel_lookup_certlut_metal_8bit_prepare_async();
         } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
                    encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
             sixel_gpu_palette_metal_prepare_async(SIXEL_DIFFUSE_NONE,

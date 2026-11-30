@@ -974,6 +974,135 @@ end:
     return status;
 }
 
+/* The lookup plan has already leased a table. Plain kernels bind only
+ * that workspace and the input and output planes. */
+static SIXELSTATUS
+sixel_gpu_metal_apply_plain(sixel_gpu_palette_request_t const *r,
+    sixel_gpu_program_t const *program,
+    sixel_gpu_lookup_binding_view_t const *binding)
+{
+    struct {
+        uint32_t count, input_tail, index_tail;
+    } params;
+    sixel_gpu_lookup_program_view_t const *view;
+    sixel_gpu_lookup_build_pass_t const *pass;
+    id<MTLBuffer> source, dest, tail, index_tail, table;
+    id<MTLCommandBuffer> command;
+    id<MTLComputeCommandEncoder> encoder;
+    id<MTLComputePipelineState> pipeline;
+    size_t bytes, borrowed, uploaded, direct, i;
+    NSUInteger threads;
+    uint32_t zero;
+    uint64_t submitted;
+    uintptr_t input_address, output_address;
+    int trace;
+    SIXELSTATUS status;
+
+    view = &program->view;
+    table = ((gpu_native_buffer_t *)binding->workspace)->native;
+    status = SIXEL_BAD_ALLOCATION;
+    bytes = r->pixel_count * 3U;
+    zero = 0U;
+    trace = sixel_trace_topic_is_enabled("gpu_wait");
+    source = sixel_gpu_metal_borrow_pages(g_sixel_gpu_metal_device, r->pixels,
+        bytes, 3U, &borrowed);
+    dest = [sixel_gpu_metal_frame_buffer(r->dest_buffer, r->dest,
+                                       r->pixel_count) retain];
+    direct = dest == nil ? 0U : r->pixel_count;
+    if (dest == nil && r->dest_scratch)
+        dest = sixel_gpu_metal_borrow_pages(g_sixel_gpu_metal_device, r->dest,
+            r->pixel_count, 1U, &direct);
+    input_address = (uintptr_t)r->pixels;
+    output_address = (uintptr_t)r->dest;
+    /* Public destinations may alias the input. Stage their indexes until
+     * reads from the borrowed RGB pages have completed. */
+    if (source != nil && (output_address >= input_address
+            ? output_address - input_address < bytes
+            : input_address - output_address < r->pixel_count)) {
+        [dest release];
+        dest = nil;
+        direct = 0U;
+    }
+    uploaded = bytes - borrowed;
+    tail = uploaded == 0U ? source : sixel_gpu_metal_upload_buffer(
+        &g_sixel_gpu_metal_pixel_buffer, r->pixels + borrowed, uploaded);
+    index_tail = direct == r->pixel_count ? dest :
+        sixel_gpu_metal_ensure_buffer(&g_sixel_gpu_metal_result_buffer,
+                                      r->pixel_count - direct);
+    if (tail == nil || index_tail == nil) goto end;
+
+    command = [g_sixel_gpu_metal_queue commandBuffer];
+    encoder = [command computeCommandEncoder];
+    if (encoder == nil) goto end;
+    [encoder setBytes:&view->ncolors length:sizeof(uint32_t) atIndex:1];
+    [encoder setBuffer:table offset:0 atIndex:3];
+    if (binding->needs_build) {
+        [encoder setBytes:view->palette length:view->ncolors * 3U atIndex:0];
+        [encoder setBytes:view->constants_size == 0 ? &zero : view->constants
+            length:view->constants_size == 0 ? sizeof(zero)
+                : view->constants_size atIndex:2];
+        for (i = 0; i < view->build_pass_count; ++i) {
+            pass = &view->build_passes[i];
+            [encoder setComputePipelineState:program->compiled->pipelines[i]];
+            [encoder dispatchThreadgroups:
+                MTLSizeMake(pass->groups[0], pass->groups[1], pass->groups[2])
+                threadsPerThreadgroup:MTLSizeMake(pass->threads[0],
+                    pass->threads[1], pass->threads[2])];
+        }
+    }
+    params.count = (uint32_t)r->pixel_count;
+    params.input_tail = source == nil ? params.count :
+        (uint32_t)(borrowed / 3U);
+    params.index_tail = dest == nil ? params.count : (uint32_t)direct;
+    pipeline = [program->compiled->pipelines lastObject];
+    [encoder setComputePipelineState:pipeline];
+    [encoder setBytes:&params length:sizeof(params) atIndex:4];
+    [encoder setBuffer:source == nil ? tail : source offset:0 atIndex:5];
+    [encoder setBuffer:tail offset:0 atIndex:6];
+    [encoder setBuffer:dest == nil ? index_tail : dest offset:0 atIndex:7];
+    [encoder setBuffer:index_tail offset:0 atIndex:8];
+    threads = [pipeline threadExecutionWidth] * 8U;
+    if (threads > [pipeline maxTotalThreadsPerThreadgroup])
+        threads = [pipeline threadExecutionWidth];
+    [encoder dispatchThreadgroups:
+        MTLSizeMake((r->pixel_count - 1U) / threads + 1U, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+    [encoder endEncoding];
+    submitted = trace ? sixel_gpu_metal_host_tick() : 0U;
+    [command commit];
+    [command waitUntilCompleted];
+    if (trace)
+        sixel_gpu_metal_trace_wait(command, "8bit.plain", submitted,
+                                   sixel_gpu_metal_host_tick());
+    sixel_gpu_statistics_record_metal(command);
+    status = SIXEL_RUNTIME_ERROR;
+    if ([command status] != MTLCommandBufferStatusCompleted) {
+        sixel_helper_set_additional_message(
+            "gpu palette apply: Metal plain lookup command failed.");
+        goto end;
+    }
+    if (direct < r->pixel_count)
+        memcpy(r->dest + direct, [index_tail contents],
+               r->pixel_count - direct);
+    if (r->accumulation_result_mask != NULL)
+        memset(r->accumulation_result_mask, 0, r->pixel_count);
+    if (sixel_trace_topic_is_enabled("gpu_contract")) {
+        fprintf(stderr, "LSXGPU2|consumer=palette-apply|kernel=%s\n"
+            "LSXGPU3|lookup=%s|table=%s\n"
+            "LSXGPU3|lookup=%s|plain=1|input_copy_bytes=%" SIXEL_PRI_SIZE
+            "|index_copy_bytes=%" SIXEL_PRI_SIZE "\n",
+            view->logical_name, view->logical_name,
+            binding->needs_build ? "rebuild" : "reuse", view->logical_name,
+            SIXEL_PRINTF_SIZE(uploaded),
+            SIXEL_PRINTF_SIZE(r->pixel_count - direct));
+    }
+    status = SIXEL_OK;
+end:
+    [source release];
+    [dest release];
+    return status;
+}
+
 SIXELSTATUS
 sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
 {
@@ -1124,6 +1253,22 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
                     binding_view.workspace->vtbl->size(binding_view.workspace)
                         < program_view->workspace_size) {
                 status = SIXEL_BAD_ARGUMENT;
+                goto end;
+            }
+            if ([program->compiled->pipelines count] ==
+                    program_view->build_pass_count + 2U &&
+                    program_view->constants_size <= 4096U &&
+                    request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+                    request->transparent_mask == NULL &&
+                    !request->sixdelta_enabled &&
+                    !request->has_6delta_accumulation &&
+                    request->cancel == NULL && request->rows_ready == NULL &&
+                    request->test_hooks == NULL &&
+                    (request->accumulation_result_mask == NULL ||
+                     request->accumulation_result_mask_size >=
+                        request->pixel_count)) {
+                status = sixel_gpu_metal_apply_plain(request, program,
+                                                    &binding_view);
                 goto end;
             }
             configuration_buffer = [g_sixel_gpu_metal_device
@@ -1298,7 +1443,8 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
         pipeline = lookup_run.pipeline;
         lookup_buffer = lookup_run.buffers[5];
         if (generic) {
-            pipeline = [program->compiled->pipelines lastObject];
+            pipeline =
+                program->compiled->pipelines[program_view->build_pass_count];
             workspace = (gpu_native_buffer_t *)binding_view.workspace;
             lookup_buffer = workspace->native;
         }

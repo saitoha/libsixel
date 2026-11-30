@@ -37,6 +37,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-vptree-gpu.metal \
     $(srcdir)/lookup-policy-rbc-gpu.metal \
     $(srcdir)/lookup-policy-mahalanobis-gpu.metal \
+    $(srcdir)/lookup-policy-certlut-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-certlut-metal-8bit.metal \
     $(srcdir)/palette-heckbert-gpu.metal \
     $(srcdir)/palette-ward.metal \

@@ -7,11 +7,14 @@
 #include "threading.h"
 #include "sixel_atomic.h"
 #if defined(HAVE_METAL)
+#include <dispatch/dispatch.h>
 #include <pthread.h>
+#include "dither-policy-gpu.h"
 #endif
 /* The readable source is lookup-policy-certlut-metal-8bit.metal. */
 static char const * const certlut_chunks[] = {
 #include <generated-metal/lookup-policy-certlut-metal-8bit-shader.inc.h>
+#include <generated-metal/lookup-policy-certlut-metal-8bit-apply-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-certlut-gpu.glsl. */
@@ -85,6 +88,8 @@ static struct {
     unsigned int count;
 } certlut_metal_byte_idle;
 
+#endif
+
 static int
 certlut_metal_byte_table(certlut_plan_t const *plan)
 {
@@ -92,6 +97,7 @@ certlut_metal_byte_table(certlut_plan_t const *plan)
         plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_BYTE;
 }
 
+#if defined(HAVE_METAL)
 static void
 certlut_metal_byte_borrow(certlut_plan_t *plan)
 {
@@ -172,6 +178,8 @@ certlut_describe(sixel_gpu_lookup_plan_interface_t const *self,
     memset(view, 0, sizeof(*view));
     view->program_format = "metal.lookup-rgb8.v1";
     view->logical_name = "certlut";
+    if (certlut_metal_byte_table(plan))
+        view->metal_plain_entry = "certlut_apply_plain";
     view->chunks = certlut_chunks;
     view->chunk_count = sizeof(certlut_chunks) /
         sizeof(certlut_chunks[0]);
@@ -352,6 +360,62 @@ certlut_unref(sixel_gpu_lookup_preparer_interface_t *self)
     sixel_allocator_unref(allocator);
 }
 
+static void
+certlut_set_build_passes(certlut_plan_t *plan)
+{
+    int webgpu;
+
+    webgpu = plan->webgpu;
+    plan->passes[0].entry_point = "certlut_pack";
+    /* WGSL writes one four-color vector per lane. */
+    plan->passes[0].groups[0] = webgpu ? 2 : 8;
+    plan->passes[0].threads[0] = 32;
+    plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
+    plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
+    /* Select the cell domain at build time without a query binding. */
+    plan->passes[1].entry_point = webgpu && plan->fractional
+        ? "certlut_build_fractional" : "certlut_build";
+    plan->passes[1].groups[0] = CERTLUT_CELLS / 32;
+    plan->passes[1].threads[0] = 32;
+    plan->passes[1].groups[1] = plan->passes[1].groups[2] = 1;
+    plan->passes[1].threads[1] = plan->passes[1].threads[2] = 1;
+}
+
+#if defined(HAVE_METAL)
+static void
+certlut_metal_byte_precompile(void *context)
+{
+    certlut_plan_t plan;
+    sixel_gpu_lookup_program_view_t view;
+
+    (void)context;
+    memset(&plan, 0, sizeof(plan));
+    plan.count = 1U;
+    plan.query_kind = SIXEL_GPU_LOOKUP_QUERY_BYTE;
+    certlut_set_build_passes(&plan);
+    if (certlut_describe(&plan.iface, &view) == SIXEL_OK) {
+        sixel_gpu_metal_precompile_lookup(&view,
+            sixel_gpu_dither_byte_program(SIXEL_DIFFUSE_NONE));
+    }
+}
+
+static void
+certlut_metal_byte_schedule(void *context)
+{
+    (void)context;
+    dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+        NULL, certlut_metal_byte_precompile);
+}
+
+void
+sixel_lookup_certlut_metal_8bit_prepare_async(void)
+{
+    static dispatch_once_t submitted;
+
+    dispatch_once_f(&submitted, NULL, certlut_metal_byte_schedule);
+}
+#endif
+
 static SIXELSTATUS
 certlut_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     sixel_lookup_execution_request_t const *request,
@@ -434,19 +498,7 @@ certlut_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->fractional = request->query_kind ==
             SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
         memcpy(plan->palette, entries.entries, plan->count * 3U);
-        plan->passes[0].entry_point = "certlut_pack";
-        /* WGSL writes one four-color vector per lane. */
-        plan->passes[0].groups[0] = webgpu ? 2 : 8;
-        plan->passes[0].threads[0] = 32;
-        plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
-        plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
-        /* Select the cell domain at build time without a query binding. */
-        plan->passes[1].entry_point = webgpu && plan->fractional
-            ? "certlut_build_fractional" : "certlut_build";
-        plan->passes[1].groups[0] = CERTLUT_CELLS / 32;
-        plan->passes[1].threads[0] = 32;
-        plan->passes[1].groups[1] = plan->passes[1].groups[2] = 1;
-        plan->passes[1].threads[1] = plan->passes[1].threads[2] = 1;
+        certlut_set_build_passes(plan);
         if (preparer->cached != NULL) {
             certlut_plan_unref(&preparer->cached->iface);
         }

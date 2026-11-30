@@ -35,4 +35,9 @@ SIXEL_INTERNAL_API SIXELSTATUS sixel_gpu_program_prepare(
     sixel_gpu_device_interface_t *, sixel_gpu_lookup_plan_interface_t *,
     sixel_gpu_dither_program_t const *, sixel_gpu_program_t **);
 SIXEL_INTERNAL_API void sixel_gpu_program_destroy(sixel_gpu_program_t *);
+#if defined(HAVE_METAL)
+void sixel_gpu_metal_precompile_lookup(
+    sixel_gpu_lookup_program_view_t const *,
+    sixel_gpu_dither_program_t const *);
+#endif
 #endif
