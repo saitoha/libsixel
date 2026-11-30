@@ -17,6 +17,10 @@ test_certlut_metal_float32_indexes(int argc, char **argv)
 {
 #if defined(HAVE_METAL)
     static int const sizes[] = { 2, 16, 256, 256, 256 };
+    static int const methods[] = {
+        SIXEL_DIFFUSE_NONE, SIXEL_DIFFUSE_A_DITHER, SIXEL_DIFFUSE_X_DITHER,
+        SIXEL_DIFFUSE_BLUENOISE_DITHER
+    };
     enum { count = 4112 };
     float pixels[count][3], palette[256][3];
     unsigned char bytes[256 * 3];
@@ -26,9 +30,10 @@ test_certlut_metal_float32_indexes(int argc, char **argv)
     sixel_lookup_policy_interface_t *cpu;
     sixel_lookup_policy_prepare_request_t prepare;
     sixel_gpu_palette_request_t request;
+    sixel_dither_policy_options_t blue;
     void *object;
     uint32_t rng;
-    unsigned int pass;
+    unsigned int pass, method, methods_count;
     int i, c, repeat, expected, result;
 
     (void)argc;
@@ -67,6 +72,10 @@ test_certlut_metal_float32_indexes(int argc, char **argv)
     request.palette_float_depth = sizeof(palette[0]);
     request.palette_float_size = sizeof(palette);
     request.dest = actual;
+    request.positional_strength_override = 1;
+    memset(&blue, 0, sizeof(blue));
+    blue.bluenoise_size = 64;
+    request.bluenoise_fp32_options = &blue;
 
     rng = 7U;
     for (pass = 0; pass < sizeof(sizes) / sizeof(*sizes); ++pass) {
@@ -100,16 +109,26 @@ test_certlut_metal_float32_indexes(int argc, char **argv)
         }
 
         if (cpu->vtbl->prepare(cpu, &prepare) != SIXEL_OK) goto end;
-        for (repeat = 0; repeat < 2; ++repeat) {
-            if (sixel_gpu_palette_apply(&request) != SIXEL_OK) goto end;
-            for (i = 0; i < count; ++i) {
-                expected = cpu->vtbl->map_pixel(cpu,
-                    (unsigned char const *)pixels[i]);
-                if ((int)actual[i] != expected) {
-                    fprintf(stderr,
-                        "certlut pass %u pixel %d: CPU %d Metal %u\n",
-                        pass, i, expected, (unsigned int)actual[i]);
+        /* Zero strength preserves the exact bisector in the first pass. */
+        methods_count = pass < 4 ? sizeof(methods) / sizeof(*methods) : 1U;
+        for (method = 0; method < methods_count; ++method) {
+            request.method_for_diffuse = methods[method];
+            for (repeat = 0; repeat < 2; ++repeat) {
+                if (sixel_gpu_palette_apply(&request) != SIXEL_OK) {
+                    fprintf(stderr, "certlut Metal method %d failed: %s\n",
+                        methods[method],
+                        sixel_helper_get_additional_message());
                     goto end;
+                }
+                for (i = 0; i < count; ++i) {
+                    expected = cpu->vtbl->map_pixel(cpu,
+                        (unsigned char const *)pixels[i]);
+                    if ((int)actual[i] != expected) {
+                        fprintf(stderr, "certlut method %d pass %u pixel %d: "
+                            "CPU %d Metal %u\n", methods[method], pass, i,
+                            expected, (unsigned int)actual[i]);
+                        goto end;
+                    }
                 }
             }
         }

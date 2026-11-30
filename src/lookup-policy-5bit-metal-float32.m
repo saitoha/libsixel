@@ -394,6 +394,7 @@ dense5_fp32_describe(sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
         return SIXEL_BAD_ARGUMENT;
     }
     side = ncolors <= 32 ? 16U : 64U;
+    memset(view, 0, sizeof(*view));
     view->logical_name = "5bit";
     view->chunks = dense5_fp32_source;
     view->chunk_count = sizeof(dense5_fp32_source) /

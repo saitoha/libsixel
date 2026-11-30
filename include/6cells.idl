@@ -1768,7 +1768,14 @@ coclass dither_policy_none_webgpu_8bit {
  * lane and resolves ties within FP32 for feedback. Padded lanes pass
  * nonfinite queries and still join the tile bounds reduction. Both
  * tile functions use threadgroup scratch for up to 256 color indexes.
- * Source chunks have process lifetime. */
+ * Source chunks have process lifetime.
+ * Optional repair callbacks preserve lookup-specific tie semantics. The
+ * caller supplies ncolors entries and keeps the order for one apply. */
+typedef void (*sixel_gpu_rgbf32_prepare_repair_t)(
+    float const *palette, int *order, int colors);
+typedef sixel_index_t (*sixel_gpu_rgbf32_repair_index_t)(
+    float const *query, float const *palette, int const *order, int colors);
+
 struct gpu_lookup_rgbf32_program_view {
     char const *logical_name;
     char const * const *chunks;
@@ -1778,6 +1785,8 @@ struct gpu_lookup_rgbf32_program_view {
     unsigned int build_groups;
     unsigned int build_threads;
     unsigned int tile_edge;
+    sixel_gpu_rgbf32_prepare_repair_t prepare_repair;
+    sixel_gpu_rgbf32_repair_index_t repair_index;
 };
 
 /* A dense RGBFLOAT32 lookup borrows RGB triples and writes caller-owned

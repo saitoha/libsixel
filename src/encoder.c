@@ -20570,7 +20570,8 @@ sixel_encoder_encode_owned(
             !encoder->sixdelta_enabled) {
         if (((encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
               encoder->lut_policy == SIXEL_LUT_POLICY_6BIT ||
-              encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT) &&
+              encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
+              encoder->lut_policy == SIXEL_LUT_POLICY_CERTLUT) &&
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
              encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
              sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
@@ -20606,8 +20607,10 @@ sixel_encoder_encode_owned(
                    encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
             sixel_lookup_gridlut_metal_8bit_prepare_async();
         } else if (encoder->lut_policy == SIXEL_LUT_POLICY_CERTLUT &&
-                   encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
-            sixel_lookup_certlut_metal_8bit_prepare_async();
+                   encoder->precision_requested ==
+                       SIXEL_OPTION_PRECISION_8BIT) {
+            sixel_lookup_certlut_metal_8bit_prepare_async(
+                encoder->method_for_diffuse);
         } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
                    encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
             sixel_gpu_palette_metal_prepare_async(SIXEL_DIFFUSE_NONE,

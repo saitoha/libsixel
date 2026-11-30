@@ -11,6 +11,11 @@ struct CertlutFloat32Params {
     uint count, colors, source_tail, index_tail, bounded_palette, bits;
 };
 
+#if defined(CERTLUT_FP32_POSITIONAL)
+constant float certlut_float32_uncertainty = 0x1p-16f;
+constant float certlut_float32_halo = 0x1p-5f;
+#endif
+
 constant uint certlut_float32_coarse_cells = 4096U;
 constant uint certlut_float32_repair_limit = 4096U;
 
@@ -31,6 +36,13 @@ static void certlut_float32_build_cell(
     float step = 1.0f / float(face);
     float3 low = float3(xyz) * step;
     float3 high = low + step;
+#if defined(CERTLUT_FP32_POSITIONAL)
+    // Include the CPU query even when it rounds across a cell edge.
+    low -= certlut_float32_uncertainty +
+        select(float3(0.0f), float3(certlut_float32_halo), xyz == 0U);
+    high += certlut_float32_uncertainty +
+        select(float3(0.0f), float3(certlut_float32_halo), xyz == mask);
+#endif
     float3 center = (low + high) * 0.5f;
     float best = INFINITY;
     float3 seed = float3(palette[0]);
@@ -98,26 +110,37 @@ static float certlut_float32_min(float4 a)
 /* Return a register only when FP32 error cannot close the distance gap. */
 static uint certlut_float32_certified(float3 q,
     constant packed_float3 *palette, uint colors,
-    device const CertlutFloat32Cell *table, bool bounded_palette, uint bits)
+    device const CertlutFloat32Cell *table, bool bounded_palette, uint bits,
+    float error)
 {
     if (colors == 1U) return 0U;
     if (!all(isfinite(q))) return colors;
-    bool bounded = bounded_palette &&
-                   all(q >= 0.0f) &&
-                   all(q <= 1.0f);
+#if defined(CERTLUT_FP32_POSITIONAL)
+    bool bounded = error <= certlut_float32_uncertainty &&
+                   all(q >= -certlut_float32_halo) &&
+                   all(q <= 1.0f + certlut_float32_halo);
+#else
+    bool bounded = bounded_palette && all(q >= 0.0f) && all(q <= 1.0f);
+#endif
     uint face = 1U << bits;
     uint3 xyz = min(uint3(clamp(q, 0.0f, 1.0f) * float(face)), face - 1U);
+#if defined(CERTLUT_FP32_POSITIONAL)
+    uint address = (xyz.x << (2U * bits)) | (xyz.y << bits) | xyz.z;
+#else
     uint3 coarse = xyz >> (bits - 4U);
     uint address = (coarse.x << 8U) | (coarse.y << 4U) | coarse.z;
+#endif
     device const CertlutFloat32Cell *entry = table + address;
     uint first = bounded ? entry->head.x : 0U;
     uint count = first & 255U;
+#if !defined(CERTLUT_FP32_POSITIONAL)
     if (bounded && bits == 5U && (count == 0U || count > 4U)) {
         address = (xyz.x << 10U) | (xyz.y << 5U) | xyz.z;
         entry = table + certlut_float32_coarse_cells + address;
         first = entry->head.x;
         count = first & 255U;
     }
+#endif
     if (count == 1U) return first >> 8U;
 
     float best = INFINITY, second = INFINITY;
@@ -176,10 +199,40 @@ static uint certlut_float32_certified(float3 q,
         }
     }
     if (!isfinite(second)) return colors;
-    float clear = second - best;
-    return clear > second * 0x1p-19f + 0x1p-118f ? index : colors;
+    float clear = (second - best) - (second * 0x1p-19f + 0x1p-118f);
+    if (!(clear > 0.0f)) return colors;
+#if defined(CERTLUT_FP32_POSITIONAL)
+    // Bound the change in the distance difference after shifting the query.
+    if (!(clear * clear > (64.0f * error * error) * second + 0x1p-116f))
+        return colors;
+#endif
+    return index;
 }
 
+#if defined(CERTLUT_FP32_POSITIONAL)
+static uint lookup_rgbf32_certified(float3 q,
+    constant packed_float3 *palette, uint colors,
+    device const uchar *workspace, float error)
+{
+    return certlut_float32_certified(q, palette, colors,
+        (device const CertlutFloat32Cell *)workspace, false,
+        colors <= 32U ? 4U : 5U, error);
+}
+
+/* Accel: LOOKUP-CERTLUT metal-fp32 */
+kernel void certlut_float32_build_positional(
+    constant packed_float3 *palette [[buffer(0)]],
+    constant uint2 &counts [[buffer(1)]],
+    device CertlutFloat32Cell *table [[buffer(2)]],
+    uint cell [[thread_position_in_grid]])
+{
+    // Build directly at the query resolution so neighboring cells can run
+    // in parallel, including the fine cells of larger palettes.
+    uint bits = counts.y <= 32U ? 4U : 5U;
+    certlut_float32_build_cell(palette, table[cell], nullptr, counts.y,
+                              bits, cell);
+}
+#else
 /* Accel: LOOKUP-CERTLUT metal-fp32 */
 kernel void certlut_float32_build(
     constant packed_float3 *palette [[buffer(0)]],
@@ -237,7 +290,8 @@ kernel void sixel_gpu_palette_rgbf32_certlut(
         return;
     }
     uint index = certlut_float32_certified(q, palette, p.colors, table,
-                                            p.bounded_palette != 0U, p.bits);
+                                            p.bounded_palette != 0U, p.bits,
+                                            0.0f);
     if (index < p.colors) {
         *out = uchar(index);
         return;
@@ -246,3 +300,4 @@ kernel void sixel_gpu_palette_rgbf32_certlut(
                                           memory_order_relaxed);
     if (slot < certlut_float32_repair_limit) repairs[slot] = gid;
 }
+#endif

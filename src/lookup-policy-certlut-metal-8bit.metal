@@ -33,21 +33,20 @@ kernel void certlut_pack(constant uchar *palette [[buffer(0)]],
 static uint certlut_nearest(int3 query, uint count,
     device const uint *table)
 {
-    uint best, i;
-    uint4 packed, scores;
+    uint i;
+    uint4 packed, scores, best;
     int4 dr, dg, db;
-    best = 0xffffffffu;
+    best = uint4(0xffffffffu);
     for (i = 0; i < (count+3u)/4u; ++i) {
         packed = ((device const uint4 *)table)[i];
         dr = int4(packed&255u)-query.x;
         dg = int4((packed>>8)&255u)-query.y;
         db = int4((packed>>16)&255u)-query.z;
         scores = (uint4(dr*dr+dg*dg+db*db)<<8) | (packed>>24);
-        best = min(best,min(min(scores.x,scores.y),
-            min(scores.z,scores.w)));
+        best = min(best, scores);
     }
-    // The index breaks ties after distance, regardless of candidate order.
-    return best&255u;
+    // Reduce independent lanes once. The packed index still breaks ties.
+    return min(min(best.x, best.y), min(best.z, best.w)) & 255u;
 }
 // Retain every color that can beat or tie the center winner in the cell.
 // Squared-distance differences are affine, so their exact box minimum

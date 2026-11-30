@@ -387,32 +387,37 @@ certlut_metal_byte_precompile(void *context)
 {
     certlut_plan_t plan;
     sixel_gpu_lookup_program_view_t view;
+    int method;
 
-    (void)context;
+    method = (int)(uintptr_t)context;
     memset(&plan, 0, sizeof(plan));
     plan.count = 1U;
     plan.query_kind = SIXEL_GPU_LOOKUP_QUERY_BYTE;
     certlut_set_build_passes(&plan);
     if (certlut_describe(&plan.iface, &view) == SIXEL_OK) {
         sixel_gpu_metal_precompile_lookup(&view,
-            sixel_gpu_dither_byte_program(SIXEL_DIFFUSE_NONE));
+            sixel_gpu_dither_byte_program(method));
     }
 }
 
 static void
 certlut_metal_byte_schedule(void *context)
 {
-    (void)context;
     dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
-        NULL, certlut_metal_byte_precompile);
+        context, certlut_metal_byte_precompile);
 }
 
 void
-sixel_lookup_certlut_metal_8bit_prepare_async(void)
+sixel_lookup_certlut_metal_8bit_prepare_async(int method)
 {
-    static dispatch_once_t submitted;
+    static dispatch_once_t submitted[SIXEL_DIFFUSE_BLUENOISE_DITHER + 1];
 
-    dispatch_once_f(&submitted, NULL, certlut_metal_byte_schedule);
+    if (method < SIXEL_DIFFUSE_NONE ||
+            method > SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+            sixel_gpu_dither_byte_program(method) == NULL) return;
+    /* Fused byte pipelines include the selected positional dither shader. */
+    dispatch_once_f(&submitted[method], (void *)(uintptr_t)method,
+                    certlut_metal_byte_schedule);
 }
 #endif
 
