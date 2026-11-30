@@ -11,6 +11,7 @@ struct GridlutFloat32Params {
     uint count, colors, source_tail, index_tail, bounded_palette;
 };
 
+constant float gridlut_float32_uncertainty = 0x1p-16f;
 constant float gridlut_float32_halo = 1.0f / 32.0f;
 constant uint gridlut_float32_repair_limit = 4096U;
 
@@ -19,12 +20,9 @@ static float gridlut_float32_squared(float3 v)
     return (v.x * v.x + v.y * v.y) + v.z * v.z;
 }
 
-/* Accel: LOOKUP-GRIDLUT metal-fp32 */
-kernel void gridlut_float32_build(
-    constant packed_float3 *palette [[buffer(0)]],
-    device GridlutFloat32Cell *table [[buffer(1)]],
-    constant GridlutFloat32Params &p [[buffer(2)]],
-    uint cell [[thread_position_in_grid]])
+static void gridlut_float32_build_cell(
+    constant packed_float3 *palette, device GridlutFloat32Cell *table,
+    uint colors, uint cell, float uncertainty)
 {
     if (cell >= 4096U) return;
     uint3 xyz = uint3(cell >> 8U, (cell >> 4U) & 15U, cell & 15U);
@@ -34,10 +32,10 @@ kernel void gridlut_float32_build(
     low = select(low, -gridlut_float32_halo, xyz == 0U);
     high = select(high, 1.0f + gridlut_float32_halo, xyz == 15U);
     float3 center = (low + high) * 0.5f;
-    float3 span = high - low;
+    float3 span = high - low + 2.0f * uncertainty;
     float best = INFINITY;
     float3 seed = float3(palette[0]);
-    for (uint i = 0; i < p.colors; ++i) {
+    for (uint i = 0; i < colors; ++i) {
         float3 color = float3(palette[i]);
         float distance = gridlut_float32_squared(center - color);
         if (distance < best) {
@@ -45,9 +43,13 @@ kernel void gridlut_float32_build(
             seed = color;
         }
     }
+    if (!isfinite(best)) {
+        table[cell].head.x = 0U;
+        return;
+    }
     uint count = 0U;
     uint packed[4] = {};
-    for (uint i = 0; i < p.colors; ++i) {
+    for (uint i = 0; i < colors; ++i) {
         float3 color = float3(palette[i]);
         float distance = gridlut_float32_squared(center - color);
         // The difference of squared distances from the seed is affine.
@@ -89,29 +91,17 @@ static float gridlut_float32_min(float4 a)
     return min(min(a.x, a.y), min(a.z, a.w));
 }
 
-/* Accel: LOOKUP-GRIDLUT metal-fp32 */
-kernel void sixel_gpu_palette_rgbf32_gridlut(
-    constant packed_float3 *palette [[buffer(0)]],
-    device const GridlutFloat32Cell *table [[buffer(1)]],
-    constant GridlutFloat32Params &p [[buffer(2)]],
-    device const packed_float3 *source [[buffer(3)]],
-    device const packed_float3 *source_tail [[buffer(4)]],
-    device uchar *indexes [[buffer(5)]],
-    device uchar *index_tail [[buffer(6)]],
-    device atomic_uint *repair_count [[buffer(7)]],
-    device uint *repairs [[buffer(8)]],
-    uint gid [[thread_position_in_grid]])
+/* A color is certified only when its distance interval is separated from
+ * the runner-up's interval. The squared test bounds the effect of query
+ * uncertainty without a square root at each pixel. */
+static uint gridlut_float32_certified(float3 q,
+    constant packed_float3 *palette, uint colors,
+    device const GridlutFloat32Cell *table, bool bounded_palette, float error)
 {
-    if (gid >= p.count) return;
-    device uchar *out = gid < p.index_tail ? indexes + gid
-        : index_tail + (gid - p.index_tail);
-    float3 q = gid < p.source_tail ? float3(source[gid])
-        : float3(source_tail[gid - p.source_tail]);
-    if (!all(isfinite(q))) {
-        *out = 0U;
-        return;
-    }
-    bool bounded = p.bounded_palette != 0U &&
+    if (colors == 1U) return 0U;
+    if (!all(isfinite(q))) return colors;
+    bool bounded = bounded_palette &&
+                   error <= gridlut_float32_uncertainty &&
                    all(q >= -gridlut_float32_halo) &&
                    all(q <= 1.0f + gridlut_float32_halo);
     uint3 xyz = min(uint3(clamp(q, 0.0f, 1.0f) * 16.0f), 15U);
@@ -119,10 +109,7 @@ kernel void sixel_gpu_palette_rgbf32_gridlut(
     device const GridlutFloat32Cell *entry = table + address;
     uint first = bounded ? entry->head.x : 0U;
     uint count = first & 255U;
-    if (count == 1U) {
-        *out = uchar(first >> 8U);
-        return;
-    }
+    if (count == 1U) return first >> 8U;
 
     float best = INFINITY, second = INFINITY;
     uint index = 0U;
@@ -148,26 +135,86 @@ kernel void sixel_gpu_palette_rgbf32_gridlut(
         second = gridlut_float32_min(min(a, b));
     } else {
         device const uchar *list = (device const uchar *)entry + 1U;
-        uint limit = count == 0U ? p.colors : count;
+        uint limit = count == 0U ? colors : count;
         for (uint i = 0; i < limit; ++i) {
             uint c = count == 0U ? i : list[i];
             float d = gridlut_float32_squared(q - float3(palette[c]));
-            if (p.bounded_palette == 0U && !isfinite(d)) d = INFINITY;
+            /* Point mapping also accepts nonfinite palette entries. */
+            if (!bounded_palette && !isfinite(d)) d = INFINITY;
             bool better = d < best;
             second = min(second, better ? best : d);
             best = better ? d : best;
             index = better ? c : index;
         }
-        if (p.colors == 1U) {
-            *out = 0U;
-            return;
-        }
     }
-    *out = uchar(index);
-    // Certify the winner against FP32 rounding and flush-to-zero.
-    if (isfinite(second) && second - best > second * 0x1p-19f + 0x1p-118f)
+    if (!isfinite(second)) return colors;
+    float clear = (second - best) - (second * 0x1p-19f + 0x1p-118f);
+    if (clear <= 0.0f) return colors;
+    if (error == 0.0f) return index;
+    float squared_limit = (64.0f * error * error) * second + 0x1p-116f;
+    return clear * clear > squared_limit ? index : colors;
+}
+
+#if defined(GRIDLUT_FP32_POSITIONAL)
+/* Accel: LOOKUP-GRIDLUT metal-fp32 */
+kernel void gridlut_float32_build_positional(
+    constant packed_float3 *palette [[buffer(0)]],
+    constant uint2 &counts [[buffer(1)]],
+    device GridlutFloat32Cell *table [[buffer(2)]],
+    uint cell [[thread_position_in_grid]])
+{
+    gridlut_float32_build_cell(palette, table, counts.y, cell,
+                              gridlut_float32_uncertainty);
+}
+
+static uint lookup_rgbf32_certified(float3 q,
+    constant packed_float3 *palette, uint colors,
+    device const uchar *workspace, float error)
+{
+    return gridlut_float32_certified(q, palette, colors,
+        (device const GridlutFloat32Cell *)workspace, true, error);
+}
+#else
+/* Accel: LOOKUP-GRIDLUT metal-fp32 */
+kernel void gridlut_float32_build(
+    constant packed_float3 *palette [[buffer(0)]],
+    device GridlutFloat32Cell *table [[buffer(1)]],
+    constant GridlutFloat32Params &p [[buffer(2)]],
+    uint cell [[thread_position_in_grid]])
+{
+    gridlut_float32_build_cell(palette, table, p.colors, cell, 0.0f);
+}
+
+/* Accel: LOOKUP-GRIDLUT metal-fp32 */
+kernel void sixel_gpu_palette_rgbf32_gridlut(
+    constant packed_float3 *palette [[buffer(0)]],
+    device const GridlutFloat32Cell *table [[buffer(1)]],
+    constant GridlutFloat32Params &p [[buffer(2)]],
+    device const packed_float3 *source [[buffer(3)]],
+    device const packed_float3 *source_tail [[buffer(4)]],
+    device uchar *indexes [[buffer(5)]],
+    device uchar *index_tail [[buffer(6)]],
+    device atomic_uint *repair_count [[buffer(7)]],
+    device uint *repairs [[buffer(8)]],
+    uint gid [[thread_position_in_grid]])
+{
+    if (gid >= p.count) return;
+    device uchar *out = gid < p.index_tail ? indexes + gid
+        : index_tail + (gid - p.index_tail);
+    float3 q = gid < p.source_tail ? float3(source[gid])
+        : float3(source_tail[gid - p.source_tail]);
+    if (!all(isfinite(q))) {
+        *out = 0U;
         return;
+    }
+    uint index = gridlut_float32_certified(q, palette, p.colors, table,
+                                            p.bounded_palette != 0U, 0.0f);
+    if (index < p.colors) {
+        *out = uchar(index);
+        return;
+    }
     uint slot = atomic_fetch_add_explicit(repair_count, 1U,
                                           memory_order_relaxed);
     if (slot < gridlut_float32_repair_limit) repairs[slot] = gid;
 }
+#endif

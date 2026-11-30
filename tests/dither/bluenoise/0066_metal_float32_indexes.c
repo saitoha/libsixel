@@ -142,7 +142,8 @@ test_bluenoise_metal_float32_indexes(int argc, char **argv)
         return test_blue_indexes(SIXEL_LUT_POLICY_ORDERED);
     return test_blue_indexes(SIXEL_LUT_POLICY_NONE) ||
         test_blue_indexes(SIXEL_LUT_POLICY_5BIT) ||
-        test_blue_indexes(SIXEL_LUT_POLICY_6BIT);
+        test_blue_indexes(SIXEL_LUT_POLICY_6BIT) ||
+        test_blue_indexes(SIXEL_LUT_POLICY_GRIDLUT);
 #else
     (void)argc;
     (void)argv;

@@ -20565,7 +20565,8 @@ sixel_encoder_encode_owned(
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32) &&
             !encoder->sixdelta_enabled) {
         if (((encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
-              encoder->lut_policy == SIXEL_LUT_POLICY_6BIT) &&
+              encoder->lut_policy == SIXEL_LUT_POLICY_6BIT ||
+              encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT) &&
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
              encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
              sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,

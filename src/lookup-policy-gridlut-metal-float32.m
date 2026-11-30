@@ -42,6 +42,7 @@ static float gridlut_fp32_key[3 * SIXEL_PALETTE_MAX];
 static int gridlut_fp32_key_count;
 
 static char const *const gridlut_fp32_source[] = {
+    "#define GRIDLUT_FP32_POSITIONAL 1\n",
 #include <generated-metal/lookup-policy-gridlut-metal-float32-shader.inc.h>
     NULL
 };
@@ -69,7 +70,7 @@ gridlut_fp32_prepare(int report)
     if (gridlut_fp32_queue == nil) goto fail;
 
     source = [NSMutableString string];
-    for (i = 0; gridlut_fp32_source[i] != NULL; ++i)
+    for (i = 1; gridlut_fp32_source[i] != NULL; ++i)
         [source appendString:@(gridlut_fp32_source[i])];
     options = [MTLCompileOptions new];
     /* Retain distance rounding and reject nonfinite input in the shader. */
@@ -377,10 +378,18 @@ gridlut_fp32_describe(sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
     int ncolors, sixel_gpu_lookup_rgbf32_program_view_t *view)
 {
     (void)self;
-    (void)ncolors;
-    (void)view;
-    /* The builder and its repair pipeline serve point mapping. */
-    return SIXEL_FEATURE_ERROR;
+    if (view == NULL || ncolors < 1 || ncolors > SIXEL_PALETTE_MAX)
+        return SIXEL_BAD_ARGUMENT;
+    view->logical_name = "gridlut";
+    view->chunks = gridlut_fp32_source;
+    view->chunk_count = sizeof(gridlut_fp32_source) /
+        sizeof(*gridlut_fp32_source) - 1U;
+    view->workspace_size = gridlut_fp32_table_bytes;
+    view->build_entry = "gridlut_float32_build_positional";
+    view->build_groups = 32U;
+    view->build_threads = 128U;
+    view->tile_edge = 0;
+    return SIXEL_OK;
 }
 
 static sixel_gpu_cell_lookup_rgbf32_vtbl_t const gridlut_fp32_vtbl = {
