@@ -168,8 +168,18 @@ kernel void gridlut_float32_build_lookup(
                               gridlut_float32_uncertainty);
 }
 
-/* Feedback queries already use device FP32 coordinates. Preserve the
- * exhaustive search's distance and keep the first register at ties. */
+/* Match the consumer's exhaustive distance evaluation. The vectorized
+ * diffusion components sum in RGB order, while FS uses Metal dot. */
+static float gridlut_float32_feedback_squared(float3 gap)
+{
+#if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
+    return gridlut_float32_squared(gap);
+#else
+    return dot(gap, gap);
+#endif
+}
+
+/* The candidate table keeps palette order, including at distance ties. */
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
@@ -184,19 +194,41 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
         uint first = entry->head.x;
         count = first & 255U;
         if (count == 1U) return first >> 8U;
+#if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
+        if (count >= 2U && count <= 8U) {
+            uint4 packed = entry->head;
+            uint4 shifts = uint4(0U, 8U, 16U, 24U);
+            uint4 lanes = uint4(0U, 1U, 2U, 3U);
+            uint4 lo = (uint4(packed.x >> 8U | packed.y << 24U) >> shifts)
+                & 255U;
+            uint4 hi = (uint4(packed.y >> 8U | packed.z << 24U) >> shifts)
+                & 255U;
+            float4 a = select(float4(INFINITY),
+                gridlut_float32_distances(q, lo, palette), lanes < count);
+            float4 b = float4(INFINITY);
+            if (count > 4U) {
+                b = select(b, gridlut_float32_distances(q, hi, palette),
+                           lanes + 4U < count);
+            }
+            float best = gridlut_float32_min(min(a, b));
+            uint4 tied = min(select(uint4(255U), lo, a == best),
+                             select(uint4(255U), hi, b == best));
+            return min(min(tied.x, tied.y), min(tied.z, tied.w));
+        }
+#else
         if (count >= 2U && count <= 4U) {
             // A short list fits in the first two words of the cell.
             uint packed = first >> 8U;
             if (count == 4U) packed |= entry->head.y << 24U;
             uint index = packed & 255U;
             float3 gap = q - float3(palette[index]);
-            float best = dot(gap, gap);
+            float best = gridlut_float32_feedback_squared(gap);
             #pragma unroll
             for (uint i = 1; i < 4; ++i) {
                 if (i >= count) break;
                 uint candidate = (packed >> (8U * i)) & 255U;
                 gap = q - float3(palette[candidate]);
-                float d = dot(gap, gap);
+                float d = gridlut_float32_feedback_squared(gap);
                 if (d < best) {
                     best = d;
                     index = candidate;
@@ -204,6 +236,7 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
             }
             return index;
         }
+#endif
         list = (device const uchar *)entry + 1U;
     }
     float best = INFINITY;
@@ -212,7 +245,7 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     for (uint i = 0; i < limit; ++i) {
         uint candidate = count == 0U ? i : list[i];
         float3 gap = q - float3(palette[candidate]);
-        float d = dot(gap, gap);
+        float d = gridlut_float32_feedback_squared(gap);
         if (d < best) {
             best = d;
             index = candidate;
