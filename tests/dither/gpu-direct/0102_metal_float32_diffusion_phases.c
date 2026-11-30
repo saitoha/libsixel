@@ -188,6 +188,10 @@ phased_test_cell_rounding(int policy, int method,
     request.method_for_scan = SIXEL_SCAN_RASTER;
     request.jajuni_fp32_options = options;
     request.stucki_fp32_options = options;
+    request.burkes_fp32_options = options;
+    request.sierra1_fp32_options = options;
+    request.sierra2_fp32_options = options;
+    request.sierra3_fp32_options = options;
     return sixel_gpu_palette_apply(&request) == SIXEL_OK && index == 1;
 }
 
@@ -250,18 +254,11 @@ phased_test_run(int policy)
     }
 
     request.lut_policy = policy;
-    if (cell && !phased_test_cell_rounding(policy, SIXEL_DIFFUSE_JAJUNI,
-                                           &options)) {
+    if (cell && policy != SIXEL_LUT_POLICY_CERTLUT &&
+            !phased_test_cell_rounding(policy, SIXEL_DIFFUSE_JAJUNI,
+                                       &options)) {
         fprintf(stderr, "Cell lookup %d changes the FP32 nearest tie\n",
             policy);
-        return 1;
-    }
-    if (policy == SIXEL_LUT_POLICY_CERTLUT &&
-            (!phased_test_cell_rounding(policy, SIXEL_DIFFUSE_ATKINSON,
-                                         &options) ||
-             !phased_test_cell_rounding(policy, SIXEL_DIFFUSE_STUCKI,
-                                         &options))) {
-        fprintf(stderr, "Certlut changes an FP32 nearest tie\n");
         return 1;
     }
     passes = (blockcull || cell) ?
@@ -272,10 +269,15 @@ phased_test_run(int policy)
         for (d = 0; d < sizeof(phased_test_methods) /
                 sizeof(*phased_test_methods); ++d) {
             method = phased_test_methods + d;
-            if (policy == SIXEL_LUT_POLICY_CERTLUT &&
-                    method->method != SIXEL_DIFFUSE_ATKINSON &&
-                    method->method != SIXEL_DIFFUSE_JAJUNI &&
-                    method->method != SIXEL_DIFFUSE_STUCKI) continue;
+            if (policy == SIXEL_LUT_POLICY_CERTLUT) {
+                if (method->method == SIXEL_DIFFUSE_LSO2) continue;
+                if (pass == 0U && !phased_test_cell_rounding(policy,
+                        method->method, &options)) {
+                    fprintf(stderr, "Certlut changes an FP32 nearest tie "
+                        "for method %d\n", method->method);
+                    return 1;
+                }
+            }
             request.method_for_diffuse = method->method;
             gain_variants = method->method == SIXEL_DIFFUSE_LSO2 ? 2 : 1;
             for (gain = 0; gain < gain_variants; ++gain) {
