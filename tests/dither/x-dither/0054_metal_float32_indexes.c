@@ -262,7 +262,9 @@ test_x_dither_metal_float32_indexes(int argc, char **argv)
         result = test_x_cell(allocator, dither, "lookup/5bit.metal.float32",
             SIXEL_LUT_POLICY_5BIT) ||
             test_x_cell(allocator, dither, "lookup/6bit.metal.float32",
-                SIXEL_LUT_POLICY_6BIT);
+                SIXEL_LUT_POLICY_6BIT) ||
+            test_x_cell(allocator, dither, "lookup/gridlut.metal.float32",
+                SIXEL_LUT_POLICY_GRIDLUT);
     }
     dither->vtbl->unref(dither);
     sixel_allocator_unref(allocator);

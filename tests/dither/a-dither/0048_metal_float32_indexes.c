@@ -53,7 +53,8 @@ test_a_dither_metal_float32_indexes(int argc, char **argv)
     sixel_index_t expected[6], indexes[6];
     double distance, gap, minimum;
     static char const *const cell_ids[] = {
-        "lookup/5bit.metal.float32", "lookup/6bit.metal.float32"
+        "lookup/5bit.metal.float32", "lookup/6bit.metal.float32",
+        "lookup/gridlut.metal.float32"
     };
     unsigned int i, c, k, method;
     SIXELSTATUS status;
@@ -114,7 +115,9 @@ test_a_dither_metal_float32_indexes(int argc, char **argv)
                 : dither->vtbl->apply_with_lookup(dither, pixels, 3, 2,
                     palette, 5, 0.5f, 1, view, indexes);
             if (view == NULL) {
-                for (method = 0; status == SIXEL_OK && method < 2; ++method) {
+                for (method = 0; status == SIXEL_OK &&
+                        method < sizeof(cell_ids) / sizeof(*cell_ids);
+                        ++method) {
                     if (memcmp(expected, indexes, sizeof(expected)) != 0) {
                         sixel_helper_set_additional_message(
                             "A-dither indexes differ from the CPU oracle.");
