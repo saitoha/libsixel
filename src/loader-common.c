@@ -252,7 +252,7 @@ static SIXEL_LOADER_TLS double const *loader_output_black;
 static SIXEL_LOADER_TLS int loader_prefer_metal_pixels;
 #endif
 
-int
+SIXEL_INTERNAL_API int
 sixel_loader_scope_metal_pixels(int prefer)
 {
 #if SIXEL_LOADER_TLS_AVAILABLE
@@ -267,7 +267,7 @@ sixel_loader_scope_metal_pixels(int prefer)
 #endif
 }
 
-int
+SIXEL_INTERNAL_API int
 sixel_loader_prefers_metal_pixels(void)
 {
 #if SIXEL_LOADER_TLS_AVAILABLE

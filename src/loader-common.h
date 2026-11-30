@@ -99,8 +99,8 @@ typedef struct sixel_loader_timeline_callback_state {
  * the option structure or exposing process-global mutable configuration.
  */
 #if defined(HAVE_METAL)
-int sixel_loader_scope_metal_pixels(int prefer);
-int sixel_loader_prefers_metal_pixels(void);
+SIXEL_INTERNAL_API int sixel_loader_scope_metal_pixels(int prefer);
+SIXEL_INTERNAL_API int sixel_loader_prefers_metal_pixels(void);
 #endif
 
 SIXEL_INTERNAL_API sixel_loader_suboptions_t const *

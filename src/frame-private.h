@@ -133,6 +133,13 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_frame_resolve_alpha(sixel_frame_t *frame,
                           float const *background, int preserve_zero);
 
+SIXEL_INTERNAL_API void *
+sixel_frame_allocate_float_pixels(sixel_allocator_t *allocator, size_t bytes,
+    void *volatile *metal);
+SIXEL_INTERNAL_API void
+sixel_frame_free_pixels(sixel_allocator_t *allocator, void *pixels,
+    void *metal);
+
 #ifdef __cplusplus
 }
 #endif
