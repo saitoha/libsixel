@@ -43,7 +43,8 @@ static void gridlut_float32_build_cell(
             seed = color;
         }
     }
-    if (!isfinite(best)) {
+    // Large distances may overflow for a query elsewhere in the cell.
+    if (!(best <= 0x1p82f)) {
         table[cell].head.x = 0U;
         return;
     }
@@ -155,9 +156,9 @@ static uint gridlut_float32_certified(float3 q,
     return clear * clear > squared_limit ? index : colors;
 }
 
-#if defined(GRIDLUT_FP32_POSITIONAL)
+#if defined(GRIDLUT_FP32_LOOKUP_PROGRAM)
 /* Accel: LOOKUP-GRIDLUT metal-fp32 */
-kernel void gridlut_float32_build_positional(
+kernel void gridlut_float32_build_lookup(
     constant packed_float3 *palette [[buffer(0)]],
     constant uint2 &counts [[buffer(1)]],
     device GridlutFloat32Cell *table [[buffer(2)]],
@@ -165,6 +166,59 @@ kernel void gridlut_float32_build_positional(
 {
     gridlut_float32_build_cell(palette, table, counts.y, cell,
                               gridlut_float32_uncertainty);
+}
+
+/* Feedback queries already use device FP32 coordinates. Preserve the
+ * exhaustive search's distance and keep the first register at ties. */
+static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
+    uint colors, device const uchar *workspace)
+{
+    uint count = 0U;
+    device const uchar *list = workspace;
+    if (all(q >= -gridlut_float32_halo) &&
+        all(q <= 1.0f + gridlut_float32_halo)) {
+        uint3 xyz = min(uint3(clamp(q, 0.0f, 1.0f) * 16.0f), 15U);
+        uint address = (xyz.x << 8U) | (xyz.y << 4U) | xyz.z;
+        device const GridlutFloat32Cell *entry =
+            (device const GridlutFloat32Cell *)workspace + address;
+        uint first = entry->head.x;
+        count = first & 255U;
+        if (count == 1U) return first >> 8U;
+        if (count >= 2U && count <= 4U) {
+            // A short list fits in the first two words of the cell.
+            uint packed = first >> 8U;
+            if (count == 4U) packed |= entry->head.y << 24U;
+            uint index = packed & 255U;
+            float3 gap = q - float3(palette[index]);
+            float best = dot(gap, gap);
+            #pragma unroll
+            for (uint i = 1; i < 4; ++i) {
+                if (i >= count) break;
+                uint candidate = (packed >> (8U * i)) & 255U;
+                gap = q - float3(palette[candidate]);
+                float d = dot(gap, gap);
+                if (d < best) {
+                    best = d;
+                    index = candidate;
+                }
+            }
+            return index;
+        }
+        list = (device const uchar *)entry + 1U;
+    }
+    float best = INFINITY;
+    uint index = colors;
+    uint limit = count == 0U ? colors : count;
+    for (uint i = 0; i < limit; ++i) {
+        uint candidate = count == 0U ? i : list[i];
+        float3 gap = q - float3(palette[candidate]);
+        float d = dot(gap, gap);
+        if (d < best) {
+            best = d;
+            index = candidate;
+        }
+    }
+    return index;
 }
 
 static uint lookup_rgbf32_certified(float3 q,

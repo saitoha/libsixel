@@ -42,7 +42,7 @@ static float gridlut_fp32_key[3 * SIXEL_PALETTE_MAX];
 static int gridlut_fp32_key_count;
 
 static char const *const gridlut_fp32_source[] = {
-    "#define GRIDLUT_FP32_POSITIONAL 1\n",
+    "#define GRIDLUT_FP32_LOOKUP_PROGRAM 1\n",
 #include <generated-metal/lookup-policy-gridlut-metal-float32-shader.inc.h>
     NULL
 };
@@ -385,7 +385,7 @@ gridlut_fp32_describe(sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
     view->chunk_count = sizeof(gridlut_fp32_source) /
         sizeof(*gridlut_fp32_source) - 1U;
     view->workspace_size = gridlut_fp32_table_bytes;
-    view->build_entry = "gridlut_float32_build_positional";
+    view->build_entry = "gridlut_float32_build_lookup";
     view->build_groups = 32U;
     view->build_threads = 128U;
     view->tile_edge = 0;

@@ -107,6 +107,7 @@ fs_test_metal_float32_indexes(char const *mode)
     sixel_factory_t *factory;
     sixel_allocator_t *allocator;
     sixel_gpu_fs_dither_rgbf32_interface_t *fs;
+    char const *cell_class;
     void *service, *object;
     unsigned int i, scan, hash, pass, passes;
     SIXELSTATUS status;
@@ -125,7 +126,14 @@ fs_test_metal_float32_indexes(char const *mode)
     }
     ordered = strcmp(mode, "--ordered") == 0;
     blockcull = strcmp(mode, "--blockcull") == 0;
-    cell = strcmp(mode, "--5bit") == 0 || strcmp(mode, "--6bit") == 0;
+    cell_class = NULL;
+    if (strcmp(mode, "--5bit") == 0)
+        cell_class = "lookup/5bit.metal.float32";
+    if (strcmp(mode, "--6bit") == 0)
+        cell_class = "lookup/6bit.metal.float32";
+    if (strcmp(mode, "--gridlut") == 0)
+        cell_class = "lookup/gridlut.metal.float32";
+    cell = cell_class != NULL;
     cell_lookup = NULL;
     lookup = NULL;
     tile_lookup = NULL;
@@ -142,9 +150,8 @@ fs_test_metal_float32_indexes(char const *mode)
             "lookup/blockcull.metal.float32", allocator, &object);
         if (status == SIXEL_OK) tile_lookup = object;
     } else if (cell && status == SIXEL_OK) {
-        status = factory->vtbl->create(factory, mode[2] == '5' ?
-            "lookup/5bit.metal.float32" : "lookup/6bit.metal.float32",
-            allocator, &object);
+        status = factory->vtbl->create(factory, cell_class,
+                                       allocator, &object);
         if (status == SIXEL_OK) cell_lookup = object;
     }
     factory->vtbl->unref(factory);
@@ -237,5 +244,6 @@ test_fs_metal_float32_indexes(int argc, char **argv)
     result = fs_test_metal_float32_indexes("");
     if (result != 0) return result;
     return fs_test_metal_float32_indexes("--5bit") ||
-        fs_test_metal_float32_indexes("--6bit");
+        fs_test_metal_float32_indexes("--6bit") ||
+        fs_test_metal_float32_indexes("--gridlut");
 }
