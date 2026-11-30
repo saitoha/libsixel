@@ -80,6 +80,8 @@ atkinson_float32_candidate(float3 source, float3 incoming,
     if (all(value >= lo) && all(value <= hi)) {
         return value;
     }
+    // In-bounds corrections already have unit scale.
+    if (all(value >= lo) && all(value <= hi)) return value;
     float scale = 1.0f;
     for (uint channel = 0; channel < 3u; ++channel) {
         if (value[channel] < lo[channel]) {

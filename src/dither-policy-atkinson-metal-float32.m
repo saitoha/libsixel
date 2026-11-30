@@ -182,7 +182,8 @@ sixel_atkinson_rgbf32_prepare(
 
     source = [NSMutableString string];
     if (cell) {
-        [source appendString:@"#define SIXEL_RGBF32_FEEDBACK_RGB_ORDER 1\n"];
+        [source appendString:@"#define SIXEL_RGBF32_FEEDBACK_LOOKUP 1\n"
+                              "#define SIXEL_RGBF32_FEEDBACK_RGB_ORDER 1\n"];
         [source appendString:@"#define ATKINSON_FP32_CELL_LOOKUP 1\n"];
     }
     if (program != NULL) {
