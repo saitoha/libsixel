@@ -215,6 +215,8 @@ test_grid_exact_case(int ncolors, int keep, int diffusion)
         SIXEL_DIFFUSE_NONE, SIXEL_DIFFUSE_BLUENOISE_DITHER,
         SIXEL_DIFFUSE_X_DITHER
     };
+    static unsigned char const edge_palette[] = {100, 0, 0, 120, 0, 0};
+    static unsigned char const edge_queries[] = {111, 0, 0, 110, 0, 0};
     int phase;
     int pixel;
     int ok;
@@ -231,6 +233,12 @@ test_grid_exact_case(int ncolors, int keep, int diffusion)
                         (unsigned int)(ncolors * 7 + 1));
     gpupal_grid_pixels(pixels, palette, ncolors,
                        (unsigned int)(ncolors * 13 + 5));
+    if (ncolors == 2 && !keep && diffusion == 0) {
+        /* The second color loses at the cell center but wins at its
+         * upper edge. The adjacent midpoint must keep palette index zero. */
+        memcpy(palette, edge_palette, sizeof(edge_palette));
+        memcpy(pixels, edge_queries, sizeof(edge_queries));
+    }
     state = (unsigned int)ncolors;
     for (pixel = 0; pixel < GPUPAL_GRID_PIXELS; ++pixel) {
         valid[pixel] = (unsigned char)

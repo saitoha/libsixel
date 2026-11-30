@@ -20595,6 +20595,9 @@ sixel_encoder_encode_owned(
             } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
                 sixel_lookup_policy_blockcull_metal_float32_prepare_async();
             }
+        } else if (encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT &&
+                   encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
+            sixel_lookup_gridlut_metal_8bit_prepare_async();
         } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL &&
                    encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
             sixel_gpu_palette_metal_prepare_async(SIXEL_DIFFUSE_NONE,
