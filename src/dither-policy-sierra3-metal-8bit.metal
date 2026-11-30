@@ -99,6 +99,7 @@ static float3 sierra3_gpu_candidate(device const uchar *source,
 
     i = uint(y)*p.width + uint(x);
     incoming = float3(0.f);
+#pragma clang loop unroll(full)
     for (tap = 0; tap < 10u; ++tap) {
         sender = y - sierra3_gpu_dy[tap];
         incoming += sierra3_gpu_send(a,b,phase,
