@@ -418,6 +418,8 @@ int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
+    if (lut_policy == SIXEL_LUT_POLICY_GRIDLUT)
+        return method_for_diffuse == SIXEL_DIFFUSE_NONE;
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
             lut_policy != SIXEL_LUT_POLICY_BLOCKCULL &&
@@ -643,6 +645,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             class_id = "lookup/5bit.metal.float32";
         } else if (request->lut_policy == SIXEL_LUT_POLICY_6BIT) {
             class_id = "lookup/6bit.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_GRIDLUT) {
+            class_id = "lookup/gridlut.metal.float32";
         }
         break;
     case SIXEL_DIFFUSE_A_DITHER:
@@ -776,7 +780,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
                 (request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
-                 request->lut_policy == SIXEL_LUT_POLICY_6BIT)) {
+                 request->lut_policy == SIXEL_LUT_POLICY_6BIT ||
+                 request->lut_policy == SIXEL_LUT_POLICY_GRIDLUT)) {
             cell = object;
             status = cell->vtbl->map_native(cell,
                 (float const *)request->pixels, request->pixel_count,

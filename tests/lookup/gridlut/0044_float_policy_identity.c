@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#include "src/lookup-policy-gridlut.h"
+#include "src/lookup-policy-gridlut-cpu-float32.h"
 
 int
 test_gridlut_float_policy_identity(int argc, char **argv)

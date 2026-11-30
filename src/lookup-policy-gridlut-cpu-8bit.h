@@ -22,8 +22,8 @@
  * SOFTWARE.
  */
 
-#ifndef LIBSIXEL_LOOKUP_POLICY_GRIDLUT_H
-#define LIBSIXEL_LOOKUP_POLICY_GRIDLUT_H
+#ifndef LIBSIXEL_LOOKUP_POLICY_GRIDLUT_CPU_8BIT_H
+#define LIBSIXEL_LOOKUP_POLICY_GRIDLUT_CPU_8BIT_H
 
 #include "lookup-policy.h"
 
@@ -38,17 +38,11 @@ sixel_lookup_policy_gridlut_8bit_new(
     sixel_allocator_t *allocator,
     void **policy);
 
-/* @classid lookup/gridlut.float32 */
-SIXEL_INTERNAL_API SIXELSTATUS
-sixel_lookup_policy_gridlut_float32_new(
-    sixel_allocator_t *allocator,
-    void **policy);
-
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* LIBSIXEL_LOOKUP_POLICY_GRIDLUT_H */
+#endif /* LIBSIXEL_LOOKUP_POLICY_GRIDLUT_CPU_8BIT_H */
 
 /* emacs Local Variables:      */
 /* emacs mode: c               */

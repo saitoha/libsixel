@@ -5,7 +5,7 @@
  *
  * Cell candidates must preserve exhaustive integer results and the
  * lowest-index tie rule, including reverse strides and short tails.
- * Float selection delegates to the existing exact blockcull backend.
+ * Native float selection preserves exhaustive double-distance results.
  */
 
 #if defined(HAVE_CONFIG_H)
@@ -23,6 +23,7 @@
 #include <6cells.h>
 
 #include "src/factory.h"
+#include "src/gpu-palette.h"
 
 enum {
     GRIDLUT_EXACT_QUERIES = 35769
@@ -133,11 +134,11 @@ gridlut_exact_byte_oracle(unsigned char const *palette, int ncolors,
     return best;
 }
 
-static sixel_lookup_policy_interface_t *
+static void *
 gridlut_exact_create(char const *class_name, sixel_allocator_t *allocator)
 {
     sixel_factory_t *factory;
-    sixel_lookup_policy_interface_t *policy;
+    void *policy;
     void *service;
 
     policy = NULL;
@@ -148,7 +149,7 @@ gridlut_exact_create(char const *class_name, sixel_allocator_t *allocator)
     }
     factory = (sixel_factory_t *)service;
     if (SIXEL_FAILED(factory->vtbl->create(factory, class_name, allocator,
-                                           (void **)&policy))) {
+                                           &policy))) {
         policy = NULL;
     }
     factory->vtbl->unref(factory);
@@ -158,7 +159,7 @@ gridlut_exact_create(char const *class_name, sixel_allocator_t *allocator)
 /* RGBFLOAT32 has unit channel ranges. Evaluate the distance independently
  * in double, including nonfinite queries: no finite winner selects zero.
  * Comparing bulk output only to its own scalar method would miss a shared
- * regression in the delegated float backend. */
+ * regression in grid construction or evaluation. */
 static int
 gridlut_exact_float_oracle(float const *palette, int ncolors,
                            float const *pixel)
@@ -185,6 +186,64 @@ gridlut_exact_float_oracle(float const *palette, int ncolors,
     }
     return best;
 }
+
+#if defined(HAVE_METAL)
+static int
+gridlut_exact_metal(sixel_lookup_policy_interface_t *cpu,
+    sixel_lookup_policy_prepare_request_t *request, float *palette,
+    float const *pixels, sixel_index_t *actual)
+{
+    /* FP32 scores round to the same value, but color 1 is nearer. */
+    static float const near_tie_palette[] = {
+        0.0f, 0.0f, 0.0f, 1.0f, 0x1p-13f, 0.0f
+    };
+    static float const near_tie_query[] = {0.5f, 0x1p-13f, 0.0f};
+    sixel_gpu_cell_lookup_rgbf32_interface_t *metal;
+    int q, pass, ok;
+
+    metal = gridlut_exact_create(
+        "lookup/gridlut.metal.float32", request->allocator);
+    if (metal == NULL) return 0;
+    ok = 0;
+    for (pass = 0; pass < 4; ++pass) {
+        /* Reuse the first table, then change a same-sized FP32 palette. */
+        if (pass == 2) {
+            palette[0] = 1.0f - palette[0];
+            if (cpu->vtbl->prepare(cpu, request) != SIXEL_OK) goto end;
+        }
+        if (pass == 3) {
+            /* Exercise the exhaustive GPU path and unrepresentable gaps. */
+            palette[1] = NAN;
+            if (request->reqcolor > 1) palette[3] = 0x1p70f;
+            if (cpu->vtbl->prepare(cpu, request) != SIXEL_OK) goto end;
+        }
+        if (metal->vtbl->map(metal, pixels, GRIDLUT_EXACT_QUERIES,
+                palette, request->reqcolor, actual, 0) != SIXEL_OK) {
+            fprintf(stderr, "Metal FP32 gridlut failed: %s\n",
+                sixel_helper_get_additional_message());
+            goto end;
+        }
+        for (q = 0; q < GRIDLUT_EXACT_QUERIES; ++q) {
+            if (cpu->vtbl->map_pixel(cpu,
+                    (unsigned char const *)(pixels + q * 3)) != actual[q]) {
+                fprintf(stderr, "Metal FP32 gridlut differs for %d colors, "
+                    "query %d, pass %d\n", request->reqcolor, q, pass);
+                goto end;
+            }
+        }
+    }
+    if (request->reqcolor == 2 &&
+            (metal->vtbl->map(metal, near_tie_query, 1U, near_tie_palette,
+                             2, actual, 0) != SIXEL_OK || actual[0] != 1U)) {
+        fprintf(stderr, "Metal FP32 gridlut did not repair a rounded tie\n");
+        goto end;
+    }
+    ok = 1;
+end:
+    metal->vtbl->unref(metal);
+    return ok;
+}
+#endif
 
 static int
 gridlut_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
@@ -316,6 +375,13 @@ gridlut_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
             }
         }
     }
+#if defined(HAVE_METAL)
+    if (is_float && sixel_gpu_palette_metal_rgbf32_is_available() &&
+            !gridlut_exact_metal(policy, &request, palette_float,
+                                 pixels_float, actual)) {
+        goto end;
+    }
+#endif
     ok = 1;
 end:
     if (reference != NULL) {

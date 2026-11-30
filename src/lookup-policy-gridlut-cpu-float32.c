@@ -5,7 +5,7 @@
 #include <float.h>
 #include <math.h>
 #include <string.h>
-#include "lookup-policy-gridlut.h"
+#include "lookup-policy-gridlut-cpu-float32.h"
 #include "pixelformat.h"
 #include "sixel_atomic.h"
 

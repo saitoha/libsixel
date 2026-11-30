@@ -149,6 +149,7 @@
 #include "gpu-program.h"
 #include "lookup-policy-5bit-metal-float32.h"
 #include "lookup-policy-6bit-metal-float32.h"
+#include "lookup-policy-gridlut-metal-float32.h"
 #include "lookup-policy-blockcull-metal-float32.h"
 #include "lookup-policy-gpu.h"
 #include "filter-palette.h"
@@ -11764,7 +11765,8 @@ sixel_encoder_metal_float_pixels(sixel_encoder_t const *encoder)
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
         (encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
-         encoder->lut_policy == SIXEL_LUT_POLICY_6BIT) &&
+         encoder->lut_policy == SIXEL_LUT_POLICY_6BIT ||
+         encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT) &&
         sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
                                          encoder->method_for_diffuse) &&
         encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
@@ -11845,7 +11847,8 @@ sixel_encoder_output_without_macro(
     metal_input = sixel_encoder_metal_float_pixels(encoder) &&
         pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
         (dither->lut_policy == SIXEL_LUT_POLICY_5BIT ||
-         dither->lut_policy == SIXEL_LUT_POLICY_6BIT) &&
+         dither->lut_policy == SIXEL_LUT_POLICY_6BIT ||
+         dither->lut_policy == SIXEL_LUT_POLICY_GRIDLUT) &&
         sixel_gpu_palette_supports_rgbf32(dither->lut_policy,
                                          dither->method_for_diffuse) &&
         !sixel_encoder_frame_has_transparent_mask(frame) &&
@@ -20587,6 +20590,8 @@ sixel_encoder_encode_owned(
                 sixel_lookup_policy_5bit_metal_float32_prepare_async();
             } else if (encoder->lut_policy == SIXEL_LUT_POLICY_6BIT) {
                 sixel_lookup_policy_6bit_metal_float32_prepare_async();
+            } else if (encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT) {
+                sixel_lookup_policy_gridlut_metal_float32_prepare_async();
             } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
                 sixel_lookup_policy_blockcull_metal_float32_prepare_async();
             }

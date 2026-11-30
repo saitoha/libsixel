@@ -5284,7 +5284,8 @@ sixel_dither_apply_palette(
                     dither->pipeline_transparent_mask != NULL ||
                     pipeline_pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
                     (dither->lut_policy != SIXEL_LUT_POLICY_5BIT &&
-                     dither->lut_policy != SIXEL_LUT_POLICY_6BIT)) {
+                     dither->lut_policy != SIXEL_LUT_POLICY_6BIT &&
+                     dither->lut_policy != SIXEL_LUT_POLICY_GRIDLUT)) {
                 for (row_index = 0; row_index < height; ++row_index) {
                     sixel_dither_pipeline_row_notify(dither, row_index);
                 }

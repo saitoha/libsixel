@@ -8,8 +8,8 @@ static unsigned char g_sixel_gpu_metal_grid_palette[SIXEL_PALETTE_MAX * 3];
 static int g_sixel_gpu_metal_grid_colors = 0;
 
 static char const *const gridlut_metal_chunks[] = {
-#include <generated-metal/lookup-policy-gridlut-gpu-shader.inc.h>
-#include <generated-metal/lookup-policy-gridlut-gpu-apply-shader.inc.h>
+#include <generated-metal/lookup-policy-gridlut-metal-8bit-shader.inc.h>
+#include <generated-metal/lookup-policy-gridlut-metal-8bit-apply-shader.inc.h>
 NULL
 };
 

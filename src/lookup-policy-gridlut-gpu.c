@@ -7,9 +7,10 @@
 #include "threading.h"
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"
-/* Readable source: lookup-policy-gridlut-fractional-gpu.metal. */
+/* Readable source: lookup-policy-gridlut-metal-8bit-fractional.metal. */
 static char const * const gridlut_chunks[] = {
-#include <generated-metal/lookup-policy-gridlut-fractional-gpu-shader.inc.h>
+#include \
+    <generated-metal/lookup-policy-gridlut-metal-8bit-fractional-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-gridlut-gpu.glsl. */
