@@ -101,6 +101,7 @@ static float3 jajuni_gpu_candidate(device const uchar *source,
 
     i = uint(y)*p.width + uint(x);
     incoming = float3(0.f);
+#pragma clang loop unroll(full)
     for (tap = 0; tap < 12u; ++tap) {
         sender = y - jajuni_gpu_dy[tap];
         incoming += jajuni_gpu_send(a,b,phase,

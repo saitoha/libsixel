@@ -157,7 +157,7 @@ phased_test_reference(float const *pixels, float const *palette,
 /* RGB-ordered FP32 sums select register 1. Metal's dot rounds them to a
  * tie on some GPUs. A single pixel isolates this choice from its neighbors. */
 static int
-phased_test_cell_rounding(int policy,
+phased_test_cell_rounding(int policy, int method,
     sixel_dither_policy_options_t const *options)
 {
     static float const pixels[] = {
@@ -183,11 +183,11 @@ phased_test_cell_rounding(int policy,
     request.width = 1;
     request.height = 1;
     request.ncolors = 2;
-    request.method_for_diffuse = policy == SIXEL_LUT_POLICY_CERTLUT
-        ? SIXEL_DIFFUSE_ATKINSON : SIXEL_DIFFUSE_JAJUNI;
+    request.method_for_diffuse = method;
     request.atkinson_fp32_options = options;
     request.method_for_scan = SIXEL_SCAN_RASTER;
     request.jajuni_fp32_options = options;
+    request.stucki_fp32_options = options;
     return sixel_gpu_palette_apply(&request) == SIXEL_OK && index == 1;
 }
 
@@ -250,9 +250,18 @@ phased_test_run(int policy)
     }
 
     request.lut_policy = policy;
-    if (cell && !phased_test_cell_rounding(policy, &options)) {
+    if (cell && !phased_test_cell_rounding(policy, SIXEL_DIFFUSE_JAJUNI,
+                                           &options)) {
         fprintf(stderr, "Cell lookup %d changes the FP32 nearest tie\n",
             policy);
+        return 1;
+    }
+    if (policy == SIXEL_LUT_POLICY_CERTLUT &&
+            (!phased_test_cell_rounding(policy, SIXEL_DIFFUSE_ATKINSON,
+                                         &options) ||
+             !phased_test_cell_rounding(policy, SIXEL_DIFFUSE_STUCKI,
+                                         &options))) {
+        fprintf(stderr, "Certlut changes an FP32 nearest tie\n");
         return 1;
     }
     passes = (blockcull || cell) ?
@@ -264,7 +273,9 @@ phased_test_run(int policy)
                 sizeof(*phased_test_methods); ++d) {
             method = phased_test_methods + d;
             if (policy == SIXEL_LUT_POLICY_CERTLUT &&
-                    method->method != SIXEL_DIFFUSE_ATKINSON) continue;
+                    method->method != SIXEL_DIFFUSE_ATKINSON &&
+                    method->method != SIXEL_DIFFUSE_JAJUNI &&
+                    method->method != SIXEL_DIFFUSE_STUCKI) continue;
             request.method_for_diffuse = method->method;
             gain_variants = method->method == SIXEL_DIFFUSE_LSO2 ? 2 : 1;
             for (gain = 0; gain < gain_variants; ++gain) {
