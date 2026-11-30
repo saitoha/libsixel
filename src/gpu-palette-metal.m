@@ -48,7 +48,6 @@
 #include "gpu-dequant.h"
 #include "gpu-palette.h"
 #include "gpu-runtime-metal.h"
-#include "frame.h"
 #include "gpu-lookup-metal.h"
 #include "loader-common.h"
 

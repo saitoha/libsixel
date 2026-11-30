@@ -46,7 +46,6 @@
 #endif  /* HAVE_INTTYPES_H */
 
 #include "dither.h"
-#include "frame.h"
 #include "target-color.h"
 #include "dither-policy-private.h"
 #include "cms.h"

@@ -53,6 +53,7 @@
 #include "options.h"
 #include "scale.h"
 #include "gpu-ycbcr.h"
+#include "gpu-palette.h"
 #include "cpu.h"
 #include "sixel_atomic.h"
 

@@ -71,22 +71,6 @@ sixel_frame_get_work_pixels(sixel_frame_interface_t *frame,
     return status;
 }
 
-#if defined(HAVE_METAL)
-SIXEL_INTERNAL_API void *
-sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage);
-SIXEL_INTERNAL_API void
-sixel_gpu_metal_release_frame_pixels(void *storage);
-#endif
-
-SIXEL_INTERNAL_API void *
-sixel_frame_metal_pixels(sixel_frame_t const *frame, void const *pixels);
-SIXEL_INTERNAL_API void *
-sixel_frame_allocate_float_pixels(sixel_allocator_t *allocator, size_t bytes,
-    void *volatile *metal);
-SIXEL_INTERNAL_API void
-sixel_frame_free_pixels(sixel_allocator_t *allocator, void *pixels,
-    void *metal);
-
 #ifdef __cplusplus
 }
 #endif

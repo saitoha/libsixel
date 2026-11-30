@@ -36,6 +36,16 @@
 extern "C" {
 #endif
 
+#if defined(HAVE_METAL)
+SIXEL_INTERNAL_API void *
+sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage);
+SIXEL_INTERNAL_API void
+sixel_gpu_metal_release_frame_pixels(void *storage);
+#endif
+
+/* Borrow native input only for the exact pixel pointer owned by the frame. */
+SIXEL_INTERNAL_API void *
+sixel_frame_metal_pixels(sixel_frame_t const *frame, void const *pixels);
 #define SIXEL_GPU_PALETTE_AUTO_THRESHOLD_DEFAULT 262144U
 
 /* Per-request fault/observation seam for backend integration tests. It is
