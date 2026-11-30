@@ -11,7 +11,7 @@ struct CertlutFloat32Params {
     uint count, colors, source_tail, index_tail, bounded_palette, bits;
 };
 
-#if defined(CERTLUT_FP32_POSITIONAL)
+#if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
 constant float certlut_float32_uncertainty = 0x1p-16f;
 constant float certlut_float32_halo = 0x1p-5f;
 #endif
@@ -36,7 +36,7 @@ static void certlut_float32_build_cell(
     float step = 1.0f / float(face);
     float3 low = float3(xyz) * step;
     float3 high = low + step;
-#if defined(CERTLUT_FP32_POSITIONAL)
+#if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
     // Include the CPU query even when it rounds across a cell edge.
     low -= certlut_float32_uncertainty +
         select(float3(0.0f), float3(certlut_float32_halo), xyz == 0U);
@@ -73,6 +73,11 @@ static void certlut_float32_build_cell(
         // The absolute floor covers small corner distances whose common
         // components can grow by a cell width before the query is tested.
         float error = max(distance, winner) * 0x1p-15f + 0x1p-48f;
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
+        // Preserve FP32 ties even when both distances grow toward the
+        // opposite corner. The halo makes each axis at most two cells wide.
+        error += step * step * 0x1p-13f;
+#endif
         if (!(distance - winner > error)) {
             if (++count > 64U) {
                 out.head.x = 0U;
@@ -115,7 +120,7 @@ static uint certlut_float32_certified(float3 q,
 {
     if (colors == 1U) return 0U;
     if (!all(isfinite(q))) return colors;
-#if defined(CERTLUT_FP32_POSITIONAL)
+#if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
     bool bounded = error <= certlut_float32_uncertainty &&
                    all(q >= -certlut_float32_halo) &&
                    all(q <= 1.0f + certlut_float32_halo);
@@ -124,7 +129,7 @@ static uint certlut_float32_certified(float3 q,
 #endif
     uint face = 1U << bits;
     uint3 xyz = min(uint3(clamp(q, 0.0f, 1.0f) * float(face)), face - 1U);
-#if defined(CERTLUT_FP32_POSITIONAL)
+#if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
     uint address = (xyz.x << (2U * bits)) | (xyz.y << bits) | xyz.z;
 #else
     uint3 coarse = xyz >> (bits - 4U);
@@ -133,7 +138,7 @@ static uint certlut_float32_certified(float3 q,
     device const CertlutFloat32Cell *entry = table + address;
     uint first = bounded ? entry->head.x : 0U;
     uint count = first & 255U;
-#if !defined(CERTLUT_FP32_POSITIONAL)
+#if !defined(CERTLUT_FP32_LOOKUP_PROGRAM)
     if (bounded && bits == 5U && (count == 0U || count > 4U)) {
         address = (xyz.x << 10U) | (xyz.y << 5U) | xyz.z;
         entry = table + certlut_float32_coarse_cells + address;
@@ -201,7 +206,7 @@ static uint certlut_float32_certified(float3 q,
     if (!isfinite(second)) return colors;
     float clear = (second - best) - (second * 0x1p-19f + 0x1p-118f);
     if (!(clear > 0.0f)) return colors;
-#if defined(CERTLUT_FP32_POSITIONAL)
+#if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
     // Bound the change in the distance difference after shifting the query.
     if (!(clear * clear > (64.0f * error * error) * second + 0x1p-116f))
         return colors;
@@ -209,7 +214,59 @@ static uint certlut_float32_certified(float3 q,
     return index;
 }
 
-#if defined(CERTLUT_FP32_POSITIONAL)
+#if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
+/* Match exhaustive FS's FP32 dot and first-register tie order so all
+ * four phases can feed residuals back without host intervention. */
+static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
+    uint colors, device const uchar *workspace)
+{
+    uint count = 0U;
+    device const uchar *list = workspace;
+    if (all(q >= -certlut_float32_halo) &&
+        all(q <= 1.0f + certlut_float32_halo)) {
+        uint bits = colors <= 32U ? 4U : 5U;
+        uint face = 1U << bits;
+        uint3 xyz = min(uint3(max(q, 0.0f) * float(face)), face - 1U);
+        uint address = (xyz.x << (2U * bits)) | (xyz.y << bits) | xyz.z;
+        device const CertlutFloat32Cell *entry =
+            (device const CertlutFloat32Cell *)workspace + address;
+        uint first = entry->head.x;
+        count = first & 255U;
+        if (count == 1U) return first >> 8U;
+        if (count >= 2U && count <= 4U) {
+            uint packed = (first >> 8U) | (entry->head.y << 24U);
+            uint4 indexes = (uint4(packed) >> uint4(0U, 8U, 16U, 24U))
+                & 255U;
+            float3 a = q - float3(palette[indexes.x]);
+            float3 b = q - float3(palette[indexes.y]);
+            float3 c = q - float3(palette[indexes.z]);
+            float3 d = q - float3(palette[indexes.w]);
+            float4 distances = select(float4(INFINITY),
+                float4(dot(a, a), dot(b, b), dot(c, c), dot(d, d)),
+                uint4(0U, 1U, 2U, 3U) < count);
+            float best = certlut_float32_min(distances);
+            uint4 tied = select(uint4(255U), indexes, distances == best);
+            return min(min(tied.x, tied.y), min(tied.z, tied.w));
+        }
+        list = (device const uchar *)entry + 1U;
+    }
+    float best = INFINITY;
+    uint index = colors;
+    uint limit = count == 0U ? colors : count;
+    for (uint i = 0; i < limit; ++i) {
+        uint candidate = count == 0U ? i : list[i];
+        float3 gap = q - float3(palette[candidate]);
+        float distance = dot(gap, gap);
+        if (distance < best) {
+            best = distance;
+            index = candidate;
+        }
+    }
+    return index;
+}
+#endif
+
 static uint lookup_rgbf32_certified(float3 q,
     constant packed_float3 *palette, uint colors,
     device const uchar *workspace, float error)
@@ -220,7 +277,7 @@ static uint lookup_rgbf32_certified(float3 q,
 }
 
 /* Accel: LOOKUP-CERTLUT metal-fp32 */
-kernel void certlut_float32_build_positional(
+kernel void certlut_float32_build_lookup(
     constant packed_float3 *palette [[buffer(0)]],
     constant uint2 &counts [[buffer(1)]],
     device CertlutFloat32Cell *table [[buffer(2)]],

@@ -120,6 +120,20 @@ static uint certlut_fractional(float3 query, uint count,
     float minimum, distance;
     float3 gap;
 
+    if (count <= 4U) {
+        // The builder pads a row to four entries with its last color.
+        uint4 row = *((device const uint4 *)table);
+        float3 a = query - float3(certlut_rgb(row.x));
+        float3 b = query - float3(certlut_rgb(row.y));
+        float3 c = query - float3(certlut_rgb(row.z));
+        float3 d = query - float3(certlut_rgb(row.w));
+        float4 distance = float4(dot(a, a), dot(b, b), dot(c, c), dot(d, d));
+        float closest = min(min(distance.x, distance.y),
+                            min(distance.z, distance.w));
+        uint4 tied = select(uint4(255U), row >> 24U, distance == closest);
+        return min(min(tied.x, tied.y), min(tied.z, tied.w));
+    }
+
     best = 0;
     minimum = INFINITY;
     for (i = 0; i < count; ++i) {

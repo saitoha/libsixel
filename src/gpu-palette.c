@@ -420,6 +420,7 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 #if defined(HAVE_METAL)
     if (lut_policy == SIXEL_LUT_POLICY_CERTLUT)
         return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+               method_for_diffuse == SIXEL_DIFFUSE_FS ||
                method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
                method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
                method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
@@ -577,7 +578,8 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
     prepare = sixel_gpu_palette_rgbf32_diffusion_prepare(method,
         lut_policy == SIXEL_LUT_POLICY_5BIT ||
         lut_policy == SIXEL_LUT_POLICY_6BIT ||
-        lut_policy == SIXEL_LUT_POLICY_GRIDLUT);
+        lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
+        lut_policy == SIXEL_LUT_POLICY_CERTLUT);
     if (class_id == NULL && prepare == NULL) return;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return;
@@ -764,7 +766,8 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     }
     cell_feedback = request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
            request->lut_policy == SIXEL_LUT_POLICY_6BIT ||
-           request->lut_policy == SIXEL_LUT_POLICY_GRIDLUT;
+           request->lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
+           request->lut_policy == SIXEL_LUT_POLICY_CERTLUT;
     allocator = request->allocator;
     if (allocator == NULL) {
         status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
