@@ -17,6 +17,7 @@
 #include "delta-residual.h"
 #include "bluenoise_64x64.h"
 #include "gpu-statistics.h"
+#include "loader-common.h"
 
 static char const *const fs_gpu_chunks[] = {
 #include <generated-metal/dither-policy-fs-metal-8bit-shader.inc.h>
@@ -458,6 +459,9 @@ fs_gpu_run_impl(fs_gpu_plan_t *plan,
     fs_gpu_params_t params;
     size_t pixels, i, y, offset, count, threads, stage, stages;
     uint32_t ncolors, zero;
+    uint64_t submitted;
+    int trace_wait;
+    char const *wait_path;
     SIXELSTATUS status, finish;
 
     if (request == NULL || (mode != 2 && request->source == NULL))
@@ -622,8 +626,19 @@ fs_gpu_run_impl(fs_gpu_plan_t *plan,
             }
         }
     }
+    trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
+    submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
     [commands commit];
     [commands waitUntilCompleted];
+    if (trace_wait) {
+        wait_path = "fs.8bit.resolve";
+        if (mode != 2) {
+            wait_path = binding_view.needs_build
+                ? "fs.8bit.rebuild" : "fs.8bit.reuse";
+        }
+        sixel_gpu_metal_trace_wait(commands, wait_path, submitted,
+                                   sixel_gpu_metal_host_tick());
+    }
     sixel_gpu_statistics_record_metal(commands);
     status = [commands status] == MTLCommandBufferStatusCompleted
                  ? SIXEL_OK
