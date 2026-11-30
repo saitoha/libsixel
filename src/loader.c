@@ -135,6 +135,7 @@ struct sixel_loader {
     int loop_control;
     int finsecure;
     int prefer_float32;
+    int prefer_metal_pixels;
     int output_bpc;
     double output_bpc_black;
     int thumbnail_size_hint;
@@ -920,6 +921,7 @@ sixel_loader_new(
     loader->loop_control = SIXEL_LOOP_AUTO;
     loader->finsecure = 0;
     loader->prefer_float32 = 0;
+    loader->prefer_metal_pixels = 0;
     loader->output_bpc = 0;
     loader->output_bpc_black = 0.0;
     loader->thumbnail_size_hint = 0;
@@ -1211,6 +1213,12 @@ sixel_loader_set_prefer_float32(sixel_loader_t *loader, int prefer_float32)
 }
 
 SIXEL_INTERNAL_API void
+sixel_loader_set_prefer_metal_pixels(sixel_loader_t *loader, int prefer)
+{
+    loader->prefer_metal_pixels = prefer;
+}
+
+SIXEL_INTERNAL_API void
 sixel_loader_set_output_bpc(sixel_loader_t *loader, double black)
 {
     loader->output_bpc_black = black;
@@ -1319,6 +1327,9 @@ loader_load_source(sixel_loader_t *loader, char const *filename,
     sixel_loader_callback_state_t callback_state;
     sixel_option_argument_list_resolution_t order_resolution;
     sixel_loader_suboptions_t active_suboptions;
+#if defined(HAVE_METAL)
+    int previous_prefer_metal_pixels;
+#endif
     sixel_loader_suboptions_t const *previous_active_suboptions;
     double const *previous_output_black;
     sixel_loader_manager_build_request_t build_request;
@@ -1628,12 +1639,19 @@ loader_load_source(sixel_loader_t *loader, char const *filename,
                                        "loader/manager",
                                        &loader->timeline_manager_select_job,
                                        &loader->timeline_manager_select_open);
+#if defined(HAVE_METAL)
+    previous_prefer_metal_pixels =
+        sixel_loader_scope_metal_pixels(loader->prefer_metal_pixels);
+#endif
     status = manager->vtbl->load(
         manager,
         pchunk,
         NULL,
         loader_callback_trampoline,
         &callback_state);
+#if defined(HAVE_METAL)
+    (void)sixel_loader_scope_metal_pixels(previous_prefer_metal_pixels);
+#endif
     loader_timeline_select_phase_finish(
         loader,
         "loader/manager",

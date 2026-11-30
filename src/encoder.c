@@ -11754,6 +11754,27 @@ sixel_encoder_encode_pixels(sixel_encoder_t *encoder, unsigned char *pixels,
     return status;
 }
 
+/* Only this read-only palette stage can consume the encoder's source
+ * directly. Alpha, delta and special output modes keep their usual staging. */
+static int
+sixel_encoder_metal_float_pixels(sixel_encoder_t const *encoder)
+{
+#if defined(HAVE_METAL)
+    return encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+        (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+        (encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
+         encoder->lut_policy == SIXEL_LUT_POLICY_6BIT) &&
+        encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
+        !encoder->sixdelta_enabled && !encoder->fdrcs && !encoder->ormode &&
+        !encoder->fuse_macro && encoder->macro_number < 0;
+#else
+    (void)encoder;
+    return 0;
+#endif
+}
+
 static SIXELSTATUS
 sixel_encoder_output_without_macro(
     sixel_frame_t       /* in */ *frame,
@@ -11784,7 +11805,7 @@ sixel_encoder_output_without_macro(
     int output_colorspace;
     sixel_encode_session_t session;
     SIXELSTATUS binding_status;
-    int borrowed, published, gpu_source;
+    int borrowed, published, gpu_source, metal_input;
 
     status = sixel_output_publish_prepared(output, &published);
     if (published)
@@ -11820,6 +11841,14 @@ sixel_encoder_output_without_macro(
 
     pixelformat = sixel_frame_format(frame);
     frame_colorspace = sixel_frame_get_colorspace(frame);
+    metal_input = sixel_encoder_metal_float_pixels(encoder) &&
+        pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+        (dither->lut_policy == SIXEL_LUT_POLICY_5BIT ||
+         dither->lut_policy == SIXEL_LUT_POLICY_6BIT) &&
+        !sixel_encoder_frame_has_transparent_mask(frame) &&
+        sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
+    borrowed |= metal_input;
     status = sixel_encoder_set_encoder_core_format(output,
                                              pixelformat,
                                              frame_colorspace,
@@ -11917,6 +11946,8 @@ sixel_encoder_output_without_macro(
 
     pixbuf = sixel_frame_get_pixels(frame);
     if (!borrowed) memcpy(p, pixbuf, size);
+    /* The frame stays alive until synchronous palette application returns. */
+    dither->pipeline_metal_frame = metal_input ? frame : NULL;
 
     if (sixel_encoder_is_cancel_requested(encoder) != 0) {
         goto end;
@@ -12035,6 +12066,7 @@ end:
                                               frame_colorspace,
                                               output_colorspace);
     }
+    dither->pipeline_metal_frame = NULL;
     if (!borrowed && p != NULL) {
         sixel_allocator_free(encoder->allocator, p);
     }
@@ -20878,6 +20910,8 @@ reload:
         sixel_encoder_thumbnail_hint(encoder));
     prefer_loader_float32 = sixel_encoder_loader_prefers_float32(encoder);
     sixel_loader_set_prefer_float32(loader, prefer_loader_float32);
+    sixel_loader_set_prefer_metal_pixels(loader,
+        sixel_encoder_metal_float_pixels(encoder));
     if (encoder->output_bpc) {
         sixel_loader_set_output_bpc(loader, encoder->output_bpc_black);
     }

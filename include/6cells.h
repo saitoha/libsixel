@@ -2813,6 +2813,10 @@ typedef struct sixel_gpu_cell_lookup_rgbf32_interface
  *     SIXELSTATUS map(in float const *pixels, in size_t pixel_count,
  *         in float const *palette, in int ncolors, out sixel_index_t *indexes,
  *         in int scratch);
+ *     [mutates]
+ *     SIXELSTATUS map_native(in float const *pixels, in size_t pixel_count,
+ *         in float const *palette, in int ncolors, out sixel_index_t *indexes,
+ *         in int scratch, in void *metal_input);
  * };
  */
 
@@ -2827,6 +2831,15 @@ typedef struct sixel_gpu_cell_lookup_rgbf32_vtbl {
         int ncolors,
         sixel_index_t *indexes,
         int scratch);
+    SIXELSTATUS (*map_native)(
+        sixel_gpu_cell_lookup_rgbf32_interface_t *self,
+        float const *pixels,
+        size_t pixel_count,
+        float const *palette,
+        int ncolors,
+        sixel_index_t *indexes,
+        int scratch,
+        void *metal_input);
 } sixel_gpu_cell_lookup_rgbf32_vtbl_t;
 
 struct sixel_gpu_cell_lookup_rgbf32_interface {

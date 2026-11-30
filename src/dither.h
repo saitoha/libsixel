@@ -125,6 +125,7 @@ struct sixel_dither {
     int origcolors;                 /* original colors */
     /* Generated rate=1 palettes retain their grid at the output boundary. */
     int palette_snap_exact;
+    sixel_frame_t const *pipeline_metal_frame;
     int resident_indexed; /* The pixel source already contains final indexes. */
     int optimized;                  /* pixel is 15bpp compressible */
     int bodyonly;                   /* do not output palette section if true */

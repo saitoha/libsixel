@@ -46,6 +46,7 @@
 #endif  /* HAVE_INTTYPES_H */
 
 #include "dither.h"
+#include "frame.h"
 #include "target-color.h"
 #include "dither-policy-private.h"
 #include "cms.h"
@@ -2296,6 +2297,7 @@ sixel_dither_new(
     (*ppdither)->clamp_policy = SIXEL_DITHER_CLAMP_AUTO;
     (*ppdither)->clamp_threshold = SIXEL_DITHER_CLAMP_THRESHOLD;
     (*ppdither)->palette_snap_exact = 0;
+    (*ppdither)->pipeline_metal_frame = NULL;
     (*ppdither)->resident_indexed = 0;
     (*ppdither)->use_rgb101_palette = 0;
     (*ppdither)->standalone_palette_colors = 0;
@@ -5051,6 +5053,8 @@ sixel_dither_apply_palette(
         gpu_request.dest = dest;
         gpu_request.fp32_dest_scratch = dest_owned;
         gpu_request.pixels = input_pixels;
+        gpu_request.metal_input = sixel_frame_metal_pixels(
+            dither->pipeline_metal_frame, input_pixels);
         gpu_request.pixel_count = total_pixels;
         gpu_request.width = width;
         gpu_request.height = height;

@@ -1809,6 +1809,10 @@ interface gpu_cell_lookup_rgbf32 {
     SIXELSTATUS map(in float const *pixels, in size_t pixel_count,
         in float const *palette, in int ncolors, out sixel_index_t *indexes,
         in int scratch);
+    [mutates]
+    SIXELSTATUS map_native(in float const *pixels, in size_t pixel_count,
+        in float const *palette, in int ncolors, out sixel_index_t *indexes,
+        in int scratch, in void *metal_input);
 };
 
 [classid("lookup/5bit.metal.float32")]
