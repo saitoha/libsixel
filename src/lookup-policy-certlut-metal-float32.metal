@@ -216,8 +216,8 @@ static uint certlut_float32_certified(float3 q,
 
 #if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
 #if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
-/* Match exhaustive FS's FP32 dot and first-register tie order so all
- * four phases can feed residuals back without host intervention. */
+/* Match the exhaustive phase kernel's distance and first-register tie
+ * order so residuals can stay on the device across all four phases. */
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
@@ -234,6 +234,29 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
         uint first = entry->head.x;
         count = first & 255U;
         if (count == 1U) return first >> 8U;
+#if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
+        if (count >= 2U && count <= 8U) {
+            uint4 packed = entry->head;
+            uint4 shifts = uint4(0U, 8U, 16U, 24U);
+            uint4 lanes = uint4(0U, 1U, 2U, 3U);
+            uint4 lo = (uint4(packed.x >> 8U | packed.y << 24U) >> shifts)
+                & 255U;
+            uint4 hi = (uint4(packed.y >> 8U | packed.z << 24U) >> shifts)
+                & 255U;
+            float4 first = select(float4(INFINITY),
+                certlut_float32_distances(q, lo, palette), lanes < count);
+            float4 second = float4(INFINITY);
+            if (count > 4U) {
+                second = select(second,
+                    certlut_float32_distances(q, hi, palette),
+                    lanes + 4U < count);
+            }
+            float best = certlut_float32_min(min(first, second));
+            uint4 tied = min(select(uint4(255U), lo, first == best),
+                             select(uint4(255U), hi, second == best));
+            return min(min(tied.x, tied.y), min(tied.z, tied.w));
+        }
+#else
         if (count >= 2U && count <= 4U) {
             uint packed = (first >> 8U) | (entry->head.y << 24U);
             uint4 indexes = (uint4(packed) >> uint4(0U, 8U, 16U, 24U))
@@ -249,6 +272,7 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
             uint4 tied = select(uint4(255U), indexes, distances == best);
             return min(min(tied.x, tied.y), min(tied.z, tied.w));
         }
+#endif
         list = (device const uchar *)entry + 1U;
     }
     float best = INFINITY;
@@ -257,7 +281,11 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     for (uint i = 0; i < limit; ++i) {
         uint candidate = count == 0U ? i : list[i];
         float3 gap = q - float3(palette[candidate]);
+#if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
+        float distance = certlut_float32_squared(gap);
+#else
         float distance = dot(gap, gap);
+#endif
         if (distance < best) {
             best = distance;
             index = candidate;

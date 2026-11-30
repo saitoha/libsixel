@@ -183,7 +183,9 @@ phased_test_cell_rounding(int policy,
     request.width = 1;
     request.height = 1;
     request.ncolors = 2;
-    request.method_for_diffuse = SIXEL_DIFFUSE_JAJUNI;
+    request.method_for_diffuse = policy == SIXEL_LUT_POLICY_CERTLUT
+        ? SIXEL_DIFFUSE_ATKINSON : SIXEL_DIFFUSE_JAJUNI;
+    request.atkinson_fp32_options = options;
     request.method_for_scan = SIXEL_SCAN_RASTER;
     request.jajuni_fp32_options = options;
     return sixel_gpu_palette_apply(&request) == SIXEL_OK && index == 1;
@@ -210,7 +212,8 @@ phased_test_run(int policy)
     ordered = policy == SIXEL_LUT_POLICY_ORDERED;
     blockcull = policy == SIXEL_LUT_POLICY_BLOCKCULL;
     cell = policy == SIXEL_LUT_POLICY_5BIT || policy == SIXEL_LUT_POLICY_6BIT ||
-        policy == SIXEL_LUT_POLICY_GRIDLUT;
+        policy == SIXEL_LUT_POLICY_GRIDLUT ||
+        policy == SIXEL_LUT_POLICY_CERTLUT;
     memset(&options, 0, sizeof(options));
     options.clamp_policy = SIXEL_DITHER_CLAMP_NONE;
     options.clamp_threshold = 1.01;
@@ -260,6 +263,8 @@ phased_test_run(int policy)
         for (d = 0; d < sizeof(phased_test_methods) /
                 sizeof(*phased_test_methods); ++d) {
             method = phased_test_methods + d;
+            if (policy == SIXEL_LUT_POLICY_CERTLUT &&
+                    method->method != SIXEL_DIFFUSE_ATKINSON) continue;
             request.method_for_diffuse = method->method;
             gain_variants = method->method == SIXEL_DIFFUSE_LSO2 ? 2 : 1;
             for (gain = 0; gain < gain_variants; ++gain) {
@@ -303,10 +308,13 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
         return phased_test_run(SIXEL_LUT_POLICY_BLOCKCULL);
     if (argc == 2 && strcmp(argv[1], "--gridlut") == 0)
         return phased_test_run(SIXEL_LUT_POLICY_GRIDLUT);
+    if (argc == 2 && strcmp(argv[1], "--certlut") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_CERTLUT);
     return phased_test_run(SIXEL_LUT_POLICY_NONE) ||
         phased_test_run(SIXEL_LUT_POLICY_5BIT) ||
         phased_test_run(SIXEL_LUT_POLICY_6BIT) ||
-        phased_test_run(SIXEL_LUT_POLICY_GRIDLUT);
+        phased_test_run(SIXEL_LUT_POLICY_GRIDLUT) ||
+        phased_test_run(SIXEL_LUT_POLICY_CERTLUT);
 #else
     return 77;
 #endif
