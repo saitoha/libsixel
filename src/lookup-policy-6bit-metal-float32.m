@@ -43,6 +43,7 @@ static float dense6_fp32_key[3 * SIXEL_PALETTE_MAX];
 static int dense6_fp32_key_count;
 
 static char const *const dense6_fp32_source[] = {
+    "#define SIXEL_RGBF32_POSITIONAL_LOOKUP 1\n",
 #include <generated-metal/lookup-policy-6bit-metal-float32-shader.inc.h>
     NULL
 };
@@ -71,7 +72,8 @@ dense6_fp32_prepare(int report)
     if (dense6_fp32_queue == nil) goto fail;
 
     source = [NSMutableString string];
-    for (i = 0; dense6_fp32_source[i] != NULL; ++i)
+    /* Plain mapping compiles only its own entry points. */
+    for (i = 1; dense6_fp32_source[i] != NULL; ++i)
         [source appendString:@(dense6_fp32_source[i])];
     options = [MTLCompileOptions new];
     /* Retain distance rounding and reject nonfinite input in the shader. */
@@ -381,11 +383,36 @@ dense6_fp32_ref(sixel_gpu_cell_lookup_rgbf32_interface_t *self)
     (void)self;
 }
 
+static SIXELSTATUS
+dense6_fp32_describe(sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
+    int ncolors, sixel_gpu_lookup_rgbf32_program_view_t *view)
+{
+    unsigned int side;
+
+    (void)self;
+    if (view == NULL || ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    side = ncolors <= 32 ? 16U : 64U;
+    view->logical_name = "6bit";
+    view->chunks = dense6_fp32_source;
+    view->chunk_count = sizeof(dense6_fp32_source) /
+        sizeof(*dense6_fp32_source) - 1U;
+    view->workspace_size = side * side * side * 8U * sizeof(uint32_t) +
+        dense6_fp32_parent_bytes;
+    view->build_entry = "dense6_fp32_build_positional";
+    view->build_groups = 512U;
+    view->build_threads = side == 16U ? 8U : 64U;
+    view->tile_edge = 0;
+    return SIXEL_OK;
+}
+
 static sixel_gpu_cell_lookup_rgbf32_vtbl_t const dense6_fp32_vtbl = {
     dense6_fp32_ref,
     dense6_fp32_ref,
     dense6_fp32_map,
-    dense6_fp32_map_native
+    dense6_fp32_map_native,
+    dense6_fp32_describe
 };
 
 static sixel_gpu_cell_lookup_rgbf32_interface_t dense6_fp32_instance = {

@@ -5,6 +5,7 @@ using namespace metal;
 struct PositionalParams {
     uint count, colors, width, height;
     float strength;
+    uint row_grid, sparse_rechecks;
 };
 
 #if defined(X_FP32_LOOKUP_PROGRAM)
@@ -37,15 +38,10 @@ static float3 x_rgbf32_query(float3 sample, uint x, uint y,
 #if defined(X_FP32_LOOKUP_PROGRAM)
 static void x_rgbf32_write_index(uint gid, uint index, uint colors,
     device uchar *packed_indexes, device uchar *index_tail,
-    uint index_tail_start, device uint *recheck_state)
+    uint index_tail_start, device uint *recheck_state, bool sparse)
 {
     if (index >= colors) {
         device atomic_uint *flags = (device atomic_uint *)recheck_state;
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
-        const bool sparse = true;
-#else
-        const bool sparse = colors < 256u;
-#endif
         if (sparse) {
             /* Use 255 for an ambiguous output. If the sparse list fills,
              * the host also checks valid 255s when the palette has 256. */
@@ -97,7 +93,7 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     uint group [[simdgroup_index_in_threadgroup]],
     uint groups [[simdgroups_per_threadgroup]])
 #else
-    uint gid [[thread_position_in_grid]])
+    uint2 position [[thread_position_in_grid]])
 #endif
 {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
@@ -153,13 +149,15 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
                                          lane);
     if (primary < params.count) {
         x_rgbf32_write_index(primary, match.x, params.colors, packed_indexes,
-            index_tail, index_tail_start, recheck_state);
+            index_tail, index_tail_start, recheck_state, true);
     }
     if (secondary < params.count) {
         x_rgbf32_write_index(secondary, match.y, params.colors, packed_indexes,
-            index_tail, index_tail_start, recheck_state);
+            index_tail, index_tail_start, recheck_state, true);
     }
 #else
+    uint gid;
+    uint2 xy;
     float3 sample, query, uncertainty;
 #if defined(X_FP32_LOOKUP_PROGRAM)
     uint index;
@@ -171,8 +169,14 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     ushort const uncertain = 256;
 #endif
 
-    if (gid >= params.count) {
-        return;
+    if (params.row_grid != 0U) {
+        if (position.x >= params.width) return;
+        gid = position.y * params.width + position.x;
+        xy = position;
+    } else {
+        gid = position.x;
+        if (gid >= params.count) return;
+        xy = uint2(gid % params.width, gid / params.width);
     }
 #if defined(X_FP32_LOOKUP_PROGRAM)
     sample = gid < tail_start ? float3(pixels[gid])
@@ -180,15 +184,14 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
 #else
     sample = float3(pixels[gid]);
 #endif
-    query = x_rgbf32_query(sample, gid % params.width, gid / params.width,
-        params, uncertainty);
+    query = x_rgbf32_query(sample, xy.x, xy.y, params, uncertainty);
 #if defined(X_FP32_LOOKUP_PROGRAM)
     /* Twice the L1 bound conservatively covers norm and endpoint rounding. */
     float error = 2.0f * (uncertainty.x + uncertainty.y + uncertainty.z);
     index = lookup_rgbf32_certified(query, palette, params.colors,
                                     workspace, error);
     x_rgbf32_write_index(gid, index, params.colors, packed_indexes, index_tail,
-        index_tail_start, recheck_state);
+        index_tail_start, recheck_state, params.sparse_rechecks != 0u);
 #else
     minimum = INFINITY;
     best_lower = INFINITY;

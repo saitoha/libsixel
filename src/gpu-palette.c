@@ -420,7 +420,8 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 #if defined(HAVE_METAL)
     if (lut_policy == SIXEL_LUT_POLICY_5BIT ||
             lut_policy == SIXEL_LUT_POLICY_6BIT) {
-        return method_for_diffuse == SIXEL_DIFFUSE_NONE;
+        return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER;
     }
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
@@ -475,6 +476,7 @@ sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
 {
     sixel_gpu_lookup_rgbf32_interface_t *ordered;
     sixel_gpu_blockcull_rgbf32_interface_t *blockcull;
+    sixel_gpu_cell_lookup_rgbf32_interface_t *cell;
     void *object;
     SIXELSTATUS status;
 
@@ -486,6 +488,16 @@ sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
             status = blockcull->vtbl->describe_program(blockcull, ncolors,
                                                         program);
             blockcull->vtbl->unref(blockcull);
+        }
+    } else if (lut_policy == SIXEL_LUT_POLICY_5BIT ||
+               lut_policy == SIXEL_LUT_POLICY_6BIT) {
+        status = factory->vtbl->create(factory,
+            lut_policy == SIXEL_LUT_POLICY_5BIT ? "lookup/5bit.metal.float32" :
+                "lookup/6bit.metal.float32", allocator, &object);
+        if (status == SIXEL_OK) {
+            cell = object;
+            status = cell->vtbl->describe_program(cell, ncolors, program);
+            cell->vtbl->unref(cell);
         }
     } else {
         status = factory->vtbl->create(factory, "lookup/ordered.metal.float32",
@@ -732,8 +744,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     if (status == SIXEL_OK) {
         factory = service;
         lookup_program = NULL;
-        if ((request->lut_policy == SIXEL_LUT_POLICY_ORDERED ||
-             request->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) &&
+        if (request->lut_policy != SIXEL_LUT_POLICY_NONE &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
                 allocator, request->lut_policy, request->ncolors, &program);
@@ -915,14 +926,24 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             positional = object;
-            status = (request->fp32_dest_scratch
-                ? positional->vtbl->apply_in_scratch
-                : positional->vtbl->apply_with_lookup)(positional,
-                (float const *)request->pixels, request->width, request->height,
-                request->palette_float, request->ncolors,
-                request->positional_strength,
-                request->positional_strength_override, lookup_program,
-                request->dest);
+            if (request->fp32_dest_scratch && request->metal_input != NULL &&
+                    request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER) {
+                status = positional->vtbl->apply_in_native_scratch(positional,
+                    (float const *)request->pixels, request->width,
+                    request->height, request->palette_float, request->ncolors,
+                    request->positional_strength,
+                    request->positional_strength_override, lookup_program,
+                    request->metal_input, request->dest);
+            } else {
+                status = (request->fp32_dest_scratch
+                    ? positional->vtbl->apply_in_scratch
+                    : positional->vtbl->apply_with_lookup)(positional,
+                    (float const *)request->pixels, request->width,
+                    request->height, request->palette_float, request->ncolors,
+                    request->positional_strength,
+                    request->positional_strength_override, lookup_program,
+                    request->dest);
+            }
             positional->vtbl->unref(positional);
         } else if (status == SIXEL_OK) {
             component = object;

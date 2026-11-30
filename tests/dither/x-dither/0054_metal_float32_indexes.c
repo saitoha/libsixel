@@ -27,11 +27,12 @@ test_x_noise(unsigned int x, unsigned int y, unsigned int channel)
 static int
 test_x_frame(sixel_allocator_t *allocator,
     sixel_gpu_positional_dither_rgbf32_interface_t *dither, int width,
-    int height, sixel_gpu_lookup_rgbf32_program_view_t const *view, int scratch)
+    int height, sixel_gpu_lookup_rgbf32_program_view_t const *view, int scratch,
+    int colors, int lut_policy)
 {
     /* Adjacent FP32 values and a duplicate exercise distance repairs.
      * The other entries distinguish ordinary and extended queries. */
-    static float const palette[] = {
+    static float const edge_palette[] = {
         0.5f, 0.25f, -0.125f,
         0x1.000002p-1f, 0.25f, -0.125f,
         0x1.000002p-1f, 0.25f, -0.125f,
@@ -48,8 +49,9 @@ test_x_frame(sixel_allocator_t *allocator,
     };
     sixel_dither_t *cpu;
     sixel_palette_float32_entries_request_t entries;
-    unsigned char bytes[15] = { 0 };
-    float *pixels, noise;
+    unsigned char bytes[3 * SIXEL_PALETTE_MAX] = { 0 };
+    float palette[3 * SIXEL_PALETTE_MAX];
+    float *pixels, noise, sample;
     sixel_index_t *expected, *indexes;
     unsigned int i, c, count, stride;
     size_t pixel_bytes;
@@ -68,13 +70,25 @@ test_x_frame(sixel_allocator_t *allocator,
         (void)munmap(pixels, pixel_bytes);
         return 1;
     }
+    memcpy(palette, edge_palette, sizeof(edge_palette));
+    /* Large palettes exercise the fine cell grid and register 255. */
+    for (i = 5; i < (unsigned int)colors; ++i) {
+        palette[3U * i] = (float)i / 255.0f;
+        palette[3U * i + 1U] = (float)((i * 17U) % 256U) / 255.0f;
+        palette[3U * i + 2U] = (float)((i * 67U) % 256U) / 255.0f;
+    }
     for (i = 0; i < count; ++i) {
         for (c = 0; c < 3; ++c) {
+            sample = targets[i % 6][c];
+            if (colors > 5) {
+                sample = i == 0U ? palette[3U * 255U + c] :
+                    (float)((i * 43U + c * 31U) % 1024U) / 1023.0f;
+            }
             noise = test_x_noise(i % stride, i / stride, c);
-            pixels[3U * i + c] = targets[i % 6][c] - noise * (32.0f / 255.0f);
+            pixels[3U * i + c] = sample - noise * (32.0f / 255.0f);
         }
     }
-    status = sixel_dither_new(&cpu, 5, allocator);
+    status = sixel_dither_new(&cpu, colors, allocator);
     if (status != SIXEL_OK) {
         (void)munmap(indexes, count);
         (void)munmap(pixels, pixel_bytes);
@@ -82,7 +96,7 @@ test_x_frame(sixel_allocator_t *allocator,
     }
     sixel_dither_set_palette(cpu, bytes);
     sixel_dither_set_diffusion_type(cpu, SIXEL_DIFFUSE_X_DITHER);
-    sixel_dither_set_lut_policy(cpu, SIXEL_LUT_POLICY_NONE);
+    sixel_dither_set_lut_policy(cpu, lut_policy);
     sixel_dither_set_pixelformat(cpu, SIXEL_PIXELFORMAT_RGBFLOAT32);
     cpu->gpu_policy = SIXEL_GPU_POLICY_OFF;
     cpu->prefer_float32 = 1;
@@ -91,7 +105,7 @@ test_x_frame(sixel_allocator_t *allocator,
     cpu->x_dither_strength_override = 1;
     /* Keep the original FP32 entries and their register order. */
     entries.entries = palette;
-    entries.colors = 5;
+    entries.colors = colors;
     entries.depth = 3 * (int)sizeof(float);
     result = 1;
     expected = NULL;
@@ -109,13 +123,13 @@ test_x_frame(sixel_allocator_t *allocator,
     }
     if (scratch) {
         status = dither->vtbl->apply_in_scratch(dither, pixels, width, height,
-            palette, 5, 0.5f, 1, view, indexes);
+            palette, colors, 0.5f, 1, view, indexes);
     } else if (view != NULL) {
         status = dither->vtbl->apply_with_lookup(dither, pixels, width, height,
-            palette, 5, 0.5f, 1, view, indexes);
+            palette, colors, 0.5f, 1, view, indexes);
     } else {
-        status = dither->vtbl->apply(dither, pixels, width, height, palette, 5,
-            0.5f, 1, indexes);
+        status = dither->vtbl->apply(dither, pixels, width, height,
+            palette, colors, 0.5f, 1, indexes);
     }
     if (status != SIXEL_OK) {
         fprintf(stderr, "%s\n", sixel_helper_get_additional_message());
@@ -134,7 +148,7 @@ test_x_frame(sixel_allocator_t *allocator,
         pixels[0] = NAN;
         memset(indexes, 17, count);
         status = dither->vtbl->apply_with_lookup(dither, pixels, width, height,
-            palette, 5, 0.5f, 1, view, indexes);
+            palette, colors, 0.5f, 1, view, indexes);
         if (status == SIXEL_OK) goto end;
         for (i = 0; i < count; ++i) {
             if (indexes[i] != 17U) goto end;
@@ -146,6 +160,38 @@ end:
     sixel_dither_unref(cpu);
     (void)munmap(indexes, count);
     (void)munmap(pixels, pixel_bytes);
+    return result;
+}
+
+static int
+test_x_cell(sixel_allocator_t *allocator,
+    sixel_gpu_positional_dither_rgbf32_interface_t *dither,
+    char const *class_id, int lut_policy)
+{
+    sixel_factory_t *factory;
+    sixel_gpu_cell_lookup_rgbf32_interface_t *lookup;
+    sixel_gpu_lookup_rgbf32_program_view_t program;
+    void *service, *object;
+    SIXELSTATUS status;
+    int result;
+
+    status = sixel_components_getservice("services/factory", &service);
+    if (status != SIXEL_OK) return 1;
+    factory = service;
+    status = factory->vtbl->create(factory, class_id, allocator, &object);
+    factory->vtbl->unref(factory);
+    if (status != SIXEL_OK) return 1;
+
+    lookup = object;
+    status = lookup->vtbl->describe_program(lookup, 5, &program);
+    result = status != SIXEL_OK || test_x_frame(allocator, dither, 1025, 17,
+        &program, 1, 5, lut_policy);
+    if (result == 0) {
+        status = lookup->vtbl->describe_program(lookup, 256, &program);
+        result = status != SIXEL_OK || test_x_frame(allocator, dither,
+            127, 61, &program, 0, 256, lut_policy);
+    }
+    lookup->vtbl->unref(lookup);
     return result;
 }
 #endif
@@ -201,12 +247,22 @@ test_x_dither_metal_float32_indexes(int argc, char **argv)
     }
     dither = object;
     /* Cross the 512-coordinate period separately on both axes. */
-    result = test_x_frame(allocator, dither, 515, 2, view, 0) ||
-        test_x_frame(allocator, dither, 2, 514, view, 0);
+    result = test_x_frame(allocator, dither, 515, 2, view, 0, 5,
+            SIXEL_LUT_POLICY_NONE) ||
+        test_x_frame(allocator, dither, 2, 514, view, 0, 5,
+            SIXEL_LUT_POLICY_NONE);
     /* Exercise sparse overflow with shared input and output tails. */
     if (result == 0 && view != NULL) {
-        result = test_x_frame(allocator, dither, 1025, 17, view, 0) ||
-            test_x_frame(allocator, dither, 1025, 17, view, 1);
+        result = test_x_frame(allocator, dither, 1025, 17, view, 0, 5,
+            SIXEL_LUT_POLICY_NONE) ||
+            test_x_frame(allocator, dither, 1025, 17, view, 1, 5,
+                SIXEL_LUT_POLICY_NONE);
+    }
+    if (result == 0 && view == NULL) {
+        result = test_x_cell(allocator, dither, "lookup/5bit.metal.float32",
+            SIXEL_LUT_POLICY_5BIT) ||
+            test_x_cell(allocator, dither, "lookup/6bit.metal.float32",
+                SIXEL_LUT_POLICY_6BIT);
     }
     dither->vtbl->unref(dither);
     sixel_allocator_unref(allocator);
