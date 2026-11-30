@@ -20,7 +20,7 @@ Split output contains both JavaScript and WebAssembly artifacts. Installation us
 
 Coverage CI uses gcov instrumentation (`--enable-gcov` or Meson `-Db_coverage=true`) and reads the resulting `.gcda`/`.gcno` files with the SDK LLVM coverage reader. It does not also enable `-fprofile-instr-generate` or `-fcoverage-mapping`: the SDK compiler and its bundled source-profile runtime can disagree on the profile-record layout, causing an out-of-bounds access while writing profiles at exit. Emscripten can then report a secondary reentrant-exit assertion. A successful test must both terminate normally and produce counters that the reader accepts; disabling runtime exit or ignoring exit failure would invalidate that evidence. The [static coverage check](../../testing/staticcheck.md#test-coverage) protects the matrix configuration.
 
-Coverage extraction runs gcovr 8.8 in an isolated host Python environment and retains the SDK `llvm-cov gcov` reader. Older distribution gcovr parsers reject the SDK reader's `-block` records even after successful tests. This Python dependency belongs to the explicitly instrumented CI job, not ordinary staticcheck. Upgrading either reader requires checking real counter extraction as well as test exit status.
+Coverage extraction runs gcovr 8.8 in an isolated Python 3.14 host environment and retains the SDK `llvm-cov gcov` reader. Installing the Python dependencies from wheels keeps the SDK compiler out of host package installation. Older distribution gcovr parsers reject the SDK reader's `-block` records even after successful tests. This Python dependency belongs to the explicitly instrumented CI job. Upgrading either reader requires checking real counter extraction as well as test exit status.
 
 ## Runtime contract
 

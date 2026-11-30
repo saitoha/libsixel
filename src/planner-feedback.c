@@ -32,7 +32,16 @@
 #include "encoder-band-schedule.h"
 #include "gpu-statistics.h"
 #include "options.h"
+#include "threading.h"
 #include "timer.h"
+
+#if SIXEL_ENABLE_THREADS && defined(SIXEL_THREADING_WIN32)
+#define SIXEL_PLANNER_WIN32_LOCK 1
+#elif SIXEL_ENABLE_THREADS || defined(HAVE_METAL) || defined(HAVE_VULKAN) || \
+    defined(HAVE_WEBGPU)
+#include <pthread.h>
+#define SIXEL_PLANNER_PTHREAD_LOCK 1
+#endif
 
 /* A CPU chain below this never tries the device. On an M3 Max (Dawn over
  * Metal) the fastest WebGPU body chain, a 512 x 512 frame, took 4.3 ms: two
@@ -84,36 +93,33 @@ static sixel_band_schedule_t g_sixel_planner_bands;
 #define SIXEL_PLANNER_LOAD_STAGES \
     (SIXEL_PLANNER_STAGE_COUNT - SIXEL_PLANNER_LOAD_FIRST)
 
-/* Native GPU hosts and Emscripten provide the pthread mutex API, including
- * the synchronous stubs in a thread-disabled Wasm build. Without a GPU
- * backend no stage consults the planner concurrently. */
-#if defined(HAVE_METAL) || defined(HAVE_VULKAN) || defined(HAVE_WEBGPU)
-#include <pthread.h>
-
+/* Concurrent CPU encodes also share the band scheduler. The lock is needed
+ * independently of GPU support whenever the CPU band workers are enabled. */
+#if defined(SIXEL_PLANNER_WIN32_LOCK)
+static SRWLOCK g_sixel_planner_lock = SRWLOCK_INIT;
+#elif defined(SIXEL_PLANNER_PTHREAD_LOCK)
 static pthread_mutex_t g_sixel_planner_lock = PTHREAD_MUTEX_INITIALIZER;
-
-static void
-sixel_planner_lock(void)
-{
-    (void)pthread_mutex_lock(&g_sixel_planner_lock);
-}
-
-static void
-sixel_planner_unlock(void)
-{
-    (void)pthread_mutex_unlock(&g_sixel_planner_lock);
-}
-#else
-static void
-sixel_planner_lock(void)
-{
-}
-
-static void
-sixel_planner_unlock(void)
-{
-}
 #endif
+
+static void
+sixel_planner_lock(void)
+{
+#if defined(SIXEL_PLANNER_WIN32_LOCK)
+    AcquireSRWLockExclusive(&g_sixel_planner_lock);
+#elif defined(SIXEL_PLANNER_PTHREAD_LOCK)
+    (void)pthread_mutex_lock(&g_sixel_planner_lock);
+#endif
+}
+
+static void
+sixel_planner_unlock(void)
+{
+#if defined(SIXEL_PLANNER_WIN32_LOCK)
+    ReleaseSRWLockExclusive(&g_sixel_planner_lock);
+#elif defined(SIXEL_PLANNER_PTHREAD_LOCK)
+    (void)pthread_mutex_unlock(&g_sixel_planner_lock);
+#endif
+}
 
 static int
 sixel_planner_same_work(sixel_planner_work_t const *left,

@@ -10,13 +10,28 @@ command -v bash >/dev/null 2>&1 || {
 echo '1..1'
 set -v
 src_root=$1
+awk '
+/^    - name:/ { setup = capture = 0 }
+/^    - name: Set up host Python for LLVM coverage$/ { setup = 1 }
+/^    - name: Capture coverage$/ { capture = 1 }
+setup && /^      id: coverage-python$/ { id = 1 }
+setup && /^      uses: actions\/setup-python@/ { action = 1 }
+setup && /^        python-version: \0473\.14\047$/ { version = 1 }
+setup && /^        update-environment: false$/ { isolated = 1 }
+capture && /^        COVERAGE_PYTHON: \$\{\{ steps\.coverage-python\.outputs\.python-path \}\}$/ {
+    interpreter = 1
+}
+END { exit !(id && action && version && isolated && interpreter) }
+' "$src_root/.github/actions/ci-steps/action.yml" || {
+    echo 'not ok 1 - coverage receives the pinned host Python executable'
+    exit 0
+}
 recipe=$(awk '
 /^    - name: Capture coverage$/ { selected = 1; next }
 selected && /^    - name:/ { exit }
 selected && /^      run: \|/ { body = 1; next }
 selected && body {
     sub(/^        /, "")
-    gsub(/\$\{\{[^}]*\}\}/, "macos-coverage")
     print
 }
 ' "$src_root/.github/actions/ci-steps/action.yml")
@@ -29,6 +44,8 @@ test -n "$recipe" || {
 # Expand the stub variables only inside the child bash process.
 # shellcheck disable=SC2016
 script='export RUNNER_OS=macOS RUNNER_TEMP=/sixel-staticcheck
+export COVERAGE_EMSCRIPTEN=false
+export COVERAGE_PYTHON=/sixel-tools/python3.14
 created=0
 installed=0
 captured=0
@@ -36,13 +53,13 @@ xcrun() {
     builtin test "$*" = "--find llvm-cov"
     printf "%s\n" /sixel-tools/llvm-cov
 }
-python3() {
+function /sixel-tools/python3.14 {
     builtin test "$*" = "-m venv /sixel-staticcheck/libsixel-gcovr"
     created=1
 }
 function /sixel-staticcheck/libsixel-gcovr/bin/python {
     builtin test "$created" -eq 1
-    builtin test "$*" = "-m pip install --disable-pip-version-check gcovr==8.8"
+    builtin test "$*" = "-m pip install --disable-pip-version-check --only-binary=:all: gcovr==8.8"
     installed=1
 }
 function /sixel-staticcheck/libsixel-gcovr/bin/gcovr {
