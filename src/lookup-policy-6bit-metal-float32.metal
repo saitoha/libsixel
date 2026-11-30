@@ -452,6 +452,17 @@ static uint lookup_rgbf32_certified(float3 q,
     return dense6_certify_pair(best, next, index, colors, error);
 }
 
+/* Feedback must round distance in the exhaustive consumer's order.
+ * Its winner feeds the next phase, so even a rounded tie can propagate. */
+static float dense6_feedback_squared(float3 gap)
+{
+#if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
+    return dense6_squared(gap);
+#else
+    return dot(gap, gap);
+#endif
+}
+
 /* Spatial feedback needs the winning FP32 register within the dispatch.
  * The cell bounds exclude impossible winners, and the residual solver
  * uses the same squared distance and register order as exhaustive FS. */
@@ -481,7 +492,7 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
             for (uint i = 0U; i < 4U; ++i) {
                 uint c = i < count ? candidates[i] : 0U;
                 float3 gap = q - float3(palette[c]);
-                float d = dot(gap, gap);
+                float d = dense6_feedback_squared(gap);
                 if (i < count && d < best) {
                     best = d;
                     index = candidates[i];
@@ -494,7 +505,7 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
                 for (uint i = 0U; i < 4U; ++i) {
                     uint c = i + 4U < count ? candidates[i] : 0U;
                     float3 gap = q - float3(palette[c]);
-                    float d = dot(gap, gap);
+                    float d = dense6_feedback_squared(gap);
                     if (i + 4U < count && d < best) {
                         best = d;
                         index = candidates[i];
@@ -517,7 +528,7 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     for (uint i = 0U; i < (count == 0U ? colors : count); ++i) {
         uint c = count == 0U ? i : list[i];
         float3 gap = q - float3(palette[c]);
-        float distance = dot(gap, gap);
+        float distance = dense6_feedback_squared(gap);
         if (distance < best) {
             best = distance;
             index = c;

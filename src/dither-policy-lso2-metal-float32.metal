@@ -6,6 +6,7 @@ struct Lso2Float32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
+    uint index_tail;
 };
 
 constant int2 lso2_float32_offsets[] = {
@@ -18,6 +19,12 @@ constant int2 lso2_float32_offsets[] = {
 #define LSO2_FP32_NEAREST(q) \
     lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], \
                               simd, true)
+#elif defined(LSO2_FP32_CELL_LOOKUP)
+#define LSO2_FP32_LOOKUP_BUFFER \
+    device const uchar *lookup [[buffer(10)]], \
+    device const packed_float3 *tail [[buffer(11)]], \
+    device uchar *index_tail [[buffer(12)]],
+#define LSO2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
 #elif defined(LSO2_FP32_LOOKUP_PROGRAM)
 #define LSO2_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
 #define LSO2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
@@ -92,7 +99,7 @@ sixel_gpu_palette_rgbf32_lso2(
     device packed_float3 *b [[buffer(3)]],
     device uchar *indexes [[buffer(4)]],
     constant uchar *phase [[buffer(5)]],
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(LSO2_FP32_CELL_LOOKUP)
     constant uint2 *positions [[buffer(6)]],
 #else
     constant uint *positions [[buffer(6)]],
@@ -115,7 +122,7 @@ sixel_gpu_palette_rgbf32_lso2(
     bool initialize = p.step == 8u;
     uint x;
     uint y;
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(LSO2_FP32_CELL_LOOKUP)
     uint earlier = 0U;
 #endif
     if (initialize) {
@@ -135,7 +142,7 @@ sixel_gpu_palette_rgbf32_lso2(
     } else {
         uint tile = lane / 1024u;
         uint entry = (p.step % 4u) * 1024u + lane % 1024u;
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(LSO2_FP32_CELL_LOOKUP)
         uint packed = p.serpentine != 0U ? positions[entry].y
                                         : positions[entry].x;
         uint position = packed & 4095U;
@@ -163,7 +170,7 @@ sixel_gpu_palette_rgbf32_lso2(
             int sx = int(x) - direction * lso2_float32_offsets[i].x;
             if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
             uint sender = uint(sy) * p.width + uint(sx);
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(LSO2_FP32_CELL_LOOKUP)
             uint version = cycle ^ ((earlier >> i) & 1U);
 #else
             uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
@@ -181,7 +188,7 @@ sixel_gpu_palette_rgbf32_lso2(
     uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
     if (active) {
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(LSO2_FP32_CELL_LOOKUP)
         float3 src = pos < p.source_tail ? float3(source[pos])
                                        : float3(tail[pos - p.source_tail]);
 #else
@@ -206,7 +213,19 @@ sixel_gpu_palette_rgbf32_lso2(
     if (cycle == 0u) {
         b[pos] = query - float3(palette[index]);
     } else {
-        a[pos] = query - float3(palette[index]);
+#if defined(LSO2_FP32_CELL_LOOKUP)
+        // No phase reads residuals produced by the final dispatch.
+        if (p.step != 7u)
+#endif
+        {
+            a[pos] = query - float3(palette[index]);
+        }
+#if defined(LSO2_FP32_CELL_LOOKUP)
+        device uchar *out = pos < p.index_tail ? indexes + pos
+            : index_tail + (pos - p.index_tail);
+        *out = uchar(index);
+#else
         indexes[pos] = uchar(index);
+#endif
     }
 }

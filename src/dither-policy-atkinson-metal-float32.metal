@@ -6,6 +6,7 @@ struct AtkinsonFloat32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
+    uint index_tail;
 };
 
 constant int2 atkinson_float32_offsets[] = {
@@ -21,6 +22,12 @@ constant float atkinson_float32_weights[] = {
 #define ATKINSON_FP32_NEAREST(q) \
     lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], \
                               simd, true)
+#elif defined(ATKINSON_FP32_CELL_LOOKUP)
+#define ATKINSON_FP32_LOOKUP_BUFFER \
+    device const uchar *lookup [[buffer(10)]], \
+    device const packed_float3 *tail [[buffer(11)]], \
+    device uchar *index_tail [[buffer(12)]],
+#define ATKINSON_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
 #elif defined(ATKINSON_FP32_LOOKUP_PROGRAM)
 #define ATKINSON_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
 #define ATKINSON_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
@@ -159,7 +166,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
     if (active) {
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(ATKINSON_FP32_CELL_LOOKUP)
         float3 src = pos < p.source_tail ? float3(source[pos])
                                        : float3(tail[pos - p.source_tail]);
 #else
@@ -184,7 +191,19 @@ sixel_gpu_palette_rgbf32_atkinson(
     if (cycle == 0u) {
         b[pos] = query - float3(palette[index]);
     } else {
-        a[pos] = query - float3(palette[index]);
+#if defined(ATKINSON_FP32_CELL_LOOKUP)
+        // No phase reads residuals produced by the final dispatch.
+        if (p.step != 7u)
+#endif
+        {
+            a[pos] = query - float3(palette[index]);
+        }
+#if defined(ATKINSON_FP32_CELL_LOOKUP)
+        device uchar *out = pos < p.index_tail ? indexes + pos
+            : index_tail + (pos - p.index_tail);
+        *out = uchar(index);
+#else
         indexes[pos] = uchar(index);
+#endif
     }
 }

@@ -22,9 +22,19 @@ typedef struct sixel_atkinson_rgbf32_params {
     uint32_t width, height, colors, serpentine;
     uint32_t step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
+    uint32_t index_tail;
 } sixel_atkinson_rgbf32_params_t;
 
 static pthread_mutex_t g_atkinson_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
+/* Cell executions hold the workspace until GPU completion. The pipeline
+ * lock never takes the workspace lock. */
+static pthread_mutex_t g_atkinson_rgbf32_cells_lock = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLBuffer> g_atkinson_rgbf32_cells_workspace;
+static id<MTLBuffer> g_atkinson_rgbf32_cells_a, g_atkinson_rgbf32_cells_b;
+static char const *const *g_atkinson_rgbf32_cells_key_chunks;
+static size_t g_atkinson_rgbf32_cells_key_size;
+static uint32_t g_atkinson_rgbf32_cells_key_counts[2];
+static float g_atkinson_rgbf32_cells_key_palette[3 * SIXEL_PALETTE_MAX];
 static id<MTLDevice> g_atkinson_rgbf32_device;
 static id<MTLCommandQueue> g_atkinson_rgbf32_queue;
 static id<MTLComputePipelineState> g_atkinson_rgbf32_pipeline;
@@ -34,6 +44,7 @@ static id<MTLComputePipelineState> g_atkinson_rgbf32_tile_pipeline;
 static char const *const *g_atkinson_rgbf32_tile_chunks;
 static char const *const *g_atkinson_rgbf32_lookup_chunks;
 static char const *g_atkinson_rgbf32_lookup_entry;
+static int g_atkinson_rgbf32_lookup_is_cell;
 static id<MTLBuffer> g_atkinson_rgbf32_phase;
 static id<MTLBuffer> g_atkinson_rgbf32_positions;
 static id<MTLBuffer> g_atkinson_rgbf32_tile_positions;
@@ -131,7 +142,7 @@ sixel_atkinson_rgbf32_prepare_tile_positions(void)
  * pipelines for this call before permitting replacement of the cached pair. */
 static int
 sixel_atkinson_rgbf32_prepare(
-    sixel_gpu_lookup_rgbf32_program_view_t const *program,
+    sixel_gpu_lookup_rgbf32_program_view_t const *program, int cell,
     id<MTLComputePipelineState> *pipeline,
     id<MTLComputePipelineState> *builder)
 {
@@ -162,13 +173,18 @@ sixel_atkinson_rgbf32_prepare(
         goto end;
     }
     if (program != NULL && program->chunks == g_atkinson_rgbf32_lookup_chunks &&
-            program->build_entry == g_atkinson_rgbf32_lookup_entry) {
+            program->build_entry == g_atkinson_rgbf32_lookup_entry &&
+            cell == g_atkinson_rgbf32_lookup_is_cell) {
         *pipeline = [g_atkinson_rgbf32_lookup_pipeline retain];
         *builder = [g_atkinson_rgbf32_lookup_builder retain];
         goto end;
     }
 
     source = [NSMutableString string];
+    if (cell) {
+        [source appendString:@"#define SIXEL_RGBF32_FEEDBACK_RGB_ORDER 1\n"];
+        [source appendString:@"#define ATKINSON_FP32_CELL_LOOKUP 1\n"];
+    }
     if (program != NULL) {
         [source appendString:@"#define ATKINSON_FP32_LOOKUP_PROGRAM 1\n"];
         for (i = 0; i < program->chunk_count; ++i) {
@@ -223,6 +239,7 @@ sixel_atkinson_rgbf32_prepare(
         [g_atkinson_rgbf32_lookup_pipeline release];
         g_atkinson_rgbf32_lookup_chunks = program->chunks;
         g_atkinson_rgbf32_lookup_entry = program->build_entry;
+        g_atkinson_rgbf32_lookup_is_cell = cell;
         g_atkinson_rgbf32_lookup_pipeline = compiled;
         g_atkinson_rgbf32_lookup_builder = build;
     }
@@ -239,17 +256,31 @@ end:
     return *pipeline != nil;
 }
 
-void
-sixel_atkinson_rgbf32_prepare_lookup(
-    sixel_gpu_lookup_rgbf32_program_view_t const *program)
+static void
+sixel_atkinson_rgbf32_precompile(
+    sixel_gpu_lookup_rgbf32_program_view_t const *program, int cell)
 {
     id<MTLComputePipelineState> pipeline, builder;
 
     @autoreleasepool {
-        (void)sixel_atkinson_rgbf32_prepare(program, &pipeline, &builder);
+        (void)sixel_atkinson_rgbf32_prepare(program, cell, &pipeline, &builder);
         [builder release];
         [pipeline release];
     }
+}
+
+void
+sixel_atkinson_rgbf32_prepare_lookup(
+    sixel_gpu_lookup_rgbf32_program_view_t const *program)
+{
+    sixel_atkinson_rgbf32_precompile(program, 0);
+}
+
+void
+sixel_atkinson_rgbf32_prepare_cell_lookup(
+    sixel_gpu_lookup_rgbf32_program_view_t const *program)
+{
+    sixel_atkinson_rgbf32_precompile(program, 1);
 }
 
 static id<MTLBuffer>
@@ -271,33 +302,66 @@ sixel_atkinson_rgbf32_lookup(float const *palette, unsigned int colors)
         options:MTLResourceStorageModeShared];
 }
 
+/* The caller holds the cell workspace lock for a cached generation.
+ * Initialization rewrites every subsequently readable residual. */
+static id<MTLBuffer>
+sixel_atkinson_rgbf32_residual(id<MTLBuffer> *idle, size_t bytes)
+{
+    id<MTLBuffer> buffer;
+
+    if (idle != NULL && [*idle length] >= bytes) {
+        (void)[*idle setPurgeableState:MTLPurgeableStateNonVolatile];
+        return [*idle retain];
+    }
+    buffer = [g_atkinson_rgbf32_device newBufferWithLength:bytes
+        options:MTLResourceStorageModePrivate];
+    if (idle != NULL && buffer != nil) {
+        [*idle release];
+        *idle = [buffer retain];
+    }
+    return buffer;
+}
+
 /* Encode both cycles in one command buffer. Each encoder boundary orders
  * its phase's writes before the next phase reads the updated generation. */
 static SIXELSTATUS
 sixel_atkinson_rgbf32_run(sixel_gpu_atkinson_rgbf32_request_t const *r,
-    sixel_index_t *dest, sixel_atkinson_rgbf32_params_t *params, size_t count)
+    sixel_index_t *dest, sixel_atkinson_rgbf32_params_t *params, size_t count,
+    int cell, void *metal_input, int scratch)
 {
     id<MTLBuffer> pixels, borrowed, upload, palette, result, positions;
-    id<MTLBuffer> a, b, invalid, lookup;
+    id<MTLBuffer> direct, a, b, invalid, lookup;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
     uint32_t counts[2];
+    uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     NSUInteger pass, lanes, groups, group_width, phase_lanes, initial_lanes;
-    size_t bytes, borrowed_bytes;
+    size_t bytes, borrowed_bytes, palette_bytes, direct_bytes;
     SIXELSTATUS status;
-    int tiled;
+    int tiled, rebuild, trace_wait, cache_scratch;
 
     program = r->lookup_program;
-    if (!sixel_atkinson_rgbf32_prepare(program, &pipeline, &builder)) {
+    if (!sixel_atkinson_rgbf32_prepare(program, cell, &pipeline, &builder)) {
         return SIXEL_FEATURE_ERROR;
     }
     tiled = program != NULL && program->tile_edge != 0;
+    if (cell) (void)pthread_mutex_lock(&g_atkinson_rgbf32_cells_lock);
     bytes = count * 3U * sizeof(float);
+    palette_bytes = (size_t)r->ncolors * 3U * sizeof(float);
     borrowed_bytes = 0;
-    borrowed = tiled ? sixel_gpu_metal_borrow_pages(g_atkinson_rgbf32_device,
-        r->pixels, bytes, 3U * sizeof(float), &borrowed_bytes) : nil;
+    borrowed = (id<MTLBuffer>)metal_input;
+    if (borrowed != nil && [borrowed device] == g_atkinson_rgbf32_device &&
+            [borrowed contents] == r->pixels && [borrowed length] >= bytes) {
+        [borrowed retain];
+        borrowed_bytes = bytes;
+    } else {
+        borrowed = tiled || cell
+            ? sixel_gpu_metal_borrow_pages(g_atkinson_rgbf32_device,
+                r->pixels, bytes, 3U * sizeof(float), &borrowed_bytes)
+            : nil;
+    }
     upload = borrowed_bytes < bytes ? [g_atkinson_rgbf32_device
         newBufferWithBytes:(unsigned char const *)r->pixels + borrowed_bytes
         length:bytes - borrowed_bytes options:MTLResourceStorageModeShared]
@@ -306,23 +370,55 @@ sixel_atkinson_rgbf32_run(sixel_gpu_atkinson_rgbf32_request_t const *r,
     params->source_tail = borrowed != nil && upload != nil
         ? (uint32_t)(borrowed_bytes / (3U * sizeof(float))) : (uint32_t)count;
     palette = [g_atkinson_rgbf32_device newBufferWithBytes:r->palette
-        length:(size_t)r->ncolors * 3U * sizeof(float)
+        length:palette_bytes
         options:MTLResourceStorageModeShared];
-    result = [g_atkinson_rgbf32_device newBufferWithLength:count
-        options:MTLResourceStorageModeShared];
-    a = [g_atkinson_rgbf32_device newBufferWithLength:count * 3U * sizeof(float)
-        options:MTLResourceStorageModePrivate];
-    b = [g_atkinson_rgbf32_device newBufferWithLength:count * 3U * sizeof(float)
-        options:MTLResourceStorageModePrivate];
+    /* Borrow complete pages of private encoder scratch. */
+    direct_bytes = 0;
+    direct = cell && scratch ? sixel_gpu_metal_borrow_pages(
+        g_atkinson_rgbf32_device, dest, count, sizeof(*dest),
+        &direct_bytes) : nil;
+    result = direct_bytes < count ? [g_atkinson_rgbf32_device
+        newBufferWithLength:count - direct_bytes
+        options:MTLResourceStorageModeShared] : nil;
+    params->index_tail = (uint32_t)direct_bytes;
+    /* Bound cached state to two 32 MiB planes per dither. An idle
+     * allocation can be reclaimed by the driver under memory pressure. */
+    cache_scratch = cell && bytes <= (32U * 1024U * 1024U);
+    a = sixel_atkinson_rgbf32_residual(
+        cache_scratch ? &g_atkinson_rgbf32_cells_a : NULL, bytes);
+    b = sixel_atkinson_rgbf32_residual(
+        cache_scratch ? &g_atkinson_rgbf32_cells_b : NULL, bytes);
     invalid = [g_atkinson_rgbf32_device newBufferWithLength:sizeof(uint32_t)
         options:MTLResourceStorageModeShared];
-    lookup = program == NULL
-        ? sixel_atkinson_rgbf32_lookup(r->palette, params->colors)
-        : tiled ? nil : [g_atkinson_rgbf32_device
-            newBufferWithLength:program->workspace_size
-            options:MTLResourceStorageModePrivate];
+    rebuild = builder != nil;
+    counts[0] = (uint32_t)count;
+    counts[1] = params->colors;
+    if (cell) {
+        rebuild = program->chunks != g_atkinson_rgbf32_cells_key_chunks ||
+            program->workspace_size != g_atkinson_rgbf32_cells_key_size ||
+            memcmp(counts, g_atkinson_rgbf32_cells_key_counts,
+                   sizeof(counts)) ||
+            memcmp(r->palette, g_atkinson_rgbf32_cells_key_palette,
+                   palette_bytes);
+        if (rebuild) g_atkinson_rgbf32_cells_key_chunks = NULL;
+        if ([g_atkinson_rgbf32_cells_workspace length] <
+                program->workspace_size) {
+            [g_atkinson_rgbf32_cells_workspace release];
+            g_atkinson_rgbf32_cells_workspace = [g_atkinson_rgbf32_device
+                newBufferWithLength:program->workspace_size
+                options:MTLResourceStorageModePrivate];
+        }
+        lookup = [g_atkinson_rgbf32_cells_workspace retain];
+    } else {
+        lookup = program == NULL
+            ? sixel_atkinson_rgbf32_lookup(r->palette, params->colors)
+            : tiled ? nil : [g_atkinson_rgbf32_device
+                newBufferWithLength:program->workspace_size
+                options:MTLResourceStorageModePrivate];
+    }
     status = SIXEL_BAD_ALLOCATION;
-    if (pixels == nil || palette == nil || result == nil || invalid == nil ||
+    if (pixels == nil || palette == nil || invalid == nil ||
+            (direct_bytes < count && result == nil) ||
             (!tiled && lookup == nil) ||
             (borrowed_bytes < bytes && upload == nil) ||
             a == nil || b == nil) {
@@ -331,13 +427,11 @@ sixel_atkinson_rgbf32_run(sixel_gpu_atkinson_rgbf32_request_t const *r,
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_atkinson_rgbf32_queue commandBuffer];
-    if (builder != nil) {
+    if (rebuild) {
         if (program->build_threads > [builder maxTotalThreadsPerThreadgroup])
             goto end;
         compute = [command computeCommandEncoder];
         if (compute == nil) goto end;
-        counts[0] = (uint32_t)count;
-        counts[1] = params->colors;
         [compute setComputePipelineState:builder];
         [compute setBuffer:palette offset:0 atIndex:0];
         [compute setBytes:counts length:sizeof(counts) atIndex:1];
@@ -374,7 +468,8 @@ sixel_atkinson_rgbf32_run(sixel_gpu_atkinson_rgbf32_request_t const *r,
         [compute setBuffer:palette offset:0 atIndex:1];
         [compute setBuffer:a offset:0 atIndex:2];
         [compute setBuffer:b offset:0 atIndex:3];
-        [compute setBuffer:result offset:0 atIndex:4];
+        [compute setBuffer:direct == nil ? result : direct
+                    offset:0 atIndex:4];
         [compute setBuffer:g_atkinson_rgbf32_phase offset:0 atIndex:5];
         [compute setBuffer:positions offset:0 atIndex:6];
         [compute setBytes:params length:sizeof(*params) atIndex:7];
@@ -384,13 +479,25 @@ sixel_atkinson_rgbf32_run(sixel_gpu_atkinson_rgbf32_request_t const *r,
                         offset:0 atIndex:10];
         } else {
             [compute setBuffer:lookup offset:0 atIndex:10];
+            if (cell) {
+                [compute setBuffer:upload == nil ? pixels : upload
+                            offset:0 atIndex:11];
+                [compute setBuffer:result == nil ? direct : result
+                            offset:0 atIndex:12];
+            }
         }
         [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(group_width, 1, 1)];
         [compute endEncoding];
     }
+    trace_wait = cell && sixel_trace_topic_is_enabled("gpu_wait");
+    submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
     [command commit];
     [command waitUntilCompleted];
+    if (trace_wait) {
+        sixel_gpu_metal_trace_wait(command, "atkinson.float32", submitted,
+                                   sixel_gpu_metal_host_tick());
+    }
     if ([command status] != MTLCommandBufferStatusCompleted) {
         sixel_helper_set_additional_message(
             "gpu palette apply: Metal FP32 atkinson command failed.");
@@ -401,13 +508,26 @@ sixel_atkinson_rgbf32_run(sixel_gpu_atkinson_rgbf32_request_t const *r,
         sixel_helper_set_additional_message("Diffusion: nonfinite sample.");
         goto end;
     }
-    memcpy(dest, [result contents], count);
+    if (cell && rebuild) {
+        g_atkinson_rgbf32_cells_key_chunks = program->chunks;
+        g_atkinson_rgbf32_cells_key_size = program->workspace_size;
+        memcpy(g_atkinson_rgbf32_cells_key_counts, counts, sizeof(counts));
+        memcpy(g_atkinson_rgbf32_cells_key_palette, r->palette, palette_bytes);
+    }
+    if (direct_bytes < count) {
+        memcpy(dest + direct_bytes, [result contents], count - direct_bytes);
+    }
     if (sixel_trace_topic_is_enabled("gpu_contract")) {
         fprintf(stderr, "LSXGPU2|consumer=palette-apply|"
             "kernel=sixel_gpu_palette_rgbf32_atkinson|pixels=%" SIXEL_PRI_SIZE
-            "|phases=8|scan=%s|lookup=%s\n", SIXEL_PRINTF_SIZE(count),
+            "|phases=8|scan=%s|lookup=%s", SIXEL_PRINTF_SIZE(count),
             params->serpentine ? "serpentine" : "raster",
             program == NULL ? "none" : program->logical_name);
+        if (cell) {
+            fprintf(stderr, "|rebuild=%d|upload_bytes=%" SIXEL_PRI_SIZE,
+                rebuild, SIXEL_PRINTF_SIZE(bytes - borrowed_bytes));
+        }
+        fputc('\n', stderr);
     }
     status = SIXEL_OK;
 
@@ -416,25 +536,30 @@ end:
     [pipeline release];
     [lookup release];
     [invalid release];
+    if (cache_scratch) {
+        (void)[a setPurgeableState:MTLPurgeableStateVolatile];
+        (void)[b setPurgeableState:MTLPurgeableStateVolatile];
+    }
     [b release];
     [a release];
     [result release];
+    [direct release];
     [palette release];
     [upload release];
     [borrowed release];
+    if (cell) (void)pthread_mutex_unlock(&g_atkinson_rgbf32_cells_lock);
     return status;
 }
 
 static SIXELSTATUS
-sixel_atkinson_rgbf32_apply(sixel_gpu_atkinson_dither_rgbf32_interface_t *self,
-    sixel_gpu_atkinson_rgbf32_request_t const *r, sixel_index_t *dest)
+sixel_atkinson_rgbf32_apply_to(sixel_gpu_atkinson_rgbf32_request_t const *r,
+    int cell, void *metal_input, int scratch, sixel_index_t *dest)
 {
     sixel_atkinson_rgbf32_params_t params;
     size_t count, i;
     int clamp;
     float deadzone;
 
-    (void)self;
     if (r == NULL || dest == NULL || r->pixels == NULL || r->palette == NULL ||
             r->options == NULL || r->width <= 0 || r->height <= 0 ||
             r->ncolors <= 0 || r->ncolors > SIXEL_PALETTE_MAX ||
@@ -445,6 +570,8 @@ sixel_atkinson_rgbf32_apply(sixel_gpu_atkinson_dither_rgbf32_interface_t *self,
             (uint32_t)r->width > UINT32_MAX / (uint32_t)r->height) {
         return SIXEL_BAD_ARGUMENT;
     }
+    if (cell && (r->lookup_program == NULL || r->lookup_program->tile_edge))
+        return SIXEL_BAD_ARGUMENT;
     if (r->lookup_program != NULL &&
             (r->lookup_program->logical_name == NULL ||
              r->lookup_program->chunks == NULL ||
@@ -482,8 +609,27 @@ sixel_atkinson_rgbf32_apply(sixel_gpu_atkinson_dither_rgbf32_interface_t *self,
     deadzone = (float)(r->options->diffusion_deadzone / 255.0);
     params.deadzone_squared = deadzone * deadzone;
     @autoreleasepool {
-        return sixel_atkinson_rgbf32_run(r, dest, &params, count);
+        return sixel_atkinson_rgbf32_run(r, dest, &params, count,
+                                     cell, metal_input, scratch);
     }
+}
+
+static SIXELSTATUS
+sixel_atkinson_rgbf32_apply(sixel_gpu_atkinson_dither_rgbf32_interface_t *self,
+    sixel_gpu_atkinson_rgbf32_request_t const *r, sixel_index_t *dest)
+{
+    (void)self;
+    return sixel_atkinson_rgbf32_apply_to(r, 0, NULL, 0, dest);
+}
+
+static SIXELSTATUS
+sixel_atkinson_rgbf32_apply_cells(
+    sixel_gpu_atkinson_dither_rgbf32_interface_t *self,
+    sixel_gpu_atkinson_rgbf32_request_t const *r, void *metal_input,
+    int scratch, sixel_index_t *dest)
+{
+    (void)self;
+    return sixel_atkinson_rgbf32_apply_to(r, 1, metal_input, scratch, dest);
 }
 
 static void
@@ -492,12 +638,13 @@ sixel_atkinson_rgbf32_ref(sixel_gpu_atkinson_dither_rgbf32_interface_t *self)
     (void)self;
 }
 
-/* Only the device objects are retained across frames. */
+/* The device context retains the completed cell table. */
 static sixel_gpu_atkinson_dither_rgbf32_vtbl_t const
 sixel_atkinson_rgbf32_vtbl = {
     sixel_atkinson_rgbf32_ref,
     sixel_atkinson_rgbf32_ref,
-    sixel_atkinson_rgbf32_apply
+    sixel_atkinson_rgbf32_apply,
+    sixel_atkinson_rgbf32_apply_cells
 };
 
 static sixel_gpu_atkinson_dither_rgbf32_interface_t

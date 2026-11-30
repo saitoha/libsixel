@@ -11,4 +11,7 @@ SIXELSTATUS sixel_dither_policy_stucki_metal_float32_new(
 void sixel_stucki_rgbf32_prepare_lookup(
     sixel_gpu_lookup_rgbf32_program_view_t const *);
 
+void sixel_stucki_rgbf32_prepare_cell_lookup(
+    sixel_gpu_lookup_rgbf32_program_view_t const *);
+
 #endif
