@@ -7,6 +7,9 @@
 #include "threading.h"
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"
+#if defined(HAVE_METAL)
+#include <pthread.h>
+#endif
 /* Readable source: lookup-policy-gridlut-metal-8bit-fractional.metal. */
 static char const * const gridlut_chunks[] = {
 #include \
@@ -62,6 +65,68 @@ typedef struct gridlut_preparer {
     sixel_mutex_t gate;
     gridlut_plan_t *cached;
 } gridlut_preparer_t;
+
+#if defined(HAVE_METAL)
+/* CLI frames can release their preparer between solves. Retain one idle
+ * fractional table across those lifetimes, with exclusive access on loan. */
+static pthread_mutex_t gridlut_metal_idle_gate = PTHREAD_MUTEX_INITIALIZER;
+static struct {
+    sixel_gpu_device_interface_t *device;
+    sixel_gpu_buffer_interface_t *workspace;
+    unsigned char palette[768];
+    unsigned int count;
+} gridlut_metal_idle;
+
+static int
+gridlut_metal_owns_table(gridlut_plan_t const *plan)
+{
+    return !plan->vulkan && !plan->webgpu &&
+        plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
+}
+
+static void
+gridlut_metal_borrow(gridlut_plan_t *plan)
+{
+    sixel_gpu_device_interface_t *device;
+
+    if (!gridlut_metal_owns_table(plan) || plan->workspace != NULL) return;
+    device = NULL;
+    (void)pthread_mutex_lock(&gridlut_metal_idle_gate);
+    if (gridlut_metal_idle.device == plan->device) {
+        plan->workspace = gridlut_metal_idle.workspace;
+        plan->valid = gridlut_metal_idle.count == plan->count &&
+            memcmp(gridlut_metal_idle.palette, plan->palette,
+                   plan->count * 3U) == 0;
+        device = gridlut_metal_idle.device;
+        gridlut_metal_idle.device = NULL;
+        gridlut_metal_idle.workspace = NULL;
+    }
+    (void)pthread_mutex_unlock(&gridlut_metal_idle_gate);
+    if (device != NULL) device->vtbl->unref(device);
+}
+
+static void
+gridlut_metal_recycle(gridlut_plan_t *plan)
+{
+    sixel_gpu_device_interface_t *device;
+    sixel_gpu_buffer_interface_t *workspace;
+
+    if (!gridlut_metal_owns_table(plan) || !plan->valid) return;
+    plan->device->vtbl->ref(plan->device);
+    (void)pthread_mutex_lock(&gridlut_metal_idle_gate);
+    device = gridlut_metal_idle.device;
+    workspace = gridlut_metal_idle.workspace;
+    gridlut_metal_idle.device = plan->device;
+    gridlut_metal_idle.workspace = plan->workspace;
+    gridlut_metal_idle.count = plan->count;
+    memcpy(gridlut_metal_idle.palette, plan->palette, plan->count * 3U);
+    plan->workspace = NULL;
+    plan->valid = 0;
+    (void)pthread_mutex_unlock(&gridlut_metal_idle_gate);
+    if (workspace != NULL) workspace->vtbl->unref(workspace);
+    if (device != NULL) device->vtbl->unref(device);
+}
+#endif
 
 static void
 gridlut_plan_ref(sixel_gpu_lookup_plan_interface_t *self)
@@ -222,6 +287,9 @@ gridlut_finish(sixel_gpu_lookup_binding_interface_t *self, SIXELSTATUS outcome)
     binding->finished = 1;
     if (binding->rebuild) plan->valid = outcome == SIXEL_OK;
     plan->busy = 0;
+#if defined(HAVE_METAL)
+    if (outcome == SIXEL_OK) gridlut_metal_recycle(plan);
+#endif
     sixel_mutex_unlock(&plan->gate);
     return SIXEL_OK;
 }
@@ -248,6 +316,9 @@ gridlut_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_LOGIC_ERROR;
     }
     status = SIXEL_OK;
+#if defined(HAVE_METAL)
+    gridlut_metal_borrow(plan);
+#endif
     if (plan->workspace == NULL && !plan->webgpu) {
         status = plan->device->vtbl->create_buffer(plan->device,
             plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_BYTE &&
