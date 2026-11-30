@@ -30,7 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "lookup-policy-gridlut.h"
+#include "lookup-policy-gridlut-cpu-8bit.h"
 #include "sixel_atomic.h"
 
 

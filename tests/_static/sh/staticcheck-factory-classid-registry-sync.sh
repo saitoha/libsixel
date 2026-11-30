@@ -46,7 +46,8 @@ if ! awk -f "$generator" \
     "$src_root"/src/lookup-policy-rbc.h \
     "$src_root"/src/lookup-policy-vptree.h \
     "$src_root"/src/lookup-policy-delaunay.h \
-    "$src_root"/src/lookup-policy-gridlut.h \
+    "$src_root"/src/lookup-policy-gridlut-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-gridlut-cpu-float32.h \
     "$src_root"/src/lookup-policy-ordered.h \
     "$src_root"/src/lookup-policy-blockcull.h \
     "$src_root"/src/lookup-policy-none-metal-8bit.h \
@@ -119,6 +120,7 @@ if ! awk -f "$generator" \
     "$src_root"/src/lookup-policy-blockcull-metal-float32.h \
     "$src_root"/src/lookup-policy-5bit-metal-float32.h \
     "$src_root"/src/lookup-policy-6bit-metal-float32.h \
+    "$src_root"/src/lookup-policy-gridlut-metal-float32.h \
     >"$expected"; then
     echo "not ok 1 - factory classid registry stays in sync"
     echo "# failed to regenerate classid-factory.gperf"

@@ -2,7 +2,7 @@
 /* Accel: LOOKUP-GRIDLUT vulkan */
 /*
  * Grid candidate lookup in the "vulkan.lookup-rgb8.v1" program ABI.
- * Byte construction and lookup port lookup-policy-gridlut-gpu.metal;
+ * Byte construction and lookup port lookup-policy-gridlut-metal-8bit.metal;
  * fractional construction and lookup port its fractional Metal source.
  * This policy owns its builder, table and both queries independently.
  *

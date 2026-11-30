@@ -27,7 +27,7 @@ lookup-policy-eytzinger.c
 lookup-policy-fhedt.c
 lookup-policy-vptree.c
 lookup-policy-delaunay.c
-lookup-policy-gridlut.c
+lookup-policy-gridlut-cpu-8bit.c
 lookup-policy-ordered.c
 lookup-policy-blockcull.c
 lookup-policy-rbc.c
@@ -43,7 +43,7 @@ lookup-vptree-float32.c
 lookup-delaunay-float32.c
 lookup-blockcull-float32.c
 lookup-policy-ordered-float32.c
-lookup-policy-gridlut-float32.c
+lookup-policy-gridlut-cpu-float32.c
 dither.c
 dither-policy.c
 dither-policy-none-cpu-8bit.c

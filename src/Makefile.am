@@ -28,7 +28,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-ordered-metal-8bit.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-eytzinger-fractional-gpu.metal \
-    $(srcdir)/lookup-policy-gridlut-fractional-gpu.metal \
+    $(srcdir)/lookup-policy-gridlut-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-5bit-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-6bit-metal-8bit-fractional.metal \
@@ -44,7 +44,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-kmeans-resident.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-types.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-query.metal \
-    $(srcdir)/lookup-policy-gridlut-gpu.metal \
+    $(srcdir)/lookup-policy-gridlut-metal-8bit.metal \
     $(srcdir)/lookup-policy-delaunay-gpu.metal \
     $(srcdir)/lookup-policy-eytzinger-gpu.metal \
     $(srcdir)/lookup-policy-fhedt-gpu-query.metal \
@@ -54,6 +54,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-none-metal-float32.metal \
     $(srcdir)/lookup-policy-5bit-metal-float32.metal \
     $(srcdir)/lookup-policy-6bit-metal-float32.metal \
+    $(srcdir)/lookup-policy-gridlut-metal-float32.metal \
     $(srcdir)/lookup-policy-ordered-metal-float32.metal \
     $(srcdir)/lookup-policy-blockcull-metal-float32.metal \
     $(srcdir)/lookup-policy-blockcull-metal-float32-query.metal \
@@ -74,7 +75,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-6bit-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-fhedt-gpu-apply.metal \
     $(srcdir)/lookup-policy-eytzinger-gpu-apply.metal \
-    $(srcdir)/lookup-policy-gridlut-gpu-apply.metal \
+    $(srcdir)/lookup-policy-gridlut-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-delaunay-gpu-apply.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-scan.metal \
@@ -297,6 +298,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-none-metal-float32.lo \
     libsixel_la-lookup-policy-5bit-metal-float32.lo \
     libsixel_la-lookup-policy-6bit-metal-float32.lo \
+    libsixel_la-lookup-policy-gridlut-metal-float32.lo \
     libsixel_la-lookup-policy-ordered-metal-float32.lo \
     libsixel_la-lookup-policy-blockcull-metal-float32.lo \
     libsixel_la-dither-policy-a-dither-metal-float32.lo \
@@ -381,7 +383,7 @@ libfloatlookup_la_SOURCES = $(srcdir)/lookup-vptree-float32.c \
     $(srcdir)/lookup-delaunay-float32.c \
     $(srcdir)/lookup-blockcull-float32.c \
     $(srcdir)/lookup-policy-ordered-float32.c \
-    $(srcdir)/lookup-policy-gridlut-float32.c
+    $(srcdir)/lookup-policy-gridlut-cpu-float32.c
 libfloatlookup_la_CPPFLAGS = $(libsixel_la_CPPFLAGS)
 libfloatlookup_la_CFLAGS = $(libsixel_la_CFLAGS) $(FLOAT_LOOKUP_CFLAGS)
 FLOAT_LOOKUP_LIB = $(libfloatlookup_la_OBJECTS)
@@ -439,7 +441,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-fhedt.c \
                 $(srcdir)/lookup-policy-vptree.c \
                 $(srcdir)/lookup-policy-delaunay.c \
-                $(srcdir)/lookup-policy-gridlut.c \
+                $(srcdir)/lookup-policy-gridlut-cpu-8bit.c \
                 $(srcdir)/lookup-policy-ordered.c \
                 $(srcdir)/lookup-policy-blockcull.c \
                 $(srcdir)/lookup-policy-rbc.c \
@@ -472,7 +474,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-fhedt.h \
                 $(srcdir)/lookup-policy-vptree.h \
                 $(srcdir)/lookup-policy-delaunay.h \
-                $(srcdir)/lookup-policy-gridlut.h \
+                $(srcdir)/lookup-policy-gridlut-cpu-8bit.h \
+                $(srcdir)/lookup-policy-gridlut-cpu-float32.h \
                 $(srcdir)/lookup-policy-ordered.h \
                 $(srcdir)/lookup-policy-blockcull.h \
                 $(srcdir)/lookup-policy-rbc.h \
@@ -618,6 +621,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-none-metal-float32.h \
                 $(srcdir)/lookup-policy-5bit-metal-float32.h \
                 $(srcdir)/lookup-policy-6bit-metal-float32.h \
+                $(srcdir)/lookup-policy-gridlut-metal-float32.h \
                 $(srcdir)/lookup-policy-ordered-metal-float32.h \
                 $(srcdir)/lookup-policy-blockcull-metal-float32.h \
                 $(srcdir)/dither-policy-a-dither-metal-float32.h \
@@ -680,7 +684,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-6bit-metal-8bit-host.inc.h \
                 $(srcdir)/lookup-policy-fhedt-gpu-metal.inc.h \
                 $(srcdir)/lookup-policy-eytzinger-gpu-metal.inc.h \
-                $(srcdir)/lookup-policy-gridlut-gpu-metal.inc.h \
+                $(srcdir)/lookup-policy-gridlut-metal-8bit-host.inc.h \
                 $(srcdir)/lookup-policy-delaunay-gpu-metal.inc.h \
                 $(srcdir)/lookup-policy-blockcull-metal-8bit-host.inc.h \
                 $(srcdir)/gpu-lookup-metal.h \
@@ -945,6 +949,7 @@ $(srcdir)/gpu-palette-metal.m \
 $(srcdir)/dither-policy-none-metal-float32.m \
 $(srcdir)/lookup-policy-5bit-metal-float32.m \
 $(srcdir)/lookup-policy-6bit-metal-float32.m \
+$(srcdir)/lookup-policy-gridlut-metal-float32.m \
 $(srcdir)/lookup-policy-ordered-metal-float32.m \
 $(srcdir)/lookup-policy-blockcull-metal-float32.m \
 $(srcdir)/dither-policy-a-dither-metal-float32.m \
@@ -1079,7 +1084,8 @@ LOOKUP_POLICY_CLASSID_INPUTS = \
     $(srcdir)/lookup-policy-rbc.h \
     $(srcdir)/lookup-policy-vptree.h \
     $(srcdir)/lookup-policy-delaunay.h \
-    $(srcdir)/lookup-policy-gridlut.h \
+    $(srcdir)/lookup-policy-gridlut-cpu-8bit.h \
+    $(srcdir)/lookup-policy-gridlut-cpu-float32.h \
     $(srcdir)/lookup-policy-ordered.h \
     $(srcdir)/lookup-policy-blockcull.h \
     $(srcdir)/lookup-policy-none-metal-8bit.h \
@@ -1160,7 +1166,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/timeline-logger.h \
     $(srcdir)/lookup-policy-blockcull-metal-float32.h \
     $(srcdir)/lookup-policy-5bit-metal-float32.h \
-    $(srcdir)/lookup-policy-6bit-metal-float32.h
+    $(srcdir)/lookup-policy-6bit-metal-float32.h \
+    $(srcdir)/lookup-policy-gridlut-metal-float32.h
 
 SERVICEID_CLASSID_INPUTS = \
     $(srcdir)/factory.h \
