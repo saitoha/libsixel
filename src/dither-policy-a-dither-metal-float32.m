@@ -637,7 +637,8 @@ static sixel_gpu_positional_dither_rgbf32_vtbl_t const sixel_a_rgbf32_vtbl = {
     sixel_a_rgbf32_apply,
     sixel_a_rgbf32_apply_with_lookup,
     sixel_a_rgbf32_prepare_lookup,
-    sixel_a_rgbf32_apply_in_scratch
+    sixel_a_rgbf32_apply_in_scratch,
+    NULL
 };
 
 static sixel_gpu_positional_dither_rgbf32_interface_t

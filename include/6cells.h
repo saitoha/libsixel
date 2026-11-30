@@ -2817,6 +2817,9 @@ typedef struct sixel_gpu_cell_lookup_rgbf32_interface
  *     SIXELSTATUS map_native(in float const *pixels, in size_t pixel_count,
  *         in float const *palette, in int ncolors, out sixel_index_t *indexes,
  *         in int scratch, in void *metal_input);
+ *     [const]
+ *     SIXELSTATUS describe_program(in int ncolors,
+ *         out gpu_lookup_rgbf32_program_view *view);
  * };
  */
 
@@ -2840,6 +2843,10 @@ typedef struct sixel_gpu_cell_lookup_rgbf32_vtbl {
         sixel_index_t *indexes,
         int scratch,
         void *metal_input);
+    SIXELSTATUS (*describe_program)(
+        sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
+        int ncolors,
+        sixel_gpu_lookup_rgbf32_program_view_t *view);
 } sixel_gpu_cell_lookup_rgbf32_vtbl_t;
 
 struct sixel_gpu_cell_lookup_rgbf32_interface {
@@ -2992,6 +2999,7 @@ struct sixel_gpu_dither_rgbf32_interface {
 /* Synchronous positional dither uses full-frame coordinates and the
  * caller's optional strength override. It borrows dense RGB triples. */
     /* Scratch indexes cannot alias an input and can change on error. */
+    /* A Metal input handle borrows the samples through command completion. */
 typedef struct sixel_gpu_positional_dither_rgbf32_interface
     sixel_gpu_positional_dither_rgbf32_interface_t;
 
@@ -3035,6 +3043,14 @@ typedef struct sixel_gpu_positional_dither_rgbf32_interface
  *         in float strength, in int strength_override,
  *         in gpu_lookup_rgbf32_program_view const *lookup,
  *         out sixel_index_t *indexes);
+ *     [mutates]
+ *     SIXELSTATUS apply_in_native_scratch(
+ *         in float const *pixels, in int width,
+ *         in int height, in float const *palette, in int ncolors,
+ *         in float strength, in int strength_override,
+ *         in gpu_lookup_rgbf32_program_view const *lookup,
+ *         in void *metal_input,
+ *         out sixel_index_t *indexes);
  * };
  */
 
@@ -3075,6 +3091,18 @@ typedef struct sixel_gpu_positional_dither_rgbf32_vtbl {
         float strength,
         int strength_override,
         sixel_gpu_lookup_rgbf32_program_view_t const *lookup,
+        sixel_index_t *indexes);
+    SIXELSTATUS (*apply_in_native_scratch)(
+        sixel_gpu_positional_dither_rgbf32_interface_t *self,
+        float const *pixels,
+        int width,
+        int height,
+        float const *palette,
+        int ncolors,
+        float strength,
+        int strength_override,
+        sixel_gpu_lookup_rgbf32_program_view_t const *lookup,
+        void *metal_input,
         sixel_index_t *indexes);
 } sixel_gpu_positional_dither_rgbf32_vtbl_t;
 

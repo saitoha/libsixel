@@ -1813,6 +1813,9 @@ interface gpu_cell_lookup_rgbf32 {
     SIXELSTATUS map_native(in float const *pixels, in size_t pixel_count,
         in float const *palette, in int ncolors, out sixel_index_t *indexes,
         in int scratch, in void *metal_input);
+    [const]
+    SIXELSTATUS describe_program(in int ncolors,
+        out gpu_lookup_rgbf32_program_view *view);
 };
 
 [classid("lookup/5bit.metal.float32")]
@@ -1901,6 +1904,15 @@ interface gpu_positional_dither_rgbf32 {
         in int height, in float const *palette, in int ncolors,
         in float strength, in int strength_override,
         in gpu_lookup_rgbf32_program_view const *lookup,
+        out sixel_index_t *indexes);
+    /* A Metal input handle borrows the samples through command completion. */
+    [mutates]
+    SIXELSTATUS apply_in_native_scratch(
+        in float const *pixels, in int width,
+        in int height, in float const *palette, in int ncolors,
+        in float strength, in int strength_override,
+        in gpu_lookup_rgbf32_program_view const *lookup,
+        in void *metal_input,
         out sixel_index_t *indexes);
 };
 
