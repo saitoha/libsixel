@@ -1752,6 +1752,7 @@ int test_vptree_gpu_interleaved_consumers(int, char **);
 int test_rbc_gpu_interleaved_consumers(int, char **);
 int test_mahalanobis_gpu_interleaved_consumers(int, char **);
 int test_certlut_gpu_interleaved_consumers(int, char **);
+int test_certlut_metal_float32_indexes(int, char **);
 int test_gridlut_gpu_interleaved_consumers(int, char **);
 int test_blockcull_gpu_interleaved_consumers(int, char **);
 int test_delaunay_gpu_interleaved_consumers(int, char **);
@@ -8648,6 +8649,7 @@ static test_entry_t const test_entries[] = {
         test_mahalanobis_gpu_interleaved_consumers },
     { "certlut/gpu_interleaved_consumers",
         test_certlut_gpu_interleaved_consumers },
+    { "certlut/metal_float32_indexes", test_certlut_metal_float32_indexes },
     { "gridlut/gpu_interleaved_consumers",
         test_gridlut_gpu_interleaved_consumers },
     { "blockcull/gpu_interleaved_consumers",

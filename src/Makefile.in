@@ -143,6 +143,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-none-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-5bit-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-6bit-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-certlut-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-gridlut-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-ordered-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-blockcull-metal-float32.m \
@@ -436,6 +437,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-none-metal-float32.h \
 	$(srcdir)/lookup-policy-5bit-metal-float32.h \
 	$(srcdir)/lookup-policy-6bit-metal-float32.h \
+	$(srcdir)/lookup-policy-certlut-metal-float32.h \
 	$(srcdir)/lookup-policy-gridlut-metal-float32.h \
 	$(srcdir)/lookup-policy-ordered-metal-float32.h \
 	$(srcdir)/lookup-policy-blockcull-metal-float32.h \
@@ -641,6 +643,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-none-metal-float32.m \
 	$(srcdir)/lookup-policy-5bit-metal-float32.m \
 	$(srcdir)/lookup-policy-6bit-metal-float32.m \
+	$(srcdir)/lookup-policy-certlut-metal-float32.m \
 	$(srcdir)/lookup-policy-gridlut-metal-float32.m \
 	$(srcdir)/lookup-policy-ordered-metal-float32.m \
 	$(srcdir)/lookup-policy-blockcull-metal-float32.m \
@@ -705,6 +708,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-none-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-5bit-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-6bit-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-certlut-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-gridlut-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-ordered-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-blockcull-metal-float32.lo \
@@ -1183,6 +1187,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-lookup-policy-blockcull-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-blockcull.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-certlut-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-lookup-policy-certlut-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-certlut.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-delaunay-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-delaunay.Plo \
@@ -1648,7 +1653,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-vptree-gpu.metal \
     $(srcdir)/lookup-policy-rbc-gpu.metal \
     $(srcdir)/lookup-policy-mahalanobis-gpu.metal \
-    $(srcdir)/lookup-policy-certlut-gpu.metal \
+    $(srcdir)/lookup-policy-certlut-metal-8bit.metal \
     $(srcdir)/palette-heckbert-gpu.metal \
     $(srcdir)/palette-ward.metal \
     $(srcdir)/palette-ward-resident.metal \
@@ -1665,6 +1670,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-none-metal-float32.metal \
     $(srcdir)/lookup-policy-5bit-metal-float32.metal \
     $(srcdir)/lookup-policy-6bit-metal-float32.metal \
+    $(srcdir)/lookup-policy-certlut-metal-float32.metal \
     $(srcdir)/lookup-policy-gridlut-metal-float32.metal \
     $(srcdir)/lookup-policy-ordered-metal-float32.metal \
     $(srcdir)/lookup-policy-blockcull-metal-float32.metal \
@@ -1894,6 +1900,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-none-metal-float32.lo \
     libsixel_la-lookup-policy-5bit-metal-float32.lo \
     libsixel_la-lookup-policy-6bit-metal-float32.lo \
+    libsixel_la-lookup-policy-certlut-metal-float32.lo \
     libsixel_la-lookup-policy-gridlut-metal-float32.lo \
     libsixel_la-lookup-policy-ordered-metal-float32.lo \
     libsixel_la-lookup-policy-blockcull-metal-float32.lo \
@@ -2170,6 +2177,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-5bit-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-6bit-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-certlut-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-gridlut-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-ordered-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-blockcull-metal-float32.h \
@@ -2639,7 +2647,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/lookup-policy-blockcull-metal-float32.h \
     $(srcdir)/lookup-policy-5bit-metal-float32.h \
     $(srcdir)/lookup-policy-6bit-metal-float32.h \
-    $(srcdir)/lookup-policy-gridlut-metal-float32.h
+    $(srcdir)/lookup-policy-gridlut-metal-float32.h \
+    $(srcdir)/lookup-policy-certlut-metal-float32.h
 
 SERVICEID_CLASSID_INPUTS = \
     $(srcdir)/factory.h \
@@ -3007,6 +3016,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-blockcull-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-blockcull.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-certlut-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-certlut-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-certlut.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-delaunay-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-delaunay.Plo@am__quote@ # am--include-marker
@@ -5047,6 +5057,13 @@ libsixel_la-lookup-policy-6bit-metal-float32.lo: lookup-policy-6bit-metal-float3
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-lookup-policy-6bit-metal-float32.lo `test -f 'lookup-policy-6bit-metal-float32.m' || echo '$(srcdir)/'`lookup-policy-6bit-metal-float32.m
 
+libsixel_la-lookup-policy-certlut-metal-float32.lo: lookup-policy-certlut-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-lookup-policy-certlut-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-certlut-metal-float32.Tpo -c -o libsixel_la-lookup-policy-certlut-metal-float32.lo `test -f 'lookup-policy-certlut-metal-float32.m' || echo '$(srcdir)/'`lookup-policy-certlut-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-certlut-metal-float32.Tpo $(DEPDIR)/libsixel_la-lookup-policy-certlut-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='lookup-policy-certlut-metal-float32.m' object='libsixel_la-lookup-policy-certlut-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-lookup-policy-certlut-metal-float32.lo `test -f 'lookup-policy-certlut-metal-float32.m' || echo '$(srcdir)/'`lookup-policy-certlut-metal-float32.m
+
 libsixel_la-lookup-policy-gridlut-metal-float32.lo: lookup-policy-gridlut-metal-float32.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-lookup-policy-gridlut-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-gridlut-metal-float32.Tpo -c -o libsixel_la-lookup-policy-gridlut-metal-float32.lo `test -f 'lookup-policy-gridlut-metal-float32.m' || echo '$(srcdir)/'`lookup-policy-gridlut-metal-float32.m
 @am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-gridlut-metal-float32.Tpo $(DEPDIR)/libsixel_la-lookup-policy-gridlut-metal-float32.Plo
@@ -5602,6 +5619,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-blockcull-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-blockcull.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-certlut-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-certlut-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-certlut.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-delaunay-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-delaunay.Plo
@@ -5941,6 +5959,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-blockcull-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-blockcull.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-certlut-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-certlut-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-certlut.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-delaunay-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-delaunay.Plo

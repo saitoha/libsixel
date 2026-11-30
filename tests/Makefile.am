@@ -718,6 +718,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0058_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0085_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0087_GPU_INTERLEAVED_CONSUMERS \
+    -DBUILD_TEST_0088_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0043_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0048_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0121_GPU_INTERLEAVED_CONSUMERS \
@@ -6134,6 +6135,7 @@ test_runner_SOURCES = \
     lookup/rbc/0085_gpu_interleaved_consumers.c \
     lookup/mahalanobis/0085_gpu_interleaved_consumers.c \
     lookup/certlut/0087_gpu_interleaved_consumers.c \
+    lookup/certlut/0088_metal_float32_indexes.c \
     lookup/gridlut/0043_gpu_interleaved_consumers.c \
     lookup/delaunay/0121_gpu_interleaved_consumers.c \
     _support/processing/gpu-palette/interleaved_common.c \
@@ -9999,6 +10001,7 @@ EXTRA_DIST += lookup/none/0007_gpu_interleaved_consumers.t \
     lookup/rbc/0085_gpu_interleaved_consumers.t \
     lookup/mahalanobis/0085_gpu_interleaved_consumers.t \
     lookup/certlut/0087_gpu_interleaved_consumers.t \
+    lookup/certlut/0088_metal_float32_indexes.t \
     lookup/gridlut/0043_gpu_interleaved_consumers.t \
     lookup/blockcull/0048_gpu_interleaved_consumers.t \
     lookup/delaunay/0121_gpu_interleaved_consumers.t \

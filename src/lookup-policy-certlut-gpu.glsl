@@ -2,7 +2,7 @@
 /* Accel: LOOKUP-CERTLUT vulkan */
 /*
  * Certified cell lookup in the "vulkan.lookup-rgb8.v1" program ABI,
- * a port of lookup-policy-certlut-gpu.metal. This policy owns both build
+ * a port of lookup-policy-certlut-metal-8bit.metal. This policy owns both build
  * passes and queries; it neither includes nor calls another lookup.
  *
  * The private workspace contains 266,496 uint words: 256 packed palette

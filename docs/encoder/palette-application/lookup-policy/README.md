@@ -69,7 +69,7 @@ The labels apply to one already-adjusted color candidate. They do not imply that
 | `5bit` / `6bit`, float32 | Scan-index exact | Exhaustive scan in the normalized policy metric |
 | `certlut`, CPU 8-bit | Approximate | The current cube test checks only the center's second-nearest competitor, not every possible boundary competitor |
 | `certlut`, Metal RGB888 | Scan-index exact | Full-competitor affine cell certificates; differs from CPU heuristic |
-| `certlut`, float32 | Nearest-distance exact | kd-tree pruning preserves the normalized policy minimum |
+| `certlut`, float32 | Nearest-distance exact | CPU kd-tree pruning preserves the normalized policy minimum. Plain Metal RGBFLOAT32 preserves the CPU kd-tree index at ambiguous distances. |
 | `eytzinger`, 8-bit | Approximate | A fixed projected-neighbor window can omit the true nearest entry |
 | `eytzinger`, float32 | Nearest-distance exact | Dual-metric projection bound with conservative rounding allowance |
 | `fhedt`, 8-bit at `R < 256` | Approximate | Grid quantization and bounded refinement do not scan the full palette |

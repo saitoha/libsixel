@@ -24,7 +24,7 @@ nearest and second-nearest at cube center
 
 The top-level table has `64^3` entries because each initial cube spans four values on each byte channel.
 
-The Metal RGB8 implementation uses exact whole-cell certificates and boundary candidate lists, described under [Metal RGB8 execution](#metal-rgb8-execution). The float32 implementation uses a kd-tree instead of the hierarchical table. The common policy name does not imply identical algorithms or guarantees across these representations.
+The Metal RGB8 implementation uses exact whole-cell certificates and boundary candidate lists, described under [Metal RGB8 execution](#metal-rgb8-execution). The CPU float32 implementation uses a kd-tree. Metal float32 uses affine cell certificates for plain RGBFLOAT32 palette mapping. The common policy name does not imply identical algorithms or guarantees across these representations.
 
 ## Method
 
@@ -97,9 +97,11 @@ This is the standard kd-tree branch-and-bound idea. The policy uses the same ran
 
 ## Guarantee
 
-The float32 representation is nearest-distance exact in its normalized policy metric: its kd-tree discards a subtree only through a valid axis-plane lower bound.
+The CPU float32 representation is nearest-distance exact in its normalized policy metric: its kd-tree discards a subtree only through a valid axis-plane lower bound.
 
 The CPU 8-bit representation is approximate because a non-unit cube can be cached after checking only the center's nearest and second-nearest entries. Unit cells are exact for their individual byte-valued RGB coordinates, and many larger cubes will also have one true winner, but the current test does not prove that for every accepted cube.
+
+Metal float32 plain mapping for opaque gamma RGB uses the same normalized metric and tie order as CPU certlut. It retains boundary competitors when an affine bound or the winning distance is ambiguous under FP32 rounding. A 16³ grid divides cells with long candidate rows for palettes above 32 colors. A bounded repair list sends ambiguous queries to a host kd-tree with FP64 distances. Equal FP32 palettes reuse the completed GPU table. The Metal [host](../../../../src/lookup-policy-certlut-metal-float32.m) and [shader](../../../../src/lookup-policy-certlut-metal-float32.metal) own this path.
 
 Tie order in the float32 tree can differ from an exhaustive scan, so its guarantee is nearest-distance exact rather than scan-index exact. For unequal-range float colorspaces, the normalized metric can also choose a different index from float32 `none`, which uses unnormalized stored coordinates.
 
@@ -148,11 +150,11 @@ All distances and signed differences fit in 32-bit integer arithmetic. The candi
 
 The provider owns two ordered GPU construction passes and its immutable query table. It uses 1,065,984 bytes: 256 packed palette entries, 4096 rows of 64 packed colors and one count per cell. Construction costs `Theta(C K)` for `C = 4096`; a query costs `Theta(V)` for its retained candidates or `Theta(K)` on overflow. These costs do not establish a speed advantage for every palette or image.
 
-Palette count, RGB bytes and device identity determine reuse. Each plan snapshots its palette; replacing it leaves older live plans intact. A binding exclusively leases the plan's workspace. Only successful completion publishes a rebuilt table as reusable; failed construction leaves it unbuilt. The CPU `shared_instance` control does not change this GPU ownership or the table layout.
+Palette count, RGB bytes and device identity determine reuse. Metal byte mapping can reuse one completed table across matching plans. Each plan snapshots its palette; replacing it leaves older live plans intact. A binding exclusively leases the plan's workspace. Only successful completion publishes a rebuilt table as reusable; failed construction leaves it unbuilt. The CPU `shared_instance` control does not change this GPU ownership or the table layout.
 
 The injected provider owns its shader, construction, search and cache without depending on another lookup implementation. Shared [PaletteApply execution](../../execution-map/README.md#4-lookup-per-pixel-application-and-output) owns dither admission, transparency, delta and output publication. GPU-only preparation builds no CPU lookup and remains eligible when CPU instance sharing is disabled. Parallel CPU fallback with worker-local lookup uses the legacy adapter. When the caller selects or falls back to CPU, the existing CPU certlut guarantee applies; exact GPU results are not a promise that both backends produce identical indexes. The legacy direct application fallback and indexed execution failure rules remain those of their callers.
 
-[`lookup-policy-certlut-gpu.c`](../../../../src/lookup-policy-certlut-gpu.c) owns the GPU preparation plan. The [Metal](../../../../src/lookup-policy-certlut-gpu.metal), [Vulkan](../../../../src/lookup-policy-certlut-gpu.glsl) and [WebGPU](../../../../src/lookup-policy-certlut.wgsl) programs use the same two construction passes, packed candidate table and query methods.
+[`lookup-policy-certlut-gpu.c`](../../../../src/lookup-policy-certlut-gpu.c) owns the GPU preparation plan. The [Metal](../../../../src/lookup-policy-certlut-metal-8bit.metal), [Vulkan](../../../../src/lookup-policy-certlut-gpu.glsl) and [WebGPU](../../../../src/lookup-policy-certlut.wgsl) programs use the same two construction passes, packed candidate table and query methods.
 
 For [GPU diffusion](../dithering/README.md), the candidate certificate covers each continuous cell through `min(low + 16, 255)` rather than the byte endpoint `low + 15`. The affine squared-distance difference still attains its extremum at an integer corner of that expanded closed box, so construction uses the same exact integer certificate. Final candidate distances retain the fractional query; overflow still scans the entire palette and never truncates candidates. Byte plans retain the original bounds and vector query. The [parent reference](README.md) owns fractional precision and cache identity.
 
