@@ -39,6 +39,7 @@ metal_sources = files(
   '../lookup-policy-vptree-gpu.metal',
   '../lookup-policy-rbc-gpu.metal',
   '../lookup-policy-mahalanobis-gpu.metal',
+  '../lookup-policy-certlut-metal-8bit-apply.metal',
   '../lookup-policy-certlut-metal-8bit.metal',
   '../palette-heckbert-gpu.metal',
   '../palette-ward.metal',

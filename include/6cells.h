@@ -2149,6 +2149,8 @@ typedef struct sixel_gpu_lookup_batch_dispatch {
  * continuous byte-code cube. The original BYTE entry remains intact.
  * A consumer verifies this field and the selected execution form before
  * compiling or submitting work. Point/batch form is part of plan identity. */
+/* metal_plain_entry is an optional synchronous opaque RGB888 point kernel.
+ * The Metal runtime supplies the shared plain mapping buffer layout. */
 typedef struct sixel_gpu_lookup_program_view {
     char const *program_format;
     char const *logical_name;
@@ -2164,6 +2166,7 @@ typedef struct sixel_gpu_lookup_program_view {
     size_t build_pass_count;
     sixel_gpu_lookup_query_kind_t query_kind;
     sixel_gpu_lookup_batch_dispatch_t const *batch;
+    char const *metal_plain_entry;
 } sixel_gpu_lookup_program_view_t;
 
 typedef struct sixel_gpu_lookup_binding_view {

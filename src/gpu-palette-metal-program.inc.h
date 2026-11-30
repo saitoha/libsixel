@@ -185,6 +185,8 @@ gpu_compile(sixel_gpu_lookup_program_view_t const *view,
     size_t i;
     size_t j;
     size_t threads;
+    size_t entries;
+    int plain;
     MTLSize limits;
     SIXELSTATUS status;
 
@@ -203,13 +205,18 @@ gpu_compile(sixel_gpu_lookup_program_view_t const *view,
     for (i = 0; i < dither->suffix_count; ++i) {
         [source appendString:@(dither->suffix[i])];
     }
-    /* Full source and builder entry order, not a policy name, identify code.
-     * Geometry is validated for every plan, even on a compiled cache hit. */
+    /* Source and entry order identify code. Geometry is validated for
+     * every plan, including compiled cache hits. */
     for (i = 0; i < view->build_pass_count; ++i) {
         if (view->build_passes[i].entry_point == NULL) goto end;
         [source appendFormat:@"\n// entry:%s\n",
             view->build_passes[i].entry_point];
     }
+    plain = view->metal_plain_entry != NULL && dither->name != NULL &&
+        strcmp(dither->name, "none") == 0;
+    if (plain)
+        [source appendFormat:@"\n// plain:%s\n", view->metal_plain_entry];
+    entries = view->build_pass_count + (plain ? 2U : 1U);
     compiled = gpu_compiled_cache;
     while (compiled != NULL && ![compiled->source isEqualToString:source]) {
         compiled = compiled->next;
@@ -222,9 +229,14 @@ gpu_compile(sixel_gpu_lookup_program_view_t const *view,
             sixel_gpu_palette_metal_set_message("GPU lookup program", error);
             goto end;
         }
-        for (i = 0; i <= view->build_pass_count; ++i) {
-            entry = i == view->build_pass_count ? @"sixel_gpu_fused_lookup"
-                : @(view->build_passes[i].entry_point);
+        for (i = 0; i < entries; ++i) {
+            if (i < view->build_pass_count) {
+                entry = @(view->build_passes[i].entry_point);
+            } else if (i == view->build_pass_count) {
+                entry = @"sixel_gpu_fused_lookup";
+            } else {
+                entry = @(view->metal_plain_entry);
+            }
             function = [library newFunctionWithName:entry];
             if (function == nil) goto end;
             pipeline = [g_sixel_gpu_metal_device
@@ -278,6 +290,22 @@ end:
     [pipelines release];
     [source release];
     return status;
+}
+
+void
+sixel_gpu_metal_precompile_lookup(sixel_gpu_lookup_program_view_t const *view,
+    sixel_gpu_dither_program_t const *dither)
+{
+    gpu_compiled_program_t *compiled;
+
+    @autoreleasepool {
+        (void)pthread_mutex_lock(&g_sixel_gpu_metal_lock);
+        if (sixel_gpu_palette_metal_prepare_device_locked() &&
+                gpu_compile(view, dither, &compiled) == SIXEL_OK) {
+            gpu_compiled_unref(compiled);
+        }
+        (void)pthread_mutex_unlock(&g_sixel_gpu_metal_lock);
+    }
 }
 
 SIXELSTATUS

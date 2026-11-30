@@ -144,6 +144,7 @@ gpupal_lookup_apply(sixel_allocator_t *allocator,
     sixel_index_t *indexes;
     unsigned char const *mask;
     size_t mask_size;
+    int check_fused;
     SIXELSTATUS status;
 
     dither = NULL;
@@ -164,7 +165,12 @@ gpupal_lookup_apply(sixel_allocator_t *allocator,
         lookup != SIXEL_LUT_POLICY_FHEDT ? SIXEL_LUT_POLICY_NONE : lookup);
     sixel_dither_set_optimize_palette(dither, 0);
     dither->gpu_policy = gpu_policy;
-    if (lookup == SIXEL_LUT_POLICY_CERTLUT) dither->gpu_test_hooks = &hooks;
+    check_fused = lookup == SIXEL_LUT_POLICY_CERTLUT;
+#if defined(HAVE_METAL)
+    /* Leave the plain cases free to enter the dedicated Metal kernel. */
+    check_fused = check_fused && (keep || diffusion != SIXEL_DIFFUSE_NONE);
+#endif
+    if (check_fused) dither->gpu_test_hooks = &hooks;
     if (keep) {
         sixel_dither_set_transparent(dither, ncolors);
         dither->keycolor_reserved = 1;
@@ -181,7 +187,7 @@ gpupal_lookup_apply(sixel_allocator_t *allocator,
                                          GPUPAL_LOOKUP_HEIGHT);
     /* Exact output must come from the injected certlut program, rather
      * than an unintended legacy GPU full scan with the same answers. */
-    if (indexes != NULL && lookup == SIXEL_LUT_POLICY_CERTLUT &&
+    if (indexes != NULL && dither->gpu_test_hooks != NULL &&
             gpu_policy == SIXEL_GPU_POLICY_FORCE &&
             (hooks.kernel != 9 || !hooks.published)) {
         sixel_allocator_free(allocator, indexes);
