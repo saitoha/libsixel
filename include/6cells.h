@@ -2871,6 +2871,14 @@ struct sixel_gpu_cell_lookup_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("lookup/certlut.metal.float32")]
+ * coclass lookup_policy_certlut_metal_float32 {
+ *     [default] interface gpu_cell_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("lookup/gridlut.metal.float32")]
  * coclass lookup_policy_gridlut_metal_float32 {
  *     [default] interface gpu_cell_lookup_rgbf32;

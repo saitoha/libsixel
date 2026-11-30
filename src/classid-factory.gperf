@@ -95,6 +95,7 @@
 #include "lookup-policy-5bit-metal-float32.h"
 #include "lookup-policy-6bit-metal-float32.h"
 #include "lookup-policy-gridlut-metal-float32.h"
+#include "lookup-policy-certlut-metal-float32.h"
 
 typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
     sixel_allocator_t *allocator,
@@ -680,6 +681,11 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_116 0
 #endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_117 sixel_lookup_policy_certlut_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_117 0
+#endif
 %}
 struct sixel_factory_classid_entry {
     char const *name;
@@ -802,4 +808,5 @@ lookup/blockcull.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_113
 lookup/5bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_114
 lookup/6bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_115
 lookup/gridlut.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_116
+lookup/certlut.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_117
 %%
