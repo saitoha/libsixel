@@ -209,7 +209,8 @@ phased_test_run(int policy)
 
     ordered = policy == SIXEL_LUT_POLICY_ORDERED;
     blockcull = policy == SIXEL_LUT_POLICY_BLOCKCULL;
-    cell = policy == SIXEL_LUT_POLICY_5BIT || policy == SIXEL_LUT_POLICY_6BIT;
+    cell = policy == SIXEL_LUT_POLICY_5BIT || policy == SIXEL_LUT_POLICY_6BIT ||
+        policy == SIXEL_LUT_POLICY_GRIDLUT;
     memset(&options, 0, sizeof(options));
     options.clamp_policy = SIXEL_DITHER_CLAMP_NONE;
     options.clamp_threshold = 1.01;
@@ -300,9 +301,12 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
         return phased_test_run(SIXEL_LUT_POLICY_ORDERED);
     if (argc == 2 && strcmp(argv[1], "--blockcull") == 0)
         return phased_test_run(SIXEL_LUT_POLICY_BLOCKCULL);
+    if (argc == 2 && strcmp(argv[1], "--gridlut") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_GRIDLUT);
     return phased_test_run(SIXEL_LUT_POLICY_NONE) ||
         phased_test_run(SIXEL_LUT_POLICY_5BIT) ||
-        phased_test_run(SIXEL_LUT_POLICY_6BIT);
+        phased_test_run(SIXEL_LUT_POLICY_6BIT) ||
+        phased_test_run(SIXEL_LUT_POLICY_GRIDLUT);
 #else
     return 77;
 #endif

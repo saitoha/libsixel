@@ -418,17 +418,12 @@ int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
-    if (lut_policy == SIXEL_LUT_POLICY_GRIDLUT)
-        return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-            method_for_diffuse == SIXEL_DIFFUSE_FS ||
-            method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-            method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
             lut_policy != SIXEL_LUT_POLICY_BLOCKCULL &&
             lut_policy != SIXEL_LUT_POLICY_5BIT &&
-            lut_policy != SIXEL_LUT_POLICY_6BIT) {
+            lut_policy != SIXEL_LUT_POLICY_6BIT &&
+            lut_policy != SIXEL_LUT_POLICY_GRIDLUT) {
         return 0;
     }
     switch (method_for_diffuse) {
