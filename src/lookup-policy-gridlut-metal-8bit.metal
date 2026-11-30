@@ -9,42 +9,41 @@ kernel void sixel_gpu_grid_build(
     device GridCell *grid [[buffer(14)]],
     uint cell [[thread_position_in_grid]])
 {
-    int3 low;
-    int3 high;
-    int3 color;
-    int3 gap;
-    uint bound;
-    uint far;
-    uint near;
-    uint count;
-    uint i;
-    if (cell >= 4096u) {
-        return;
-    }
-    low = int3(cell >> 8u, (cell >> 4u) & 15u, cell & 15u) * 16;
-    high = low + 15;
-    bound = 0xffffffffu;
-    for (i = 0u; i < params.ncolors; ++i) {
-        color = int3(palette[i * 3u], palette[i * 3u + 1u],
-                     palette[i * 3u + 2u]);
-        gap = max(color - low, high - color);
-        far = uint(gap.x * gap.x + gap.y * gap.y + gap.z * gap.z);
-        bound = min(bound, far);
-    }
-    count = 0u;
-    for (i = 0u; i < params.ncolors; ++i) {
-        color = int3(palette[i * 3u], palette[i * 3u + 1u],
-                     palette[i * 3u + 2u]);
-        gap = max(max(low - color, color - high), int3(0));
-        near = uint(gap.x * gap.x + gap.y * gap.y + gap.z * gap.z);
-        if (near <= bound) {
-            if (count < 64u) {
-                grid[cell].indexes[count] = uchar(i);
-            }
-            ++count;
+    if (cell >= 4096u) return;
+    int3 center2 = int3(cell >> 8u, (cell >> 4u) & 15u, cell & 15u)
+        * 32 + 15;
+    int3 seed = int3(0);
+    int minimum = 0x7fffffff;
+    for (uint i = 0u; i < params.ncolors; ++i) {
+        int3 color = int3(palette[i * 3u], palette[i * 3u + 1u],
+                          palette[i * 3u + 2u]);
+        int3 gap = center2 - 2 * color;
+        int distance = gap.x * gap.x + gap.y * gap.y + gap.z * gap.z;
+        if (distance < minimum) {
+            minimum = distance;
+            seed = color;
         }
     }
-    grid[cell].count = count <= 64u ? uchar(count) : uchar(0);
+    uint count = 0u;
+    for (uint i = 0u; i < params.ncolors; ++i) {
+        int3 color = int3(palette[i * 3u], palette[i * 3u + 1u],
+                          palette[i * 3u + 2u]);
+        int3 gap = center2 - 2 * color;
+        int distance = gap.x * gap.x + gap.y * gap.y + gap.z * gap.z;
+        // Four times the distance difference is affine in the query.
+        // Its slope in each doubled coordinate is four times the
+        // palette difference, and the coordinate moves at most 15.
+        // Retain equality for the lowest-index tie rule.
+        int3 delta = max(color - seed, seed - color);
+        if (distance - minimum <= 60 * (delta.x + delta.y + delta.z)) {
+            if (count == 64u) {
+                grid[cell].count = 0u;
+                return;
+            }
+            grid[cell].indexes[count++] = uchar(i);
+        }
+    }
+    grid[cell].count = uchar(count);
 }
 static uint grid_palette_lookup(constant uchar *palette,
                                 device const GridCell *grid,

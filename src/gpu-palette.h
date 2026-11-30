@@ -286,6 +286,7 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request);
 #if defined(HAVE_METAL)
 void
 sixel_gpu_palette_metal_prepare_async(int method, int lut_policy);
+void sixel_lookup_gridlut_metal_8bit_prepare_async(void);
 
 void
 sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy);

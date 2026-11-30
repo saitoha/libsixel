@@ -47,6 +47,8 @@
 #include "bluenoise_64x64.h"
 #include "gpu-dequant.h"
 #include "gpu-palette.h"
+#include "compat_stub.h"
+#include "dither-policy-gpu.h"
 #include "gpu-runtime-metal.h"
 #include "gpu-lookup-metal.h"
 #include "loader-common.h"
@@ -111,9 +113,10 @@ typedef struct sixel_gpu_metal_cached_buffer {
 typedef struct gpu_metal_lookup_run {
     id<MTLComputePipelineState> pipeline;
     id<MTLBuffer> buffers[6];
+    id<MTLBuffer> pixel_prefix;
     sixel_gpu_dither_program_t const *dither;
     char const *kernel;
-    int kernel_id, rebuild;
+    int kernel_id, rebuild, preserves_result_mask;
     NSUInteger thread_multiple, fixed_threads;
     NSUInteger block_width, block_height, threads_per_block;
 } gpu_metal_lookup_run_t;
@@ -570,21 +573,19 @@ gpu_metal_lookup_pipeline(char const *const *chunks,
     cached->chunks = chunks;
     cached->dither = dither;
     cached->entry = entry;
-    cached->next = gpu_lookup_pipelines;
-    gpu_lookup_pipelines = cached;
     source = [[NSMutableString alloc] init];
-    if (source == nil) return nil;
+    if (source == nil) goto fail;
     if (!sixel_gpu_palette_metal_append_chunks(source,
             g_sixel_gpu_metal_source_chunks)) {
         [source release];
-        return nil;
+        goto fail;
     }
     for (i = 0; i < dither->legacy_metal_count; ++i)
         [source appendString:@(dither->legacy_metal[i])];
     if (!sixel_gpu_palette_metal_append_chunks(source, gpu_legacy_suffix) ||
             !sixel_gpu_palette_metal_append_chunks(source, chunks)) {
         [source release];
-        return nil;
+        goto fail;
     }
     error = nil;
     library = [g_sixel_gpu_metal_device newLibraryWithSource:source
@@ -593,7 +594,7 @@ gpu_metal_lookup_pipeline(char const *const *chunks,
     if (library == nil) {
         sixel_gpu_palette_metal_set_message(
             "gpu lookup: Metal compilation failed", error);
-        return nil;
+        goto fail;
     }
     function = [library newFunctionWithName:@(entry)];
     if (function != nil) {
@@ -602,7 +603,15 @@ gpu_metal_lookup_pipeline(char const *const *chunks,
         [function release];
     }
     [library release];
+    if (cached->pipeline == nil) goto fail;
+    /* A failed asynchronous prepare must leave the runtime free to retry. */
+    cached->next = gpu_lookup_pipelines;
+    gpu_lookup_pipelines = cached;
     return cached->pipeline;
+
+fail:
+    free(cached);
+    return nil;
 }
 
 static int
@@ -1163,10 +1172,6 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
                 &g_sixel_gpu_metal_result_buffer,
                 result_length);
         }
-        pixel_buffer = sixel_gpu_metal_upload_buffer(
-            &g_sixel_gpu_metal_pixel_buffer,
-            request->pixels,
-            pixel_length);
         palette_buffer =
             sixel_gpu_metal_upload_palette(request->palette, palette_length);
         if (request->transparent_mask != NULL) {
@@ -1190,14 +1195,23 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
         for (slot = 0; slot < 6; ++slot)
             lookup_run.buffers[slot] = g_sixel_gpu_metal_dummy_buffer;
         if (lookup != NULL) {
-            lookup_run.pipeline = gpu_metal_lookup_pipeline(lookup->chunks,
-                request->dither_program, lookup->entry);
-            if (lookup_run.pipeline == nil) {
-                status = SIXEL_FEATURE_ERROR;
-                goto end;
-            }
             status = lookup->prepare(&lookup_run, request, &params);
             if (status != SIXEL_OK) goto end;
+            if (lookup_run.pipeline == nil) {
+                lookup_run.pipeline = gpu_metal_lookup_pipeline(lookup->chunks,
+                    request->dither_program, lookup->entry);
+                if (lookup_run.pipeline == nil) {
+                    status = SIXEL_FEATURE_ERROR;
+                    goto end;
+                }
+            }
+        }
+        pixel_buffer = lookup_run.pixel_prefix;
+        if (pixel_buffer == nil) {
+            pixel_buffer = sixel_gpu_metal_upload_buffer(
+                &g_sixel_gpu_metal_pixel_buffer,
+                request->pixels,
+                pixel_length);
         }
         params_buffer = sixel_gpu_metal_upload_buffer(
             &g_sixel_gpu_metal_params_buffer,
@@ -1234,6 +1248,10 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
                 request->accumulation_valid_mask, request, 1U);
         } else if (accumulation_valid_buffer == nil) {
             accumulation_valid_buffer = g_sixel_gpu_metal_dummy_buffer;
+        }
+        if (lookup_run.preserves_result_mask) {
+            /* A kernel that cannot write the mask needs no staging copy. */
+            local.accumulation_result_mask = NULL;
         }
         if (request->accumulation_result_mask != NULL) {
             accumulation_result_buffer = sixel_gpu_metal_frame_buffer(
@@ -1296,8 +1314,19 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
         }
 
         command_buffer = [g_sixel_gpu_metal_queue commandBuffer];
+        if (command_buffer == nil) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal command buffer creation failed.");
+            status = SIXEL_RUNTIME_ERROR;
+            goto end;
+        }
+        if (lookup != NULL && lookup_run.rebuild && lookup->build != NULL) {
+            status = lookup->build(&lookup_run, command_buffer,
+                palette_buffer, params_buffer, request);
+            if (status != SIXEL_OK) goto end;
+        }
         encoder = [command_buffer computeCommandEncoder];
-        if (command_buffer == nil || encoder == nil) {
+        if (encoder == nil) {
             sixel_helper_set_additional_message(
                 "gpu palette apply: Metal command encoder creation failed.");
             status = SIXEL_RUNTIME_ERROR;
@@ -1328,18 +1357,6 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
                     status = SIXEL_RUNTIME_ERROR;
                     goto end;
                 }
-            }
-        }
-        if (lookup != NULL && lookup_run.rebuild && lookup->build != NULL) {
-            [encoder endEncoding];
-            encoder = nil;
-            status = lookup->build(&lookup_run, command_buffer,
-                palette_buffer, params_buffer, request);
-            if (status != SIXEL_OK) goto end;
-            encoder = [command_buffer computeCommandEncoder];
-            if (encoder == nil) {
-                status = SIXEL_RUNTIME_ERROR;
-                goto end;
             }
         }
         memset(&dispatch, 0, sizeof(dispatch));
@@ -1383,6 +1400,7 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
             (void)binding->vtbl->finish(binding, status);
             binding->vtbl->unref(binding);
         }
+        [lookup_run.pixel_prefix release];
         [configuration_buffer release];
         [invalid_buffer release];
         if (lookup != NULL && lookup->finish != NULL)

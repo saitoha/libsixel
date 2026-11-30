@@ -26,3 +26,21 @@ kernel void lookup_gridlut_apply(
     finish_pixel(result, params, accumulation, accumulation_valid_mask,
                  accumulation_result_mask, gid, source, best);
 }
+
+/* Accel: LOOKUP-GRIDLUT metal */
+kernel void lookup_gridlut_apply_plain(
+    device uchar *result [[buffer(0)]],
+    device const packed_uchar3 *pixels [[buffer(1)]],
+    constant uchar *palette [[buffer(2)]],
+    constant Params& params [[buffer(6)]],
+    device const packed_uchar3 *tail [[buffer(10)]],
+    constant uint &source_split [[buffer(11)]],
+    device const GridCell *grid [[buffer(14)]],
+    uint gid [[thread_position_in_grid]])
+{
+    if (gid >= params.pixel_count) return;
+    uchar3 query = gid < source_split ? uchar3(pixels[gid])
+        : uchar3(tail[gid - source_split]);
+    result[gid] = uchar(grid_palette_lookup(palette, grid, params.ncolors,
+                                           query));
+}
