@@ -31,7 +31,7 @@ typedef struct burkes_gpu_params {
     uint32_t batch_stage;
     uint32_t serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint32_t variable, fused_output;
+    uint32_t variable, fused_output, opaque;
 } burkes_gpu_params_t;
 
 typedef struct burkes_gpu_plan {
@@ -47,7 +47,6 @@ typedef struct burkes_gpu_plan {
     sixel_gpu_lookup_plan_interface_t *lookup;
     sixel_gpu_lookup_program_view_t view;
     int inline_lookup;
-    int certlut;
     sixel_indexed_frame_description_t output;
     id<MTLCommandQueue> queue;
     NSArray *pipelines;
@@ -480,7 +479,7 @@ burkes_gpu_run_impl(burkes_gpu_plan_t *plan,
         return SIXEL_INTERRUPTED;
     /* Deferred resolution and delta output still consume the solved planes.
      * Ordinary output can be written as each pixel finishes its last cycle. */
-    params.fused_output = plan->certlut && mode == 0 && !params.delta;
+    params.fused_output = mode == 0 && !params.delta;
     /* Only finish and resolve read the threshold tile. Both complete
      * before this plan's scratch storage can be reused. */
     if (params.variable)
@@ -505,11 +504,14 @@ burkes_gpu_run_impl(burkes_gpu_plan_t *plan,
             (transparency.transparent_mask_size < pixels ||
              plan->output.keycolor < 0))
             return SIXEL_BAD_ARGUMENT;
+        /* Retained passes still use the materialized transparency plane. */
+        params.opaque = params.fused_output &&
+            transparency.transparent_mask == NULL;
         memcpy([plan->buffers[0] contents], source.pixels, pixels * 3);
         if (transparency.transparent_mask != NULL) {
             memcpy([plan->buffers[8] contents], transparency.transparent_mask,
                    pixels);
-        } else {
+        } else if (!params.opaque) {
             memset([plan->buffers[8] contents], 0, pixels);
         }
     }
@@ -855,6 +857,7 @@ static SIXELSTATUS burkes_gpu_prepare_impl(
     uint32_t positions[4096], counts[4];
     double margin;
     size_t lengths[19], pixels, i, x, y, bucket, tile, tile_x, tile_y;
+    int certlut;
     SIXELSTATUS status;
 
     if (request->device == NULL || request->lookup == NULL ||
@@ -956,11 +959,11 @@ static SIXELSTATUS burkes_gpu_prepare_impl(
                "#define SIXEL_GPU_LOOKUP_SIMD32_V1 1\n") == 0 &&
         [device supportsFamily:MTLGPUFamilyApple7];
     if (plan->inline_lookup) plan->view.batch = NULL;
-    plan->certlut = plan->view.batch == NULL &&
+    certlut = plan->view.batch == NULL &&
         plan->view.logical_name != NULL &&
         strcmp(plan->view.logical_name, "certlut") == 0;
     status = burkes_gpu_compile(device, &plan->view, plan->inline_lookup,
-                                plan->certlut, &plan->pipelines);
+                                certlut, &plan->pipelines);
     if (status != SIXEL_OK)
         goto end;
     /* Reserve lookup capacity during preparation. No builder is submitted,
@@ -980,7 +983,7 @@ static SIXELSTATUS burkes_gpu_prepare_impl(
     memset(lengths, 0, sizeof(lengths));
     lengths[0] = pixels * 3;
     lengths[1] = plan->view.palette_size;
-    lengths[2] = lengths[3] = pixels * 16;
+    lengths[2] = lengths[3] = pixels * 12U;
     lengths[18] = 1024 * sizeof(uint32_t);
     lengths[5] = sizeof(phase);
     lengths[6] = sizeof(positions);
