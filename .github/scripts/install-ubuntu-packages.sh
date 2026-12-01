@@ -10,13 +10,14 @@ test "$#" -gt 0 || {
 
 packages=("$@")
 apt_options=(
-  -o Acquire::Retries=3
+  -o Acquire::Retries=1
   -o Acquire::ForceIPv4=true
   -o Acquire::http::Timeout=30
   -o Acquire::https::Timeout=30
 )
 
-bash "${0%/*}/disable-hosted-runner-microsoft-apt-sources.sh"
+prepare_sources=${0%/*}/disable-hosted-runner-microsoft-apt-sources.sh
+bash "$prepare_sources"
 
 # Missing package candidates can survive a successful update. Recheck the
 # indexes before each install attempt so a retry can pick up a usable mirror.
@@ -27,6 +28,9 @@ for apt_attempt in 1 2 3; do
         apt-get "${apt_options[@]}" install -y --no-install-recommends \
           "${packages[@]}"; then
     exit 0
+  fi
+  if test "$apt_attempt" -eq 1; then
+    bash "$prepare_sources" azure
   fi
   if test "$apt_attempt" -lt 3; then
     sleep $((apt_attempt * 10))

@@ -535,11 +535,7 @@ jobs:
       - name: Install Clang Static Analyzer
         if: ${{ matrix.analyzer == 'clang' }}
         shell: bash
-        run: |
-          set -eux
-          bash .github/scripts/disable-hosted-runner-microsoft-apt-sources.sh
-          sudo apt-get update
-          sudo apt-get install -y clang clang-tools
+        run: bash .github/scripts/install-ubuntu-packages.sh clang clang-tools
 
       - name: Build with Clang Static Analyzer
         if: ${{ matrix.analyzer == 'clang' }}
