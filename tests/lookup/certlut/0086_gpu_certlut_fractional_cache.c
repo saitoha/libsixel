@@ -21,6 +21,41 @@ certlut_test_complete(sixel_gpu_lookup_plan_interface_t *plan, int rebuild)
     binding->vtbl->unref(binding);
     return matches && status == SIXEL_OK;
 }
+
+static int
+certlut_test_grid_cache(gpu_component_fixture_t *f, size_t coarse_size)
+{
+    sixel_palette_entries_request_t entries;
+    sixel_gpu_lookup_program_view_t view;
+    unsigned char colors[33 * 3];
+    unsigned int i;
+    size_t size;
+
+    for (i = 0; i < sizeof(colors); ++i) colors[i] = (unsigned char)i;
+    entries.entries = colors;
+    entries.colors = 33;
+    entries.depth = 3;
+    if (f->palette->vtbl->init_entries(f->palette, &entries) != SIXEL_OK)
+        return 0;
+
+    /* Moving across the threshold must not evict the other fractional
+     * allocation or label it valid for a different grid size. */
+    for (i = 0; i < 4; ++i) {
+        f->request.ncolors = 32 + i % 2;
+        size = i % 2 == 0 ? coarse_size :
+            (coarse_size - 256 * sizeof(uint32_t)) * 8 +
+            256 * sizeof(uint32_t);
+        if (f->provider->vtbl->prepare(f->provider, &f->request, &f->device,
+                &f->other) != SIXEL_OK ||
+            f->other->vtbl->describe(f->other, &view) != SIXEL_OK ||
+            view.workspace_size != size ||
+            !certlut_test_complete(f->other, i < 2))
+            return 0;
+        f->other->vtbl->unref(f->other);
+        f->other = NULL;
+    }
+    return 1;
+}
 #endif
 
 /* Precision belongs to the immutable plan's cache key. A byte plan held
@@ -63,6 +98,10 @@ test_gpu_certlut_fractional_cache(int argc, char **argv)
     f.request.query_kind = SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
     if (f.provider->vtbl->prepare(f.provider, &f.request, &f.device,
             &f.other) != SIXEL_OK || !certlut_test_complete(f.other, 0))
+        goto end;
+    f.other->vtbl->unref(f.other);
+    f.other = NULL;
+    if (!certlut_test_grid_cache(&f, fractional_view.workspace_size))
         goto end;
 #endif
     result = 0;
