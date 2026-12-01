@@ -185,13 +185,15 @@ phased_test_cell_rounding(int policy, int method,
     request.ncolors = 2;
     request.method_for_diffuse = method;
     request.atkinson_fp32_options = options;
-    request.method_for_scan = SIXEL_SCAN_RASTER;
+    request.method_for_scan = method == SIXEL_DIFFUSE_LSO2
+        ? SIXEL_SCAN_SERPENTINE : SIXEL_SCAN_RASTER;
     request.jajuni_fp32_options = options;
     request.stucki_fp32_options = options;
     request.burkes_fp32_options = options;
     request.sierra1_fp32_options = options;
     request.sierra2_fp32_options = options;
     request.sierra3_fp32_options = options;
+    request.lso2_fp32_options = options;
     return sixel_gpu_palette_apply(&request) == SIXEL_OK && index == 1;
 }
 
@@ -270,7 +272,6 @@ phased_test_run(int policy)
                 sizeof(*phased_test_methods); ++d) {
             method = phased_test_methods + d;
             if (policy == SIXEL_LUT_POLICY_CERTLUT) {
-                if (method->method == SIXEL_DIFFUSE_LSO2) continue;
                 if (pass == 0U && !phased_test_cell_rounding(policy,
                         method->method, &options)) {
                     fprintf(stderr, "Certlut changes an FP32 nearest tie "
