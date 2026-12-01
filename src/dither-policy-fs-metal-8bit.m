@@ -31,7 +31,7 @@ typedef struct fs_gpu_params {
     uint32_t batch_stage;
     uint32_t serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint32_t variable;
+    uint32_t variable, fused_output, opaque;
 } fs_gpu_params_t;
 
 typedef struct fs_gpu_plan {
@@ -474,6 +474,8 @@ fs_gpu_run_impl(fs_gpu_plan_t *plan,
     }
     if (request->cancel != NULL && request->cancel(request->cancel_context))
         return SIXEL_INTERRUPTED;
+    /* Ordinary output writes its final planes in the second cycle. */
+    params.fused_output = mode == 0 && !params.delta;
     /* Only finish and resolve read the threshold tile. Both complete
      * before this plan's scratch storage can be reused. */
     if (params.variable)
@@ -498,11 +500,14 @@ fs_gpu_run_impl(fs_gpu_plan_t *plan,
             (transparency.transparent_mask_size < pixels ||
              plan->output.keycolor < 0))
             return SIXEL_BAD_ARGUMENT;
+        /* Retained passes still use the materialized transparency plane. */
+        params.opaque = params.fused_output &&
+            transparency.transparent_mask == NULL;
         memcpy([plan->buffers[0] contents], source.pixels, pixels * 3);
         if (transparency.transparent_mask != NULL) {
             memcpy([plan->buffers[8] contents], transparency.transparent_mask,
                    pixels);
-        } else {
+        } else if (!params.opaque) {
             memset([plan->buffers[8] contents], 0, pixels);
         }
     }
@@ -574,7 +579,7 @@ fs_gpu_run_impl(fs_gpu_plan_t *plan,
                                               pass->threads[2])];
         [encoder endEncoding];
     }
-    for (i = mode == 2 ? 9 : 0; i < 10; ++i) {
+    for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9U : 10U); ++i) {
         pipeline = plan->pipelines[plan->view.build_pass_count +
                                    (i == 0   ? 0
                                     : i == 9 ? (mode == 0   ? 2
@@ -965,7 +970,7 @@ fs_gpu_prepare_impl(sixel_allocator_t *allocator,
     memset(lengths, 0, sizeof(lengths));
     lengths[0] = pixels * 3;
     lengths[1] = plan->view.palette_size;
-    lengths[2] = lengths[3] = pixels * 16;
+    lengths[2] = lengths[3] = pixels * 12U;
     lengths[18] = 1024 * sizeof(uint32_t);
     lengths[5] = sizeof(phase);
     lengths[6] = sizeof(positions);

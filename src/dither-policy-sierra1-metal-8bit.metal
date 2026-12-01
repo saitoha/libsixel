@@ -13,7 +13,7 @@ struct Sierra1GpuParams {
     uint batch_stage;
     uint serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint variable;
+    uint variable, fused_output, opaque;
 };
 
 constant int sierra1_gpu_dx[3] = { 1, -1, 0 };
@@ -58,6 +58,12 @@ static float3 sierra1_gpu_color(constant uchar *palette, uint index)
     return float3(palette[3*index], palette[3*index+1], palette[3*index+2]);
 }
 
+static bool sierra1_gpu_hidden(device const uchar *transparent, uint i,
+    constant Sierra1GpuParams &p)
+{
+    return !p.opaque && transparent[i] != 0;
+}
+
 static uint sierra1_gpu_version(uint x, uint y, uint step,
     constant uchar *phase)
 {
@@ -67,24 +73,24 @@ static uint sierra1_gpu_version(uint x, uint y, uint step,
     return ((step / 4) + (bucket < step % 4 ? 1u : 0u)) & 1u;
 }
 
-static float3 sierra1_gpu_send(device const float4 *a, device const float4 *b,
-    constant uchar *phase, int x, int y, uint tap,
-    constant Sierra1GpuParams &p)
+static float3 sierra1_gpu_send(device const packed_float3 *a,
+    device const packed_float3 *b, constant uchar *phase, int x, int y,
+    uint tap, constant Sierra1GpuParams &p)
 {
     uint i;
 
     if (x < 0 || y < 0 || x >= int(p.width) || y >= int(p.height))
         return float3(0.f);
     i = uint(y)*p.width + uint(x);
-    return (sierra1_gpu_version(uint(x), uint(y), p.step, phase) ? b[i].xyz
-        : a[i].xyz) * sierra1_gpu_weights[tap];
+    return (sierra1_gpu_version(uint(x), uint(y), p.step, phase)
+        ? float3(b[i]) : float3(a[i])) * sierra1_gpu_weights[tap];
 }
 
 /* The rounded candidate carries the residual; lookup uses its byte
  * projection, as in the CPU carry path. */
 static float3 sierra1_gpu_candidate(device const uchar *source,
-    device const float4 *a, device const float4 *b, constant uchar *phase,
-    int x, int y, constant Sierra1GpuParams &p)
+    device const packed_float3 *a, device const packed_float3 *b,
+    constant uchar *phase, int x, int y, constant Sierra1GpuParams &p)
 {
     float3 incoming;
     uint i, tap;
@@ -123,7 +129,7 @@ static float3 sierra1_gpu_candidate(device const uchar *source,
 /* Accel: DITHER-SIERRA1 metal */
 kernel void sierra1_gpu_initialize(device const uchar *source [[buffer(0)]],
     constant uchar *palette [[buffer(1)]],
-    device float4 *a [[buffer(2)]],
+    device packed_float3 *a [[buffer(2)]],
     constant Sierra1GpuParams &p [[buffer(4)]],
     device const uchar *transparent [[buffer(8)]],
     constant uchar *configuration [[buffer(12)]],
@@ -138,43 +144,49 @@ kernel void sierra1_gpu_initialize(device const uchar *source [[buffer(0)]],
 #if SIXEL_GPU_INLINE_LOOKUP
     threadgroup uchar candidates[4][256];
     bool inside = i < p.width * p.height;
-    bool active = inside && !transparent[i];
+    bool active = inside && !sierra1_gpu_hidden(transparent, i, p);
 
     query = active ? float3(source[3*i], source[3*i+1], source[3*i+2])
                    : float3(0.f);
     best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
                                          candidates[simd_group], simd_lane);
     if (!inside) return;
-    if (!active) { a[i] = float4(0.f); return; }
+    if (!active) { a[i] = packed_float3(0.f); return; }
 #else
     if (i >= p.width*p.height) return;
 #if SIERRA1_GPU_BATCH
     if (p.batch_stage == 1) {
-        queries[i] = transparent[i] ? float4(0.f) :
+        queries[i] = sierra1_gpu_hidden(transparent, i, p) ? float4(0.f) :
             float4(source[3*i], source[3*i+1], source[3*i+2], 1.f);
         return;
     }
 #endif
-    if (transparent[i]) { a[i] = float4(0.f); return; }
+    if (sierra1_gpu_hidden(transparent, i, p)) {
+        a[i] = packed_float3(0.f);
+        return;
+    }
     query = float3(source[3*i], source[3*i+1], source[3*i+2]);
     best = SIERRA1_GPU_LOOKUP(query, i);
 #endif
     if (best >= p.ncolors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
-        a[i] = float4(0.f);
+        a[i] = packed_float3(0.f);
         return;
     }
-    a[i] = float4(query - sierra1_gpu_color(palette, best), float(best));
+    a[i] = packed_float3(query - sierra1_gpu_color(palette, best));
 }
 
 /* Accel: DITHER-SIERRA1 metal */
 kernel void sierra1_gpu_iterate(device const uchar *source [[buffer(0)]],
     constant uchar *palette [[buffer(1)]],
-    device float4 *a [[buffer(2)]], device float4 *b [[buffer(3)]],
+    device packed_float3 *a [[buffer(2)]],
+    device packed_float3 *b [[buffer(3)]],
     constant Sierra1GpuParams &p [[buffer(4)]],
     constant uchar *phase [[buffer(5)]],
     constant uint *positions [[buffer(6)]],
     device const uchar *transparent [[buffer(8)]],
+    device uchar *result [[buffer(11)]],
+    device uchar *skip [[buffer(15)]],
     constant uchar *configuration [[buffer(12)]],
     device const uchar *workspace [[buffer(13)]],
     device atomic_uint *invalid [[buffer(14)]],
@@ -183,8 +195,8 @@ kernel void sierra1_gpu_iterate(device const uchar *source [[buffer(0)]],
 {
     uint tile, position, i, best;
     int x, y;
-    float3 query, candidate;
-    float4 updated;
+    float3 query, candidate, residual;
+    bool hidden;
 
 #if SIERRA1_GPU_BATCH
     if (lane >= p.width*p.height) return;
@@ -203,7 +215,7 @@ kernel void sierra1_gpu_iterate(device const uchar *source [[buffer(0)]],
     threadgroup uchar candidates[4][256];
     bool inside = x < int(p.width) && y < int(p.height);
     i = inside ? uint(y) * p.width + uint(x) : 0u;
-    bool active = inside && !transparent[i];
+    bool active = inside && !sierra1_gpu_hidden(transparent, i, p);
 
     candidate = active ? sierra1_gpu_candidate(source, a, b, phase, x, y, p)
                        : float3(0.f);
@@ -211,20 +223,24 @@ kernel void sierra1_gpu_iterate(device const uchar *source [[buffer(0)]],
     best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
                                          candidates[simd_group], simd_lane);
     if (!inside) return;
-    updated = float4(0.f);
+    hidden = !active;
+    if (hidden) best = 0u;
+    residual = float3(0.f);
     if (active) {
         if (best >= p.ncolors) {
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
+            best = 0u;
         } else {
-            updated = float4(candidate - sierra1_gpu_color(palette, best),
-                             float(best));
+            residual = candidate - sierra1_gpu_color(palette, best);
         }
     }
 #else
     if (x >= int(p.width) || y >= int(p.height)) return;
     i = uint(y)*p.width + uint(x);
-    updated = float4(0.f);
-    if (!transparent[i]) {
+    residual = float3(0.f);
+    best = 0u;
+    hidden = sierra1_gpu_hidden(transparent, i, p);
+    if (!hidden) {
         /* Both batch stages read the same unchanged generations, so the
          * second stage recomputes the candidate the first one queried. */
         candidate = sierra1_gpu_candidate(source, a, b, phase, x, y, p);
@@ -238,19 +254,32 @@ kernel void sierra1_gpu_iterate(device const uchar *source [[buffer(0)]],
         best = SIERRA1_GPU_LOOKUP(query, i);
         if (best >= p.ncolors) {
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
+            best = 0u;
         } else {
-            updated = float4(candidate - sierra1_gpu_color(palette,best),
-                float(best));
+            residual = candidate - sierra1_gpu_color(palette, best);
         }
     }
 #if SIERRA1_GPU_BATCH
     if (p.batch_stage == 1) { queries[i] = float4(0.f); return; }
 #endif
 #endif
+    if (p.step >= 4u) {
+        /* The second cycle publishes each solved index once. Deferred
+         * output keeps it until resolve, even if no history is available. */
+        if (p.fused_output && hidden) {
+            result[i] = uchar(p.keycolor);
+            skip[i] = 1;
+        } else {
+            result[i] = uchar(best);
+            if (p.fused_output) skip[i] = 0;
+        }
+        /* Only retained output can read the last dispatch's residuals. */
+        if (p.fused_output && p.step == 7u) return;
+    }
     /* Earlier phases read new generations; this phase reads the old one.
      * No thread can read another same-phase thread's incomplete write. */
-    if (((p.step / 4) + 1) & 1) b[i] = updated;
-    else a[i] = updated;
+    if (((p.step / 4) + 1) & 1) b[i] = packed_float3(residual);
+    else a[i] = packed_float3(residual);
 }
 
 /* The delta gate compares the same corrected query as ordinary refresh. */
@@ -292,7 +321,7 @@ static uint sierra1_gpu_threshold(uint i, float3 delta,
 
 /* Accel: DITHER-SIERRA1 metal */
 kernel void sierra1_gpu_finish(constant uchar *palette [[buffer(1)]],
-    device const float4 *a [[buffer(2)]],
+    device const packed_float3 *a [[buffer(2)]],
     constant Sierra1GpuParams &p [[buffer(4)]],
     device const uchar *transparent [[buffer(8)]],
     device const uchar *retained [[buffer(9)]],
@@ -315,12 +344,13 @@ kernel void sierra1_gpu_finish(constant uchar *palette [[buffer(1)]],
 #if SIERRA1_GPU_BATCH
     if (p.batch_stage == 1) {
         queries[i] = transparent[i] ? float4(0.f) :
-            float4(clamp(a[i].xyz+sierra1_gpu_color(palette,uint(a[i].w)),
+            float4(clamp(float3(a[i]) +
+                sierra1_gpu_color(palette, uint(result[i])),
                 0.f, 255.f),1.f);
         return;
     }
 #endif
-    best = uint(a[i].w);
+    best = uint(result[i]);
     code = 0;
     if (transparent[i]) {
         code = 1;
@@ -328,7 +358,7 @@ kernel void sierra1_gpu_finish(constant uchar *palette [[buffer(1)]],
         /* Reconstruct the solved fractional query. Retained history is
          * consulted only now and never seeds a later frame's diffusion. */
         fresh = sierra1_gpu_color(palette,best);
-        query = clamp(a[i].xyz + fresh, 0.f, 255.f);
+        query = clamp(float3(a[i]) + fresh, 0.f, 255.f);
         best = SIERRA1_GPU_LOOKUP(query, i);
         if (best >= p.ncolors) {
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
@@ -351,15 +381,17 @@ kernel void sierra1_gpu_finish(constant uchar *palette [[buffer(1)]],
     skip[i] = uchar(code);
 }
 
-/* Preserve both the iterative index and the reconstructed-query choice.
- * The second state plane is dead after eight passes and owns the latter.
+/* Preserve the iterative index in result and store the reconstructed
+ * query and its index in the second residual plane and skip, respectively.
  * This kernel finishes the lookup lease before any history is acquired. */
 /* Accel: DITHER-SIERRA1 metal */
 kernel void sierra1_gpu_solve_tail(constant uchar *palette [[buffer(1)]],
-    device const float4 *a [[buffer(2)]],
-    device float4 *b [[buffer(3)]],
+    device const packed_float3 *a [[buffer(2)]],
+    device packed_float3 *b [[buffer(3)]],
     constant Sierra1GpuParams &p [[buffer(4)]],
     device const uchar *transparent [[buffer(8)]],
+    device const uchar *result [[buffer(11)]],
+    device uchar *skip [[buffer(15)]],
     constant uchar *configuration [[buffer(12)]],
     device const uchar *workspace [[buffer(13)]],
     device atomic_uint *invalid [[buffer(14)]],
@@ -373,26 +405,28 @@ kernel void sierra1_gpu_solve_tail(constant uchar *palette [[buffer(1)]],
 #if SIERRA1_GPU_BATCH
     if (p.batch_stage == 1) {
         queries[i] = transparent[i] ? float4(0.f) :
-            float4(clamp(a[i].xyz+sierra1_gpu_color(palette,uint(a[i].w)),
+            float4(clamp(float3(a[i]) +
+                sierra1_gpu_color(palette, uint(result[i])),
                 0.f, 255.f),1.f);
         return;
     }
 #endif
     if (transparent[i]) return;
-    query = clamp(a[i].xyz + sierra1_gpu_color(palette,uint(a[i].w)),
+    best = uint(result[i]);
+    query = clamp(float3(a[i]) + sierra1_gpu_color(palette, best),
         0.f, 255.f);
     best = SIERRA1_GPU_LOOKUP(query, i);
     if (best >= p.ncolors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         return;
     }
-    b[i] = float4(query,float(best));
+    b[i] = packed_float3(query);
+    skip[i] = uchar(best);
 }
 
 /* Accel: DITHER-SIERRA1 metal */
 kernel void sierra1_gpu_resolve(constant uchar *palette [[buffer(1)]],
-    device const float4 *a [[buffer(2)]],
-    device const float4 *b [[buffer(3)]],
+    device const packed_float3 *b [[buffer(3)]],
     constant Sierra1GpuParams &p [[buffer(4)]],
     device const uchar *transparent [[buffer(8)]],
     device const uchar *retained [[buffer(9)]],
@@ -408,14 +442,14 @@ kernel void sierra1_gpu_resolve(constant uchar *palette [[buffer(1)]],
     bool within;
 
     if (i >= p.width*p.height) return;
-    best = uint(a[i].w);
+    best = uint(result[i]);
     code = 0;
     if (transparent[i]) {
         code = 1;
     } else if (p.delta && valid[i]) {
         /* The ready solution owns q and j; no lookup is needed here. */
-        query = b[i].xyz;
-        best = uint(b[i].w);
+        query = float3(b[i]);
+        best = uint(skip[i]);
         fresh = sierra1_gpu_color(palette,best);
         old = float3(retained[3*i],retained[3*i+1],retained[3*i+2]);
         gap = abs(query-old);
