@@ -31,7 +31,7 @@ typedef struct burkes_gpu_params {
     uint32_t batch_stage;
     uint32_t serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint32_t variable;
+    uint32_t variable, fused_output;
 } burkes_gpu_params_t;
 
 typedef struct burkes_gpu_plan {
@@ -47,6 +47,7 @@ typedef struct burkes_gpu_plan {
     sixel_gpu_lookup_plan_interface_t *lookup;
     sixel_gpu_lookup_program_view_t view;
     int inline_lookup;
+    int certlut;
     sixel_indexed_frame_description_t output;
     id<MTLCommandQueue> queue;
     NSArray *pipelines;
@@ -136,7 +137,7 @@ static NSMutableDictionary *burkes_gpu_code_cache;
 static SIXELSTATUS
 burkes_gpu_compile(id<MTLDevice> device,
                    sixel_gpu_lookup_program_view_t const *view,
-                   int inline_lookup, NSArray **result)
+                   int inline_lookup, int certlut, NSArray **result)
 {
     NSMutableString *source, *key;
     NSMutableArray *pipelines;
@@ -161,6 +162,7 @@ burkes_gpu_compile(id<MTLDevice> device,
     [source appendFormat:@"#define BURKES_GPU_BATCH %d\n", view->batch != NULL];
     [source appendFormat:@"#define SIXEL_GPU_INLINE_LOOKUP %d\n",
                          inline_lookup];
+    [source appendFormat:@"#define BURKES_GPU_CERTLUT %d\n", certlut];
     if (view->batch != NULL &&
         (view->batch->entry_point == NULL || view->batch->tile[0] == 0 ||
          view->batch->tile[1] == 0 || view->batch->tile[0] > UINT32_MAX ||
@@ -476,6 +478,9 @@ burkes_gpu_run_impl(burkes_gpu_plan_t *plan,
     }
     if (request->cancel != NULL && request->cancel(request->cancel_context))
         return SIXEL_INTERRUPTED;
+    /* Deferred resolution and delta output still consume the solved planes.
+     * Ordinary output can be written as each pixel finishes its last cycle. */
+    params.fused_output = plan->certlut && mode == 0 && !params.delta;
     /* Only finish and resolve read the threshold tile. Both complete
      * before this plan's scratch storage can be reused. */
     if (params.variable)
@@ -576,7 +581,7 @@ burkes_gpu_run_impl(burkes_gpu_plan_t *plan,
                                               pass->threads[2])];
         [encoder endEncoding];
     }
-    for (i = mode == 2 ? 9 : 0; i < 10; ++i) {
+    for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9U : 10U); ++i) {
         pipeline = plan->pipelines[plan->view.build_pass_count +
                                    (i == 0   ? 0
                                     : i == 9 ? (mode == 0   ? 2
@@ -951,8 +956,11 @@ static SIXELSTATUS burkes_gpu_prepare_impl(
                "#define SIXEL_GPU_LOOKUP_SIMD32_V1 1\n") == 0 &&
         [device supportsFamily:MTLGPUFamilyApple7];
     if (plan->inline_lookup) plan->view.batch = NULL;
+    plan->certlut = plan->view.batch == NULL &&
+        plan->view.logical_name != NULL &&
+        strcmp(plan->view.logical_name, "certlut") == 0;
     status = burkes_gpu_compile(device, &plan->view, plan->inline_lookup,
-                            &plan->pipelines);
+                                plan->certlut, &plan->pipelines);
     if (status != SIXEL_OK)
         goto end;
     /* Reserve lookup capacity during preparation. No builder is submitted,

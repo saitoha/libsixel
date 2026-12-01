@@ -13,7 +13,7 @@ struct BurkesGpuParams {
     uint batch_stage;
     uint serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint variable;
+    uint variable, fused_output;
 };
 
 constant int burkes_gpu_dx[7] = { 1, 2, -2, -1, 0, 1, 2 };
@@ -116,6 +116,17 @@ static float3 burkes_gpu_candidate(device const uchar *source,
     configuration, workspace)
 #endif
 
+/* Initialization reads byte codes and carry rounds before clamping. The
+ * fractional certlut table is conservative for both, so reuse it with
+ * packed integer distances and the same lowest-index tie rule. Retained
+ * output continues to use the lookup for reconstructed queries. */
+#if BURKES_GPU_CERTLUT
+#define BURKES_GPU_SOLVE_LOOKUP(q, i) lookup_rgb8(uchar3(q), palette, \
+    p.ncolors, configuration, workspace)
+#else
+#define BURKES_GPU_SOLVE_LOOKUP(q, i) BURKES_GPU_LOOKUP(q, i)
+#endif
+
 #if SIXEL_GPU_INLINE_LOOKUP
 #define SIXEL_GPU_INLINE_ARGUMENTS \
     , uint simd_lane [[thread_index_in_simdgroup]] \
@@ -161,7 +172,7 @@ kernel void burkes_gpu_initialize(device const uchar *source [[buffer(0)]],
 #endif
     if (transparent[i]) { a[i] = float4(0.f); return; }
     query = float3(source[3*i], source[3*i+1], source[3*i+2]);
-    best = BURKES_GPU_LOOKUP(query, i);
+    best = BURKES_GPU_SOLVE_LOOKUP(query, i);
 #endif
     if (best >= p.ncolors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
@@ -179,6 +190,10 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
     constant uchar *phase [[buffer(5)]],
     constant uint *positions [[buffer(6)]],
     device const uchar *transparent [[buffer(8)]],
+#if BURKES_GPU_CERTLUT
+    device uchar *result [[buffer(11)]],
+    device uchar *skip [[buffer(15)]],
+#endif
     constant uchar *configuration [[buffer(12)]],
     device const uchar *workspace [[buffer(13)]],
     device atomic_uint *invalid [[buffer(14)]],
@@ -239,7 +254,7 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
             return;
         }
 #endif
-        best = BURKES_GPU_LOOKUP(query, i);
+        best = BURKES_GPU_SOLVE_LOOKUP(query, i);
         if (best >= p.ncolors) {
             atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         } else {
@@ -250,6 +265,16 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
 #if BURKES_GPU_BATCH
     if (p.batch_stage == 1) { queries[i] = float4(0.f); return; }
 #endif
+#endif
+#if BURKES_GPU_CERTLUT
+    if (p.fused_output && p.step >= 4u) {
+        /* Each pixel is written once in the second cycle. No later phase
+         * reads the last dispatch's residuals when finish is fused. */
+        bool hidden = transparent[i] != 0;
+        result[i] = uchar(hidden ? p.keycolor : uint(updated.w));
+        skip[i] = uchar(hidden);
+        if (p.step == 7u) return;
+    }
 #endif
     /* Earlier phases read new generations; this phase reads the old one.
      * No thread can read another same-phase thread's incomplete write. */
