@@ -428,6 +428,7 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
                method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
                method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
                method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
+               method_for_diffuse == SIXEL_DIFFUSE_LSO2 ||
                method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
                method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
                method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
