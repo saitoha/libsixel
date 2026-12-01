@@ -26,6 +26,7 @@
 #endif
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "planner-feedback.h"
@@ -40,6 +41,7 @@
 #elif SIXEL_ENABLE_THREADS || defined(HAVE_METAL) || defined(HAVE_VULKAN) || \
     defined(HAVE_WEBGPU)
 #include <pthread.h>
+#include "pthread-once.h"
 #define SIXEL_PLANNER_PTHREAD_LOCK 1
 #endif
 
@@ -98,7 +100,18 @@ static sixel_band_schedule_t g_sixel_planner_bands;
 #if defined(SIXEL_PLANNER_WIN32_LOCK)
 static SRWLOCK g_sixel_planner_lock = SRWLOCK_INIT;
 #elif defined(SIXEL_PLANNER_PTHREAD_LOCK)
-static pthread_mutex_t g_sixel_planner_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_sixel_planner_lock;
+SIXEL_PTHREAD_ONCE_DECLARE(g_sixel_planner_once);
+
+static void
+sixel_planner_lock_init(void)
+{
+    /* Some pthread headers use partial aggregate initializers for mutexes.
+     * Initialize through the API so strict builds use the same lock. */
+    if (pthread_mutex_init(&g_sixel_planner_lock, NULL) != 0) {
+        abort();
+    }
+}
 #endif
 
 static void
@@ -107,7 +120,10 @@ sixel_planner_lock(void)
 #if defined(SIXEL_PLANNER_WIN32_LOCK)
     AcquireSRWLockExclusive(&g_sixel_planner_lock);
 #elif defined(SIXEL_PLANNER_PTHREAD_LOCK)
-    (void)pthread_mutex_lock(&g_sixel_planner_lock);
+    if (pthread_once(&g_sixel_planner_once, sixel_planner_lock_init) != 0 ||
+            pthread_mutex_lock(&g_sixel_planner_lock) != 0) {
+        abort();
+    }
 #endif
 }
 
@@ -117,7 +133,9 @@ sixel_planner_unlock(void)
 #if defined(SIXEL_PLANNER_WIN32_LOCK)
     ReleaseSRWLockExclusive(&g_sixel_planner_lock);
 #elif defined(SIXEL_PLANNER_PTHREAD_LOCK)
-    (void)pthread_mutex_unlock(&g_sixel_planner_lock);
+    if (pthread_mutex_unlock(&g_sixel_planner_lock) != 0) {
+        abort();
+    }
 #endif
 }
 
