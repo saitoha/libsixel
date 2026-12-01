@@ -18,7 +18,7 @@ kernel void certlut_apply_plain(
     if (gid >= p.count) return;
     uchar3 q = gid < p.input_tail ? uchar3(source[gid])
         : uchar3(tail[gid - p.input_tail]);
-    uint cell = (uint(q.x >> 4) << 8) | (uint(q.y >> 4) << 4) | (q.z >> 4);
+    uint cell = certlut_cell(uint3(q));
     uint count = table[certlut_counts + cell];
     device const uint *row = table;
     if (count != 0U) row += certlut_palette_words + cell * certlut_capacity;

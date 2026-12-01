@@ -184,7 +184,9 @@ kernel void lso2_gpu_iterate(device const uchar *source [[buffer(0)]],
         incoming += lso2_gpu_send(a,b,phase,weights,x,y-4,5,p);
         query = clamp(float3(source[3*i],source[3*i+1],source[3*i+2])
             + incoming, 0.f, 255.f);
-        state = lso2_gpu_version(uint(x),uint(y),p.step,phase) ? b[i] : a[i];
+        /* This pixel belongs to the current phase, so its previous
+         * index and residual always come from the preceding cycle. */
+        state = p.step < 4u ? a[i] : b[i];
         previous = state.xyz + lso2_gpu_color(palette,uint(state.w));
         query = previous + (query - previous);
 #if LSO2_GPU_BATCH

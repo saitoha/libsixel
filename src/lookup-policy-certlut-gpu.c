@@ -16,6 +16,11 @@ static char const * const certlut_chunks[] = {
 #include <generated-metal/lookup-policy-certlut-metal-8bit-shader.inc.h>
 #include <generated-metal/lookup-policy-certlut-metal-8bit-apply-shader.inc.h>
 };
+static char const * const certlut_fine_chunks[] = {
+    "#define CERTLUT_METAL_AXIS_BITS 5\n",
+#include <generated-metal/lookup-policy-certlut-metal-8bit-shader.inc.h>
+#include <generated-metal/lookup-policy-certlut-metal-8bit-apply-shader.inc.h>
+};
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-certlut-gpu.glsl. */
 static char const * const certlut_vulkan_chunks[] = {
@@ -33,9 +38,8 @@ static char const * const certlut_vulkan_chunks[] = {
 enum {
     CERTLUT_PALETTE_WORDS = 256,
     CERTLUT_CELLS = 4096,
-    CERTLUT_CELL_COLORS = 64,
-    CERTLUT_WORDS = CERTLUT_PALETTE_WORDS
-        + CERTLUT_CELLS * (CERTLUT_CELL_COLORS + 1)
+    CERTLUT_FINE_CELLS = 32768,
+    CERTLUT_CELL_COLORS = 64
 };
 #if defined(HAVE_WEBGPU)
 static char const *const certlut_webgpu_chunks[] = {
@@ -77,16 +81,40 @@ typedef struct certlut_preparer {
     certlut_plan_t *cached;
 } certlut_preparer_t;
 
+static int
+certlut_fine_grid(certlut_plan_t const *plan)
+{
+    /* A large fractional palette benefits from smaller candidate rows.
+     * Byte queries and other backends keep their compact coarse grid. */
+    return !plan->vulkan && !plan->webgpu && plan->fractional != 0U &&
+        plan->count > 32U;
+}
+
+static size_t
+certlut_workspace_size(certlut_plan_t const *plan)
+{
+    return (CERTLUT_PALETTE_WORDS + (CERTLUT_CELL_COLORS + 1) *
+        (certlut_fine_grid(plan) ? CERTLUT_FINE_CELLS : CERTLUT_CELLS)) *
+        sizeof(uint32_t);
+}
+
 #if defined(HAVE_METAL)
-/* Keep one completed table per query domain. Live leases are exclusive,
- * and a fractional search needs the wider upper faces of its own table. */
+/* Keep one completed table for each query domain and grid size. Live
+ * leases are exclusive. A coarse allocation cannot serve a fine table. */
 static pthread_mutex_t certlut_metal_idle_gate = PTHREAD_MUTEX_INITIALIZER;
 static struct certlut_metal_idle {
     sixel_gpu_device_interface_t *device;
     sixel_gpu_buffer_interface_t *workspace;
     unsigned char palette[768];
     unsigned int count;
-} certlut_metal_idle[2];
+} certlut_metal_idle[3];
+
+static struct certlut_metal_idle *
+certlut_metal_slot(certlut_plan_t const *plan)
+{
+    return &certlut_metal_idle[certlut_fine_grid(plan) ? 2 :
+                              plan->fractional != 0U];
+}
 
 #endif
 
@@ -106,7 +134,7 @@ certlut_metal_borrow(certlut_plan_t *plan)
 
     if (plan->vulkan || plan->webgpu || plan->workspace != NULL) return;
     device = NULL;
-    idle = &certlut_metal_idle[plan->fractional != 0U];
+    idle = certlut_metal_slot(plan);
     (void)pthread_mutex_lock(&certlut_metal_idle_gate);
     if (idle->device == plan->device) {
         plan->workspace = idle->workspace;
@@ -129,7 +157,7 @@ certlut_metal_recycle(certlut_plan_t *plan)
 
     if (plan->vulkan || plan->webgpu || !plan->valid) return;
     plan->device->vtbl->ref(plan->device);
-    idle = &certlut_metal_idle[plan->fractional != 0U];
+    idle = certlut_metal_slot(plan);
     (void)pthread_mutex_lock(&certlut_metal_idle_gate);
     device = idle->device;
     workspace = idle->workspace;
@@ -183,9 +211,15 @@ certlut_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->logical_name = "certlut";
     if (certlut_metal_byte_table(plan))
         view->metal_plain_entry = "certlut_apply_plain";
-    view->chunks = certlut_chunks;
-    view->chunk_count = sizeof(certlut_chunks) /
-        sizeof(certlut_chunks[0]);
+    if (certlut_fine_grid(plan)) {
+        view->chunks = certlut_fine_chunks;
+        view->chunk_count = sizeof(certlut_fine_chunks) /
+            sizeof(certlut_fine_chunks[0]);
+    } else {
+        view->chunks = certlut_chunks;
+        view->chunk_count = sizeof(certlut_chunks) /
+            sizeof(certlut_chunks[0]);
+    }
 #if defined(HAVE_WEBGPU)
     if (plan->webgpu) {
         view->program_format = "webgpu.lookup-rgb8.v1";
@@ -211,7 +245,7 @@ certlut_describe(sixel_gpu_lookup_plan_interface_t const *self,
         view->constants = &plan->fractional;
         view->constants_size = sizeof(plan->fractional);
     }
-    view->workspace_size = CERTLUT_WORDS * sizeof(uint32_t);
+    view->workspace_size = certlut_workspace_size(plan);
     view->build_passes = plan->passes;
     view->build_pass_count = 2;
     return SIXEL_OK;
@@ -311,7 +345,7 @@ certlut_begin(sixel_gpu_lookup_plan_interface_t *self,
 #endif
     if (plan->workspace == NULL && !plan->webgpu) {
         status = plan->device->vtbl->create_buffer(plan->device,
-            CERTLUT_WORDS * sizeof(uint32_t), &plan->workspace);
+            certlut_workspace_size(plan), &plan->workspace);
     }
     if (SIXEL_FAILED(status)) {
         sixel_mutex_unlock(&plan->gate);
@@ -378,7 +412,8 @@ certlut_set_build_passes(certlut_plan_t *plan)
     /* Select the cell domain at build time without a query binding. */
     plan->passes[1].entry_point = webgpu && plan->fractional
         ? "certlut_build_fractional" : "certlut_build";
-    plan->passes[1].groups[0] = CERTLUT_CELLS / 32;
+    plan->passes[1].groups[0] =
+        (certlut_fine_grid(plan) ? CERTLUT_FINE_CELLS : CERTLUT_CELLS) / 32;
     plan->passes[1].threads[0] = 32;
     plan->passes[1].groups[1] = plan->passes[1].groups[2] = 1;
     plan->passes[1].threads[1] = plan->passes[1].threads[2] = 1;
