@@ -7,7 +7,7 @@ struct Lso2GpuParams {
     uint metric, columns, rows, tiled, selected_threshold;
     uint selection[128];
     uint batch_stage;
-    uint variable;
+    uint variable, fused_output, opaque;
     uint retained_stride, retained_x, retained_y;
 };
 
@@ -22,6 +22,12 @@ static uint lso2_gpu_retained(uint i, constant Lso2GpuParams &p)
 static float3 lso2_gpu_color(constant uchar *palette, uint index)
 {
     return float3(palette[3*index], palette[3*index+1], palette[3*index+2]);
+}
+
+static bool lso2_gpu_hidden(device const uchar *transparent, uint i,
+    constant Lso2GpuParams &p)
+{
+    return !p.opaque && transparent[i] != 0;
 }
 
 static uint lso2_gpu_version(uint x, uint y, uint step,
@@ -88,7 +94,7 @@ kernel void lso2_gpu_initialize(device const uchar *source [[buffer(0)]],
 #if SIXEL_GPU_INLINE_LOOKUP
     threadgroup uchar candidates[4][256];
     bool inside = i < p.width * p.height;
-    bool active = inside && !transparent[i];
+    bool active = inside && !lso2_gpu_hidden(transparent, i, p);
 
     query = active ? float3(source[3*i], source[3*i+1], source[3*i+2])
                    : float3(0.f);
@@ -100,12 +106,12 @@ kernel void lso2_gpu_initialize(device const uchar *source [[buffer(0)]],
     if (i >= p.width*p.height) return;
 #if LSO2_GPU_BATCH
     if (p.batch_stage == 1) {
-        queries[i] = transparent[i] ? float4(0.f) :
+        queries[i] = lso2_gpu_hidden(transparent, i, p) ? float4(0.f) :
             float4(source[3*i], source[3*i+1], source[3*i+2], 1.f);
         return;
     }
 #endif
-    if (transparent[i]) { a[i] = float4(0.f); return; }
+    if (lso2_gpu_hidden(transparent, i, p)) { a[i] = float4(0.f); return; }
     query = float3(source[3*i], source[3*i+1], source[3*i+2]);
     best = LSO2_GPU_LOOKUP(query, i);
 #endif
@@ -126,6 +132,8 @@ kernel void lso2_gpu_iterate(device const uchar *source [[buffer(0)]],
     constant uint *positions [[buffer(6)]],
     constant float *weights [[buffer(7)]],
     device const uchar *transparent [[buffer(8)]],
+    device uchar *result [[buffer(11)]],
+    device uchar *skip [[buffer(15)]],
     constant uchar *configuration [[buffer(12)]],
     device const uchar *workspace [[buffer(13)]],
     device atomic_uint *invalid [[buffer(14)]],
@@ -154,12 +162,12 @@ kernel void lso2_gpu_iterate(device const uchar *source [[buffer(0)]],
     threadgroup uchar candidates[4][256];
     bool inside = x < int(p.width) && y < int(p.height);
     i = inside ? uint(y) * p.width + uint(x) : 0u;
-    bool active = inside && !transparent[i];
+    bool active = inside && !lso2_gpu_hidden(transparent, i, p);
     query = float3(0.f);
 #else
     if (x >= int(p.width) || y >= int(p.height)) return;
     i = uint(y)*p.width + uint(x);
-    bool active = !transparent[i];
+    bool active = !lso2_gpu_hidden(transparent, i, p);
 #endif
     updated = float4(0.f);
     if (active) {
@@ -203,6 +211,13 @@ kernel void lso2_gpu_iterate(device const uchar *source [[buffer(0)]],
 #if LSO2_GPU_BATCH
     if (p.batch_stage == 1) { queries[i] = float4(0.f); return; }
 #endif
+    /* The previous index is part of LSO2 state during both cycles.
+     * Ordinary output can still publish its final planes in this cycle. */
+    if (p.fused_output && p.step >= 4u) {
+        result[i] = uchar(active ? uint(updated.w) : p.keycolor);
+        skip[i] = uchar(!active);
+        if (p.step == 7u) return;
+    }
     /* Earlier phases read new generations; this phase reads the old one.
      * No thread can read another same-phase thread's incomplete write. */
     if (((p.step / 4) + 1) & 1) b[i] = updated;
