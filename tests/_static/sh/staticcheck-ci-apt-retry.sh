@@ -1,5 +1,5 @@
 #!/bin/sh
-# A package resolution failure must refresh the indexes before retrying.
+# A transport failure must switch archives and each retry must refresh indexes.
 
 set -eux
 echo '1..1'
@@ -20,7 +20,18 @@ trap 'rm -rf "$tmpdir"' EXIT
 cat >"$tmpdir/sudo" <<'MOCK'
 #!/bin/sh
 set -eu
-test "$1" != grep || exit 1
+case "$1" in
+    grep)
+        test "$5" != /etc/apt/apt-mirrors.txt || printf '%s\n' "$APT_TEST_SOURCE"
+        exit 0
+        ;;
+    sed)
+        shift 2
+        sed "$@" > "$APT_TEST_SOURCE.next"
+        mv "$APT_TEST_SOURCE.next" "$APT_TEST_SOURCE"
+        exit 0
+        ;;
+esac
 test "$1" = timeout && test "$4" = apt-get
 shift 4
 while test "$1" = -o; do
@@ -30,11 +41,18 @@ done
 case "$1" in
     update)
         test "${strict:-}" = yes
-        printf 'update\n' >> "$APT_TEST_LOG"
+        if grep -q '^https://archive.ubuntu.com/' "$APT_TEST_SOURCE"; then
+            printf 'primary update\n' >> "$APT_TEST_LOG"
+            exit 124
+        fi
+        grep -Fxq "$(printf 'https://azure.archive.ubuntu.com/ubuntu/\tpriority:1')" \
+            "$APT_TEST_SOURCE"
+        grep -Fxq 'https://ports.ubuntu.com/ubuntu-ports/' "$APT_TEST_SOURCE"
+        printf 'azure update\n' >> "$APT_TEST_LOG"
         ;;
     install)
         printf 'install\n' >> "$APT_TEST_LOG"
-        test "$(grep -cx update "$APT_TEST_LOG")" -ge 2 || exit 100
+        test "$(grep -cx 'azure update' "$APT_TEST_LOG")" -ge 2 || exit 100
         ;;
     *) exit 1 ;;
 esac
@@ -42,14 +60,18 @@ MOCK
 printf '#!/bin/sh\nexit 0\n' >"$tmpdir/sleep"
 chmod +x "$tmpdir/sudo" "$tmpdir/sleep"
 
-PATH="$tmpdir:$PATH" APT_TEST_LOG="$tmpdir/apt.log" bash "$installer" meson || {
+printf '%s\n' "$(printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1')" \
+    'http://ports.ubuntu.com/ubuntu-ports/' > "$tmpdir/mirrors"
+PATH="$tmpdir:$PATH" APT_TEST_LOG="$tmpdir/apt.log" \
+    APT_TEST_SOURCE="$tmpdir/mirrors" bash "$installer" meson >&2 || {
     echo 'not ok 1 - dependency resolution did not recover'
     exit 0
 }
-test "$(cat "$tmpdir/apt.log")" = "$(printf 'update\ninstall\nupdate\ninstall')" || {
+test "$(cat "$tmpdir/apt.log")" = \
+    "$(printf 'primary update\nazure update\ninstall\nazure update\ninstall')" || {
     cat "$tmpdir/apt.log"
-    echo 'not ok 1 - each install retry needs a fresh index update'
+    echo 'not ok 1 - mirror fallback and index refresh must precede install retries'
     exit 0
 }
-echo 'ok 1 - apt install retries refresh package indexes'
+echo 'ok 1 - apt install retries switch archives and refresh package indexes'
 exit 0
