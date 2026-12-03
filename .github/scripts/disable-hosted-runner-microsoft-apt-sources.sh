@@ -3,11 +3,22 @@
 
 set -euo pipefail
 
-# The installer selects the Azure archive after a failed package attempt.
+# Select a mirror that serves the runner's native package architecture.
 archive_mode=${1:-primary}
 archive_pattern='http://((azure\.)?archive|security|ports)\.ubuntu\.com/'
-if test "$archive_mode" = azure; then
-  archive_pattern='https?://(archive|security)\.ubuntu\.com/'
+fallback_url=
+if test "$archive_mode" = fallback; then
+  case "$(dpkg --print-architecture)" in
+    amd64)
+      archive_pattern='https?://(archive|security)\.ubuntu\.com/ubuntu'
+      fallback_url=https://azure.archive.ubuntu.com/ubuntu
+      ;;
+    arm64)
+      archive_pattern='https?://ports\.ubuntu\.com/ubuntu-ports'
+      fallback_url=https://mirrors.mit.edu/ubuntu-ports
+      ;;
+    *) exit 0 ;;
+  esac
 fi
 
 source_files=()
@@ -38,13 +49,10 @@ done < <(
 
 for source_file in "${ubuntu_source_files[@]}"; do
   if [ -f "$source_file" ]; then
-    if test "$archive_mode" = azure; then
-      # Archive mirrors serve the security pocket as well. Leave ports and
-      # the runner's suite, component, and signing-key settings intact.
-      echo "Switching hosted-runner Ubuntu apt source to Azure: $source_file"
-      sudo sed -i -E \
-        's#https?://(archive|security)\.ubuntu\.com/ubuntu#https://azure.archive.ubuntu.com/ubuntu#g' \
-        "$source_file"
+    if test -n "$fallback_url"; then
+      # Preserve the suite, components, signing key and mirror metadata.
+      echo "Switching hosted-runner Ubuntu apt source to $fallback_url: $source_file"
+      sudo sed -i -E "s#$archive_pattern#$fallback_url#g" "$source_file"
       continue
     fi
     echo "Switching hosted-runner Ubuntu apt source to HTTPS: $source_file"

@@ -30,7 +30,7 @@ for apt_attempt in 1 2 3; do
     exit 0
   fi
   if test "$apt_attempt" -eq 1; then
-    bash "$prepare_sources" azure
+    bash "$prepare_sources" fallback
   fi
   if test "$apt_attempt" -lt 3; then
     sleep $((apt_attempt * 10))
