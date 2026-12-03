@@ -47,7 +47,7 @@ Tests retain one result per numbered file while sharing PowerShell/COM setup and
 
 ### Quick Look package lifecycle validation
 
-The two Quick Look entries in the `macos-checks` matrix in `.github/workflows/ci.yml` explicitly enables the extension for Autotools and Meson on disposable GitHub-hosted macOS runners. Ordinary jobs keep the default disabled. The existing shared action receives only its ordinary matrix and `check_target`: `check-quicklook-installation` for Autotools and `compile check-quicklook-installation` for Meson. No extension-specific action parameter or individual test name is added. [The CI plan adapter](../../tools/quicklook-ci.py) supplies an explicit plan to the existing [native lifecycle](../../quicklook-extension/Sources/SixelLifecycle.h).
+The two Quick Look entries in the `macos-checks` matrix in `.github/workflows/ci.yml` explicitly enable the extension for Autotools and Meson on disposable GitHub-hosted macOS runners. Ordinary jobs keep the default disabled. The existing shared action receives only its ordinary matrix and `check_target`: `check-quicklook-installation` for Autotools and `compile check-quicklook-installation` for Meson. No extension-specific action parameter or individual test name is added. [The CI plan adapter](../../tools/quicklook-ci.py) supplies an explicit plan to the existing [native lifecycle](../../quicklook-extension/Sources/SixelLifecycle.h).
 
 Before mutation, the plan requires an unprivileged hosted macOS process, supported native architecture, noninteractive sudo capability, absent project app/support roots, receipt and operation locks, and no existing Host/Bridge LS candidates, Preview/Thumbnail registrations or project default handler (including a stale handler). Unknown state refuses the job rather than being adopted or deleted. It records the caller's UID/session, GUI capability and defaults. This is a **system-only** job: no user activation, election, handler change or GUI observation is performed. The lifecycle's activation/deactivation/restoration commands are explicit no-ops for that empty initial state; they are not user-restoration evidence. A persistent or self-hosted machine is outside this plan's contract.
 
@@ -101,8 +101,7 @@ replays a bounded subset.
 
 Each replay matrix can run up to eight jobs concurrently. VM replays use the repository-wide VM queue, while each native build-and-test replay has its own concurrency group.
 
-Triage accelerates diagnosis; it does not replace the full source workflow or
-prove that a branch is green.
+Triage accelerates diagnosis; it does not replace the full source workflow or prove that a branch is green. The default-branch [runner recovery workflow](../../.github/workflows/ci-retry-disconnected-runner.yml) uses GitHub annotations to request at most one retry for confirmed runner failures in the current `develop` push run. A cancelled run is eligible only when its sole unsuccessful job was never assigned a hosted runner and GitHub recorded that failure. Batch retries require every failed job to carry a confirmed runner failure. The retry controller checks the branch head and attempt again before submitting the request.
 
 ## @saitoha local desktop CI
 
@@ -181,7 +180,7 @@ GitHub-hosted runners impose a [six-hour job limit](https://docs.github.com/en/a
 
 - Pin external bootstrap inputs that are not safe to float.
 - Update a shared pin coherently across every workflow that consumes it.
-- Bound package-manager and network retries with clear timeouts.
+- Bound package-manager and network retries with clear timeouts. Hosted Ubuntu jobs use the shared installer, which refreshes signed indexes before attempting installation and selects the Azure archive for amd64 or the MIT ports mirror for arm64 after the first failure.
 - Delete or isolate partial bootstrap state before a retry when it can poison
   the next attempt.
 - Distinguish infrastructure failure from source regression using actual logs.
