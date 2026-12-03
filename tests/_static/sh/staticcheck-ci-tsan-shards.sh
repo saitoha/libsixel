@@ -17,14 +17,18 @@ FILENAME ~ /tests\/meson.build$/ {
     if (/^if tests.contains\(.build\/install\//) native_install = 1
     if (/^  if tests.contains\(.tools\/child-time\//) native_timing++
 }
-/^  tsan:/ { active = 1; next }
+/^  macos-checks:/ { active = 1; next }
 active && /^  [^ ]/ { active = 0 }
-active && /timeout-minutes: 360/ { bounded = 1 }
+active && /timeout-minutes:.*matrix\.ci_timeout.*360/ { bounded = 1 }
 active && /fail-fast: false/ { independent = 1 }
 active && /- label:/ { label = $3 }
 active && label ~ /^(Autotools|Meson)-macos-aarch64-TSan/ &&
     /- label:/ { labels[label]++ }
-active && /test_shard:/ { shards[label, $2]++ }
+active && label ~ /^(Autotools|Meson)-macos-aarch64-TSan/ && /test_shard:/ {
+    shards[label, $2]++
+}
+active && label ~ /^(Autotools|Meson)-macos-aarch64-TSan/ &&
+    /ci_timeout:/ && $2 != 360 { failed = 1 }
 /SIXEL_TEST_SHARD=.*fromJSON\(inputs.matrix_json\).test_shard/ { routed = 1 }
 /read-check-test-list.sh.*include newline.*SIXEL_TEST_SHARD/ { selected = 1 }
 END {
