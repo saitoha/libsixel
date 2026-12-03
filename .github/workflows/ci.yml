@@ -50,18 +50,6 @@ jobs:
               meson
             exec_type: bash
 
-          - label: Autotools-macos-aarch64-gcc
-            buildtool: autotools
-            runner: macos-latest
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc
-            buildtool: meson
-            runner: macos-latest
-            extra_packages: >-
-              meson
-            exec_type: bash
-
           - label: Meson-cmd-x86_64-msvc-x86_64
             buildtool: meson
             runner: windows-latest
@@ -752,26 +740,6 @@ jobs:
               build
             exec_type: bash
 
-          - label: Autotools-macos-aarch64-gcc-python
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-python
-            pip_packages: >-
-              build
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc-python
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              -Dpython=enabled
-            extra_packages: >-
-              meson
-            pip_packages: >-
-              build
-            exec_type: bash
-
           - label: Meson-cmd-x86_64-msvc-x86_64-python
             buildtool: meson
             runner: windows-latest
@@ -846,32 +814,6 @@ jobs:
           - label: Meson-ubuntu-x86_64-gcc-python-coverage
             buildtool: meson
             runner: ubuntu-latest
-            setup_options: >-
-              -Dpython=enabled
-            extra_packages: >-
-              meson
-            pip_packages: >-
-              build
-              pytest
-              coverage
-            check_target: compile test-python
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-gcc-python-coverage
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-python
-            pip_packages: >-
-              build
-              pytest
-              coverage
-            check_target: check-python
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc-python-coverage
-            buildtool: meson
-            runner: macos-latest
             setup_options: >-
               -Dpython=enabled
             extra_packages: >-
@@ -961,22 +903,6 @@ jobs:
               meson
             exec_type: bash
 
-          - label: Autotools-macos-aarch64-gcc-ruby
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-ruby
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc-ruby
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              -Druby=enabled
-            extra_packages: >-
-              meson
-            exec_type: bash
-
           - label: Meson-cmd-x86_64-msvc-x86_64-ruby
             buildtool: meson
             runner: windows-latest
@@ -1045,24 +971,6 @@ jobs:
           - label: Meson-ubuntu-x86_64-gcc-ruby-coverage
             buildtool: meson
             runner: ubuntu-latest
-            setup_options: >-
-              -Druby=enabled
-            extra_packages: >-
-              meson
-            check_target: compile test-ruby
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-gcc-ruby-coverage
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-ruby
-            check_target: check-ruby
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc-ruby-coverage
-            buildtool: meson
-            runner: macos-latest
             setup_options: >-
               -Druby=enabled
             extra_packages: >-
@@ -1151,25 +1059,6 @@ jobs:
               cpanminus
             exec_type: bash
 
-          - label: Autotools-macos-aarch64-gcc-perl
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-perl
-            extra_packages: >-
-              cpanminus
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc-perl
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              -Dperl=enabled
-            extra_packages: >-
-              meson
-              cpanminus
-            exec_type: bash
-
           - label: Meson-cmd-x86_64-msvc-x86_64-perl
             buildtool: meson
             runner: windows-latest
@@ -1239,27 +1128,6 @@ jobs:
           - label: Meson-ubuntu-x86_64-gcc-perl-coverage
             buildtool: meson
             runner: ubuntu-latest
-            setup_options: >-
-              -Dperl=enabled
-            extra_packages: >-
-              meson
-              cpanminus
-            check_target: compile test-perl
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-gcc-perl-coverage
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-perl
-            extra_packages: >-
-              cpanminus
-            check_target: check-perl
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc-perl-coverage
-            buildtool: meson
-            runner: macos-latest
             setup_options: >-
               -Dperl=enabled
             extra_packages: >-
@@ -1346,25 +1214,6 @@ jobs:
               meson
             exec_type: bash
 
-          - label: Autotools-macos-aarch64-gcc-php
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-php
-            extra_packages: >-
-              php
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc-php
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              -Dphp=enabled
-            extra_packages: >-
-              meson
-              php
-            exec_type: bash
-
           - label: Meson-cmd-x86_64-msvc-x86_64-php
             buildtool: meson
             runner: windows-latest
@@ -1437,27 +1286,6 @@ jobs:
               -Dphp=enabled
             extra_packages: >-
               meson
-            check_target: compile test-php
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-gcc-php-coverage
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-php
-            extra_packages: >-
-              php
-            check_target: check-php
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gcc-php-coverage
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              -Dphp=enabled
-            extra_packages: >-
-              meson
-              php
             check_target: compile test-php
             exec_type: bash
 
@@ -1854,520 +1682,6 @@ jobs:
               libgd-dev
             pip_packages: >-
               gcovr==8.8
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-1-of-21
-            test_shard: 1/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-2-of-21
-            test_shard: 2/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-3-of-21
-            test_shard: 3/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-4-of-21
-            test_shard: 4/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-5-of-21
-            test_shard: 5/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-6-of-21
-            test_shard: 6/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-7-of-21
-            test_shard: 7/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-8-of-21
-            test_shard: 8/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-9-of-21
-            test_shard: 9/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-10-of-21
-            test_shard: 10/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-11-of-21
-            test_shard: 11/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-12-of-21
-            test_shard: 12/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-13-of-21
-            test_shard: 13/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-14-of-21
-            test_shard: 14/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-15-of-21
-            test_shard: 15/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-16-of-21
-            test_shard: 16/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-17-of-21
-            test_shard: 17/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-18-of-21
-            test_shard: 18/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-19-of-21
-            test_shard: 19/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-20-of-21
-            test_shard: 20/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-coverage-21-of-21
-            test_shard: 21/21
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-gcov
-            extra_packages: >-
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-lcms2-coverage-1-of-3
-            test_shard: 1/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --without-webp
-              --without-librsvg
-              --with-lcms2
-            extra_packages: >-
-              lcms2
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-lcms2-coverage-2-of-3
-            test_shard: 2/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --without-webp
-              --without-librsvg
-              --with-lcms2
-            extra_packages: >-
-              lcms2
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-lcms2-coverage-3-of-3
-            test_shard: 3/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --without-webp
-              --without-librsvg
-              --with-lcms2
-            extra_packages: >-
-              lcms2
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-1-of-3
-            test_shard: 1/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --with-png
-              --with-jpeg
-              --with-tiff
-              --with-webp
-              --with-librsvg
-              --without-lcms2
-            extra_packages: >-
-              libpng
-              jpeg-turbo
-              libtiff
-              webp
-              librsvg
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-2-of-3
-            test_shard: 2/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --with-png
-              --with-jpeg
-              --with-tiff
-              --with-webp
-              --with-librsvg
-              --without-lcms2
-            extra_packages: >-
-              libpng
-              jpeg-turbo
-              libtiff
-              webp
-              librsvg
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-3-of-3
-            test_shard: 3/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --with-png
-              --with-jpeg
-              --with-tiff
-              --with-webp
-              --with-librsvg
-              --without-lcms2
-            extra_packages: >-
-              libpng
-              jpeg-turbo
-              libtiff
-              webp
-              librsvg
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-1-of-4
-            test_shard: 1/4
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --with-png
-              --with-jpeg
-              --with-tiff
-              --with-webp
-              --with-librsvg
-              --with-lcms2
-            extra_packages: >-
-              libpng
-              jpeg-turbo
-              libtiff
-              webp
-              librsvg
-              lcms2
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-2-of-4
-            test_shard: 2/4
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --with-png
-              --with-jpeg
-              --with-tiff
-              --with-webp
-              --with-librsvg
-              --with-lcms2
-            extra_packages: >-
-              libpng
-              jpeg-turbo
-              libtiff
-              webp
-              librsvg
-              lcms2
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-3-of-4
-            test_shard: 3/4
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --with-png
-              --with-jpeg
-              --with-tiff
-              --with-webp
-              --with-librsvg
-              --with-lcms2
-            extra_packages: >-
-              libpng
-              jpeg-turbo
-              libtiff
-              webp
-              librsvg
-              lcms2
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-4-of-4
-            test_shard: 4/4
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-gcov
-              --with-png
-              --with-jpeg
-              --with-tiff
-              --with-webp
-              --with-librsvg
-              --with-lcms2
-            extra_packages: >-
-              libpng
-              jpeg-turbo
-              libtiff
-              webp
-              librsvg
-              lcms2
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-1-of-3
-            test_shard: 1/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gdk-pixbuf2
-            extra_packages: >-
-              gdk-pixbuf
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-2-of-3
-            test_shard: 2/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gdk-pixbuf2
-            extra_packages: >-
-              gdk-pixbuf
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-3-of-3
-            test_shard: 3/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gdk-pixbuf2
-            extra_packages: >-
-              gdk-pixbuf
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-GD-coverage-1-of-3
-            test_shard: 1/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gd
-            extra_packages: >-
-              gd
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-GD-coverage-2-of-3
-            test_shard: 2/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gd
-            extra_packages: >-
-              gd
-              lcov
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-GD-coverage-3-of-3
-            test_shard: 3/3
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-gcov
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gd
-            extra_packages: >-
-              gd
-              lcov
             exec_type: bash
 
           - label: Autotools-msys2-mingw64-static-coverage-1-of-9
@@ -3583,189 +2897,6 @@ jobs:
               gcovr==8.8
             exec_type: bash
 
-          - label: Meson-macos-x86_64-unity-coverage-1-of-3
-            test_shard: 1/3
-            buildtool: meson
-            runner: macos-15-intel
-            setup_options: >-
-              -Db_coverage=true
-              -Dunity=on
-            extra_packages: >-
-              meson
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-x86_64-unity-coverage-2-of-3
-            test_shard: 2/3
-            buildtool: meson
-            runner: macos-15-intel
-            setup_options: >-
-              -Db_coverage=true
-              -Dunity=on
-            extra_packages: >-
-              meson
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-x86_64-unity-coverage-3-of-3
-            test_shard: 3/3
-            buildtool: meson
-            runner: macos-15-intel
-            setup_options: >-
-              -Db_coverage=true
-              -Dunity=on
-            extra_packages: >-
-              meson
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-1-of-3
-            test_shard: 1/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              -Db_coverage=true
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgdk_pixbuf2=enabled
-            extra_packages: >-
-              meson
-              gdk-pixbuf
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-2-of-3
-            test_shard: 2/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              -Db_coverage=true
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgdk_pixbuf2=enabled
-            extra_packages: >-
-              meson
-              gdk-pixbuf
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-3-of-3
-            test_shard: 3/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              -Db_coverage=true
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgdk_pixbuf2=enabled
-            extra_packages: >-
-              meson
-              gdk-pixbuf
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-GD-coverage-1-of-3
-            test_shard: 1/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              -Db_coverage=true
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgd=enabled
-            extra_packages: >-
-              meson
-              gd
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-GD-coverage-2-of-3
-            test_shard: 2/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              -Db_coverage=true
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgd=enabled
-            extra_packages: >-
-              meson
-              gd
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-GD-coverage-3-of-3
-            test_shard: 3/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              -Db_coverage=true
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgd=enabled
-            extra_packages: >-
-              meson
-              gd
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-1-of-3
-            test_shard: 1/3
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              -Db_coverage=true
-              -Damalgamated_lib=true
-              -Dappkit=disabled
-            extra_packages: >-
-              meson
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-2-of-3
-            test_shard: 2/3
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              -Db_coverage=true
-              -Damalgamated_lib=true
-              -Dappkit=disabled
-            extra_packages: >-
-              meson
-              lcov
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-3-of-3
-            test_shard: 3/3
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              -Db_coverage=true
-              -Damalgamated_lib=true
-              -Dappkit=disabled
-            extra_packages: >-
-              meson
-              lcov
-            exec_type: bash
-
           - label: Meson-msys2-mingw64-no-simd-coverage-1-of-5
             test_shard: 1/5
             buildtool: meson
@@ -4547,7 +3678,7 @@ jobs:
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   core-autotools-ubuntu:
-    needs: [coverage-autotools]
+    needs: [smoke]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -4659,112 +3790,6 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
-
-  core-autotools-macos:
-    needs: [core-autotools-ubuntu]
-    name: ${{ matrix.label }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Autotools-macos-aarch64-amalgamated-lib-disable-appkit
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --enable-amalgamated-lib
-              --disable-appkit
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-amalgamated_lib-amalgamated_tools
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_options: >-
-              --enable-amalgamated-lib
-              --enable-amalgamated-tools
-            exec_type: bash
-
-    steps:
-      - name: Set Windows Defender ExclusionPath (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          try {
-            Add-MpPreference -ExclusionPath "C:\a" -ErrorAction Stop
-          } catch {
-            Write-Warning "Windows Defender exclusion setup failed; continuing: $($_.Exception.Message)"
-          }
-
-      - name: Disable Windows Search Indexer (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Stop-Service WSearch -ErrorAction Continue
-
-      - name: Disable Spotlight (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          sudo mdutil -i off / || true
-          sudo mdutil -i off /System/Volumes/Data || true
-
-      - name: Configure git EOL
-        if: ${{ runner.os == 'Windows' }}
-        shell: bash
-        run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      - name: Run CI steps
-        uses: ./.github/actions/ci-steps
-        with:
-          matrix_json: ${{ toJSON(matrix) }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          codecov_token: ${{ secrets.CODECOV_TOKEN }}
-
-
-  extension-quicklook-macos:
-    needs: [smoke]
-    name: ${{ matrix.label }}
-    # This intentionally installs a system package. Never use a persistent
-    # self-hosted runner here; the plan refuses pre-existing project state.
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Autotools-macos-quicklook-installcheck
-            buildtool: autotools
-            exec_type: bash
-            setup_options: --enable-quicklook-extension
-            check_target: check-quicklook-installation
-          - label: Meson-macos-quicklook-installcheck
-            buildtool: meson
-            exec_type: bash
-            extra_packages: meson
-            setup_options: -Dquicklook_extension=enabled
-            check_target: compile check-quicklook-installation
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-      - name: Prepare explicit system-only lifecycle
-        shell: bash
-        env:
-          BUILD_SYSTEM: ${{ matrix.buildtool }}
-        run: |
-          set -eu
-          build="$PWD"
-          if test "$BUILD_SYSTEM" = meson; then build="$PWD/builddir"; fi
-          python3 tools/quicklook-ci.py plan "$BUILD_SYSTEM" "$build" \
-            "$PWD/_artifacts/quicklook-ci"
-      - name: Run CI steps
-        uses: ./.github/actions/ci-steps
-        with:
-          matrix_json: ${{ toJSON(matrix) }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
 
   extension-wic-msys2:
     needs: [smoke]
@@ -4937,7 +3962,7 @@ jobs:
 
 
   core-autotools-cygwin:
-    needs: [coverage-autotools]
+    needs: [smoke]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -5868,7 +4893,7 @@ jobs:
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   core-meson-ubuntu:
-    needs: [coverage-meson]
+    needs: [smoke]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -5991,67 +5016,8 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
-  core-meson-macos:
-    needs: [core-meson-ubuntu]
-    name: ${{ matrix.label }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Meson-macos-x86_64-amalgamated_lib-amalgamated_tools
-            buildtool: meson
-            runner: macos-15-intel
-            setup_options: >-
-              -Damalgamated_lib=true
-              -Damalgamated_tools=true
-            extra_packages: >-
-              meson
-            exec_type: bash
-
-    steps:
-      - name: Set Windows Defender ExclusionPath (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          try {
-            Add-MpPreference -ExclusionPath "C:\a" -ErrorAction Stop
-          } catch {
-            Write-Warning "Windows Defender exclusion setup failed; continuing: $($_.Exception.Message)"
-          }
-
-      - name: Disable Windows Search Indexer (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Stop-Service WSearch -ErrorAction Continue
-
-      - name: Disable Spotlight (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          sudo mdutil -i off / || true
-          sudo mdutil -i off /System/Volumes/Data || true
-
-      - name: Configure git EOL
-        if: ${{ runner.os == 'Windows' }}
-        shell: bash
-        run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      - name: Run CI steps
-        uses: ./.github/actions/ci-steps
-        with:
-          matrix_json: ${{ toJSON(matrix) }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          codecov_token: ${{ secrets.CODECOV_TOKEN }}
-
   core-meson-msys2-variants:
-    needs: [core-meson-ubuntu]
+    needs: [smoke]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -6139,7 +5105,7 @@ jobs:
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   core-meson-cygwin:
-    needs: [coverage-meson]
+    needs: [smoke]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -6214,7 +5180,7 @@ jobs:
 
 
   core-meson-msvc_abi:
-    needs: [coverage-meson]
+    needs: [smoke]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -6301,21 +5267,6 @@ jobs:
               ninja-build
             exec_type: bash
 
-          - label: Autotools-macos-aarch64-distcheck
-            buildtool: autotools
-            runner: macos-latest
-            check_target: distcheck
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-distcheck
-            buildtool: meson
-            runner: macos-latest
-            check_target: dist
-            extra_packages: >-
-              meson
-            exec_type: bash
-
-          # Both check and installcheck inside distcheck use this shard.
           - label: Autotools-msys2-clang64-distcheck-1-of-8
             test_shard: 1/8
             buildtool: autotools
@@ -6475,7 +5426,7 @@ jobs:
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   coveralls:
-    needs: [coverage-autotools, coverage-meson, coverage-autotools-cygwin64-msvc, emscripten-coverage, python-coverage, ruby-coverage, perl-coverage, php-coverage]
+    needs: [macos-coverage, coverage-autotools, coverage-meson, coverage-autotools-cygwin64-msvc, emscripten-coverage, python-coverage, ruby-coverage, perl-coverage, php-coverage]
     runs-on: ubuntu-latest
     steps:
       - name: Finalize Coveralls
@@ -6751,240 +5702,6 @@ jobs:
               meson
               clang
               libgd-dev
-            exec_type: bash
-
-    steps:
-      - name: Set Windows Defender ExclusionPath (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          try {
-            Add-MpPreference -ExclusionPath "C:\a" -ErrorAction Stop
-          } catch {
-            Write-Warning "Windows Defender exclusion setup failed; continuing: $($_.Exception.Message)"
-          }
-
-      - name: Disable Windows Search Indexer (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Stop-Service WSearch -ErrorAction Continue
-
-      - name: Disable Spotlight (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          sudo mdutil -i off / || true
-          sudo mdutil -i off /System/Volumes/Data || true
-
-      - name: Configure git EOL
-        if: ${{ runner.os == 'Windows' }}
-        shell: bash
-        run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      - name: Run CI steps
-        uses: ./.github/actions/ci-steps
-        with:
-          matrix_json: ${{ toJSON(matrix) }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          codecov_token: ${{ secrets.CODECOV_TOKEN }}
-
-
-  asan-ubsan-lsan-macos:
-    name: ${{ matrix.label }}
-    runs-on: ${{ matrix.runner }}
-    env:
-      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1:report_error_type=1
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Autotools-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-1-of-2
-            test_shard: 1/2
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=address,undefined
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gdk-pixbuf2
-            extra_packages: >-
-              gdk-pixbuf
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-2-of-2
-            test_shard: 2/2
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=address,undefined
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gdk-pixbuf2
-            extra_packages: >-
-              gdk-pixbuf
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-1-of-3
-            test_shard: 1/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=address,undefined
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgdk_pixbuf2=enabled
-            extra_packages: >-
-              meson
-              gdk-pixbuf
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-2-of-3
-            test_shard: 2/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=address,undefined
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgdk_pixbuf2=enabled
-            extra_packages: >-
-              meson
-              gdk-pixbuf
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-3-of-3
-            test_shard: 3/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=address,undefined
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgdk_pixbuf2=enabled
-            extra_packages: >-
-              meson
-              gdk-pixbuf
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-ASan-UBSan-use-after-scope-GD-1-of-2
-            test_shard: 1/2
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=address,undefined
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gd
-            extra_packages: >-
-              gd
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-ASan-UBSan-use-after-scope-GD-2-of-2
-            test_shard: 2/2
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=address,undefined
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --with-gd
-            extra_packages: >-
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-GD-1-of-3
-            test_shard: 1/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=address,undefined
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgd=enabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-GD-2-of-3
-            test_shard: 2/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=address,undefined
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgd=enabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-GD-3-of-3
-            test_shard: 3/3
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=address,undefined
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dgd=enabled
-            extra_packages: >-
-              meson
-              gd
             exec_type: bash
 
     steps:
@@ -7897,7 +6614,6 @@ jobs:
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   msan:
-    needs: [asan-ubsan-lsan-ubuntu, asan-ubsan-lsan-macos, asan-ubsan-lsan-msys2-clang64]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -7973,7 +6689,6 @@ jobs:
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   tsan:
-    needs: [asan-ubsan-lsan-ubuntu, asan-ubsan-lsan-macos, asan-ubsan-lsan-msys2-clang64]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
@@ -8015,384 +6730,6 @@ jobs:
 
           # Hosted runners cap each job at six hours. Partition the complete
           # sorted test inventory, keeping each case in exactly one shard.
-          - label: Autotools-macos-aarch64-TSan-1-of-10
-            test_shard: 1/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-2-of-10
-            test_shard: 2/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-3-of-10
-            test_shard: 3/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-4-of-10
-            test_shard: 4/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-5-of-10
-            test_shard: 5/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-6-of-10
-            test_shard: 6/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-7-of-10
-            test_shard: 7/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-8-of-10
-            test_shard: 8/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-9-of-10
-            test_shard: 9/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-TSan-10-of-10
-            test_shard: 10/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --enable-sanitizer=thread
-              --without-png
-              --without-jpeg
-              --without-tiff
-            exec_type: bash
-
-          # Allow time for both the instrumented build and uneven test costs.
-          - label: Meson-macos-aarch64-TSan-1-of-13
-            test_shard: 1/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-2-of-13
-            test_shard: 2/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-3-of-13
-            test_shard: 3/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-4-of-13
-            test_shard: 4/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-5-of-13
-            test_shard: 5/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-6-of-13
-            test_shard: 6/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-7-of-13
-            test_shard: 7/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-8-of-13
-            test_shard: 8/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-9-of-13
-            test_shard: 9/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-10-of-13
-            test_shard: 10/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-11-of-13
-            test_shard: 11/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-12-of-13
-            test_shard: 12/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-TSan-13-of-13
-            test_shard: 13/13
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=clang
-            setup_options: >-
-              --buildtype=debugoptimized
-              -Db_sanitize=thread
-              -Db_lundef=false
-              -Db_ndebug=false
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-            extra_packages: >-
-              meson
-              gd
-            exec_type: bash
-
     steps:
       - name: Set Windows Defender ExclusionPath (Windows)
         if: runner.os == 'Windows'
@@ -8507,113 +6844,6 @@ jobs:
               mesa-vulkan-drivers
             exec_type: bash
 
-          - label: Autotools-macos-aarch64-emscripten-static-1-of-5
-            test_shard: 1/5
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O1 -g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            # This job runs many short Emscripten TAP scripts on macOS, where
-            # the hosted runner can hit the per-user process limit even at
-            # -j2 before the jobserver finishes draining skipped tests.
-            make_jobs: 1
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-emscripten-static-2-of-5
-            test_shard: 2/5
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O1 -g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            # This job runs many short Emscripten TAP scripts on macOS, where
-            # the hosted runner can hit the per-user process limit even at
-            # -j2 before the jobserver finishes draining skipped tests.
-            make_jobs: 1
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-emscripten-static-3-of-5
-            test_shard: 3/5
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O1 -g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            # This job runs many short Emscripten TAP scripts on macOS, where
-            # the hosted runner can hit the per-user process limit even at
-            # -j2 before the jobserver finishes draining skipped tests.
-            make_jobs: 1
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-emscripten-static-4-of-5
-            test_shard: 4/5
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O1 -g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            # This job runs many short Emscripten TAP scripts on macOS, where
-            # the hosted runner can hit the per-user process limit even at
-            # -j2 before the jobserver finishes draining skipped tests.
-            make_jobs: 1
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-emscripten-static-5-of-5
-            test_shard: 5/5
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O1 -g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            # This job runs many short Emscripten TAP scripts on macOS, where
-            # the hosted runner can hit the per-user process limit even at
-            # -j2 before the jobserver finishes draining skipped tests.
-            make_jobs: 1
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-emscripten-static
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              --cross-file build-aux/meson-cross/emscripten
-              -Ddefault_library=static
-              -Dfetch=disabled
-            extra_packages: >-
-              meson
-              node
-            exec_type: bash
-
     steps:
       - name: Set Windows Defender ExclusionPath (Windows)
         if: runner.os == 'Windows'
@@ -8655,7 +6885,6 @@ jobs:
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   emscripten-ubsan:
-    needs: [emscripten]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -8690,201 +6919,6 @@ jobs:
             extra_packages: >-
               meson
               nodejs
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-1-of-10
-            test_shard: 1/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-2-of-10
-            test_shard: 2/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-3-of-10
-            test_shard: 3/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-4-of-10
-            test_shard: 4/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-5-of-10
-            test_shard: 5/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-6-of-10
-            test_shard: 6/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-7-of-10
-            test_shard: 7/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-8-of-10
-            test_shard: 8/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-9-of-10
-            test_shard: 9/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Autotools-macos-aarch64-emscripten-ubsan-static-10-of-10
-            test_shard: 10/10
-            buildtool: autotools
-            runner: macos-latest
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --enable-sanitizer=undefined
-              --disable-shared
-              --without-libfetch
-            extra_packages: >-
-              node
-            exec_type: bash
-            # On macOS Emscripten tests spawn node through the shebang, and
-            # the hosted runner can hit the per-user process limit even at
-            # modest parallelism.
-            make_jobs: 1
-
-          - label: Meson-macos-aarch64-emscripten-ubsan-static
-            buildtool: meson
-            runner: macos-latest
-            setup_options: >-
-              --cross-file build-aux/meson-cross/emscripten-no-threads
-              -Ddefault_library=static
-              -Dfetch=disabled
-              -Doptimization=1
-              -Db_sanitize=undefined
-              -Db_ndebug=false
-            extra_packages: >-
-              meson
-              node
             exec_type: bash
 
     steps:
@@ -8928,7 +6962,6 @@ jobs:
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   emscripten-coverage:
-    needs: [emscripten]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -9517,262 +7550,6 @@ jobs:
               llvm
             exec_type: bash
 
-          - label: Autotools-macos-aarch64-emscripten-coverage-1-of-9
-            test_shard: 1/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Autotools-macos-aarch64-emscripten-coverage-2-of-9
-            test_shard: 2/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Autotools-macos-aarch64-emscripten-coverage-3-of-9
-            test_shard: 3/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Autotools-macos-aarch64-emscripten-coverage-4-of-9
-            test_shard: 4/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Autotools-macos-aarch64-emscripten-coverage-5-of-9
-            test_shard: 5/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Autotools-macos-aarch64-emscripten-coverage-6-of-9
-            test_shard: 6/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Autotools-macos-aarch64-emscripten-coverage-7-of-9
-            test_shard: 7/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Autotools-macos-aarch64-emscripten-coverage-8-of-9
-            test_shard: 8/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Autotools-macos-aarch64-emscripten-coverage-9-of-9
-            test_shard: 9/9
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --host=wasm32-unknown-emscripten
-              --with-shebang-file="$PWD/build-aux/shebang/node"
-              --disable-shared
-              --enable-gcov
-              --without-libfetch
-            extra_packages: >-
-              node
-              gcovr
-            exec_type: bash
-            # Bound concurrent coverage-instrumented Node processes to two.
-            make_jobs: 2
-
-          - label: Meson-macos-aarch64-emscripten-coverage-1-of-5
-            test_shard: 1/5
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --cross-file build-aux/meson-cross/emscripten
-              -Ddefault_library=static
-              -Db_coverage=true
-              -Dfetch=disabled
-            extra_packages: >-
-              meson
-              node
-              gcovr
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-emscripten-coverage-2-of-5
-            test_shard: 2/5
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --cross-file build-aux/meson-cross/emscripten
-              -Ddefault_library=static
-              -Db_coverage=true
-              -Dfetch=disabled
-            extra_packages: >-
-              meson
-              node
-              gcovr
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-emscripten-coverage-3-of-5
-            test_shard: 3/5
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --cross-file build-aux/meson-cross/emscripten
-              -Ddefault_library=static
-              -Db_coverage=true
-              -Dfetch=disabled
-            extra_packages: >-
-              meson
-              node
-              gcovr
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-emscripten-coverage-4-of-5
-            test_shard: 4/5
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --cross-file build-aux/meson-cross/emscripten
-              -Ddefault_library=static
-              -Db_coverage=true
-              -Dfetch=disabled
-            extra_packages: >-
-              meson
-              node
-              gcovr
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-emscripten-coverage-5-of-5
-            test_shard: 5/5
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CFLAGS="-O0 -g" LDFLAGS="-g"
-            setup_options: >-
-              --cross-file build-aux/meson-cross/emscripten
-              -Ddefault_library=static
-              -Db_coverage=true
-              -Dfetch=disabled
-            extra_packages: >-
-              meson
-              node
-              gcovr
-            exec_type: bash
-
     steps:
       - name: Set Windows Defender ExclusionPath (Windows)
         if: runner.os == 'Windows'
@@ -9902,114 +7679,6 @@ jobs:
               -Dlibrsvg=disabled
               -Dlcms2=disabled
               -Dcurl=disabled
-            check_target:
-              test --wrapper "$PWD"/build-aux/ape-wrapper
-            extra_packages: >-
-              meson
-            exec_type: bash
-
-          - label: Autotools-macos-aarch64-cosmopolitan-static
-            buildtool: autotools
-            runner: macos-latest
-            setup_prefix: >-
-              CC=cosmocc
-              LD=cosmocc
-              AR=cosmoar
-              RANLIB=cosmoranlib
-              INSTALL="$(command -v cosmoinstall)"
-            setup_options: >-
-              --disable-shared
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --without-webp
-              --without-librsvg
-              --without-lcms2
-              --without-libcurl
-              --without-coregraphics
-              --without-metal
-              --disable-quicklook-extension
-              --disable-quicklook-preview
-              --disable-appkit
-            exec_type: bash
-
-          - label: Meson-macos-aarch64-cosmopolitan-static
-            buildtool: meson
-            runner: macos-latest
-            setup_prefix: >-
-              CC=cosmocc-meson
-              LD=cosmocc-meson
-              AR=cosmoar-meson
-              RANLIB=cosmoranlib
-              INSTALL="$(command -v cosmoinstall)"
-            setup_options: >-
-              -Ddefault_library=static
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dwebp=disabled
-              -Dlibrsvg=disabled
-              -Dlcms2=disabled
-              -Dcurl=disabled
-              -Dcoregraphics=disabled
-              -Dmetal=disabled
-              -Dquicklook_extension=disabled
-              -Dquicklook_preview=disabled
-              -Dappkit=disabled
-            check_target:
-              test --wrapper "$PWD"/build-aux/ape-wrapper
-            extra_packages: >-
-              meson
-            exec_type: bash
-
-          - label: Autotools-macos-x86_64-cosmopolitan-static
-            buildtool: autotools
-            runner: macos-15-intel
-            setup_prefix: >-
-              CC=cosmocc
-              LD=cosmocc
-              AR=cosmoar
-              RANLIB=cosmoranlib
-              INSTALL="$(command -v cosmoinstall)"
-            setup_options: >-
-              --disable-shared
-              --without-png
-              --without-jpeg
-              --without-tiff
-              --without-webp
-              --without-librsvg
-              --without-lcms2
-              --without-libcurl
-              --without-coregraphics
-              --without-metal
-              --disable-quicklook-extension
-              --disable-quicklook-preview
-              --disable-appkit
-            exec_type: bash
-
-          - label: Meson-macos-x86_64-cosmopolitan-static
-            buildtool: meson
-            runner: macos-15-intel
-            setup_prefix: >-
-              CC=cosmocc-meson
-              LD=cosmocc-meson
-              AR=cosmoar-meson
-              RANLIB=cosmoranlib
-              INSTALL="$(command -v cosmoinstall)"
-            setup_options: >-
-              -Ddefault_library=static
-              -Dpng=disabled
-              -Djpeg=disabled
-              -Dtiff=disabled
-              -Dwebp=disabled
-              -Dlibrsvg=disabled
-              -Dlcms2=disabled
-              -Dcurl=disabled
-              -Dcoregraphics=disabled
-              -Dmetal=disabled
-              -Dquicklook_extension=disabled
-              -Dquicklook_preview=disabled
-              -Dappkit=disabled
             check_target:
               test --wrapper "$PWD"/build-aux/ape-wrapper
             extra_packages: >-
@@ -10646,7 +8315,7 @@ jobs:
 #          codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
   docker:
-    needs: [coveralls]
+    needs: [smoke]
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -11435,3 +9104,2337 @@ jobs:
 # emacs indent-tabs-mode: nil
 # emacs End:
 # vim: set ft=yml et ts=4 sw=0 sts=-1 fdm=indent fdl=1:
+
+  # Separate the macOS smoke gate from Linux and Windows. The two downstream
+  # matrices share a four-runner budget, including Quick Look and Cosmopolitan.
+  macos-smoke:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - label: Autotools-macos-aarch64-gcc
+            buildtool: autotools
+            runner: macos-latest
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc
+            buildtool: meson
+            runner: macos-latest
+            extra_packages: >-
+              meson
+            exec_type: bash
+
+    steps:
+      - name: Disable Spotlight (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          sudo mdutil -i off / || true
+          sudo mdutil -i off /System/Volumes/Data || true
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Run CI steps
+        uses: ./.github/actions/ci-steps
+        with:
+          matrix_json: ${{ toJSON(matrix) }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          codecov_token: ${{ secrets.CODECOV_TOKEN }}
+
+  macos-checks:
+    needs: [macos-smoke]
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.ci_timeout || 360 }}
+    env:
+      UBSAN_OPTIONS: ${{ matrix.ci_use_after_scope && 'print_stacktrace=1:halt_on_error=1:report_error_type=1' || '' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - label: Autotools-macos-quicklook-installcheck
+            runner: macos-latest
+            buildtool: autotools
+            exec_type: bash
+            setup_options: --enable-quicklook-extension
+            check_target: check-quicklook-installation
+          - label: Meson-macos-quicklook-installcheck
+            runner: macos-latest
+            buildtool: meson
+            exec_type: bash
+            extra_packages: meson
+            setup_options: -Dquicklook_extension=enabled
+            check_target: compile check-quicklook-installation
+
+          - label: Autotools-macos-aarch64-gcc-python
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-python
+            pip_packages: >-
+              build
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc-python
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Dpython=enabled
+            extra_packages: >-
+              meson
+            pip_packages: >-
+              build
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gcc-ruby
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-ruby
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc-ruby
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Druby=enabled
+            extra_packages: >-
+              meson
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gcc-perl
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-perl
+            extra_packages: >-
+              cpanminus
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc-perl
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Dperl=enabled
+            extra_packages: >-
+              meson
+              cpanminus
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gcc-php
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-php
+            extra_packages: >-
+              php
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc-php
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Dphp=enabled
+            extra_packages: >-
+              meson
+              php
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-amalgamated-lib-disable-appkit
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-amalgamated-lib
+              --disable-appkit
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-amalgamated_lib-amalgamated_tools
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-amalgamated-lib
+              --enable-amalgamated-tools
+            exec_type: bash
+
+          - label: Meson-macos-x86_64-amalgamated_lib-amalgamated_tools
+            buildtool: meson
+            runner: macos-15-intel
+            setup_options: >-
+              -Damalgamated_lib=true
+              -Damalgamated_tools=true
+            extra_packages: >-
+              meson
+            exec_type: bash
+            ci_timeout: 90
+
+          - label: Autotools-macos-aarch64-distcheck
+            buildtool: autotools
+            runner: macos-latest
+            check_target: distcheck
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-distcheck
+            buildtool: meson
+            runner: macos-latest
+            check_target: dist
+            extra_packages: >-
+              meson
+            exec_type: bash
+
+          # Both check and installcheck inside distcheck use this shard.
+
+          - label: Autotools-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-1-of-2
+            test_shard: 1/2
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=address,undefined
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gdk-pixbuf2
+            extra_packages: >-
+              gdk-pixbuf
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Autotools-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-2-of-2
+            test_shard: 2/2
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=address,undefined
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gdk-pixbuf2
+            extra_packages: >-
+              gdk-pixbuf
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-1-of-3
+            test_shard: 1/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=address,undefined
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgdk_pixbuf2=enabled
+            extra_packages: >-
+              meson
+              gdk-pixbuf
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-2-of-3
+            test_shard: 2/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=address,undefined
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgdk_pixbuf2=enabled
+            extra_packages: >-
+              meson
+              gdk-pixbuf
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-gdk-pixbuf2-3-of-3
+            test_shard: 3/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=address,undefined
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgdk_pixbuf2=enabled
+            extra_packages: >-
+              meson
+              gdk-pixbuf
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Autotools-macos-aarch64-ASan-UBSan-use-after-scope-GD-1-of-2
+            test_shard: 1/2
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=address,undefined
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gd
+            extra_packages: >-
+              gd
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Autotools-macos-aarch64-ASan-UBSan-use-after-scope-GD-2-of-2
+            test_shard: 2/2
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=address,undefined
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gd
+            extra_packages: >-
+              gd
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-GD-1-of-3
+            test_shard: 1/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=address,undefined
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgd=enabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-GD-2-of-3
+            test_shard: 2/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=address,undefined
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgd=enabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Meson-macos-aarch64-ASan-UBSan-use-after-scope-GD-3-of-3
+            test_shard: 3/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=address,undefined
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgd=enabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+            ci_use_after_scope: true
+
+          - label: Autotools-macos-aarch64-TSan-1-of-10
+            test_shard: 1/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-2-of-10
+            test_shard: 2/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-3-of-10
+            test_shard: 3/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-4-of-10
+            test_shard: 4/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-5-of-10
+            test_shard: 5/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-6-of-10
+            test_shard: 6/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-7-of-10
+            test_shard: 7/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-8-of-10
+            test_shard: 8/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-9-of-10
+            test_shard: 9/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-TSan-10-of-10
+            test_shard: 10/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-sanitizer=thread
+              --without-png
+              --without-jpeg
+              --without-tiff
+            exec_type: bash
+
+          # Allow time for both the instrumented build and uneven test costs.
+
+          - label: Meson-macos-aarch64-TSan-1-of-13
+            test_shard: 1/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-2-of-13
+            test_shard: 2/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-3-of-13
+            test_shard: 3/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-4-of-13
+            test_shard: 4/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-5-of-13
+            test_shard: 5/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-6-of-13
+            test_shard: 6/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-7-of-13
+            test_shard: 7/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-8-of-13
+            test_shard: 8/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-9-of-13
+            test_shard: 9/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-10-of-13
+            test_shard: 10/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-11-of-13
+            test_shard: 11/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-12-of-13
+            test_shard: 12/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-TSan-13-of-13
+            test_shard: 13/13
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --buildtype=debugoptimized
+              -Db_sanitize=thread
+              -Db_lundef=false
+              -Db_ndebug=false
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+            extra_packages: >-
+              meson
+              gd
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-emscripten-static-1-of-5
+            test_shard: 1/5
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O1 -g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            # This job runs many short Emscripten TAP scripts on macOS, where
+            # the hosted runner can hit the per-user process limit even at
+            # -j2 before the jobserver finishes draining skipped tests.
+            make_jobs: 1
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-emscripten-static-2-of-5
+            test_shard: 2/5
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O1 -g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            # This job runs many short Emscripten TAP scripts on macOS, where
+            # the hosted runner can hit the per-user process limit even at
+            # -j2 before the jobserver finishes draining skipped tests.
+            make_jobs: 1
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-emscripten-static-3-of-5
+            test_shard: 3/5
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O1 -g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            # This job runs many short Emscripten TAP scripts on macOS, where
+            # the hosted runner can hit the per-user process limit even at
+            # -j2 before the jobserver finishes draining skipped tests.
+            make_jobs: 1
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-emscripten-static-4-of-5
+            test_shard: 4/5
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O1 -g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            # This job runs many short Emscripten TAP scripts on macOS, where
+            # the hosted runner can hit the per-user process limit even at
+            # -j2 before the jobserver finishes draining skipped tests.
+            make_jobs: 1
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-emscripten-static-5-of-5
+            test_shard: 5/5
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O1 -g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            # This job runs many short Emscripten TAP scripts on macOS, where
+            # the hosted runner can hit the per-user process limit even at
+            # -j2 before the jobserver finishes draining skipped tests.
+            make_jobs: 1
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-emscripten-static
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              --cross-file build-aux/meson-cross/emscripten
+              -Ddefault_library=static
+              -Dfetch=disabled
+            extra_packages: >-
+              meson
+              node
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-1-of-10
+            test_shard: 1/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-2-of-10
+            test_shard: 2/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-3-of-10
+            test_shard: 3/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-4-of-10
+            test_shard: 4/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-5-of-10
+            test_shard: 5/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-6-of-10
+            test_shard: 6/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-7-of-10
+            test_shard: 7/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-8-of-10
+            test_shard: 8/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-9-of-10
+            test_shard: 9/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Autotools-macos-aarch64-emscripten-ubsan-static-10-of-10
+            test_shard: 10/10
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --enable-sanitizer=undefined
+              --disable-shared
+              --without-libfetch
+            extra_packages: >-
+              node
+            exec_type: bash
+            # On macOS Emscripten tests spawn node through the shebang, and
+            # the hosted runner can hit the per-user process limit even at
+            # modest parallelism.
+            make_jobs: 1
+
+          - label: Meson-macos-aarch64-emscripten-ubsan-static
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              --cross-file build-aux/meson-cross/emscripten-no-threads
+              -Ddefault_library=static
+              -Dfetch=disabled
+              -Doptimization=1
+              -Db_sanitize=undefined
+              -Db_ndebug=false
+            extra_packages: >-
+              meson
+              node
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-cosmopolitan-static
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=cosmocc
+              LD=cosmocc
+              AR=cosmoar
+              RANLIB=cosmoranlib
+              INSTALL="$(command -v cosmoinstall)"
+            setup_options: >-
+              --disable-shared
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --without-webp
+              --without-librsvg
+              --without-lcms2
+              --without-libcurl
+              --without-coregraphics
+              --without-metal
+              --disable-quicklook-extension
+              --disable-quicklook-preview
+              --disable-appkit
+            exec_type: bash
+            ci_cosmopolitan: true
+
+          - label: Meson-macos-aarch64-cosmopolitan-static
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=cosmocc-meson
+              LD=cosmocc-meson
+              AR=cosmoar-meson
+              RANLIB=cosmoranlib
+              INSTALL="$(command -v cosmoinstall)"
+            setup_options: >-
+              -Ddefault_library=static
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dwebp=disabled
+              -Dlibrsvg=disabled
+              -Dlcms2=disabled
+              -Dcurl=disabled
+              -Dcoregraphics=disabled
+              -Dmetal=disabled
+              -Dquicklook_extension=disabled
+              -Dquicklook_preview=disabled
+              -Dappkit=disabled
+            check_target:
+              test --wrapper "$PWD"/build-aux/ape-wrapper
+            extra_packages: >-
+              meson
+            exec_type: bash
+            ci_cosmopolitan: true
+
+          - label: Autotools-macos-x86_64-cosmopolitan-static
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_prefix: >-
+              CC=cosmocc
+              LD=cosmocc
+              AR=cosmoar
+              RANLIB=cosmoranlib
+              INSTALL="$(command -v cosmoinstall)"
+            setup_options: >-
+              --disable-shared
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --without-webp
+              --without-librsvg
+              --without-lcms2
+              --without-libcurl
+              --without-coregraphics
+              --without-metal
+              --disable-quicklook-extension
+              --disable-quicklook-preview
+              --disable-appkit
+            exec_type: bash
+            ci_cosmopolitan: true
+
+          - label: Meson-macos-x86_64-cosmopolitan-static
+            buildtool: meson
+            runner: macos-15-intel
+            setup_prefix: >-
+              CC=cosmocc-meson
+              LD=cosmocc-meson
+              AR=cosmoar-meson
+              RANLIB=cosmoranlib
+              INSTALL="$(command -v cosmoinstall)"
+            setup_options: >-
+              -Ddefault_library=static
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dwebp=disabled
+              -Dlibrsvg=disabled
+              -Dlcms2=disabled
+              -Dcurl=disabled
+              -Dcoregraphics=disabled
+              -Dmetal=disabled
+              -Dquicklook_extension=disabled
+              -Dquicklook_preview=disabled
+              -Dappkit=disabled
+            check_target:
+              test --wrapper "$PWD"/build-aux/ape-wrapper
+            extra_packages: >-
+              meson
+            exec_type: bash
+            ci_cosmopolitan: true
+
+    steps:
+      - name: Disable Spotlight (macOS)
+        if: ${{ !contains(matrix.check_target || '', 'check-quicklook-installation') }}
+        shell: bash
+        run: |
+          sudo mdutil -i off / || true
+          sudo mdutil -i off /System/Volumes/Data || true
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Prepare explicit system-only lifecycle
+        if: contains(matrix.check_target || '', 'check-quicklook-installation')
+        shell: bash
+        env:
+          BUILD_SYSTEM: ${{ matrix.buildtool }}
+        run: |
+          set -eu
+          build="$PWD"
+          if test "$BUILD_SYSTEM" = meson; then build="$PWD/builddir"; fi
+          python3 tools/quicklook-ci.py plan "$BUILD_SYSTEM" "$build" \
+            "$PWD/_artifacts/quicklook-ci"
+      - name: Run CI steps
+        uses: ./.github/actions/ci-steps
+        with:
+          matrix_json: ${{ toJSON(matrix) }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          codecov_token: ${{ secrets.CODECOV_TOKEN }}
+      - name: Verify Cosmopolitan fat binaries (bash)
+        if: ${{ matrix.ci_cosmopolitan }}
+        shell: bash
+        run: |
+          set -euxo pipefail
+
+          if [ "${{ matrix.buildtool }}" = "meson" ]; then
+            img2sixel_bin="$PWD/builddir/converters/img2sixel"
+            sixel2png_bin="$PWD/builddir/converters/sixel2png"
+            lsqa_bin="$PWD/builddir/assessment/lsqa"
+          else
+            img2sixel_bin="$PWD/converters/img2sixel"
+            sixel2png_bin="$PWD/converters/sixel2png"
+            lsqa_bin="$PWD/assessment/lsqa"
+          fi
+
+          verify_fat_binary() {
+            bin_path="$1"
+            dbg_path="${bin_path}.com.dbg"
+            arm_path="${bin_path}.aarch64.elf"
+
+            test -f "$bin_path"
+            test -f "$dbg_path"
+            test -f "$arm_path"
+
+            test "$(head -n1 "$bin_path")" = "MZqFpD='"
+
+            bin_desc="$(file "$bin_path")"
+            dbg_desc="$(file "$dbg_path")"
+            arm_desc="$(file "$arm_path")"
+
+            case "$bin_desc" in
+              *DOS/MBR*|*COM*|*MZ*)
+                ;;
+              *)
+                echo "::error::unexpected APE description: $bin_desc"
+                exit 1
+                ;;
+            esac
+
+            case "$dbg_desc" in
+              *ELF*64-bit*LSB*executable*x86-64*)
+                ;;
+              *)
+                echo "::error::unexpected x86_64 sidecar description: $dbg_desc"
+                exit 1
+                ;;
+            esac
+
+            case "$arm_desc" in
+              *ELF*64-bit*LSB*executable*ARM*aarch64*)
+                ;;
+              *)
+                echo "::error::unexpected aarch64 sidecar description: $arm_desc"
+                exit 1
+                ;;
+            esac
+          }
+
+          verify_fat_binary "$img2sixel_bin"
+          verify_fat_binary "$sixel2png_bin"
+          verify_fat_binary "$lsqa_bin"
+
+          sh "$img2sixel_bin" --version >/dev/null
+          sh "$sixel2png_bin" --version >/dev/null
+          sh "$lsqa_bin" --help >/dev/null
+
+  macos-coverage:
+    needs: [macos-smoke]
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - label: Autotools-macos-aarch64-gcc-python-coverage
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-python
+            pip_packages: >-
+              build
+              pytest
+              coverage
+            check_target: check-python
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc-python-coverage
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Dpython=enabled
+            extra_packages: >-
+              meson
+            pip_packages: >-
+              build
+              pytest
+              coverage
+            check_target: compile test-python
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gcc-ruby-coverage
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-ruby
+            check_target: check-ruby
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc-ruby-coverage
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Druby=enabled
+            extra_packages: >-
+              meson
+            check_target: compile test-ruby
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gcc-perl-coverage
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-perl
+            extra_packages: >-
+              cpanminus
+            check_target: check-perl
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc-perl-coverage
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Dperl=enabled
+            extra_packages: >-
+              meson
+              cpanminus
+            check_target: compile test-perl
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gcc-php-coverage
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-php
+            extra_packages: >-
+              php
+            check_target: check-php
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gcc-php-coverage
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Dphp=enabled
+            extra_packages: >-
+              meson
+              php
+            check_target: compile test-php
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-1-of-21
+            test_shard: 1/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-2-of-21
+            test_shard: 2/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-3-of-21
+            test_shard: 3/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-4-of-21
+            test_shard: 4/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-5-of-21
+            test_shard: 5/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-6-of-21
+            test_shard: 6/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-7-of-21
+            test_shard: 7/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-8-of-21
+            test_shard: 8/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-9-of-21
+            test_shard: 9/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-10-of-21
+            test_shard: 10/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-11-of-21
+            test_shard: 11/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-12-of-21
+            test_shard: 12/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-13-of-21
+            test_shard: 13/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-14-of-21
+            test_shard: 14/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-15-of-21
+            test_shard: 15/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-16-of-21
+            test_shard: 16/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-17-of-21
+            test_shard: 17/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-18-of-21
+            test_shard: 18/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-19-of-21
+            test_shard: 19/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-20-of-21
+            test_shard: 20/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-x86_64-coverage-21-of-21
+            test_shard: 21/21
+            buildtool: autotools
+            runner: macos-15-intel
+            setup_options: >-
+              --enable-gcov
+            extra_packages: >-
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-lcms2-coverage-1-of-3
+            test_shard: 1/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --without-webp
+              --without-librsvg
+              --with-lcms2
+            extra_packages: >-
+              lcms2
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-lcms2-coverage-2-of-3
+            test_shard: 2/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --without-webp
+              --without-librsvg
+              --with-lcms2
+            extra_packages: >-
+              lcms2
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-lcms2-coverage-3-of-3
+            test_shard: 3/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --without-webp
+              --without-librsvg
+              --with-lcms2
+            extra_packages: >-
+              lcms2
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-1-of-3
+            test_shard: 1/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --with-png
+              --with-jpeg
+              --with-tiff
+              --with-webp
+              --with-librsvg
+              --without-lcms2
+            extra_packages: >-
+              libpng
+              jpeg-turbo
+              libtiff
+              webp
+              librsvg
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-2-of-3
+            test_shard: 2/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --with-png
+              --with-jpeg
+              --with-tiff
+              --with-webp
+              --with-librsvg
+              --without-lcms2
+            extra_packages: >-
+              libpng
+              jpeg-turbo
+              libtiff
+              webp
+              librsvg
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-3-of-3
+            test_shard: 3/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --with-png
+              --with-jpeg
+              --with-tiff
+              --with-webp
+              --with-librsvg
+              --without-lcms2
+            extra_packages: >-
+              libpng
+              jpeg-turbo
+              libtiff
+              webp
+              librsvg
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-1-of-4
+            test_shard: 1/4
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --with-png
+              --with-jpeg
+              --with-tiff
+              --with-webp
+              --with-librsvg
+              --with-lcms2
+            extra_packages: >-
+              libpng
+              jpeg-turbo
+              libtiff
+              webp
+              librsvg
+              lcms2
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-2-of-4
+            test_shard: 2/4
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --with-png
+              --with-jpeg
+              --with-tiff
+              --with-webp
+              --with-librsvg
+              --with-lcms2
+            extra_packages: >-
+              libpng
+              jpeg-turbo
+              libtiff
+              webp
+              librsvg
+              lcms2
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-3-of-4
+            test_shard: 3/4
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --with-png
+              --with-jpeg
+              --with-tiff
+              --with-webp
+              --with-librsvg
+              --with-lcms2
+            extra_packages: >-
+              libpng
+              jpeg-turbo
+              libtiff
+              webp
+              librsvg
+              lcms2
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-4-of-4
+            test_shard: 4/4
+            buildtool: autotools
+            runner: macos-latest
+            setup_options: >-
+              --enable-gcov
+              --with-png
+              --with-jpeg
+              --with-tiff
+              --with-webp
+              --with-librsvg
+              --with-lcms2
+            extra_packages: >-
+              libpng
+              jpeg-turbo
+              libtiff
+              webp
+              librsvg
+              lcms2
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-1-of-3
+            test_shard: 1/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gdk-pixbuf2
+            extra_packages: >-
+              gdk-pixbuf
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-2-of-3
+            test_shard: 2/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gdk-pixbuf2
+            extra_packages: >-
+              gdk-pixbuf
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-3-of-3
+            test_shard: 3/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gdk-pixbuf2
+            extra_packages: >-
+              gdk-pixbuf
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-GD-coverage-1-of-3
+            test_shard: 1/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gd
+            extra_packages: >-
+              gd
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-GD-coverage-2-of-3
+            test_shard: 2/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gd
+            extra_packages: >-
+              gd
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-GD-coverage-3-of-3
+            test_shard: 3/3
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              --enable-gcov
+              --without-png
+              --without-jpeg
+              --without-tiff
+              --with-gd
+            extra_packages: >-
+              gd
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-x86_64-unity-coverage-1-of-3
+            test_shard: 1/3
+            buildtool: meson
+            runner: macos-15-intel
+            setup_options: >-
+              -Db_coverage=true
+              -Dunity=on
+            extra_packages: >-
+              meson
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-x86_64-unity-coverage-2-of-3
+            test_shard: 2/3
+            buildtool: meson
+            runner: macos-15-intel
+            setup_options: >-
+              -Db_coverage=true
+              -Dunity=on
+            extra_packages: >-
+              meson
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-x86_64-unity-coverage-3-of-3
+            test_shard: 3/3
+            buildtool: meson
+            runner: macos-15-intel
+            setup_options: >-
+              -Db_coverage=true
+              -Dunity=on
+            extra_packages: >-
+              meson
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-1-of-3
+            test_shard: 1/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              -Db_coverage=true
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgdk_pixbuf2=enabled
+            extra_packages: >-
+              meson
+              gdk-pixbuf
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-2-of-3
+            test_shard: 2/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              -Db_coverage=true
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgdk_pixbuf2=enabled
+            extra_packages: >-
+              meson
+              gdk-pixbuf
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-3-of-3
+            test_shard: 3/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              -Db_coverage=true
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgdk_pixbuf2=enabled
+            extra_packages: >-
+              meson
+              gdk-pixbuf
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-GD-coverage-1-of-3
+            test_shard: 1/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              -Db_coverage=true
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgd=enabled
+            extra_packages: >-
+              meson
+              gd
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-GD-coverage-2-of-3
+            test_shard: 2/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              -Db_coverage=true
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgd=enabled
+            extra_packages: >-
+              meson
+              gd
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-GD-coverage-3-of-3
+            test_shard: 3/3
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CC=clang
+            setup_options: >-
+              -Db_coverage=true
+              -Dpng=disabled
+              -Djpeg=disabled
+              -Dtiff=disabled
+              -Dgd=enabled
+            extra_packages: >-
+              meson
+              gd
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-1-of-3
+            test_shard: 1/3
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Db_coverage=true
+              -Damalgamated_lib=true
+              -Dappkit=disabled
+            extra_packages: >-
+              meson
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-2-of-3
+            test_shard: 2/3
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Db_coverage=true
+              -Damalgamated_lib=true
+              -Dappkit=disabled
+            extra_packages: >-
+              meson
+              lcov
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-3-of-3
+            test_shard: 3/3
+            buildtool: meson
+            runner: macos-latest
+            setup_options: >-
+              -Db_coverage=true
+              -Damalgamated_lib=true
+              -Dappkit=disabled
+            extra_packages: >-
+              meson
+              lcov
+            exec_type: bash
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-1-of-9
+            test_shard: 1/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-2-of-9
+            test_shard: 2/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-3-of-9
+            test_shard: 3/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-4-of-9
+            test_shard: 4/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-5-of-9
+            test_shard: 5/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-6-of-9
+            test_shard: 6/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-7-of-9
+            test_shard: 7/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-8-of-9
+            test_shard: 8/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Autotools-macos-aarch64-emscripten-coverage-9-of-9
+            test_shard: 9/9
+            buildtool: autotools
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --host=wasm32-unknown-emscripten
+              --with-shebang-file="$PWD/build-aux/shebang/node"
+              --disable-shared
+              --enable-gcov
+              --without-libfetch
+            extra_packages: >-
+              node
+              gcovr
+            exec_type: bash
+            # Bound concurrent coverage-instrumented Node processes to two.
+            make_jobs: 2
+
+          - label: Meson-macos-aarch64-emscripten-coverage-1-of-5
+            test_shard: 1/5
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --cross-file build-aux/meson-cross/emscripten
+              -Ddefault_library=static
+              -Db_coverage=true
+              -Dfetch=disabled
+            extra_packages: >-
+              meson
+              node
+              gcovr
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-emscripten-coverage-2-of-5
+            test_shard: 2/5
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --cross-file build-aux/meson-cross/emscripten
+              -Ddefault_library=static
+              -Db_coverage=true
+              -Dfetch=disabled
+            extra_packages: >-
+              meson
+              node
+              gcovr
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-emscripten-coverage-3-of-5
+            test_shard: 3/5
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --cross-file build-aux/meson-cross/emscripten
+              -Ddefault_library=static
+              -Db_coverage=true
+              -Dfetch=disabled
+            extra_packages: >-
+              meson
+              node
+              gcovr
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-emscripten-coverage-4-of-5
+            test_shard: 4/5
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --cross-file build-aux/meson-cross/emscripten
+              -Ddefault_library=static
+              -Db_coverage=true
+              -Dfetch=disabled
+            extra_packages: >-
+              meson
+              node
+              gcovr
+            exec_type: bash
+
+          - label: Meson-macos-aarch64-emscripten-coverage-5-of-5
+            test_shard: 5/5
+            buildtool: meson
+            runner: macos-latest
+            setup_prefix: >-
+              CFLAGS="-O0 -g" LDFLAGS="-g"
+            setup_options: >-
+              --cross-file build-aux/meson-cross/emscripten
+              -Ddefault_library=static
+              -Db_coverage=true
+              -Dfetch=disabled
+            extra_packages: >-
+              meson
+              node
+              gcovr
+            exec_type: bash
+
+    steps:
+      - name: Disable Spotlight (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          sudo mdutil -i off / || true
+          sudo mdutil -i off /System/Volumes/Data || true
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Run CI steps
+        uses: ./.github/actions/ci-steps
+        with:
+          matrix_json: ${{ toJSON(matrix) }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          codecov_token: ${{ secrets.CODECOV_TOKEN }}
