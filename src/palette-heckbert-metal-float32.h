@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef LIBSIXEL_PALETTE_HECKBERT_METAL_FLOAT32_H
+#define LIBSIXEL_PALETTE_HECKBERT_METAL_FLOAT32_H
+
+#include <sixel.h>
+
+#include "filter-sample.h"
+
+/* A non-null retry_conversion requests linear sRGB conversion before
+ * sampling. It reports whether the caller should try staged conversion.
+ * An unsupported population returns SIXEL_FALSE before publication. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
+    void *metal_input, void const *pixels, int pixelformat, unsigned int limit,
+    unsigned char *indexes, float *palette, unsigned int *colors,
+    int *retry_conversion);
+
+#endif

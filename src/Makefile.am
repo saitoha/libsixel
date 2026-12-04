@@ -24,6 +24,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/retained-plane-gpu.metal \
     $(srcdir)/filter-sample-gpu.metal \
     $(srcdir)/filter-sample-metal-float32.metal \
+    $(srcdir)/palette-heckbert-metal-float32.metal \
     $(srcdir)/filter-colors-metal-float32.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
@@ -290,6 +291,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-retained-plane-metal.lo \
     libsixel_la-filter-sample-metal.lo \
     libsixel_la-filter-sample-metal-float32.lo \
+    libsixel_la-palette-heckbert-metal-float32.lo \
     libsixel_la-filter-colors-metal-float32.lo \
     libsixel_la-gpu-ycbcr-metal.lo \
     libsixel_la-decoder-gpu-metal.lo \
@@ -770,6 +772,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/filter-lookup.h \
                 $(srcdir)/filter-binning.c \
                 $(srcdir)/filter-binning.h \
+                $(srcdir)/filter-binning-heckbert-cpu-float32.c \
+                $(srcdir)/filter-binning-heckbert-cpu-float32.h \
                 $(srcdir)/filter-palette.c \
                 $(srcdir)/filter-palette.h \
                 $(srcdir)/filter-fhedt.c \
@@ -785,6 +789,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/filter-sample.c \
                 $(srcdir)/filter-sample.h \
                 $(srcdir)/filter-sample-metal-float32.h \
+                $(srcdir)/palette-heckbert-metal-float32.h \
                 $(srcdir)/filter-colors-metal-float32.h \
                 $(srcdir)/filter.c \
                 $(srcdir)/filter.h \
@@ -1013,6 +1018,7 @@ $(srcdir)/encoder-body-gpu-metal.m \
 $(srcdir)/retained-plane-metal.m \
 $(srcdir)/filter-sample-metal.m \
 $(srcdir)/filter-sample-metal-float32.m \
+$(srcdir)/palette-heckbert-metal-float32.m \
 $(srcdir)/filter-colors-metal-float32.m \
 $(srcdir)/gpu-ycbcr-metal.m \
 $(srcdir)/decoder-gpu-metal.m \

@@ -36,6 +36,7 @@
 #include <sixel.h>
 
 #include "filter-binning.h"
+#include "filter-binning-heckbert-cpu-float32.h"
 #include "compat_stub.h"
 #include "loader-common.h"
 #include "palette-bin-histogram.h"
@@ -772,119 +773,6 @@ cleanup:
 
     return status;
 }
-/* Typed float histogram entries retain sub-byte differences and out-of-gamut
- * coordinates. Occurrence weights describe identical triples, not cells on
- * a bounded lookup grid. Lookup selection is independent of this histogram.
- * Scale the nominal span to 255 for existing split/merge metrics, but do not
- * translate signed axes: subtracting an offset would erase tiny values.
- * Snap converts this zero-origin scale back to typed coordinates explicitly. */
-static int
-sixel_heckbert_native_compare(void const *left, void const *right)
-{
-    float const *a;
-    float const *b;
-    unsigned int channel;
-
-    a = *(float const *const *)left;
-    b = *(float const *const *)right;
-    for (channel = 0U; channel < 3U; ++channel) {
-        if (a[channel] < b[channel]) {
-            return -1;
-        }
-        if (a[channel] > b[channel]) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static SIXELSTATUS
-sixel_heckbert_native_histogram(unsigned char const *data,
-                               unsigned int length,
-                               int pixelformat,
-                               sixel_heckbert_histogram_t *histogram,
-                               sixel_allocator_t *allocator)
-{
-    SIXELSTATUS status;
-    float const *pixels;
-    float const **sorted;
-    double range[3];
-    unsigned int count;
-    unsigned int index;
-    unsigned int channel;
-    unsigned int unique;
-    sixel_heckbert_tuple_t *entry;
-
-    histogram->preserve_extended = 1;
-    if (data == NULL || !SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) ||
-            sixel_helper_compute_depth(pixelformat) != 3 * sizeof(float) ||
-            length == 0U || length % (3U * sizeof(float)) != 0U) {
-        return SIXEL_BAD_ARGUMENT;
-    }
-    count = length / (3U * sizeof(float));
-    pixels = (float const *)(void const *)data;
-    for (channel = 0U; channel < 3U; ++channel) {
-        range[channel] = sixel_pixelformat_float_channel_range(
-            pixelformat, (int)channel);
-    }
-    /* Sort borrowed input references first. Allocating double tuples for
-     * every pixel before deduplication exceeds the allocation limit even
-     * for a repeated-color 4K image. Only distinct triples need tuples.
-     * Positive per-axis scaling preserves order and equality, including
-     * signed zero, so sorting finite source values gives the same bins. */
-    /* count is nonzero here. Divide by it so this guard also compiles
-     * when size_t can represent every unsigned int allocation count. */
-    if (sizeof(*sorted) > (size_t)-1 / count) {
-        return SIXEL_BAD_INTEGER_OVERFLOW;
-    }
-    sorted = sixel_allocator_malloc(allocator, count * sizeof(*sorted));
-    if (sorted == NULL) {
-        return SIXEL_BAD_ALLOCATION;
-    }
-    for (index = 0U; index < count; ++index) {
-        sorted[index] = pixels + index * 3U;
-        for (channel = 0U; channel < 3U; ++channel) {
-            if (!isfinite(sorted[index][channel])) {
-                status = SIXEL_BAD_ARGUMENT;
-                goto end;
-            }
-        }
-    }
-    qsort(sorted, count, sizeof(*sorted), sixel_heckbert_native_compare);
-    unique = 1U;
-    for (index = 1U; index < count; ++index) {
-        if (sixel_heckbert_native_compare(sorted + index - 1U,
-                                         sorted + index) != 0) {
-            unique++;
-        }
-    }
-    status = sixel_heckbert_alloc_table(&histogram->table, 3U, unique,
-                                       allocator);
-    if (SIXEL_FAILED(status)) {
-        goto end;
-    }
-    unique = 0U;
-    entry = NULL;
-    for (index = 0U; index < count; ++index) {
-        if (index != 0U &&
-                sixel_heckbert_native_compare(sorted + index - 1U,
-                                             sorted + index) == 0) {
-            entry->value++;
-            continue;
-        }
-        entry = histogram->table[unique++];
-        entry->value = 1U;
-        for (channel = 0U; channel < 3U; ++channel) {
-            entry->components[channel] =
-                (double)sorted[index][channel] * 255.0 / range[channel];
-        }
-    }
-    histogram->size = unique;
-    status = SIXEL_OK;
-end:
-    sixel_allocator_free(allocator, sorted);
-    return status;
-}
 
 static SIXELSTATUS
 sixel_filter_binning_apply_heckbert(sixel_filter_t *filter,
@@ -903,8 +791,8 @@ sixel_filter_binning_apply_heckbert(sixel_filter_t *filter,
             request->pixel_stride == 0u)
         return SIXEL_BAD_ARGUMENT;
     if (SIXEL_WORKFORMAT_IS_FLOAT32(request->pixelformat)) {
-        status = sixel_heckbert_native_histogram(request->data, request->length,
-            request->pixelformat, histogram, allocator);
+        status = sixel_heckbert_cpu_float32_histogram(request->data,
+            request->length, request->pixelformat, histogram, allocator);
     } else {
         status = sixel_lut_build_histogram(request->data, request->length,
             request->depth, request->pixel_stride, request->pixelformat,
@@ -1307,6 +1195,12 @@ sixel_filter_binning_add_samples(
             return status;
         }
         adaptive = range.active[0] || range.active[1] || range.active[2];
+    }
+
+    if (!adaptive && policy == SIXEL_PALETTE_BINNING_HARD &&
+            config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM) {
+        return sixel_palette_bin_histogram_add_uniform(histogram, input,
+            config->input_is_float32, config->scale, config->offset, allocator);
     }
 
     for (index = 0u; index < input->point_count; ++index) {
@@ -1751,7 +1645,7 @@ sixel_filter_binning_publish(
         }
         for (index = 0u; index < histogram->capacity; ++index) {
             entry = histogram->entries + index;
-            if (entry->key == UINT32_MAX || entry->weight <= 0.0) {
+            if (entry->weight <= 0.0) {
                 continue;
             }
             ordered_entries[output_index] = entry;
@@ -1778,7 +1672,7 @@ sixel_filter_binning_publish(
     } else {
         for (index = 0u; index < histogram->capacity; ++index) {
             entry = histogram->entries + index;
-            if (entry->key == UINT32_MAX || entry->weight <= 0.0) {
+            if (entry->weight <= 0.0) {
                 continue;
             }
             weights[output_index] = entry->weight;

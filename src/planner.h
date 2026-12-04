@@ -89,6 +89,7 @@ typedef enum sixel_planner_node_kind {
     SIXEL_PLANNER_NODE_DITHER,
     SIXEL_PLANNER_NODE_ENCODE,
     SIXEL_PLANNER_NODE_GAMUT,
+    SIXEL_PLANNER_NODE_METAL_RESIDENT_PALETTE,
 } sixel_planner_node_kind_t;
 
 typedef struct sixel_planner_node {
@@ -104,6 +105,13 @@ typedef struct sixel_planner_edge {
 
 #define SIXEL_PLANNER_DAG_NODE_MAX 16
 #define SIXEL_PLANNER_DAG_EDGE_MAX 32
+
+typedef enum sixel_planner_palette_route {
+    SIXEL_PLANNER_PALETTE_STAGED = 0,
+    SIXEL_PLANNER_PALETTE_METAL_INDEXED,
+    SIXEL_PLANNER_PALETTE_METAL_BODY,
+    SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32
+} sixel_planner_palette_route_t;
 
 typedef struct sixel_encoding_planner {
     int total_threads;
@@ -138,11 +146,28 @@ typedef struct sixel_encoding_planner {
     int loader_multiframe;
     int loader_pipeline_active;
 
+    sixel_planner_palette_route_t palette_route;
     int dag_node_count;
     int dag_edge_count;
     sixel_planner_node_t dag_nodes[SIXEL_PLANNER_DAG_NODE_MAX];
     sixel_planner_edge_t dag_edges[SIXEL_PLANNER_DAG_EDGE_MAX];
 } sixel_encoding_planner_t;
+
+#if defined(HAVE_METAL)
+sixel_planner_palette_route_t
+sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
+    struct sixel_encoder const *encoder, sixel_frame_t *frame,
+    size_t pixels, int multiframe, int delay, int allow_body,
+    void **metal_input);
+
+int
+sixel_encoding_planner_select_metal_heckbert_float32(
+    sixel_encoding_planner_t *planner, struct sixel_encoder const *encoder);
+
+void
+sixel_encoding_planner_record_metal_palette(sixel_encoding_planner_t *planner,
+    sixel_planner_palette_route_t route);
+#endif
 
 SIXEL_INTERNAL_API void
 sixel_encoding_planner_init(sixel_encoding_planner_t *planner);

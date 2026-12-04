@@ -152,11 +152,9 @@ sixel_palette_bin_histogram_init(
     unsigned int bits_per_axis,
     sixel_allocator_t *allocator)
 {
-    size_t index;
     size_t allocation_size;
     unsigned int capacity;
 
-    index = 0u;
     allocation_size = 0u;
     capacity = 0u;
     if (histogram == NULL || allocator == NULL) {
@@ -178,19 +176,12 @@ sixel_palette_bin_histogram_init(
             &allocation_size)) {
         return SIXEL_BAD_INTEGER_OVERFLOW;
     }
+    /* An unused slot has zero weight. Leave its key and moments zeroed
+     * by the allocator so sparse tables need no explicit initialization. */
     histogram->entries =
-        (sixel_palette_bin_entry_t *)sixel_allocator_malloc(
-            allocator,
-            allocation_size);
+        sixel_allocator_calloc(allocator, 1u, allocation_size);
     if (histogram->entries == NULL) {
         return SIXEL_BAD_ALLOCATION;
-    }
-    for (index = 0u; index < (size_t)capacity; ++index) {
-        histogram->entries[index].key = UINT32_MAX;
-        histogram->entries[index].weight = 0.0;
-        histogram->entries[index].sum[0] = 0.0;
-        histogram->entries[index].sum[1] = 0.0;
-        histogram->entries[index].sum[2] = 0.0;
     }
     histogram->capacity = capacity;
     histogram->mask = capacity - 1u;
@@ -248,27 +239,18 @@ sixel_palette_bin_histogram_grow(
                                            &allocation_size)) {
         return SIXEL_BAD_INTEGER_OVERFLOW;
     }
-    grown = (sixel_palette_bin_entry_t *)sixel_allocator_malloc(
-        allocator,
-        allocation_size);
+    grown = sixel_allocator_calloc(allocator, 1u, allocation_size);
     if (grown == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }
-    for (index = 0u; index < new_capacity; ++index) {
-        grown[index].key = UINT32_MAX;
-        grown[index].weight = 0.0;
-        grown[index].sum[0] = 0.0;
-        grown[index].sum[1] = 0.0;
-        grown[index].sum[2] = 0.0;
-    }
 
     for (index = 0u; index < old_capacity; ++index) {
-        if (histogram->entries[index].key == UINT32_MAX) {
+        if (histogram->entries[index].weight == 0.0) {
             continue;
         }
         slot = sixel_palette_bin_hash_u32(
             histogram->entries[index].key) & new_mask;
-        while (grown[slot].key != UINT32_MAX) {
+        while (grown[slot].weight != 0.0) {
             slot = (slot + 1u) & new_mask;
         }
         grown[slot] = histogram->entries[index];
@@ -314,16 +296,12 @@ sixel_palette_bin_histogram_add(
     }
 
     slot = sixel_palette_bin_hash_u32(key) & histogram->mask;
-    while (histogram->entries[slot].key != UINT32_MAX &&
+    while (histogram->entries[slot].weight != 0.0 &&
             histogram->entries[slot].key != key) {
         slot = (slot + 1u) & histogram->mask;
     }
-    if (histogram->entries[slot].key == UINT32_MAX) {
+    if (histogram->entries[slot].weight == 0.0) {
         histogram->entries[slot].key = key;
-        histogram->entries[slot].weight = 0.0;
-        histogram->entries[slot].sum[0] = 0.0;
-        histogram->entries[slot].sum[1] = 0.0;
-        histogram->entries[slot].sum[2] = 0.0;
         histogram->size += 1u;
     }
     histogram->entries[slot].weight += weight;
@@ -1064,6 +1042,38 @@ sixel_palette_bin_histogram_add_hard(
                                            weight,
                                            sample,
                                            allocator);
+}
+
+SIXELSTATUS
+sixel_palette_bin_histogram_add_uniform(
+    sixel_palette_bin_histogram_t *histogram,
+    sixel_weighted_point_set_t const *points, int input_is_float32,
+    double const scale[3], double const offset[3],
+    sixel_allocator_t *allocator)
+{
+    double const *sample;
+    double mapped[3];
+    size_t index;
+    unsigned int channel;
+    SIXELSTATUS status;
+
+    /* Keep the same coordinate mapping and accumulation order as a single
+     * hard insertion. The known grid lets the compiler inline both steps
+     * without a filter-to-histogram call for every channel and point. */
+    for (index = 0u; index < points->point_count; ++index) {
+        sample = points->coordinates + index * 3u;
+        for (channel = 0u; channel < 3u; ++channel) {
+            mapped[channel] = sixel_palette_bin_map_sample_to_unit(
+                sample[channel], input_is_float32, channel, scale, offset,
+                SIXEL_PALETTE_BINNING_GRID_UNIFORM);
+        }
+        status = sixel_palette_bin_histogram_add_hard(
+            histogram, sample, mapped, 1.0, allocator);
+        if (SIXEL_FAILED(status)) {
+            return status;
+        }
+    }
+    return SIXEL_OK;
 }
 
 SIXELSTATUS

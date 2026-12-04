@@ -1151,7 +1151,7 @@ sixel_kmeans_apply_histogram_feedback(
         best_entry = NULL;
         for (index = 0u; index < histogram.capacity; ++index) {
             entry = histogram.entries + index;
-            if (entry->key == UINT32_MAX || entry->weight <= 0.0) {
+            if (entry->weight <= 0.0) {
                 continue;
             }
             if (best_entry == NULL || entry->weight > best_entry->weight) {

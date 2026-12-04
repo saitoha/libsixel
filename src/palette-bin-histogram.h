@@ -185,6 +185,14 @@ sixel_palette_bin_histogram_add_hard(
     double weight,
     sixel_allocator_t *allocator);
 
+/* Batch unit-weight hard bins on the uniform grid. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_bin_histogram_add_uniform(
+    sixel_palette_bin_histogram_t *histogram,
+    sixel_weighted_point_set_t const *points, int input_is_float32,
+    double const scale[3], double const offset[3],
+    sixel_allocator_t *allocator);
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_bin_histogram_add_soft_trilinear(
     sixel_palette_bin_histogram_t *histogram,

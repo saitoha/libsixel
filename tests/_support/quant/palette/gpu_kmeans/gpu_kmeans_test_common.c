@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "src/palette-common-merge.h"
+#if defined(HAVE_METAL)
+#include "src/frame-private.h"
+#endif
 #include "src/palette-kmeans-gpu.h"
 #include "src/palette-resident-vulkan.h"
 
@@ -141,6 +144,13 @@ test_resident_playback(int heckbert, int ward)
     size_t i;
     SIXELSTATUS status;
     int result;
+#if defined(HAVE_METAL)
+    sixel_frame_t *metal_frame;
+    sixel_output_t *metal_output;
+    resident_sink_t metal_sink;
+    void *metal_storage;
+    unsigned char *metal_rgb;
+#endif
 #endif
 
     (void)heckbert;
@@ -157,6 +167,13 @@ test_resident_playback(int heckbert, int ward)
     playback = NULL;
     memset(sink, 0, sizeof(sink));
     result = EXIT_FAILURE;
+#if defined(HAVE_METAL)
+    metal_frame = NULL;
+    metal_output = NULL;
+    metal_storage = NULL;
+    metal_rgb = NULL;
+    memset(&metal_sink, 0, sizeof(metal_sink));
+#endif
     for (i = 0; i < sizeof(rgb) / 3u; ++i) {
         rgb[3u*i] = (unsigned char)(i * 7u);
         rgb[3u*i+1] = (unsigned char)(i / 5u);
@@ -172,6 +189,12 @@ test_resident_playback(int heckbert, int ward)
     } \
 } while (0)
     RESIDENT_CHECK(sixel_encoder_new(&encoder, NULL));
+#if defined(HAVE_METAL)
+    if (heckbert && !ward) {
+        RESIDENT_CHECK(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_VERBOSE,
+                                            NULL));
+    }
+#endif
     RESIDENT_CHECK(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_QUANTIZE_MODEL,
         heckbert ? "heckbert" :
             "kmeans:backend=gpu:inittype=pca:binbits=5:iter=6"));
@@ -213,15 +236,53 @@ test_resident_playback(int heckbert, int ward)
         fprintf(stderr, "queued resident encode must submit once.\n");
         goto end;
     }
-#undef RESIDENT_CHECK
-    if (sink[0].length && sink[0].length == sink[1].length &&
-            sink[0].hash == sink[1].hash) {
-        result = EXIT_SUCCESS;
-    } else {
+    if (!sink[0].length || sink[0].length != sink[1].length ||
+            sink[0].hash != sink[1].hash) {
         fprintf(stderr, "direct and queued output differ: %zu vs %zu bytes\n",
                 sink[0].length, sink[1].length);
+        goto end;
     }
+#if defined(HAVE_METAL)
+    if (heckbert && !ward) {
+        sixel_playback_unref(playback);
+        playback = NULL;
+        RESIDENT_CHECK(sixel_frame_new(&metal_frame, NULL));
+        metal_rgb = sixel_frame_allocate_pixels(metal_frame->allocator,
+                                                sizeof(rgb), &metal_storage);
+        if (metal_storage == NULL) {
+            fprintf(stderr, "unable to allocate Metal RGB888 test input\n");
+            goto end;
+        }
+        memcpy(metal_rgb, rgb, sizeof(rgb));
+        RESIDENT_CHECK(sixel_frame_init_borrowed(metal_frame, metal_rgb, 32,
+                                    32, SIXEL_PIXELFORMAT_RGB888, NULL, -1));
+        metal_frame->metal_pixels = metal_storage;
+        metal_storage = NULL;
+        metal_rgb = NULL;
+        RESIDENT_CHECK(sixel_output_new(&metal_output, resident_write,
+                                        &metal_sink, NULL));
+        RESIDENT_CHECK(sixel_gpu_get_statistics(&before));
+        RESIDENT_CHECK(sixel_encoder_encode_frame(encoder, metal_frame,
+                                                 metal_output));
+        RESIDENT_CHECK(sixel_gpu_get_statistics(&after));
+        if (metal_sink.length != sink[0].length ||
+                metal_sink.hash != sink[0].hash ||
+                after.dispatches != before.dispatches + 1u) {
+            fprintf(stderr, "Metal-backed resident encode differs\n");
+            goto end;
+        }
+    }
+#endif
+#undef RESIDENT_CHECK
+    result = EXIT_SUCCESS;
 end:
+#if defined(HAVE_METAL)
+    if (metal_rgb != NULL)
+        sixel_frame_free_pixels(metal_frame->allocator, metal_rgb,
+                                 metal_storage);
+    sixel_frame_unref(metal_frame);
+    sixel_output_unref(metal_output);
+#endif
     sixel_playback_unref(playback);
     sixel_frame_unref(frame);
     sixel_output_unref(queued);
