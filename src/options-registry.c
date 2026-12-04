@@ -1421,7 +1421,9 @@ static sixel_option_value_schema_t const g_runtime_policy_values[] = {
     { "sse2", SIXEL_SIMD_LEVEL_SSE2, 0u },
     { "avx", SIXEL_SIMD_LEVEL_AVX, 0u },
     { "avx2", SIXEL_SIMD_LEVEL_AVX2, 0u },
-    { "neon", SIXEL_SIMD_LEVEL_NEON, 0u }
+    { "neon", SIXEL_SIMD_LEVEL_NEON, 0u },
+    { "dotprod", SIXEL_SIMD_LEVEL_DOTPROD, 0u },
+    { "i8mm", SIXEL_SIMD_LEVEL_I8MM, 0u }
 };
 
 static sixel_option_value_schema_t const g_diagnostics_values[] = {

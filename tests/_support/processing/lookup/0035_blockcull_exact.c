@@ -14,6 +14,7 @@
 
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
+#include "src/simd-config.h"
 #endif
 
 #include <float.h>
@@ -26,7 +27,9 @@
 #include <sixel.h>
 #include <6cells.h>
 
+#include "src/cpu.h"
 #include "src/factory.h"
+#include "src/options.h"
 
 enum {
     BLOCKCULL_EXACT_QUERIES = 3001
@@ -176,7 +179,8 @@ blockcull_exact_float_oracle(float const *palette, int ncolors,
 }
 
 static int
-blockcull_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
+blockcull_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors,
+                    int trace_route)
 {
     static unsigned char pixels[BLOCKCULL_EXACT_QUERIES * 3];
     static float pixels_float[BLOCKCULL_EXACT_QUERIES * 3];
@@ -252,8 +256,13 @@ blockcull_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
     stride = is_float ? 3 * (int)sizeof(float) : 3;
     query = is_float ? (unsigned char const *)(void const *)pixels_float
                      : pixels;
-    for (direction = -1; direction <= 1; direction += 2) {
-        for (length = 1; length <= BLOCKCULL_EXACT_QUERIES;
+    /* A mixed RGB run spans the palette and leaves SIMD-eligible
+     * candidates after culling. Keep the traced case to one bulk call. */
+    if (trace_route) {
+        query += 97 * stride;
+    }
+    for (direction = trace_route ? 1 : -1; direction <= 1; direction += 2) {
+        for (length = trace_route ? 32 : 1; length <= BLOCKCULL_EXACT_QUERIES;
                 length = length < 70 ? length + 1
                                      : BLOCKCULL_EXACT_QUERIES) {
             start = direction == 1 ? 0 : length - 1;
@@ -266,7 +275,7 @@ blockcull_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
                     ? blockcull_exact_float_oracle(palette_float, ncolors,
                         pixels_float + q * 3)
                     : blockcull_exact_byte_oracle(palette, ncolors,
-                                                  pixels + q * 3);
+                                                 query + q * stride);
                 if ((int)actual[q] != expected
                         || policy->vtbl->map_pixel(policy,
                                query + q * stride) != expected
@@ -282,7 +291,7 @@ blockcull_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
                     goto end;
                 }
             }
-            if (length == BLOCKCULL_EXACT_QUERIES) {
+            if (trace_route || length == BLOCKCULL_EXACT_QUERIES) {
                 break;
             }
         }
@@ -301,19 +310,45 @@ test_lookup_0035_blockcull_exact(int argc, char **argv)
 {
     static int const sizes[] = {1, 2, 7, 33, 64, 200, 256};
     sixel_allocator_t *allocator;
-    int is_float;
+    int is_float, trace_route;
     size_t i;
     int ok;
 
     allocator = NULL;
+    trace_route = argc > 1 && strcmp(argv[1], "route") == 0;
+    if (trace_route && argc > 2) {
+        if (strcmp(argv[2], "native") == 0) {
+#if SIXEL_SIMD_NEON_DOTPROD
+            if (sixel_cpu_neon_dotprod_available()) {
+                fputs("blockcull-native=dotprod\n", stderr);
+            }
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+            if (sixel_cpu_neon_i8mm_available()) {
+                fputs("blockcull-native=i8mm\n", stderr);
+            }
+#endif
+        } else if (SIXEL_FAILED(sixel_option_apply_runtime_policy_argument(
+                       argv[2], SIXEL_OPTION_SCOPE_ENCODER, NULL, 0U))) {
+            return EXIT_FAILURE;
+        }
+    }
+    if (trace_route) {
+        /* Report the resolved cap even on builds with no ARM extensions. */
+        (void)sixel_cpu_simd_level();
+    }
     is_float = argc > 1 && strcmp(argv[1], "float") == 0;
     if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL,
                                          NULL))) {
         return EXIT_FAILURE;
     }
-    ok = 1;
-    for (i = 0; ok && i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
-        ok = blockcull_exact_run(allocator, is_float, sizes[i]);
+    if (trace_route) {
+        ok = blockcull_exact_run(allocator, 0, 64, 1);
+    } else {
+        ok = 1;
+        for (i = 0; ok && i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
+            ok = blockcull_exact_run(allocator, is_float, sizes[i], 0);
+        }
     }
     sixel_allocator_unref(allocator);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;

@@ -1000,7 +1000,9 @@ _runtimepolicy() {
     'sse2[limit SIMD selection to SSE2]' \
     'avx[limit SIMD selection to AVX]' \
     'avx2[limit SIMD selection to AVX2]' \
-    'neon[limit SIMD selection to NEON]'
+    'neon[allow NEON and native ARM extensions]' \
+    'dotprod[allow Arm DotProd and exclude I8MM]' \
+    'i8mm[allow Arm I8MM and DotProd]'
 }
 
 _diagnosticspolicy() {

@@ -36,7 +36,10 @@ enum sixel_simd_level {
     SIXEL_SIMD_LEVEL_SSE2,
     SIXEL_SIMD_LEVEL_AVX,
     SIXEL_SIMD_LEVEL_AVX2,
-    SIXEL_SIMD_LEVEL_NEON
+    SIXEL_SIMD_LEVEL_NEON,
+    /* ARM extension ceilings are requests; the base level stops at NEON. */
+    SIXEL_SIMD_LEVEL_DOTPROD,
+    SIXEL_SIMD_LEVEL_I8MM
 };
 
 /* Resolved level and optional capabilities include the runtime ceiling. */
@@ -49,7 +52,7 @@ sixel_cpu_neon_dotprod_available(void);
 #endif
 
 #if SIXEL_SIMD_NEON_I8MM
-int
+SIXEL_INTERNAL_API int
 sixel_cpu_neon_i8mm_available(void);
 #endif
 
