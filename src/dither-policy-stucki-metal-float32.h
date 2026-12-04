@@ -14,4 +14,7 @@ void sixel_stucki_rgbf32_prepare_lookup(
 void sixel_stucki_rgbf32_prepare_cell_lookup(
     sixel_gpu_lookup_rgbf32_program_view_t const *);
 
+int sixel_stucki_rgbf32_prepare_residuals(int, int, size_t);
+void sixel_stucki_rgbf32_release_residuals(void);
+
 #endif

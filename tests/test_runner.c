@@ -1747,15 +1747,21 @@ int test_bit5_gpu_interleaved_consumers(int, char **);
 int test_bit6_gpu_interleaved_consumers(int, char **);
 int test_fhedt_gpu_interleaved_consumers(int, char **);
 int test_eytzinger_gpu_interleaved_consumers(int, char **);
+int test_eytzinger_metal_float32_indexes(int, char **);
 int test_ordered_gpu_interleaved_consumers(int, char **);
 int test_vptree_gpu_interleaved_consumers(int, char **);
+int test_vptree_metal_float32_indexes(int, char **);
 int test_rbc_gpu_interleaved_consumers(int, char **);
+int test_rbc_metal_float32_indexes(int, char **);
+int test_mahalanobis_metal_float32_indexes(int, char **);
 int test_mahalanobis_gpu_interleaved_consumers(int, char **);
 int test_certlut_gpu_interleaved_consumers(int, char **);
 int test_certlut_metal_float32_indexes(int, char **);
 int test_gridlut_gpu_interleaved_consumers(int, char **);
 int test_blockcull_gpu_interleaved_consumers(int, char **);
 int test_delaunay_gpu_interleaved_consumers(int, char **);
+int test_delaunay_metal_float32_indexes(int, char **);
+int test_fhedt_metal_float32_indexes(int, char **);
 int test_none_gpu_scalar_equivalence(int, char **);
 int test_none_metal_rgbf32_indexes(int, char **);
 int test_ordered_metal_rgbf32_indexes(int, char **);
@@ -8640,11 +8646,17 @@ static test_entry_t const test_entries[] = {
     { "fhedt/gpu_interleaved_consumers", test_fhedt_gpu_interleaved_consumers },
     { "eytzinger/gpu_interleaved_consumers",
         test_eytzinger_gpu_interleaved_consumers },
+    { "eytzinger/metal_float32_indexes",
+        test_eytzinger_metal_float32_indexes },
     { "ordered/gpu_interleaved_consumers",
         test_ordered_gpu_interleaved_consumers },
     { "vptree/gpu_interleaved_consumers",
         test_vptree_gpu_interleaved_consumers },
+    { "vptree/metal_float32_indexes", test_vptree_metal_float32_indexes },
     { "rbc/gpu_interleaved_consumers", test_rbc_gpu_interleaved_consumers },
+    { "rbc/metal_float32_indexes", test_rbc_metal_float32_indexes },
+    { "mahalanobis/metal_float32_indexes",
+      test_mahalanobis_metal_float32_indexes },
     { "mahalanobis/gpu_interleaved_consumers",
         test_mahalanobis_gpu_interleaved_consumers },
     { "certlut/gpu_interleaved_consumers",
@@ -8656,6 +8668,8 @@ static test_entry_t const test_entries[] = {
         test_blockcull_gpu_interleaved_consumers },
     { "delaunay/gpu_interleaved_consumers",
         test_delaunay_gpu_interleaved_consumers },
+    { "delaunay/metal_float32_indexes", test_delaunay_metal_float32_indexes },
+    { "fhedt/metal_float32_indexes", test_fhedt_metal_float32_indexes },
     { "none/gpu_scalar_equivalence", test_none_gpu_scalar_equivalence },
     { "none/metal_rgbf32_indexes", test_none_metal_rgbf32_indexes },
     { "ordered/metal_rgbf32_indexes", test_ordered_metal_rgbf32_indexes },

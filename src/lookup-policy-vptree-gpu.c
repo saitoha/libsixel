@@ -6,9 +6,18 @@
 #include "lookup-policy-vptree-gpu.h"
 #include "threading.h"
 #include "sixel_atomic.h"
-/* The readable source is lookup-policy-vptree-gpu.metal. */
+#if defined(HAVE_METAL)
+#include <dispatch/dispatch.h>
+#include "dither-policy-gpu.h"
+#include "gpu-program.h"
+#endif
+/* The readable source is lookup-policy-vptree-metal-8bit.metal. */
 static char const * const vptree_chunks[] = {
-#include <generated-metal/lookup-policy-vptree-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-vptree-metal-8bit-shader.inc.h>
+};
+static char const *const vptree_fractional_chunks[] = {
+    "#define VPTREE_RGB8_FRACTIONAL 1\n",
+#include <generated-metal/lookup-policy-vptree-metal-8bit-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-vptree-gpu.glsl. */
@@ -116,13 +125,19 @@ vptree_describe(sixel_gpu_lookup_plan_interface_t const *self,
             sizeof(vptree_vulkan_chunks[0]);
     }
 #endif
+    if (!plan->vulkan && !plan->webgpu &&
+            plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL) {
+        view->chunks = vptree_fractional_chunks;
+        view->chunk_count = sizeof(vptree_fractional_chunks) /
+            sizeof(*vptree_fractional_chunks);
+    }
     view->palette = plan->palette;
     view->palette_size = plan->count * 3U;
     view->ncolors = plan->count;
     view->query_kind = plan->query_kind;
     view->workspace_size = VPTREE_WORKSPACE_SIZE;
     view->build_passes = plan->passes;
-    view->build_pass_count = 2;
+    view->build_pass_count = plan->vulkan || plan->webgpu ? 2 : 1;
     return SIXEL_OK;
 }
 
@@ -262,6 +277,71 @@ vptree_unref(sixel_gpu_lookup_preparer_interface_t *self)
     sixel_allocator_unref(allocator);
 }
 
+static void
+vptree_set_build_passes(vptree_plan_t *plan)
+{
+    unsigned int width;
+
+    width = 32;
+    while (width < plan->count) width *= 2;
+    plan->passes[0].entry_point = "vptree_build_rows";
+    plan->passes[0].groups[0] = plan->count;
+    /* The WGSL entry declares a fixed workgroup size of 256. */
+    plan->passes[0].threads[0] = plan->webgpu ? 256 : width;
+    plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
+    plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
+    if (!plan->vulkan && !plan->webgpu) {
+        /* Metal assigns separate groups to rows and seed cells. */
+        plan->passes[0].entry_point = "vptree_build_table";
+        plan->passes[0].groups[0] += (plan->query_kind ==
+            SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL ? 4096U : 32768U) / width;
+        return;
+    }
+    plan->passes[1].entry_point = "vptree_build_seeds";
+    plan->passes[1].groups[0] = 256;
+    plan->passes[1].threads[0] = 128;
+    plan->passes[1].groups[1] = plan->passes[1].groups[2] = 1;
+    plan->passes[1].threads[1] = plan->passes[1].threads[2] = 1;
+}
+
+#if defined(HAVE_METAL)
+static void
+vptree_metal_byte_precompile(void *context)
+{
+    vptree_plan_t plan;
+    sixel_gpu_lookup_program_view_t view;
+
+    memset(&plan, 0, sizeof(plan));
+    plan.count = 256U;
+    plan.query_kind = SIXEL_GPU_LOOKUP_QUERY_BYTE;
+    vptree_set_build_passes(&plan);
+    if (vptree_describe(&plan.iface, &view) == SIXEL_OK) {
+        sixel_gpu_metal_precompile_lookup(&view,
+            sixel_gpu_dither_byte_program((int)(uintptr_t)context));
+    }
+}
+
+static void
+vptree_metal_byte_schedule(void *context)
+{
+    dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+        context, vptree_metal_byte_precompile);
+}
+
+void
+sixel_lookup_vptree_metal_8bit_prepare_async(int method)
+{
+    static dispatch_once_t submitted[SIXEL_DIFFUSE_BLUENOISE_DITHER + 1];
+
+    if (method < SIXEL_DIFFUSE_NONE ||
+            method > SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+            sixel_gpu_dither_byte_program(method) == NULL) return;
+    /* The compiled program combines this lookup and the positional dither. */
+    dispatch_once_f(&submitted[method], (void *)(uintptr_t)method,
+        vptree_metal_byte_schedule);
+}
+#endif
+
 static SIXELSTATUS
 vptree_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     sixel_lookup_execution_request_t const *request,
@@ -271,7 +351,6 @@ vptree_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     vptree_preparer_t *preparer;
     vptree_plan_t *plan;
     sixel_palette_entries_view_t entries;
-    unsigned int width;
     char const *format;
     int vulkan;
     int webgpu;
@@ -341,19 +420,7 @@ vptree_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->vulkan = vulkan;
         plan->webgpu = webgpu;
         memcpy(plan->palette, entries.entries, plan->count * 3U);
-        width = 32;
-        while (width < plan->count) width *= 2;
-        plan->passes[0].entry_point = "vptree_build_rows";
-        plan->passes[0].groups[0] = plan->count;
-        /* The WGSL entry declares a fixed workgroup size of 256. */
-        plan->passes[0].threads[0] = webgpu ? 256 : width;
-        plan->passes[1].entry_point = "vptree_build_seeds";
-        plan->passes[1].groups[0] = 256;
-        plan->passes[1].threads[0] = 128;
-        plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
-        plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
-        plan->passes[1].groups[1] = plan->passes[1].groups[2] = 1;
-        plan->passes[1].threads[1] = plan->passes[1].threads[2] = 1;
+        vptree_set_build_passes(plan);
         if (preparer->cached != NULL) {
             vptree_plan_unref(&preparer->cached->iface);
         }

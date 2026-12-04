@@ -3,14 +3,14 @@
 /*
  * Eytzinger projection lookup in the "vulkan.lookup-rgb8.v1" program ABI.
  * The builder ports eytzinger_sort of
- * lookup-policy-eytzinger-fractional-gpu.metal: a bounded parallel rank
+ * lookup-policy-eytzinger-metal-8bit-fractional.metal: a bounded parallel rank
  * sort orders the palette by the projection key r + g + b, and equal keys
  * keep palette order so scheduling cannot change the ordering.
  *
  * Both entries search the sorted keys for the first key not below the
  * query's, then widen at most six entries to each side, stopping a side
  * once its squared key gap exceeds the best distance. The byte entry keeps
- * eytzinger_palette_lookup() of lookup-policy-eytzinger-gpu.metal, where
+ * eytzinger_palette_lookup() of lookup-policy-eytzinger-metal-8bit.metal, where
  * the first entry found keeps a distance tie; the fractional entry keeps
  * lookup_rgb8_fractional() of the fractional Metal source, where the lower
  * palette index wins a tie. Neither is an exhaustive nearest-color scan.

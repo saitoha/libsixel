@@ -2,7 +2,7 @@
 /* Accel: LOOKUP-FHEDT vulkan */
 /*
  * FHEDT lookup in the "vulkan.lookup-rgb8.v1" program ABI. The builders
- * port the table build of lookup-policy-fhedt-gpu.metal; the queries keep
+ * port the table build of lookup-policy-fhedt-metal-8bit.metal; the queries keep
  * the CPU quantized-coordinate and corner tie order of
  * fhedt_palette_lookup() and its fractional form.
  *
@@ -259,7 +259,7 @@ uint fhedt_label(uint at)
 }
 
 /* Byte FHEDT: the query's cell, then the corner refinement for a boundary
- * cell, as fhedt_palette_lookup() in lookup-policy-fhedt-gpu-query.metal. */
+ * cell, as fhedt_palette_lookup() in lookup-policy-fhedt-metal-8bit-query.metal. */
 uint lookup_rgb8(uvec3 query, uint ncolors)
 {
     uint r, at, word, best, minimum, dist2, candidate, x, y, z;

@@ -49,9 +49,20 @@
 #include "gpu-palette.h"
 #include "compat_stub.h"
 #include "dither-policy-gpu.h"
+#include "dither-policy-fs-metal-float32.h"
+#include "dither-policy-atkinson-metal-float32.h"
+#include "dither-policy-jajuni-metal-float32.h"
+#include "dither-policy-stucki-metal-float32.h"
+#include "dither-policy-burkes-metal-float32.h"
+#include "dither-policy-sierra1-metal-float32.h"
+#include "dither-policy-sierra2-metal-float32.h"
+#include "dither-policy-sierra3-metal-float32.h"
+#include "dither-policy-lso2-metal-float32.h"
 #include "gpu-runtime-metal.h"
 #include "gpu-lookup-metal.h"
 #include "loader-common.h"
+#include "timer.h"
+#include "lookup-policy-fhedt-metal-float32.h"
 
 /* Older Metal SDKs lack this declaration. Probe the selector before use. */
 @protocol SixelMetalUnifiedMemory
@@ -116,7 +127,7 @@ typedef struct gpu_metal_lookup_run {
     id<MTLBuffer> pixel_prefix;
     sixel_gpu_dither_program_t const *dither;
     char const *kernel;
-    int kernel_id, rebuild, preserves_result_mask;
+    int kernel_id, rebuild, preserves_result_mask, rectangular;
     NSUInteger thread_multiple, fixed_threads;
     NSUInteger block_width, block_height, threads_per_block;
 } gpu_metal_lookup_run_t;
@@ -379,9 +390,12 @@ sixel_gpu_palette_metal_prepare_device_locked(void)
     static int done;
     static int available;
     unsigned char dummy;
+    double start;
 
     if (done) return available;
     done = 1;
+    start = sixel_trace_topic_is_enabled("metal_startup")
+        ? sixel_timer_monotonic() : 0;
     dummy = 0;
     g_sixel_gpu_metal_device = MTLCreateSystemDefaultDevice();
     if (g_sixel_gpu_metal_device == nil) {
@@ -409,14 +423,64 @@ sixel_gpu_palette_metal_prepare_device_locked(void)
         return 0;
     }
 
+    if (start != 0)
+        sixel_trace_topic_message("metal_startup", "device ms=%.3f",
+            1000.0 * (sixel_timer_monotonic() - start));
     available = 1;
     return 1;
 }
 
 void
+sixel_gpu_palette_metal_prepare_fhedt_feedback_async(int method,
+    int resolution, int refine, int colors)
+{
+    static dispatch_once_t submitted[9][3][2][2];
+    int index, dither, small;
+
+    if ((resolution != 64 && resolution != 128 && resolution != 256) ||
+            (refine != 0 && refine != 1)) return;
+    index = resolution == 64 ? 0 : resolution == 128 ? 1 : 2;
+    dither = method == SIXEL_DIFFUSE_FS ? 0 :
+        method == SIXEL_DIFFUSE_ATKINSON ? 1 :
+        method == SIXEL_DIFFUSE_JAJUNI ? 2 :
+        method == SIXEL_DIFFUSE_STUCKI ? 3 :
+        method == SIXEL_DIFFUSE_BURKES ? 4 :
+        method == SIXEL_DIFFUSE_SIERRA1 ? 5 :
+        method == SIXEL_DIFFUSE_SIERRA2 ? 6 :
+        method == SIXEL_DIFFUSE_SIERRA3 ? 7 : 8;
+    small = resolution == 256 && colors <= 32;
+    dispatch_once(&submitted[dither][index][refine][small], ^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+            ^{
+                sixel_gpu_lookup_rgbf32_program_view_t view;
+
+                if (sixel_lookup_fhedt_metal_float32_feedback(NULL, colors,
+                        resolution, refine, 0, NULL, &view) != SIXEL_OK)
+                    return;
+                if (dither == 0) sixel_fs_rgbf32_prepare_cell_lookup(&view);
+                else if (dither == 1)
+                    sixel_atkinson_rgbf32_prepare_cell_lookup(&view);
+                else if (dither == 2)
+                    sixel_jajuni_rgbf32_prepare_cell_lookup(&view);
+                else if (dither == 3)
+                    sixel_stucki_rgbf32_prepare_cell_lookup(&view);
+                else if (dither == 4)
+                    sixel_burkes_rgbf32_prepare_cell_lookup(&view);
+                else if (dither == 5)
+                    sixel_sierra1_rgbf32_prepare_cell_lookup(&view);
+                else if (dither == 6)
+                    sixel_sierra2_rgbf32_prepare_cell_lookup(&view);
+                else if (dither == 7)
+                    sixel_sierra3_rgbf32_prepare_cell_lookup(&view);
+                else sixel_lso2_rgbf32_prepare_cell_lookup(&view);
+            });
+    });
+}
+
+void
 sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
 {
-    static dispatch_once_t submitted[6][SIXEL_DIFFUSE_SIERRA3 + 1];
+    static dispatch_once_t submitted[11][SIXEL_DIFFUSE_SIERRA3 + 1];
     int program;
 
     if (method < SIXEL_DIFFUSE_NONE ||
@@ -433,6 +497,11 @@ sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
         case SIXEL_LUT_POLICY_6BIT: program = 3; break;
         case SIXEL_LUT_POLICY_GRIDLUT: program = 4; break;
         case SIXEL_LUT_POLICY_CERTLUT: program = 5; break;
+        case SIXEL_LUT_POLICY_EYTZINGER: program = 6; break;
+        case SIXEL_LUT_POLICY_VPTREE: program = 7; break;
+        case SIXEL_LUT_POLICY_RBC: program = 8; break;
+        case SIXEL_LUT_POLICY_MAHALANOBIS: program = 9; break;
+        case SIXEL_LUT_POLICY_DELAUNAY: program = 10; break;
         default: break;
         }
     }
@@ -543,10 +612,17 @@ sixel_gpu_metal_borrow_pages(id<MTLDevice> device, void const *pixels,
         (void)mach_port_deallocate(mach_task_self(), object);
     if (result != KERN_SUCCESS || start > address ||
             address - start > region_size ||
-            length > region_size - (address - start) ||
             (info.protection & (VM_PROT_READ | VM_PROT_WRITE)) !=
                 (VM_PROT_READ | VM_PROT_WRITE)) {
         return nil;
+    }
+    if (length > region_size - (address - start)) {
+        /* A frame can span several VM regions. Keep the complete pages
+         * and elements inside the first region for zero-copy access. */
+        length = (size_t)(region_size - (address - start));
+        length -= length % vm_page_size;
+        while (length % stride != 0) length -= vm_page_size;
+        if (length == 0) return nil;
     }
     buffer = [device newBufferWithBytesNoCopy:(void *)pixels length:length
         options:MTLResourceStorageModeShared deallocator:nil];
@@ -734,10 +810,10 @@ sixel_gpu_palette_metal_fill_params(
 #include "lookup-policy-none-metal-8bit-host.inc.h"
 #include "lookup-policy-5bit-metal-8bit-host.inc.h"
 #include "lookup-policy-6bit-metal-8bit-host.inc.h"
-#include "lookup-policy-fhedt-gpu-metal.inc.h"
-#include "lookup-policy-eytzinger-gpu-metal.inc.h"
+#include "lookup-policy-fhedt-metal-8bit-host.inc.h"
+#include "lookup-policy-eytzinger-metal-8bit-host.inc.h"
 #include "lookup-policy-gridlut-metal-8bit-host.inc.h"
-#include "lookup-policy-delaunay-gpu-metal.inc.h"
+#include "lookup-policy-delaunay-metal-8bit-host.inc.h"
 #include "lookup-policy-blockcull-metal-8bit-host.inc.h"
 
 #include "gpu-palette-metal-program.inc.h"
@@ -770,6 +846,8 @@ typedef struct sixel_gpu_metal_dispatch {
     id<MTLComputePipelineState> pipeline;
     id<MTLBuffer> buffers[18];
     int generic;
+    int opaque;
+    int rectangular;
     NSUInteger thread_multiple, fixed_threads;
     NSUInteger block_width, block_height, threads_per_block;
     int result_direct;
@@ -800,6 +878,7 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
     NSUInteger count;
     NSUInteger groups;
     NSUInteger flag_offset;
+    NSUInteger tile_width, tile_height;
     uint32_t limits[2];
     uint32_t *invalid;
     size_t offset;
@@ -834,6 +913,11 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
         threads -= threads % dispatch->thread_multiple;
     if (dispatch->fixed_threads != 0) threads = dispatch->fixed_threads;
     if (threads == 0U) threads = 1U;
+    tile_width = tile_height = 1U;
+    if (dispatch->rectangular) {
+        tile_width = [dispatch->pipeline threadExecutionWidth];
+        if (threads >= 4U * tile_width) tile_height = 4U;
+    }
 
     while (next < request->height || pending != 0) {
         while (next < request->height && pending < SIXEL_GPU_RANGE_WINDOW) {
@@ -873,6 +957,10 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
                 /* The previous use of this slot has completed and released
                  * its command before the CPU clears the validation flag. */
                 invalid[slot * (SIXEL_GPU_RANGE_FLAG_STRIDE / 4U)] = 0;
+                if (dispatch->opaque) {
+                    limits[0] = (uint32_t)range->first;
+                    limits[1] = (uint32_t)range->rows;
+                }
                 [encoder setBytes:limits length:sizeof(limits) atIndex:18];
             }
             if (dispatch->threads_per_block != 0) {
@@ -882,8 +970,18 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
                     dispatch->block_height) * dispatch->threads_per_block;
             }
             groups = (count + threads - 1U) / threads;
-            [encoder dispatchThreadgroups:MTLSizeMake(groups, 1U, 1U)
-                threadsPerThreadgroup:MTLSizeMake(threads, 1U, 1U)];
+            if (dispatch->rectangular) {
+                [encoder dispatchThreadgroups:MTLSizeMake(
+                    ((NSUInteger)request->width + tile_width - 1U) /
+                        tile_width,
+                    ((NSUInteger)range->rows + tile_height - 1U) /
+                        tile_height, 1U)
+                    threadsPerThreadgroup:MTLSizeMake(tile_width, tile_height,
+                        1U)];
+            } else {
+                [encoder dispatchThreadgroups:MTLSizeMake(groups, 1U, 1U)
+                    threadsPerThreadgroup:MTLSizeMake(threads, 1U, 1U)];
+            }
             [encoder endEncoding];
             encoder = nil;
             range->command = [command retain];
@@ -1147,6 +1245,7 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
     NSUInteger accumulation_length;
     NSUInteger accumulation_valid_length;
     NSUInteger accumulation_result_length;
+    uintptr_t input_address, output_address;
     id<MTLComputePipelineState> pipeline;
     id<MTLBuffer> lookup_buffer;
     int result_buffer_direct;
@@ -1353,12 +1452,33 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
                 }
             }
         }
-        pixel_buffer = lookup_run.pixel_prefix;
+        /* The opaque source is read-only. Keep staging when a raw caller
+         * supplies an overlapping destination or coverage updates. */
+        input_address = (uintptr_t)request->pixels;
+        output_address = (uintptr_t)request->dest;
+        pixel_buffer = request->metal_input;
+        if (pixel_buffer == nil ||
+                [pixel_buffer device] != g_sixel_gpu_metal_device ||
+                [pixel_buffer contents] != request->pixels ||
+                [pixel_buffer length] < pixel_length ||
+                request->transparent_mask != NULL ||
+                request->sixdelta_enabled || request->has_6delta_accumulation ||
+                (result_buffer_direct && (output_address >= input_address
+                    ? output_address - input_address < pixel_length
+                    : input_address - output_address < result_length))) {
+            pixel_buffer = lookup_run.pixel_prefix;
+        }
         if (pixel_buffer == nil) {
             pixel_buffer = sixel_gpu_metal_upload_buffer(
                 &g_sixel_gpu_metal_pixel_buffer,
                 request->pixels,
                 pixel_length);
+        }
+        if (generic && sixel_trace_topic_is_enabled("gpu_contract")) {
+            fprintf(stderr, "LSXGPU3|lookup=%s|input_copy_bytes=%"
+                SIXEL_PRI_SIZE "\n", program_view->logical_name,
+                SIXEL_PRINTF_SIZE(request->metal_input != NULL &&
+                    pixel_buffer == request->metal_input ? 0U : pixel_length));
         }
         params_buffer = sixel_gpu_metal_upload_buffer(
             &g_sixel_gpu_metal_params_buffer,
@@ -1508,8 +1628,19 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
             }
         }
         memset(&dispatch, 0, sizeof(dispatch));
-        dispatch.pipeline = pipeline;
+        /* The opaque variant leaves the initialized skip plane intact. */
+        dispatch.opaque = generic && program->compiled->opaque != nil &&
+            result_buffer_direct && request->metal_input != NULL &&
+            pixel_buffer == request->metal_input &&
+            request->transparent_mask == NULL && !request->sixdelta_enabled &&
+            !request->has_6delta_accumulation;
+        dispatch.pipeline = dispatch.opaque ? program->compiled->opaque
+                                           : pipeline;
         dispatch.generic = generic;
+        dispatch.rectangular = dispatch.opaque || lookup_run.rectangular;
+        if (dispatch.opaque && sixel_trace_topic_is_enabled("gpu_contract"))
+            fprintf(stderr, "LSXGPU3|lookup=%s|opaque_tile=1\n",
+                program_view->logical_name);
         dispatch.thread_multiple = lookup_run.thread_multiple;
         dispatch.fixed_threads = lookup_run.fixed_threads;
         dispatch.block_width = lookup_run.block_width;

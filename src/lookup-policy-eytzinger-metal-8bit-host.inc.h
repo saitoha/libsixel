@@ -81,18 +81,67 @@ sixel_gpu_metal_eytzinger_build(
         sorted[index].key = pairs[index].key;
         sorted[index].palette_index = pairs[index].palette_index;
     }
+    rank = 0;
+    /* Increasing keys share a cursor. Stop at the first equal rank, or
+     * the last palette entry if there is no upper neighbor. */
     for (key = 0; key <= SIXEL_GPU_METAL_EYTZINGER_KEY_MAX; ++key) {
-        rank = ncolors - 1;
-        for (index = 0; index < ncolors; ++index) {
-            if ((float)key <= sorted[index].key) {
-                rank = index;
-                break;
-            }
-        }
+        while (rank < ncolors - 1 && (float)key > sorted[rank].key)
+            ++rank;
         rank_lut[key] = (uint32_t)rank;
     }
     params->count = (uint32_t)ncolors;
     params->window = 6U;
+}
+
+static sixel_gpu_metal_cached_buffer_t eytzinger_metal_tail = { nil, 0U };
+static sixel_gpu_metal_cached_buffer_t eytzinger_metal_split = { nil, 0U };
+
+static char const *const eytzinger_metal_chunks[] = {
+#include <generated-metal/lookup-policy-eytzinger-metal-8bit-shader.inc.h>
+#include <generated-metal/lookup-policy-eytzinger-metal-8bit-apply-shader.inc.h>
+NULL
+};
+
+static char const *const eytzinger_metal_positional_chunks[] = {
+    "#define EYTZINGER_DIRECT_POSITIONAL 1\n",
+#include <generated-metal/lookup-policy-eytzinger-metal-8bit-shader.inc.h>
+#include <generated-metal/lookup-policy-eytzinger-metal-8bit-apply-shader.inc.h>
+    NULL
+};
+
+static SIXELSTATUS
+eytzinger_metal_prepare_direct(gpu_metal_lookup_run_t *run,
+    sixel_gpu_palette_request_t const *request)
+{
+    size_t bytes, prefix;
+    uint32_t split;
+
+    run->pipeline = gpu_metal_lookup_pipeline(
+        request->method_for_diffuse == SIXEL_DIFFUSE_NONE
+            ? eytzinger_metal_chunks : eytzinger_metal_positional_chunks,
+        run->dither, "lookup_eytzinger_apply_direct");
+    if (run->pipeline == nil) return SIXEL_FEATURE_ERROR;
+
+    run->preserves_result_mask = 1;
+    bytes = request->pixel_count * 3U;
+    run->pixel_prefix = sixel_gpu_metal_borrow_pages(
+        g_sixel_gpu_metal_device, request->pixels, bytes, 3U, &prefix);
+    split = (uint32_t)request->pixel_count;
+    /* When Metal cannot borrow the source, the runtime uploads it whole. */
+    if (run->pixel_prefix != nil && prefix < bytes) {
+        split = (uint32_t)(prefix / 3U);
+        run->buffers[3] = sixel_gpu_metal_upload_buffer(
+            &eytzinger_metal_tail, request->pixels + prefix, bytes - prefix);
+        if (run->buffers[3] == nil) return SIXEL_BAD_ALLOCATION;
+    }
+    run->buffers[4] = sixel_gpu_metal_upload_buffer(
+        &eytzinger_metal_split, &split, sizeof(split));
+    if (run->buffers[4] == nil) return SIXEL_BAD_ALLOCATION;
+    if (sixel_trace_topic_is_enabled("gpu_contract")) {
+        fprintf(stderr, "LSXGPU3|lookup=eytzinger|input_copy_bytes=%"
+            SIXEL_PRI_SIZE "\n", SIXEL_PRINTF_SIZE(bytes - prefix));
+    }
+    return SIXEL_OK;
 }
 
 static SIXELSTATUS
@@ -103,6 +152,7 @@ eytzinger_metal_prepare(gpu_metal_lookup_run_t *run,
     sixel_gpu_metal_eytzinger_entry_t sorted[SIXEL_PALETTE_MAX];
     uint32_t rank[SIXEL_GPU_METAL_EYTZINGER_KEY_MAX + 1];
     sixel_gpu_metal_eytzinger_params_t configuration;
+    int method, positional;
 
     (void)params;
     sixel_gpu_metal_eytzinger_build(request->palette, request->ncolors,
@@ -119,13 +169,18 @@ eytzinger_metal_prepare(gpu_metal_lookup_run_t *run,
             run->buffers[2] == nil) return SIXEL_BAD_ALLOCATION;
     run->kernel = "eytzinger";
     run->kernel_id = 1;
+    method = request->method_for_diffuse;
+    positional = method == SIXEL_DIFFUSE_A_DITHER ||
+                 method == SIXEL_DIFFUSE_X_DITHER ||
+                 method == SIXEL_DIFFUSE_BLUENOISE_DITHER;
+    if (request->transparent_mask == NULL &&
+            !request->has_6delta_accumulation &&
+            (method == SIXEL_DIFFUSE_NONE ||
+             (positional && !request->sixdelta_enabled))) {
+        return eytzinger_metal_prepare_direct(run, request);
+    }
     return SIXEL_OK;
 }
-static char const *const eytzinger_metal_chunks[] = {
-#include <generated-metal/lookup-policy-eytzinger-gpu-shader.inc.h>
-#include <generated-metal/lookup-policy-eytzinger-gpu-apply-shader.inc.h>
-NULL
-};
 
 static gpu_metal_lookup_t const eytzinger_metal = {
     eytzinger_metal_chunks, "lookup_eytzinger_apply",

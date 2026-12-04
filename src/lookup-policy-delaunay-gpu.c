@@ -7,9 +7,10 @@
 #include "threading.h"
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"
-/* Readable source: lookup-policy-delaunay-fractional-gpu.metal. */
+/* Readable source: lookup-policy-delaunay-metal-8bit-fractional.metal. */
 static char const * const delaunay_chunks[] = {
-#include <generated-metal/lookup-policy-delaunay-fractional-gpu-shader.inc.h>
+#include \
+    <generated-metal/lookup-policy-delaunay-metal-8bit-fractional-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-delaunay-gpu.glsl. */
@@ -89,6 +90,15 @@ delaunay_plan_unref(sixel_gpu_lookup_plan_interface_t *self)
     sixel_allocator_unref(allocator);
 }
 
+enum { DELAUNAY_METAL_FRACTIONAL_CELLS = 32768U };
+
+static size_t
+delaunay_workspace_size(delaunay_plan_t const *plan)
+{
+    return plan->vulkan || plan->webgpu ? DELAUNAY_WORKSPACE_SIZE :
+        (size_t)DELAUNAY_METAL_FRACTIONAL_CELLS * 12U * sizeof(uint32_t);
+}
+
 static SIXELSTATUS
 delaunay_describe(sixel_gpu_lookup_plan_interface_t const *self,
     sixel_gpu_lookup_program_view_t *view)
@@ -154,9 +164,9 @@ delaunay_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->palette = plan->palette;
     view->palette_size = plan->count * 3U;
     view->ncolors = plan->count;
-    view->workspace_size = DELAUNAY_WORKSPACE_SIZE;
+    view->workspace_size = delaunay_workspace_size(plan);
     view->build_passes = plan->passes;
-    view->build_pass_count = 3;
+    view->build_pass_count = 1;
     return SIXEL_OK;
 }
 
@@ -248,7 +258,7 @@ delaunay_begin(sixel_gpu_lookup_plan_interface_t *self,
     if (plan->workspace == NULL && !plan->webgpu) {
         status = plan->device->vtbl->create_buffer(plan->device,
             plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_BYTE && !plan->vulkan
-                ? 1 : DELAUNAY_WORKSPACE_SIZE, &plan->workspace);
+                ? 1 : delaunay_workspace_size(plan), &plan->workspace);
     }
     if (SIXEL_FAILED(status)) {
         sixel_mutex_unlock(&plan->gate);
@@ -396,6 +406,12 @@ delaunay_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         for (pass = 0; pass < 3; ++pass) {
             plan->passes[pass].groups[1] = plan->passes[pass].groups[2] = 1;
             plan->passes[pass].threads[1] = plan->passes[pass].threads[2] = 1;
+        }
+        if (!vulkan && !webgpu) {
+            plan->passes[0].entry_point = "delaunay_rgb8_build_voxels";
+            plan->passes[0].groups[0] = DELAUNAY_METAL_FRACTIONAL_CELLS
+                / 128U;
+            plan->passes[0].threads[0] = 128U;
         }
         if (preparer->cached != NULL) {
             delaunay_plan_unref(&preparer->cached->iface);

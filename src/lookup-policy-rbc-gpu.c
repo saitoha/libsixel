@@ -6,9 +6,14 @@
 #include "lookup-policy-rbc-gpu.h"
 #include "threading.h"
 #include "sixel_atomic.h"
-/* The readable source is lookup-policy-rbc-gpu.metal. */
+#if defined(HAVE_METAL)
+#include <dispatch/dispatch.h>
+#include "dither-policy-gpu.h"
+#include "gpu-program.h"
+#endif
+/* The readable source is lookup-policy-rbc-metal-8bit.metal. */
 static char const * const rbc_chunks[] = {
-#include <generated-metal/lookup-policy-rbc-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-rbc-metal-8bit-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-rbc-gpu.glsl. */
@@ -129,7 +134,12 @@ rbc_describe(sixel_gpu_lookup_plan_interface_t const *self,
     }
     view->workspace_size = RBC_WORKSPACE_SIZE;
     view->build_passes = plan->passes;
-    view->build_pass_count = 3;
+    if (plan->vulkan || plan->webgpu) {
+        view->build_pass_count = 3;
+    } else {
+        view->build_pass_count = 2;
+        if (!plan->fractional) view->metal_plain_entry = "rbc_apply_plain";
+    }
     return SIXEL_OK;
 }
 
@@ -270,6 +280,74 @@ rbc_unref(sixel_gpu_lookup_preparer_interface_t *self)
     sixel_allocator_unref(allocator);
 }
 
+static void
+rbc_set_build_passes(rbc_plan_t *plan)
+{
+    plan->passes[0].entry_point = "rbc_assign";
+    plan->passes[0].groups[0] = (plan->count + 31U) / 32U;
+    plan->passes[0].threads[0] = 32;
+    plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
+    plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
+    plan->passes[1].entry_point = "rbc_pack_clusters";
+    plan->passes[1].groups[0] = plan->count < 16 ? plan->count : 16;
+    plan->passes[1].threads[0] = 32;
+    plan->passes[1].groups[1] = plan->passes[1].groups[2] = 1;
+    plan->passes[1].threads[1] = plan->passes[1].threads[2] = 1;
+    /* The WebGPU builder entry selects the mask domain. Lookup needs
+     * no per-frame binding for this build-time choice. */
+    plan->passes[2].entry_point = plan->webgpu && plan->fractional
+        ? "rbc_seed_fractional" : "rbc_seed";
+    plan->passes[2].groups[0] = 256;
+    plan->passes[2].threads[0] = 128;
+    plan->passes[2].groups[1] = plan->passes[2].groups[2] = 1;
+    plan->passes[2].threads[1] = plan->passes[2].threads[2] = 1;
+    if (!plan->vulkan && !plan->webgpu) {
+        /* A single threadgroup can assign and pack the full palette. */
+        plan->passes[0].entry_point = "rbc_build_clusters";
+        plan->passes[0].groups[0] = 1;
+        plan->passes[0].threads[0] = 256;
+        plan->passes[1] = plan->passes[2];
+        plan->passes[1].groups[0] = 32;
+    }
+}
+
+#if defined(HAVE_METAL)
+static void
+rbc_metal_byte_precompile(void *context)
+{
+    rbc_plan_t plan;
+    sixel_gpu_lookup_program_view_t view;
+
+    memset(&plan, 0, sizeof(plan));
+    plan.count = 256U;
+    plan.query_kind = SIXEL_GPU_LOOKUP_QUERY_BYTE;
+    rbc_set_build_passes(&plan);
+    if (rbc_describe(&plan.iface, &view) == SIXEL_OK) {
+        sixel_gpu_metal_precompile_lookup(&view,
+            sixel_gpu_dither_byte_program((int)(uintptr_t)context));
+    }
+}
+
+static void
+rbc_metal_byte_schedule(void *context)
+{
+    dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+        context, rbc_metal_byte_precompile);
+}
+
+void
+sixel_lookup_rbc_metal_8bit_prepare_async(int method)
+{
+    static dispatch_once_t submitted[SIXEL_DIFFUSE_BLUENOISE_DITHER + 1];
+
+    if (method < SIXEL_DIFFUSE_NONE ||
+            method > SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+            sixel_gpu_dither_byte_program(method) == NULL) return;
+    dispatch_once_f(&submitted[method], (void *)(uintptr_t)method,
+        rbc_metal_byte_schedule);
+}
+#endif
+
 static SIXELSTATUS
 rbc_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     sixel_lookup_execution_request_t const *request,
@@ -351,24 +429,7 @@ rbc_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->fractional = request->query_kind ==
             SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
         memcpy(plan->palette, entries.entries, plan->count * 3U);
-        plan->passes[0].entry_point = "rbc_assign";
-        plan->passes[0].groups[0] = (plan->count + 31U) / 32U;
-        plan->passes[0].threads[0] = 32;
-        plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
-        plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
-        plan->passes[1].entry_point = "rbc_pack_clusters";
-        plan->passes[1].groups[0] = plan->count < 16 ? plan->count : 16;
-        plan->passes[1].threads[0] = 32;
-        plan->passes[1].groups[1] = plan->passes[1].groups[2] = 1;
-        plan->passes[1].threads[1] = plan->passes[1].threads[2] = 1;
-        /* The WebGPU builder entry selects the mask domain. Lookup needs
-         * no per-frame binding for this build-time choice. */
-        plan->passes[2].entry_point = webgpu && plan->fractional
-            ? "rbc_seed_fractional" : "rbc_seed";
-        plan->passes[2].groups[0] = 256;
-        plan->passes[2].threads[0] = 128;
-        plan->passes[2].groups[1] = plan->passes[2].groups[2] = 1;
-        plan->passes[2].threads[1] = plan->passes[2].threads[2] = 1;
+        rbc_set_build_passes(plan);
         if (preparer->cached != NULL) {
             rbc_plan_unref(&preparer->cached->iface);
         }

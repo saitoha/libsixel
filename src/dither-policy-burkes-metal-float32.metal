@@ -25,11 +25,18 @@ constant float burkes_float32_weights[] = {
     lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], \
                               simd, true)
 #elif defined(BURKES_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#define BURKES_FP32_CONFIG constant uchar *config [[buffer(13)]],
+#define BURKES_FP32_NEAREST(q) \
+    lookup_rgbf32(q, palette, p.colors, lookup, config)
+#else
+#define BURKES_FP32_CONFIG
+#define BURKES_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#endif
 #define BURKES_FP32_LOOKUP_BUFFER \
     device const uchar *lookup [[buffer(10)]], \
     device const packed_float3 *tail [[buffer(11)]], \
-    device uchar *index_tail [[buffer(12)]],
-#define BURKES_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+    device uchar *index_tail [[buffer(12)]], BURKES_FP32_CONFIG
 #elif defined(BURKES_FP32_LOOKUP_PROGRAM)
 #define BURKES_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
 #define BURKES_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
@@ -69,7 +76,9 @@ burkes_float32_candidate(float3 source, float3 incoming,
         return source;
     }
     float3 value = source + incoming;
-    if (p.clamp_policy == 3u) {
+    // Every supported limited range contains the nominal gamma cube.
+    if (p.clamp_policy == 3u ||
+            (all(value >= 0.0f) && all(value <= 1.0f))) {
         return value;
     }
     float3 lo = min(source, 0.0f);
@@ -120,6 +129,10 @@ sixel_gpu_palette_rgbf32_burkes(
     uint lane [[thread_position_in_grid]])
 #endif
 {
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+    // FHEDT feedback consumes the separately rounded CPU tap sum.
+#pragma clang fp contract(off)
+#endif
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     threadgroup uchar candidates[4][256];
 #endif
@@ -165,26 +178,46 @@ sixel_gpu_palette_rgbf32_burkes(
     // Each phase reads the old residuals for its own phase and the new
     // ones of earlier phases. No thread reads a same-dispatch write.
     uint cycle = p.step / 4u;
+    uint pos = y * p.width + x;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+        if (x >= 2u && x + 2u < p.width && y >= 1u) {
+            // Check the whole stencil once for interior pixels.
+            int direction = p.serpentine && (y & 1u) ? -1 : 1;
+            int previous = p.serpentine ? -direction : direction;
 #pragma clang loop unroll(full)
-        for (uint i = 0; i < 7u; ++i) {
-            int sy = int(y) - burkes_float32_offsets[i].y;
-            int direction = (p.serpentine != 0 && (sy & 1)) ? -1 : 1;
-            int sx = int(x) - direction * burkes_float32_offsets[i].x;
-            if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
-            uint sender = uint(sy) * p.width + uint(sx);
-#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(BURKES_FP32_CELL_LOOKUP)
-            uint version = cycle ^ ((earlier >> i) & 1U);
-#else
-            uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
-            uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
-#endif
-            incoming += (version == 0 ? float3(a[sender]) : float3(b[sender]))
-                        * burkes_float32_weights[i];
+            for (uint i = 0; i < 7u; ++i) {
+                int2 offset = burkes_float32_offsets[i];
+                int dx = offset.x * (offset.y == 1 ? previous : direction);
+                uint sender = pos - uint(offset.y) * p.width - uint(dx);
+                uint version = cycle ^ ((earlier >> i) & 1u);
+                device const packed_float3 *state = version == 0u ? a : b;
+                incoming += float3(state[sender]) * burkes_float32_weights[i];
             }
+        } else
+#endif
+        {
+#pragma clang loop unroll(full)
+            for (uint i = 0; i < 7u; ++i) {
+                int sy = int(y) - burkes_float32_offsets[i].y;
+                int direction = (p.serpentine != 0 && (sy & 1)) ? -1 : 1;
+                int sx = int(x) - direction * burkes_float32_offsets[i].x;
+                if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
+                uint sender = uint(sy) * p.width + uint(sx);
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(BURKES_FP32_CELL_LOOKUP)
+                uint version = cycle ^ ((earlier >> i) & 1U);
+                float3 error = version == 0u ? float3(a[sender])
+                                             : float3(b[sender]);
+#else
+                uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
+                uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
+                float3 error = version == 0 ? float3(a[sender]) : float3(b[sender]);
+#endif
+                incoming += error * burkes_float32_weights[i];
+            }
+        }
     }
-    uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
     if (active) {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(BURKES_FP32_CELL_LOOKUP)

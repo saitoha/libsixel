@@ -122,6 +122,12 @@ if ! awk -f "$generator" \
     "$src_root"/src/lookup-policy-6bit-metal-float32.h \
     "$src_root"/src/lookup-policy-gridlut-metal-float32.h \
     "$src_root"/src/lookup-policy-certlut-metal-float32.h \
+    "$src_root"/src/lookup-policy-eytzinger-metal-float32.h \
+    "$src_root"/src/lookup-policy-vptree-metal-float32.h \
+    "$src_root"/src/lookup-policy-rbc-metal-float32.h \
+    "$src_root"/src/lookup-policy-mahalanobis-metal-float32.h \
+    "$src_root"/src/lookup-policy-delaunay-metal-float32.h \
+    "$src_root"/src/lookup-policy-fhedt-metal-float32.h \
     >"$expected"; then
     echo "not ok 1 - factory classid registry stays in sync"
     echo "# failed to regenerate classid-factory.gperf"

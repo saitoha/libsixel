@@ -2733,6 +2733,13 @@ typedef sixel_index_t (*sixel_gpu_rgbf32_repair_index_t)(
     int const *order,
     int colors);
 
+typedef struct sixel_gpu_lookup_rgbf32_build_pass {
+    unsigned int groups;
+    unsigned int threads;
+} sixel_gpu_lookup_rgbf32_build_pass_t;
+
+/* Optional ordered passes of build_entry share a configuration borrowed
+ * through synchronous application. */
 typedef struct sixel_gpu_lookup_rgbf32_program_view {
     char const *logical_name;
     char const * const *chunks;
@@ -2744,6 +2751,11 @@ typedef struct sixel_gpu_lookup_rgbf32_program_view {
     unsigned int tile_edge;
     sixel_gpu_rgbf32_prepare_repair_t prepare_repair;
     sixel_gpu_rgbf32_repair_index_t repair_index;
+    sixel_gpu_lookup_rgbf32_build_pass_t const *build_passes;
+    size_t build_pass_count;
+    void const *configuration;
+    size_t configuration_size;
+    char const *source_prefix;
 } sixel_gpu_lookup_rgbf32_program_view_t;
 
 /* A dense RGBFLOAT32 lookup borrows RGB triples and writes caller-owned
@@ -2892,6 +2904,179 @@ struct sixel_gpu_cell_lookup_rgbf32_interface {
  * [classid("lookup/certlut.metal.float32")]
  * coclass lookup_policy_certlut_metal_float32 {
  *     [default] interface gpu_cell_lookup_rgbf32;
+ * };
+ */
+
+/* Dense FP32 point mapping may borrow native input and scratch output. */
+typedef struct sixel_gpu_point_lookup_rgbf32_interface
+    sixel_gpu_point_lookup_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - map dense FP32 RGB queries and publish palette indexes
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("map dense FP32 RGB queries and publish palette indexes")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_point_lookup_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS map_native(in float const *pixels, in size_t pixel_count,
+ *         in float const *palette, in int ncolors, out sixel_index_t *indexes,
+ *         in int scratch, in void *metal_input);
+ *     [const]
+ *     SIXELSTATUS describe_program(in int ncolors,
+ *         out sixel_gpu_lookup_rgbf32_program_view_t *view);
+ * };
+ */
+
+typedef struct sixel_gpu_point_lookup_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_point_lookup_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_point_lookup_rgbf32_interface_t *self);
+    SIXELSTATUS (*map_native)(
+        sixel_gpu_point_lookup_rgbf32_interface_t *self,
+        float const *pixels,
+        size_t pixel_count,
+        float const *palette,
+        int ncolors,
+        sixel_index_t *indexes,
+        int scratch,
+        void *metal_input);
+    SIXELSTATUS (*describe_program)(
+        sixel_gpu_point_lookup_rgbf32_interface_t const *self,
+        int ncolors,
+        sixel_gpu_lookup_rgbf32_program_view_t *view);
+} sixel_gpu_point_lookup_rgbf32_vtbl_t;
+
+struct sixel_gpu_point_lookup_rgbf32_interface {
+    sixel_gpu_point_lookup_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("lookup/eytzinger.metal.float32")]
+ * coclass lookup_policy_eytzinger_metal_float32 {
+ *     [default] interface gpu_point_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/vptree.metal.float32")]
+ * coclass lookup_policy_vptree_metal_float32 {
+ *     [default] interface gpu_point_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/rbc.metal.float32")]
+ * coclass lookup_policy_rbc_metal_float32 {
+ *     [default] interface gpu_point_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/mahalanobis.metal.float32")]
+ * coclass lookup_policy_mahalanobis_metal_float32 {
+ *     [default] interface gpu_point_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/delaunay.metal.float32")]
+ * coclass lookup_policy_delaunay_metal_float32 {
+ *     [default] interface gpu_point_lookup_rgbf32;
+ * };
+ */
+
+/* A null positional request leaves the source samples unperturbed. */
+typedef struct sixel_gpu_fhedt_positional_rgbf32 {
+    int method;
+    int width;
+    float strength;
+    sixel_dither_policy_options_t const *options;
+    unsigned char const *gradient;
+    size_t gradient_size;
+    int gradient_width;
+    int gradient_height;
+} sixel_gpu_fhedt_positional_rgbf32_t;
+
+/* FHEDT carries its grid settings across the palette application boundary. */
+typedef struct sixel_gpu_fhedt_rgbf32_interface
+    sixel_gpu_fhedt_rgbf32_interface_t;
+
+/*
+ * IDL responsibility:
+ * - map FP32 RGB queries through a configured FHEDT grid
+ */
+
+/*
+ * IDL forbidden state:
+ * - frame_history
+ * - terminal_callback
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("map FP32 RGB queries through a configured FHEDT grid")]
+ * [forbid_state("frame_history", "terminal_callback")]
+ * interface gpu_fhedt_rgbf32 {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS map_native(in float const *pixels, in size_t pixel_count,
+ *         in float const *palette, in int ncolors, in int resolution,
+ *         in int refine, in int dist2,
+ *         in gpu_fhedt_positional_rgbf32 const *positional,
+ *         out sixel_index_t *indexes, in int scratch, in void *metal_input);
+ * };
+ */
+
+typedef struct sixel_gpu_fhedt_rgbf32_vtbl {
+    void (*ref)(sixel_gpu_fhedt_rgbf32_interface_t *self);
+    void (*unref)(sixel_gpu_fhedt_rgbf32_interface_t *self);
+    SIXELSTATUS (*map_native)(
+        sixel_gpu_fhedt_rgbf32_interface_t *self,
+        float const *pixels,
+        size_t pixel_count,
+        float const *palette,
+        int ncolors,
+        int resolution,
+        int refine,
+        int dist2,
+        sixel_gpu_fhedt_positional_rgbf32_t const *positional,
+        sixel_index_t *indexes,
+        int scratch,
+        void *metal_input);
+} sixel_gpu_fhedt_rgbf32_vtbl_t;
+
+struct sixel_gpu_fhedt_rgbf32_interface {
+    sixel_gpu_fhedt_rgbf32_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("lookup/fhedt.metal.float32")]
+ * coclass lookup_policy_fhedt_metal_float32 {
+ *     [default] interface gpu_fhedt_rgbf32;
  * };
  */
 

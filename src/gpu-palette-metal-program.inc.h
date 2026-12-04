@@ -10,6 +10,7 @@ typedef struct gpu_native_buffer {
 typedef struct gpu_compiled_program {
     NSString *source;
     NSArray *pipelines;
+    id<MTLComputePipelineState> opaque;
     unsigned int refs;
     struct gpu_compiled_program *next;
 } gpu_compiled_program_t;
@@ -165,6 +166,7 @@ gpu_compiled_unref(gpu_compiled_program_t *compiled)
     if (--compiled->refs != 0) return;
     [compiled->source release];
     [compiled->pipelines release];
+    [compiled->opaque release];
     free(compiled);
 }
 
@@ -250,6 +252,15 @@ gpu_compile(sixel_gpu_lookup_program_view_t const *view,
         if (compiled == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
+        }
+        /* Participating lookup and positional shaders provide this entry.
+         * The regular fused pipeline still handles masks and delta. */
+        function = [library newFunctionWithName:
+            @"sixel_gpu_fused_opaque_lookup"];
+        if (function != nil) {
+            compiled->opaque = [g_sixel_gpu_metal_device
+                newComputePipelineStateWithFunction:function error:NULL];
+            [function release];
         }
         compiled->source = [source copy];
         compiled->pipelines = [pipelines copy];

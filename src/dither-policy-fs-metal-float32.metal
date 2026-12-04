@@ -27,14 +27,24 @@ constant float fs_float32_weights[] = {
 #else
 #if defined(FS_FP32_LOOKUP_PROGRAM)
 #if defined(FS_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#define FS_FP32_CONFIG constant uchar *configuration [[buffer(12)]],
+#else
+#define FS_FP32_CONFIG
+#endif
 #define FS_FP32_LOOKUP_BUFFER \
     device const uchar *workspace [[buffer(9)]], \
     device const packed_float3 *tail [[buffer(10)]], \
-    device uchar *index_tail [[buffer(11)]],
+    device uchar *index_tail [[buffer(11)]], FS_FP32_CONFIG
 #else
 #define FS_FP32_LOOKUP_BUFFER device const uchar *workspace [[buffer(9)]],
 #endif
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#define FS_FP32_NEAREST(q) \
+    lookup_rgbf32(q, palette, p.colors, workspace, configuration)
+#else
 #define FS_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, workspace)
+#endif
 #else
 #define FS_FP32_LOOKUP_BUFFER
 #define FS_FP32_NEAREST(q) fs_float32_nearest(q, palette, p.colors)
@@ -65,7 +75,9 @@ fs_float32_candidate(float3 source, float3 incoming,
         return source;
     }
     float3 value = source + incoming;
-    if (p.clamp_policy == 3u) {
+    // Every supported limited range contains the nominal gamma cube.
+    if (p.clamp_policy == 3u ||
+            (all(value >= 0.0f) && all(value <= 1.0f))) {
         return value;
     }
     float3 lo = min(source, 0.0f);
@@ -97,6 +109,7 @@ sixel_gpu_palette_rgbf32_fs(
     constant packed_float3 *palette [[buffer(1)]],
 #if defined(FS_FP32_PACKED_RESIDUALS)
     device packed_float3 *a [[buffer(2)]],
+    device packed_float3 *b [[buffer(3)]],
 #else
     device float4 *a [[buffer(2)]],
     device float4 *b [[buffer(3)]],
@@ -175,7 +188,8 @@ sixel_gpu_palette_rgbf32_fs(
             uint sender = uint(sy) * p.width + uint(sx);
 #if defined(FS_FP32_PACKED_RESIDUALS)
             uint version = cycle ^ ((earlier >> i) & 1U);
-            float3 error = float3(a[size_t(sender) * 2U + version]);
+            float3 error = version == 0u ? float3(a[sender])
+                                         : float3(b[sender]);
 #else
             uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
             uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
@@ -207,7 +221,11 @@ sixel_gpu_palette_rgbf32_fs(
     }
     float3 residual = query - float3(palette[index]);
 #if defined(FS_FP32_PACKED_RESIDUALS)
-    a[size_t(pos) * 2U + uint(!initialize && cycle == 0u)] = residual;
+    // The final pass only needs the index. No later phase reads its carry.
+    if (p.step != 7u) {
+        if (!initialize && cycle == 0u) b[pos] = residual;
+        else a[pos] = residual;
+    }
     if (!initialize && cycle != 0u) {
 #if defined(FS_FP32_CELL_LOOKUP)
         if (pos >= p.index_tail) {

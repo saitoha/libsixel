@@ -1,5 +1,5 @@
 /* ANSI-C code produced by gperf version 3.0.3 */
-/* Command-line: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/gperf -C -N sixel_components_serviceid_lookup --language=ANSI-C -k1 -H sixel_components_serviceid_hash -W sixel_components_serviceid_wordlist ../../src/classid-service.gperf  */
+/* Command-line: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/gperf -C -N sixel_components_serviceid_lookup --language=ANSI-C -k1 -H sixel_components_serviceid_hash -W sixel_components_serviceid_wordlist ../../../src/classid-service.gperf  */
 
 #if !((' ' == 32) && ('!' == 33) && ('"' == 34) && ('#' == 35) \
       && ('%' == 37) && ('&' == 38) && ('\'' == 39) && ('(' == 40) \

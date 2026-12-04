@@ -46,6 +46,10 @@ sixel_gpu_metal_release_frame_pixels(void *storage);
 /* Borrow native input only for the exact pixel pointer owned by the frame. */
 SIXEL_INTERNAL_API void *
 sixel_frame_metal_pixels(sixel_frame_t const *frame, void const *pixels);
+/* The source frame owns the returned buffer through synchronous apply. */
+SIXEL_INTERNAL_API void *
+sixel_frame_get_metal_input(sixel_frame_interface_t const *frame,
+    void const *pixels);
 #define SIXEL_GPU_PALETTE_AUTO_THRESHOLD_DEFAULT 262144U
 
 /* Per-request fault/observation seam for backend integration tests. It is
@@ -286,7 +290,11 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request);
 #if defined(HAVE_METAL)
 void
 sixel_gpu_palette_metal_prepare_async(int method, int lut_policy);
+void sixel_gpu_palette_metal_prepare_fhedt_feedback_async(int, int, int, int);
 void sixel_lookup_gridlut_metal_8bit_prepare_async(void);
+void sixel_lookup_fhedt_metal_8bit_prepare_async(int resolution, int refine,
+    int method);
+void sixel_lookup_delaunay_metal_8bit_prepare_async(int method);
 
 void
 sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy);

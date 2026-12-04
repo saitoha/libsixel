@@ -190,6 +190,10 @@ d_x_dither_execute(d_x_dither_plan_t *plan,
     request.dither_program = &sixel_dither_x_dither_gpu_program;
     request.dest = run->result->indexes;
     request.pixels = source.pixels;
+#if defined(HAVE_METAL)
+    request.metal_input = sixel_frame_get_metal_input(run->source,
+                                                     source.pixels);
+#endif
     request.pixel_count = run->result->pixels;
     request.width = source.width;
     request.height = source.height;

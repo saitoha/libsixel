@@ -149,8 +149,9 @@ kernel void sixel_gpu_delaunay_seeds(
     device uint *table [[buffer(15)]],
     uint cell [[thread_position_in_grid]])
 {
-    int3 q, color, gap;
-    uint best, minimum, distance, i;
+    int3 q, color, gap, low, high, corner, site;
+    uint best, minimum, distance, i, other, a, b;
+    bool certified;
 
     if (cell >= 4096u) {
         return;
@@ -172,18 +173,39 @@ kernel void sixel_gpu_delaunay_seeds(
             best = i;
         }
     }
-    table[131328u + cell] = best;
+    // Certify the whole discrete cell against the seed's neighbors.
+    // The closest integer corner minimizes the affine distance gap.
+    low = int3(cell >> 8, (cell >> 4) & 15u, cell & 15u) * 16;
+    high = low + 15;
+    site = delaunay_color(palette, best);
+    certified = true;
+    for (i = 0u; i < table[131072u + best]; ++i) {
+        other = table[best * 256u + i] & 255u;
+        color = delaunay_color(palette, other);
+        corner = select(low, high, color > site);
+        a = delaunay_distance(corner, color);
+        b = delaunay_distance(corner, site);
+        if (a < b || (a == b && other < best)) {
+            certified = false;
+            break;
+        }
+    }
+    table[131328u + cell] = best | (certified ? 0x80000000u : 0u);
 }
 static uint delaunay_palette_lookup(constant uchar *palette,
-    device const uint *table, uchar3 query)
+    device const uint *table, uchar3 query, uint colors)
 {
     uint center, best, previous, at, key, cell;
     uint4 packed, scores;
     int4 dr, dg, db;
 
+    (void)colors;
     cell = (uint(query.x >> 4) << 8) | (uint(query.y >> 4) << 4)
         | uint(query.z >> 4);
     center = table[131328u + cell];
+    if (center >> 31u) {
+        return center & 255u;
+    }
     best = (palette_distance(palette, query, center) << 8) | center;
     /* Closed-cell adjacency retains an improving neighbor until the exact
      * winner is reached. Strict packed-key descent also resolves ties and

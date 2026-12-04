@@ -29,3 +29,33 @@ kernel void lookup_eytzinger_apply(
     finish_pixel(result, params, accumulation, accumulation_valid_mask,
                  accumulation_result_mask, gid, source, best);
 }
+
+/* Accel: LOOKUP-EYTZINGER metal */
+kernel void lookup_eytzinger_apply_direct(
+    device uchar *result [[buffer(0)]],
+    device const packed_uchar3 *pixels [[buffer(1)]],
+    constant uchar *palette [[buffer(2)]],
+#if defined(EYTZINGER_DIRECT_POSITIONAL)
+    device const uchar *blue_noise [[buffer(4)]],
+    device const uchar *gradient [[buffer(5)]],
+#endif
+    constant Params& params [[buffer(6)]],
+    constant uint *ranks [[buffer(10)]],
+    constant EytzingerEntry *sorted [[buffer(11)]],
+    constant EytzingerParams& configuration [[buffer(12)]],
+    device const uchar *tail [[buffer(13)]],
+    constant uint &split [[buffer(14)]],
+    uint gid [[thread_position_in_grid]])
+{
+    if (gid >= params.pixel_count) return;
+    // The runtime binds its one-byte dummy when there is no staged tail.
+    device const packed_uchar3 *staged = (device const packed_uchar3 *)tail;
+    uchar3 q = gid < split ? uchar3(pixels[gid]) : uchar3(staged[gid - split]);
+#if defined(EYTZINGER_DIRECT_POSITIONAL)
+    // Preserve the selected dither's RGB888 query before the search.
+    q = positional_query(q, blue_noise, gradient, params,
+        gid % params.width, gid / params.width, gid);
+#endif
+    result[gid] = uchar(eytzinger_palette_lookup(palette, sorted, ranks,
+                                               configuration, q));
+}

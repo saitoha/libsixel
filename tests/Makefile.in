@@ -269,14 +269,20 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	lookup/6bit/0066_gpu_interleaved_consumers.c \
 	lookup/fhedt/0173_gpu_interleaved_consumers.c \
 	lookup/eytzinger/0063_gpu_interleaved_consumers.c \
+	lookup/eytzinger/0064_metal_float32_indexes.c \
 	lookup/ordered/0088_gpu_interleaved_consumers.c \
 	lookup/vptree/0058_gpu_interleaved_consumers.c \
+	lookup/vptree/0059_metal_float32_indexes.c \
 	lookup/rbc/0085_gpu_interleaved_consumers.c \
+	lookup/rbc/0086_metal_float32_indexes.c \
+	lookup/mahalanobis/0086_metal_float32_indexes.c \
 	lookup/mahalanobis/0085_gpu_interleaved_consumers.c \
 	lookup/certlut/0087_gpu_interleaved_consumers.c \
 	lookup/certlut/0088_metal_float32_indexes.c \
 	lookup/gridlut/0043_gpu_interleaved_consumers.c \
 	lookup/delaunay/0121_gpu_interleaved_consumers.c \
+	lookup/delaunay/0122_metal_float32_indexes.c \
+	lookup/fhedt/0174_metal_float32_indexes.c \
 	_support/processing/gpu-palette/interleaved_common.c \
 	_support/codec/retained_gpu.c _support/codec/band_batch.c \
 	encoder/indexed/0184_core_gpu_body.c \
@@ -1748,14 +1754,20 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/6bit/test_runner-0066_gpu_interleaved_consumers.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/fhedt/test_runner-0173_gpu_interleaved_consumers.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/eytzinger/test_runner-0063_gpu_interleaved_consumers.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/eytzinger/test_runner-0064_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/ordered/test_runner-0088_gpu_interleaved_consumers.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/vptree/test_runner-0058_gpu_interleaved_consumers.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/vptree/test_runner-0059_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/rbc/test_runner-0085_gpu_interleaved_consumers.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/rbc/test_runner-0086_metal_float32_indexes.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/mahalanobis/test_runner-0086_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/mahalanobis/test_runner-0085_gpu_interleaved_consumers.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/certlut/test_runner-0087_gpu_interleaved_consumers.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/certlut/test_runner-0088_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/gridlut/test_runner-0043_gpu_interleaved_consumers.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/delaunay/test_runner-0121_gpu_interleaved_consumers.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/delaunay/test_runner-0122_metal_float32_indexes.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/fhedt/test_runner-0174_metal_float32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/processing/gpu-palette/test_runner-interleaved_common.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/codec/test_runner-retained_gpu.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/codec/test_runner-band_batch.$(OBJEXT) \
@@ -5363,6 +5375,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	lookup/delaunay/$(DEPDIR)/test_runner-0111_gpu_cache.Po \
 	lookup/delaunay/$(DEPDIR)/test_runner-0120_gpu_delaunay_fractional_cache.Po \
 	lookup/delaunay/$(DEPDIR)/test_runner-0121_gpu_interleaved_consumers.Po \
+	lookup/delaunay/$(DEPDIR)/test_runner-0122_metal_float32_indexes.Po \
 	lookup/dispatch/$(DEPDIR)/libfloatlookuptests_la-0014_lookup_float_batch_exact.Plo \
 	lookup/dispatch/$(DEPDIR)/libfloatlookuptests_la-0015_lookup_float_simd_distance.Plo \
 	lookup/dispatch/$(DEPDIR)/test_runner-0001_filter_lookup.Po \
@@ -5377,6 +5390,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	lookup/eytzinger/$(DEPDIR)/test_runner-0001_wire_rgb_eytzinger.Po \
 	lookup/eytzinger/$(DEPDIR)/test_runner-0062_eytzinger_fractional_cache.Po \
 	lookup/eytzinger/$(DEPDIR)/test_runner-0063_gpu_interleaved_consumers.Po \
+	lookup/eytzinger/$(DEPDIR)/test_runner-0064_metal_float32_indexes.Po \
 	lookup/fhedt/$(DEPDIR)/test_runner-0001_filter_fhedt.Po \
 	lookup/fhedt/$(DEPDIR)/test_runner-0099_gpu_reference.Po \
 	lookup/fhedt/$(DEPDIR)/test_runner-0111_gpu_apply.Po \
@@ -5385,6 +5399,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	lookup/fhedt/$(DEPDIR)/test_runner-0147_gpu_r256_compact_table.Po \
 	lookup/fhedt/$(DEPDIR)/test_runner-0171_fhedt_fractional_cache.Po \
 	lookup/fhedt/$(DEPDIR)/test_runner-0173_gpu_interleaved_consumers.Po \
+	lookup/fhedt/$(DEPDIR)/test_runner-0174_metal_float32_indexes.Po \
 	lookup/gridlut/$(DEPDIR)/test_runner-0039_gridlut_instance_isolation.Po \
 	lookup/gridlut/$(DEPDIR)/test_runner-0042_gridlut_fractional_cache.Po \
 	lookup/gridlut/$(DEPDIR)/test_runner-0043_gpu_interleaved_consumers.Po \
@@ -5403,6 +5418,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	lookup/mahalanobis/$(DEPDIR)/test_runner-0056_gpu_float_decline.Po \
 	lookup/mahalanobis/$(DEPDIR)/test_runner-0084_gpu_mahalanobis_fractional_cache.Po \
 	lookup/mahalanobis/$(DEPDIR)/test_runner-0085_gpu_interleaved_consumers.Po \
+	lookup/mahalanobis/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Po \
 	lookup/none/$(DEPDIR)/test_runner-0003_lookup_none_batch_fences.Po \
 	lookup/none/$(DEPDIR)/test_runner-0006_gpu_none_fractional_cache.Po \
 	lookup/none/$(DEPDIR)/test_runner-0010_metal_rgbf32_indexes.Po \
@@ -5428,8 +5444,10 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	lookup/rbc/$(DEPDIR)/test_runner-0056_gpu_float_decline.Po \
 	lookup/rbc/$(DEPDIR)/test_runner-0084_gpu_rbc_fractional_cache.Po \
 	lookup/rbc/$(DEPDIR)/test_runner-0085_gpu_interleaved_consumers.Po \
+	lookup/rbc/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Po \
 	lookup/vptree/$(DEPDIR)/test_runner-0057_gpu_vptree_fractional_cache.Po \
 	lookup/vptree/$(DEPDIR)/test_runner-0058_gpu_interleaved_consumers.Po \
+	lookup/vptree/$(DEPDIR)/test_runner-0059_metal_float32_indexes.Po \
 	palette/alpha/$(DEPDIR)/test_runner-0068_wire_allocation_retry.Po \
 	palette/alpha/$(DEPDIR)/test_runner-0069_disabled_alpha_side_mask.Po \
 	palette/alpha/$(DEPDIR)/test_runner-0075_transparent_offset_ormode_geometry.Po \
@@ -6672,14 +6690,19 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0066_GPU_INTERLEAVED_CONSUMERS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0173_GPU_INTERLEAVED_CONSUMERS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0063_GPU_INTERLEAVED_CONSUMERS \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0064_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0088_GPU_INTERLEAVED_CONSUMERS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0058_GPU_INTERLEAVED_CONSUMERS \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0059_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0085_GPU_INTERLEAVED_CONSUMERS \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0086_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0087_GPU_INTERLEAVED_CONSUMERS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0088_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0043_GPU_INTERLEAVED_CONSUMERS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0048_GPU_INTERLEAVED_CONSUMERS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0121_GPU_INTERLEAVED_CONSUMERS \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0122_METAL_FLOAT32_INDEXES \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0174_METAL_FLOAT32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0008_GPU_SCALAR_EQUIVALENCE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0049_GPU_SCALAR_EQUIVALENCE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0056_GPU_BLUE_RECONFIGURE \
@@ -12116,14 +12139,20 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/6bit/0066_gpu_interleaved_consumers.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/fhedt/0173_gpu_interleaved_consumers.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/eytzinger/0063_gpu_interleaved_consumers.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/eytzinger/0064_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/ordered/0088_gpu_interleaved_consumers.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/vptree/0058_gpu_interleaved_consumers.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/vptree/0059_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/rbc/0085_gpu_interleaved_consumers.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/rbc/0086_metal_float32_indexes.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/mahalanobis/0086_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/mahalanobis/0085_gpu_interleaved_consumers.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/certlut/0087_gpu_interleaved_consumers.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/certlut/0088_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/gridlut/0043_gpu_interleaved_consumers.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/delaunay/0121_gpu_interleaved_consumers.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/delaunay/0122_metal_float32_indexes.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/fhedt/0174_metal_float32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/processing/gpu-palette/interleaved_common.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/codec/retained_gpu.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/codec/band_batch.c \
@@ -13936,15 +13965,30 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	lookup/6bit/0067_metal_float32_wire.t \
 	lookup/fhedt/0173_gpu_interleaved_consumers.t \
 	lookup/eytzinger/0063_gpu_interleaved_consumers.t \
+	lookup/eytzinger/0064_metal_float32_indexes.t \
 	lookup/ordered/0088_gpu_interleaved_consumers.t \
 	lookup/vptree/0058_gpu_interleaved_consumers.t \
+	lookup/vptree/0059_metal_float32_indexes.t \
 	lookup/rbc/0085_gpu_interleaved_consumers.t \
+	lookup/rbc/0086_metal_float32_indexes.t \
+	lookup/mahalanobis/0086_metal_float32_indexes.t \
 	lookup/mahalanobis/0085_gpu_interleaved_consumers.t \
 	lookup/certlut/0087_gpu_interleaved_consumers.t \
 	lookup/certlut/0088_metal_float32_indexes.t \
 	lookup/gridlut/0043_gpu_interleaved_consumers.t \
 	lookup/blockcull/0048_gpu_interleaved_consumers.t \
 	lookup/delaunay/0121_gpu_interleaved_consumers.t \
+	lookup/delaunay/0122_metal_float32_indexes.t \
+	lookup/fhedt/0174_metal_float32_indexes.t \
+	lookup/fhedt/0175_metal_float32_fs_indexes.t \
+	lookup/fhedt/0176_metal_float32_atkinson_indexes.t \
+	lookup/fhedt/0177_metal_float32_jajuni_indexes.t \
+	lookup/fhedt/0178_metal_float32_stucki_indexes.t \
+	lookup/fhedt/0179_metal_float32_burkes_indexes.t \
+	lookup/fhedt/0180_metal_float32_sierra1_indexes.t \
+	lookup/fhedt/0181_metal_float32_sierra2_indexes.t \
+	lookup/fhedt/0182_metal_float32_sierra3_indexes.t \
+	lookup/fhedt/0183_metal_float32_lso2_indexes.t \
 	lookup/none/0008_gpu_scalar_equivalence.t \
 	lookup/blockcull/0049_gpu_scalar_equivalence.t \
 	lookup/ordered/0089_float_policy_identity.t \
@@ -20753,6 +20797,9 @@ lookup/eytzinger/$(DEPDIR)/$(am__dirstamp):
 lookup/eytzinger/test_runner-0063_gpu_interleaved_consumers.$(OBJEXT):  \
 	lookup/eytzinger/$(am__dirstamp) \
 	lookup/eytzinger/$(DEPDIR)/$(am__dirstamp)
+lookup/eytzinger/test_runner-0064_metal_float32_indexes.$(OBJEXT):  \
+	lookup/eytzinger/$(am__dirstamp) \
+	lookup/eytzinger/$(DEPDIR)/$(am__dirstamp)
 lookup/ordered/test_runner-0088_gpu_interleaved_consumers.$(OBJEXT):  \
 	lookup/ordered/$(am__dirstamp) \
 	lookup/ordered/$(DEPDIR)/$(am__dirstamp)
@@ -20765,6 +20812,9 @@ lookup/vptree/$(DEPDIR)/$(am__dirstamp):
 lookup/vptree/test_runner-0058_gpu_interleaved_consumers.$(OBJEXT):  \
 	lookup/vptree/$(am__dirstamp) \
 	lookup/vptree/$(DEPDIR)/$(am__dirstamp)
+lookup/vptree/test_runner-0059_metal_float32_indexes.$(OBJEXT):  \
+	lookup/vptree/$(am__dirstamp) \
+	lookup/vptree/$(DEPDIR)/$(am__dirstamp)
 lookup/rbc/$(am__dirstamp):
 	@$(MKDIR_P) lookup/rbc
 	@: >>lookup/rbc/$(am__dirstamp)
@@ -20774,12 +20824,18 @@ lookup/rbc/$(DEPDIR)/$(am__dirstamp):
 lookup/rbc/test_runner-0085_gpu_interleaved_consumers.$(OBJEXT):  \
 	lookup/rbc/$(am__dirstamp) \
 	lookup/rbc/$(DEPDIR)/$(am__dirstamp)
+lookup/rbc/test_runner-0086_metal_float32_indexes.$(OBJEXT):  \
+	lookup/rbc/$(am__dirstamp) \
+	lookup/rbc/$(DEPDIR)/$(am__dirstamp)
 lookup/mahalanobis/$(am__dirstamp):
 	@$(MKDIR_P) lookup/mahalanobis
 	@: >>lookup/mahalanobis/$(am__dirstamp)
 lookup/mahalanobis/$(DEPDIR)/$(am__dirstamp):
 	@$(MKDIR_P) lookup/mahalanobis/$(DEPDIR)
 	@: >>lookup/mahalanobis/$(DEPDIR)/$(am__dirstamp)
+lookup/mahalanobis/test_runner-0086_metal_float32_indexes.$(OBJEXT):  \
+	lookup/mahalanobis/$(am__dirstamp) \
+	lookup/mahalanobis/$(DEPDIR)/$(am__dirstamp)
 lookup/mahalanobis/test_runner-0085_gpu_interleaved_consumers.$(OBJEXT):  \
 	lookup/mahalanobis/$(am__dirstamp) \
 	lookup/mahalanobis/$(DEPDIR)/$(am__dirstamp)
@@ -20801,6 +20857,12 @@ lookup/gridlut/test_runner-0043_gpu_interleaved_consumers.$(OBJEXT):  \
 lookup/delaunay/test_runner-0121_gpu_interleaved_consumers.$(OBJEXT):  \
 	lookup/delaunay/$(am__dirstamp) \
 	lookup/delaunay/$(DEPDIR)/$(am__dirstamp)
+lookup/delaunay/test_runner-0122_metal_float32_indexes.$(OBJEXT):  \
+	lookup/delaunay/$(am__dirstamp) \
+	lookup/delaunay/$(DEPDIR)/$(am__dirstamp)
+lookup/fhedt/test_runner-0174_metal_float32_indexes.$(OBJEXT):  \
+	lookup/fhedt/$(am__dirstamp) \
+	lookup/fhedt/$(DEPDIR)/$(am__dirstamp)
 _support/processing/gpu-palette/test_runner-interleaved_common.$(OBJEXT):  \
 	_support/processing/gpu-palette/$(am__dirstamp) \
 	_support/processing/gpu-palette/$(DEPDIR)/$(am__dirstamp)
@@ -29004,6 +29066,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/delaunay/$(DEPDIR)/test_runner-0111_gpu_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/delaunay/$(DEPDIR)/test_runner-0120_gpu_delaunay_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/delaunay/$(DEPDIR)/test_runner-0121_gpu_interleaved_consumers.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/delaunay/$(DEPDIR)/test_runner-0122_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/dispatch/$(DEPDIR)/libfloatlookuptests_la-0014_lookup_float_batch_exact.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/dispatch/$(DEPDIR)/libfloatlookuptests_la-0015_lookup_float_simd_distance.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/dispatch/$(DEPDIR)/test_runner-0001_filter_lookup.Po@am__quote@ # am--include-marker
@@ -29018,6 +29081,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/eytzinger/$(DEPDIR)/test_runner-0001_wire_rgb_eytzinger.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/eytzinger/$(DEPDIR)/test_runner-0062_eytzinger_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/eytzinger/$(DEPDIR)/test_runner-0063_gpu_interleaved_consumers.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/eytzinger/$(DEPDIR)/test_runner-0064_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/fhedt/$(DEPDIR)/test_runner-0001_filter_fhedt.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/fhedt/$(DEPDIR)/test_runner-0099_gpu_reference.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/fhedt/$(DEPDIR)/test_runner-0111_gpu_apply.Po@am__quote@ # am--include-marker
@@ -29026,6 +29090,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/fhedt/$(DEPDIR)/test_runner-0147_gpu_r256_compact_table.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/fhedt/$(DEPDIR)/test_runner-0171_fhedt_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/fhedt/$(DEPDIR)/test_runner-0173_gpu_interleaved_consumers.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/fhedt/$(DEPDIR)/test_runner-0174_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/gridlut/$(DEPDIR)/test_runner-0039_gridlut_instance_isolation.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/gridlut/$(DEPDIR)/test_runner-0042_gridlut_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/gridlut/$(DEPDIR)/test_runner-0043_gpu_interleaved_consumers.Po@am__quote@ # am--include-marker
@@ -29044,6 +29109,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/mahalanobis/$(DEPDIR)/test_runner-0056_gpu_float_decline.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/mahalanobis/$(DEPDIR)/test_runner-0084_gpu_mahalanobis_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/mahalanobis/$(DEPDIR)/test_runner-0085_gpu_interleaved_consumers.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/mahalanobis/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0003_lookup_none_batch_fences.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0006_gpu_none_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0010_metal_rgbf32_indexes.Po@am__quote@ # am--include-marker
@@ -29069,8 +29135,10 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/rbc/$(DEPDIR)/test_runner-0056_gpu_float_decline.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/rbc/$(DEPDIR)/test_runner-0084_gpu_rbc_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/rbc/$(DEPDIR)/test_runner-0085_gpu_interleaved_consumers.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/rbc/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/vptree/$(DEPDIR)/test_runner-0057_gpu_vptree_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/vptree/$(DEPDIR)/test_runner-0058_gpu_interleaved_consumers.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/vptree/$(DEPDIR)/test_runner-0059_metal_float32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@palette/alpha/$(DEPDIR)/test_runner-0068_wire_allocation_retry.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@palette/alpha/$(DEPDIR)/test_runner-0069_disabled_alpha_side_mask.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@palette/alpha/$(DEPDIR)/test_runner-0075_transparent_offset_ormode_geometry.Po@am__quote@ # am--include-marker
@@ -31053,6 +31121,20 @@ lookup/eytzinger/test_runner-0063_gpu_interleaved_consumers.obj: lookup/eytzinge
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/eytzinger/test_runner-0063_gpu_interleaved_consumers.obj `if test -f 'lookup/eytzinger/0063_gpu_interleaved_consumers.c'; then $(CYGPATH_W) 'lookup/eytzinger/0063_gpu_interleaved_consumers.c'; else $(CYGPATH_W) '$(srcdir)/lookup/eytzinger/0063_gpu_interleaved_consumers.c'; fi`
 
+lookup/eytzinger/test_runner-0064_metal_float32_indexes.o: lookup/eytzinger/0064_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/eytzinger/test_runner-0064_metal_float32_indexes.o -MD -MP -MF lookup/eytzinger/$(DEPDIR)/test_runner-0064_metal_float32_indexes.Tpo -c -o lookup/eytzinger/test_runner-0064_metal_float32_indexes.o `test -f 'lookup/eytzinger/0064_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/eytzinger/0064_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/eytzinger/$(DEPDIR)/test_runner-0064_metal_float32_indexes.Tpo lookup/eytzinger/$(DEPDIR)/test_runner-0064_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/eytzinger/0064_metal_float32_indexes.c' object='lookup/eytzinger/test_runner-0064_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/eytzinger/test_runner-0064_metal_float32_indexes.o `test -f 'lookup/eytzinger/0064_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/eytzinger/0064_metal_float32_indexes.c
+
+lookup/eytzinger/test_runner-0064_metal_float32_indexes.obj: lookup/eytzinger/0064_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/eytzinger/test_runner-0064_metal_float32_indexes.obj -MD -MP -MF lookup/eytzinger/$(DEPDIR)/test_runner-0064_metal_float32_indexes.Tpo -c -o lookup/eytzinger/test_runner-0064_metal_float32_indexes.obj `if test -f 'lookup/eytzinger/0064_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/eytzinger/0064_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/eytzinger/0064_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/eytzinger/$(DEPDIR)/test_runner-0064_metal_float32_indexes.Tpo lookup/eytzinger/$(DEPDIR)/test_runner-0064_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/eytzinger/0064_metal_float32_indexes.c' object='lookup/eytzinger/test_runner-0064_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/eytzinger/test_runner-0064_metal_float32_indexes.obj `if test -f 'lookup/eytzinger/0064_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/eytzinger/0064_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/eytzinger/0064_metal_float32_indexes.c'; fi`
+
 lookup/ordered/test_runner-0088_gpu_interleaved_consumers.o: lookup/ordered/0088_gpu_interleaved_consumers.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/ordered/test_runner-0088_gpu_interleaved_consumers.o -MD -MP -MF lookup/ordered/$(DEPDIR)/test_runner-0088_gpu_interleaved_consumers.Tpo -c -o lookup/ordered/test_runner-0088_gpu_interleaved_consumers.o `test -f 'lookup/ordered/0088_gpu_interleaved_consumers.c' || echo '$(srcdir)/'`lookup/ordered/0088_gpu_interleaved_consumers.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/ordered/$(DEPDIR)/test_runner-0088_gpu_interleaved_consumers.Tpo lookup/ordered/$(DEPDIR)/test_runner-0088_gpu_interleaved_consumers.Po
@@ -31081,6 +31163,20 @@ lookup/vptree/test_runner-0058_gpu_interleaved_consumers.obj: lookup/vptree/0058
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/vptree/test_runner-0058_gpu_interleaved_consumers.obj `if test -f 'lookup/vptree/0058_gpu_interleaved_consumers.c'; then $(CYGPATH_W) 'lookup/vptree/0058_gpu_interleaved_consumers.c'; else $(CYGPATH_W) '$(srcdir)/lookup/vptree/0058_gpu_interleaved_consumers.c'; fi`
 
+lookup/vptree/test_runner-0059_metal_float32_indexes.o: lookup/vptree/0059_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/vptree/test_runner-0059_metal_float32_indexes.o -MD -MP -MF lookup/vptree/$(DEPDIR)/test_runner-0059_metal_float32_indexes.Tpo -c -o lookup/vptree/test_runner-0059_metal_float32_indexes.o `test -f 'lookup/vptree/0059_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/vptree/0059_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/vptree/$(DEPDIR)/test_runner-0059_metal_float32_indexes.Tpo lookup/vptree/$(DEPDIR)/test_runner-0059_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/vptree/0059_metal_float32_indexes.c' object='lookup/vptree/test_runner-0059_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/vptree/test_runner-0059_metal_float32_indexes.o `test -f 'lookup/vptree/0059_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/vptree/0059_metal_float32_indexes.c
+
+lookup/vptree/test_runner-0059_metal_float32_indexes.obj: lookup/vptree/0059_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/vptree/test_runner-0059_metal_float32_indexes.obj -MD -MP -MF lookup/vptree/$(DEPDIR)/test_runner-0059_metal_float32_indexes.Tpo -c -o lookup/vptree/test_runner-0059_metal_float32_indexes.obj `if test -f 'lookup/vptree/0059_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/vptree/0059_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/vptree/0059_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/vptree/$(DEPDIR)/test_runner-0059_metal_float32_indexes.Tpo lookup/vptree/$(DEPDIR)/test_runner-0059_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/vptree/0059_metal_float32_indexes.c' object='lookup/vptree/test_runner-0059_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/vptree/test_runner-0059_metal_float32_indexes.obj `if test -f 'lookup/vptree/0059_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/vptree/0059_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/vptree/0059_metal_float32_indexes.c'; fi`
+
 lookup/rbc/test_runner-0085_gpu_interleaved_consumers.o: lookup/rbc/0085_gpu_interleaved_consumers.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/rbc/test_runner-0085_gpu_interleaved_consumers.o -MD -MP -MF lookup/rbc/$(DEPDIR)/test_runner-0085_gpu_interleaved_consumers.Tpo -c -o lookup/rbc/test_runner-0085_gpu_interleaved_consumers.o `test -f 'lookup/rbc/0085_gpu_interleaved_consumers.c' || echo '$(srcdir)/'`lookup/rbc/0085_gpu_interleaved_consumers.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/rbc/$(DEPDIR)/test_runner-0085_gpu_interleaved_consumers.Tpo lookup/rbc/$(DEPDIR)/test_runner-0085_gpu_interleaved_consumers.Po
@@ -31094,6 +31190,34 @@ lookup/rbc/test_runner-0085_gpu_interleaved_consumers.obj: lookup/rbc/0085_gpu_i
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/rbc/0085_gpu_interleaved_consumers.c' object='lookup/rbc/test_runner-0085_gpu_interleaved_consumers.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/rbc/test_runner-0085_gpu_interleaved_consumers.obj `if test -f 'lookup/rbc/0085_gpu_interleaved_consumers.c'; then $(CYGPATH_W) 'lookup/rbc/0085_gpu_interleaved_consumers.c'; else $(CYGPATH_W) '$(srcdir)/lookup/rbc/0085_gpu_interleaved_consumers.c'; fi`
+
+lookup/rbc/test_runner-0086_metal_float32_indexes.o: lookup/rbc/0086_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/rbc/test_runner-0086_metal_float32_indexes.o -MD -MP -MF lookup/rbc/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Tpo -c -o lookup/rbc/test_runner-0086_metal_float32_indexes.o `test -f 'lookup/rbc/0086_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/rbc/0086_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/rbc/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Tpo lookup/rbc/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/rbc/0086_metal_float32_indexes.c' object='lookup/rbc/test_runner-0086_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/rbc/test_runner-0086_metal_float32_indexes.o `test -f 'lookup/rbc/0086_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/rbc/0086_metal_float32_indexes.c
+
+lookup/rbc/test_runner-0086_metal_float32_indexes.obj: lookup/rbc/0086_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/rbc/test_runner-0086_metal_float32_indexes.obj -MD -MP -MF lookup/rbc/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Tpo -c -o lookup/rbc/test_runner-0086_metal_float32_indexes.obj `if test -f 'lookup/rbc/0086_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/rbc/0086_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/rbc/0086_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/rbc/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Tpo lookup/rbc/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/rbc/0086_metal_float32_indexes.c' object='lookup/rbc/test_runner-0086_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/rbc/test_runner-0086_metal_float32_indexes.obj `if test -f 'lookup/rbc/0086_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/rbc/0086_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/rbc/0086_metal_float32_indexes.c'; fi`
+
+lookup/mahalanobis/test_runner-0086_metal_float32_indexes.o: lookup/mahalanobis/0086_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/mahalanobis/test_runner-0086_metal_float32_indexes.o -MD -MP -MF lookup/mahalanobis/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Tpo -c -o lookup/mahalanobis/test_runner-0086_metal_float32_indexes.o `test -f 'lookup/mahalanobis/0086_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/mahalanobis/0086_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/mahalanobis/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Tpo lookup/mahalanobis/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/mahalanobis/0086_metal_float32_indexes.c' object='lookup/mahalanobis/test_runner-0086_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/mahalanobis/test_runner-0086_metal_float32_indexes.o `test -f 'lookup/mahalanobis/0086_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/mahalanobis/0086_metal_float32_indexes.c
+
+lookup/mahalanobis/test_runner-0086_metal_float32_indexes.obj: lookup/mahalanobis/0086_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/mahalanobis/test_runner-0086_metal_float32_indexes.obj -MD -MP -MF lookup/mahalanobis/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Tpo -c -o lookup/mahalanobis/test_runner-0086_metal_float32_indexes.obj `if test -f 'lookup/mahalanobis/0086_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/mahalanobis/0086_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/mahalanobis/0086_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/mahalanobis/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Tpo lookup/mahalanobis/$(DEPDIR)/test_runner-0086_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/mahalanobis/0086_metal_float32_indexes.c' object='lookup/mahalanobis/test_runner-0086_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/mahalanobis/test_runner-0086_metal_float32_indexes.obj `if test -f 'lookup/mahalanobis/0086_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/mahalanobis/0086_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/mahalanobis/0086_metal_float32_indexes.c'; fi`
 
 lookup/mahalanobis/test_runner-0085_gpu_interleaved_consumers.o: lookup/mahalanobis/0085_gpu_interleaved_consumers.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/mahalanobis/test_runner-0085_gpu_interleaved_consumers.o -MD -MP -MF lookup/mahalanobis/$(DEPDIR)/test_runner-0085_gpu_interleaved_consumers.Tpo -c -o lookup/mahalanobis/test_runner-0085_gpu_interleaved_consumers.o `test -f 'lookup/mahalanobis/0085_gpu_interleaved_consumers.c' || echo '$(srcdir)/'`lookup/mahalanobis/0085_gpu_interleaved_consumers.c
@@ -31164,6 +31288,34 @@ lookup/delaunay/test_runner-0121_gpu_interleaved_consumers.obj: lookup/delaunay/
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/delaunay/0121_gpu_interleaved_consumers.c' object='lookup/delaunay/test_runner-0121_gpu_interleaved_consumers.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/delaunay/test_runner-0121_gpu_interleaved_consumers.obj `if test -f 'lookup/delaunay/0121_gpu_interleaved_consumers.c'; then $(CYGPATH_W) 'lookup/delaunay/0121_gpu_interleaved_consumers.c'; else $(CYGPATH_W) '$(srcdir)/lookup/delaunay/0121_gpu_interleaved_consumers.c'; fi`
+
+lookup/delaunay/test_runner-0122_metal_float32_indexes.o: lookup/delaunay/0122_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/delaunay/test_runner-0122_metal_float32_indexes.o -MD -MP -MF lookup/delaunay/$(DEPDIR)/test_runner-0122_metal_float32_indexes.Tpo -c -o lookup/delaunay/test_runner-0122_metal_float32_indexes.o `test -f 'lookup/delaunay/0122_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/delaunay/0122_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/delaunay/$(DEPDIR)/test_runner-0122_metal_float32_indexes.Tpo lookup/delaunay/$(DEPDIR)/test_runner-0122_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/delaunay/0122_metal_float32_indexes.c' object='lookup/delaunay/test_runner-0122_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/delaunay/test_runner-0122_metal_float32_indexes.o `test -f 'lookup/delaunay/0122_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/delaunay/0122_metal_float32_indexes.c
+
+lookup/delaunay/test_runner-0122_metal_float32_indexes.obj: lookup/delaunay/0122_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/delaunay/test_runner-0122_metal_float32_indexes.obj -MD -MP -MF lookup/delaunay/$(DEPDIR)/test_runner-0122_metal_float32_indexes.Tpo -c -o lookup/delaunay/test_runner-0122_metal_float32_indexes.obj `if test -f 'lookup/delaunay/0122_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/delaunay/0122_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/delaunay/0122_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/delaunay/$(DEPDIR)/test_runner-0122_metal_float32_indexes.Tpo lookup/delaunay/$(DEPDIR)/test_runner-0122_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/delaunay/0122_metal_float32_indexes.c' object='lookup/delaunay/test_runner-0122_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/delaunay/test_runner-0122_metal_float32_indexes.obj `if test -f 'lookup/delaunay/0122_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/delaunay/0122_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/delaunay/0122_metal_float32_indexes.c'; fi`
+
+lookup/fhedt/test_runner-0174_metal_float32_indexes.o: lookup/fhedt/0174_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/fhedt/test_runner-0174_metal_float32_indexes.o -MD -MP -MF lookup/fhedt/$(DEPDIR)/test_runner-0174_metal_float32_indexes.Tpo -c -o lookup/fhedt/test_runner-0174_metal_float32_indexes.o `test -f 'lookup/fhedt/0174_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/fhedt/0174_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/fhedt/$(DEPDIR)/test_runner-0174_metal_float32_indexes.Tpo lookup/fhedt/$(DEPDIR)/test_runner-0174_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/fhedt/0174_metal_float32_indexes.c' object='lookup/fhedt/test_runner-0174_metal_float32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/fhedt/test_runner-0174_metal_float32_indexes.o `test -f 'lookup/fhedt/0174_metal_float32_indexes.c' || echo '$(srcdir)/'`lookup/fhedt/0174_metal_float32_indexes.c
+
+lookup/fhedt/test_runner-0174_metal_float32_indexes.obj: lookup/fhedt/0174_metal_float32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/fhedt/test_runner-0174_metal_float32_indexes.obj -MD -MP -MF lookup/fhedt/$(DEPDIR)/test_runner-0174_metal_float32_indexes.Tpo -c -o lookup/fhedt/test_runner-0174_metal_float32_indexes.obj `if test -f 'lookup/fhedt/0174_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/fhedt/0174_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/fhedt/0174_metal_float32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/fhedt/$(DEPDIR)/test_runner-0174_metal_float32_indexes.Tpo lookup/fhedt/$(DEPDIR)/test_runner-0174_metal_float32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/fhedt/0174_metal_float32_indexes.c' object='lookup/fhedt/test_runner-0174_metal_float32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/fhedt/test_runner-0174_metal_float32_indexes.obj `if test -f 'lookup/fhedt/0174_metal_float32_indexes.c'; then $(CYGPATH_W) 'lookup/fhedt/0174_metal_float32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/fhedt/0174_metal_float32_indexes.c'; fi`
 
 _support/processing/gpu-palette/test_runner-interleaved_common.o: _support/processing/gpu-palette/interleaved_common.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT _support/processing/gpu-palette/test_runner-interleaved_common.o -MD -MP -MF _support/processing/gpu-palette/$(DEPDIR)/test_runner-interleaved_common.Tpo -c -o _support/processing/gpu-palette/test_runner-interleaved_common.o `test -f '_support/processing/gpu-palette/interleaved_common.c' || echo '$(srcdir)/'`_support/processing/gpu-palette/interleaved_common.c

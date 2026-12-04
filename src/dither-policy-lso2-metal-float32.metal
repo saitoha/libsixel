@@ -5,7 +5,7 @@ using namespace metal;
 struct Lso2Float32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
-    float margin, deadzone_squared;
+    float margin;
     uint index_tail;
 };
 
@@ -20,11 +20,17 @@ constant int2 lso2_float32_offsets[] = {
     lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], \
                               simd, true)
 #elif defined(LSO2_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#define LSO2_FP32_CONFIG constant uchar *config [[buffer(13)]],
+#define LSO2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup, config)
+#else
+#define LSO2_FP32_CONFIG
+#define LSO2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#endif
 #define LSO2_FP32_LOOKUP_BUFFER \
     device const uchar *lookup [[buffer(10)]], \
     device const packed_float3 *tail [[buffer(11)]], \
-    device uchar *index_tail [[buffer(12)]],
-#define LSO2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+    device uchar *index_tail [[buffer(12)]], LSO2_FP32_CONFIG
 #elif defined(LSO2_FP32_LOOKUP_PROGRAM)
 #define LSO2_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
 #define LSO2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
@@ -56,15 +62,49 @@ lso2_float32_nearest(float3 query, constant float4 *palette,
 
 #endif
 
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+template <bool Interior>
+static float3
+lso2_float32_incoming(device const packed_float3 *a,
+    device const packed_float3 *b, constant float *weights,
+    uint x, uint y, uint pos, uint earlier, uint cycle,
+    constant Lso2Float32Params &p)
+{
+#pragma clang fp contract(off)
+    int direction = p.serpentine && (y & 1u) ? -1 : 1;
+    int previous = p.serpentine ? -direction : direction;
+    float3 incoming(0.0f);
+#pragma clang loop unroll(full)
+    for (uint i = 0u; i < 6u; ++i) {
+        int2 offset = lso2_float32_offsets[i];
+        int dx = offset.x * (offset.y == 1 ? previous : direction);
+        int sx = int(x) - dx;
+        if (!Interior && (y < uint(offset.y) || sx < 0 || sx >= int(p.width)))
+            continue;
+        uint from = pos - uint(offset.y) * p.width - uint(dx);
+        device const packed_float3 *state =
+            (cycle ^ ((earlier >> i) & 1u)) != 0u ? b : a;
+        float3 residue = float3(state[from]);
+        uint3 row = uint3(min(abs(residue) * 255.0f + 0.5f, 255.0f));
+        uint coeff = i * 256u;
+        incoming += residue * float3(weights[coeff + row.x],
+                                    weights[coeff + row.y],
+                                    weights[coeff + row.z]);
+    }
+    return incoming;
+}
+#endif
+
 static float3
 lso2_float32_candidate(float3 source, float3 incoming,
                      constant Lso2Float32Params &p)
 {
-    if (dot(incoming, incoming) < p.deadzone_squared) {
-        return source;
-    }
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#pragma clang fp contract(off)
+#endif
     float3 value = source + incoming;
-    if (p.clamp_policy == 3u) {
+    if (p.clamp_policy == 3u ||
+            (all(value >= 0.0f) && all(value <= 1.0f))) {
         return value;
     }
     float3 lo = min(source, 0.0f);
@@ -161,8 +201,18 @@ sixel_gpu_palette_rgbf32_lso2(
     // Each phase reads the old residuals for its own phase and the new
     // ones of earlier phases. No thread reads a same-dispatch write.
     uint cycle = p.step / 4u;
+    uint pos = y * p.width + x;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+        // Avoid six bounds checks when the entire stencil fits.
+        if (x >= 4u && x + 4u < p.width && y >= 4u)
+            incoming = lso2_float32_incoming<true>(a, b, weights, x, y,
+                                                  pos, earlier, cycle, p);
+        else
+            incoming = lso2_float32_incoming<false>(a, b, weights, x, y,
+                                                   pos, earlier, cycle, p);
+#else
 #pragma clang loop unroll(full)
         for (uint i = 0; i < 6u; ++i) {
             int sy = int(y) - lso2_float32_offsets[i].y;
@@ -183,9 +233,9 @@ sixel_gpu_palette_rgbf32_lso2(
             incoming += error * float3(weights[8u * row.x + i],
                                        weights[8u * row.y + i],
                                        weights[8u * row.z + i]);
-            }
+        }
+#endif
     }
-    uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
     if (active) {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(LSO2_FP32_CELL_LOOKUP)
@@ -207,18 +257,18 @@ sixel_gpu_palette_rgbf32_lso2(
         index = 0u;
     }
     if (initialize) {
-        a[pos] = query - float3(palette[index]);
+        a[pos] = packed_float3(query - float3(palette[index]));
         return;
     }
     if (cycle == 0u) {
-        b[pos] = query - float3(palette[index]);
+        b[pos] = packed_float3(query - float3(palette[index]));
     } else {
 #if defined(LSO2_FP32_CELL_LOOKUP)
         // No phase reads residuals produced by the final dispatch.
         if (p.step != 7u)
 #endif
         {
-            a[pos] = query - float3(palette[index]);
+            a[pos] = packed_float3(query - float3(palette[index]));
         }
 #if defined(LSO2_FP32_CELL_LOOKUP)
         device uchar *out = pos < p.index_tail ? indexes + pos

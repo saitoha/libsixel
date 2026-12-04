@@ -1,5 +1,5 @@
-/* Accel: LOOKUP-FHEDT metal */
-kernel void lookup_fhedt_apply(
+/* Accel: LOOKUP-DELAUNAY metal */
+kernel void lookup_delaunay_apply(
     device uchar *result [[buffer(0)]],
     device const uchar *pixels [[buffer(1)]],
     constant uchar *palette [[buffer(2)]],
@@ -22,7 +22,8 @@ kernel void lookup_fhedt_apply(
                       gid, query, source)) {
         return;
     }
-    best = fhedt_palette_lookup(palette, lookup_storage, query, params);
+    best = delaunay_palette_lookup(palette, lookup_storage, query,
+                                   params.ncolors);
     finish_pixel(result, params, accumulation, accumulation_valid_mask,
                  accumulation_result_mask, gid, source, best);
 }

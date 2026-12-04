@@ -7,11 +7,15 @@
 #import <Metal/Metal.h>
 #include <limits.h>
 #include "frame.h"
+#include "gpu-palette.h"
 #include <pthread.h>
+#include <stdio.h>
 #include <string.h>
 #include "dither-policy-lso2-gpu.h"
+#include "dither-policy-lso2-metal-8bit.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
+#include "compat_stub.h"
 #include "palette.h"
 #include "sixel_atomic.h"
 #include "delta-residual.h"
@@ -30,7 +34,7 @@ typedef struct lso2_gpu_params {
     uint32_t metric, columns, rows, tiled, selected_threshold;
     uint32_t selection[128];
     uint32_t batch_stage;
-    uint32_t variable, fused_output, opaque;
+    uint32_t variable, fused_output, opaque, source_split;
     /* Retained pixel of output pixel i, row-major in a plane this wide. */
     uint32_t retained_stride, retained_x, retained_y;
 } lso2_gpu_params_t;
@@ -52,6 +56,9 @@ typedef struct lso2_gpu_plan {
     id<MTLCommandQueue> queue;
     NSArray *pipelines;
     id<MTLBuffer> buffers[19];
+#if __has_include(<Metal/MTLResidencySet.h>)
+    id<MTLResidencySet> residual_residency;
+#endif
     lso2_gpu_params_t params;
 } lso2_gpu_plan_t;
 
@@ -67,6 +74,88 @@ typedef struct lso2_gpu_idle {
 static pthread_mutex_t lso2_gpu_scratch_gate = PTHREAD_MUTEX_INITIALIZER;
 static lso2_gpu_idle_t lso2_gpu_idle[2];
 static unsigned int lso2_gpu_idle_next;
+
+#if __has_include(<Metal/MTLResidencySet.h>)
+static id<MTLBuffer> lso2_gpu_first_state[2];
+static id<MTLResidencySet> lso2_gpu_first_residency;
+static int lso2_gpu_first_owner;
+#endif
+
+/* Bring the first bounded state planes onto the device during palette
+ * construction. The plan takes the pair and its residency request together. */
+int
+sixel_lso2_metal_8bit_prepare_residuals(int width, int height)
+{
+#if __has_include(<Metal/MTLResidencySet.h>)
+    id<MTLDevice> device;
+    MTLResidencySetDescriptor *descriptor;
+    size_t bytes;
+    int ready;
+
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        if (width < 1 || height < 1 || (size_t)width >
+                (80U * 1024U * 1024U) / (32U * (size_t)height))
+            return 0;
+        bytes = (size_t)width * (size_t)height * 16U;
+        ready = 0;
+        (void)pthread_mutex_lock(&lso2_gpu_scratch_gate);
+        if (!lso2_gpu_first_owner &&
+                [lso2_gpu_idle[0].buffers[2] length] < bytes &&
+                [lso2_gpu_idle[1].buffers[2] length] < bytes) {
+            device = MTLCreateSystemDefaultDevice();
+            lso2_gpu_first_state[0] = [device newBufferWithLength:bytes
+                options:MTLResourceStorageModeShared];
+            lso2_gpu_first_state[1] = [device newBufferWithLength:bytes
+                options:MTLResourceStorageModeShared];
+            if (lso2_gpu_first_state[0] != nil &&
+                    lso2_gpu_first_state[1] != nil) {
+                descriptor = [MTLResidencySetDescriptor new];
+                lso2_gpu_first_residency = [device
+                    newResidencySetWithDescriptor:descriptor error:NULL];
+                [descriptor release];
+                [lso2_gpu_first_residency
+                    addAllocation:lso2_gpu_first_state[0]];
+                [lso2_gpu_first_residency
+                    addAllocation:lso2_gpu_first_state[1]];
+                [lso2_gpu_first_residency commit];
+                [lso2_gpu_first_residency requestResidency];
+                ready = lso2_gpu_first_residency != nil;
+                lso2_gpu_first_owner = ready;
+            }
+            if (!ready) {
+                [lso2_gpu_first_state[0] release];
+                [lso2_gpu_first_state[1] release];
+                lso2_gpu_first_state[0] = lso2_gpu_first_state[1] = nil;
+            }
+            [device release];
+        }
+        (void)pthread_mutex_unlock(&lso2_gpu_scratch_gate);
+        return ready;
+    }
+#else
+    (void)width;
+    (void)height;
+#endif
+    return 0;
+}
+
+void
+sixel_lso2_metal_8bit_release_residuals(void)
+{
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        (void)pthread_mutex_lock(&lso2_gpu_scratch_gate);
+        [lso2_gpu_first_residency endResidency];
+        [lso2_gpu_first_residency release];
+        [lso2_gpu_first_state[0] release];
+        [lso2_gpu_first_state[1] release];
+        lso2_gpu_first_residency = nil;
+        lso2_gpu_first_owner = 0;
+        lso2_gpu_first_state[0] = lso2_gpu_first_state[1] = nil;
+        (void)pthread_mutex_unlock(&lso2_gpu_scratch_gate);
+    }
+#endif
+}
 
 static void
 lso2_gpu_recycle(lso2_gpu_plan_t *plan)
@@ -123,6 +212,17 @@ lso2_gpu_borrow(lso2_gpu_plan_t *plan, id<MTLDevice> device,
         }
         break;
     }
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (plan->buffers[2] == nil && plan->buffers[3] == nil &&
+            [lso2_gpu_first_state[0] length] >= lengths[2] &&
+            [lso2_gpu_first_state[0] device] == device) {
+        plan->buffers[2] = lso2_gpu_first_state[0];
+        plan->buffers[3] = lso2_gpu_first_state[1];
+        lso2_gpu_first_state[0] = lso2_gpu_first_state[1] = nil;
+        plan->residual_residency = lso2_gpu_first_residency;
+        lso2_gpu_first_residency = nil;
+    }
+#endif
     (void)pthread_mutex_unlock(&lso2_gpu_scratch_gate);
 }
 
@@ -144,6 +244,8 @@ lso2_gpu_compile(id<MTLDevice> device,
     id<MTLFunction> function;
     id<MTLComputePipelineState> pipeline;
     MTLCompileOptions *options;
+    MTLFunctionConstantValues *constants;
+    unsigned char opaque;
     NSError *error;
     MTLSize limits;
     size_t i, j, threads;
@@ -155,6 +257,7 @@ lso2_gpu_compile(id<MTLDevice> device,
     pipelines = nil;
     library = nil;
     options = nil;
+    constants = nil;
     error = nil;
     status = SIXEL_FEATURE_ERROR;
     [source appendFormat:@"#define LSO2_GPU_BATCH %d\n", view->batch != NULL];
@@ -199,25 +302,46 @@ lso2_gpu_compile(id<MTLDevice> device,
             goto end;
         }
         pipelines = [NSMutableArray array];
-        for (i = 0; i < view->build_pass_count+5+(view->batch != NULL);
-                ++i) {
-            entry = i == view->build_pass_count+5
+        constants = [MTLFunctionConstantValues new];
+        for (i = 0; i < view->build_pass_count +
+                (view->batch != NULL ? 6U : 7U); ++i) {
+            opaque = view->batch == NULL &&
+                i >= view->build_pass_count + 5U;
+            entry = opaque
+                ? @[@"lso2_gpu_initialize", @"lso2_gpu_iterate"][
+                    i - view->build_pass_count - 5U]
+                : i == view->build_pass_count + 5U
                 ? @(view->batch->entry_point)
                 : i < view->build_pass_count
                 ? @(view->build_passes[i].entry_point)
                 : @[@"lso2_gpu_initialize", @"lso2_gpu_iterate",
                     @"lso2_gpu_finish", @"lso2_gpu_solve_tail",
                     @"lso2_gpu_resolve"][i-view->build_pass_count];
-            function = [library newFunctionWithName:entry];
-            if (function == nil) goto end;
+            if (i == view->build_pass_count ||
+                    i == view->build_pass_count + 1U || opaque) {
+                [constants setConstantValue:&opaque type:MTLDataTypeBool
+                                    atIndex:0];
+                function = [library newFunctionWithName:entry
+                    constantValues:constants error:&error];
+            } else {
+                function = [library newFunctionWithName:entry];
+            }
+            if (function == nil) {
+                if (opaque) break;
+                goto end;
+            }
             pipeline = [device newComputePipelineStateWithFunction:function
                 error:&error];
             [function release];
-            if (pipeline == nil) goto end;
+            if (pipeline == nil) {
+                if (opaque) break;
+                goto end;
+            }
             if (inline_lookup && i >= view->build_pass_count &&
-                    i < view->build_pass_count + 2 &&
-                    [pipeline threadExecutionWidth] != 32) {
+                    (i < view->build_pass_count + 2U || opaque) &&
+                    [pipeline threadExecutionWidth] != 32U) {
                 [pipeline release];
+                if (opaque) break;
                 goto end;
             }
             [pipelines addObject:pipeline];
@@ -259,6 +383,7 @@ lso2_gpu_compile(id<MTLDevice> device,
     *result = [pipelines retain];
     status = SIXEL_OK;
 end:
+    [constants release];
     [options release];
     [library release];
     (void)pthread_mutex_unlock(&lso2_gpu_code_gate);
@@ -288,6 +413,12 @@ lso2_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
     if (plan->device != NULL) plan->device->vtbl->unref(plan->device);
     if (plan->output.palette != NULL)
         sixel_wire_palette_unref(plan->output.palette);
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        [plan->residual_residency endResidency];
+        [plan->residual_residency release];
+    }
+#endif
     lso2_gpu_recycle(plan);
     for (i = 0; i < 19; ++i) [plan->buffers[i] release];
     [plan->pipelines release];
@@ -448,12 +579,13 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
     sixel_gpu_lookup_binding_interface_t *binding;
     sixel_gpu_lookup_binding_view_t binding_view;
     sixel_gpu_lookup_build_pass_t const *pass;
-    id<MTLBuffer> workspace;
+    id<MTLBuffer> workspace, prefix;
     id<MTLCommandBuffer> commands;
     id<MTLComputeCommandEncoder> encoder;
     id<MTLComputePipelineState> pipeline;
     lso2_gpu_params_t params;
     size_t pixels, i, y, offset, count, threads, stage, stages;
+    size_t borrowed, input_bytes;
     uint32_t ncolors, zero;
     uint64_t submitted;
     int trace_wait;
@@ -478,6 +610,9 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
             request->delta.selection.cell_thresholds,
             (size_t)params.columns * params.rows);
     pixels = (size_t)params.width*params.height;
+    prefix = nil;
+    input_bytes = 0U;
+    params.source_split = (uint32_t)pixels;
     if (mode != 2) {
         status = sixel_frame_get_work_pixels(request->source, &source);
         if (status != SIXEL_OK) return status;
@@ -495,7 +630,6 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
         /* Retained passes still use the materialized transparency plane. */
         params.opaque = params.fused_output &&
             transparency.transparent_mask == NULL;
-        memcpy([plan->buffers[0] contents], source.pixels, pixels*3);
         if (transparency.transparent_mask != NULL) {
             memcpy([plan->buffers[8] contents], transparency.transparent_mask,
                 pixels);
@@ -573,50 +707,96 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
         [frame_indexes length] >= pixels && [frame_skip length] >= pixels;
     commands = [plan->queue commandBuffer];
     if (commands == nil) { status = SIXEL_BAD_ALLOCATION; goto end; }
+    if (mode != 2) {
+        borrowed = 0U;
+        if (params.opaque) {
+            prefix = sixel_frame_get_metal_input(request->source,
+                                                  source.pixels);
+            if (prefix != nil && [prefix device] == [commands device] &&
+                    [prefix length] >= pixels * 3U) {
+                [prefix retain];
+                borrowed = pixels * 3U;
+            } else {
+                /* Borrow complete pages when the frame has no Metal buffer. */
+                prefix = sixel_gpu_metal_borrow_pages([commands device],
+                    source.pixels, pixels * 3U, 3U, &borrowed);
+            }
+            if (prefix != nil) params.source_split = (uint32_t)(borrowed / 3U);
+        }
+        input_bytes = pixels * 3U - borrowed;
+        if (input_bytes != 0U) {
+            memcpy([plan->buffers[0] contents], source.pixels + borrowed,
+                   input_bytes);
+        }
+    }
     ncolors = params.ncolors;
-    for (i = 0; binding_view.needs_build && i < plan->view.build_pass_count;
-            ++i) {
-        pass = &plan->view.build_passes[i];
+    if (binding_view.needs_build && plan->view.build_pass_count != 0U) {
         encoder = [commands computeCommandEncoder];
-        if (encoder == nil) { status = SIXEL_BAD_ALLOCATION; goto end; }
-        [encoder setComputePipelineState:plan->pipelines[i]];
+        if (encoder == nil) {
+            status = SIXEL_BAD_ALLOCATION;
+            goto end;
+        }
+        /* All builder stages use one tracked workspace. Serial compute
+         * dispatches preserve its producer/consumer order. */
         [encoder setBuffer:plan->buffers[1] offset:0 atIndex:0];
         [encoder setBytes:&ncolors length:sizeof(ncolors) atIndex:1];
         [encoder setBuffer:plan->buffers[12] offset:0 atIndex:2];
         [encoder setBuffer:workspace offset:0 atIndex:3];
-        [encoder dispatchThreadgroups:MTLSizeMake(pass->groups[0],
-            pass->groups[1],pass->groups[2])
-            threadsPerThreadgroup:MTLSizeMake(pass->threads[0],
-                pass->threads[1],pass->threads[2])];
+        for (i = 0; i < plan->view.build_pass_count; ++i) {
+            pass = &plan->view.build_passes[i];
+            [encoder setComputePipelineState:plan->pipelines[i]];
+            [encoder
+                 dispatchThreadgroups:MTLSizeMake(pass->groups[0],
+                     pass->groups[1], pass->groups[2])
+                threadsPerThreadgroup:MTLSizeMake(pass->threads[0],
+                     pass->threads[1], pass->threads[2])];
+        }
         [encoder endEncoding];
     }
+    /* Point dispatches share a serial encoder. Batch lookup still
+     * ends each stage before handing the query plane to another encoder. */
+    encoder = nil;
     for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9U : 10U); ++i) {
         pipeline = plan->pipelines[plan->view.build_pass_count+
             (i == 0 ? 0 : i == 9 ? (mode == 0 ? 2 :
                 mode == 1 ? 3 : 4) : 1)];
+        if (i < 9U && params.fused_output && params.opaque &&
+                params.source_split == pixels && plan->view.batch == NULL &&
+                [plan->pipelines count] == plan->view.build_pass_count + 7U) {
+            pipeline = plan->pipelines[plan->view.build_pass_count +
+                                       (i == 0 ? 5U : 6U)];
+        }
         params.step = i == 0 ? 0 : (uint32_t)(i-1);
         stages = plan->view.batch != NULL && mode != 2 ? 2 : 1;
         for (stage = 0; stage < stages; ++stage) {
             params.batch_stage = stages == 2 ? (uint32_t)stage+1 : 0;
-            encoder = [commands computeCommandEncoder];
-            if (encoder == nil) { status = SIXEL_BAD_ALLOCATION; goto end; }
-            [encoder setComputePipelineState:pipeline];
-            for (y = 0; y < 19; ++y) {
-                if (y == 4) {
-                    [encoder setBytes:&params length:sizeof(params)
-                               atIndex:4];
-                } else if (y == 13) {
-                    [encoder setBuffer:workspace offset:0 atIndex:y];
-                } else if (y == 9 || y == 10) {
-                    [encoder setBuffer:y == 9 ? retained_rgb : retained_valid
-                                offset:0 atIndex:y];
-                } else if ((y == 11 || y == 15) && direct) {
-                    [encoder setBuffer:y == 11 ? frame_indexes : frame_skip
-                                offset:0 atIndex:y];
-                } else {
-                    [encoder setBuffer:plan->buffers[y] offset:0 atIndex:y];
+            if (encoder == nil) {
+                encoder = [commands computeCommandEncoder];
+                if (encoder == nil) {
+                    status = SIXEL_BAD_ALLOCATION;
+                    goto end;
                 }
+                for (y = 0; y < 19; ++y) {
+                    if (y == 4) continue;
+                    if (y == 0 && prefix != nil) {
+                        [encoder setBuffer:prefix offset:0 atIndex:0];
+                    } else if (y == 13) {
+                        [encoder setBuffer:workspace offset:0 atIndex:y];
+                    } else if (y == 9 || y == 10) {
+                        [encoder setBuffer:y == 9
+                            ? retained_rgb : retained_valid offset:0 atIndex:y];
+                    } else if ((y == 11 || y == 15) && direct) {
+                        [encoder setBuffer:y == 11
+                            ? frame_indexes : frame_skip offset:0 atIndex:y];
+                    } else {
+                        [encoder setBuffer:plan->buffers[y] offset:0 atIndex:y];
+                    }
+                }
+                if (i < 9U)
+                    [encoder setBuffer:plan->buffers[0] offset:0 atIndex:19];
             }
+            [encoder setComputePipelineState:pipeline];
+            [encoder setBytes:&params length:sizeof(params) atIndex:4];
             count = i == 0 || i == 9 || plan->view.batch != NULL ? pixels
                 : (size_t)params.tiles_x*((params.height+63)/64)*1024;
             threads = [pipeline maxTotalThreadsPerThreadgroup];
@@ -631,13 +811,17 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
                 [encoder dispatchThreads:MTLSizeMake(count, 1, 1)
                     threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
             }
-            [encoder endEncoding];
+            if (stages == 2) {
+                [encoder endEncoding];
+                encoder = nil;
+            }
             if (stages == 2 && stage == 0) {
                 status = lso2_gpu_encode_batch(plan, commands, workspace);
                 if (status != SIXEL_OK) goto end;
             }
         }
     }
+    [encoder endEncoding];
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
     [commands commit];
@@ -650,6 +834,8 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
         }
         sixel_gpu_metal_trace_wait(commands, wait_path, submitted,
                                    sixel_gpu_metal_host_tick());
+        fprintf(stderr, "LSXGPU3|dither=lso2|input_copy_bytes=%"
+            SIXEL_PRI_SIZE "\n", SIXEL_PRINTF_SIZE(input_bytes));
     }
     sixel_gpu_statistics_record_metal(commands);
     status = [commands status] == MTLCommandBufferStatusCompleted
@@ -664,6 +850,7 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
         memcpy(request->result->skip, [plan->buffers[15] contents], pixels);
     }
 end:
+    [prefix release];
     /* Uncommitted command buffers have no GPU work to drain. Submitted work
      * is always drained above before releasing the exclusive lookup lease. */
     finish = SIXEL_OK;
@@ -847,11 +1034,20 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     sixel_lookup_execution_request_t lookup_request;
     sixel_gpu_lookup_binding_interface_t *warm_binding;
     id<MTLDevice> device;
+    /* Order matches the six sends in the iterate kernel. */
+    static int const offsets[][2] = {
+        { 1, 0 }, { 4, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 }, { 0, 4 }
+    };
+    int sx, sy, direction;
+    unsigned int packed, tap, sender_bucket;
     unsigned char colors[768], phase[4096];
     uint32_t positions[4096], counts[4];
-    float weights[256*8], ratio;
+    float weights[6 * 256], ratio;
     double gain;
     size_t lengths[19], pixels, i, j, k, x, y, bucket, tile, tile_x, tile_y;
+#if __has_include(<Metal/MTLResidencySet.h>)
+    MTLResidencySetDescriptor *descriptor;
+#endif
     SIXELSTATUS status;
 
     if (request->device == NULL || request->lookup == NULL ||
@@ -953,7 +1149,7 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     if (status != SIXEL_OK) goto end;
     memset(lengths, 0, sizeof(lengths));
     lengths[0] = pixels*3; lengths[1] = plan->view.palette_size;
-    lengths[2] = lengths[3] = pixels*16;
+    lengths[2] = lengths[3] = pixels * 4U * sizeof(uint32_t);
     lengths[18] = 1024 * sizeof(uint32_t);
     lengths[5] = sizeof(phase); lengths[6] = sizeof(positions);
     lengths[7] = sizeof(weights); lengths[8] = pixels;
@@ -976,9 +1172,26 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
         }
     }
     if (plan->queue == nil) { status = SIXEL_BAD_ALLOCATION; goto end; }
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        if (plan->residual_residency == nil &&
+                [plan->buffers[2] length] <= 40U * 1024U * 1024U &&
+                [plan->buffers[3] length] <= 40U * 1024U * 1024U) {
+            /* Request residency while the indexed plan is being prepared. */
+            descriptor = [MTLResidencySetDescriptor new];
+            plan->residual_residency = [device
+                newResidencySetWithDescriptor:descriptor error:NULL];
+            [descriptor release];
+            [plan->residual_residency addAllocation:plan->buffers[2]];
+            [plan->residual_residency addAllocation:plan->buffers[3]];
+            [plan->residual_residency commit];
+            [plan->residual_residency requestResidency];
+        }
+    }
+#endif
     memset(counts, 0, sizeof(counts));
     for (i = 0; i < 4096; ++i) {
-        if (plan->inline_lookup && lookup_request.ncolors > 32U) {
+        if (plan->view.batch == NULL && lookup_request.ncolors > 32U) {
             /* Visit Morton-ordered 8x8 tiles within each phase so the
              * lookup bounds cover nearby pixels of the same generation. */
             tile = i / 64U;
@@ -998,7 +1211,19 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
             goto end;
         }
         phase[y * 64U + x] = (unsigned char)bucket;
-        positions[bucket * 1024U + counts[bucket]++] = (uint32_t)(y * 64U + x);
+        packed = (uint32_t)(y * 64U + x);
+        /* The rank tile repeats on even boundaries, so the sender
+         * phase and serpentine direction depend only on this position. */
+        for (tap = 0; tap < sizeof(offsets) / sizeof(*offsets); ++tap) {
+            sy = (int)y - offsets[tap][1];
+            direction = (sy & 1) ? -1 : 1;
+            sx = (int)x - direction * offsets[tap][0];
+            sender_bucket = sixel_bn64[
+                ((((unsigned int)sy + 7U) & 63U) * 64U) +
+                (((unsigned int)sx + 43U) & 63U)] / 64U;
+            if (sender_bucket < bucket) packed |= 1U << (12U + tap);
+        }
+        positions[bucket * 1024U + counts[bucket]++] = packed;
     }
     memset(weights, 0, sizeof(weights));
     k = 0;
@@ -1017,7 +1242,7 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
             /* Preserve the measured float ratio, then one double gain and
              * one float rounding. No coefficient row is edited by hand. */
             ratio = (float)lso2_gpu_ratios[i][j]/(float)lso2_gpu_ratios[i][6];
-            weights[8*i+j] = (float)((double)ratio*gain);
+            weights[j * 256U + i] = (float)((double)ratio * gain);
         }
     }
     memcpy([plan->buffers[1] contents], plan->view.palette,

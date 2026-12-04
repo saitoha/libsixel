@@ -31,8 +31,12 @@ static pthread_mutex_t g_fs_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_fs_rgbf32_cells_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLBuffer> g_fs_rgbf32_cells_workspace, g_fs_rgbf32_cells_residuals;
 static id<MTLBuffer> g_fs_rgbf32_cells_result;
+#if __has_include(<Metal/MTLResidencySet.h>)
+static id<MTLResidencySet> g_fs_rgbf32_residency;
+#endif
 static char const *const *g_fs_rgbf32_cells_key_chunks;
 static char const *g_fs_rgbf32_cells_key_entry;
+static char const *g_fs_rgbf32_cells_key_prefix;
 static size_t g_fs_rgbf32_cells_key_shape[3];
 static uint32_t g_fs_rgbf32_cells_key_counts[2];
 static float g_fs_rgbf32_cells_key_palette[3 * SIXEL_PALETTE_MAX];
@@ -46,6 +50,7 @@ static char const *const *g_fs_rgbf32_tile_chunks;
 static char const *const *g_fs_rgbf32_lookup_chunks;
 static char const *g_fs_rgbf32_lookup_entry;
 static int g_fs_rgbf32_lookup_is_cell;
+static char const *g_fs_rgbf32_lookup_prefix;
 static id<MTLBuffer> g_fs_rgbf32_phase;
 static id<MTLBuffer> g_fs_rgbf32_positions;
 static id<MTLBuffer> g_fs_rgbf32_tile_positions;
@@ -191,6 +196,7 @@ sixel_fs_rgbf32_prepare(
     }
     if (program != NULL && program->chunks == g_fs_rgbf32_lookup_chunks &&
             program->build_entry == g_fs_rgbf32_lookup_entry &&
+            program->source_prefix == g_fs_rgbf32_lookup_prefix &&
             cell == g_fs_rgbf32_lookup_is_cell) {
         *pipeline = [g_fs_rgbf32_lookup_pipeline retain];
         *builder = [g_fs_rgbf32_lookup_builder retain];
@@ -204,6 +210,10 @@ sixel_fs_rgbf32_prepare(
     }
     if (program != NULL) {
         [source appendString:@"#define FS_FP32_LOOKUP_PROGRAM 1\n"];
+        if (program->source_prefix != NULL) {
+            [source appendString:
+                [NSString stringWithUTF8String:program->source_prefix]];
+        }
         for (i = 0; i < program->chunk_count; ++i) {
             if (program->chunks[i] == NULL) goto end;
             chunk = [NSString stringWithUTF8String:program->chunks[i]];
@@ -257,6 +267,7 @@ sixel_fs_rgbf32_prepare(
         g_fs_rgbf32_lookup_chunks = program->chunks;
         g_fs_rgbf32_lookup_entry = program->build_entry;
         g_fs_rgbf32_lookup_is_cell = cell;
+        g_fs_rgbf32_lookup_prefix = program->source_prefix;
         g_fs_rgbf32_lookup_pipeline = compiled;
         g_fs_rgbf32_lookup_builder = build;
     }
@@ -306,13 +317,81 @@ sixel_fs_rgbf32_reserve(id<MTLBuffer> *slot, size_t bytes,
 {
     id<MTLBuffer> replacement;
 
-    if ([*slot length] >= bytes) return [*slot retain];
+    if ([*slot length] >= bytes &&
+            [*slot storageMode] == (options >> MTLResourceStorageModeShift))
+        return [*slot retain];
     replacement = [g_fs_rgbf32_device newBufferWithLength:bytes
         options:options];
     if (replacement == nil) return nil;
     [*slot release];
     *slot = replacement;
     return [replacement retain];
+}
+
+/* Bring the first bounded residual allocation onto the device while the
+ * palette is constructed. The owning frame releases the lease on all exits. */
+int
+sixel_fs_rgbf32_prepare_residuals(int width, int height)
+{
+#if __has_include(<Metal/MTLResidencySet.h>)
+    size_t count, bytes;
+    int ready;
+    id<MTLDevice> device;
+    id<MTLBuffer> buffer;
+    MTLResidencySetDescriptor *descriptor;
+
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        if (width < 1 || height < 1 || (size_t)width >
+                (64U * 1024U * 1024U - 15U) / (24U * (size_t)height))
+            return 0;
+        count = (size_t)width * (size_t)height;
+        bytes = count * 12U + ((count * 12U + 15U) & ~(size_t)15U);
+        ready = 0;
+        (void)pthread_mutex_lock(&g_fs_rgbf32_cells_lock);
+        if (g_fs_rgbf32_residency == nil &&
+                [g_fs_rgbf32_cells_residuals length] < bytes) {
+            device = MTLCreateSystemDefaultDevice();
+            buffer = [device newBufferWithLength:bytes
+                options:MTLResourceStorageModePrivate];
+            if (buffer != nil) {
+                descriptor = [MTLResidencySetDescriptor new];
+                g_fs_rgbf32_residency = [device
+                    newResidencySetWithDescriptor:descriptor error:NULL];
+                [descriptor release];
+                if (g_fs_rgbf32_residency != nil) {
+                    [g_fs_rgbf32_residency addAllocation:buffer];
+                    [g_fs_rgbf32_residency commit];
+                    [g_fs_rgbf32_residency requestResidency];
+                    [g_fs_rgbf32_cells_residuals release];
+                    g_fs_rgbf32_cells_residuals = [buffer retain];
+                    ready = 1;
+                }
+                [buffer release];
+            }
+            [device release];
+        }
+        (void)pthread_mutex_unlock(&g_fs_rgbf32_cells_lock);
+        return ready;
+    }
+#else
+    (void)width;
+    (void)height;
+#endif
+    return 0;
+}
+
+void
+sixel_fs_rgbf32_release_residuals(void)
+{
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        (void)pthread_mutex_lock(&g_fs_rgbf32_cells_lock);
+        [g_fs_rgbf32_residency endResidency];
+        [g_fs_rgbf32_residency release];
+        g_fs_rgbf32_residency = nil;
+        (void)pthread_mutex_unlock(&g_fs_rgbf32_cells_lock);
+    }
+#endif
 }
 
 /* Encode both cycles in one command buffer. Each encoder boundary orders
@@ -326,13 +405,15 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
     id<MTLBuffer> a, b, invalid, workspace, positions;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
-    uint32_t counts[2];
+    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
+    uint32_t counts[2], stage;
     size_t shape[3];
     uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     NSUInteger pass, lanes, groups, group_width, phase_lanes, initial_lanes;
     size_t bytes, borrowed_bytes, palette_bytes, result_bytes, residual_bytes;
+    size_t second_plane;
     SIXELSTATUS status;
     int tiled, packed, rebuild, trace_wait;
 
@@ -378,8 +459,10 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
                 options:MTLResourceStorageModeShared];
     }
     params->index_tail = (uint32_t)result_bytes;
-    /* The packed paths interleave the two generations of each residual. */
-    residual_bytes = count * (packed ? 6U : 4U) * sizeof(float);
+    /* Store each generation in a contiguous plane. Sender masks
+     * still choose which generation is valid for each tap. */
+    second_plane = (bytes + 15U) & ~(size_t)15U;
+    residual_bytes = packed ? bytes + second_plane : count * 4U * sizeof(float);
     a = cell ? sixel_fs_rgbf32_reserve(&g_fs_rgbf32_cells_residuals,
         residual_bytes, MTLResourceStorageModePrivate) :
         [g_fs_rgbf32_device newBufferWithLength:residual_bytes
@@ -400,6 +483,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
             shape[2] = program->build_threads;
             rebuild = program->chunks != g_fs_rgbf32_cells_key_chunks ||
                 program->build_entry != g_fs_rgbf32_cells_key_entry ||
+                program->source_prefix != g_fs_rgbf32_cells_key_prefix ||
                 memcmp(shape, g_fs_rgbf32_cells_key_shape,
                        sizeof(shape)) != 0 ||
                 memcmp(counts, g_fs_rgbf32_cells_key_counts,
@@ -408,7 +492,9 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
                        palette_bytes) != 0;
             if (rebuild) g_fs_rgbf32_cells_key_chunks = NULL;
             workspace = sixel_fs_rgbf32_reserve(&g_fs_rgbf32_cells_workspace,
-                program->workspace_size, MTLResourceStorageModePrivate);
+                program->workspace_size,
+                program->build_passes == NULL ? MTLResourceStorageModePrivate
+                                              : MTLResourceStorageModeShared);
         } else {
             workspace = [g_fs_rgbf32_device
                 newBufferWithLength:program->workspace_size
@@ -427,16 +513,40 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
     status = SIXEL_FEATURE_ERROR;
     command = [g_fs_rgbf32_queue commandBuffer];
     if (rebuild) {
-        if (program->build_threads > [builder maxTotalThreadsPerThreadgroup])
-            goto end;
         compute = [command computeCommandEncoder];
         if (compute == nil) goto end;
         [compute setComputePipelineState:builder];
         [compute setBuffer:palette offset:0 atIndex:0];
         [compute setBytes:counts length:sizeof(counts) atIndex:1];
         [compute setBuffer:workspace offset:0 atIndex:2];
-        [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
+        if (program->build_passes == NULL) {
+            if (program->build_threads >
+                    [builder maxTotalThreadsPerThreadgroup]) {
+                [compute endEncoding];
+                goto end;
+            }
+            [compute dispatchThreadgroups:
+                MTLSizeMake(program->build_groups, 1, 1)
+                threadsPerThreadgroup:
+                    MTLSizeMake(program->build_threads, 1, 1)];
+        } else {
+            [compute setBytes:program->configuration
+                       length:program->configuration_size atIndex:3];
+            for (stage = 0; stage < program->build_pass_count; ++stage) {
+                build_pass = &program->build_passes[stage];
+                if (build_pass->groups == 0U) continue;
+                if (build_pass->threads == 0U || build_pass->threads >
+                        [builder maxTotalThreadsPerThreadgroup]) {
+                    [compute endEncoding];
+                    goto end;
+                }
+                [compute setBytes:&stage length:sizeof(stage) atIndex:4];
+                [compute dispatchThreadgroups:
+                    MTLSizeMake(build_pass->groups, 1, 1)
+                    threadsPerThreadgroup:
+                        MTLSizeMake(build_pass->threads, 1, 1)];
+            }
+        }
         [compute endEncoding];
     }
     phase_lanes = (NSUInteger)params->tiles_x *
@@ -455,38 +565,45 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
         initial_lanes = ((params->width + 7U) / 8U) *
             (NSUInteger)((params->height + 3U) / 4U) * 32U;
     }
+    /* A serial encoder orders the phases and retains invariant bindings.
+     * Only the pass parameters change between dispatches. */
+    compute = [command computeCommandEncoder];
+    if (compute == nil) goto end;
+    [compute setComputePipelineState:pipeline];
+    [compute setBuffer:pixels offset:0 atIndex:0];
+    [compute setBuffer:palette offset:0 atIndex:1];
+    [compute setBuffer:a offset:0 atIndex:2];
+    [compute setBuffer:packed ? a : b
+                 offset:packed ? second_plane : 0U atIndex:3];
+    [compute setBuffer:direct == nil ? result : direct offset:0 atIndex:4];
+    [compute setBuffer:g_fs_rgbf32_phase offset:0 atIndex:5];
+    [compute setBuffer:positions offset:0 atIndex:6];
+    [compute setBuffer:invalid offset:0 atIndex:8];
+    if (tiled) {
+        [compute setBuffer:upload == nil ? pixels : upload
+                    offset:0 atIndex:9];
+    } else if (workspace != nil) {
+        [compute setBuffer:workspace offset:0 atIndex:9];
+        if (cell) {
+            [compute setBuffer:upload == nil ? pixels : upload
+                        offset:0 atIndex:10];
+            [compute setBuffer:result == nil ? direct : result
+                        offset:0 atIndex:11];
+            if (program->configuration != NULL) {
+                [compute setBytes:program->configuration
+                           length:program->configuration_size atIndex:12];
+            }
+        }
+    }
     for (pass = 0; pass < 9; ++pass) {
-        compute = [command computeCommandEncoder];
-        if (compute == nil) goto end;
         params->step = pass == 0 ? 8U : (uint32_t)(pass - 1U);
         lanes = pass == 0 ? initial_lanes : phase_lanes;
         groups = (lanes + group_width - 1U) / group_width;
-        [compute setComputePipelineState:pipeline];
-        [compute setBuffer:pixels offset:0 atIndex:0];
-        [compute setBuffer:palette offset:0 atIndex:1];
-        [compute setBuffer:a offset:0 atIndex:2];
-        if (!packed) [compute setBuffer:b offset:0 atIndex:3];
-        [compute setBuffer:direct == nil ? result : direct offset:0 atIndex:4];
-        [compute setBuffer:g_fs_rgbf32_phase offset:0 atIndex:5];
-        [compute setBuffer:positions offset:0 atIndex:6];
         [compute setBytes:params length:sizeof(*params) atIndex:7];
-        [compute setBuffer:invalid offset:0 atIndex:8];
-        if (tiled) {
-            [compute setBuffer:upload == nil ? pixels : upload
-                        offset:0 atIndex:9];
-        } else if (workspace != nil) {
-            [compute setBuffer:workspace offset:0 atIndex:9];
-            if (cell) {
-                [compute setBuffer:upload == nil ? pixels : upload
-                            offset:0 atIndex:10];
-                [compute setBuffer:result == nil ? direct : result
-                            offset:0 atIndex:11];
-            }
-        }
         [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(group_width, 1, 1)];
-        [compute endEncoding];
     }
+    [compute endEncoding];
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
     [command commit];
@@ -511,6 +628,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
         memcpy(g_fs_rgbf32_cells_key_counts, counts, sizeof(counts));
         memcpy(g_fs_rgbf32_cells_key_palette, r->palette, palette_bytes);
         g_fs_rgbf32_cells_key_entry = program->build_entry;
+        g_fs_rgbf32_cells_key_prefix = program->source_prefix;
         g_fs_rgbf32_cells_key_chunks = program->chunks;
     }
     if (result_bytes < count) {
@@ -574,11 +692,19 @@ sixel_fs_rgbf32_apply_to(sixel_gpu_fs_rgbf32_request_t const *r,
              (r->lookup_program->tile_edge == 0 &&
               (r->lookup_program->workspace_size == 0 ||
                r->lookup_program->build_entry == NULL ||
-               r->lookup_program->build_groups == 0 ||
-               r->lookup_program->build_threads == 0)) ||
+               (r->lookup_program->build_passes == NULL &&
+                (r->lookup_program->build_groups == 0 ||
+                 r->lookup_program->build_threads == 0)))) ||
              (r->lookup_program->tile_edge != 0 &&
               (r->lookup_program->tile_edge != 8U ||
                r->lookup_program->build_entry != NULL)))) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    if (r->lookup_program != NULL && r->lookup_program->build_passes != NULL &&
+            (!cell || r->lookup_program->build_pass_count == 0 ||
+             r->lookup_program->configuration == NULL ||
+             r->lookup_program->configuration_size == 0 ||
+             r->lookup_program->configuration_size > 4096U)) {
         return SIXEL_BAD_ARGUMENT;
     }
     if (r->options->diffusion_perturb > 0.0f) {

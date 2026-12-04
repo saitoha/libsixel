@@ -213,13 +213,17 @@ phased_test_run(int policy)
     sixel_dither_policy_options_t options;
     phased_test_method_t const *method;
     unsigned int i, scan, hash, d, pass, passes;
-    int gain, gain_variants, ordered, blockcull, cell;
+    int gain, gain_variants, ordered, blockcull, cell, point;
 
     ordered = policy == SIXEL_LUT_POLICY_ORDERED;
     blockcull = policy == SIXEL_LUT_POLICY_BLOCKCULL;
+    point = policy == SIXEL_LUT_POLICY_EYTZINGER ||
+        policy == SIXEL_LUT_POLICY_VPTREE || policy == SIXEL_LUT_POLICY_RBC ||
+        policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+        policy == SIXEL_LUT_POLICY_DELAUNAY;
     cell = policy == SIXEL_LUT_POLICY_5BIT || policy == SIXEL_LUT_POLICY_6BIT ||
         policy == SIXEL_LUT_POLICY_GRIDLUT ||
-        policy == SIXEL_LUT_POLICY_CERTLUT;
+        policy == SIXEL_LUT_POLICY_CERTLUT || point;
     memset(&options, 0, sizeof(options));
     options.clamp_policy = SIXEL_DITHER_CLAMP_NONE;
     options.clamp_threshold = 1.01;
@@ -256,7 +260,7 @@ phased_test_run(int policy)
     }
 
     request.lut_policy = policy;
-    if (cell && policy != SIXEL_LUT_POLICY_CERTLUT &&
+    if (cell && policy != SIXEL_LUT_POLICY_CERTLUT && !point &&
             !phased_test_cell_rounding(policy, SIXEL_DIFFUSE_JAJUNI,
                                        &options)) {
         fprintf(stderr, "Cell lookup %d changes the FP32 nearest tie\n",
@@ -271,13 +275,12 @@ phased_test_run(int policy)
         for (d = 0; d < sizeof(phased_test_methods) /
                 sizeof(*phased_test_methods); ++d) {
             method = phased_test_methods + d;
-            if (policy == SIXEL_LUT_POLICY_CERTLUT) {
-                if (pass == 0U && !phased_test_cell_rounding(policy,
+            if ((policy == SIXEL_LUT_POLICY_CERTLUT || point) &&
+                    pass == 0U && !phased_test_cell_rounding(policy,
                         method->method, &options)) {
-                    fprintf(stderr, "Certlut changes an FP32 nearest tie "
-                        "for method %d\n", method->method);
-                    return 1;
-                }
+                fprintf(stderr, "Lookup %d changes an FP32 nearest tie "
+                    "for method %d\n", policy, method->method);
+                return 1;
             }
             request.method_for_diffuse = method->method;
             gain_variants = method->method == SIXEL_DIFFUSE_LSO2 ? 2 : 1;
@@ -324,11 +327,26 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
         return phased_test_run(SIXEL_LUT_POLICY_GRIDLUT);
     if (argc == 2 && strcmp(argv[1], "--certlut") == 0)
         return phased_test_run(SIXEL_LUT_POLICY_CERTLUT);
+    if (argc == 2 && strcmp(argv[1], "--eytzinger") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_EYTZINGER);
+    if (argc == 2 && strcmp(argv[1], "--vptree") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_VPTREE);
+    if (argc == 2 && strcmp(argv[1], "--rbc") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_RBC);
+    if (argc == 2 && strcmp(argv[1], "--mahalanobis") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_MAHALANOBIS);
+    if (argc == 2 && strcmp(argv[1], "--delaunay") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_DELAUNAY);
     return phased_test_run(SIXEL_LUT_POLICY_NONE) ||
         phased_test_run(SIXEL_LUT_POLICY_5BIT) ||
         phased_test_run(SIXEL_LUT_POLICY_6BIT) ||
         phased_test_run(SIXEL_LUT_POLICY_GRIDLUT) ||
-        phased_test_run(SIXEL_LUT_POLICY_CERTLUT);
+        phased_test_run(SIXEL_LUT_POLICY_CERTLUT) ||
+        phased_test_run(SIXEL_LUT_POLICY_EYTZINGER) ||
+        phased_test_run(SIXEL_LUT_POLICY_VPTREE) ||
+        phased_test_run(SIXEL_LUT_POLICY_RBC) ||
+        phased_test_run(SIXEL_LUT_POLICY_MAHALANOBIS) ||
+        phased_test_run(SIXEL_LUT_POLICY_DELAUNAY);
 #else
     return 77;
 #endif

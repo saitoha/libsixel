@@ -1,24 +1,12 @@
 #include <metal_stdlib>
 using namespace metal;
-#ifndef CERTLUT_METAL_AXIS_BITS
-#define CERTLUT_METAL_AXIS_BITS 4
-#endif
 enum {
-    certlut_bits = CERTLUT_METAL_AXIS_BITS,
-    certlut_edge = 1 << certlut_bits,
-    certlut_cell_width = 256 / certlut_edge,
-    certlut_cells = certlut_edge * certlut_edge * certlut_edge,
+    certlut_cells = 4096,
     certlut_palette_words = 256,
     certlut_capacity = 64,
     certlut_counts = certlut_palette_words
         + certlut_cells*certlut_capacity
 };
-static uint certlut_cell(uint3 code)
-{
-    uint3 cell = code / uint(certlut_cell_width);
-    return (cell.x << (2 * certlut_bits)) |
-        (cell.y << certlut_bits) | cell.z;
-}
 static int3 certlut_rgb(uint value)
 {
     return int3(value&255u, (value>>8)&255u, (value>>16)&255u);
@@ -75,13 +63,11 @@ kernel void certlut_build(constant uchar *palette [[buffer(0)]],
     uint best, i, kept, last, row;
     (void)palette;
     if (cell >= certlut_cells) return;
-    low = int3(cell >> (2 * certlut_bits),
-        (cell >> certlut_bits) & (certlut_edge - 1),
-        cell & (certlut_edge - 1)) * int(certlut_cell_width);
+    low = int3(cell>>8, (cell>>4)&15u, cell&15u)*16;
     // Fractional cells include the interval above the last integer.
     // Closing the upper face is conservative; the last cell stops at 255.
-    high = min(low + int(certlut_cell_width) - 1 + int(fractional), int3(255));
-    best = certlut_nearest(low + certlut_cell_width / 2, count, table);
+    high = min(low+15+int(fractional), int3(255));
+    best = certlut_nearest(low+8,count,table);
     a = certlut_rgb(table[best]);
     row = certlut_palette_words+cell*certlut_capacity;
     kept = 0;
@@ -116,7 +102,8 @@ static uint lookup_rgb8(uchar3 query, constant uchar *palette,
     (void)palette;
     (void)configuration;
     table = (device const uint *)workspace;
-    cell = certlut_cell(uint3(query));
+    cell = (uint(query.x>>4)<<8)
+        | (uint(query.y>>4)<<4) | uint(query.z>>4);
     kept = table[certlut_counts+cell];
     if (kept == 0) return certlut_nearest(int3(query),count,table);
     row = certlut_palette_words+cell*certlut_capacity;
@@ -167,11 +154,13 @@ static uint lookup_rgb8_fractional(float3 query, constant uchar *palette,
     device const uchar *workspace)
 {
     device const uint *table;
+    uint3 code;
     uint cell, kept, row;
 
     (void)palette; (void)configuration;
     table = (device const uint *)workspace;
-    cell = certlut_cell(uint3(query));
+    code = uint3(query) >> 4;
+    cell = (code.x<<8) | (code.y<<4) | code.z;
     kept = table[certlut_counts+cell];
     if (kept == 0) return certlut_fractional(query,count,table);
     row = certlut_palette_words+cell*certlut_capacity;

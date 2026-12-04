@@ -359,6 +359,15 @@ sixel_frame_metal_pixels(sixel_frame_t const *frame, void const *pixels)
     return NULL;
 }
 
+SIXEL_INTERNAL_API void *
+sixel_frame_get_metal_input(sixel_frame_interface_t const *frame,
+    void const *pixels)
+{
+    if (frame == NULL || frame->vtbl != &g_sixel_frame_vtbl) return NULL;
+    return sixel_frame_metal_pixels(sixel_frame_from_interface_const(frame),
+                                   pixels);
+}
+
 /* A null output slot requests ordinary allocator-owned storage. */
 SIXEL_INTERNAL_API void *
 sixel_frame_allocate_float_pixels(sixel_allocator_t *allocator, size_t bytes,

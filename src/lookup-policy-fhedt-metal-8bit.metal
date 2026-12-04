@@ -32,21 +32,23 @@ static int grid_label(Grid value) { return value.y; }
 /* R is specialized once per pipeline compilation.
  * Preserve quantized palette coordinates, collisions and axis ties. */
 struct FhedtBuildParams {
-    uint colors, pixels, shift, axis, refine, dist2;
+    uint colors, pixels, shift, axis, refine, dist2, planes;
 };
 
-/* Only R squared column heads need clearing. Seed lists contain at most
- * 256 entries and are consumed after the tracked seed encoder completes. */
+/* Clear the column heads in populated Z planes. The X sweep consumes the
+ * seed lists after the seed dispatch completes. */
 /* Accel: LOOKUP-FHEDT metal */
 kernel void sixel_gpu_fhedt_clear(device uint *heads [[buffer(0)]],
+                       constant FhedtBuildParams &p [[buffer(6)]],
                        uint i [[thread_position_in_grid]])
 {
-    if (i < R * R) heads[i] = UINT_MAX;
+    if (i < R * p.planes) heads[i] = UINT_MAX;
 }
 
 /* Accel: LOOKUP-FHEDT metal */
 kernel void sixel_gpu_fhedt_seed(device atomic_uint *heads [[buffer(0)]],
                       constant uchar *palette [[buffer(2)]],
+                      constant uchar *z_to_plane [[buffer(7)]],
                       constant FhedtBuildParams &p [[buffer(6)]],
                       uint i [[thread_position_in_grid]])
 {
@@ -55,9 +57,9 @@ kernel void sixel_gpu_fhedt_seed(device atomic_uint *heads [[buffer(0)]],
     if (i >= p.colors) return;
     y = palette[3 * i + 1] >> p.shift;
     z = palette[3 * i + 2] >> p.shift;
-    previous = atomic_exchange_explicit(heads + y + z * R, i,
+    previous = atomic_exchange_explicit(heads + y + uint(z_to_plane[z]) * R, i,
         memory_order_relaxed);
-    atomic_store_explicit(heads + R * R + i, previous,
+    atomic_store_explicit(heads + R * p.planes + i, previous,
         memory_order_relaxed);
 }
 
@@ -74,7 +76,7 @@ kernel void sixel_gpu_fhedt_x(device const uint *heads [[buffer(0)]],
     uint candidate;
     int x, seed, best_x, best, distance, minimum;
 
-    if (at >= R * R * R) return;
+    if (at >= R * R * p.planes) return;
     x = int(at % R);
     candidate = heads[at / R];
     minimum = 1 << 28;
@@ -90,7 +92,7 @@ kernel void sixel_gpu_fhedt_x(device const uint *heads [[buffer(0)]],
             best_x = seed;
             best = int(candidate);
         }
-        candidate = heads[R * R + candidate];
+        candidate = heads[R * p.planes + candidate];
     }
     output[at] = grid_value(minimum, best);
 }
@@ -100,66 +102,83 @@ kernel void sixel_gpu_fhedt_edt(device const Grid *input [[buffer(0)]],
                      device Grid *output [[buffer(1)]],
                      constant FhedtBuildParams &p [[buffer(6)]],
                      device Table *table [[buffer(3)]],
+                     constant uchar *plane_to_z [[buffer(8)]],
                      uint line [[thread_position_in_grid]])
 {
-    int sites[R], starts[R];
+    ushort envelope[R];
     int k, q, i, old, numerator, denominator, start, end, at;
+    int position, length, old_site;
     uint base, stride;
     Grid source;
-    int cost;
+    int cost, source_cost, label, next_start;
     device ushort *compact;
 
-    if (line >= R * R) return;
+    if (line >= R * (p.axis == 2 ? R : p.planes)) return;
     base = p.axis == 0 ? line * R
         : p.axis == 1 ? line % R + (line / R) * R * R : line;
     stride = p.axis == 0 ? 1 : p.axis == 1 ? R : R * R;
+    /* X and Y never read a plane with no seeds. Z visits only the
+     * populated planes in original coordinate order, retaining axis ties. */
+    length = p.axis == 2 ? int(p.planes) : R;
     k = -1;
-    for (q = 0; q < R; ++q) {
+    for (q = 0; q < length; ++q) {
+        position = p.axis == 2 ? int(plane_to_z[q]) : q;
         source = input[base + uint(q) * stride];
         if (grid_label(source) < 0) continue;
-        start = -1000000000;
+        start = 0;
         while (k >= 0) {
-            old = sites[k];
-            numerator = grid_cost(source) + q * q
-                - grid_cost(input[base + uint(old) * stride]) - old * old;
-            denominator = 2 * (q - old);
+            old_site = int(envelope[k] & 255u);
+            old = p.axis == 2 ? int(plane_to_z[old_site]) : old_site;
+            numerator = grid_cost(source) + position * position
+                - grid_cost(input[base + uint(old_site) * stride]) - old * old;
+            denominator = 2 * (position - old);
             /* First integer position at which the later source strictly
              * wins. Rounding preserves the CPU earlier-source tie. */
             start = numerator / denominator;
             start -= numerator < 0 && numerator % denominator != 0;
             ++start;
-            if (start > starts[k]) break;
+            if (start > int(envelope[k] >> 8u)) break;
             --k;
         }
+        /* Intervals outside the output line cannot win. Each retained
+         * interval can store its first sample and site in two bytes. */
+        if (k >= 0 && start >= R) continue;
         ++k;
-        sites[k] = q;
-        starts[k] = k == 0 ? -1000000000 : start;
+        envelope[k] = ushort(uint(q) | (uint(k == 0 ? 0 : start) << 8u));
     }
     end = k;
-    k = 0;
+    if (end < 0) {
+        for (i = 0; i < R; ++i)
+            output[base + uint(i) * stride] = grid_value(1 << 28, -1);
+        return;
+    }
+    /* Cache the active envelope site until its integer interval ends.
+     * Keeping the synchronized output loop preserves coalesced Z writes. */
+    k = -1;
+    next_start = 0;
     for (i = 0; i < R; ++i) {
-        at = int(base + uint(i) * stride);
-        if (end < 0) {
-            output[at] = grid_value(1 << 28, -1);
-            continue;
+        if (i == next_start) {
+            ++k;
+            next_start = k < end ? int(envelope[k + 1] >> 8u) : R;
+            old = int(envelope[k] & 255u);
+            source = input[base + uint(old) * stride];
+            position = p.axis == 2 ? int(plane_to_z[old]) : old;
+            source_cost = grid_cost(source);
+            label = grid_label(source);
         }
-        while (k < end && starts[k + 1] <= i) ++k;
-        old = sites[k];
-        source = input[base + uint(old) * stride];
-        cost = grid_cost(source) + (i - old) * (i - old);
+        at = int(base + uint(i) * stride);
+        cost = source_cost + (i - position) * (i - position);
         if (p.axis == 2) {
 #if REFINE
-            /* The final pass no longer needs full distances. Boundary
-             * packing only consumes labels and the zero-distance flag. */
+            /* Keep the zero flag beside the label for boundary packing. */
             compact = (device ushort *)output;
-            compact[at] = ushort(grid_label(source)
-                | (uint(cost == 0) << 9));
+            compact[at] = ushort(label | (uint(cost == 0) << 9));
 #else
-            table[at] = uchar(grid_label(source));
+            table[at] = uchar(label);
 #endif
-            continue;
+        } else {
+            output[at] = grid_value(cost, label);
         }
-        output[at] = grid_value(cost, grid_label(source));
     }
 }
 
