@@ -192,7 +192,8 @@ ordered_exact_float_oracle(float const *palette, int ncolors,
 }
 
 static int
-ordered_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
+ordered_exact_run(sixel_allocator_t *allocator, char const *class_name,
+                  int is_float, int ncolors)
 {
     static unsigned char pixels[ORDERED_EXACT_QUERIES * 3];
     static float pixels_float[ORDERED_EXACT_QUERIES * 3];
@@ -214,11 +215,9 @@ ordered_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
 
     ok = 0;
     reference = NULL;
-    policy = ordered_exact_create(is_float ? "lookup/ordered.float32"
-                                             : "lookup/ordered.8bit",
-                                    allocator);
+    policy = ordered_exact_create(class_name, allocator);
     if (policy == NULL) {
-        fprintf(stderr, "ordered: create failed\n");
+        fprintf(stderr, "%s: create failed\n", class_name);
         return 0;
     }
     if (is_float) {
@@ -266,7 +265,7 @@ ordered_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
             || (reference != NULL
                 && SIXEL_FAILED(reference->vtbl->prepare(reference,
                                                          &request)))) {
-        fprintf(stderr, "ordered: prepare failed\n");
+        fprintf(stderr, "%s: prepare failed\n", class_name);
         goto end;
     }
     stride = is_float ? 3 * (int)sizeof(float) : 3;
@@ -297,9 +296,9 @@ ordered_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
                             && reference->vtbl->map_pixel(reference,
                                    query + q * stride) != expected)) {
                     fprintf(stderr,
-                            "ordered %s colors=%d length=%d dir=%d "
+                            "%s colors=%d length=%d dir=%d "
                             "q=%d expected=%d actual=%d\n",
-                            is_float ? "float32" : "8bit", ncolors, length,
+                            class_name, ncolors, length,
                             direction, q, expected, (int)actual[q]);
                     goto end;
                 }
@@ -322,7 +321,8 @@ ordered_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
             expected = ordered_exact_byte_oracle(palette, ncolors,
                                                   pixels + q * 3);
             if (policy->vtbl->map_pixel(policy, pixels + q * 3) != expected) {
-                fprintf(stderr, "ordered palette invalidation failed\n");
+                fprintf(stderr, "%s: palette invalidation failed\n",
+                        class_name);
                 goto end;
             }
         }
@@ -341,19 +341,24 @@ test_lookup_0039_ordered_exact(int argc, char **argv)
 {
     static int const sizes[] = {1, 2, 7, 33, 64, 129, 200, 256};
     sixel_allocator_t *allocator;
+    char const *class_name;
     int is_float;
     size_t i;
     int ok;
 
     allocator = NULL;
     is_float = argc > 1 && strcmp(argv[1], "float") == 0;
+    class_name = is_float ? "lookup/ordered.float32" : "lookup/ordered.8bit";
+    if (argc > 1 && strcmp(argv[1], "vptree-byte") == 0) {
+        class_name = "lookup/vptree.8bit";
+    }
     if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL,
                                          NULL))) {
         return EXIT_FAILURE;
     }
     ok = 1;
     for (i = 0; ok && i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
-        ok = ordered_exact_run(allocator, is_float, sizes[i]);
+        ok = ordered_exact_run(allocator, class_name, is_float, sizes[i]);
     }
     sixel_allocator_unref(allocator);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;

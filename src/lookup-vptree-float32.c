@@ -39,6 +39,8 @@
 #include <sixel.h>
 
 #include "allocator.h"
+#include "cpu.h"
+#include "loader-common.h"
 #include "lookup-vptree-float32.h"
 #include "status.h"
 
@@ -92,6 +94,10 @@ struct sixel_lookup_vptree_float32 {
     float const *palette;
     int ncolors;
     int bulk_finite;
+    int trace_lookup;
+#if SIXEL_FLOAT_LOOKUP_SIMD
+    int simd_batch;
+#endif
     int depth;
     float weights[3];
     sixel_lookup_vptree_float32_node_t *nodes;
@@ -624,6 +630,14 @@ sixel_lookup_vptree_float32_configure(sixel_lookup_vptree_float32_t *tree,
     tree->palette = palette;
     tree->ncolors = ncolors;
     tree->bulk_finite = 1;
+    tree->trace_lookup = sixel_trace_topic_is_enabled("lookup_cpu");
+#if SIXEL_FLOAT_LOOKUP_SIMD
+# if SIXEL_SIMD_NEON_A64
+    tree->simd_batch = sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_NEON;
+# else
+    tree->simd_batch = sixel_cpu_simd_level() >= SIXEL_SIMD_LEVEL_SSE2;
+# endif
+#endif
     tree->depth = depth;
     tree->weights[0] = weights[0];
     tree->weights[1] = weights[1];
@@ -967,13 +981,18 @@ sixel_lookup_vptree_float32_map_pixels(
             /* A full double scan wins for small palettes. With more than
              * 64 entries, spatial hints usually refine fewer distances;
              * keep that search while still memoizing complete float keys. */
-            if (entry != NULL && tree->bulk_finite && tree->ncolors <= 64) {
+            if (tree->simd_batch && entry != NULL && tree->bulk_finite
+                    && tree->ncolors <= 64) {
                 memcpy(cold[pending], sample, sizeof(sample));
                 slots[pending] = sixel_vptree_float_memo_slot(key);
                 dest[pending++] = result;
                 /* Unresolved samples cannot seed the adjacent-repeat hint. */
                 have_previous = 0;
                 if (pending == 8) {
+                    if (tree->trace_lookup) {
+                        sixel_trace_topic_message("lookup_cpu",
+                            "policy=vptree-float32 kernel=simd-cold8");
+                    }
                     sixel_lookup_vptree_float32_map_cold8(tree, cold, indexes);
                     for (j = 0; j < 8; ++j) {
                         *dest[j] = (sixel_index_t)indexes[j];
@@ -989,6 +1008,10 @@ sixel_lookup_vptree_float32_map_pixels(
             } else
 #endif
             {
+                if (tree != NULL && tree->trace_lookup) {
+                    sixel_trace_topic_message("lookup_cpu",
+                        "policy=vptree-float32 kernel=scalar");
+                }
                 hint = sixel_lookup_vptree_float32_map(tree, sample,
                                                       finite ? hint : -1);
                 *result = (sixel_index_t)hint;

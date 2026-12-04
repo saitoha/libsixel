@@ -50,6 +50,7 @@
 
 #include "allocator.h"
 #include "cpu.h"
+#include "loader-common.h"
 #include "lookup-policy-ordered.h"
 #include "lookup-vptree-8bit.h"
 #include "sixel_atomic.h"
@@ -85,10 +86,12 @@ struct sixel_lookup_vptree_8bit {
     sixel_lookup_vptree_8bit_neighbor_t *neighbors;
     uint32_t *rgb_neighbors;
     sixel_atomic_i32_t *memo;
+    int trace_lookup;
+#if defined(SIXEL_VPTREE_USE_NEON) || defined(SIXEL_VPTREE_USE_SSE2)
+    int simd_batch;
+#endif
 #if SIXEL_SIMD_NEON_DOTPROD
     uint32_t rgb_words[256];
-#endif
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
     int dotprod;
 #endif
 };
@@ -500,6 +503,10 @@ sixel_lookup_vptree_8bit_refine_rgb(
 #if SIXEL_SIMD_NEON_DOTPROD
         /* Packed rows are prepared only when DotProd is available. */
         if (count >= 4 && bounds[3] <= limit) {
+            if (tree->trace_lookup) {
+                sixel_trace_topic_message("lookup_cpu",
+                    "policy=vptree kernel=dotprod-hint");
+            }
             best = sixel_lookup_vptree_8bit_refine_dotprod(
                 bounds, colors, count, key, limit, best, &position);
             if ((best >> 8) < center_distance) {
@@ -795,14 +802,17 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
     tree->ncolors = ncolors;
     tree->depth = depth;
     byte_palette = depth == 3 && ncolors <= SIXEL_PALETTE_MAX;
+    tree->trace_lookup = sixel_trace_topic_is_enabled("lookup_cpu");
+#if defined(SIXEL_VPTREE_USE_NEON)
+    tree->simd_batch = sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_NEON;
+#elif defined(SIXEL_VPTREE_USE_SSE2)
+    tree->simd_batch = sixel_cpu_simd_level() >= SIXEL_SIMD_LEVEL_SSE2;
+#endif
     /* The packed layout is paired with the DotProd candidate scan.
      * Keep the generic layout on targets that only use scalar refinement. */
 #if SIXEL_SIMD_NEON_DOTPROD
-    packed_rows = byte_palette;
-# if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
-    tree->dotprod = packed_rows && sixel_cpu_neon_dotprod_available();
+    tree->dotprod = byte_palette && sixel_cpu_neon_dotprod_available();
     packed_rows = tree->dotprod;
-# endif
 #else
     packed_rows = 0;
 #endif
@@ -970,6 +980,10 @@ sixel_lookup_vptree_8bit_map(sixel_lookup_vptree_8bit_t const *tree,
     if (tree->rgb_neighbors != NULL) {
         best_index = sixel_lookup_vptree_8bit_refine_rgb(tree, key, best_index);
     } else {
+        if (tree->trace_lookup) {
+            sixel_trace_topic_message("lookup_cpu",
+                "policy=vptree kernel=scalar");
+        }
         best_index = sixel_lookup_vptree_8bit_refine(tree, pixel, best_index);
     }
     if (tree->memo != NULL) {
@@ -1041,21 +1055,25 @@ sixel_lookup_vptree_8bit_map_cold8(
     __m128i r, g, b, dr, dg, db, zero;
     __m128i lo, hi, best_lo, best_hi, idx_lo, idx_hi, index, mask, v;
 #endif
-#if SIXEL_SIMD_NEON_DOTPROD
-    int dotprod;
-#endif
 
 #if SIXEL_SIMD_NEON_DOTPROD
-# if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
-    dotprod = tree->dotprod;
-# else
-    dotprod = 1;
-# endif
-    if (dotprod) {
+    if (tree->dotprod) {
+        if (tree->trace_lookup) {
+            sixel_trace_topic_message("lookup_cpu",
+                "policy=vptree kernel=dotprod-cold8");
+        }
         sixel_lookup_vptree_8bit_map_cold8_dotprod(tree, keys, indexes);
         return;
     }
 #endif
+    if (tree->trace_lookup) {
+        sixel_trace_topic_message("lookup_cpu",
+#if defined(SIXEL_VPTREE_USE_NEON)
+            "policy=vptree kernel=neon-cold8");
+#else
+            "policy=vptree kernel=sse2-cold8");
+#endif
+    }
     for (j = 0; j < 8; ++j) {
         red[j] = (int16_t)(keys[j] >> 16);
         green[j] = (int16_t)((keys[j] >> 8) & 255U);
@@ -1165,7 +1183,7 @@ sixel_lookup_vptree_8bit_map_pixels(
         key = ((unsigned int)pixels[0] << 16)
             | ((unsigned int)pixels[1] << 8) | pixels[2];
 #if defined(SIXEL_VPTREE_USE_NEON) || defined(SIXEL_VPTREE_USE_SSE2)
-        if (tree->memo != NULL && key != previous) {
+        if (tree->simd_batch && tree->memo != NULL && key != previous) {
             slot = (uint32_t)((uint64_t)key * 2654435761U)
                 >> (32 - SIXEL_LOOKUP_VPTREE_8BIT_MEMO_BITS);
             entry = (unsigned int)sixel_atomic_load_relaxed_i32(

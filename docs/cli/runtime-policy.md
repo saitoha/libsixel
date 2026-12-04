@@ -44,7 +44,7 @@ The SIMD ceiling and resize precision are independent fields in the same option.
 
 Vector accumulation can round differently from scalar accumulation. Changes in task boundaries can also expose stateful algorithm differences elsewhere in the pipeline. Compare decoded pixels or suitable quality metrics for the particular path; do not assume every policy must produce identical SIXEL bytes. The [resampling guide](../encoder/preprocessing/resampling/README.md) and [crop/resize measurements](../encoder/preprocessing/crop-resize/README.md) separate arithmetic, representation, and scheduling effects.
 
-Use `-v` together with `-x human:trace_topic=runtime_contract` to inspect requested, native, and effective choices. For timing, first confirm the path with diagnostics, then measure without verbose tracing or timeline logging. Small inputs can be slower with more parallel work because setup and queueing costs dominate. No one threshold is best for all image sizes and machines.
+Use `-v` together with `-x human:trace_topic=runtime_contract` to inspect requested, native, and effective choices. Use the `lookup_cpu` trace topic to see the CPU search kernels executed by the ordered, VP-tree, and blockcull policies. For timing, first confirm the path with diagnostics, then measure without verbose tracing or timeline logging. Small inputs can be slower with more parallel work because setup and queueing costs dominate. No one threshold is best for all image sizes and machines.
 
 ## Implementation
 
@@ -61,6 +61,8 @@ The typed controls and consumer scopes live in [`options-registry.c`](../../src/
 | RT-01 | The runtime SIMD environment reaches its consumer. | [tests/platform/simd/0001_simd_level_environment_consumer.t](../../tests/platform/simd/0001_simd_level_environment_consumer.t) |
 | RT-02 | The colorspace minimum-work environment reaches its consumer under `balanced`; the test skips when fewer than two performance logical CPUs make that parallel path unavailable. | [tests/color/space/0038_colorspace_parallel_min_environment_consumer.t](../../tests/color/space/0038_colorspace_parallel_min_environment_consumer.t) |
 | RT-03 | The resize-precision environment reaches its consumer. | [tests/frame/resize/0163_resize_precision_environment_consumer.t](../../tests/frame/resize/0163_resize_precision_environment_consumer.t) |
+| RT-04 | With `-j scalar`, ordered, VP-tree, and blockcull CPU lookups run scalar search and preserve exact color indices. | [tests/platform/simd/0009_lookup_cpu_scalar_ceiling.t](../../tests/platform/simd/0009_lookup_cpu_scalar_ceiling.t) |
+| RT-05 | With `-j none`, ordered, VP-tree, and blockcull CPU lookups run scalar search and preserve exact color indices. | [tests/platform/simd/0010_lookup_cpu_none_ceiling.t](../../tests/platform/simd/0010_lookup_cpu_none_ceiling.t) |
 
 ### Coverage boundary
 

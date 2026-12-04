@@ -39,15 +39,16 @@ enum sixel_simd_level {
     SIXEL_SIMD_LEVEL_NEON
 };
 
+/* Resolved level and optional capabilities include the runtime ceiling. */
 SIXEL_INTERNAL_API int
 sixel_cpu_simd_level(void);
 
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+#if SIXEL_SIMD_NEON_DOTPROD
 int
 sixel_cpu_neon_dotprod_available(void);
 #endif
 
-#if SIXEL_SIMD_NEON_I8MM_RUNTIME
+#if SIXEL_SIMD_NEON_I8MM
 int
 sixel_cpu_neon_i8mm_available(void);
 #endif

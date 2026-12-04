@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "cpu.h"
+#include "loader-common.h"
 #include "lookup-policy-ordered.h"
 #include "sixel_atomic.h"
 
@@ -68,7 +69,11 @@ typedef struct sixel_lookup_policy_ordered_object {
     sixel_allocator_t *allocator;
     int prepared;
     int ncolors;
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+    int trace_lookup;
+#if SIXEL_SIMD_NEON_A64
+    int neon;
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD
     int dotprod;
 #endif
     unsigned char palette[SIXEL_PALETTE_MAX * 3];
@@ -264,6 +269,13 @@ sixel_lookup_policy_ordered_prepare_8bit(
         sixel_lookup_policy_ordered_reset(object);
         return status;
     }
+    object->trace_lookup = sixel_trace_topic_is_enabled("lookup_cpu");
+#if SIXEL_SIMD_NEON_A64
+    object->neon = sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_NEON;
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD
+    object->dotprod = sixel_cpu_neon_dotprod_available();
+#endif
     /* Keep an owned, immutable table; hints never substitute for identity. */
     if (object->prepared && object->ncolors == request->reqcolor
             && memcmp(object->palette, request->palette,
@@ -346,16 +358,12 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
     sixel_lookup_policy_ordered_object_t const *object;
     uint32_t best, key, limit;
     int cell, center, at;
-#if SIXEL_SIMD_NEON_DOTPROD
-    int dotprod;
-#endif
 #if SIXEL_SIMD_NEON_A64
     uint32x4_t packed, scores, mask;
     int32x4_t dr, dg, db, distance;
-#else
+#endif
     uint32_t color;
     int lane, r, g, b;
-#endif
 
     if (policy == NULL || pixel == NULL) {
         return 0;
@@ -381,46 +389,63 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
      * Strict exclusion keeps boundary ties; the packed key resolves them
      * by original index even though the row is not in palette order. */
     limit = 4U * (best >> 8);
+    /* Skip the scan when pruning excludes the entire row. */
+    if (object->ncolors <= 1 || (object->keys[center][0] >> 8) > limit) {
+        return (int)(best & 255U);
+    }
 #if SIXEL_SIMD_NEON_DOTPROD
-# if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
-    dotprod = object->dotprod;
-# else
-    dotprod = 1;
-# endif
-    if (dotprod) {
-        /* Skip the call when pruning excludes the entire row. */
-        if (object->ncolors > 1 && (object->keys[center][0] >> 8) <= limit) {
-            best = sixel_lookup_policy_ordered_scan_dotprod(
-                object->keys[center], object->colors[center],
-                object->ncolors - 1, pixel, limit, best);
+    if (object->dotprod) {
+        if (object->trace_lookup) {
+            sixel_trace_topic_message("lookup_cpu",
+                "policy=ordered kernel=dotprod");
+        }
+        best = sixel_lookup_policy_ordered_scan_dotprod(
+            object->keys[center], object->colors[center],
+            object->ncolors - 1, pixel, limit, best);
+        return (int)(best & 255U);
+    }
+#endif
+#if SIXEL_SIMD_NEON_A64
+    if (object->neon) {
+        if (object->trace_lookup) {
+            sixel_trace_topic_message("lookup_cpu",
+                "policy=ordered kernel=neon");
+        }
+        for (at = 0; at < object->ncolors - 1; at += 4) {
+            if ((object->keys[center][at] >> 8) > limit) {
+                break;
+            }
+            packed = vld1q_u32(object->colors[center] + at);
+            mask = vdupq_n_u32(255U);
+            dr = vsubq_s32(vreinterpretq_s32_u32(vandq_u32(packed, mask)),
+                          vdupq_n_s32(pixel[0]));
+            dg = vsubq_s32(vreinterpretq_s32_u32(
+                vandq_u32(vshrq_n_u32(packed, 8), mask)),
+                vdupq_n_s32(pixel[1]));
+            db = vsubq_s32(vreinterpretq_s32_u32(
+                vandq_u32(vshrq_n_u32(packed, 16), mask)),
+                vdupq_n_s32(pixel[2]));
+            distance = vmlaq_s32(vmulq_s32(dr, dr), dg, dg);
+            distance = vmlaq_s32(distance, db, db);
+            scores = vorrq_u32(vshlq_n_u32(
+                vreinterpretq_u32_s32(distance), 8),
+                vshrq_n_u32(packed, 24));
+            key = vminvq_u32(scores);
+            if (key < best) {
+                best = key;
+            }
         }
         return (int)(best & 255U);
     }
 #endif
+    if (object->trace_lookup) {
+        sixel_trace_topic_message("lookup_cpu",
+            "policy=ordered kernel=scalar");
+    }
     for (at = 0; at < object->ncolors - 1; at += 4) {
         if ((object->keys[center][at] >> 8) > limit) {
             break;
         }
-#if SIXEL_SIMD_NEON_A64
-        packed = vld1q_u32(object->colors[center] + at);
-        mask = vdupq_n_u32(255U);
-        dr = vsubq_s32(vreinterpretq_s32_u32(vandq_u32(packed, mask)),
-                      vdupq_n_s32(pixel[0]));
-        dg = vsubq_s32(vreinterpretq_s32_u32(
-            vandq_u32(vshrq_n_u32(packed, 8), mask)),
-            vdupq_n_s32(pixel[1]));
-        db = vsubq_s32(vreinterpretq_s32_u32(
-            vandq_u32(vshrq_n_u32(packed, 16), mask)),
-            vdupq_n_s32(pixel[2]));
-        distance = vmlaq_s32(vmulq_s32(dr, dr), dg, dg);
-        distance = vmlaq_s32(distance, db, db);
-        scores = vorrq_u32(vshlq_n_u32(
-            vreinterpretq_u32_s32(distance), 8), vshrq_n_u32(packed, 24));
-        key = vminvq_u32(scores);
-        if (key < best) {
-            best = key;
-        }
-#else
         for (lane = 0; lane < 4; ++lane) {
             color = object->colors[center][at + lane];
             r = (int)(color & 255U) - (int)pixel[0];
@@ -432,7 +457,6 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
                 best = key;
             }
         }
-#endif
     }
     return (int)(best & 255U);
 }
@@ -485,9 +509,6 @@ sixel_lookup_policy_ordered_new(
         return SIXEL_BAD_ALLOCATION;
     }
     memset(object, 0, sizeof(*object));
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
-    object->dotprod = sixel_cpu_neon_dotprod_available();
-#endif
     object->base.vtbl = vtbl;
     object->ref = 1U;
     object->allocator = allocator;
