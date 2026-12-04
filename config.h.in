@@ -451,6 +451,12 @@
 /* Define if AArch64 NEON intrinsics are available */
 #undef HAVE_NEON_A64
 
+/* Define if AArch64 NEON DotProd intrinsics are available */
+#undef HAVE_NEON_DOTPROD
+
+/* Define if Darwin DotProd runtime dispatch works */
+#undef HAVE_NEON_DOTPROD_DARWIN_DISPATCH
+
 /* whether NSWorkspace openURLs returns BOOL */
 #undef HAVE_NSWORKSPACE_OPENURLS_RETURNS_BOOL
 

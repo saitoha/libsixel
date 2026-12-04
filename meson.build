@@ -2454,6 +2454,36 @@ elif cpu == 'aarch64'
             (void)m; return (int)(low + (int32_t)sum);
           }''', name: 'AArch64 NEON intrinsics')
         conf.set('HAVE_NEON_A64', 1)
+        if cc.compiles('''
+            #include <arm_neon.h>
+            #ifndef __ARM_FEATURE_DOTPROD
+            #error DotProd is not a baseline instruction
+            #endif
+            int main(void) {
+              uint8x16_t v = vdupq_n_u8(1);
+              return (int)vgetq_lane_u32(vdotq_u32(vdupq_n_u32(0), v, v), 0);
+            }''', name: 'DotProd intrinsics in the compiler target')
+          conf.set('HAVE_NEON_DOTPROD', 1)
+        elif host_system == 'darwin' and cc.links('''
+            #include <arm_neon.h>
+            #include <sys/sysctl.h>
+            __attribute__((target("dotprod")))
+            static uint32x4_t sixel_probe_dotprod(uint8x16_t v)
+            {
+              return vdotq_u32(vdupq_n_u32(0), v, v);
+            }
+            int main(void) {
+              int feature = 0;
+              size_t size = sizeof(feature);
+              if (sysctlbyname("hw.optional.arm.FEAT_DotProd",
+                               &feature, &size, 0, 0) != 0)
+                return 0;
+              return (int)vgetq_lane_u32(
+                  sixel_probe_dotprod(vdupq_n_u8((uint8_t)feature)), 0);
+            }''', name: 'Darwin DotProd runtime dispatch')
+          conf.set('HAVE_NEON_DOTPROD', 1)
+          conf.set('HAVE_NEON_DOTPROD_DARWIN_DISPATCH', 1)
+        endif
       endif
     else
       simd_message = 'no 2'
