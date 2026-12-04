@@ -49,6 +49,7 @@
 #include <sixel.h>
 
 #include "allocator.h"
+#include "cpu.h"
 #include "lookup-vptree-8bit.h"
 #include "sixel_atomic.h"
 #include "status.h"
@@ -82,6 +83,12 @@ struct sixel_lookup_vptree_8bit {
     int *safe_dist2;
     sixel_lookup_vptree_8bit_neighbor_t *neighbors;
     sixel_atomic_i32_t *memo;
+#if SIXEL_SIMD_NEON_DOTPROD
+    uint32_t rgb_words[256];
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+    int dotprod;
+#endif
 };
 
 /*
@@ -615,6 +622,9 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
     SIXELSTATUS status;
     int *indices;
     int index;
+#if SIXEL_SIMD_NEON_DOTPROD
+    unsigned char const *rgb;
+#endif
 
     if (tree == NULL || palette == NULL) {
         return SIXEL_BAD_ARGUMENT;
@@ -720,6 +730,18 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
             sixel_atomic_init_i32(&tree->memo[index],
                                   SIXEL_LOOKUP_VPTREE_8BIT_MEMO_EMPTY);
         }
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+        tree->dotprod = sixel_cpu_neon_dotprod_available();
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD
+        /* Match the cache key layout so each query is already packed.
+         * The fourth byte is zero for both queries and palette colors. */
+        for (index = 0; index < ncolors; ++index) {
+            rgb = palette + 3 * index;
+            tree->rgb_words[index] = ((uint32_t)rgb[0] << 16)
+                | ((uint32_t)rgb[1] << 8) | rgb[2];
+        }
+#endif
     }
 
     return SIXEL_OK;
@@ -777,6 +799,40 @@ sixel_lookup_vptree_8bit_map(sixel_lookup_vptree_8bit_t const *tree,
     return best_index;
 }
 
+#if SIXEL_SIMD_NEON_DOTPROD
+/* Accel: LOOKUP-VPTREE neon */
+SIXEL_TARGET_NEON_DOTPROD
+static void
+sixel_lookup_vptree_8bit_map_cold8_dotprod(
+    sixel_lookup_vptree_8bit_t const *tree,
+    unsigned int const *keys, int *indexes)
+{
+    uint8x16_t queries_lo, queries_hi, color, delta_lo, delta_hi;
+    uint32x4_t minimum_lo, minimum_hi, distance_lo, distance_hi, index, zero;
+    int i;
+
+    queries_lo = vreinterpretq_u8_u32(vld1q_u32(keys));
+    queries_hi = vreinterpretq_u8_u32(vld1q_u32(keys + 4));
+    minimum_lo = minimum_hi = vdupq_n_u32(UINT32_MAX);
+    zero = vdupq_n_u32(0);
+    for (i = 0; i < tree->ncolors; ++i) {
+        color = vreinterpretq_u8_u32(vld1q_dup_u32(tree->rgb_words + i));
+        delta_lo = vabdq_u8(queries_lo, color);
+        delta_hi = vabdq_u8(queries_hi, color);
+        distance_lo = vdotq_u32(zero, delta_lo, delta_lo);
+        distance_hi = vdotq_u32(zero, delta_hi, delta_hi);
+        /* The low byte of the packed score resolves ties by palette index. */
+        index = vdupq_n_u32((uint32_t)i);
+        minimum_lo = vminq_u32(minimum_lo, vsliq_n_u32(index, distance_lo, 8));
+        minimum_hi = vminq_u32(minimum_hi, vsliq_n_u32(index, distance_hi, 8));
+    }
+    vst1q_s32(indexes, vreinterpretq_s32_u32(
+        vandq_u32(minimum_lo, vdupq_n_u32(255))));
+    vst1q_s32(indexes + 4, vreinterpretq_s32_u32(
+        vandq_u32(minimum_hi, vdupq_n_u32(255))));
+}
+#endif
+
 #if defined(SIXEL_VPTREE_USE_NEON) || defined(SIXEL_VPTREE_USE_SSE2)
 /* Eight independent exhaustive searches amortize SIMD work over cold memo
  * entries. Strict comparison in palette order preserves the lowest-index
@@ -802,7 +858,21 @@ sixel_lookup_vptree_8bit_map_cold8(
     __m128i r, g, b, dr, dg, db, zero;
     __m128i lo, hi, best_lo, best_hi, idx_lo, idx_hi, index, mask, v;
 #endif
+#if SIXEL_SIMD_NEON_DOTPROD
+    int dotprod;
+#endif
 
+#if SIXEL_SIMD_NEON_DOTPROD
+# if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+    dotprod = tree->dotprod;
+# else
+    dotprod = 1;
+# endif
+    if (dotprod) {
+        sixel_lookup_vptree_8bit_map_cold8_dotprod(tree, keys, indexes);
+        return;
+    }
+#endif
     for (j = 0; j < 8; ++j) {
         red[j] = (int16_t)(keys[j] >> 16);
         green[j] = (int16_t)((keys[j] >> 8) & 255U);

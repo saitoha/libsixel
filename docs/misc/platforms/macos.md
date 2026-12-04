@@ -12,7 +12,7 @@ Apple Clang can expose `vsnprintf` through a fortified macro. The compatibility 
 
 Hardware-concurrency detection uses Darwin `sysctl` with `HW_AVAILCPU` and `HW_NCPU` fallbacks. pthread naming follows Apple's one-argument `pthread_setname_np` signature rather than the two-argument variants found elsewhere.
 
-For a baseline AArch64 build, the [ordered lookup](../../encoder/palette-application/lookup-policy/ordered.md) checks `hw.optional.arm.FEAT_DotProd` before selecting its separately targeted DotProd scan. If the kernel does not expose the capability through `sysctlbyname`, queries use the baseline NEON scan.
+For a baseline AArch64 build, the [ordered lookup](../../encoder/palette-application/lookup-policy/ordered.md) and [VP-tree row lookup](../../encoder/palette-application/lookup-policy/vptree.md) check `hw.optional.arm.FEAT_DotProd` before selecting its separately targeted DotProd scan. If the kernel does not expose the capability through `sysctlbyname`, queries use the baseline NEON scan.
 
 CoreGraphics color management, Metal output, Quick Look integration, and clipboard support are selected through SDK/framework probes. Host-name checks alone are insufficient: keep Autotools and Meson dependency gates synchronized and retain fallback behavior when a framework or deployment target does not expose the required API.
 
