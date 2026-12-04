@@ -13078,7 +13078,7 @@ static test_entry_t const test_entries[] = {
       test_sample_vulkan_separate_source },
     { "palette/sampling/0113_metal_float32_grid",
       test_sample_metal_float32_grid },
-    { "frame/storage/0157_metal_float32_srgb",
+    { "frame/storage/0158_metal_float32_srgb",
       test_frame_metal_float32_srgb },
     { "palette/heckbert/0151_score_avx2_edge", test_score_avx2_edge },
     { "palette/heckbert/0152_bounds_avx2_random", test_bounds_avx2_random },

@@ -32,4 +32,13 @@ sixel_heckbert_cpu_float32_histogram(unsigned char const *data,
     unsigned int length, int pixelformat,
     sixel_heckbert_histogram_t *histogram, sixel_allocator_t *allocator);
 
-#endif
+#endif /* LIBSIXEL_FILTER_BINNING_HECKBERT_CPU_FLOAT32_H */
+
+/* emacs Local Variables:      */
+/* emacs mode: c               */
+/* emacs tab-width: 4          */
+/* emacs indent-tabs-mode: nil */
+/* emacs c-basic-offset: 4     */
+/* emacs End:                  */
+/* vim: set expandtab ts=4 sts=4 sw=4 : */
+/* EOF */
