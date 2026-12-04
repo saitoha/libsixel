@@ -70,19 +70,33 @@ sixel_cpu_arm_optional_feature(char const *name)
 }
 #endif
 
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+#if SIXEL_SIMD_NEON_DOTPROD
 int
 sixel_cpu_neon_dotprod_available(void)
 {
+    if (sixel_cpu_simd_level() != SIXEL_SIMD_LEVEL_NEON) {
+        return 0;
+    }
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
     return sixel_cpu_arm_optional_feature("hw.optional.arm.FEAT_DotProd");
+#else
+    return 1;
+#endif
 }
 #endif
 
-#if SIXEL_SIMD_NEON_I8MM_RUNTIME
+#if SIXEL_SIMD_NEON_I8MM
 int
 sixel_cpu_neon_i8mm_available(void)
 {
+    if (sixel_cpu_simd_level() != SIXEL_SIMD_LEVEL_NEON) {
+        return 0;
+    }
+#if SIXEL_SIMD_NEON_I8MM_RUNTIME
     return sixel_cpu_arm_optional_feature("hw.optional.arm.FEAT_I8MM");
+#else
+    return 1;
+#endif
 }
 #endif
 

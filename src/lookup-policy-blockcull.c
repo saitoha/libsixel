@@ -35,6 +35,7 @@
 #include "lookup-policy-blockcull.h"
 #include "lookup-blockcull-float32.h"
 #include "cpu.h"
+#include "loader-common.h"
 #include "pixelformat.h"
 #include "sixel_atomic.h"
 
@@ -70,6 +71,7 @@ typedef struct sixel_lookup_policy_blockcull_object {
     sixel_allocator_t *allocator;
     int prepared;
     int ncolors;
+    int trace_lookup;
     /* Byte class: palette channels as separate integer arrays. */
     int red[SIXEL_PALETTE_MAX];
     int green[SIXEL_PALETTE_MAX];
@@ -77,13 +79,13 @@ typedef struct sixel_lookup_policy_blockcull_object {
 #if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
     uint32_t rgb[SIXEL_PALETTE_MAX];
 #endif
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+#if SIXEL_SIMD_NEON_DOTPROD
     int dotprod;
 #endif
 #if SIXEL_SIMD_NEON_I8MM
     uint32_t bias[SIXEL_PALETTE_MAX];
 #endif
-#if SIXEL_SIMD_NEON_I8MM_RUNTIME
+#if SIXEL_SIMD_NEON_I8MM
     int i8mm;
 #endif
     /* Float class. */
@@ -213,10 +215,11 @@ sixel_lookup_policy_blockcull_prepare_8bit(
             + object->blue[i] * object->blue[i]) << 8;
 #endif
     }
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+    object->trace_lookup = sixel_trace_topic_is_enabled("lookup_cpu");
+#if SIXEL_SIMD_NEON_DOTPROD
     object->dotprod = sixel_cpu_neon_dotprod_available();
 #endif
-#if SIXEL_SIMD_NEON_I8MM_RUNTIME
+#if SIXEL_SIMD_NEON_I8MM
     object->i8mm = sixel_cpu_neon_i8mm_available();
 #endif
     object->ncolors = request->reqcolor;
@@ -521,27 +524,31 @@ sixel_lookup_policy_blockcull_scan_run_8bit(
         return;
     }
 #if SIXEL_SIMD_NEON_I8MM
-    if (n >= 4 && ncandidates >= 4
-# if SIXEL_SIMD_NEON_I8MM_RUNTIME
-            && object->i8mm
-# endif
-    ) {
+    if (object->i8mm && n >= 4 && ncandidates >= 4) {
+        if (object->trace_lookup) {
+            sixel_trace_topic_message("lookup_cpu",
+                "policy=blockcull kernel=i8mm");
+        }
         sixel_lookup_policy_blockcull_scan_i8mm(
             object, samples, n, candidates, ncandidates, indexes);
         return;
     }
 #endif
 #if SIXEL_SIMD_NEON_DOTPROD
-    if (n >= 4 && ncandidates >= 4
-# if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
-            && object->dotprod
-# endif
-    ) {
+    if (object->dotprod && n >= 4 && ncandidates >= 4) {
+        if (object->trace_lookup) {
+            sixel_trace_topic_message("lookup_cpu",
+                "policy=blockcull kernel=dotprod");
+        }
         sixel_lookup_policy_blockcull_scan_dotprod(
             object, samples, n, candidates, ncandidates, indexes);
         return;
     }
 #endif
+    if (object->trace_lookup) {
+        sixel_trace_topic_message("lookup_cpu",
+            "policy=blockcull kernel=scalar");
+    }
     for (i = 0; i < n; ++i) {
         indexes[i] = (sixel_index_t)sixel_lookup_policy_blockcull_scan_8bit(
             object, samples[i][0], samples[i][1], samples[i][2],
