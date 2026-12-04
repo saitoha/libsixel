@@ -47,6 +47,11 @@ int
 sixel_cpu_neon_dotprod_available(void);
 #endif
 
+#if SIXEL_SIMD_NEON_I8MM_RUNTIME
+int
+sixel_cpu_neon_i8mm_available(void);
+#endif
+
 void
 sixel_cpu_reset_simd_cache(void);
 

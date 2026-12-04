@@ -2484,6 +2484,36 @@ elif cpu == 'aarch64'
           conf.set('HAVE_NEON_DOTPROD', 1)
           conf.set('HAVE_NEON_DOTPROD_DARWIN_DISPATCH', 1)
         endif
+        if cc.compiles('''
+            #include <arm_neon.h>
+            #ifndef __ARM_FEATURE_MATMUL_INT8
+            #error I8MM is not a baseline instruction
+            #endif
+            int main(void) {
+              uint8x16_t v = vdupq_n_u8(1);
+              return (int)vgetq_lane_u32(vmmlaq_u32(vdupq_n_u32(0), v, v), 0);
+            }''', name: 'I8MM intrinsics in the compiler target')
+          conf.set('HAVE_NEON_I8MM', 1)
+        elif host_system == 'darwin' and cc.links('''
+            #include <arm_neon.h>
+            #include <sys/sysctl.h>
+            __attribute__((target("i8mm")))
+            static uint32x4_t sixel_probe_i8mm(uint8x16_t v)
+            {
+              return vmmlaq_u32(vdupq_n_u32(0), v, v);
+            }
+            int main(void) {
+              int feature = 0;
+              size_t size = sizeof(feature);
+              if (sysctlbyname("hw.optional.arm.FEAT_I8MM",
+                               &feature, &size, 0, 0) != 0)
+                return 0;
+              return (int)vgetq_lane_u32(
+                  sixel_probe_i8mm(vdupq_n_u8((uint8_t)feature)), 0);
+            }''', name: 'Darwin I8MM runtime dispatch')
+          conf.set('HAVE_NEON_I8MM', 1)
+          conf.set('HAVE_NEON_I8MM_DARWIN_DISPATCH', 1)
+        endif
       endif
     else
       simd_message = 'no 2'

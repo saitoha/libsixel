@@ -26,15 +26,21 @@
 #include "config.h"
 #endif
 
+#include "simd-config.h"
+
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "lookup-policy-blockcull.h"
 #include "lookup-blockcull-float32.h"
+#include "cpu.h"
 #include "pixelformat.h"
 #include "sixel_atomic.h"
 
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+# include <arm_neon.h>
+#endif
 
 /*
  * IDL (internal contract)
@@ -68,9 +74,30 @@ typedef struct sixel_lookup_policy_blockcull_object {
     int red[SIXEL_PALETTE_MAX];
     int green[SIXEL_PALETTE_MAX];
     int blue[SIXEL_PALETTE_MAX];
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+    uint32_t rgb[SIXEL_PALETTE_MAX];
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+    int dotprod;
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+    uint32_t bias[SIXEL_PALETTE_MAX];
+#endif
+#if SIXEL_SIMD_NEON_I8MM_RUNTIME
+    int i8mm;
+#endif
     /* Float class. */
     sixel_lookup_blockcull_float32_t *float_lookup;
 } sixel_lookup_policy_blockcull_object_t;
+
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+static uint32_t
+sixel_lookup_policy_blockcull_pack_rgb(unsigned char const *rgb)
+{
+    return (uint32_t)rgb[0] | ((uint32_t)rgb[1] << 8)
+        | ((uint32_t)rgb[2] << 16);
+}
+#endif
 
 static sixel_lookup_policy_blockcull_object_t *
 sixel_lookup_policy_blockcull_from_base(
@@ -175,7 +202,23 @@ sixel_lookup_policy_blockcull_prepare_8bit(
         object->red[i] = request->palette[i * 3 + 0];
         object->green[i] = request->palette[i * 3 + 1];
         object->blue[i] = request->palette[i * 3 + 2];
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+        object->rgb[i] = sixel_lookup_policy_blockcull_pack_rgb(
+            request->palette + 3 * i);
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+        object->bias[i] = (uint32_t)(3 * 255 * 255
+            + object->red[i] * object->red[i]
+            + object->green[i] * object->green[i]
+            + object->blue[i] * object->blue[i]) << 8;
+#endif
     }
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+    object->dotprod = sixel_cpu_neon_dotprod_available();
+#endif
+#if SIXEL_SIMD_NEON_I8MM_RUNTIME
+    object->i8mm = sixel_cpu_neon_i8mm_available();
+#endif
     object->ncolors = request->reqcolor;
     object->prepared = 1;
     return SIXEL_OK;
@@ -360,6 +403,152 @@ sixel_lookup_policy_blockcull_candidates_8bit(
     return count;
 }
 
+#if SIXEL_SIMD_NEON_DOTPROD
+/* Accel: LOOKUP-BLOCKCULL neon */
+SIXEL_TARGET_NEON_DOTPROD
+static void
+sixel_lookup_policy_blockcull_scan_dotprod(
+    sixel_lookup_policy_blockcull_object_t const *object,
+    unsigned char samples[][3], size_t n, int const *candidates,
+    int ncandidates, sixel_index_t *indexes)
+{
+    uint32_t words[SIXEL_LOOKUP_POLICY_BLOCKCULL_RUN];
+    uint32_t colors[SIXEL_PALETTE_MAX], best[4], index;
+    uint8x16_t query, color, delta;
+    uint32x4_t minimum, distance, score;
+    size_t i, lane, tail;
+    int j;
+
+    for (i = 0; i < n; ++i) {
+        words[i] = sixel_lookup_policy_blockcull_pack_rgb(samples[i]);
+    }
+    for (; (i & 3U) != 0U; ++i) {
+        words[i] = words[n - 1];
+    }
+    for (j = 0; j < ncandidates; ++j) {
+        index = (uint32_t)candidates[j];
+        colors[j] = object->rgb[index] | (index << 24);
+    }
+    for (i = 0; i < n; i += 4) {
+        query = vreinterpretq_u8_u32(vld1q_u32(words + i));
+        minimum = vdupq_n_u32(UINT32_MAX);
+        for (j = 0; j < ncandidates; ++j) {
+            color = vreinterpretq_u8_u32(vdupq_n_u32(colors[j] & 0xffffffU));
+            delta = vabdq_u8(query, color);
+            distance = vdotq_u32(vdupq_n_u32(0), delta, delta);
+            score = vsliq_n_u32(vdupq_n_u32(colors[j] >> 24), distance, 8);
+            minimum = vminq_u32(minimum, score);
+        }
+        vst1q_u32(best, minimum);
+        tail = n - i < 4 ? n - i : 4;
+        for (lane = 0; lane < tail; ++lane) {
+            indexes[i + lane] = (sixel_index_t)(best[lane] & 255U);
+        }
+    }
+}
+#endif
+
+#if SIXEL_SIMD_NEON_I8MM
+/* Accel: LOOKUP-BLOCKCULL neon */
+SIXEL_TARGET_NEON_I8MM
+static void
+sixel_lookup_policy_blockcull_scan_i8mm(
+    sixel_lookup_policy_blockcull_object_t const *object,
+    unsigned char samples[][3], size_t n, int const *candidates,
+    int ncandidates, sixel_index_t *indexes)
+{
+    uint64_t words[SIXEL_LOOKUP_POLICY_BLOCKCULL_RUN];
+    uint64_t colors[SIXEL_PALETTE_MAX], bias[SIXEL_PALETTE_MAX / 2];
+    uint32_t best[4];
+    uint8x16_t query_lo, query_hi, color;
+    uint32x4_t minimum_lo, minimum_hi, dot_lo, dot_hi, offset;
+    size_t i, lane, tail;
+    int j, left, right, pairs;
+
+    for (i = 0; i < n; ++i) {
+        words[i] = sixel_lookup_policy_blockcull_pack_rgb(samples[i]);
+    }
+    for (; (i & 3U) != 0U; ++i) {
+        words[i] = words[n - 1];
+    }
+    pairs = (ncandidates + 1) / 2;
+    for (j = 0; j < pairs; ++j) {
+        left = candidates[j * 2];
+        right = j * 2 + 1 < ncandidates ? candidates[j * 2 + 1] : left;
+        colors[j * 2] = object->rgb[left];
+        colors[j * 2 + 1] = object->rgb[right];
+        bias[j] = ((uint64_t)(object->bias[right] | (uint32_t)right) << 32)
+            | (object->bias[left] | (uint32_t)left);
+    }
+    for (i = 0; i < n; i += 4) {
+        /* Each UMMLA scores two queries against two colors. Both query
+         * pairs reuse the same packed colors and biases. */
+        query_lo = vreinterpretq_u8_u64(vld1q_u64(words + i));
+        query_hi = vreinterpretq_u8_u64(vld1q_u64(words + i + 2));
+        minimum_lo = minimum_hi = vdupq_n_u32(UINT32_MAX);
+        for (j = 0; j < pairs; ++j) {
+            color = vreinterpretq_u8_u64(vld1q_u64(colors + j * 2));
+            dot_lo = vmmlaq_u32(vdupq_n_u32(0), query_lo, color);
+            dot_hi = vmmlaq_u32(vdupq_n_u32(0), query_hi, color);
+            /* The query norm is common across colors. Add the largest
+             * possible RGB norm to keep the packed score unsigned. */
+            offset = vreinterpretq_u32_u64(vld1q_dup_u64(bias + j));
+            minimum_lo = vminq_u32(minimum_lo,
+                vsubq_u32(offset, vshlq_n_u32(dot_lo, 9)));
+            minimum_hi = vminq_u32(minimum_hi,
+                vsubq_u32(offset, vshlq_n_u32(dot_hi, 9)));
+        }
+        vst1q_u32(best, vpminq_u32(minimum_lo, minimum_hi));
+        tail = n - i < 4 ? n - i : 4;
+        for (lane = 0; lane < tail; ++lane) {
+            indexes[i + lane] = (sixel_index_t)(best[lane] & 255U);
+        }
+    }
+}
+#endif
+
+/* Accel: LOOKUP-BLOCKCULL scalar */
+static void
+sixel_lookup_policy_blockcull_scan_run_8bit(
+    sixel_lookup_policy_blockcull_object_t const *object,
+    unsigned char samples[][3], size_t n, int const *candidates,
+    int ncandidates, sixel_index_t *indexes)
+{
+    size_t i;
+
+    if (ncandidates == 1) {
+        memset(indexes, candidates[0], n * sizeof(*indexes));
+        return;
+    }
+#if SIXEL_SIMD_NEON_I8MM
+    if (n >= 4 && ncandidates >= 4
+# if SIXEL_SIMD_NEON_I8MM_RUNTIME
+            && object->i8mm
+# endif
+    ) {
+        sixel_lookup_policy_blockcull_scan_i8mm(
+            object, samples, n, candidates, ncandidates, indexes);
+        return;
+    }
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD
+    if (n >= 4 && ncandidates >= 4
+# if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+            && object->dotprod
+# endif
+    ) {
+        sixel_lookup_policy_blockcull_scan_dotprod(
+            object, samples, n, candidates, ncandidates, indexes);
+        return;
+    }
+#endif
+    for (i = 0; i < n; ++i) {
+        indexes[i] = (sixel_index_t)sixel_lookup_policy_blockcull_scan_8bit(
+            object, samples[i][0], samples[i][1], samples[i][2],
+            candidates, ncandidates);
+    }
+}
+
 static void
 sixel_lookup_policy_blockcull_map_pixels_8bit(
     sixel_lookup_policy_interface_t const *policy,
@@ -368,6 +557,7 @@ sixel_lookup_policy_blockcull_map_pixels_8bit(
 {
     sixel_lookup_policy_blockcull_object_t const *object;
     unsigned char samples[SIXEL_LOOKUP_POLICY_BLOCKCULL_RUN][3];
+    sixel_index_t indexes[SIXEL_LOOKUP_POLICY_BLOCKCULL_RUN];
     int candidates[SIXEL_PALETTE_MAX];
     int ncandidates;
     int low[3];
@@ -414,10 +604,10 @@ sixel_lookup_policy_blockcull_map_pixels_8bit(
         }
         ncandidates = sixel_lookup_policy_blockcull_candidates_8bit(
             object, low, high, candidates);
+        sixel_lookup_policy_blockcull_scan_run_8bit(
+            object, samples, n, candidates, ncandidates, indexes);
         for (i = 0; i < n; ++i) {
-            *result = (sixel_index_t)sixel_lookup_policy_blockcull_scan_8bit(
-                object, samples[i][0], samples[i][1], samples[i][2],
-                candidates, ncandidates);
+            *result = indexes[i];
             if (done + i + 1U < count) {
                 result += result_stride;
             }

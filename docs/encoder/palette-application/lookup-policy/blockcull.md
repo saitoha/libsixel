@@ -31,6 +31,8 @@ Every sample `x` in the box satisfies `D(x, c) <= far(c)` and `D(x, c) >= near(c
 
 The CPU bulk path forms groups of up to 32 consecutive samples in the order the caller supplies them, in either scan direction. A single-sample lookup has no group to cull over and scans the whole palette. Error diffusion changes each sample after the previous decision, so diffusion paths use single-sample lookup; `blockcull` then performs the same palette-order scan as an exhaustive search.
 
+The RGB8 bulk path fills a one-survivor block with its palette index. With at least four samples and four candidates, AArch64 I8MM scores two pairs of samples against the same candidate pair. It uses the palette-color norm minus twice the RGB dot product, dropping the query norm that is common to all candidates. Compatible builds without I8MM use unsigned byte DotProd to sum the squared RGB differences. Both scans compare the palette index after the integer score to preserve the lowest-index tie rule.
+
 | Representation | Distance | Culling test |
 | --- | --- | --- |
 | 8bit | Unweighted integer squared RGB distance | Exact integer comparison `near(c) <= U` |

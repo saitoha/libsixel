@@ -5985,6 +5985,55 @@ static uint32x4_t sixel_probe_dotprod(uint8x16_t v)
         AC_DEFINE([HAVE_NEON_DOTPROD], [1],
                   [Define if AArch64 NEON DotProd intrinsics are available])
     fi
+    AC_CACHE_CHECK([for I8MM intrinsics in the compiler target],
+        [sixel_cv_neon_i8mm], [
+        AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#include <arm_neon.h>
+#ifndef __ARM_FEATURE_MATMUL_INT8
+#error I8MM is not a baseline instruction
+#endif
+        ]], [[
+            uint8x16_t v = vdupq_n_u8(1);
+            return (int)vgetq_lane_u32(vmmlaq_u32(vdupq_n_u32(0), v, v), 0);
+        ]])], [sixel_cv_neon_i8mm=yes], [sixel_cv_neon_i8mm=no])
+    ])
+    have_neon_i8mm=$sixel_cv_neon_i8mm
+    case "${host_os}" in
+    darwin*)
+        if test "x$sixel_cv_neon_i8mm" != xyes; then
+            AC_CACHE_CHECK([for Darwin I8MM runtime dispatch],
+                [sixel_cv_neon_i8mm_darwin_dispatch], [
+                AC_LINK_IFELSE([AC_LANG_PROGRAM([[
+#include <arm_neon.h>
+#include <sys/sysctl.h>
+__attribute__((target("i8mm")))
+static uint32x4_t sixel_probe_i8mm(uint8x16_t v)
+{
+    return vmmlaq_u32(vdupq_n_u32(0), v, v);
+}
+                ]], [[
+                    int feature = 0;
+                    size_t size = sizeof(feature);
+                    if (sysctlbyname("hw.optional.arm.FEAT_I8MM",
+                                     &feature, &size, 0, 0) != 0)
+                        return 0;
+                    return (int)vgetq_lane_u32(
+                        sixel_probe_i8mm(vdupq_n_u8((uint8_t)feature)), 0);
+                ]])], [sixel_cv_neon_i8mm_darwin_dispatch=yes],
+                      [sixel_cv_neon_i8mm_darwin_dispatch=no])
+            ])
+            if test "x$sixel_cv_neon_i8mm_darwin_dispatch" = xyes; then
+                AC_DEFINE([HAVE_NEON_I8MM_DARWIN_DISPATCH], [1],
+                          [Define if Darwin I8MM runtime dispatch works])
+                have_neon_i8mm=yes
+            fi
+        fi
+        ;;
+    esac
+    if test "x$have_neon_i8mm" = xyes; then
+        AC_DEFINE([HAVE_NEON_I8MM], [1],
+                  [Define if AArch64 NEON I8MM intrinsics are available])
+    fi
 fi
 
 AC_MSG_CHECKING([for getpid declared in unistd.h])

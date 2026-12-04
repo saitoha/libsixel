@@ -29,7 +29,7 @@
 /* STDC_HEADERS */
 #include <stdlib.h>
 
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME || SIXEL_SIMD_NEON_I8MM_RUNTIME
 # include <sys/sysctl.h>
 #endif
 
@@ -56,18 +56,33 @@
 #include "loader-common.h"
 #include "threading.h"
 
-#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
-int
-sixel_cpu_neon_dotprod_available(void)
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME || SIXEL_SIMD_NEON_I8MM_RUNTIME
+static int
+sixel_cpu_arm_optional_feature(char const *name)
 {
     size_t size;
     int feature;
 
     feature = 0;
     size = sizeof(feature);
-    return sysctlbyname("hw.optional.arm.FEAT_DotProd",
-                        &feature, &size, NULL, 0) == 0
+    return sysctlbyname(name, &feature, &size, NULL, 0) == 0
         && size == sizeof(feature) && feature != 0;
+}
+#endif
+
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+int
+sixel_cpu_neon_dotprod_available(void)
+{
+    return sixel_cpu_arm_optional_feature("hw.optional.arm.FEAT_DotProd");
+}
+#endif
+
+#if SIXEL_SIMD_NEON_I8MM_RUNTIME
+int
+sixel_cpu_neon_i8mm_available(void)
+{
+    return sixel_cpu_arm_optional_feature("hw.optional.arm.FEAT_I8MM");
 }
 #endif
 

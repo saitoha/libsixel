@@ -14,6 +14,8 @@ Hardware-concurrency detection uses Darwin `sysctl` with `HW_AVAILCPU` and `HW_N
 
 For a baseline AArch64 build, the [ordered lookup](../../encoder/palette-application/lookup-policy/ordered.md) and [VP-tree row lookup](../../encoder/palette-application/lookup-policy/vptree.md) check `hw.optional.arm.FEAT_DotProd` before selecting its separately targeted DotProd scan. If the kernel does not expose the capability through `sysctlbyname`, queries use the baseline NEON scan.
 
+On macOS ARM64, [blockcull](../../encoder/palette-application/lookup-policy/blockcull.md) uses `hw.optional.arm.FEAT_I8MM` for its separately targeted matrix-product scan and `hw.optional.arm.FEAT_DotProd` when DotProd also needs runtime dispatch.
+
 CoreGraphics color management, Metal output, Quick Look integration, and clipboard support are selected through SDK/framework probes. Host-name checks alone are insufficient: keep Autotools and Meson dependency gates synchronized and retain fallback behavior when a framework or deployment target does not expose the required API.
 
 Abort-trace signal context requires both `__APPLE__` and the `__MACH__` environment. Executable-path discovery uses dyld APIs; neither rule should be generalized to all Unix-like targets.
