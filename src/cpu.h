@@ -44,7 +44,7 @@ SIXEL_INTERNAL_API int
 sixel_cpu_simd_level(void);
 
 #if SIXEL_SIMD_NEON_DOTPROD
-int
+SIXEL_INTERNAL_API int
 sixel_cpu_neon_dotprod_available(void);
 #endif
 
