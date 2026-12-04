@@ -5,7 +5,7 @@ set -v
 
 status=0
 ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" \
-    frame/storage/0157_metal_float32_srgb || status=$?
+    frame/storage/0158_metal_float32_srgb || status=$?
 test "$status" -ne 77 || {
     printf '\n%s\n' 'ok 1 # SKIP unified-memory Metal is unavailable'
     exit 0
