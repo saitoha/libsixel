@@ -96,6 +96,9 @@
 #include "threading.h"
 #include "encoder-core-highcolor.h"
 #include "gpu-palette.h"
+#if defined(HAVE_METAL)
+#include "dither-policy-none-metal-float32.h"
+#endif
 #include "encoder-body-gpu.h"
 #include "planner.h"
 #include "planner-feedback.h"

@@ -1809,6 +1809,16 @@ sixel_frame_init_rgbf32_borrowed(sixel_frame_t *frame, float *pixels,
                                int width, int height,
                                sixel_color_def_t const *definition);
 
+/* Allocate tightly packed RGB float triplets in a shared Metal buffer.
+ * BUFFER receives a borrowed MTLBuffer that lives with the frame. The
+ * producer must complete its writes before publishing the frame and keep
+ * the pixels stable while any consumer retains it. On failure the frame is
+ * unchanged. Builds without Metal return SIXEL_NOT_IMPLEMENTED. */
+#define SIXEL_HAVE_FRAME_ALLOC_RGBF32_METAL 1
+SIXELAPI SIXELSTATUS
+sixel_frame_alloc_rgbf32_metal(sixel_frame_t *frame, int width, int height,
+    sixel_color_def_t const *definition, void **buffer);
+
 #define SIXEL_HAVE_FRAME_INIT_YCBCR_BORROWED 1
 #define SIXEL_YCBCR_ENCODING_BT601      1
 #define SIXEL_YCBCR_ENCODING_BT709      2

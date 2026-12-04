@@ -768,7 +768,7 @@ png_convert_rgb16_rows_to_rgbfloat32(unsigned char      /* out */ **result,
         return SIXEL_BAD_INTEGER_OVERFLOW;
     }
     total_bytes = pixel_count * 3u * sizeof(float);
-    dst = sixel_frame_allocate_float_pixels(allocator, total_bytes, metal);
+    dst = sixel_frame_allocate_pixels(allocator, total_bytes, metal);
     if (dst == NULL) {
         sixel_helper_set_additional_message(
             "load_png: sixel_allocator_malloc() failed.");
@@ -893,7 +893,7 @@ load_png(unsigned char      /* out */ **result,
          sixel_png_color_options_t const *color_options,
          sixel_png_alpha_t          *alpha_state,
          sixel_allocator_t  /* in */  *allocator,
-         void **metal)
+         int metal_layout, void **metal)
 {
     /* Cleanup reads this result from both normal and longjmp paths. */
     SIXELSTATUS volatile status;
@@ -1549,7 +1549,8 @@ load_png(unsigned char      /* out */ **result,
          * that plane instead of consuming it for the normalization scratch. */
         status = png_convert_rgb16_rows_to_rgbfloat32(result,
             raw16_pixels, rowbytes, *psx, *psy, allocator,
-            enable_cms && source_color_work ? NULL : metal);
+            metal_layout == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                !(enable_cms && source_color_work) ? metal : NULL);
         if (SIXEL_FAILED(status)) {
             goto cleanup;
         }
@@ -1564,7 +1565,10 @@ load_png(unsigned char      /* out */ **result,
             goto cleanup;
         }
         /* The frame adopts exactly the packed rows returned by libpng. */
-        *result = sixel_allocator_malloc(allocator, rowbytes * (size_t)*psy);
+        *result = sixel_frame_allocate_pixels(allocator,
+            rowbytes * (size_t)*psy,
+            metal_layout == SIXEL_PIXELFORMAT_RGB888 &&
+                *pixelformat == metal_layout ? metal : NULL);
         if (*result == NULL) {
             sixel_helper_set_additional_message(
                 "load_png: sixel_allocator_malloc() failed.");
@@ -1618,9 +1622,11 @@ load_png(unsigned char      /* out */ **result,
             status = SIXEL_BAD_INTEGER_OVERFLOW;
             goto cleanup;
         }
-        cms_pixels = sixel_frame_allocate_float_pixels(
+        cms_pixels = sixel_frame_allocate_pixels(
             allocator, color_count * 3u * sizeof(float),
-            metal != NULL && !palette_colors ? &cms_metal : NULL);
+            metal != NULL && !palette_colors &&
+                metal_layout == SIXEL_PIXELFORMAT_RGBFLOAT32
+                ? &cms_metal : NULL);
         if (cms_pixels == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto cleanup;
@@ -2162,7 +2168,7 @@ decode_png_rgba(unsigned char **result, int *width, int *height,
     return load_png(result, buffer, size, width, height, NULL, &ncolors, 0,
                     &format, bgcolor, &transparent, &alpha_zero, color_result,
                     &(sixel_png_color_options_t){enable_cms, chrm_arithmetic},
-                    alpha_state, allocator, NULL);
+                    alpha_state, allocator, 0, NULL);
 }
 
 static void
@@ -3372,6 +3378,7 @@ load_with_libpng(
     void                      /* in/out */ *context)
 {
     int decoded_format;
+    int metal_layout;
     void *metal;
     void **storage;
     SIXELSTATUS status;
@@ -3391,6 +3398,7 @@ load_with_libpng(
     frame = NULL;
     pixels = NULL;
     metal = NULL;
+    metal_layout = 0;
     storage = NULL;
     memset(&alpha_state, 0, sizeof(alpha_state));
     enable_cms = enable_cms_override != 0 ? 1 : 0;
@@ -3437,8 +3445,9 @@ load_with_libpng(
 
 #if defined(HAVE_METAL)
     /* Orientation can replace the decoder's pixel storage. */
-    if (exif_orientation == 1 && sixel_loader_prefers_metal_pixels()) {
-        storage = &metal;
+    if (exif_orientation == 1) {
+        metal_layout = sixel_loader_prefers_metal_pixels();
+        if (metal_layout != 0) storage = &metal;
     }
 #endif
 
@@ -3464,7 +3473,7 @@ load_with_libpng(
                           enable_cms, chrm_arithmetic
                       },
                       &alpha_state,
-                      allocator, storage);
+                      allocator, metal_layout, storage);
     if (SIXEL_FAILED(status)) {
         goto end;
     }
@@ -3486,7 +3495,7 @@ load_with_libpng(
         goto end;
     }
     frame->metal_pixels = metal;
-    frame->prefer_metal_pixels = storage != NULL;
+    frame->prefer_metal_pixels = metal_layout;
     frame->cms_history = color_result.cms_history;
     frame->alpha_zero_is_transparent = alpha_zero_is_transparent != 0 ? 1 : 0;
     pixels = NULL;

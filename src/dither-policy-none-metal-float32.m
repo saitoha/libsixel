@@ -7,15 +7,25 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 
+#include <dispatch/dispatch.h>
 #include <float.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "bit-scan.h"
 #include "compat_stub.h"
 #include "dither-policy-none-metal-float32.h"
 #include "gpu-palette.h"
+#include "gpu-program.h"
+#include "gpu-runtime-metal.h"
+#include "gpu-statistics.h"
+#include "encode-result.h"
+#include "frame.h"
+#include "threading.h"
+#include "timer.h"
 #include "loader-common.h"
 
 /* Serialize staging and readback within the FP32 Metal context. */
@@ -23,6 +33,8 @@ static pthread_mutex_t g_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLDevice> g_rgbf32_device = nil;
 static id<MTLCommandQueue> g_rgbf32_queue = nil;
 static id<MTLComputePipelineState> g_rgbf32_pipeline = nil;
+static id<MTLComputePipelineState> g_rgbf32_delta_pipeline = nil;
+static id<MTLBuffer> g_rgbf32_uncertain = nil;
 static id<MTLBuffer> g_rgbf32_pixels = nil;
 static id<MTLBuffer> g_rgbf32_palette = nil;
 static id<MTLBuffer> g_rgbf32_indexes = nil;
@@ -47,12 +59,13 @@ sixel_gpu_rgbf32_set_message(char const *prefix, NSError *error)
 }
 
 static int
-sixel_gpu_rgbf32_prepare_device(void)
+sixel_gpu_rgbf32_prepare_device(id<MTLDevice> native)
 {
     if (g_rgbf32_queue != nil) {
         return 1;
     }
-    g_rgbf32_device = MTLCreateSystemDefaultDevice();
+    g_rgbf32_device = native != nil
+        ? [native retain] : MTLCreateSystemDefaultDevice();
     if (g_rgbf32_device == nil) {
         return 0;
     }
@@ -72,7 +85,7 @@ sixel_gpu_palette_metal_rgbf32_is_available(void)
 
     (void)pthread_mutex_lock(&g_rgbf32_lock);
     @autoreleasepool {
-        available = sixel_gpu_rgbf32_prepare_device();
+        available = sixel_gpu_rgbf32_prepare_device(nil);
     }
     (void)pthread_mutex_unlock(&g_rgbf32_lock);
     return available;
@@ -122,7 +135,7 @@ sixel_gpu_rgbf32_exact_index(float const *pixel, float const *palette,
 }
 
 static int
-sixel_gpu_rgbf32_prepare_pipeline(void)
+sixel_gpu_rgbf32_prepare_pipeline(int delta)
 {
     NSMutableString *source;
     NSString *chunk;
@@ -131,8 +144,10 @@ sixel_gpu_rgbf32_prepare_pipeline(void)
     id<MTLLibrary> library;
     id<MTLFunction> function;
     NSError *error;
+    id<MTLComputePipelineState> *pipeline;
 
-    if (g_rgbf32_pipeline != nil) {
+    pipeline = delta ? &g_rgbf32_delta_pipeline : &g_rgbf32_pipeline;
+    if (*pipeline != nil) {
         return 1;
     }
     source = [NSMutableString string];
@@ -156,14 +171,16 @@ sixel_gpu_rgbf32_prepare_pipeline(void)
     library = [g_rgbf32_device newLibraryWithSource:source
         options:options error:&error];
     [options release];
-    function = [library newFunctionWithName:@"sixel_gpu_palette_rgbf32_none"];
+    function = [library newFunctionWithName:delta
+        ? @"sixel_gpu_palette_rgbf32_none_delta"
+        : @"sixel_gpu_palette_rgbf32_none"];
     if (function != nil) {
-        g_rgbf32_pipeline = [g_rgbf32_device
+        *pipeline = [g_rgbf32_device
             newComputePipelineStateWithFunction:function error:&error];
     }
     [function release];
     [library release];
-    if (g_rgbf32_pipeline == nil) {
+    if (*pipeline == nil) {
         sixel_gpu_rgbf32_set_message(
             "gpu palette apply: Metal FP32 pipeline unavailable", error);
         return 0;
@@ -199,7 +216,7 @@ sixel_gpu_palette_metal_apply_rgbf32(sixel_gpu_dither_rgbf32_interface_t *self,
     rechecks = 0;
     (void)pthread_mutex_lock(&g_rgbf32_lock);
     @autoreleasepool {
-        if (!sixel_gpu_rgbf32_prepare_device()) {
+        if (!sixel_gpu_rgbf32_prepare_device(nil)) {
             sixel_helper_set_additional_message(
                 "gpu palette apply: Metal is unavailable.");
             status = SIXEL_FEATURE_ERROR;
@@ -211,7 +228,7 @@ sixel_gpu_palette_metal_apply_rgbf32(sixel_gpu_dither_rgbf32_interface_t *self,
             status = SIXEL_BAD_ARGUMENT;
             goto end;
         }
-        if (!sixel_gpu_rgbf32_prepare_pipeline()) {
+        if (!sixel_gpu_rgbf32_prepare_pipeline(0)) {
             goto end;
         }
         palette_bytes = (size_t)ncolors * 3U * sizeof(float);
@@ -284,6 +301,237 @@ sixel_gpu_palette_metal_apply_rgbf32(sixel_gpu_dither_rgbf32_interface_t *self,
     end:
         (void)pthread_mutex_unlock(&g_rgbf32_lock);
     }
+    return status;
+}
+
+/* Match the scalar RGB101 keep rule at overlapping FP32 error bounds.
+ * The palette levels are rounded to float before the distance comparison. */
+static unsigned char
+sixel_gpu_rgbf32_exact_keep(float const *query, unsigned char const *history,
+    unsigned char const *wire, float const *levels, double threshold)
+{
+    double a, b, keep, paint;
+    int c, within;
+
+    keep = paint = 0.0;
+    within = 1;
+    for (c = 0; c < 3; ++c) {
+        a = (double)query[c] - levels[history[c]];
+        b = (double)query[c] - levels[wire[c]];
+        within = within && fabs(a) <= threshold;
+        keep += a * a;
+        paint += b * b;
+    }
+    if (!within && keep > paint) return SIXEL_INDEXED_PAINT;
+    return within && threshold > 0.0 && keep > 0.0
+        ? SIXEL_INDEXED_KEEP_APPROXIMATE : SIXEL_INDEXED_KEEP;
+}
+
+typedef struct sixel_gpu_rgbf32_delta_params {
+    uint32_t pixels, colors, width, stride, origin, enabled;
+    float threshold;
+} sixel_gpu_rgbf32_delta_params_t;
+
+SIXEL_INTERNAL_API void
+sixel_dither_none_metal_float32_prepare_delta_async(void)
+{
+    static dispatch_once_t submitted;
+
+    dispatch_once(&submitted, ^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+            ^{
+                sixel_gpu_device_interface_t *device;
+                id<MTLDevice> native;
+                double start;
+
+                @autoreleasepool {
+                    if (sixel_gpu_device_acquire(&device) != SIXEL_OK) return;
+                    native = sixel_gpu_metal_device(device);
+                    if (native != nil) {
+                        start = sixel_trace_topic_is_enabled("metal_startup")
+                            ? sixel_timer_monotonic() : 0;
+                        (void)pthread_mutex_lock(&g_rgbf32_lock);
+                        if (sixel_gpu_rgbf32_prepare_device(native))
+                            (void)sixel_gpu_rgbf32_prepare_pipeline(1);
+                        (void)pthread_mutex_unlock(&g_rgbf32_lock);
+                        if (start != 0)
+                            sixel_trace_topic_message("metal_startup",
+                                "float32_delta_preparation ms=%.3f",
+                                1000.0 * (sixel_timer_monotonic() - start));
+                    }
+                    device->vtbl->unref(device);
+                }
+            });
+    });
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
+    sixel_palette_apply_run_request_t const *run)
+{
+    sixel_indexed_frame_t *frame;
+    sixel_indexed_frame_description_t const *desc;
+    sixel_frame_pixels_view_t input;
+    sixel_palette_float32_entries_view_t colors;
+    sixel_wire_palette_view_t wire;
+    sixel_retained_gpu_read_view_t gpu_history;
+    sixel_retained_read_view_t history;
+    sixel_gpu_rgbf32_delta_params_t params;
+    unsigned char rgb[SIXEL_PALETTE_MAX * 3];
+    float levels[256];
+    id<MTLBuffer> pixels, table, indexes, skip, old, valid, uncertain;
+    id<MTLCommandBuffer> command;
+    id<MTLComputeCommandEncoder> compute;
+    uint32_t const *flags;
+    uint32_t word;
+    float const *query;
+    size_t bytes, palette_bytes, flag_bytes, i, offset, total, rechecks;
+    NSUInteger lanes;
+    int index, native;
+    double threshold;
+    SIXELSTATUS status;
+
+    frame = run->result;
+    desc = &frame->description;
+    if (run->cancel != NULL && run->cancel(run->cancel_context))
+        return SIXEL_INTERRUPTED;
+    status = sixel_frame_get_work_pixels(run->source, &input);
+    if (status != SIXEL_OK) return status;
+    status = palette->vtbl->get_entries_float32(palette, &colors);
+    if (status != SIXEL_OK) return status;
+    status = sixel_wire_palette_get_view(desc->palette, &wire);
+    if (status != SIXEL_OK) return status;
+    if (input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+            input.pixels_float32 == NULL ||
+            input.width != desc->width || input.height != desc->height ||
+            colors.entries == NULL ||
+            colors.depth != 3 * (int)sizeof(float) ||
+            colors.entry_count != wire.count ||
+            colors.entries_size < wire.count * 3 * sizeof(float) ||
+            (desc->keycolor_reserved &&
+             desc->keycolor != (int)wire.count - 1) ||
+            frame->pixels > SIZE_MAX / (3 * sizeof(float)) ||
+            frame->pixels > UINT32_MAX ||
+            (uint64_t)desc->plane_width * desc->plane_height > UINT32_MAX ||
+            run->delta.threshold > 255)
+        return SIXEL_BAD_ARGUMENT;
+    params.pixels = (uint32_t)frame->pixels;
+    params.colors = (uint32_t)wire.count - (desc->keycolor_reserved != 0);
+    if (params.colors == 0) return SIXEL_BAD_ARGUMENT;
+    params.width = (uint32_t)desc->width;
+    params.stride = (uint32_t)desc->plane_width;
+    params.origin = (uint32_t)desc->origin_y * params.stride +
+        (uint32_t)desc->origin_x;
+    params.enabled = run->delta.enabled && run->baseline != NULL;
+    threshold = run->delta.threshold / 255.0;
+    params.threshold = (float)threshold;
+    memset(&history, 0, sizeof(history));
+    memset(&gpu_history, 0, sizeof(gpu_history));
+    if (params.enabled) {
+        status = sixel_retained_read_get_gpu_view(run->baseline,
+            frame->gpu_device, &gpu_history);
+        if (status != SIXEL_OK) return status;
+        status = sixel_retained_read_get_view(run->baseline, &history);
+        if (status != SIXEL_OK) return status;
+    }
+    for (i = 0; i < wire.count; ++i)
+        memcpy(rgb + 3 * i, wire.colors[i].emitted_rgb, 3);
+    for (i = 0; i < 256; ++i) levels[i] = (float)(i / 255.0);
+    bytes = frame->pixels * 3 * sizeof(float);
+    palette_bytes = params.colors * 3 * sizeof(float);
+    flag_bytes = ((frame->pixels - 1) / 32 + 1) * sizeof(*flags);
+    rechecks = 0;
+    status = SIXEL_RUNTIME_ERROR;
+    (void)pthread_mutex_lock(&g_rgbf32_lock);
+    @autoreleasepool {
+        if (!sixel_gpu_rgbf32_prepare_device(
+                sixel_gpu_metal_device(frame->gpu_device)) ||
+                !sixel_gpu_rgbf32_prepare_pipeline(1)) goto end;
+        indexes = sixel_gpu_metal_buffer(frame->gpu_device,
+            frame->gpu_indexes);
+        skip = sixel_gpu_metal_buffer(frame->gpu_device, frame->gpu_skip);
+        old = sixel_gpu_metal_buffer(frame->gpu_device, gpu_history.rgb);
+        valid = sixel_gpu_metal_buffer(frame->gpu_device, gpu_history.valid);
+        pixels = sixel_frame_get_metal_input(run->source,
+            input.pixels_float32);
+        native = pixels != nil && [pixels device] == [indexes device] &&
+            [pixels length] >= bytes;
+        if (!native)
+            pixels = sixel_gpu_rgbf32_reserve(&g_rgbf32_pixels, bytes);
+        table = sixel_gpu_rgbf32_reserve(&g_rgbf32_palette, palette_bytes);
+        uncertain = sixel_gpu_rgbf32_reserve(&g_rgbf32_uncertain, flag_bytes);
+        if (indexes == nil || skip == nil || pixels == nil || table == nil ||
+                uncertain == nil ||
+                (params.enabled && (old == nil || valid == nil))) goto end;
+
+        if (!native) memcpy([pixels contents], input.pixels_float32, bytes);
+        memcpy([table contents], colors.entries, palette_bytes);
+        memset([uncertain contents], 0, flag_bytes);
+        command = [g_rgbf32_queue commandBuffer];
+        compute = [command computeCommandEncoder];
+        if (compute == nil) goto end;
+        [compute setComputePipelineState:g_rgbf32_delta_pipeline];
+        [compute setBuffer:pixels offset:0 atIndex:0];
+        [compute setBuffer:table offset:0 atIndex:1];
+        [compute setBuffer:indexes offset:0 atIndex:2];
+        [compute setBytes:&params length:sizeof(params) atIndex:3];
+        [compute setBuffer:skip offset:0 atIndex:4];
+        [compute setBuffer:old != nil ? old : table offset:0 atIndex:5];
+        [compute setBuffer:valid != nil ? valid : table offset:0 atIndex:6];
+        [compute setBytes:rgb length:wire.count * 3 atIndex:7];
+        [compute setBytes:levels length:sizeof(levels) atIndex:8];
+        [compute setBuffer:uncertain offset:0 atIndex:9];
+        lanes = g_rgbf32_delta_pipeline.threadExecutionWidth;
+        [compute dispatchThreadgroups:MTLSizeMake(
+                (frame->pixels - 1) / lanes + 1, 1, 1)
+                 threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
+        [compute endEncoding];
+        [command commit];
+        sixel_thread_work_end();
+        [command waitUntilCompleted];
+        sixel_gpu_statistics_record_metal(command);
+        sixel_thread_work_begin();
+        if ([command status] != MTLCommandBufferStatusCompleted) {
+            sixel_gpu_rgbf32_set_message("gpu FP32 delta failed",
+                [command error]);
+            goto end;
+        }
+
+        /* Shared index/skip planes are already ready for retain. Repair
+         * only flagged pixels and never copy the planes back to the CPU. */
+        flags = [uncertain contents];
+        for (i = 0; i < flag_bytes / sizeof(*flags); ++i) {
+            for (word = flags[i]; word != 0; word &= word - 1) {
+                total = i * 32 +
+                    (unsigned int)sixel_bit_scan_forward64(word);
+                query = input.pixels_float32 + total * 3;
+                index = sixel_gpu_rgbf32_exact_index(query, colors.entries,
+                    (int)params.colors);
+                if (index < 0) goto end;
+                frame->indexes[total] = (sixel_index_t)index;
+                offset = params.origin + (total / params.width) *
+                    params.stride + total % params.width;
+                frame->skip[total] = !params.enabled || !history.valid[offset]
+                    ? SIXEL_INDEXED_PAINT : sixel_gpu_rgbf32_exact_keep(
+                        query, history.rgb + offset * 3, rgb + 3 * index,
+                        levels, threshold);
+                ++rechecks;
+            }
+        }
+        sixel_trace_topic_message("gpu_contract",
+            "LSXGPU2|consumer=palette-apply|"
+            "kernel=sixel_gpu_palette_rgbf32_none_delta|pixels=%"
+            SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE,
+            SIXEL_PRINTF_SIZE(frame->pixels), SIXEL_PRINTF_SIZE(rechecks));
+        status = SIXEL_OK;
+    end:
+        (void)pthread_mutex_unlock(&g_rgbf32_lock);
+    }
+    if (status == SIXEL_OK && run->cancel != NULL &&
+            run->cancel(run->cancel_context)) status = SIXEL_INTERRUPTED;
+    if (status == SIXEL_OK) status = sixel_indexed_frame_publish_gpu(frame);
+    if (status == SIXEL_OK) status = sixel_indexed_frame_complete(frame);
+    if (status != SIXEL_OK) sixel_indexed_frame_fail(frame);
     return status;
 }
 

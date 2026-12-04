@@ -54,8 +54,8 @@ struct sixel_frame {
         float *f32ptr;              /* loaded pixel data (float32) */
     } pixels;
     sixel_gpu_buffer_interface_t *gpu_pixels;
-    void *metal_pixels;             /* retained Metal buffer, when present */
-    int prefer_metal_pixels;        /* allocate the next FP32 pixel plane */
+    void *metal_pixels;             /* owned Metal storage, when present */
+    int prefer_metal_pixels;        /* layout preferred for Metal storage */
     sixel_frame_t *pixel_owner;     /* retained source of a private view */
     sixel_ycbcr_def_t *ycbcr;       /* shared immutable stream definition */
     sixel_frame_plane_view_t ycbcr_planes[3]; /* active storage descriptors */
@@ -134,7 +134,7 @@ sixel_frame_resolve_alpha(sixel_frame_t *frame,
                           float const *background, int preserve_zero);
 
 SIXEL_INTERNAL_API void *
-sixel_frame_allocate_float_pixels(sixel_allocator_t *allocator, size_t bytes,
+sixel_frame_allocate_pixels(sixel_allocator_t *allocator, size_t bytes,
     void *volatile *metal);
 SIXEL_INTERNAL_API void
 sixel_frame_free_pixels(sixel_allocator_t *allocator, void *pixels,

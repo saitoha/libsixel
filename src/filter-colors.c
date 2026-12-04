@@ -34,7 +34,9 @@
 #include "filter-colors.h"
 #include "filter.h"
 #include "frame-normalize.h"
+#include "loader-common.h"
 #include "pixelformat.h"
+#include "timer.h"
 
 /*
  * Snapshot of the conversion target. Stored separately so filters created via
@@ -73,6 +75,8 @@ sixel_filter_colors_convert(const sixel_filter_colors_config_t *config,
     int source_pixelformat;
     int source_colorspace;
     int target_colorspace;
+    int trace;
+    double start;
 
     if (config == NULL || frame == NULL) {
         return SIXEL_BAD_ARGUMENT;
@@ -104,8 +108,26 @@ sixel_filter_colors_convert(const sixel_filter_colors_config_t *config,
                           target_colorspace);
     }
 
-    status = sixel_frame_convert_pixels(frame, config->target_layout,
-                                        target_colorspace);
+    trace = sixel_trace_topic_is_enabled("workspace");
+    start = trace ? sixel_timer_monotonic() : 0.0;
+    status = SIXEL_FALSE;
+    if ((config->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         config->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        config->target_layout == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        target_colorspace == SIXEL_COLORSPACE_SRGB) {
+        status = sixel_frame_convert_metal_srgb(frame);
+    }
+    if (status != SIXEL_OK) {
+        status = sixel_frame_convert_pixels(frame, config->target_layout,
+                                            target_colorspace);
+    }
+    if (trace) {
+        sixel_trace_topic_message("workspace",
+            "colors %dx%d target=%d/%d ms=%.3f",
+            sixel_frame_get_width(frame), sixel_frame_get_height(frame),
+            config->target_layout, target_colorspace,
+            1000.0 * (sixel_timer_monotonic() - start));
+    }
     if (SIXEL_SUCCEEDED(status) && logger != NULL) {
         sixel_timeline_logger_logf(logger,
                           "filter",

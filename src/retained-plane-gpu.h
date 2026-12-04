@@ -4,6 +4,9 @@
 #include <6cells.h>
 
 typedef struct sixel_retained_gpu sixel_retained_gpu_t;
+#if defined(HAVE_METAL)
+SIXEL_INTERNAL_API void sixel_retained_metal_prepare_async(void);
+#endif
 
 /* Private RetainedPlane execution backend. It owns two canvas allocations,
  * the emitted-color expansion kernel and its staging resources. The runtime

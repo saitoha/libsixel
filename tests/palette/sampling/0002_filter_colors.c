@@ -51,6 +51,7 @@ test_colors_promotes_to_linear_float(void)
         goto cleanup;
     }
 
+    config.gpu_policy = SIXEL_GPU_POLICY_OFF;
     config.target_layout = SIXEL_PIXELFORMAT_RGBFLOAT32;
     config.target_colorspace = SIXEL_COLORSPACE_SRGB_LINEAR;
 
@@ -130,6 +131,7 @@ test_colors_noop_keeps_frame_bound(void)
         goto cleanup;
     }
 
+    config.gpu_policy = SIXEL_GPU_POLICY_OFF;
     config.target_layout = SIXEL_PIXELFORMAT_RGB888;
     config.target_colorspace = SIXEL_COLORSPACE_SRGB;
 

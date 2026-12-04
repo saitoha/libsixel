@@ -156,6 +156,42 @@ sixel_playback_producer_publish(sixel_playback_producer_t *producer,
     sixel_mutex_unlock(&q->gate);
 }
 
+static SIXELSTATUS
+sixel_playback_save_source(sixel_encoder_frame_pipeline_t *pipeline,
+                           sixel_encoder_pipeline_slot_t *slot)
+{
+    sixel_encoder_t *encoder;
+    sixel_frame_t *view;
+    SIXELSTATUS status;
+
+    encoder = pipeline->encoder;
+    if (slot->work_is_clone ||
+            (encoder->gpu_policy != SIXEL_GPU_POLICY_FORCE &&
+             encoder->gpu_policy != SIXEL_GPU_POLICY_OFFLOAD) ||
+            encoder->precision_requested != SIXEL_OPTION_PRECISION_FLOAT32 ||
+            encoder->working->space != SIXEL_COLORSPACE_SRGB ||
+            encoder->working_icc != NULL || encoder->gamut_mapper != NULL ||
+            (encoder->clipwidth > 0 && encoder->clipheight > 0) ||
+            encoder->pixelwidth >= 0 || encoder->pixelheight >= 0 ||
+            encoder->percentwidth >= 0 || encoder->percentheight >= 0 ||
+            !sixel_frame_has_metal_linear_srgb(slot->work_frame)) {
+        return sixel_encoder_pipeline_slot_save_source(pipeline, slot);
+    }
+    /* Working transfer replaces the view's pixels on both backends. The
+     * original storage remains available if a later option change requires
+     * preparing this frame again, potentially with in-place geometry. */
+    status = sixel_frame_view_profile_rgb(slot->frame, encoder->allocator,
+                                          &view);
+    if (status == SIXEL_OK) {
+        sixel_frame_ref(slot->frame);
+        slot->source = slot->frame;
+        slot->source_is_shared = 1;
+        slot->work_frame = view;
+        slot->work_is_clone = 1;
+    }
+    return status;
+}
+
 static int
 sixel_playback_producer_main(void *context)
 {
@@ -164,7 +200,8 @@ sixel_playback_producer_main(void *context)
     sixel_encoder_pipeline_slot_t *slot;
     sixel_thread_budget_scope_t policy;
     sixel_playback_solve_cancel_t cancel;
-    double start;
+    double start, bound, saved, prepared;
+    int trace;
     unsigned int index;
     int terminal;
     SIXELSTATUS status;
@@ -196,16 +233,18 @@ sixel_playback_producer_main(void *context)
             break;
         }
         start = sixel_timer_monotonic();
+        trace = sixel_trace_topic_is_enabled("workspace");
         sixel_encoder_pipeline_slot_bind(producer->pipeline, slot);
+        bound = trace ? sixel_timer_monotonic() : 0.0;
         status = slot->bind_status;
         cancel.producer = producer;
         cancel.sequence = slot->metadata.sequence;
         if (status == SIXEL_OK && sixel_playback_solve_cancelled(&cancel))
             status = SIXEL_INTERRUPTED;
         if (status == SIXEL_OK) {
-            status = sixel_encoder_pipeline_slot_save_source(producer->pipeline,
-                                                              slot);
+            status = sixel_playback_save_source(producer->pipeline, slot);
         }
+        saved = trace ? sixel_timer_monotonic() : 0.0;
         if (status == SIXEL_OK) {
             if (producer->pipeline->encoder->prepare_test_hooks != NULL &&
                     producer->pipeline->encoder->prepare_test_hooks->begin) {
@@ -227,6 +266,7 @@ sixel_playback_producer_main(void *context)
             producer->origin_x = slot->metadata.origin_x;
             producer->origin_y = slot->metadata.origin_y;
         }
+        prepared = trace ? sixel_timer_monotonic() : 0.0;
         if (status == SIXEL_OK && !producer->disabled) {
             status = sixel_playback_prepare_application(producer, slot);
             if (status == SIXEL_FEATURE_ERROR || status == SIXEL_FALSE ||
@@ -240,6 +280,16 @@ sixel_playback_producer_main(void *context)
         slot->metadata.stages.prepare_seconds =
             sixel_timer_monotonic() - start;
         slot->metadata.stages.valid = SIXEL_PLAYBACK_STAGE_PREPARE;
+        if (trace) {
+            sixel_trace_topic_message("workspace",
+                "prepare bind_ms=%.3f retry_ms=%.3f frame_ms=%.3f "
+                "application_ms=%.3f total_ms=%.3f",
+                1000.0 * (bound - start), 1000.0 * (saved - bound),
+                1000.0 * (prepared - saved),
+                1000.0 * (start + slot->metadata.stages.prepare_seconds
+                    - prepared),
+                1000.0 * slot->metadata.stages.prepare_seconds);
+        }
         if (status == SIXEL_OK && slot->job->context.deferred.capability) {
             if (producer->pipeline->encoder->solve_test_hooks != NULL &&
                     producer->pipeline->encoder->solve_test_hooks->started)
@@ -360,12 +410,20 @@ sixel_encoder_frame_pipeline_run_deferred_legacy(
              * never remap solved indexes to a different palette. */
             (void)sixel_encoder_frame_job_release(slot->job, SIXEL_OK, 0);
             if (slot->work_is_clone) sixel_frame_unref(slot->work_frame);
-            slot->work_frame = slot->source;
-            slot->work_is_clone = 1;
-            slot->source = NULL;
-            slot->job->delta_alpha_key = -1;
-            status = sixel_encoder_pipeline_prepare_job(pipeline, slot->job,
-                slot->work_frame, &slot->metadata, NULL, 0);
+            slot->work_frame = NULL;
+            if (slot->source_is_shared) {
+                status = sixel_encoder_frame_clone(slot->source,
+                    encoder->allocator, &slot->work_frame);
+            } else {
+                slot->work_frame = slot->source;
+                slot->source = NULL;
+            }
+            slot->work_is_clone = slot->work_frame != NULL;
+            if (status == SIXEL_OK) {
+                slot->job->delta_alpha_key = -1;
+                status = sixel_encoder_pipeline_prepare_job(pipeline,
+                    slot->job, slot->work_frame, &slot->metadata, NULL, 0);
+            }
         }
         if (status == SIXEL_OK) {
             description = &slot->job->context.deferred.description;

@@ -168,6 +168,8 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-gpu-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-colors-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-ycbcr-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-gpu-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal.m \
@@ -554,14 +556,15 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/filter-clip.c $(srcdir)/filter-clip.h \
 	$(srcdir)/filter-resize.c $(srcdir)/filter-resize.h \
 	$(srcdir)/filter-sample.c $(srcdir)/filter-sample.h \
-	$(srcdir)/filter.c $(srcdir)/filter.h $(srcdir)/scale.c \
-	$(srcdir)/scale.h $(srcdir)/gpu-ycbcr.h $(srcdir)/chunk.c \
-	$(srcdir)/chunk.h $(srcdir)/chunk-factory.h \
-	$(srcdir)/chunk-view.h $(srcdir)/gamut.c $(srcdir)/gamut.h \
-	$(srcdir)/target-color.c $(srcdir)/target-color.h \
-	$(srcdir)/color-option.c $(srcdir)/color-option.h \
-	$(srcdir)/cms.c $(srcdir)/cms-hdr.c $(srcdir)/cms-hdr.h \
-	$(srcdir)/png-chrm-arithmetic.c \
+	$(srcdir)/filter-sample-metal-float32.h \
+	$(srcdir)/filter-colors-metal-float32.h $(srcdir)/filter.c \
+	$(srcdir)/filter.h $(srcdir)/scale.c $(srcdir)/scale.h \
+	$(srcdir)/gpu-ycbcr.h $(srcdir)/chunk.c $(srcdir)/chunk.h \
+	$(srcdir)/chunk-factory.h $(srcdir)/chunk-view.h \
+	$(srcdir)/gamut.c $(srcdir)/gamut.h $(srcdir)/target-color.c \
+	$(srcdir)/target-color.h $(srcdir)/color-option.c \
+	$(srcdir)/color-option.h $(srcdir)/cms.c $(srcdir)/cms-hdr.c \
+	$(srcdir)/cms-hdr.h $(srcdir)/png-chrm-arithmetic.c \
 	$(srcdir)/png-chrm-arithmetic.h $(srcdir)/cms.h \
 	$(srcdir)/named-color.h $(srcdir)/cms-curv.h \
 	$(srcdir)/icc-parse.c $(srcdir)/icc-parse.h \
@@ -688,8 +691,11 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-lso2-metal-float32.m \
 	$(srcdir)/encoder-body-gpu-metal.m \
 	$(srcdir)/retained-plane-metal.m \
-	$(srcdir)/filter-sample-metal.m $(srcdir)/gpu-ycbcr-metal.m \
-	$(srcdir)/decoder-gpu-metal.m $(srcdir)/palette-kmeans-metal.m \
+	$(srcdir)/filter-sample-metal.m \
+	$(srcdir)/filter-sample-metal-float32.m \
+	$(srcdir)/filter-colors-metal-float32.m \
+	$(srcdir)/gpu-ycbcr-metal.m $(srcdir)/decoder-gpu-metal.m \
+	$(srcdir)/palette-kmeans-metal.m \
 	$(srcdir)/palette-heckbert-gpu-metal.m \
 	$(srcdir)/palette-ward-metal.m \
 	$(srcdir)/progressive-gpu-metal.m $(srcdir)/clipboard_macos.m \
@@ -760,6 +766,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-gpu-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-colors-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-ycbcr-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-gpu-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal.lo \
@@ -1137,6 +1145,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-factory.Plo \
 	./$(DEPDIR)/libsixel_la-filter-binning.Plo \
 	./$(DEPDIR)/libsixel_la-filter-clip.Plo \
+	./$(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-filter-colors.Plo \
 	./$(DEPDIR)/libsixel_la-filter-dither.Plo \
 	./$(DEPDIR)/libsixel_la-filter-encode.Plo \
@@ -1154,6 +1163,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-filter-palette.Plo \
 	./$(DEPDIR)/libsixel_la-filter-pipeline.Plo \
 	./$(DEPDIR)/libsixel_la-filter-resize.Plo \
+	./$(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-filter-sample-metal.Plo \
 	./$(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo \
@@ -1678,6 +1688,8 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-sierra3-metal-8bit.metal \
     $(srcdir)/retained-plane-gpu.metal \
     $(srcdir)/filter-sample-gpu.metal \
+    $(srcdir)/filter-sample-metal-float32.metal \
+    $(srcdir)/filter-colors-metal-float32.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
     $(srcdir)/lookup-policy-ordered-metal-8bit.metal \
@@ -1927,6 +1939,8 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-sierra3-metal-8bit.lo \
     libsixel_la-retained-plane-metal.lo \
     libsixel_la-filter-sample-metal.lo \
+    libsixel_la-filter-sample-metal-float32.lo \
+    libsixel_la-filter-colors-metal-float32.lo \
     libsixel_la-gpu-ycbcr-metal.lo \
     libsixel_la-decoder-gpu-metal.lo \
     libsixel_la-encoder-body-gpu-metal.lo \
@@ -2372,6 +2386,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-resize.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-sample.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-sample.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-sample-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-colors-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/scale.c \
@@ -3016,6 +3032,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-factory.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-binning.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-clip.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-colors.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-dither.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-encode.Plo@am__quote@ # am--include-marker
@@ -3033,6 +3050,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-palette.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-pipeline.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-resize.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo@am__quote@ # am--include-marker
@@ -5321,6 +5339,20 @@ libsixel_la-filter-sample-metal.lo: filter-sample-metal.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-filter-sample-metal.lo `test -f 'filter-sample-metal.m' || echo '$(srcdir)/'`filter-sample-metal.m
 
+libsixel_la-filter-sample-metal-float32.lo: filter-sample-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-filter-sample-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-sample-metal-float32.Tpo -c -o libsixel_la-filter-sample-metal-float32.lo `test -f 'filter-sample-metal-float32.m' || echo '$(srcdir)/'`filter-sample-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-filter-sample-metal-float32.Tpo $(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='filter-sample-metal-float32.m' object='libsixel_la-filter-sample-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-filter-sample-metal-float32.lo `test -f 'filter-sample-metal-float32.m' || echo '$(srcdir)/'`filter-sample-metal-float32.m
+
+libsixel_la-filter-colors-metal-float32.lo: filter-colors-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-filter-colors-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-colors-metal-float32.Tpo -c -o libsixel_la-filter-colors-metal-float32.lo `test -f 'filter-colors-metal-float32.m' || echo '$(srcdir)/'`filter-colors-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-filter-colors-metal-float32.Tpo $(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='filter-colors-metal-float32.m' object='libsixel_la-filter-colors-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-filter-colors-metal-float32.lo `test -f 'filter-colors-metal-float32.m' || echo '$(srcdir)/'`filter-colors-metal-float32.m
+
 libsixel_la-gpu-ycbcr-metal.lo: gpu-ycbcr-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-gpu-ycbcr-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Tpo -c -o libsixel_la-gpu-ycbcr-metal.lo `test -f 'gpu-ycbcr-metal.m' || echo '$(srcdir)/'`gpu-ycbcr-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Tpo $(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Plo
@@ -5667,6 +5699,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-factory.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-binning.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-clip.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-dither.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-encode.Plo
@@ -5684,6 +5717,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-palette.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-pipeline.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-resize.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo
@@ -6013,6 +6047,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-factory.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-binning.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-clip.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-dither.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-encode.Plo
@@ -6030,6 +6065,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-palette.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-pipeline.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-resize.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo

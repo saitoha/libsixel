@@ -843,6 +843,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0005_GPU_NONE_FRACTIONAL_TIES \
     -DBUILD_TEST_0006_GPU_NONE_FRACTIONAL_CACHE \
     -DBUILD_TEST_0010_METAL_RGBF32_INDEXES \
+    -DBUILD_TEST_0011_METAL_RGBF32_PLAYBACK_DELTA \
     -DBUILD_TEST_0091_METAL_RGBF32_INDEXES \
     -DBUILD_TEST_0062_METAL_RGBF32_INDEXES \
     -DBUILD_TEST_0063_METAL_POSITIONAL_INDEXES \
@@ -3680,6 +3681,8 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0108_GPU_HEADROOM_PIN \
     -DBUILD_TEST_0109_PALETTE_COLORS_CLONE_ALLOCATION_FAILURE \
     -DBUILD_TEST_0110_SAMPLE_VULKAN_SEPARATE_SOURCE \
+    -DBUILD_TEST_0113_METAL_FLOAT32_GRID \
+    -DBUILD_TEST_0157_METAL_FLOAT32_SRGB \
     -DBUILD_TEST_0128_COUNT_TABLE \
     -DBUILD_TEST_0018_PERTURB_KEEP_LOOKUP \
     -DBUILD_TEST_0017_PERTURB_KEEP_EARLY \
@@ -6684,6 +6687,8 @@ test_runner_SOURCES = \
     palette/sampling/0108_gpu_headroom_pin.c \
     palette/sampling/0109_palette_colors_clone_allocation_failure.c \
     palette/sampling/0110_sample_vulkan_separate_source.c \
+    palette/sampling/0113_metal_float32_grid.c \
+    frame/storage/0157_metal_float32_srgb.c \
     palette/heckbert/0158_gpu_solver_partition.c \
     palette/heckbert/0160_gpu_force_declined.c \
     encoder/pipeline/0128_count_table.c \
@@ -6763,6 +6768,7 @@ test_runner_SOURCES = \
     lookup/blockcull/0047_blockcull_vulkan_byte_opt_in.c \
     lookup/none/0006_gpu_none_fractional_cache.c \
     lookup/none/0010_metal_rgbf32_indexes.c \
+    lookup/none/0011_metal_rgbf32_playback_delta.c \
     lookup/ordered/0091_metal_rgbf32_indexes.c \
     lookup/blockcull/0062_metal_rgbf32_indexes.c \
     lookup/blockcull/0063_metal_positional_indexes.c \
@@ -10083,7 +10089,9 @@ EXTRA_DIST += dither/a-dither/0049_metal_float32_ordered_wire.t \
     dither/bluenoise/0068_metal_float32_ordered_indexes.t
 
 EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
-    lookup/none/0010_metal_rgbf32_indexes.t
+    lookup/none/0010_metal_rgbf32_indexes.t \
+    lookup/none/0011_metal_rgbf32_playback_delta.t \
+    lookup/none/0012_metal_rgbf32_independent_delta.t
 EXTRA_DIST += lookup/ordered/0090_metal_rgbf32_wire.t \
     lookup/ordered/0091_metal_rgbf32_indexes.t
 EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
@@ -10096,6 +10104,8 @@ EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
     lookup/blockcull/0068_metal_bluenoise_wire.t
 
 EXTRA_DIST += lookup/gridlut/0044_float_policy_identity.t
+EXTRA_DIST += palette/sampling/0113_metal_float32_grid.t
+EXTRA_DIST += frame/storage/0157_metal_float32_srgb.t
 
 EXTRA_DIST += tools/tap/0001_awk_skip_reason.t \
     tools/tap/0002_awk_todo_reason.t \

@@ -4388,6 +4388,31 @@ sixel_dither_method_diffuses_error(int method_for_diffuse)
     }
 }
 
+/* Finish the Metal NONE result against the same retained wire colors as
+ * the CPU float path. Publish rows only after the omission mask is ready. */
+static void
+sixel_dither_resolve_rgbf32_none(sixel_dither_t *dither,
+    sixel_gpu_palette_request_t const *request)
+{
+    float const *pixels;
+    float retained[3];
+    size_t pos;
+    int x, y, index;
+
+    pixels = (float const *)(void const *)request->pixels;
+    for (y = 0, pos = 0; y < request->height; ++y) {
+        for (x = 0; x < request->width; ++x, ++pos) {
+            index = request->dest[pos];
+            if (sixel_dither_6delta_keep_float(dither, pos, x, y,
+                    request->pixelformat, pixels + pos * 3,
+                    request->palette_float + index * 3, index, 1, retained)) {
+                request->dest[pos] =
+                    (sixel_index_t)dither->pipeline_accumulation_keycolor;
+            }
+        }
+    }
+}
+
 /* apply palette */
 SIXEL_INTERNAL_API sixel_index_t *
 sixel_dither_apply_palette(
@@ -4451,6 +4476,7 @@ sixel_dither_apply_palette(
     size_t gpu_palette_byte;
     SIXELSTATUS gpu_status;
     int gpu_applied;
+    int resolve_rgbf32_none;
     int row_index;
 #if SIXEL_ENABLE_THREADS
     int shared_lut;
@@ -5116,12 +5142,20 @@ sixel_dither_apply_palette(
         gpu_request.transparent_mask_size =
             apply_transparent_mask != 0 ? total_pixels : 0U;
         gpu_request.transparent_keycolor = keycolor_for_mask;
-        gpu_request.sixdelta_enabled = dither->pipeline_6delta_enabled != 0;
+        resolve_rgbf32_none = dither->pipeline_6delta_enabled &&
+            pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            dither->use_rgb101_palette && !dither->pipeline_6delta_hls &&
+            dither->icc_workspace == NULL && dither->target_color == NULL &&
+            sixel_palette_output_is_gamma(palette) &&
+            dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
+            dither->method_for_diffuse == SIXEL_DIFFUSE_NONE;
+        gpu_request.sixdelta_enabled =
+            dither->pipeline_6delta_enabled && !resolve_rgbf32_none;
         /* The GPU request validates canvas bounds and packs only the damage
          * rectangle. Preserve the canvas origin rather than treating its
          * first pixel as this frame's first pixel. */
         gpu_request.has_6delta_accumulation =
-            dither->pipeline_6delta_enabled != 0 &&
+            gpu_request.sixdelta_enabled &&
             (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
              dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
              dither->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
@@ -5274,6 +5308,10 @@ sixel_dither_apply_palette(
         }
         gpu_status = sixel_gpu_palette_apply(&gpu_request);
         if (gpu_status == SIXEL_OK) {
+            if (resolve_rgbf32_none &&
+                    dither->pipeline_accumulation_pixels != NULL) {
+                sixel_dither_resolve_rgbf32_none(dither, &gpu_request);
+            }
             gpu_applied = 1;
             parallel_active = 0;
             status = SIXEL_OK;
@@ -5286,7 +5324,13 @@ sixel_dither_apply_palette(
                     (dither->lut_policy != SIXEL_LUT_POLICY_5BIT &&
                      dither->lut_policy != SIXEL_LUT_POLICY_6BIT &&
                      dither->lut_policy != SIXEL_LUT_POLICY_GRIDLUT &&
-                     dither->lut_policy != SIXEL_LUT_POLICY_CERTLUT)) {
+                     dither->lut_policy != SIXEL_LUT_POLICY_CERTLUT &&
+                     dither->lut_policy != SIXEL_LUT_POLICY_EYTZINGER &&
+                     dither->lut_policy != SIXEL_LUT_POLICY_VPTREE &&
+                     dither->lut_policy != SIXEL_LUT_POLICY_RBC &&
+                     dither->lut_policy != SIXEL_LUT_POLICY_MAHALANOBIS &&
+                     dither->lut_policy != SIXEL_LUT_POLICY_DELAUNAY &&
+                     dither->lut_policy != SIXEL_LUT_POLICY_FHEDT)) {
                 for (row_index = 0; row_index < height; ++row_index) {
                     sixel_dither_pipeline_row_notify(dither, row_index);
                 }

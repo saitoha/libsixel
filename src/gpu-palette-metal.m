@@ -521,60 +521,125 @@ sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
     });
 }
 
-/* Recycle at most one completed frame buffer. A later producer can write
- * into the same allocation without making Metal map it for another frame. */
+/* CPU-filled frames request residency ahead of their first GPU consumer.
+ * GPU producers bind a shared output directly without that CPU-side
+ * residency work. Keep one idle buffer for each producer. */
+typedef struct sixel_gpu_metal_frame_storage {
+    id<MTLBuffer> buffer;
+    int cpu_producer;
+#if __has_include(<Metal/MTLResidencySet.h>)
+    id<MTLResidencySet> residency;
+#endif
+} sixel_gpu_metal_frame_storage_t;
+
 static pthread_mutex_t g_sixel_gpu_metal_frame_lock = PTHREAD_MUTEX_INITIALIZER;
-static id<MTLBuffer> g_sixel_gpu_metal_idle_frame;
+static sixel_gpu_metal_frame_storage_t *g_sixel_gpu_metal_idle_frames[2];
 enum { SIXEL_METAL_FRAME_CACHE_LIMIT = 32 * 1024 * 1024 };
 
-SIXEL_INTERNAL_API void *
-sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage)
+static void
+sixel_gpu_metal_destroy_frame_storage(sixel_gpu_metal_frame_storage_t *frame)
 {
+    if (frame == NULL) return;
+#if __has_include(<Metal/MTLResidencySet.h>)
+    [frame->residency release];
+#endif
+    [frame->buffer release];
+    free(frame);
+}
+
+SIXEL_INTERNAL_API void *
+sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage,
+                                     int cpu_producer)
+{
+    sixel_gpu_metal_frame_storage_t *frame;
+    sixel_gpu_metal_frame_storage_t **idle;
     id<MTLDevice> device;
-    id<MTLBuffer> buffer;
+#if __has_include(<Metal/MTLResidencySet.h>)
+    MTLResidencySetDescriptor *descriptor;
+#endif
 
     *storage = NULL;
-    buffer = nil;
+    frame = NULL;
+    idle = &g_sixel_gpu_metal_idle_frames[!!cpu_producer];
     (void)pthread_mutex_lock(&g_sixel_gpu_metal_frame_lock);
-    if ([g_sixel_gpu_metal_idle_frame length] == bytes) {
-        buffer = g_sixel_gpu_metal_idle_frame;
-        g_sixel_gpu_metal_idle_frame = nil;
+    if (*idle != NULL && [(*idle)->buffer length] == bytes) {
+        frame = *idle;
+        *idle = NULL;
     }
     (void)pthread_mutex_unlock(&g_sixel_gpu_metal_frame_lock);
-    if (buffer != nil) {
-        *storage = buffer;
-        return [buffer contents];
-    }
 
     @autoreleasepool {
-        device = MTLCreateSystemDefaultDevice();
-        if (device == nil) {
-            return NULL;
+        if (frame == NULL) {
+            frame = calloc(1, sizeof(*frame));
+            if (frame == NULL) return NULL;
+            frame->cpu_producer = !!cpu_producer;
+            device = MTLCreateSystemDefaultDevice();
+            if (bytes <= [device maxBufferLength]) {
+                frame->buffer = [device newBufferWithLength:bytes
+                    options:MTLResourceStorageModeShared];
+            }
+#if __has_include(<Metal/MTLResidencySet.h>)
+            if (@available(macOS 15.0, iOS 18.0, *)) {
+                if (cpu_producer && frame->buffer != nil &&
+                        bytes <= SIXEL_METAL_FRAME_CACHE_LIMIT) {
+                    descriptor = [MTLResidencySetDescriptor new];
+                    frame->residency = [device
+                        newResidencySetWithDescriptor:descriptor error:NULL];
+                    [descriptor release];
+                    [frame->residency addAllocation:frame->buffer];
+                    [frame->residency commit];
+                }
+            }
+#endif
+            [device release];
+            if (frame->buffer == nil) {
+                sixel_gpu_metal_destroy_frame_storage(frame);
+                return NULL;
+            }
         }
-        buffer = bytes <= [device maxBufferLength]
-            ? [device newBufferWithLength:bytes
-                                options:MTLResourceStorageModeShared] : nil;
-        [device release];
-        *storage = buffer;
-        return [buffer contents];
+#if __has_include(<Metal/MTLResidencySet.h>)
+        if (@available(macOS 15.0, iOS 18.0, *)) {
+            /* Request residency before the CPU fills and samples the frame. */
+            [frame->residency requestResidency];
+        }
+#endif
+        *storage = frame;
+        return [frame->buffer contents];
     }
+}
+
+SIXEL_INTERNAL_API void *
+sixel_gpu_metal_frame_input(void *storage)
+{
+    sixel_gpu_metal_frame_storage_t *frame;
+
+    frame = storage;
+    return frame == NULL ? NULL : frame->buffer;
 }
 
 SIXEL_INTERNAL_API void
 sixel_gpu_metal_release_frame_pixels(void *storage)
 {
-    id<MTLBuffer> buffer, old;
+    sixel_gpu_metal_frame_storage_t *frame, *old;
+    sixel_gpu_metal_frame_storage_t **idle;
 
-    buffer = (id<MTLBuffer>)storage;
-    if ([buffer length] > SIXEL_METAL_FRAME_CACHE_LIMIT) {
-        [buffer release];
+    frame = storage;
+    if (frame == NULL) return;
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        [frame->residency endResidency];
+    }
+#endif
+    if ([frame->buffer length] > SIXEL_METAL_FRAME_CACHE_LIMIT) {
+        sixel_gpu_metal_destroy_frame_storage(frame);
         return;
     }
+    idle = &g_sixel_gpu_metal_idle_frames[frame->cpu_producer];
     (void)pthread_mutex_lock(&g_sixel_gpu_metal_frame_lock);
-    old = g_sixel_gpu_metal_idle_frame;
-    g_sixel_gpu_metal_idle_frame = buffer;
+    old = *idle;
+    *idle = frame;
     (void)pthread_mutex_unlock(&g_sixel_gpu_metal_frame_lock);
-    [old release];
+    sixel_gpu_metal_destroy_frame_storage(old);
 }
 
 id<MTLBuffer>
@@ -808,6 +873,38 @@ sixel_gpu_palette_metal_fill_params(
 }
 
 #include "lookup-policy-none-metal-8bit-host.inc.h"
+
+SIXEL_INTERNAL_API void
+sixel_gpu_palette_metal_prepare_none_8bit_async(void)
+{
+    static dispatch_once_t submitted;
+
+    dispatch_once(&submitted, ^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+            ^{
+                gpu_metal_lookup_t const *lookup;
+                double start;
+
+                @autoreleasepool {
+                    (void)pthread_mutex_lock(&g_sixel_gpu_metal_lock);
+                    if (sixel_gpu_palette_metal_prepare_device_locked()) {
+                        start = sixel_trace_topic_is_enabled("metal_startup")
+                            ? sixel_timer_monotonic() : 0;
+                        lookup = sixel_lookup_none_gpu_metal();
+                        (void)gpu_metal_lookup_pipeline(lookup->chunks,
+                            sixel_gpu_dither_byte_program(SIXEL_DIFFUSE_NONE),
+                            lookup->entry);
+                        if (start != 0)
+                            sixel_trace_topic_message("metal_startup",
+                                "8bit_delta_preparation ms=%.3f",
+                                1000.0 * (sixel_timer_monotonic() - start));
+                    }
+                    (void)pthread_mutex_unlock(&g_sixel_gpu_metal_lock);
+                }
+            });
+    });
+}
+
 #include "lookup-policy-5bit-metal-8bit-host.inc.h"
 #include "lookup-policy-6bit-metal-8bit-host.inc.h"
 #include "lookup-policy-fhedt-metal-8bit-host.inc.h"
@@ -1103,8 +1200,15 @@ sixel_gpu_metal_apply_plain(sixel_gpu_palette_request_t const *r,
     bytes = r->pixel_count * 3U;
     zero = 0U;
     trace = sixel_trace_topic_is_enabled("gpu_wait");
-    source = sixel_gpu_metal_borrow_pages(g_sixel_gpu_metal_device, r->pixels,
-        bytes, 3U, &borrowed);
+    source = r->metal_input;
+    if (source != nil && [source device] == g_sixel_gpu_metal_device &&
+            [source contents] == r->pixels && [source length] >= bytes) {
+        [source retain];
+        borrowed = bytes;
+    } else {
+        source = sixel_gpu_metal_borrow_pages(g_sixel_gpu_metal_device,
+            r->pixels, bytes, 3U, &borrowed);
+    }
     dest = [sixel_gpu_metal_frame_buffer(r->dest_buffer, r->dest,
                                        r->pixel_count) retain];
     direct = dest == nil ? 0U : r->pixel_count;

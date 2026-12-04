@@ -1764,6 +1764,7 @@ int test_delaunay_metal_float32_indexes(int, char **);
 int test_fhedt_metal_float32_indexes(int, char **);
 int test_none_gpu_scalar_equivalence(int, char **);
 int test_none_metal_rgbf32_indexes(int, char **);
+int test_none_metal_rgbf32_playback_delta(int, char **);
 int test_ordered_metal_rgbf32_indexes(int, char **);
 int test_blockcull_metal_rgbf32_indexes(int, char **);
 int test_blockcull_metal_positional_indexes(int, char **);
@@ -2981,6 +2982,8 @@ int test_sample_vulkan_edge(int argc, char **argv);
 int test_gpu_headroom(int argc, char **argv);
 int test_gpu_headroom_pin(int argc, char **argv);
 int test_sample_vulkan_separate_source(int argc, char **argv);
+int test_sample_metal_float32_grid(int argc, char **argv);
+int test_frame_metal_float32_srgb(int argc, char **argv);
 int test_gpu_solver_partition(int argc, char **argv);
 int test_gpu_force_declined(int argc, char **argv);
 int test_score_avx2_edge(int argc, char **argv);
@@ -8672,6 +8675,7 @@ static test_entry_t const test_entries[] = {
     { "fhedt/metal_float32_indexes", test_fhedt_metal_float32_indexes },
     { "none/gpu_scalar_equivalence", test_none_gpu_scalar_equivalence },
     { "none/metal_rgbf32_indexes", test_none_metal_rgbf32_indexes },
+    { "none/metal_rgbf32_playback_delta", test_none_metal_rgbf32_playback_delta },
     { "ordered/metal_rgbf32_indexes", test_ordered_metal_rgbf32_indexes },
     { "blockcull/metal_rgbf32_indexes", test_blockcull_metal_rgbf32_indexes },
     { "blockcull/metal_positional_indexes",
@@ -13072,6 +13076,10 @@ static test_entry_t const test_entries[] = {
       test_palette_colors_clone_allocation_failure },
     { "palette/sampling/0110_sample_vulkan_separate_source",
       test_sample_vulkan_separate_source },
+    { "palette/sampling/0113_metal_float32_grid",
+      test_sample_metal_float32_grid },
+    { "frame/storage/0157_metal_float32_srgb",
+      test_frame_metal_float32_srgb },
     { "palette/heckbert/0151_score_avx2_edge", test_score_avx2_edge },
     { "palette/heckbert/0152_bounds_avx2_random", test_bounds_avx2_random },
     { "palette/heckbert/0153_bounds_avx2_edge", test_bounds_avx2_edge },

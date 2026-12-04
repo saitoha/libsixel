@@ -165,6 +165,10 @@
 #include "dither-policy-sierra2-metal-float32.h"
 #include "dither-policy-sierra3-metal-float32.h"
 #include "gpu-program.h"
+#if defined(HAVE_METAL)
+#include "retained-plane-gpu.h"
+#include "dither-policy-none-metal-float32.h"
+#endif
 #include "lookup-policy-5bit-metal-float32.h"
 #include "lookup-policy-6bit-metal-float32.h"
 #include "lookup-policy-certlut-gpu.h"
@@ -6542,6 +6546,7 @@ sixel_encode_dag_node_preplan(sixel_encode_dag_context_t *context)
     context->resize_config.percent_height = context->encoder->percentheight;
     context->resize_config.method_for_resampling =
         context->encoder->method_for_resampling;
+    context->colors_config.gpu_policy = context->encoder->gpu_policy;
 
     height = sixel_frame_get_height(context->frame);
     if (height < 0) {
@@ -7563,6 +7568,10 @@ sixel_encoder_sample_frame(
 
     pixelformat = sixel_frame_format(frame);
     colorspace = sixel_frame_get_colorspace(frame);
+    sixel_trace_topic_message("sampling",
+        "source format=%d colorspace=%d policy=%d size=%dx%d",
+        pixelformat, colorspace, (int)policy,
+        sixel_frame_get_width(frame), sixel_frame_get_height(frame));
     sixel_filter_bind_input(filter, &frame, pixelformat, colorspace);
     sixel_filter_bind_sample_output(filter,
                                     samples,
@@ -9304,7 +9313,15 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
             sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
                 encoder->method_for_diffuse) &&
-            !encoder->sixdelta_enabled) {
+            (!encoder->sixdelta_enabled ||
+             (encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
+              encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+              palette_type == SIXEL_PALETTETYPE_RGB &&
+              encoder->output_icc == NULL && encoder->gamut_mapper == NULL &&
+              encoder->output_gamut_diffusion ==
+                  SIXEL_TARGET_COLOR_AIM_SOURCE &&
+              encoder->output_gamut_samples ==
+                  SIXEL_TARGET_COLOR_CLUSTER_SOURCE))) {
         gpu_blocks_native_palette = 0;
     }
 #endif
@@ -12243,6 +12260,20 @@ sixel_encoder_output_without_macro(
                                          dither->method_for_diffuse) &&
         !sixel_encoder_frame_has_transparent_mask(frame) &&
         sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
+    if (!metal_input && pixelformat == SIXEL_PIXELFORMAT_RGB888 &&
+            sixel_encoder_metal_byte_pixels(encoder) &&
+            !sixel_encoder_frame_has_transparent_mask(frame)) {
+        metal_input = sixel_frame_metal_pixels(frame,
+            sixel_frame_get_pixels(frame)) != NULL;
+    }
+    /* Resolve-only playback can hand the native working frame to the
+     * indexed provider while R owns the frame and its palette. */
+    if (sixel_output_is_resolve_only(output) &&
+            pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            !sixel_encoder_frame_has_transparent_mask(frame)) {
+        metal_input = sixel_frame_metal_pixels(frame,
+            sixel_frame_get_pixels(frame)) != NULL;
+    }
     borrowed |= metal_input;
     status = sixel_encoder_set_encoder_core_format(output,
                                              pixelformat,
@@ -13873,6 +13904,7 @@ sixel_encoder_prepare_repair(sixel_encoder_t *encoder,
     }
     colors.target_layout = SIXEL_PIXELFORMAT_RGBFLOAT32;
     colors.target_colorspace = encoder->working->space;
+    colors.gpu_policy = SIXEL_GPU_POLICY_OFF;
     status = sixel_filter_colors_convert(&colors, context.frame, NULL);
     if (SIXEL_FAILED(status)) {
         goto end;
@@ -18597,8 +18629,9 @@ sixel_encoder_pipeline_encode_frame(sixel_encoder_frame_pipeline_t *pipeline,
 typedef struct sixel_encoder_pipeline_slot {
     sixel_frame_t *frame;           /* reference popped from the queue */
     sixel_frame_t *work_frame;      /* frame or its private clone */
-    sixel_frame_t *source;          /* pristine copy for re-preparation */
+    sixel_frame_t *source;          /* pristine input for re-preparation */
     int work_is_clone;
+    int source_is_shared;
     sixel_encoder_frame_handoff_meta_t metadata;
     sixel_encoder_frame_job_t *job;
     SIXELSTATUS status;             /* prepare result */
@@ -18683,6 +18716,7 @@ sixel_encoder_pipeline_slot_clear(sixel_encoder_pipeline_slot_t *slot)
     slot->work_frame = NULL;
     slot->source = NULL;
     slot->work_is_clone = 0;
+    slot->source_is_shared = 0;
     slot->status = SIXEL_OK;
     slot->bind_status = SIXEL_OK;
     slot->prepared = 0;
@@ -21439,7 +21473,10 @@ reload:
     prefer_loader_float32 = sixel_encoder_loader_prefers_float32(encoder);
     sixel_loader_set_prefer_float32(loader, prefer_loader_float32);
     sixel_loader_set_prefer_metal_pixels(loader,
-        sixel_encoder_metal_float_pixels(encoder));
+        sixel_encoder_metal_float_pixels(encoder)
+            ? SIXEL_PIXELFORMAT_RGBFLOAT32
+            : sixel_encoder_metal_byte_pixels(encoder)
+                ? SIXEL_PIXELFORMAT_RGB888 : 0);
     if (encoder->output_bpc) {
         sixel_loader_set_output_bpc(loader, encoder->output_bpc_black);
     }
@@ -22897,6 +22934,27 @@ sixel_playback_new(sixel_playback_t **playback,
         return status;
     }
     object->pipeline.playback = object;
+#if defined(HAVE_METAL)
+    /* Neither warm-up owns frame state. The first real frame still
+     * validates the configuration and allocates the matching canvas. */
+    if (encoder->sixdelta_enabled &&
+            (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+             encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+            encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+            encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
+            encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
+            !encoder->ormode) {
+        sixel_retained_metal_prepare_async();
+        if (encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
+                encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
+            if (encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32)
+                sixel_dither_none_metal_float32_prepare_delta_async();
+            else if (encoder->precision_requested ==
+                    SIXEL_OPTION_PRECISION_8BIT)
+                sixel_gpu_palette_metal_prepare_none_8bit_async();
+        }
+    }
+#endif
 #if SIXEL_ENABLE_THREADS
     if (object->pipeline.initialized != 0) {
         object->pipeline.handoff_mode = SIXEL_ENCODER_HANDOFF_PIPELINE;

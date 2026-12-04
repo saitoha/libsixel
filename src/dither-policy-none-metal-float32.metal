@@ -2,35 +2,24 @@
 #include <metal_stdlib>
 using namespace metal;
 
-/* Accel: PALETTE-MAP metal-fp32 */
-/* Accel: DITHER-NONE metal-fp32 */
-/* Accel: LOOKUP-NONE metal-fp32 */
-kernel void sixel_gpu_palette_rgbf32_none(
-    device const packed_float3 *pixels [[buffer(0)]],
-    constant const packed_float3 *palette [[buffer(1)]],
-    device ushort *indexes [[buffer(2)]],
-    constant uint2 &counts [[buffer(3)]],
-    uint gid [[thread_position_in_grid]])
+static ushort
+rgbf32_none_index(float3 query, constant const packed_float3 *palette,
+    uint count)
 {
-    float3 query, gap;
+    float3 gap;
     float minimum, next, distance, margin;
     uint i, index;
-    // Preserve every register from 0 to 255 in the staged index plane.
+    // The sentinel is outside all 256 legal palette registers.
     ushort const uncertain = 256;
 
-    if (gid >= counts.x) {
-        return;
-    }
-    query = float3(pixels[gid]);
     minimum = INFINITY;
     next = INFINITY;
     index = 0;
-    for (i = 0; i < counts.y; ++i) {
+    for (i = 0; i < count; ++i) {
         gap = query - float3(palette[i]);
         distance = (gap.x * gap.x + gap.y * gap.y) + gap.z * gap.z;
         if (!isfinite(distance)) {
-            indexes[gid] = uncertain;
-            return;
+            return uncertain;
         }
         if (distance < minimum) {
             next = minimum;
@@ -47,6 +36,88 @@ kernel void sixel_gpu_palette_rgbf32_none(
      * The host resolves overlapping intervals with the scalar FP64
      * lookup, including ties and distances outside the FP32 domain. */
     margin = next * 0x1p-19f + 0x1p-118f;
-    indexes[gid] = counts.y == 1 || next - minimum > margin
+    return count == 1 || next - minimum > margin
         ? ushort(index) : uncertain;
+}
+
+/* Accel: PALETTE-MAP metal-fp32 */
+/* Accel: DITHER-NONE metal-fp32 */
+/* Accel: LOOKUP-NONE metal-fp32 */
+kernel void sixel_gpu_palette_rgbf32_none(
+    device const packed_float3 *pixels [[buffer(0)]],
+    constant const packed_float3 *palette [[buffer(1)]],
+    device ushort *indexes [[buffer(2)]],
+    constant uint2 &counts [[buffer(3)]],
+    uint gid [[thread_position_in_grid]])
+{
+    if (gid < counts.x) {
+        indexes[gid] = rgbf32_none_index(float3(pixels[gid]),
+            palette, counts.y);
+    }
+}
+
+struct rgbf32_delta_params {
+    uint pixels, colors, width, stride, origin, enabled;
+    float threshold;
+};
+
+/* A skip byte uses the indexed-frame paint/keep/approximate encoding.
+ * The CPU resolves values close to either scalar decision boundary. */
+static uchar
+rgbf32_none_delta(float3 query, uchar3 history, uchar3 candidate,
+    constant const float *levels, float threshold)
+{
+    float3 old = float3(levels[history.x], levels[history.y],
+        levels[history.z]);
+    if (all((as_type<uint3>(query) & 0x7fffffffu) ==
+            (as_type<uint3>(old) & 0x7fffffffu))) return 1;
+    float3 a = query - old;
+    float limit = max(abs(a.x), max(abs(a.y), abs(a.z)));
+    float threshold_error = max(limit, threshold) * 0x1p-20f + 0x1p-118f;
+    if (threshold > 0.0f && abs(limit - threshold) <= threshold_error)
+        return 255;
+    if (threshold > 0.0f && limit < threshold) return 3;
+    if (all(history == candidate)) return 1;
+    float3 next = float3(levels[candidate.x], levels[candidate.y],
+        levels[candidate.z]);
+    float3 b = query - next;
+    float da = (a.x * a.x + a.y * a.y) + a.z * a.z;
+    float db = (b.x * b.x + b.y * b.y) + b.z * b.z;
+    float error = max(da, db) * 0x1p-19f + 0x1p-118f;
+    if (!isfinite(da) || !isfinite(db) || abs(da - db) <= error)
+        return 255;
+    return da < db ? 1 : 0;
+}
+
+/* Accel: DITHER-NONE metal-fp32 */
+kernel void sixel_gpu_palette_rgbf32_none_delta(
+    device const packed_float3 *pixels [[buffer(0)]],
+    constant const packed_float3 *palette [[buffer(1)]],
+    device uchar *indexes [[buffer(2)]],
+    constant rgbf32_delta_params &params [[buffer(3)]],
+    device uchar *skip [[buffer(4)]],
+    device const packed_uchar3 *history [[buffer(5)]],
+    device const uchar *valid [[buffer(6)]],
+    constant const packed_uchar3 *wire [[buffer(7)]],
+    constant const float *levels [[buffer(8)]],
+    device atomic_uint *uncertain [[buffer(9)]],
+    uint gid [[thread_position_in_grid]])
+{
+    if (gid >= params.pixels) return;
+    float3 query = float3(pixels[gid]);
+    ushort index = rgbf32_none_index(query, palette, params.colors);
+    uchar decision = index == 256 ? 255 : 0;
+    if (params.enabled && decision == 0) {
+        uint offset = params.origin + (gid / params.width) *
+            params.stride + gid % params.width;
+        if (valid[offset]) {
+            decision = rgbf32_none_delta(query, uchar3(history[offset]),
+                uchar3(wire[index]), levels, params.threshold);
+        }
+    }
+    if (decision == 255)
+        atomic_fetch_or_explicit(uncertain + (gid >> 5),
+            1u << (gid & 31), memory_order_relaxed);
+    indexes[gid] = uchar(index);
+    skip[gid] = decision;
 }
