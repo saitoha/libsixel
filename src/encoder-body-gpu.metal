@@ -271,6 +271,10 @@ kernel void body_order_group(device const uint4 *nodes [[buffer(0)]],
   threadgroup ushort column[BODY_GROUP_COLUMNS + 1];
   uint first = band_first[b]; uint n = band_first[b + 1] - first;
   if (n > p.group_limit) return;
+  if (n == 0) {
+    if (t == 0) band_size[b] = b > 0 ? 1 : 0;
+    return;
+  }
   uint size = 1; while (size < n) size <<= 1;
   device ulong *k = keys + (ulong)b * BODY_GROUP_NODES;
   device ushort *s = slots + (ulong)b * BODY_GROUP_NODES;
