@@ -457,6 +457,12 @@
 /* Define if Darwin DotProd runtime dispatch works */
 #undef HAVE_NEON_DOTPROD_DARWIN_DISPATCH
 
+/* Define if AArch64 NEON I8MM intrinsics are available */
+#undef HAVE_NEON_I8MM
+
+/* Define if Darwin I8MM runtime dispatch works */
+#undef HAVE_NEON_I8MM_DARWIN_DISPATCH
+
 /* whether NSWorkspace openURLs returns BOOL */
 #undef HAVE_NSWORKSPACE_OPENURLS_RETURNS_BOOL
 

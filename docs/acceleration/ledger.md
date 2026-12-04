@@ -24,6 +24,7 @@ Operations are split into a SIMD table and a GPU table, so neither grows too wid
 | HECKBERT-BOX-BOUNDS | Box bounds and weight over RGB tuples | done | done | planned | done | planned | |
 | HECKBERT-BOX-SCORE | Squared-error score of a box over RGB tuples | done | done | planned | done | planned | |
 | ICC-PRODUCT-RESIDUAL | Recover the double-precision product residual for ICC arithmetic | done | n/a | done | n/a | n/a | The x86 128-bit implementation requires FMA3 and OS AVX support. |
+| LOOKUP-BLOCKCULL | Score the surviving RGB8 candidates in CPU blocks | done | done | planned | planned | planned | AArch64 I8MM uses `UMMLA` for two pairs of pixels sharing a pair of candidates. DotProd uses `UABD` and `UDOT` for four pixels. Single-survivor blocks fill the winning index directly. |
 | LOOKUP-DELAUNAY | Walk Delaunay neighbors and score cold candidates | done | done | done | planned | done | |
 | LOOKUP-ORDERED | Scan packed candidates for hinted ordered lookup | done | done | planned | planned | planned | AArch64 DotProd uses `UABD` and `UDOT` to score four RGB8 candidates per query. |
 | LOOKUP-VPTREE | Prepare and query VP-tree lookup | done | done | done | planned | planned | RGB8 neighbor rows reuse the ordered radix sort and supply the safe radii. AArch64 DotProd uses `UABD` and `UDOT` for four refinement candidates and for eight RGB8 memo misses in the row mapper. |

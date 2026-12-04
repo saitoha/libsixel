@@ -30598,6 +30598,111 @@ printf "%s\n" "#define HAVE_NEON_DOTPROD_DARWIN_DISPATCH 1" >>confdefs.h
 printf "%s\n" "#define HAVE_NEON_DOTPROD 1" >>confdefs.h
 
     fi
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for I8MM intrinsics in the compiler target" >&5
+printf %s "checking for I8MM intrinsics in the compiler target... " >&6; }
+if test ${sixel_cv_neon_i8mm+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e)
+        cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+#include <arm_neon.h>
+#ifndef __ARM_FEATURE_MATMUL_INT8
+#error I8MM is not a baseline instruction
+#endif
+
+int
+main (void)
+{
+
+            uint8x16_t v = vdupq_n_u8(1);
+            return (int)vgetq_lane_u32(vmmlaq_u32(vdupq_n_u32(0), v, v), 0);
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+  sixel_cv_neon_i8mm=yes
+else case e in #(
+  e) sixel_cv_neon_i8mm=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+     ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $sixel_cv_neon_i8mm" >&5
+printf "%s\n" "$sixel_cv_neon_i8mm" >&6; }
+    have_neon_i8mm=$sixel_cv_neon_i8mm
+    case "${host_os}" in
+    darwin*)
+        if test "x$sixel_cv_neon_i8mm" != xyes; then
+            { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for Darwin I8MM runtime dispatch" >&5
+printf %s "checking for Darwin I8MM runtime dispatch... " >&6; }
+if test ${sixel_cv_neon_i8mm_darwin_dispatch+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e)
+                cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+#include <arm_neon.h>
+#include <sys/sysctl.h>
+__attribute__((target("i8mm")))
+static uint32x4_t sixel_probe_i8mm(uint8x16_t v)
+{
+    return vmmlaq_u32(vdupq_n_u32(0), v, v);
+}
+
+int
+main (void)
+{
+
+                    int feature = 0;
+                    size_t size = sizeof(feature);
+                    if (sysctlbyname("hw.optional.arm.FEAT_I8MM",
+                                     &feature, &size, 0, 0) != 0)
+                        return 0;
+                    return (int)vgetq_lane_u32(
+                        sixel_probe_i8mm(vdupq_n_u8((uint8_t)feature)), 0);
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"
+then :
+  sixel_cv_neon_i8mm_darwin_dispatch=yes
+else case e in #(
+  e) sixel_cv_neon_i8mm_darwin_dispatch=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+             ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $sixel_cv_neon_i8mm_darwin_dispatch" >&5
+printf "%s\n" "$sixel_cv_neon_i8mm_darwin_dispatch" >&6; }
+            if test "x$sixel_cv_neon_i8mm_darwin_dispatch" = xyes; then
+
+printf "%s\n" "#define HAVE_NEON_I8MM_DARWIN_DISPATCH 1" >>confdefs.h
+
+                have_neon_i8mm=yes
+            fi
+        fi
+        ;;
+    esac
+    if test "x$have_neon_i8mm" = xyes; then
+
+printf "%s\n" "#define HAVE_NEON_I8MM 1" >>confdefs.h
+
+    fi
 fi
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for getpid declared in unistd.h" >&5
