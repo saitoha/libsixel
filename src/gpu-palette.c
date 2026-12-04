@@ -44,6 +44,7 @@
 #include "dither-policy-lso2-metal-float32.h"
 #include "gpu-palette.h"
 #include "lookup-policy-gpu.h"
+#include "lookup-policy-fhedt-metal-float32.h"
 #include "dither-policy-gpu.h"
 #include "options.h"
 #include "dither-common-pipeline.h"
@@ -73,7 +74,8 @@ sixel_gpu_palette_set_lookup_configuration(sixel_gpu_palette_request_t *request,
     sixel_lookup_policy_configuration_t const *configuration)
 {
     request->fhedt_configured = configuration->kind == SIXEL_LUT_POLICY_FHEDT
-        && configuration->pixelformat == SIXEL_PIXELFORMAT_RGB888;
+        && (configuration->pixelformat == SIXEL_PIXELFORMAT_RGB888 ||
+            configuration->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32);
     request->fhedt_resolution = configuration->fhedt_resolution;
     request->fhedt_refine = configuration->fhedt_refine;
     request->fhedt_use_dist2 = configuration->fhedt_use_dist2;
@@ -418,26 +420,32 @@ int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
 #if defined(HAVE_METAL)
-    if (lut_policy == SIXEL_LUT_POLICY_CERTLUT)
+    if (lut_policy == SIXEL_LUT_POLICY_FHEDT)
         return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-               method_for_diffuse == SIXEL_DIFFUSE_FS ||
-               method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-               method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-               method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
-               method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
-               method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
-               method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
-               method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
-               method_for_diffuse == SIXEL_DIFFUSE_LSO2 ||
-               method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-               method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-               method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
+            method_for_diffuse == SIXEL_DIFFUSE_FS ||
+            method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+            method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+            method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+            method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
+            method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
+            method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
+            method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
+            method_for_diffuse == SIXEL_DIFFUSE_LSO2 ||
+            method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
+            method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
             lut_policy != SIXEL_LUT_POLICY_BLOCKCULL &&
             lut_policy != SIXEL_LUT_POLICY_5BIT &&
             lut_policy != SIXEL_LUT_POLICY_6BIT &&
-            lut_policy != SIXEL_LUT_POLICY_GRIDLUT) {
+            lut_policy != SIXEL_LUT_POLICY_GRIDLUT &&
+            lut_policy != SIXEL_LUT_POLICY_CERTLUT &&
+            lut_policy != SIXEL_LUT_POLICY_EYTZINGER &&
+            lut_policy != SIXEL_LUT_POLICY_VPTREE &&
+            lut_policy != SIXEL_LUT_POLICY_RBC &&
+            lut_policy != SIXEL_LUT_POLICY_MAHALANOBIS &&
+            lut_policy != SIXEL_LUT_POLICY_DELAUNAY) {
         return 0;
     }
     switch (method_for_diffuse) {
@@ -489,6 +497,7 @@ sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
     sixel_gpu_lookup_rgbf32_interface_t *ordered;
     sixel_gpu_blockcull_rgbf32_interface_t *blockcull;
     sixel_gpu_cell_lookup_rgbf32_interface_t *cell;
+    sixel_gpu_point_lookup_rgbf32_interface_t *point;
     char const *class_id;
     void *object;
     SIXELSTATUS status;
@@ -501,6 +510,26 @@ sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
             status = blockcull->vtbl->describe_program(blockcull, ncolors,
                                                         program);
             blockcull->vtbl->unref(blockcull);
+        }
+    } else if (lut_policy == SIXEL_LUT_POLICY_EYTZINGER ||
+               lut_policy == SIXEL_LUT_POLICY_VPTREE ||
+               lut_policy == SIXEL_LUT_POLICY_RBC ||
+               lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+               lut_policy == SIXEL_LUT_POLICY_DELAUNAY) {
+        class_id = "lookup/eytzinger.metal.float32";
+        if (lut_policy == SIXEL_LUT_POLICY_VPTREE)
+            class_id = "lookup/vptree.metal.float32";
+        if (lut_policy == SIXEL_LUT_POLICY_RBC)
+            class_id = "lookup/rbc.metal.float32";
+        if (lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS)
+            class_id = "lookup/mahalanobis.metal.float32";
+        if (lut_policy == SIXEL_LUT_POLICY_DELAUNAY)
+            class_id = "lookup/delaunay.metal.float32";
+        status = factory->vtbl->create(factory, class_id, allocator, &object);
+        if (status == SIXEL_OK) {
+            point = object;
+            status = point->vtbl->describe_program(point, ncolors, program);
+            point->vtbl->unref(point);
         }
     } else if (lut_policy == SIXEL_LUT_POLICY_5BIT ||
                lut_policy == SIXEL_LUT_POLICY_6BIT ||
@@ -587,7 +616,12 @@ sixel_gpu_palette_prepare_rgbf32(int method, int lut_policy)
         lut_policy == SIXEL_LUT_POLICY_5BIT ||
         lut_policy == SIXEL_LUT_POLICY_6BIT ||
         lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
-        lut_policy == SIXEL_LUT_POLICY_CERTLUT);
+        lut_policy == SIXEL_LUT_POLICY_CERTLUT ||
+        lut_policy == SIXEL_LUT_POLICY_EYTZINGER ||
+        lut_policy == SIXEL_LUT_POLICY_VPTREE ||
+        lut_policy == SIXEL_LUT_POLICY_RBC ||
+        lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+        lut_policy == SIXEL_LUT_POLICY_DELAUNAY);
     if (class_id == NULL && prepare == NULL) return;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return;
@@ -626,6 +660,10 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_allocator_t *allocator;
     sixel_factory_t *factory;
     sixel_gpu_dither_rgbf32_interface_t *component;
+    sixel_gpu_point_lookup_rgbf32_interface_t *point;
+    sixel_gpu_fhedt_rgbf32_interface_t *fhedt;
+    sixel_gpu_fhedt_positional_rgbf32_t fhedt_positional;
+    sixel_fhedt_feedback_program_t fhedt_feedback;
     sixel_gpu_lookup_rgbf32_interface_t *lookup;
     sixel_gpu_cell_lookup_rgbf32_interface_t *cell;
     sixel_gpu_blockcull_rgbf32_interface_t *blockcull;
@@ -654,7 +692,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     sixel_gpu_lso2_rgbf32_request_t lso2_request;
     void *service;
     void *object;
-    int cell_feedback;
+    int cell_feedback, use_fhedt_feedback;
     SIXELSTATUS status;
 
     switch (request->method_for_diffuse) {
@@ -670,6 +708,16 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             class_id = "lookup/6bit.metal.float32";
         } else if (request->lut_policy == SIXEL_LUT_POLICY_CERTLUT) {
             class_id = "lookup/certlut.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_EYTZINGER) {
+            class_id = "lookup/eytzinger.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_VPTREE) {
+            class_id = "lookup/vptree.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_RBC) {
+            class_id = "lookup/rbc.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS) {
+            class_id = "lookup/mahalanobis.metal.float32";
+        } else if (request->lut_policy == SIXEL_LUT_POLICY_DELAUNAY) {
+            class_id = "lookup/delaunay.metal.float32";
         } else if (request->lut_policy == SIXEL_LUT_POLICY_GRIDLUT) {
             class_id = "lookup/gridlut.metal.float32";
         }
@@ -772,10 +820,35 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     default:
         return SIXEL_FEATURE_ERROR;
     }
+    use_fhedt_feedback = request->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+        (request->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+         request->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+         request->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+         request->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+         request->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
+         request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
+         request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
+         request->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
+         request->method_for_diffuse == SIXEL_DIFFUSE_LSO2);
+    if (request->lut_policy == SIXEL_LUT_POLICY_FHEDT) {
+        if (!sixel_gpu_palette_fhedt_is_supported(request)) {
+            sixel_helper_set_additional_message(
+                "Metal FP32 FHEDT requires uniform weights and cache=0.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        if (!use_fhedt_feedback)
+            class_id = "lookup/fhedt.metal.float32";
+    }
     cell_feedback = request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
            request->lut_policy == SIXEL_LUT_POLICY_6BIT ||
            request->lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
-           request->lut_policy == SIXEL_LUT_POLICY_CERTLUT;
+           request->lut_policy == SIXEL_LUT_POLICY_CERTLUT ||
+           request->lut_policy == SIXEL_LUT_POLICY_EYTZINGER ||
+           request->lut_policy == SIXEL_LUT_POLICY_VPTREE ||
+           request->lut_policy == SIXEL_LUT_POLICY_RBC ||
+           request->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+           request->lut_policy == SIXEL_LUT_POLICY_DELAUNAY ||
+           request->lut_policy == SIXEL_LUT_POLICY_FHEDT;
     allocator = request->allocator;
     if (allocator == NULL) {
         status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
@@ -786,7 +859,14 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     if (status == SIXEL_OK) {
         factory = service;
         lookup_program = NULL;
-        if (request->lut_policy != SIXEL_LUT_POLICY_NONE &&
+        if (use_fhedt_feedback) {
+            status = sixel_lookup_fhedt_metal_float32_feedback(
+                request->palette_float, request->ncolors,
+                request->fhedt_resolution, request->fhedt_refine,
+                request->fhedt_use_dist2, &fhedt_feedback, &program);
+            if (status == SIXEL_OK) lookup_program = &program;
+        } else if (request->lut_policy != SIXEL_LUT_POLICY_NONE &&
+                request->lut_policy != SIXEL_LUT_POLICY_FHEDT &&
                 request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
             status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
                 allocator, request->lut_policy, request->ncolors, &program);
@@ -797,6 +877,47 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                                            allocator, &object);
         }
         if (status == SIXEL_OK &&
+                request->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+                lookup_program == NULL) {
+            fhedt_positional.method = request->method_for_diffuse;
+            fhedt_positional.width = request->width;
+            fhedt_positional.strength = request->positional_strength;
+            if (!request->positional_strength_override) {
+                fhedt_positional.strength =
+                    sixel_dither_positional_auto_strength(
+                        request->method_for_diffuse, request->ncolors);
+                if (request->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER)
+                    (void)sixel_option_resolve_registered_float_binding(
+                        SIXEL_OPTION_SCHEMA_DIFFUSION, "a_dither",
+                        SIXEL_SUBOPTION_BINDING_ID_2(a_dither_strength,
+                            a_dither_strength_override),
+                        &fhedt_positional.strength);
+                else if (request->method_for_diffuse == SIXEL_DIFFUSE_X_DITHER)
+                    (void)sixel_option_resolve_registered_float_binding(
+                        SIXEL_OPTION_SCHEMA_DIFFUSION, "x_dither",
+                        SIXEL_SUBOPTION_BINDING_ID_2(x_dither_strength,
+                            x_dither_strength_override),
+                        &fhedt_positional.strength);
+            }
+            fhedt_positional.options = request->bluenoise_fp32_options;
+            fhedt_positional.gradient = request->bluenoise_gradient_map;
+            fhedt_positional.gradient_size =
+                request->bluenoise_gradient_map_size;
+            fhedt_positional.gradient_width =
+                request->bluenoise_gradient_width;
+            fhedt_positional.gradient_height =
+                request->bluenoise_gradient_height;
+            fhedt = object;
+            status = fhedt->vtbl->map_native(fhedt,
+                (float const *)request->pixels, request->pixel_count,
+                request->palette_float, request->ncolors,
+                request->fhedt_resolution, request->fhedt_refine,
+                request->fhedt_use_dist2,
+                request->method_for_diffuse == SIXEL_DIFFUSE_NONE ? NULL :
+                    &fhedt_positional,
+                request->dest, request->dest_scratch, request->metal_input);
+            fhedt->vtbl->unref(fhedt);
+        } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
                 request->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
             blockcull = object;
@@ -804,6 +925,19 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
                 (float const *)request->pixels, request->width, request->height,
                 request->palette_float, request->ncolors, request->dest);
             blockcull->vtbl->unref(blockcull);
+        } else if (status == SIXEL_OK &&
+                request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+                (request->lut_policy == SIXEL_LUT_POLICY_EYTZINGER ||
+                 request->lut_policy == SIXEL_LUT_POLICY_VPTREE ||
+                 request->lut_policy == SIXEL_LUT_POLICY_RBC ||
+                 request->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+                 request->lut_policy == SIXEL_LUT_POLICY_DELAUNAY)) {
+            point = object;
+            status = point->vtbl->map_native(point,
+                (float const *)request->pixels, request->pixel_count,
+                request->palette_float, request->ncolors, request->dest,
+                request->dest_scratch, request->metal_input);
+            point->vtbl->unref(point);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
                 (request->lut_policy == SIXEL_LUT_POLICY_5BIT ||

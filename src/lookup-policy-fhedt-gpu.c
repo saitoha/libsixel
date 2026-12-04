@@ -3,7 +3,9 @@
 #include "config.h"
 #endif
 #include <string.h>
+#include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "gpu-palette.h"
 #include "lookup-policy-fhedt-gpu.h"
 #include "threading.h"
@@ -12,9 +14,9 @@
 #if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 #include <pthread.h>
 #endif
-/* Readable source: lookup-policy-fhedt-fractional-gpu.metal. */
+/* Readable source: lookup-policy-fhedt-metal-8bit-fractional.metal. */
 static char const * const fhedt_chunks[] = {
-#include <generated-metal/lookup-policy-fhedt-fractional-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-fhedt-metal-8bit-fractional-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-fhedt-gpu.glsl. Its text is fixed so the
@@ -32,6 +34,14 @@ static char const *const fhedt_webgpu_chunks[] = {
 #include <lookup-policy-fhedt-wgsl.inc.h>
 };
 #endif
+
+/* The Metal fractional builder consumes nonempty rows in each Z plane. */
+typedef struct fhedt_metal_fractional_params {
+    uint32_t shift, refine, dist2, planes;
+    unsigned char z_to_plane[256], plane_to_z[256];
+    unsigned char ordered_labels[SIXEL_PALETTE_MAX];
+    uint16_t plane_offsets[257];
+} fhedt_metal_fractional_params_t;
 
 typedef struct fhedt_plan {
     sixel_gpu_lookup_plan_interface_t iface;
@@ -52,6 +62,7 @@ typedef struct fhedt_plan {
      * word offset (zero for the raw labels). Vulkan uses shift, refine,
      * dist2, resolution, a table word offset and a byte-compaction flag. */
     uint32_t constants[4];
+    fhedt_metal_fractional_params_t fractional;
     uint32_t vulkan_constants[6];
     sixel_gpu_lookup_build_pass_t passes[6];
     size_t pass_count;
@@ -259,8 +270,10 @@ fhedt_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->palette_size = plan->count * 3U;
     view->ncolors = plan->count;
     view->workspace_size = plan->workspace_size;
-    view->constants = plan->constants;
-    view->constants_size = sizeof(plan->constants);
+    view->constants = &plan->fractional;
+    view->constants_size = plan->constants[0] == 0U
+        ? sizeof(plan->fractional)
+        : offsetof(fhedt_metal_fractional_params_t, ordered_labels);
     view->build_passes = plan->passes;
     view->build_pass_count = plan->pass_count;
     return SIXEL_OK;
@@ -460,6 +473,119 @@ fhedt_vulkan_layout(fhedt_plan_t *plan)
 }
 #endif
 
+static int
+fhedt_metal_fractional_seed_order(void const *left, void const *right)
+{
+    uint32_t a, b;
+
+    a = *(uint32_t const *)left;
+    b = *(uint32_t const *)right;
+    return (a > b) - (a < b);
+}
+
+static void
+fhedt_metal_fractional_build_compact(fhedt_plan_t *plan,
+                                   size_t r, size_t cells)
+{
+    fhedt_metal_fractional_params_t *params;
+    unsigned char present[256] = {0};
+    size_t i, planes, active, first;
+    int pack;
+
+    params = &plan->fractional;
+    for (i = 0; i < plan->count; ++i)
+        present[plan->palette[3 * i + 2] >> params->shift] = 1;
+    planes = 0;
+    for (i = 0; i < r; ++i) {
+        if (!present[i]) continue;
+        params->z_to_plane[i] = (unsigned char)planes;
+        params->plane_to_z[planes++] = (unsigned char)i;
+    }
+    params->planes = (uint32_t)planes;
+    active = r * r * planes;
+    pack = params->refine != 0U;
+    /* After Y completes, Z can reuse the first grid for the packed flags. */
+    first = pack && cells / 2 > active ? cells / 2 : active;
+    plan->workspace_size = (r * planes + 256 + first + active)
+        * sizeof(uint32_t) + cells * (pack ? 2 : 1);
+    plan->pass_count = pack ? 6 : 5;
+    plan->passes[0] = (sixel_gpu_lookup_build_pass_t){
+        "fhedt_clear", {r * planes / 32, 1, 1}, {32, 1, 1}
+    };
+    plan->passes[1] = (sixel_gpu_lookup_build_pass_t){
+        "fhedt_seed", {(plan->count + 31) / 32, 1, 1}, {32, 1, 1}
+    };
+    plan->passes[2] = (sixel_gpu_lookup_build_pass_t){
+        "fhedt_x", {active / 32, 1, 1}, {32, 1, 1}
+    };
+    plan->passes[3] = (sixel_gpu_lookup_build_pass_t){
+        "fhedt_y", {r * planes / 32, 1, 1}, {32, 1, 1}
+    };
+    plan->passes[4] = (sixel_gpu_lookup_build_pass_t){
+        "fhedt_z", {r * r / 32, 1, 1}, {32, 1, 1}
+    };
+    plan->passes[5] = (sixel_gpu_lookup_build_pass_t){
+        "fhedt_pack", {cells / 32, 1, 1}, {32, 1, 1}
+    };
+}
+
+static void
+fhedt_metal_fractional_layout(fhedt_plan_t *plan, size_t r, size_t cells)
+{
+    fhedt_metal_fractional_params_t *params;
+    uint32_t ordered[SIXEL_PALETTE_MAX];
+    size_t i, planes;
+    unsigned int shift;
+    int z, previous;
+
+    params = &plan->fractional;
+    params->shift = plan->constants[0];
+    params->refine = plan->constants[1];
+    params->dist2 = plan->constants[2];
+    (void)snprintf(plan->specialization, sizeof(plan->specialization),
+        "#define R %u\n#define REFINE %u\n",
+        (unsigned int)r, params->refine);
+    plan->chunks[0] = plan->specialization;
+    for (i = 0; i < sizeof(fhedt_chunks) / sizeof(*fhedt_chunks); ++i)
+        plan->chunks[i + 1] = fhedt_chunks[i];
+    if (r != 256U) {
+        fhedt_metal_fractional_build_compact(plan, r, cells);
+        return;
+    }
+    shift = params->shift;
+    /* Sort for the lattice tie order within each populated row. */
+    for (i = 0; i < plan->count; ++i) {
+        ordered[i] = ((uint32_t)(plan->palette[3 * i + 2] >> shift) << 24) |
+                     ((uint32_t)(plan->palette[3 * i + 1] >> shift) << 16) |
+                     ((uint32_t)(plan->palette[3 * i] >> shift) << 8) |
+                     (uint32_t)(255U - i);
+    }
+    qsort(ordered, plan->count, sizeof(*ordered),
+          fhedt_metal_fractional_seed_order);
+    planes = 0;
+    previous = -1;
+    for (i = 0; i < plan->count; ++i) {
+        z = (int)(ordered[i] >> 24);
+        if (z != previous) {
+            params->plane_offsets[planes] = (uint16_t)i;
+            params->plane_to_z[planes++] = (unsigned char)z;
+            previous = z;
+        }
+        params->ordered_labels[i] =
+            (unsigned char)(255U - (ordered[i] & 255U));
+    }
+    params->plane_offsets[planes] = (uint16_t)plan->count;
+    params->planes = (uint32_t)planes;
+    plan->workspace_size = r * r * planes * sizeof(uint32_t) + cells;
+    plan->pass_count = 2;
+    plan->passes[0] = (sixel_gpu_lookup_build_pass_t){
+        "fhedt_xy", {r * planes / 32, 1, 1}, {32, 1, 1}
+    };
+    plan->passes[1] = (sixel_gpu_lookup_build_pass_t){
+        "fhedt_z", {r * r / 32, 1, 1}, {32, 1, 1}
+    };
+}
+
 static SIXELSTATUS
 fhedt_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     sixel_lookup_execution_request_t const *request,
@@ -470,7 +596,7 @@ fhedt_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     fhedt_plan_t *plan;
     sixel_palette_entries_view_t entries;
     sixel_gpu_palette_request_t admission;
-    size_t r, cells, i;
+    size_t r, cells;
     char const *format;
     int vulkan;
     int webgpu;
@@ -550,41 +676,17 @@ fhedt_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->constants[0] = r == 64 ? 2 : r == 128 ? 1 : 0;
         plan->constants[1] = (uint32_t)plan->configuration.fhedt_refine;
         plan->constants[2] = (uint32_t)plan->configuration.fhedt_use_dist2;
-        /* Fractional R256 still needs refinement between lattice points. */
-        (void)snprintf(plan->specialization, sizeof(plan->specialization),
-            "#define R %u\n#define REFINE %u\n#define PACKED 1\n",
-            (unsigned int)r, plan->constants[1]);
-        plan->chunks[0] = plan->specialization;
-        for (i = 0; i < sizeof(fhedt_chunks)/sizeof(*fhedt_chunks); ++i)
-            plan->chunks[i+1] = fhedt_chunks[i];
-        plan->workspace_size = (r*r+256+2*cells)*sizeof(uint32_t)
-            +cells*(plan->constants[1] ? 2 : 1);
-        plan->pass_count = plan->constants[1] ? 6 : 5;
-        for (i = 0; i < plan->pass_count; ++i) {
-            plan->passes[i].groups[1] = plan->passes[i].groups[2] = 1;
-            plan->passes[i].threads[1] = plan->passes[i].threads[2] = 1;
-            plan->passes[i].threads[0] = 32;
-        }
-        plan->passes[0].entry_point = "fhedt_clear";
-        plan->passes[0].groups[0] = r*r/32;
-        plan->passes[1].entry_point = "fhedt_seed";
-        plan->passes[1].groups[0] = (plan->count+31)/32;
-        plan->passes[2].entry_point = "fhedt_x";
-        plan->passes[2].groups[0] = cells/32;
-        plan->passes[3].entry_point = "fhedt_y";
-        plan->passes[3].groups[0] = r*r/32;
-        plan->passes[4].entry_point = "fhedt_z";
-        plan->passes[4].groups[0] = r*r/32;
-        plan->passes[5].entry_point = "fhedt_pack";
-        plan->passes[5].groups[0] = cells/32;
-        if (plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_BYTE)
-            plan->workspace_size = 1;
         plan->vulkan = vulkan;
         plan->webgpu = webgpu;
+        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        if (!vulkan && !webgpu &&
+                plan->query_kind != SIXEL_GPU_LOOKUP_QUERY_BYTE)
+            fhedt_metal_fractional_layout(plan, r, cells);
+        else if (plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_BYTE)
+            plan->workspace_size = 1;
 #if defined(HAVE_VULKAN)
         if (vulkan) fhedt_vulkan_layout(plan);
 #endif
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
 #if defined(HAVE_WEBGPU)
         if (webgpu) {
             plan->webgpu_size = 2U * cells * sizeof(uint32_t);

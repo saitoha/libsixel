@@ -25,11 +25,18 @@ constant float sierra2_float32_weights[] = {
     lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], \
                               simd, true)
 #elif defined(SIERRA2_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#define SIERRA2_FP32_CONFIG constant uchar *config [[buffer(13)]],
+#define SIERRA2_FP32_NEAREST(q) \
+    lookup_rgbf32(q, palette, p.colors, lookup, config)
+#else
+#define SIERRA2_FP32_CONFIG
+#define SIERRA2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#endif
 #define SIERRA2_FP32_LOOKUP_BUFFER \
     device const uchar *lookup [[buffer(10)]], \
     device const packed_float3 *tail [[buffer(11)]], \
-    device uchar *index_tail [[buffer(12)]],
-#define SIERRA2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+    device uchar *index_tail [[buffer(12)]], SIERRA2_FP32_CONFIG
 #elif defined(SIERRA2_FP32_LOOKUP_PROGRAM)
 #define SIERRA2_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
 #define SIERRA2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
@@ -65,11 +72,21 @@ static float3
 sierra2_float32_candidate(float3 source, float3 incoming,
                      constant Sierra2Float32Params &p)
 {
-    if (dot(incoming, incoming) < p.deadzone_squared) {
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+    // Match the CPU reference's rounded sum at the deadzone boundary.
+#pragma clang fp contract(off)
+    float squared = (incoming.x * incoming.x + incoming.y * incoming.y)
+                  + incoming.z * incoming.z;
+#else
+    float squared = dot(incoming, incoming);
+#endif
+    if (squared < p.deadzone_squared) {
         return source;
     }
     float3 value = source + incoming;
-    if (p.clamp_policy == 3u) {
+    // Every supported limited range contains the nominal gamma cube.
+    if (p.clamp_policy == 3u ||
+            (all(value >= 0.0f) && all(value <= 1.0f))) {
         return value;
     }
     float3 lo = min(source, 0.0f);
@@ -101,9 +118,7 @@ sixel_gpu_palette_rgbf32_sierra2(
     device const packed_float3 *source [[buffer(0)]],
     constant packed_float3 *palette [[buffer(1)]],
     device packed_float3 *a [[buffer(2)]],
-#if !defined(SIXEL_RGBF32_TILE_LOOKUP) && !defined(SIERRA2_FP32_CELL_LOOKUP)
     device packed_float3 *b [[buffer(3)]],
-#endif
     device uchar *indexes [[buffer(4)]],
     constant uchar *phase [[buffer(5)]],
 #if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(SIERRA2_FP32_CELL_LOOKUP)
@@ -122,6 +137,10 @@ sixel_gpu_palette_rgbf32_sierra2(
     uint lane [[thread_position_in_grid]])
 #endif
 {
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+    // FHEDT feedback consumes the separately rounded CPU tap sum.
+#pragma clang fp contract(off)
+#endif
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     threadgroup uchar candidates[4][256];
 #endif
@@ -167,27 +186,46 @@ sixel_gpu_palette_rgbf32_sierra2(
     // Each phase reads the old residuals for its own phase and the new
     // ones of earlier phases. No thread reads a same-dispatch write.
     uint cycle = p.step / 4u;
+    uint pos = y * p.width + x;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+        if (x >= 2u && x + 2u < p.width && y >= 1u) {
+            // Check the whole stencil once for interior pixels.
+            int direction = p.serpentine && (y & 1u) ? -1 : 1;
+            int previous = p.serpentine ? -direction : direction;
 #pragma clang loop unroll(full)
-        for (uint i = 0; i < 7u; ++i) {
-            int sy = int(y) - sierra2_float32_offsets[i].y;
-            int direction = (p.serpentine != 0 && (sy & 1)) ? -1 : 1;
-            int sx = int(x) - direction * sierra2_float32_offsets[i].x;
-            if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
-            uint sender = uint(sy) * p.width + uint(sx);
-#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(SIERRA2_FP32_CELL_LOOKUP)
-            uint version = cycle ^ ((earlier >> i) & 1U);
-            float3 error = float3(a[size_t(sender) * 2U + version]);
-#else
-            uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
-            uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
-            float3 error = version == 0 ? float3(a[sender]) : float3(b[sender]);
+            for (uint i = 0; i < 7u; ++i) {
+                int2 offset = sierra2_float32_offsets[i];
+                int dx = offset.x * (offset.y == 1 ? previous : direction);
+                uint sender = pos - uint(offset.y) * p.width - uint(dx);
+                uint version = cycle ^ ((earlier >> i) & 1u);
+                device const packed_float3 *state = version == 0u ? a : b;
+                incoming += float3(state[sender]) * sierra2_float32_weights[i];
+            }
+        } else
 #endif
-            incoming += error * sierra2_float32_weights[i];
+        {
+#pragma clang loop unroll(full)
+            for (uint i = 0; i < 7u; ++i) {
+                int sy = int(y) - sierra2_float32_offsets[i].y;
+                int direction = (p.serpentine != 0 && (sy & 1)) ? -1 : 1;
+                int sx = int(x) - direction * sierra2_float32_offsets[i].x;
+                if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
+                uint sender = uint(sy) * p.width + uint(sx);
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(SIERRA2_FP32_CELL_LOOKUP)
+                uint version = cycle ^ ((earlier >> i) & 1U);
+                float3 error = version == 0u ? float3(a[sender])
+                                             : float3(b[sender]);
+#else
+                uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
+                uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
+                float3 error = version == 0 ? float3(a[sender]) : float3(b[sender]);
+#endif
+                incoming += error * sierra2_float32_weights[i];
+            }
         }
     }
-    uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
     if (active) {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(SIERRA2_FP32_CELL_LOOKUP)
@@ -215,7 +253,8 @@ sixel_gpu_palette_rgbf32_sierra2(
     if (p.step != 7u)
 #endif
     {
-        a[size_t(pos) * 2U + uint(!initialize && cycle == 0u)] = residual;
+        if (!initialize && cycle == 0u) b[pos] = residual;
+        else a[pos] = residual;
     }
     if (!initialize && cycle != 0u) {
 #if defined(SIERRA2_FP32_CELL_LOOKUP)

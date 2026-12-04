@@ -6,6 +6,7 @@
 #if defined(HAVE_METAL)
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <dispatch/dispatch.h>
 
 #include <math.h>
 #include <pthread.h>
@@ -22,17 +23,23 @@
 typedef struct sixel_lso2_rgbf32_params {
     uint32_t width, height, colors, serpentine;
     uint32_t step, tiles_x, clamp_policy, source_tail;
-    float margin, deadzone_squared;
+    float margin;
     uint32_t index_tail;
 } sixel_lso2_rgbf32_params_t;
 
 static pthread_mutex_t g_lso2_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_lso2_rgbf32_device_lock = PTHREAD_MUTEX_INITIALIZER;
 /* Cell executions hold the workspace until GPU completion. The pipeline
  * lock never takes the workspace lock. */
 static pthread_mutex_t g_lso2_rgbf32_cells_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLBuffer> g_lso2_rgbf32_cells_workspace;
 static id<MTLBuffer> g_lso2_rgbf32_cells_a, g_lso2_rgbf32_cells_b;
+#if __has_include(<Metal/MTLResidencySet.h>)
+static id<MTLResidencySet> g_lso2_rgbf32_cells_residency;
+static int g_lso2_rgbf32_residency_owner, g_lso2_rgbf32_residency_pending;
+#endif
 static char const *const *g_lso2_rgbf32_cells_key_chunks;
+static char const *g_lso2_rgbf32_cells_key_prefix;
 static size_t g_lso2_rgbf32_cells_key_size;
 static uint32_t g_lso2_rgbf32_cells_key_counts[2];
 static float g_lso2_rgbf32_cells_key_palette[3 * SIXEL_PALETTE_MAX];
@@ -45,6 +52,7 @@ static id<MTLComputePipelineState> g_lso2_rgbf32_tile_pipeline;
 static char const *const *g_lso2_rgbf32_tile_chunks;
 static char const *const *g_lso2_rgbf32_lookup_chunks;
 static char const *g_lso2_rgbf32_lookup_entry;
+static char const *g_lso2_rgbf32_lookup_prefix;
 static int g_lso2_rgbf32_lookup_is_cell;
 static id<MTLBuffer> g_lso2_rgbf32_phase;
 static id<MTLBuffer> g_lso2_rgbf32_positions;
@@ -78,6 +86,20 @@ sixel_lso2_rgbf32_make_phases(unsigned char *phase, uint32_t *positions)
     return 1;
 }
 
+/* Residency can start during compilation, on the same Metal device. */
+static id<MTLDevice>
+sixel_lso2_rgbf32_get_device(void)
+{
+    id<MTLDevice> device;
+
+    (void)pthread_mutex_lock(&g_lso2_rgbf32_device_lock);
+    if (g_lso2_rgbf32_device == nil)
+        g_lso2_rgbf32_device = MTLCreateSystemDefaultDevice();
+    device = g_lso2_rgbf32_device;
+    (void)pthread_mutex_unlock(&g_lso2_rgbf32_device_lock);
+    return device;
+}
+
 static int
 sixel_lso2_rgbf32_prepare_device(void)
 {
@@ -86,9 +108,7 @@ sixel_lso2_rgbf32_prepare_device(void)
 
     if (g_lso2_rgbf32_queue != nil) return 1;
     if (!sixel_lso2_rgbf32_make_phases(phase, positions)) return 0;
-    if (g_lso2_rgbf32_device == nil) {
-        g_lso2_rgbf32_device = MTLCreateSystemDefaultDevice();
-    }
+    if (sixel_lso2_rgbf32_get_device() == nil) return 0;
     g_lso2_rgbf32_queue = [g_lso2_rgbf32_device newCommandQueue];
     g_lso2_rgbf32_phase = [g_lso2_rgbf32_device
         newBufferWithBytes:phase
@@ -195,6 +215,7 @@ sixel_lso2_rgbf32_prepare(
     }
     if (program != NULL && program->chunks == g_lso2_rgbf32_lookup_chunks &&
             program->build_entry == g_lso2_rgbf32_lookup_entry &&
+            program->source_prefix == g_lso2_rgbf32_lookup_prefix &&
             cell == g_lso2_rgbf32_lookup_is_cell) {
         *pipeline = [g_lso2_rgbf32_lookup_pipeline retain];
         *builder = [g_lso2_rgbf32_lookup_builder retain];
@@ -209,6 +230,10 @@ sixel_lso2_rgbf32_prepare(
     }
     if (program != NULL) {
         [source appendString:@"#define LSO2_FP32_LOOKUP_PROGRAM 1\n"];
+        if (program->source_prefix != NULL) {
+            [source appendString:
+                [NSString stringWithUTF8String:program->source_prefix]];
+        }
         for (i = 0; i < program->chunk_count; ++i) {
             if (program->chunks[i] == NULL) goto end;
             chunk = [NSString stringWithUTF8String:program->chunks[i]];
@@ -261,6 +286,7 @@ sixel_lso2_rgbf32_prepare(
         [g_lso2_rgbf32_lookup_pipeline release];
         g_lso2_rgbf32_lookup_chunks = program->chunks;
         g_lso2_rgbf32_lookup_entry = program->build_entry;
+        g_lso2_rgbf32_lookup_prefix = program->source_prefix;
         g_lso2_rgbf32_lookup_is_cell = cell;
         g_lso2_rgbf32_lookup_pipeline = compiled;
         g_lso2_rgbf32_lookup_builder = build;
@@ -306,12 +332,22 @@ sixel_lso2_rgbf32_prepare_cell_lookup(
 }
 
 static id<MTLBuffer>
-sixel_lso2_rgbf32_weights(sixel_lso2_gain_t mode)
+sixel_lso2_rgbf32_weights(sixel_lso2_gain_t mode, int feedback)
 {
+    static id<MTLBuffer> cached[2][2];
     float weights[2048], ratio;
     double gain;
-    size_t row, knot, tap;
+    size_t row, knot, tap, offset;
+    unsigned int kind;
+    id<MTLBuffer> buffer;
 
+    kind = mode == SIXEL_LSO2_GAIN_SMALL_ERROR;
+    (void)pthread_mutex_lock(&g_lso2_rgbf32_lock);
+    if (cached[feedback][kind] != nil) {
+        buffer = [cached[feedback][kind] retain];
+        (void)pthread_mutex_unlock(&g_lso2_rgbf32_lock);
+        return buffer;
+    }
     memset(weights, 0, sizeof(weights));
     knot = 0;
     for (row = 0; row < 256; ++row) {
@@ -330,11 +366,17 @@ sixel_lso2_rgbf32_weights(sixel_lso2_gain_t mode)
         for (tap = 0; tap < 6; ++tap) {
             ratio = (float)lso2_gpu_ratios[row][tap] /
                     (float)lso2_gpu_ratios[row][6];
-            weights[row * 8U + tap] = (float)((double)ratio * gain);
+            /* Each SIMD lane reads the same tap from a different row. */
+            offset = feedback ? tap * 256U + row : row * 8U + tap;
+            weights[offset] = (float)((double)ratio * gain);
         }
     }
-    return [g_lso2_rgbf32_device newBufferWithBytes:weights
-        length:sizeof(weights) options:MTLResourceStorageModeShared];
+    buffer = [g_lso2_rgbf32_device newBufferWithBytes:weights
+        length:feedback ? 6U * 256U * sizeof(float) : sizeof(weights)
+        options:MTLResourceStorageModeShared];
+    cached[feedback][kind] = [buffer retain];
+    (void)pthread_mutex_unlock(&g_lso2_rgbf32_lock);
+    return buffer;
 }
 
 static id<MTLBuffer>
@@ -359,7 +401,8 @@ sixel_lso2_rgbf32_lookup(float const *palette, unsigned int colors)
 /* The caller holds the cell workspace lock for a cached generation.
  * Initialization rewrites every subsequently readable residual. */
 static id<MTLBuffer>
-sixel_lso2_rgbf32_residual(id<MTLBuffer> *idle, size_t bytes)
+sixel_lso2_rgbf32_residual(id<MTLDevice> device, id<MTLBuffer> *idle,
+                         size_t bytes)
 {
     id<MTLBuffer> buffer;
 
@@ -367,7 +410,7 @@ sixel_lso2_rgbf32_residual(id<MTLBuffer> *idle, size_t bytes)
         (void)[*idle setPurgeableState:MTLPurgeableStateNonVolatile];
         return [*idle retain];
     }
-    buffer = [g_lso2_rgbf32_device newBufferWithLength:bytes
+    buffer = [device newBufferWithLength:bytes
         options:MTLResourceStorageModePrivate];
     if (idle != NULL && buffer != nil) {
         [*idle release];
@@ -376,8 +419,145 @@ sixel_lso2_rgbf32_residual(id<MTLBuffer> *idle, size_t bytes)
     return buffer;
 }
 
-/* Encode both cycles in one command buffer. Each encoder boundary orders
- * its phase's writes before the next phase reads the updated generation. */
+#if __has_include(<Metal/MTLResidencySet.h>)
+/* The workspace lock protects both the cached planes and their lease. */
+static void
+sixel_lso2_rgbf32_end_residency(void)
+{
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        [g_lso2_rgbf32_cells_residency endResidency];
+        [g_lso2_rgbf32_cells_residency release];
+        g_lso2_rgbf32_cells_residency = nil;
+    }
+}
+
+static void
+sixel_lso2_rgbf32_reserve_residuals(size_t bytes, size_t workspace_bytes,
+                                   int packed)
+{
+    id<MTLDevice> device;
+    id<MTLBuffer> a, b, table;
+    MTLResidencySetDescriptor *descriptor;
+
+    /* Do not wait behind shader compilation to reserve GPU storage. */
+    device = sixel_lso2_rgbf32_get_device();
+    (void)pthread_mutex_lock(&g_lso2_rgbf32_cells_lock);
+    if (device != nil && g_lso2_rgbf32_residency_owner &&
+            ([g_lso2_rgbf32_cells_a length] < bytes ||
+             (!packed && [g_lso2_rgbf32_cells_b length] < bytes) ||
+             (workspace_bytes != 0U &&
+              ([g_lso2_rgbf32_cells_workspace length] < workspace_bytes ||
+               [g_lso2_rgbf32_cells_workspace storageMode] !=
+                   MTLStorageModeShared)))) {
+        if (!packed &&
+                [g_lso2_rgbf32_cells_a length] > 32U * 1024U * 1024U) {
+            [g_lso2_rgbf32_cells_a release];
+            g_lso2_rgbf32_cells_a = nil;
+        }
+        if (packed) {
+            [g_lso2_rgbf32_cells_b release];
+            g_lso2_rgbf32_cells_b = nil;
+        }
+        a = sixel_lso2_rgbf32_residual(device, &g_lso2_rgbf32_cells_a, bytes);
+        b = packed ? nil :
+            sixel_lso2_rgbf32_residual(device, &g_lso2_rgbf32_cells_b, bytes);
+        table = nil;
+        if (workspace_bytes != 0U &&
+                ([g_lso2_rgbf32_cells_workspace length] < workspace_bytes ||
+                 [g_lso2_rgbf32_cells_workspace storageMode] !=
+                     MTLStorageModeShared)) {
+            table = [device newBufferWithLength:workspace_bytes
+                options:MTLResourceStorageModeShared];
+        }
+        if (@available(macOS 15.0, iOS 18.0, *)) {
+            if (a != nil && (packed || b != nil)) {
+                descriptor = [MTLResidencySetDescriptor new];
+                g_lso2_rgbf32_cells_residency = [device
+                    newResidencySetWithDescriptor:descriptor error:NULL];
+                [descriptor release];
+                [g_lso2_rgbf32_cells_residency addAllocation:a];
+                if (b != nil) [g_lso2_rgbf32_cells_residency addAllocation:b];
+                if (table != nil && g_lso2_rgbf32_cells_residency != nil) {
+                    [g_lso2_rgbf32_cells_residency addAllocation:table];
+                    [g_lso2_rgbf32_cells_workspace release];
+                    g_lso2_rgbf32_cells_workspace = [table retain];
+                    g_lso2_rgbf32_cells_key_chunks = NULL;
+                }
+                [g_lso2_rgbf32_cells_residency commit];
+                [g_lso2_rgbf32_cells_residency requestResidency];
+            }
+        }
+        [table release];
+        [a release];
+        [b release];
+    }
+    g_lso2_rgbf32_residency_pending = 0;
+    (void)pthread_mutex_unlock(&g_lso2_rgbf32_cells_lock);
+}
+#endif
+
+/* The first bounded workspace can become resident while the palette is
+ * being built. A discarded frame releases the request like an applied one. */
+int
+sixel_lso2_rgbf32_prepare_residuals(int width, int height, int feedback,
+                                    size_t workspace_bytes)
+{
+#if __has_include(<Metal/MTLResidencySet.h>)
+    size_t bytes, capacity;
+    int started;
+
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        capacity = 32U * 1024U * 1024U;
+        if (width <= 0 || height <= 0 ||
+                (size_t)width >
+                    capacity / (size_t)height / (3U * sizeof(float)))
+            return 0;
+        bytes = (size_t)width * (size_t)height * 3U * sizeof(float);
+        if (feedback) bytes += (bytes + 15U) & ~(size_t)15U;
+        if (pthread_mutex_trylock(&g_lso2_rgbf32_cells_lock) != 0) return 0;
+        started = !g_lso2_rgbf32_residency_owner &&
+            !g_lso2_rgbf32_residency_pending &&
+            ([g_lso2_rgbf32_cells_a length] < bytes ||
+             (!feedback && [g_lso2_rgbf32_cells_b length] < bytes) ||
+             (workspace_bytes != 0U &&
+              ([g_lso2_rgbf32_cells_workspace length] < workspace_bytes ||
+               [g_lso2_rgbf32_cells_workspace storageMode] !=
+                   MTLStorageModeShared)));
+        if (started) {
+            g_lso2_rgbf32_residency_owner = 1;
+            g_lso2_rgbf32_residency_pending = 1;
+            dispatch_async(
+                dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                    @autoreleasepool {
+                        sixel_lso2_rgbf32_reserve_residuals(bytes,
+                            workspace_bytes, feedback);
+                    }
+                });
+        }
+        (void)pthread_mutex_unlock(&g_lso2_rgbf32_cells_lock);
+        return started;
+    }
+#endif
+    (void)width;
+    (void)height;
+    (void)feedback;
+    (void)workspace_bytes;
+    return 0;
+}
+
+void
+sixel_lso2_rgbf32_release_residuals(void)
+{
+#if __has_include(<Metal/MTLResidencySet.h>)
+    (void)pthread_mutex_lock(&g_lso2_rgbf32_cells_lock);
+    g_lso2_rgbf32_residency_owner = 0;
+    sixel_lso2_rgbf32_end_residency();
+    (void)pthread_mutex_unlock(&g_lso2_rgbf32_cells_lock);
+#endif
+}
+
+/* Serial dispatches publish each phase's residuals before the next phase
+ * reads the updated generation. */
 static SIXELSTATUS
 sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
     sixel_index_t *dest, sixel_lso2_rgbf32_params_t *params, size_t count,
@@ -387,21 +567,33 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
     id<MTLBuffer> direct, a, b, invalid, lookup, weights;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
-    uint32_t counts[2];
+    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
+    uint32_t counts[2], stage;
     uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     NSUInteger pass, lanes, groups, group_width, phase_lanes, initial_lanes;
     size_t bytes, borrowed_bytes, palette_bytes, direct_bytes;
+    size_t second_plane, residual_bytes;
     SIXELSTATUS status;
-    int tiled, rebuild, trace_wait, cache_scratch;
+    int tiled, rebuild, trace_wait, cache_scratch, feedback, packed;
+    MTLStorageMode workspace_mode;
 
     program = r->lookup_program;
+    feedback = program != NULL && program->build_passes != NULL;
+
+    workspace_mode = feedback ? MTLStorageModeShared : MTLStorageModePrivate;
     if (!sixel_lso2_rgbf32_prepare(program, cell, &pipeline, &builder)) {
         return SIXEL_FEATURE_ERROR;
     }
     tiled = program != NULL && program->tile_edge != 0;
     if (cell) (void)pthread_mutex_lock(&g_lso2_rgbf32_cells_lock);
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (cell && sixel_trace_topic_is_enabled("gpu_wait")) {
+        fprintf(stderr, "LSXGPU3|dither=lso2|fp32_residual_residency=%d\n",
+                g_lso2_rgbf32_cells_residency != nil);
+    }
+#endif
     bytes = count * 3U * sizeof(float);
     palette_bytes = (size_t)r->ncolors * 3U * sizeof(float);
     borrowed_bytes = 0;
@@ -435,21 +627,48 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
         newBufferWithLength:count - direct_bytes
         options:MTLResourceStorageModeShared] : nil;
     params->index_tail = (uint32_t)direct_bytes;
-    /* Bound cached state to two 32 MiB planes per dither. An idle
-     * allocation can be reclaimed by the driver under memory pressure. */
-    cache_scratch = cell && bytes <= (32U * 1024U * 1024U);
-    a = sixel_lso2_rgbf32_residual(
-        cache_scratch ? &g_lso2_rgbf32_cells_a : NULL, bytes);
-    b = sixel_lso2_rgbf32_residual(
+    /* An aligned offset lets both generations share one allocation. */
+    packed = feedback && bytes <= (SIZE_MAX - 15U) / 2U;
+    second_plane = packed ? (bytes + 15U) & ~(size_t)15U : 0U;
+    if (packed && bytes + second_plane >
+            [g_lso2_rgbf32_device maxBufferLength]) packed = 0;
+    residual_bytes = packed ? bytes + second_plane : bytes;
+    cache_scratch = cell && bytes <= 32U * 1024U * 1024U;
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (cache_scratch && ([g_lso2_rgbf32_cells_a length] < residual_bytes ||
+            (!packed && [g_lso2_rgbf32_cells_b length] < bytes))) {
+        sixel_lso2_rgbf32_end_residency();
+    }
+#endif
+    if (cache_scratch && !packed &&
+            [g_lso2_rgbf32_cells_a length] > 32U * 1024U * 1024U) {
+#if __has_include(<Metal/MTLResidencySet.h>)
+        sixel_lso2_rgbf32_end_residency();
+#endif
+        [g_lso2_rgbf32_cells_a release];
+        g_lso2_rgbf32_cells_a = nil;
+    }
+    if (cache_scratch && packed) {
+        [g_lso2_rgbf32_cells_b release];
+        g_lso2_rgbf32_cells_b = nil;
+    }
+    a = sixel_lso2_rgbf32_residual(g_lso2_rgbf32_device,
+        cache_scratch ? &g_lso2_rgbf32_cells_a : NULL, residual_bytes);
+    if (packed && a == nil) {
+        packed = 0;
+        a = sixel_lso2_rgbf32_residual(g_lso2_rgbf32_device, NULL, bytes);
+    }
+    b = packed ? nil : sixel_lso2_rgbf32_residual(g_lso2_rgbf32_device,
         cache_scratch ? &g_lso2_rgbf32_cells_b : NULL, bytes);
     invalid = [g_lso2_rgbf32_device newBufferWithLength:sizeof(uint32_t)
         options:MTLResourceStorageModeShared];
-    weights = sixel_lso2_rgbf32_weights(r->options->lso2_gain);
+    weights = sixel_lso2_rgbf32_weights(r->options->lso2_gain, feedback);
     rebuild = builder != nil;
     counts[0] = (uint32_t)count;
     counts[1] = params->colors;
     if (cell) {
         rebuild = program->chunks != g_lso2_rgbf32_cells_key_chunks ||
+            program->source_prefix != g_lso2_rgbf32_cells_key_prefix ||
             program->workspace_size != g_lso2_rgbf32_cells_key_size ||
             memcmp(counts, g_lso2_rgbf32_cells_key_counts,
                    sizeof(counts)) ||
@@ -457,11 +676,15 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
                    palette_bytes);
         if (rebuild) g_lso2_rgbf32_cells_key_chunks = NULL;
         if ([g_lso2_rgbf32_cells_workspace length] <
-                program->workspace_size) {
+                program->workspace_size ||
+                [g_lso2_rgbf32_cells_workspace storageMode] != workspace_mode) {
+            rebuild = 1;
+            g_lso2_rgbf32_cells_key_chunks = NULL;
             [g_lso2_rgbf32_cells_workspace release];
             g_lso2_rgbf32_cells_workspace = [g_lso2_rgbf32_device
                 newBufferWithLength:program->workspace_size
-                options:MTLResourceStorageModePrivate];
+                options:feedback ? MTLResourceStorageModeShared
+                                 : MTLResourceStorageModePrivate];
         }
         lookup = [g_lso2_rgbf32_cells_workspace retain];
     } else {
@@ -476,23 +699,47 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
             (direct_bytes < count && result == nil) ||
             (!tiled && lookup == nil) ||
             (borrowed_bytes < bytes && upload == nil) ||
-            a == nil || b == nil || weights == nil) {
+            a == nil || (!packed && b == nil) || weights == nil) {
         goto end;
     }
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_lso2_rgbf32_queue commandBuffer];
     if (rebuild) {
-        if (program->build_threads > [builder maxTotalThreadsPerThreadgroup])
-            goto end;
         compute = [command computeCommandEncoder];
         if (compute == nil) goto end;
         [compute setComputePipelineState:builder];
         [compute setBuffer:palette offset:0 atIndex:0];
         [compute setBytes:counts length:sizeof(counts) atIndex:1];
         [compute setBuffer:lookup offset:0 atIndex:2];
-        [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
+        if (program->build_passes == NULL) {
+            if (program->build_threads >
+                    [builder maxTotalThreadsPerThreadgroup]) {
+                [compute endEncoding];
+                goto end;
+            }
+            [compute dispatchThreadgroups:
+                MTLSizeMake(program->build_groups, 1, 1)
+                threadsPerThreadgroup:
+                    MTLSizeMake(program->build_threads, 1, 1)];
+        } else {
+            [compute setBytes:program->configuration
+                       length:program->configuration_size atIndex:3];
+            for (stage = 0; stage < program->build_pass_count; ++stage) {
+                build_pass = &program->build_passes[stage];
+                if (build_pass->groups == 0U) continue;
+                if (build_pass->threads == 0U || build_pass->threads >
+                        [builder maxTotalThreadsPerThreadgroup]) {
+                    [compute endEncoding];
+                    goto end;
+                }
+                [compute setBytes:&stage length:sizeof(stage) atIndex:4];
+                [compute dispatchThreadgroups:
+                    MTLSizeMake(build_pass->groups, 1, 1)
+                    threadsPerThreadgroup:
+                        MTLSizeMake(build_pass->threads, 1, 1)];
+            }
+        }
         [compute endEncoding];
     }
     phase_lanes = (NSUInteger)params->tiles_x *
@@ -511,40 +758,47 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
         initial_lanes = ((params->width + 7U) / 8U) *
             (NSUInteger)((params->height + 3U) / 4U) * 32U;
     }
+    /* A serial encoder orders the phases and retains invariant bindings.
+     * Only the pass parameters change between dispatches. */
+    compute = [command computeCommandEncoder];
+    if (compute == nil) goto end;
+    [compute setComputePipelineState:pipeline];
+    [compute setBuffer:pixels offset:0 atIndex:0];
+    [compute setBuffer:palette offset:0 atIndex:1];
+    [compute setBuffer:a offset:0 atIndex:2];
+    [compute setBuffer:packed ? a : b
+                 offset:packed ? second_plane : 0U atIndex:3];
+    [compute setBuffer:direct == nil ? result : direct
+                offset:0 atIndex:4];
+    [compute setBuffer:g_lso2_rgbf32_phase offset:0 atIndex:5];
+    [compute setBuffer:positions offset:0 atIndex:6];
+    [compute setBuffer:invalid offset:0 atIndex:8];
+    if (tiled) {
+        [compute setBuffer:upload == nil ? pixels : upload
+                    offset:0 atIndex:10];
+    } else {
+        [compute setBuffer:lookup offset:0 atIndex:10];
+        if (cell) {
+            [compute setBuffer:upload == nil ? pixels : upload
+                        offset:0 atIndex:11];
+            [compute setBuffer:result == nil ? direct : result
+                        offset:0 atIndex:12];
+            if (feedback) {
+                [compute setBytes:program->configuration
+                           length:program->configuration_size atIndex:13];
+            }
+        }
+    }
+    [compute setBuffer:weights offset:0 atIndex:9];
     for (pass = 0; pass < 9; ++pass) {
-        compute = [command computeCommandEncoder];
-        if (compute == nil) goto end;
         params->step = pass == 0 ? 8U : (uint32_t)(pass - 1U);
         lanes = pass == 0 ? initial_lanes : phase_lanes;
         groups = (lanes + group_width - 1U) / group_width;
-        [compute setComputePipelineState:pipeline];
-        [compute setBuffer:pixels offset:0 atIndex:0];
-        [compute setBuffer:palette offset:0 atIndex:1];
-        [compute setBuffer:a offset:0 atIndex:2];
-        [compute setBuffer:b offset:0 atIndex:3];
-        [compute setBuffer:direct == nil ? result : direct
-                    offset:0 atIndex:4];
-        [compute setBuffer:g_lso2_rgbf32_phase offset:0 atIndex:5];
-        [compute setBuffer:positions offset:0 atIndex:6];
         [compute setBytes:params length:sizeof(*params) atIndex:7];
-        [compute setBuffer:invalid offset:0 atIndex:8];
-        if (tiled) {
-            [compute setBuffer:upload == nil ? pixels : upload
-                        offset:0 atIndex:10];
-        } else {
-            [compute setBuffer:lookup offset:0 atIndex:10];
-            if (cell) {
-                [compute setBuffer:upload == nil ? pixels : upload
-                            offset:0 atIndex:11];
-                [compute setBuffer:result == nil ? direct : result
-                            offset:0 atIndex:12];
-            }
-        }
-        [compute setBuffer:weights offset:0 atIndex:9];
         [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(group_width, 1, 1)];
-        [compute endEncoding];
     }
+    [compute endEncoding];
     trace_wait = cell && sixel_trace_topic_is_enabled("gpu_wait");
     submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
     [command commit];
@@ -565,6 +819,7 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
     }
     if (cell && rebuild) {
         g_lso2_rgbf32_cells_key_chunks = program->chunks;
+        g_lso2_rgbf32_cells_key_prefix = program->source_prefix;
         g_lso2_rgbf32_cells_key_size = program->workspace_size;
         memcpy(g_lso2_rgbf32_cells_key_counts, counts, sizeof(counts));
         memcpy(g_lso2_rgbf32_cells_key_palette, r->palette, palette_bytes);
@@ -593,6 +848,9 @@ end:
     [weights release];
     [invalid release];
     if (cache_scratch) {
+#if __has_include(<Metal/MTLResidencySet.h>)
+        sixel_lso2_rgbf32_end_residency();
+#endif
         (void)[a setPurgeableState:MTLPurgeableStateVolatile];
         (void)[b setPurgeableState:MTLPurgeableStateVolatile];
     }
@@ -639,11 +897,19 @@ sixel_lso2_rgbf32_apply_to(sixel_gpu_lso2_rgbf32_request_t const *r,
              (r->lookup_program->tile_edge == 0 &&
               (r->lookup_program->workspace_size == 0 ||
                r->lookup_program->build_entry == NULL ||
-               r->lookup_program->build_groups == 0 ||
-               r->lookup_program->build_threads == 0)) ||
+               (r->lookup_program->build_passes == NULL &&
+                (r->lookup_program->build_groups == 0 ||
+                 r->lookup_program->build_threads == 0)))) ||
              (r->lookup_program->tile_edge != 0 &&
               (r->lookup_program->tile_edge != 8U ||
                r->lookup_program->build_entry != NULL)))) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    if (r->lookup_program != NULL && r->lookup_program->build_passes != NULL &&
+            (!cell || r->lookup_program->build_pass_count == 0 ||
+             r->lookup_program->configuration == NULL ||
+             r->lookup_program->configuration_size == 0 ||
+             r->lookup_program->configuration_size > 4096U)) {
         return SIXEL_BAD_ARGUMENT;
     }
     clamp = r->options->clamp_policy;
@@ -666,7 +932,6 @@ sixel_lso2_rgbf32_apply_to(sixel_gpu_lso2_rgbf32_request_t const *r,
     params.tiles_x = (params.width + 63U) / 64U;
     params.clamp_policy = (uint32_t)clamp;
     params.margin = (float)(r->options->clamp_threshold - 1.0);
-    params.deadzone_squared = 0.0f;
     @autoreleasepool {
         return sixel_lso2_rgbf32_run(r, dest, &params, count,
                                  cell, metal_input, scratch);

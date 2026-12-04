@@ -2,7 +2,7 @@
 /* Accel: LOOKUP-RBC vulkan */
 /*
  * Random Ball Cover candidate lookup in the "vulkan.lookup-rgb8.v1"
- * program ABI, a port of lookup-policy-rbc-gpu.metal. This implementation
+ * program ABI, a port of lookup-policy-rbc-metal-8bit.metal. This implementation
  * owns its builders, table layout and queries together; it does not
  * include or call another lookup implementation.
  *

@@ -146,11 +146,39 @@
 #include "filter-final-merge.h"
 #include "filter-factory.h"
 #include "gpu-palette.h"
+#include "dither-policy-lso2-metal-8bit.h"
+#include "dither-policy-lso2-metal-float32.h"
+#include "dither-policy-fs-metal-float32.h"
+#include "dither-policy-fs-metal-8bit.h"
+#include "dither-policy-atkinson-metal-8bit.h"
+#include "dither-policy-atkinson-metal-float32.h"
+#include "dither-policy-jajuni-metal-8bit.h"
+#include "dither-policy-jajuni-metal-float32.h"
+#include "dither-policy-stucki-metal-8bit.h"
+#include "dither-policy-stucki-metal-float32.h"
+#include "dither-policy-burkes-metal-8bit.h"
+#include "dither-policy-burkes-metal-float32.h"
+#include "dither-policy-sierra1-metal-8bit.h"
+#include "dither-policy-sierra2-metal-8bit.h"
+#include "dither-policy-sierra3-metal-8bit.h"
+#include "dither-policy-sierra1-metal-float32.h"
+#include "dither-policy-sierra2-metal-float32.h"
+#include "dither-policy-sierra3-metal-float32.h"
 #include "gpu-program.h"
 #include "lookup-policy-5bit-metal-float32.h"
 #include "lookup-policy-6bit-metal-float32.h"
 #include "lookup-policy-certlut-gpu.h"
 #include "lookup-policy-certlut-metal-float32.h"
+#include "lookup-policy-eytzinger-metal-float32.h"
+#include "lookup-policy-vptree-gpu.h"
+#include "lookup-policy-vptree-metal-float32.h"
+#include "lookup-policy-rbc-metal-float32.h"
+#include "lookup-policy-rbc-gpu.h"
+#include "lookup-policy-mahalanobis-gpu.h"
+#include "lookup-policy-mahalanobis-metal-float32.h"
+#include "lookup-policy-delaunay-metal-float32.h"
+#include "lookup-policy-fhedt.h"
+#include "lookup-policy-fhedt-metal-float32.h"
 #include "lookup-policy-gridlut-metal-float32.h"
 #include "lookup-policy-blockcull-metal-float32.h"
 #include "lookup-policy-gpu.h"
@@ -5476,6 +5504,26 @@ sixel_encoder_animation_hide_cursor_enabled(sixel_encoder_t const *encoder)
 
 
 typedef struct sixel_encode_dag_context {
+#if defined(HAVE_METAL)
+    int lso2_residual_lease;
+    int lso2_byte_residual_lease;
+    int fs_residual_lease;
+    int fs_byte_residual_lease;
+    int atkinson_residual_lease;
+    int atkinson_byte_residual_lease;
+    int jajuni_residual_lease;
+    int jajuni_byte_residual_lease;
+    int stucki_residual_lease;
+    int stucki_byte_residual_lease;
+    int burkes_residual_lease;
+    int sierra1_residual_lease;
+    int sierra2_residual_lease;
+    int sierra3_residual_lease;
+    int sierra1_byte_residual_lease;
+    int sierra2_byte_residual_lease;
+    int sierra3_byte_residual_lease;
+    int burkes_byte_residual_lease;
+#endif
     sixel_encoder_t *encoder;
     sixel_frame_t *frame;
     sixel_palette_source_t *palette_source;
@@ -6101,6 +6149,13 @@ end:
 }
 #endif
 
+#if defined(HAVE_METAL)
+static int sixel_encoder_metal_float_pixels(sixel_encoder_t const *);
+static int sixel_encoder_metal_byte_pixels(sixel_encoder_t const *);
+static SIXELSTATUS sixel_encoder_fhedt_metal_configuration(
+    sixel_encoder_t const *, sixel_lookup_policy_configuration_t *);
+#endif
+
 static SIXELSTATUS
 sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
 {
@@ -6108,11 +6163,250 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
     SIXELSTATUS sampling_status;
     sixel_palette_sampling_policy_t sampling_policy;
     sixel_palette_sampling_source_t sampling_source;
+#if defined(HAVE_METAL)
+    sixel_lookup_policy_configuration_t feedback_settings;
+    size_t workspace_bound;
+#endif
 
     if (context == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
 
+#if defined(HAVE_METAL)
+    if (!context->fs_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        context->fs_residual_lease = sixel_fs_rgbf32_prepare_residuals(
+            sixel_frame_get_width(context->frame),
+            sixel_frame_get_height(context->frame));
+    }
+    if (!context->fs_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->fs_byte_residual_lease = sixel_fs_metal_8bit_prepare_residuals(
+            sixel_frame_get_width(context->frame),
+            sixel_frame_get_height(context->frame));
+    }
+    if (!context->atkinson_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        workspace_bound = 0U;
+        if (sixel_encoder_fhedt_metal_configuration(context->encoder,
+                &feedback_settings) == SIXEL_OK) {
+            workspace_bound =
+                sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(
+                    feedback_settings.fhedt_resolution,
+                    feedback_settings.fhedt_refine,
+                    context->encoder->reqcolors);
+        }
+        context->atkinson_residual_lease =
+            sixel_atkinson_rgbf32_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame), workspace_bound);
+    }
+    if (!context->atkinson_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->atkinson_byte_residual_lease =
+            sixel_atkinson_metal_8bit_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame));
+    }
+    if (!context->jajuni_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        workspace_bound = 0U;
+        if (sixel_encoder_fhedt_metal_configuration(context->encoder,
+                &feedback_settings) == SIXEL_OK) {
+            workspace_bound =
+                sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(
+                    feedback_settings.fhedt_resolution,
+                    feedback_settings.fhedt_refine,
+                    context->encoder->reqcolors);
+        }
+        context->jajuni_residual_lease =
+            sixel_jajuni_rgbf32_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame), workspace_bound);
+    }
+    if (!context->jajuni_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->jajuni_byte_residual_lease =
+            sixel_jajuni_metal_8bit_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame));
+    }
+    if (!context->stucki_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_STUCKI &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        workspace_bound = 0U;
+        if (sixel_encoder_fhedt_metal_configuration(context->encoder,
+                &feedback_settings) == SIXEL_OK) {
+            workspace_bound =
+                sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(
+                    feedback_settings.fhedt_resolution,
+                    feedback_settings.fhedt_refine,
+                    context->encoder->reqcolors);
+        }
+        context->stucki_residual_lease =
+            sixel_stucki_rgbf32_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame), workspace_bound);
+    }
+    if (!context->stucki_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_STUCKI &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->stucki_byte_residual_lease =
+            sixel_stucki_metal_8bit_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame));
+    }
+    if (!context->burkes_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_BURKES &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        workspace_bound = 0U;
+        if (sixel_encoder_fhedt_metal_configuration(context->encoder,
+                &feedback_settings) == SIXEL_OK) {
+            workspace_bound =
+                sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(
+                    feedback_settings.fhedt_resolution,
+                    feedback_settings.fhedt_refine,
+                    context->encoder->reqcolors);
+        }
+        context->burkes_residual_lease =
+            sixel_burkes_rgbf32_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame), workspace_bound);
+    }
+    if (!context->sierra1_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        workspace_bound = 0U;
+        if (sixel_encoder_fhedt_metal_configuration(context->encoder,
+                &feedback_settings) == SIXEL_OK) {
+            workspace_bound =
+                sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(
+                    feedback_settings.fhedt_resolution,
+                    feedback_settings.fhedt_refine,
+                    context->encoder->reqcolors);
+        }
+        context->sierra1_residual_lease =
+            sixel_sierra1_rgbf32_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame), workspace_bound);
+    }
+    if (!context->sierra2_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        workspace_bound = 0U;
+        if (sixel_encoder_fhedt_metal_configuration(context->encoder,
+                &feedback_settings) == SIXEL_OK) {
+            workspace_bound =
+                sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(
+                    feedback_settings.fhedt_resolution,
+                    feedback_settings.fhedt_refine,
+                    context->encoder->reqcolors);
+        }
+        context->sierra2_residual_lease =
+            sixel_sierra2_rgbf32_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame), workspace_bound);
+    }
+    if (!context->sierra3_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        workspace_bound = 0U;
+        if (sixel_encoder_fhedt_metal_configuration(context->encoder,
+                &feedback_settings) == SIXEL_OK) {
+            workspace_bound =
+                sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(
+                    feedback_settings.fhedt_resolution,
+                    feedback_settings.fhedt_refine,
+                    context->encoder->reqcolors);
+        }
+        context->sierra3_residual_lease =
+            sixel_sierra3_rgbf32_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame), workspace_bound);
+    }
+    if (!context->burkes_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_BURKES &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->burkes_byte_residual_lease =
+            sixel_burkes_metal_8bit_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame));
+    }
+    if (!context->sierra1_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->sierra1_byte_residual_lease =
+            sixel_sierra1_metal_8bit_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame));
+    }
+    if (!context->sierra2_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->sierra2_byte_residual_lease =
+            sixel_sierra2_metal_8bit_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame));
+    }
+    if (!context->sierra3_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->sierra3_byte_residual_lease =
+            sixel_sierra3_metal_8bit_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame));
+    }
+    if (!context->lso2_byte_residual_lease &&
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_LSO2 &&
+            sixel_encoder_metal_byte_pixels(context->encoder)) {
+        context->lso2_byte_residual_lease =
+            sixel_lso2_metal_8bit_prepare_residuals(
+                sixel_frame_get_width(context->frame),
+                sixel_frame_get_height(context->frame));
+    }
+    if (!context->lso2_residual_lease &&
+            context->encoder->method_for_diffuse == SIXEL_DIFFUSE_LSO2 &&
+            sixel_encoder_metal_float_pixels(context->encoder)) {
+        workspace_bound = 0U;
+        if (context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+                sixel_encoder_fhedt_metal_configuration(context->encoder,
+                    &feedback_settings) == SIXEL_OK) {
+            workspace_bound =
+                sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(
+                    feedback_settings.fhedt_resolution,
+                    feedback_settings.fhedt_refine,
+                    context->encoder->reqcolors);
+        }
+        context->lso2_residual_lease = sixel_lso2_rgbf32_prepare_residuals(
+            sixel_frame_get_width(context->frame),
+            sixel_frame_get_height(context->frame),
+            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT,
+            workspace_bound);
+    }
+#endif
 #if defined(HAVE_METAL) || defined(HAVE_VULKAN)
     status = sixel_encoder_gpu_resident(context);
     if (status != SIXEL_FALSE)
@@ -11769,9 +12063,95 @@ sixel_encoder_metal_float_pixels(sixel_encoder_t const *encoder)
         (encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
          encoder->lut_policy == SIXEL_LUT_POLICY_6BIT ||
          encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
-         encoder->lut_policy == SIXEL_LUT_POLICY_CERTLUT) &&
+         encoder->lut_policy == SIXEL_LUT_POLICY_CERTLUT ||
+         encoder->lut_policy == SIXEL_LUT_POLICY_EYTZINGER ||
+         encoder->lut_policy == SIXEL_LUT_POLICY_VPTREE ||
+         encoder->lut_policy == SIXEL_LUT_POLICY_RBC ||
+         encoder->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+         encoder->lut_policy == SIXEL_LUT_POLICY_DELAUNAY ||
+         encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT) &&
         sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
                                          encoder->method_for_diffuse) &&
+        encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
+        !encoder->sixdelta_enabled && !encoder->fdrcs && !encoder->ormode &&
+        !encoder->fuse_macro && encoder->macro_number < 0;
+#else
+    (void)encoder;
+    return 0;
+#endif
+}
+
+#if defined(HAVE_METAL)
+static SIXELSTATUS
+sixel_encoder_fhedt_metal_configuration(sixel_encoder_t const *encoder,
+    sixel_lookup_policy_configuration_t *settings)
+{
+    sixel_lookup_policy_prepare_request_t request;
+
+    memset(&request, 0, sizeof(request));
+    request.pixelformat = encoder->precision_requested ==
+        SIXEL_OPTION_PRECISION_FLOAT32 ? SIXEL_PIXELFORMAT_RGBFLOAT32 :
+        SIXEL_PIXELFORMAT_RGB888;
+    request.fhedt_resolution = encoder->lut_policy_fhedt_resolution;
+    request.fhedt_resolution_override =
+        encoder->lut_policy_fhedt_resolution_override;
+    request.fhedt_refine = encoder->lut_policy_fhedt_refine;
+    request.fhedt_refine_override = encoder->lut_policy_fhedt_refine_override;
+    return sixel_lookup_policy_fhedt_resolve_configuration(&request, settings);
+}
+
+static void
+sixel_encoder_prepare_fhedt_metal(sixel_encoder_t const *encoder)
+{
+    sixel_lookup_policy_configuration_t settings;
+
+    if (sixel_encoder_fhedt_metal_configuration(encoder, &settings)
+            != SIXEL_OK) return;
+    if (encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+            (encoder->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
+             encoder->method_for_diffuse == SIXEL_DIFFUSE_LSO2))
+        sixel_gpu_palette_metal_prepare_fhedt_feedback_async(
+            encoder->method_for_diffuse, settings.fhedt_resolution,
+            settings.fhedt_refine, encoder->reqcolors);
+    else if (encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32)
+        sixel_lookup_policy_fhedt_metal_float32_prepare_async(
+            settings.fhedt_resolution, settings.fhedt_refine,
+            encoder->method_for_diffuse);
+    else
+        sixel_lookup_fhedt_metal_8bit_prepare_async(
+            settings.fhedt_resolution, settings.fhedt_refine,
+            encoder->method_for_diffuse);
+}
+#endif
+
+static int
+sixel_encoder_metal_byte_pixels(sixel_encoder_t const *encoder)
+{
+#if defined(HAVE_METAL)
+    return encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT &&
+        (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        ((encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+          sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                                           encoder->method_for_diffuse)) ||
+         (encoder->lut_policy == SIXEL_LUT_POLICY_DELAUNAY &&
+          sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                                           encoder->method_for_diffuse)) ||
+         (encoder->lut_policy == SIXEL_LUT_POLICY_VPTREE &&
+          encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
+          sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                                           encoder->method_for_diffuse)) ||
+         ((encoder->lut_policy == SIXEL_LUT_POLICY_RBC ||
+          encoder->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS) &&
+          sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                                           encoder->method_for_diffuse))) &&
         encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
         !encoder->sixdelta_enabled && !encoder->fdrcs && !encoder->ormode &&
         !encoder->fuse_macro && encoder->macro_number < 0;
@@ -11852,7 +12232,13 @@ sixel_encoder_output_without_macro(
         (dither->lut_policy == SIXEL_LUT_POLICY_5BIT ||
          dither->lut_policy == SIXEL_LUT_POLICY_6BIT ||
          dither->lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
-         dither->lut_policy == SIXEL_LUT_POLICY_CERTLUT) &&
+         dither->lut_policy == SIXEL_LUT_POLICY_CERTLUT ||
+         dither->lut_policy == SIXEL_LUT_POLICY_EYTZINGER ||
+         dither->lut_policy == SIXEL_LUT_POLICY_VPTREE ||
+         dither->lut_policy == SIXEL_LUT_POLICY_RBC ||
+         dither->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+         dither->lut_policy == SIXEL_LUT_POLICY_DELAUNAY ||
+         dither->lut_policy == SIXEL_LUT_POLICY_FHEDT) &&
         sixel_gpu_palette_supports_rgbf32(dither->lut_policy,
                                          dither->method_for_diffuse) &&
         !sixel_encoder_frame_has_transparent_mask(frame) &&
@@ -13186,6 +13572,80 @@ sixel_encoder_frame_job_release(sixel_encoder_frame_job_t *job,
     frame = job->frame;
     planner = job->context.planner;
     job->active = 0;
+#if defined(HAVE_METAL)
+    if (job->context.fs_byte_residual_lease) {
+        sixel_fs_metal_8bit_release_residuals();
+        job->context.fs_byte_residual_lease = 0;
+    }
+    if (job->context.fs_residual_lease) {
+        sixel_fs_rgbf32_release_residuals();
+        job->context.fs_residual_lease = 0;
+    }
+    if (job->context.atkinson_byte_residual_lease) {
+        sixel_atkinson_metal_8bit_release_residuals();
+        job->context.atkinson_byte_residual_lease = 0;
+    }
+    if (job->context.atkinson_residual_lease) {
+        sixel_atkinson_rgbf32_release_residuals();
+        job->context.atkinson_residual_lease = 0;
+    }
+    if (job->context.jajuni_byte_residual_lease) {
+        sixel_jajuni_metal_8bit_release_residuals();
+        job->context.jajuni_byte_residual_lease = 0;
+    }
+    if (job->context.jajuni_residual_lease) {
+        sixel_jajuni_rgbf32_release_residuals();
+        job->context.jajuni_residual_lease = 0;
+    }
+    if (job->context.stucki_byte_residual_lease) {
+        sixel_stucki_metal_8bit_release_residuals();
+        job->context.stucki_byte_residual_lease = 0;
+    }
+    if (job->context.stucki_residual_lease) {
+        sixel_stucki_rgbf32_release_residuals();
+        job->context.stucki_residual_lease = 0;
+    }
+    if (job->context.burkes_byte_residual_lease) {
+        sixel_burkes_metal_8bit_release_residuals();
+        job->context.burkes_byte_residual_lease = 0;
+    }
+    if (job->context.sierra1_byte_residual_lease) {
+        sixel_sierra1_metal_8bit_release_residuals();
+        job->context.sierra1_byte_residual_lease = 0;
+    }
+    if (job->context.sierra2_byte_residual_lease) {
+        sixel_sierra2_metal_8bit_release_residuals();
+        job->context.sierra2_byte_residual_lease = 0;
+    }
+    if (job->context.sierra3_byte_residual_lease) {
+        sixel_sierra3_metal_8bit_release_residuals();
+        job->context.sierra3_byte_residual_lease = 0;
+    }
+    if (job->context.lso2_byte_residual_lease) {
+        sixel_lso2_metal_8bit_release_residuals();
+        job->context.lso2_byte_residual_lease = 0;
+    }
+    if (job->context.burkes_residual_lease) {
+        sixel_burkes_rgbf32_release_residuals();
+        job->context.burkes_residual_lease = 0;
+    }
+    if (job->context.sierra1_residual_lease) {
+        sixel_sierra1_rgbf32_release_residuals();
+        job->context.sierra1_residual_lease = 0;
+    }
+    if (job->context.sierra2_residual_lease) {
+        sixel_sierra2_rgbf32_release_residuals();
+        job->context.sierra2_residual_lease = 0;
+    }
+    if (job->context.sierra3_residual_lease) {
+        sixel_sierra3_rgbf32_release_residuals();
+        job->context.sierra3_residual_lease = 0;
+    }
+    if (job->context.lso2_residual_lease) {
+        sixel_lso2_rgbf32_release_residuals();
+        job->context.lso2_residual_lease = 0;
+    }
+#endif
     if (job->context.own_palette != NULL) {
         if (!publish || status != SIXEL_OK) {
             sixel_palette_store_job_cancel(job->context.own_palette);
@@ -20568,10 +21028,19 @@ sixel_encoder_encode_owned(
             (encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32) &&
             !encoder->sixdelta_enabled) {
-        if (((encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
+        if (encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+                sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                    encoder->method_for_diffuse)) {
+            sixel_encoder_prepare_fhedt_metal(encoder);
+        } else if (((encoder->lut_policy == SIXEL_LUT_POLICY_5BIT ||
               encoder->lut_policy == SIXEL_LUT_POLICY_6BIT ||
               encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
-              encoder->lut_policy == SIXEL_LUT_POLICY_CERTLUT) &&
+              encoder->lut_policy == SIXEL_LUT_POLICY_CERTLUT ||
+              encoder->lut_policy == SIXEL_LUT_POLICY_EYTZINGER ||
+              encoder->lut_policy == SIXEL_LUT_POLICY_VPTREE ||
+              encoder->lut_policy == SIXEL_LUT_POLICY_RBC ||
+              encoder->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+              encoder->lut_policy == SIXEL_LUT_POLICY_DELAUNAY) &&
              encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
              encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
              sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
@@ -20600,9 +21069,39 @@ sixel_encoder_encode_owned(
                 sixel_lookup_policy_gridlut_metal_float32_prepare_async();
             } else if (encoder->lut_policy == SIXEL_LUT_POLICY_CERTLUT) {
                 sixel_lookup_policy_certlut_metal_float32_prepare_async();
+            } else if (encoder->lut_policy == SIXEL_LUT_POLICY_EYTZINGER) {
+                sixel_lookup_policy_eytzinger_metal_float32_prepare_async();
+            } else if (encoder->lut_policy == SIXEL_LUT_POLICY_VPTREE) {
+                sixel_lookup_policy_vptree_metal_float32_prepare_async();
+            } else if (encoder->lut_policy == SIXEL_LUT_POLICY_RBC) {
+                sixel_lookup_policy_rbc_metal_float32_prepare_async();
+            } else if (encoder->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS) {
+                sixel_lookup_policy_mahalanobis_metal_float32_prepare_async();
+            } else if (encoder->lut_policy == SIXEL_LUT_POLICY_DELAUNAY) {
+                sixel_lookup_policy_delaunay_metal_float32_prepare_async();
             } else if (encoder->lut_policy == SIXEL_LUT_POLICY_BLOCKCULL) {
                 sixel_lookup_policy_blockcull_metal_float32_prepare_async();
             }
+        } else if (encoder->lut_policy == SIXEL_LUT_POLICY_DELAUNAY &&
+                   encoder->precision_requested ==
+                       SIXEL_OPTION_PRECISION_8BIT) {
+            sixel_lookup_delaunay_metal_8bit_prepare_async(
+                encoder->method_for_diffuse);
+        } else if (encoder->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS &&
+                   encoder->precision_requested ==
+                       SIXEL_OPTION_PRECISION_8BIT) {
+            sixel_lookup_mahalanobis_metal_8bit_prepare_async(
+                encoder->method_for_diffuse);
+        } else if (encoder->lut_policy == SIXEL_LUT_POLICY_RBC &&
+                   encoder->precision_requested ==
+                       SIXEL_OPTION_PRECISION_8BIT) {
+            sixel_lookup_rbc_metal_8bit_prepare_async(
+                encoder->method_for_diffuse);
+        } else if (encoder->lut_policy == SIXEL_LUT_POLICY_VPTREE &&
+                   encoder->precision_requested ==
+                       SIXEL_OPTION_PRECISION_8BIT) {
+            sixel_lookup_vptree_metal_8bit_prepare_async(
+                encoder->method_for_diffuse);
         } else if (encoder->lut_policy == SIXEL_LUT_POLICY_GRIDLUT &&
                    encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
             sixel_lookup_gridlut_metal_8bit_prepare_async();

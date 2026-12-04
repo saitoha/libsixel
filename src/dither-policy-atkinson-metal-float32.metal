@@ -23,11 +23,18 @@ constant float atkinson_float32_weights[] = {
     lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], \
                               simd, true)
 #elif defined(ATKINSON_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#define ATKINSON_FP32_CONFIG constant uchar *config [[buffer(13)]],
+#define ATKINSON_FP32_NEAREST(q) \
+    lookup_rgbf32(q, palette, p.colors, lookup, config)
+#else
+#define ATKINSON_FP32_CONFIG
+#define ATKINSON_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#endif
 #define ATKINSON_FP32_LOOKUP_BUFFER \
     device const uchar *lookup [[buffer(10)]], \
     device const packed_float3 *tail [[buffer(11)]], \
-    device uchar *index_tail [[buffer(12)]],
-#define ATKINSON_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+    device uchar *index_tail [[buffer(12)]], ATKINSON_FP32_CONFIG
 #elif defined(ATKINSON_FP32_LOOKUP_PROGRAM)
 #define ATKINSON_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
 #define ATKINSON_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
@@ -67,7 +74,9 @@ atkinson_float32_candidate(float3 source, float3 incoming,
         return source;
     }
     float3 value = source + incoming;
-    if (p.clamp_policy == 3u) {
+    // Every supported limited range contains the nominal gamma cube.
+    if (p.clamp_policy == 3u ||
+            (all(value >= 0.0f) && all(value <= 1.0f))) {
         return value;
     }
     float3 lo = min(source, 0.0f);
@@ -104,7 +113,11 @@ sixel_gpu_palette_rgbf32_atkinson(
     device packed_float3 *b [[buffer(3)]],
     device uchar *indexes [[buffer(4)]],
     constant uchar *phase [[buffer(5)]],
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+    constant uint2 *positions [[buffer(6)]],
+#else
     constant uint *positions [[buffer(6)]],
+#endif
     constant AtkinsonFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     ATKINSON_FP32_LOOKUP_BUFFER
@@ -122,6 +135,9 @@ sixel_gpu_palette_rgbf32_atkinson(
     bool initialize = p.step == 8u;
     uint x;
     uint y;
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+    uint earlier = 0u;
+#endif
     if (initialize) {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
         if (p.colors > 32u) {
@@ -138,7 +154,15 @@ sixel_gpu_palette_rgbf32_atkinson(
         }
     } else {
         uint tile = lane / 1024u;
-        uint position = positions[(p.step % 4u) * 1024u + lane % 1024u];
+        uint entry = (p.step % 4u) * 1024u + lane % 1024u;
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+        uint packed = p.serpentine != 0u ? positions[entry].y
+                                         : positions[entry].x;
+        uint position = packed & 4095u;
+        earlier = packed >> 12u;
+#else
+        uint position = positions[entry];
+#endif
         x = (tile % p.tiles_x) * 64u + position % 64u;
         y = (tile / p.tiles_x) * 64u + position / 64u;
     }
@@ -159,8 +183,12 @@ sixel_gpu_palette_rgbf32_atkinson(
             int sx = int(x) - direction * atkinson_float32_offsets[i].x;
             if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
             uint sender = uint(sy) * p.width + uint(sx);
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+            uint version = cycle ^ ((earlier >> i) & 1u);
+#else
             uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
             uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
+#endif
             incoming += (version == 0 ? float3(a[sender]) : float3(b[sender]))
                         * atkinson_float32_weights[i];
             }

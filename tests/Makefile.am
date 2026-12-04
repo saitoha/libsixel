@@ -714,14 +714,19 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0066_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0173_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0063_GPU_INTERLEAVED_CONSUMERS \
+    -DBUILD_TEST_0064_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0088_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0058_GPU_INTERLEAVED_CONSUMERS \
+    -DBUILD_TEST_0059_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0085_GPU_INTERLEAVED_CONSUMERS \
+    -DBUILD_TEST_0086_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0087_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0088_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0043_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0048_GPU_INTERLEAVED_CONSUMERS \
     -DBUILD_TEST_0121_GPU_INTERLEAVED_CONSUMERS \
+    -DBUILD_TEST_0122_METAL_FLOAT32_INDEXES \
+    -DBUILD_TEST_0174_METAL_FLOAT32_INDEXES \
     -DBUILD_TEST_0008_GPU_SCALAR_EQUIVALENCE \
     -DBUILD_TEST_0049_GPU_SCALAR_EQUIVALENCE \
     -DBUILD_TEST_0056_GPU_BLUE_RECONFIGURE \
@@ -6130,14 +6135,20 @@ test_runner_SOURCES = \
     lookup/6bit/0066_gpu_interleaved_consumers.c \
     lookup/fhedt/0173_gpu_interleaved_consumers.c \
     lookup/eytzinger/0063_gpu_interleaved_consumers.c \
+    lookup/eytzinger/0064_metal_float32_indexes.c \
     lookup/ordered/0088_gpu_interleaved_consumers.c \
     lookup/vptree/0058_gpu_interleaved_consumers.c \
+    lookup/vptree/0059_metal_float32_indexes.c \
     lookup/rbc/0085_gpu_interleaved_consumers.c \
+    lookup/rbc/0086_metal_float32_indexes.c \
+    lookup/mahalanobis/0086_metal_float32_indexes.c \
     lookup/mahalanobis/0085_gpu_interleaved_consumers.c \
     lookup/certlut/0087_gpu_interleaved_consumers.c \
     lookup/certlut/0088_metal_float32_indexes.c \
     lookup/gridlut/0043_gpu_interleaved_consumers.c \
     lookup/delaunay/0121_gpu_interleaved_consumers.c \
+    lookup/delaunay/0122_metal_float32_indexes.c \
+    lookup/fhedt/0174_metal_float32_indexes.c \
     _support/processing/gpu-palette/interleaved_common.c \
     _support/codec/retained_gpu.c \
     _support/codec/band_batch.c \
@@ -9996,15 +10007,30 @@ EXTRA_DIST += lookup/none/0007_gpu_interleaved_consumers.t \
     lookup/6bit/0067_metal_float32_wire.t \
     lookup/fhedt/0173_gpu_interleaved_consumers.t \
     lookup/eytzinger/0063_gpu_interleaved_consumers.t \
+    lookup/eytzinger/0064_metal_float32_indexes.t \
     lookup/ordered/0088_gpu_interleaved_consumers.t \
     lookup/vptree/0058_gpu_interleaved_consumers.t \
+    lookup/vptree/0059_metal_float32_indexes.t \
     lookup/rbc/0085_gpu_interleaved_consumers.t \
+    lookup/rbc/0086_metal_float32_indexes.t \
+    lookup/mahalanobis/0086_metal_float32_indexes.t \
     lookup/mahalanobis/0085_gpu_interleaved_consumers.t \
     lookup/certlut/0087_gpu_interleaved_consumers.t \
     lookup/certlut/0088_metal_float32_indexes.t \
     lookup/gridlut/0043_gpu_interleaved_consumers.t \
     lookup/blockcull/0048_gpu_interleaved_consumers.t \
     lookup/delaunay/0121_gpu_interleaved_consumers.t \
+    lookup/delaunay/0122_metal_float32_indexes.t \
+    lookup/fhedt/0174_metal_float32_indexes.t \
+    lookup/fhedt/0175_metal_float32_fs_indexes.t \
+    lookup/fhedt/0176_metal_float32_atkinson_indexes.t \
+    lookup/fhedt/0177_metal_float32_jajuni_indexes.t \
+    lookup/fhedt/0178_metal_float32_stucki_indexes.t \
+    lookup/fhedt/0179_metal_float32_burkes_indexes.t \
+    lookup/fhedt/0180_metal_float32_sierra1_indexes.t \
+    lookup/fhedt/0181_metal_float32_sierra2_indexes.t \
+    lookup/fhedt/0182_metal_float32_sierra3_indexes.t \
+    lookup/fhedt/0183_metal_float32_lso2_indexes.t \
     lookup/none/0008_gpu_scalar_equivalence.t \
     lookup/blockcull/0049_gpu_scalar_equivalence.t
 

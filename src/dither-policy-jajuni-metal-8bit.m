@@ -7,11 +7,15 @@
 #import <Metal/Metal.h>
 #include <limits.h>
 #include "frame.h"
+#include "gpu-palette.h"
 #include <pthread.h>
+#include <stdio.h>
 #include <string.h>
 #include "dither-policy-jajuni-gpu.h"
+#include "dither-policy-jajuni-metal-8bit.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
+#include "compat_stub.h"
 #include "palette.h"
 #include "sixel_atomic.h"
 #include "delta-residual.h"
@@ -31,7 +35,7 @@ typedef struct jajuni_gpu_params {
     uint32_t batch_stage;
     uint32_t serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint32_t variable, fused_output, opaque;
+    uint32_t variable, fused_output, opaque, source_split;
 } jajuni_gpu_params_t;
 
 typedef struct jajuni_gpu_plan {
@@ -66,6 +70,85 @@ typedef struct jajuni_gpu_idle {
 static pthread_mutex_t jajuni_gpu_scratch_gate = PTHREAD_MUTEX_INITIALIZER;
 static jajuni_gpu_idle_t jajuni_gpu_idle[2];
 static unsigned int jajuni_gpu_idle_next;
+
+#if __has_include(<Metal/MTLResidencySet.h>)
+static id<MTLBuffer> jajuni_gpu_first_state[2];
+static id<MTLResidencySet> jajuni_gpu_first_residency;
+#endif
+
+/* The first plan can claim the pair only once. Its frame retains residency
+ * until completion, including cancellation before the plan is acquired. */
+int
+sixel_jajuni_metal_8bit_prepare_residuals(int width, int height)
+{
+#if __has_include(<Metal/MTLResidencySet.h>)
+    id<MTLDevice> device;
+    MTLResidencySetDescriptor *descriptor;
+    size_t bytes;
+    int ready;
+
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        if (width < 1 || height < 1 || (size_t)width >
+                (64U * 1024U * 1024U) / (24U * (size_t)height))
+            return 0;
+        bytes = (size_t)width * (size_t)height * 12U;
+        ready = 0;
+        (void)pthread_mutex_lock(&jajuni_gpu_scratch_gate);
+        if (jajuni_gpu_first_residency == nil &&
+                [jajuni_gpu_idle[0].buffers[2] length] < bytes &&
+                [jajuni_gpu_idle[1].buffers[2] length] < bytes) {
+            device = MTLCreateSystemDefaultDevice();
+            jajuni_gpu_first_state[0] = [device newBufferWithLength:bytes
+                options:MTLResourceStorageModeShared];
+            jajuni_gpu_first_state[1] = [device newBufferWithLength:bytes
+                options:MTLResourceStorageModeShared];
+            if (jajuni_gpu_first_state[0] != nil &&
+                    jajuni_gpu_first_state[1] != nil) {
+                descriptor = [MTLResidencySetDescriptor new];
+                jajuni_gpu_first_residency = [device
+                    newResidencySetWithDescriptor:descriptor error:NULL];
+                [descriptor release];
+                [jajuni_gpu_first_residency
+                    addAllocation:jajuni_gpu_first_state[0]];
+                [jajuni_gpu_first_residency
+                    addAllocation:jajuni_gpu_first_state[1]];
+                [jajuni_gpu_first_residency commit];
+                [jajuni_gpu_first_residency requestResidency];
+                ready = jajuni_gpu_first_residency != nil;
+            }
+            if (!ready) {
+                [jajuni_gpu_first_state[0] release];
+                [jajuni_gpu_first_state[1] release];
+                jajuni_gpu_first_state[0] = jajuni_gpu_first_state[1] = nil;
+            }
+            [device release];
+        }
+        (void)pthread_mutex_unlock(&jajuni_gpu_scratch_gate);
+        return ready;
+    }
+#else
+    (void)width;
+    (void)height;
+#endif
+    return 0;
+}
+
+void
+sixel_jajuni_metal_8bit_release_residuals(void)
+{
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        (void)pthread_mutex_lock(&jajuni_gpu_scratch_gate);
+        [jajuni_gpu_first_residency endResidency];
+        [jajuni_gpu_first_residency release];
+        [jajuni_gpu_first_state[0] release];
+        [jajuni_gpu_first_state[1] release];
+        jajuni_gpu_first_residency = nil;
+        jajuni_gpu_first_state[0] = jajuni_gpu_first_state[1] = nil;
+        (void)pthread_mutex_unlock(&jajuni_gpu_scratch_gate);
+    }
+#endif
+}
 
 static void jajuni_gpu_recycle(jajuni_gpu_plan_t *plan)
 {
@@ -103,7 +186,7 @@ static void jajuni_gpu_recycle(jajuni_gpu_plan_t *plan)
 }
 
 static void jajuni_gpu_borrow(jajuni_gpu_plan_t *plan, id<MTLDevice> device,
-                              size_t const *lengths)
+                                size_t const *lengths)
 {
     size_t i, slot;
     int fits;
@@ -124,6 +207,15 @@ static void jajuni_gpu_borrow(jajuni_gpu_plan_t *plan, id<MTLDevice> device,
         }
         break;
     }
+#if __has_include(<Metal/MTLResidencySet.h>)
+    if (plan->buffers[2] == nil && plan->buffers[3] == nil &&
+            [jajuni_gpu_first_state[0] length] >= lengths[2] &&
+            [jajuni_gpu_first_state[0] device] == device) {
+        plan->buffers[2] = jajuni_gpu_first_state[0];
+        plan->buffers[3] = jajuni_gpu_first_state[1];
+        jajuni_gpu_first_state[0] = jajuni_gpu_first_state[1] = nil;
+    }
+#endif
     (void)pthread_mutex_unlock(&jajuni_gpu_scratch_gate);
 }
 
@@ -454,15 +546,17 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
     sixel_gpu_lookup_binding_interface_t *binding;
     sixel_gpu_lookup_binding_view_t binding_view;
     sixel_gpu_lookup_build_pass_t const *pass;
-    id<MTLBuffer> workspace;
+    id<MTLBuffer> workspace, prefix;
+    id<MTLBuffer> frame_indexes, frame_skip;
     id<MTLCommandBuffer> commands;
     id<MTLComputeCommandEncoder> encoder;
     id<MTLComputePipelineState> pipeline;
     jajuni_gpu_params_t params;
     size_t pixels, i, y, offset, count, threads, stage, stages;
+    size_t borrowed, input_bytes;
     uint32_t ncolors, zero;
     uint64_t submitted;
-    int trace_wait;
+    int direct, trace_wait;
     char const *wait_path;
     SIXELSTATUS status, finish;
 
@@ -485,6 +579,9 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
             request->delta.selection.cell_thresholds,
             (size_t)params.columns * params.rows);
     pixels = (size_t)params.width * params.height;
+    prefix = nil;
+    input_bytes = 0U;
+    params.source_split = (uint32_t)pixels;
     if (mode != 2) {
         status = sixel_frame_get_work_pixels(request->source, &source);
         if (status != SIXEL_OK)
@@ -505,7 +602,6 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
         /* Retained passes still use the materialized transparency plane. */
         params.opaque = params.fused_output &&
             transparency.transparent_mask == NULL;
-        memcpy([plan->buffers[0] contents], source.pixels, pixels * 3);
         if (transparency.transparent_mask != NULL) {
             memcpy([plan->buffers[8] contents], transparency.transparent_mask,
                    pixels);
@@ -554,33 +650,71 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
             goto end;
         }
     }
+    /* The last cycle can publish to Metal-backed result planes in place. */
+    frame_indexes = nil;
+    frame_skip = nil;
+    if (params.fused_output) {
+        frame_indexes = sixel_gpu_metal_buffer(plan->device,
+            request->result->gpu_indexes);
+        frame_skip = sixel_gpu_metal_buffer(plan->device,
+            request->result->gpu_skip);
+    }
+    direct = frame_indexes != nil && frame_skip != nil &&
+        [frame_indexes length] >= pixels && [frame_skip length] >= pixels;
     commands = [plan->queue commandBuffer];
     if (commands == nil) {
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
+    if (mode != 2) {
+        borrowed = 0U;
+        if (params.opaque) {
+            prefix = sixel_frame_get_metal_input(request->source,
+                                                  source.pixels);
+            if (prefix != nil && [prefix device] == [commands device] &&
+                    [prefix length] >= pixels * 3U) {
+                [prefix retain];
+                borrowed = pixels * 3U;
+            } else {
+                /* Borrow complete pages when the frame has no Metal buffer. */
+                prefix = sixel_gpu_metal_borrow_pages([commands device],
+                    source.pixels, pixels * 3U, 3U, &borrowed);
+            }
+            if (prefix != nil) params.source_split = (uint32_t)(borrowed / 3U);
+        }
+        input_bytes = pixels * 3U - borrowed;
+        if (input_bytes != 0U) {
+            memcpy([plan->buffers[0] contents], source.pixels + borrowed,
+                   input_bytes);
+        }
+    }
     ncolors = params.ncolors;
-    for (i = 0; binding_view.needs_build && i < plan->view.build_pass_count;
-         ++i) {
-        pass = &plan->view.build_passes[i];
+    if (binding_view.needs_build && plan->view.build_pass_count != 0U) {
         encoder = [commands computeCommandEncoder];
         if (encoder == nil) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
-        [encoder setComputePipelineState:plan->pipelines[i]];
+        /* All builder stages use one tracked workspace. Serial compute
+         * dispatches preserve its producer/consumer order. */
         [encoder setBuffer:plan->buffers[1] offset:0 atIndex:0];
         [encoder setBytes:&ncolors length:sizeof(ncolors) atIndex:1];
         [encoder setBuffer:plan->buffers[12] offset:0 atIndex:2];
         [encoder setBuffer:workspace offset:0 atIndex:3];
-        [encoder
-             dispatchThreadgroups:MTLSizeMake(pass->groups[0], pass->groups[1],
-                                              pass->groups[2])
-            threadsPerThreadgroup:MTLSizeMake(pass->threads[0],
-                                              pass->threads[1],
-                                              pass->threads[2])];
+        for (i = 0; i < plan->view.build_pass_count; ++i) {
+            pass = &plan->view.build_passes[i];
+            [encoder setComputePipelineState:plan->pipelines[i]];
+            [encoder
+                 dispatchThreadgroups:MTLSizeMake(pass->groups[0],
+                     pass->groups[1], pass->groups[2])
+                threadsPerThreadgroup:MTLSizeMake(pass->threads[0],
+                     pass->threads[1], pass->threads[2])];
+        }
         [encoder endEncoding];
     }
+    /* Point dispatches share a serial encoder. Batch lookup still
+     * ends each stage before handing the query plane to another encoder. */
+    encoder = nil;
     for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9U : 10U); ++i) {
         pipeline = plan->pipelines[plan->view.build_pass_count +
                                    (i == 0   ? 0
@@ -592,22 +726,38 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
         stages = plan->view.batch != NULL && mode != 2 ? 2 : 1;
         for (stage = 0; stage < stages; ++stage) {
             params.batch_stage = stages == 2 ? (uint32_t)stage + 1 : 0;
-            encoder = [commands computeCommandEncoder];
             if (encoder == nil) {
-                status = SIXEL_BAD_ALLOCATION;
-                goto end;
-            }
-            [encoder setComputePipelineState:pipeline];
-            for (y = 0; y < 19; ++y) {
-                if (y == 4) {
-                    [encoder setBytes:&params length:sizeof(params)
-                               atIndex:4];
-                } else if (y == 13) {
-                    [encoder setBuffer:workspace offset:0 atIndex:y];
-                } else {
-                    [encoder setBuffer:plan->buffers[y] offset:0 atIndex:y];
+                encoder = [commands computeCommandEncoder];
+                if (encoder == nil) {
+                    status = SIXEL_BAD_ALLOCATION;
+                    goto end;
+                }
+                for (y = 0; y < 19; ++y) {
+                    if (y == 4) continue;
+                    if ((y == 0 || (y == 8 && params.opaque)) &&
+                            prefix != nil) {
+                        /* Opaque fused kernels never read the mask. */
+                        [encoder setBuffer:prefix offset:0 atIndex:y];
+                    } else if ((y == 11 || y == 15) && direct) {
+                        [encoder setBuffer:y == 11 ? frame_indexes : frame_skip
+                                     offset:0 atIndex:y];
+                    } else if (y == 13) {
+                        [encoder setBuffer:workspace offset:0 atIndex:y];
+                    } else {
+                        [encoder setBuffer:plan->buffers[y] offset:0 atIndex:y];
+                    }
+                }
+                if (i < 9U) {
+                    /* A fully borrowed frame never reads the staging tail.
+                     * Keep its unused allocation out of the command. */
+                    [encoder setBuffer:params.source_split == pixels &&
+                                       prefix != nil ? prefix
+                                                     : plan->buffers[0]
+                                 offset:0 atIndex:19];
                 }
             }
+            [encoder setComputePipelineState:pipeline];
+            [encoder setBytes:&params length:sizeof(params) atIndex:4];
             count = i == 0 || i == 9 || plan->view.batch != NULL
                         ? pixels
                         : (size_t)params.tiles_x * ((params.height + 63) / 64) *
@@ -625,7 +775,10 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
                 [encoder dispatchThreads:MTLSizeMake(count, 1, 1)
                     threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
             }
-            [encoder endEncoding];
+            if (stages == 2) {
+                [encoder endEncoding];
+                encoder = nil;
+            }
             if (stages == 2 && stage == 0) {
                 status = jajuni_gpu_encode_batch(plan, commands, workspace);
                 if (status != SIXEL_OK)
@@ -633,6 +786,7 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
             }
         }
     }
+    [encoder endEncoding];
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
     [commands commit];
@@ -645,6 +799,9 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
         }
         sixel_gpu_metal_trace_wait(commands, wait_path, submitted,
                                    sixel_gpu_metal_host_tick());
+        fprintf(stderr, "LSXGPU3|dither=jajuni|input_copy_bytes=%"
+            SIXEL_PRI_SIZE "|direct_output=%d\n",
+            SIXEL_PRINTF_SIZE(input_bytes), direct);
     }
     sixel_gpu_statistics_record_metal(commands);
     status = [commands status] == MTLCommandBufferStatusCompleted
@@ -655,11 +812,12 @@ jajuni_gpu_run_impl(jajuni_gpu_plan_t *plan,
     if (status == SIXEL_OK && request->cancel != NULL &&
         request->cancel(request->cancel_context))
         status = SIXEL_INTERRUPTED;
-    if (status == SIXEL_OK && mode != 1) {
+    if (status == SIXEL_OK && mode != 1 && !direct) {
         memcpy(request->result->indexes, [plan->buffers[11] contents], pixels);
         memcpy(request->result->skip, [plan->buffers[15] contents], pixels);
     }
 end:
+    [prefix release];
     /* Uncommitted command buffers have no GPU work to drain. Submitted work
      * is always drained above before releasing the exclusive lookup lease. */
     finish = SIXEL_OK;
@@ -851,6 +1009,14 @@ static SIXELSTATUS jajuni_gpu_prepare_impl(
     sixel_lookup_execution_request_t lookup_request;
     sixel_gpu_lookup_binding_interface_t *warm_binding;
     id<MTLDevice> device;
+    /* Sender offsets follow the iterate kernel's accumulation order. */
+    static int const offsets[][2] = {
+        { 1, 0 }, { 2, 0 }, { -2, 1 }, { -1, 1 }, { 0, 1 },
+        { 1, 1 }, { 2, 1 }, { -2, 2 }, { -1, 2 }, { 0, 2 },
+        { 1, 2 }, { 2, 2 }
+    };
+    int sx, sy, direction;
+    unsigned int packed, tap, sender_bucket;
     unsigned char colors[768], phase[4096];
     uint32_t positions[4096], counts[4];
     double margin;
@@ -1031,7 +1197,20 @@ static SIXELSTATUS jajuni_gpu_prepare_impl(
             goto end;
         }
         phase[y * 64U + x] = (unsigned char)bucket;
-        positions[bucket * 1024U + counts[bucket]++] = (uint32_t)(y * 64U + x);
+        packed = (uint32_t)(y * 64U + x);
+        /* The translated tile repeats every 64 pixels. Cache which
+         * senders have already written a residual in this cycle. */
+        for (tap = 0; tap < sizeof(offsets) / sizeof(*offsets); ++tap) {
+            sy = (int)y - offsets[tap][1];
+            direction = request->scan == SIXEL_SCAN_SERPENTINE && (sy & 1)
+                ? -1 : 1;
+            sx = (int)x - direction * offsets[tap][0];
+            sender_bucket = sixel_bn64[
+                ((((unsigned int)sy + 7U) & 63U) * 64U) +
+                (((unsigned int)sx + 43U) & 63U)] / 64U;
+            if (sender_bucket < bucket) packed |= 1U << (12U + tap);
+        }
+        positions[bucket * 1024U + counts[bucket]++] = packed;
     }
     memcpy([plan->buffers[1] contents], plan->view.palette,
            plan->view.palette_size);

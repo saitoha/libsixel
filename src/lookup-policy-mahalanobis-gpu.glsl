@@ -2,7 +2,7 @@
 /* Accel: LOOKUP-MAHALANOBIS vulkan */
 /*
  * Mahalanobis RGB8 lookup in the "vulkan.lookup-rgb8.v1" program ABI,
- * a port of lookup-policy-mahalanobis-gpu.metal. This policy owns its
+ * a port of lookup-policy-mahalanobis-metal-8bit.metal. This policy owns its
  * builder and both queries; the byte metric is exhaustive unweighted RGB,
  * without covariance arithmetic or another policy's search.
  *

@@ -207,6 +207,62 @@ gpupal_lookup_apply(sixel_allocator_t *allocator,
     return indexes;
 }
 
+#if defined(HAVE_METAL)
+/* The odd width and height exercise both partial edges of the opaque tile.
+ * Compare native-buffer indexes with the result already checked on CPU. */
+static int
+gpupal_lookup_native_vptree(unsigned char const *palette, int ncolors,
+    unsigned char const *pixels, int method, sixel_index_t const *expected)
+{
+    sixel_gpu_palette_request_t request;
+    sixel_gpu_device_interface_t *device;
+    sixel_gpu_buffer_interface_t *output;
+    void *storage, *source, *dest;
+    int exact;
+
+    device = NULL;
+    output = NULL;
+    storage = NULL;
+    exact = 0;
+    if (sixel_gpu_device_acquire(&device) != SIXEL_OK ||
+            sixel_gpu_device_create_frame_buffer(device, GPUPAL_LOOKUP_PIXELS,
+                &output) != SIXEL_OK ||
+            output->vtbl->shared_memory(output, &dest) != SIXEL_OK) {
+        goto end;
+    }
+    source = sixel_gpu_metal_allocate_frame_pixels(GPUPAL_LOOKUP_PIXELS * 3U,
+                                                   &storage, 1);
+    if (source == NULL) goto end;
+    memcpy(source, pixels, GPUPAL_LOOKUP_PIXELS * 3U);
+    memset(&request, 0, sizeof(request));
+    request.policy = SIXEL_GPU_POLICY_FORCE;
+    request.lut_policy = SIXEL_LUT_POLICY_VPTREE;
+    request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
+    request.pixels = source;
+    request.width = GPUPAL_LOOKUP_WIDTH;
+    request.height = GPUPAL_LOOKUP_HEIGHT;
+    request.pixel_count = GPUPAL_LOOKUP_PIXELS;
+    request.palette = palette;
+    request.palette_size = (size_t)ncolors * 3U;
+    request.palette_depth = 3;
+    request.ncolors = ncolors;
+    request.method_for_diffuse = method;
+    request.method_for_scan = SIXEL_SCAN_RASTER;
+    request.metal_input = sixel_gpu_metal_frame_input(storage);
+    request.dest = dest;
+    request.dest_buffer = output;
+    exact = sixel_gpu_palette_apply(&request) == SIXEL_OK &&
+        memcmp(dest, expected, GPUPAL_LOOKUP_PIXELS) == 0;
+end:
+    if (!exact) fprintf(stderr, "Native VP-tree mismatch for method %d\n",
+                        method);
+    if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
+    if (output != NULL) output->vtbl->unref(output);
+    if (device != NULL) device->vtbl->unref(device);
+    return exact;
+}
+#endif
+
 int
 gpu_lookup_exact_test(int argc, char **argv, int lookup)
 {
@@ -302,6 +358,11 @@ gpu_lookup_exact_test(int argc, char **argv, int lookup)
                 goto end;
             }
         }
+#if defined(HAVE_METAL)
+        if (lookup == SIXEL_LUT_POLICY_VPTREE && !keep && diffusion != 0 &&
+                !gpupal_lookup_native_vptree(palette, ncolors, pixels,
+                    diffusions[diffusion], cpu)) goto end;
+#endif
         sixel_allocator_free(allocator, cpu);
         sixel_allocator_free(allocator, gpu);
         cpu = NULL;

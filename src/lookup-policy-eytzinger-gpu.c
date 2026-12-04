@@ -7,14 +7,14 @@
 #include "threading.h"
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"
-/* Readable source: lookup-policy-eytzinger-fractional-gpu.metal. */
+/* Readable source: lookup-policy-eytzinger-metal-8bit-fractional.metal. */
 static char const * const eytzinger_chunks[] = {
-#include <generated-metal/lookup-policy-eytzinger-fractional-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-eytzinger-metal-8bit-fractional-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-eytzinger-gpu.glsl. */
 static char const * const eytzinger_vulkan_chunks[] = {
-#include <generated-vulkan/lookup-policy-eytzinger-gpu-shader.inc.h>
+#include <generated-vulkan/lookup-policy-eytzinger-metal-8bit-shader.inc.h>
 };
 #endif
 
@@ -23,6 +23,8 @@ static char const *const eytzinger_webgpu_chunks[] = {
 #include <lookup-policy-eytzinger-wgsl.inc.h>
 };
 #endif
+
+enum { eytzinger_metal_fractional_workspace = 1792 };
 
 /* The policy owns its representation, cache key and completion protocol.
  * No other lookup can borrow this cache or depend on its table layout. */
@@ -153,7 +155,7 @@ eytzinger_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->palette = plan->palette;
     view->palette_size = plan->count * 3U;
     view->ncolors = plan->count;
-    view->workspace_size = 1024;
+    view->workspace_size = eytzinger_metal_fractional_workspace;
     view->build_passes = &plan->pass;
     view->build_pass_count = 1;
     return SIXEL_OK;
@@ -248,7 +250,9 @@ eytzinger_begin(sixel_gpu_lookup_plan_interface_t *self,
     if (plan->workspace == NULL && !plan->webgpu) {
         status = plan->device->vtbl->create_buffer(plan->device,
             plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_BYTE &&
-                !plan->vulkan ? 1 : 1024, &plan->workspace);
+                !plan->vulkan ? 1 :
+                (plan->vulkan ? 1024 : eytzinger_metal_fractional_workspace),
+            &plan->workspace);
     }
     if (SIXEL_FAILED(status)) {
         sixel_mutex_unlock(&plan->gate);
@@ -404,8 +408,8 @@ eytzinger_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
         memcpy(plan->palette, entries.entries, plan->count * 3U);
         plan->pass.entry_point = "eytzinger_sort";
-        plan->pass.groups[0] = 8;
-        plan->pass.threads[0] = 32;
+        plan->pass.groups[0] = 1;
+        plan->pass.threads[0] = 256;
         plan->pass.groups[1] = plan->pass.groups[2] = 1;
         plan->pass.threads[1] = plan->pass.threads[2] = 1;
         plan->vulkan = vulkan;

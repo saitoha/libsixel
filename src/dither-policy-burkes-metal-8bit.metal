@@ -68,33 +68,32 @@ static bool burkes_gpu_hidden(device const uchar *transparent, uint i,
     return !p.opaque && transparent[i] != 0;
 }
 
-static uint burkes_gpu_version(uint x, uint y, uint step,
-    constant uchar *phase)
-{
-    uint bucket;
-
-    bucket = phase[(y & 63)*64 + (x & 63)];
-    return ((step / 4) + (bucket < step % 4 ? 1u : 0u)) & 1u;
-}
-
 static float3 burkes_gpu_send(device const packed_float3 *a,
     device const packed_float3 *b, constant uchar *phase, int x, int y,
-    uint tap, constant BurkesGpuParams &p)
+    uint tap, uint earlier, constant BurkesGpuParams &p)
 {
     uint i;
 
     if (x < 0 || y < 0 || x >= int(p.width) || y >= int(p.height))
         return float3(0.f);
     i = uint(y)*p.width + uint(x);
-    return (burkes_gpu_version(uint(x), uint(y), p.step, phase)
-        ? float3(b[i]) : float3(a[i])) * burkes_gpu_weights[tap];
+#if BURKES_GPU_BATCH
+    uint ready = phase[(uint(y) & 63u) * 64u + (uint(x) & 63u)] < p.step % 4u;
+#else
+    (void)phase;
+    uint ready = (earlier >> tap) & 1u;
+#endif
+    uint version = (p.step / 4u) ^ ready;
+    device const packed_float3 *state = version != 0u ? b : a;
+    return float3(state[i]) * burkes_gpu_weights[tap];
 }
 
 /* The rounded candidate carries the residual; lookup uses its byte
  * projection, as in the CPU carry path. */
 static float3 burkes_gpu_candidate(device const uchar *source,
     device const packed_float3 *a, device const packed_float3 *b,
-    constant uchar *phase, int x, int y, constant BurkesGpuParams &p)
+    constant uchar *phase, int x, int y, uint earlier,
+    constant BurkesGpuParams &p)
 {
     float3 incoming;
     uint i, tap;
@@ -102,10 +101,32 @@ static float3 burkes_gpu_candidate(device const uchar *source,
 
     i = uint(y)*p.width + uint(x);
     incoming = float3(0.f);
-    for (tap = 0; tap < 7u; ++tap) {
-        sender = y - burkes_gpu_dy[tap];
-        incoming += burkes_gpu_send(a,b,phase,
-            x - burkes_gpu_direction(sender,p)*burkes_gpu_dx[tap],sender,tap,p);
+#if !BURKES_GPU_BATCH
+    if (x >= 2 && x < int(p.width) - 2 && y >= 1) {
+#pragma clang fp contract(off)
+        // The stencil fits within the frame, so only generation varies.
+        int direction = burkes_gpu_direction(y, p);
+        int previous = burkes_gpu_direction(y - 1, p);
+        uint cycle = p.step / 4u;
+#pragma clang loop unroll(full)
+        for (tap = 0; tap < 7u; ++tap) {
+            int dy = burkes_gpu_dy[tap];
+            int dx = burkes_gpu_dx[tap] * (dy == 1 ? previous : direction);
+            uint from = i - uint(dy) * p.width - uint(dx);
+            uint version = cycle ^ ((earlier >> tap) & 1u);
+            device const packed_float3 *state = version != 0u ? b : a;
+            incoming += float3(state[from]) * burkes_gpu_weights[tap];
+        }
+    } else
+#endif
+    {
+#pragma clang loop unroll(full)
+        for (tap = 0; tap < 7u; ++tap) {
+            sender = y - burkes_gpu_dy[tap];
+            incoming += burkes_gpu_send(a,b,phase,
+                x - burkes_gpu_direction(sender, p) * burkes_gpu_dx[tap],
+                sender, tap, earlier, p);
+        }
     }
     return burkes_gpu_carry(float3(source[3*i],source[3*i+1],source[3*i+2]),
         incoming, p);
@@ -208,7 +229,7 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
     BURKES_GPU_QUERY_BUFFERS
     uint lane [[thread_position_in_grid]] SIXEL_GPU_INLINE_ARGUMENTS)
 {
-    uint tile, position, i, best;
+    uint tile, position, i, best, earlier = 0u;
     int x, y;
     float3 query, candidate, residual;
     bool hidden;
@@ -223,6 +244,8 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
 #else
     tile = lane / 1024;
     position = positions[(p.step % 4)*1024 + lane % 1024];
+    earlier = position >> 12u;
+    position &= 4095u;
     x = int((tile % p.tiles_x)*64 + position % 64);
     y = int((tile / p.tiles_x)*64 + position / 64);
 #endif
@@ -232,7 +255,8 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
     i = inside ? uint(y) * p.width + uint(x) : 0u;
     bool active = inside && !burkes_gpu_hidden(transparent, i, p);
 
-    candidate = active ? burkes_gpu_candidate(source, a, b, phase, x, y, p)
+    candidate = active ? burkes_gpu_candidate(source, a, b,
+            phase, x, y, earlier, p)
                        : float3(0.f);
     query = clamp(candidate, 0.f, 255.f);
     best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
@@ -258,7 +282,7 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
     if (!hidden) {
         /* Both batch stages read the same unchanged generations, so the
          * second stage recomputes the candidate the first one queried. */
-        candidate = burkes_gpu_candidate(source, a, b, phase, x, y, p);
+        candidate = burkes_gpu_candidate(source, a, b, phase, x, y, earlier, p);
         query = clamp(candidate, 0.f, 255.f);
 #if BURKES_GPU_BATCH
         if (p.batch_stage == 1) {

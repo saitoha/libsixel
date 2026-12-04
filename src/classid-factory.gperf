@@ -96,6 +96,12 @@
 #include "lookup-policy-6bit-metal-float32.h"
 #include "lookup-policy-gridlut-metal-float32.h"
 #include "lookup-policy-certlut-metal-float32.h"
+#include "lookup-policy-eytzinger-metal-float32.h"
+#include "lookup-policy-vptree-metal-float32.h"
+#include "lookup-policy-rbc-metal-float32.h"
+#include "lookup-policy-mahalanobis-metal-float32.h"
+#include "lookup-policy-delaunay-metal-float32.h"
+#include "lookup-policy-fhedt-metal-float32.h"
 
 typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
     sixel_allocator_t *allocator,
@@ -686,6 +692,36 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_117 0
 #endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_118 sixel_lookup_policy_eytzinger_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_118 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_119 sixel_lookup_policy_vptree_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_119 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_120 sixel_lookup_policy_rbc_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_120 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_121 sixel_lookup_policy_mahalanobis_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_121 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_122 sixel_lookup_policy_delaunay_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_122 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_123 sixel_lookup_policy_fhedt_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_123 0
+#endif
 %}
 struct sixel_factory_classid_entry {
     char const *name;
@@ -809,4 +845,10 @@ lookup/5bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_114
 lookup/6bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_115
 lookup/gridlut.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_116
 lookup/certlut.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_117
+lookup/eytzinger.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_118
+lookup/vptree.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_119
+lookup/rbc.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_120
+lookup/mahalanobis.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_121
+lookup/delaunay.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_122
+lookup/fhedt.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_123
 %%

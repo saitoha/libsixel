@@ -6,9 +6,18 @@
 #include "lookup-policy-mahalanobis-gpu.h"
 #include "threading.h"
 #include "sixel_atomic.h"
-/* The readable source is lookup-policy-mahalanobis-gpu.metal. */
+#if defined(HAVE_METAL)
+#include <dispatch/dispatch.h>
+#include "dither-policy-gpu.h"
+#include "gpu-program.h"
+#endif
+/* The readable source is lookup-policy-mahalanobis-metal-8bit.metal. */
 static char const * const mahal_chunks[] = {
-#include <generated-metal/lookup-policy-mahalanobis-gpu-shader.inc.h>
+#include <generated-metal/lookup-policy-mahalanobis-metal-8bit-shader.inc.h>
+};
+static char const *const mahal_dense_chunks[] = {
+    "#define MAHAL_BYTE_DENSE_FRACTIONAL 1\n",
+#include <generated-metal/lookup-policy-mahalanobis-metal-8bit-shader.inc.h>
 };
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-mahalanobis-gpu.glsl. */
@@ -23,9 +32,8 @@ static char const *const mahal_webgpu_chunks[] = {
 };
 #endif
 
-/* Byte Mahalanobis lookup retains its exhaustive RGB metric. The GPU
- * scores four packed palette entries at once and keeps the lowest index
- * on ties.
+/* Byte Mahalanobis retains its RGB metric and lowest-register tie rule.
+ * Metal queries use cell bounds. Other backends use packed palettes.
  *
  * The policy owns its representation, cache key and completion protocol.
  * No other lookup can borrow this cache or depend on its table layout. */
@@ -38,6 +46,7 @@ typedef struct mahal_plan {
     sixel_mutex_t gate;
     unsigned char palette[768];
     unsigned int count;
+    uint32_t fractional;
     sixel_gpu_lookup_query_kind_t query_kind;
     int vulkan;
     int webgpu;
@@ -87,6 +96,26 @@ mahal_plan_unref(sixel_gpu_lookup_plan_interface_t *self)
     sixel_allocator_unref(allocator);
 }
 
+static int
+mahal_metal(mahal_plan_t const *plan)
+{
+    return !plan->vulkan && !plan->webgpu;
+}
+
+static unsigned int
+mahal_cell_count(mahal_plan_t const *plan)
+{
+    if (!mahal_metal(plan)) return 0;
+    return plan->fractional && plan->count > 32U ? 32768U : 4096U;
+}
+
+static size_t
+mahal_workspace_size(mahal_plan_t const *plan)
+{
+    return (256U + mahal_cell_count(plan) * 9U) *
+        sizeof(uint32_t);
+}
+
 static SIXELSTATUS
 mahal_describe(sixel_gpu_lookup_plan_interface_t const *self,
     sixel_gpu_lookup_program_view_t *view)
@@ -124,7 +153,18 @@ mahal_describe(sixel_gpu_lookup_plan_interface_t const *self,
         return SIXEL_OK;
     }
 #endif
-    view->workspace_size = 256U * sizeof(uint32_t);
+    if (mahal_metal(plan)) {
+        if (mahal_cell_count(plan) == 32768U) {
+            view->chunks = mahal_dense_chunks;
+            view->chunk_count = sizeof(mahal_dense_chunks) /
+                sizeof(*mahal_dense_chunks);
+        }
+        view->constants = &plan->fractional;
+        view->constants_size = sizeof(plan->fractional);
+        if (!plan->fractional)
+            view->metal_plain_entry = "mahalanobis_apply_plain";
+    }
+    view->workspace_size = mahal_workspace_size(plan);
     view->build_passes = plan->passes;
     view->build_pass_count = 1;
     return SIXEL_OK;
@@ -217,7 +257,7 @@ mahal_begin(sixel_gpu_lookup_plan_interface_t *self,
     status = SIXEL_OK;
     if (plan->workspace == NULL && !plan->webgpu) {
         status = plan->device->vtbl->create_buffer(plan->device,
-            256U * sizeof(uint32_t), &plan->workspace);
+            mahal_workspace_size(plan), &plan->workspace);
     }
     if (SIXEL_FAILED(status)) {
         sixel_mutex_unlock(&plan->gate);
@@ -266,6 +306,56 @@ mahal_unref(sixel_gpu_lookup_preparer_interface_t *self)
     sixel_allocator_free(allocator, preparer);
     sixel_allocator_unref(allocator);
 }
+
+static void
+mahal_set_build_pass(mahal_plan_t *plan)
+{
+    unsigned int cells;
+
+    cells = mahal_cell_count(plan);
+    plan->passes[0].entry_point = "mahalanobis_build";
+    plan->passes[0].groups[0] = cells != 0U ? cells / 128U : 8U;
+    plan->passes[0].threads[0] = cells != 0U ? 128U : 32U;
+    plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1U;
+    plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1U;
+}
+
+#if defined(HAVE_METAL)
+static void
+mahal_metal_byte_precompile(void *context)
+{
+    mahal_plan_t plan;
+    sixel_gpu_lookup_program_view_t view;
+
+    memset(&plan, 0, sizeof(plan));
+    plan.count = 256U;
+    plan.query_kind = SIXEL_GPU_LOOKUP_QUERY_BYTE;
+    mahal_set_build_pass(&plan);
+    if (mahal_describe(&plan.iface, &view) == SIXEL_OK) {
+        sixel_gpu_metal_precompile_lookup(&view,
+            sixel_gpu_dither_byte_program((int)(uintptr_t)context));
+    }
+}
+
+static void
+mahal_metal_byte_schedule(void *context)
+{
+    dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+        context, mahal_metal_byte_precompile);
+}
+
+void
+sixel_lookup_mahalanobis_metal_8bit_prepare_async(int method)
+{
+    static dispatch_once_t submitted[SIXEL_DIFFUSE_BLUENOISE_DITHER + 1];
+
+    if (method < SIXEL_DIFFUSE_NONE ||
+            method > SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+            sixel_gpu_dither_byte_program(method) == NULL) return;
+    dispatch_once_f(&submitted[method], (void *)(uintptr_t)method,
+        mahal_metal_byte_schedule);
+}
+#endif
 
 static SIXELSTATUS
 mahal_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
@@ -342,14 +432,12 @@ mahal_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         device->vtbl->ref(device);
         plan->count = request->ncolors;
         plan->query_kind = request->query_kind;
+        plan->fractional = request->query_kind ==
+            SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
         plan->vulkan = vulkan;
         plan->webgpu = webgpu;
         memcpy(plan->palette, entries.entries, plan->count * 3U);
-        plan->passes[0].entry_point = "mahalanobis_build";
-        plan->passes[0].groups[0] = 8;
-        plan->passes[0].threads[0] = 32;
-        plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
-        plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
+        mahal_set_build_pass(plan);
         if (preparer->cached != NULL) {
             mahal_plan_unref(&preparer->cached->iface);
         }

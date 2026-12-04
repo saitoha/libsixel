@@ -26,11 +26,18 @@ constant float jajuni_float32_weights[] = {
     lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], \
                               simd, true)
 #elif defined(JAJUNI_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#define JAJUNI_FP32_CONFIG constant uchar *config [[buffer(13)]],
+#define JAJUNI_FP32_NEAREST(q) \
+    lookup_rgbf32(q, palette, p.colors, lookup, config)
+#else
+#define JAJUNI_FP32_CONFIG
+#define JAJUNI_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#endif
 #define JAJUNI_FP32_LOOKUP_BUFFER \
     device const uchar *lookup [[buffer(10)]], \
     device const packed_float3 *tail [[buffer(11)]], \
-    device uchar *index_tail [[buffer(12)]],
-#define JAJUNI_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+    device uchar *index_tail [[buffer(12)]], JAJUNI_FP32_CONFIG
 #elif defined(JAJUNI_FP32_LOOKUP_PROGRAM)
 #define JAJUNI_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
 #define JAJUNI_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
@@ -70,7 +77,9 @@ jajuni_float32_candidate(float3 source, float3 incoming,
         return source;
     }
     float3 value = source + incoming;
-    if (p.clamp_policy == 3u) {
+    // Every supported limited range contains the nominal gamma cube.
+    if (p.clamp_policy == 3u ||
+            (all(value >= 0.0f) && all(value <= 1.0f))) {
         return value;
     }
     float3 lo = min(source, 0.0f);
@@ -104,8 +113,7 @@ sixel_gpu_palette_rgbf32_jajuni(
     device packed_float3 *a [[buffer(2)]],
     device packed_float3 *b [[buffer(3)]],
     device uchar *indexes [[buffer(4)]],
-    constant uchar *phase [[buffer(5)]],
-    constant uint *positions [[buffer(6)]],
+    constant uint2 *positions [[buffer(6)]],
     constant JajuniFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     JAJUNI_FP32_LOOKUP_BUFFER
@@ -117,12 +125,17 @@ sixel_gpu_palette_rgbf32_jajuni(
     uint lane [[thread_position_in_grid]])
 #endif
 {
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+    // FHEDT feedback consumes the separately rounded CPU tap sum.
+#pragma clang fp contract(off)
+#endif
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     threadgroup uchar candidates[4][256];
 #endif
     bool initialize = p.step == 8u;
     uint x;
     uint y;
+    uint earlier = 0u;
     if (initialize) {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
         if (p.colors > 32u) {
@@ -139,7 +152,10 @@ sixel_gpu_palette_rgbf32_jajuni(
         }
     } else {
         uint tile = lane / 1024u;
-        uint position = positions[(p.step % 4u) * 1024u + lane % 1024u];
+        uint2 entry = positions[(p.step % 4u) * 1024u + lane % 1024u];
+        uint packed = p.serpentine != 0u ? entry.y : entry.x;
+        uint position = packed & 4095u;
+        earlier = packed >> 12u;
         x = (tile % p.tiles_x) * 64u + position % 64u;
         y = (tile / p.tiles_x) * 64u + position / 64u;
     }
@@ -151,22 +167,39 @@ sixel_gpu_palette_rgbf32_jajuni(
     // Each phase reads the old residuals for its own phase and the new
     // ones of earlier phases. No thread reads a same-dispatch write.
     uint cycle = p.step / 4u;
+    uint pos = y * p.width + x;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+        if (x >= 2u && x + 2u < p.width && y >= 2u) {
+            // Check the whole stencil once for interior pixels.
+            int direction = p.serpentine && (y & 1u) ? -1 : 1;
+            int previous = p.serpentine ? -direction : direction;
 #pragma clang loop unroll(full)
-        for (uint i = 0; i < 12u; ++i) {
-            int sy = int(y) - jajuni_float32_offsets[i].y;
-            int direction = (p.serpentine != 0 && (sy & 1)) ? -1 : 1;
-            int sx = int(x) - direction * jajuni_float32_offsets[i].x;
-            if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
-            uint sender = uint(sy) * p.width + uint(sx);
-            uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
-            uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
-            incoming += (version == 0 ? float3(a[sender]) : float3(b[sender]))
-                        * jajuni_float32_weights[i];
+            for (uint i = 0; i < 12u; ++i) {
+                int2 offset = jajuni_float32_offsets[i];
+                int dx = offset.x * (offset.y == 1 ? previous : direction);
+                uint sender = pos - uint(offset.y) * p.width - uint(dx);
+                uint version = cycle ^ ((earlier >> i) & 1u);
+                device const packed_float3 *state = version == 0u ? a : b;
+                incoming += float3(state[sender]) * jajuni_float32_weights[i];
             }
+        } else
+#endif
+        {
+#pragma clang loop unroll(full)
+            for (uint i = 0; i < 12u; ++i) {
+                int sy = int(y) - jajuni_float32_offsets[i].y;
+                int direction = (p.serpentine != 0 && (sy & 1)) ? -1 : 1;
+                int sx = int(x) - direction * jajuni_float32_offsets[i].x;
+                if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
+                uint sender = uint(sy) * p.width + uint(sx);
+                uint version = cycle ^ ((earlier >> i) & 1u);
+                device const packed_float3 *state = version == 0u ? a : b;
+                incoming += float3(state[sender]) * jajuni_float32_weights[i];
+            }
+        }
     }
-    uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
     if (active) {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(JAJUNI_FP32_CELL_LOOKUP)

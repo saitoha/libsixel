@@ -4,6 +4,8 @@
 #include <metal_stdlib>
 using namespace metal;
 
+#define SIXEL_BYTE_OPAQUE_LOOKUP 1
+
 static uint vptree_distance(constant uchar *palette, uchar3 query, uint i)
 {
     int3 gap;
@@ -12,16 +14,61 @@ static uint vptree_distance(constant uchar *palette, uchar3 query, uint i)
         palette[3u * i + 2u]);
     return uint(gap.x * gap.x + gap.y * gap.y + gap.z * gap.z);
 }
-/* Distance rows, packed RGB rows and 32^3 seeds share a 640 KiB table.
+#if defined(VPTREE_RGB8_FRACTIONAL)
+#define VPTREE_SEED_BITS 4u
+#define VPTREE_SEED_SCALE 32u
+#define VPTREE_SEED_DIAMETER 998u
+#else
+#define VPTREE_SEED_BITS 5u
+#define VPTREE_SEED_SCALE 64u
+#define VPTREE_SEED_DIAMETER 884u
+#endif
+#define VPTREE_SEED_MASK ((1u << VPTREE_SEED_BITS) - 1u)
+
+/* Distance rows, packed RGB rows and seeds share the component table.
+ * Bit 8 of a seed certifies the nearest color throughout its byte cell.
  * Queries use integer arithmetic without geometry tolerances.
  * Rows have stride 256, including short palettes and padded tails. */
+static uint
+vptree_seed(constant uchar *palette, uint ncolors, uint cell)
+{
+    int3 q, color, gap;
+    uint best, minimum, second, distance, radius, i;
+
+    /* Scale rational centers to integer coordinates. */
+    q = int3(2u * (cell >> (2u * VPTREE_SEED_BITS)) + 1u,
+             2u * ((cell >> VPTREE_SEED_BITS) & VPTREE_SEED_MASK) + 1u,
+             2u * (cell & VPTREE_SEED_MASK) + 1u) * 255;
+    best = 0u;
+    minimum = second = 0xffffffffu;
+    for (i = 0u; i < ncolors; ++i) {
+        color = int3(palette[i * 3u], palette[i * 3u + 1u],
+                     palette[i * 3u + 2u]) * VPTREE_SEED_SCALE;
+        gap = q - color;
+        distance = uint(gap.x * gap.x + gap.y * gap.y + gap.z * gap.z);
+        if (distance < minimum) {
+            second = minimum;
+            minimum = distance;
+            best = i;
+        } else {
+            second = min(second, distance);
+        }
+    }
+    /* The second center distance must exceed the first by twice the
+     * cell radius. The fractional grid also allows for rounded distances. */
+    radius = uint(sqrt(float(minimum))) + 1u;
+    uint cutoff = radius + VPTREE_SEED_DIAMETER;
+    return best | (radius * radius >= minimum &&
+                   second > cutoff * cutoff ? 256u : 0u);
+}
 /* Accel: LOOKUP-VPTREE metal */
-kernel void vptree_build_rows(
+kernel void vptree_build_table(
     constant uchar *palette [[buffer(0)]],
     constant uint& ncolors [[buffer(1)]],
     device uint *table [[buffer(3)]],
     uint row [[threadgroup_position_in_grid]],
-    uint lane [[thread_index_in_threadgroup]])
+    uint lane [[thread_index_in_threadgroup]],
+    uint group [[threads_per_threadgroup]])
 {
     threadgroup uint keys[256];
     threadgroup uint own_at;
@@ -29,6 +76,11 @@ kernel void vptree_build_rows(
     uint width, step, other, a, b, at, key, index, rgb;
     bool ascending;
 
+    if (row >= ncolors) {
+        at = (row - ncolors) * group + lane;
+        table[131072u + at] = vptree_seed(palette, ncolors, at);
+        return;
+    }
     center = uchar3(palette[row * 3u], palette[row * 3u + 1u],
                     palette[row * 3u + 2u]);
     keys[lane] = lane < ncolors
@@ -64,38 +116,6 @@ kernel void vptree_build_rows(
     table[row * 256u + lane] = key;
     table[65536u + row * 256u + lane] = rgb;
 }
-/* Accel: LOOKUP-VPTREE metal */
-kernel void vptree_build_seeds(
-    constant uchar *palette [[buffer(0)]],
-    constant uint& ncolors [[buffer(1)]],
-    device uint *table [[buffer(3)]],
-    uint cell [[thread_position_in_grid]])
-{
-    int3 q, color, gap;
-    uint best, minimum, distance, i;
-
-    if (cell >= 32768u) {
-        return;
-    }
-    /* Exact rational centers scaled by 64. The largest squared distance
-     * is below 2^30, so even signed intermediate arithmetic is exact. */
-    q = int3(2u * (cell >> 10) + 1u,
-             2u * ((cell >> 5) & 31u) + 1u,
-             2u * (cell & 31u) + 1u) * 255;
-    best = 0u;
-    minimum = 0xffffffffu;
-    for (i = 0u; i < ncolors; ++i) {
-        color = int3(palette[i * 3u], palette[i * 3u + 1u],
-                     palette[i * 3u + 2u]) * 64;
-        gap = q - color;
-        distance = uint(gap.x * gap.x + gap.y * gap.y + gap.z * gap.z);
-        if (distance < minimum) {
-            minimum = distance;
-            best = i;
-        }
-    }
-    table[131072u + cell] = best;
-}
 static uint lookup_rgb8(uchar3 query, constant uchar *palette,
     uint ncolors, constant uchar *configuration,
     device const uchar *workspace)
@@ -110,6 +130,7 @@ static uint lookup_rgb8(uchar3 query, constant uchar *palette,
     cell = (uint(query.x >> 3) << 10) | (uint(query.y >> 3) << 5)
         | uint(query.z >> 3);
     center = table[131072u + cell];
+    if (center >= 256u) return center & 255u;
     best = (vptree_distance(palette, query, center) << 8) | center;
     /* Every color no worse than c lies within twice |q-c|. Equality must
      * survive for ties. One scan suffices because the row is complete. */
@@ -131,41 +152,46 @@ static uint lookup_rgb8(uchar3 query, constant uchar *palette,
     return best & 255u;
 }
 
-/* Fractional code-value queries retain the complete distance-sorted rows.
- * Seeds only select a starting point; they do not certify a byte cell.
- * A conservative unit of slack protects the triangle bound from float
- * rounding. It can add candidates, never remove a nearest-color tie. */
+/* Scan four sorted neighbors at a time using the scalar kernel's exact
+ * FP32 dot-product order and the lowest-register tie rule. */
 static uint lookup_rgb8_fractional(float3 query, constant uchar *palette,
     uint ncolors, constant uchar *configuration,
     device const uchar *workspace)
 {
-    device const uint *table;
-    uint center, best, at, cell, packed, index;
-    uint3 code;
-    float3 gap;
-    float minimum, distance, limit;
-
-    (void)configuration;
-    table = (device const uint *)workspace;
-    code = uint3(clamp(query, 0.f, 255.f)) >> 3;
-    cell = (code.x << 10) | (code.y << 5) | code.z;
-    center = table[131072u + cell];
-    gap = query - float3(palette[3*center], palette[3*center+1],
-        palette[3*center+2]);
-    minimum = dot(gap, gap);
-    limit = 4.f * minimum + 1.f;
-    best = center;
-    for (at = 0; at + 1 < ncolors; ++at) {
-        if (float(table[center*256+at] >> 8) > limit) break;
-        packed = table[65536+center*256+at];
-        index = packed >> 24;
-        gap = query - float3(packed & 255, (packed >> 8) & 255,
-            (packed >> 16) & 255);
-        distance = dot(gap, gap);
-        if (distance < minimum || (distance == minimum && index < best)) {
-            minimum = distance;
-            best = index;
+    device const uint *table = (device const uint *)workspace;
+    uint3 code = uint3(clamp(query, 0.f, 255.f)) >> (8u - VPTREE_SEED_BITS);
+    uint cell = (code.x << (2u * VPTREE_SEED_BITS)) |
+        (code.y << VPTREE_SEED_BITS) | code.z;
+    uint seed = table[131072u + cell];
+    uint center = seed & 255u;
+#if defined(VPTREE_RGB8_FRACTIONAL)
+    if ((seed & 256u) && all(query >= 0.f) && all(query <= 255.f))
+        return center;
+#endif
+    float3 gap = query - float3(palette[3u * center],
+        palette[3u * center + 1u], palette[3u * center + 2u]);
+    float minimum = dot(gap, gap);
+    float limit = 4.f * minimum + 1.f;
+    uint best = center;
+    for (uint at = 0u; at + 1u < ncolors; at += 4u) {
+        if (float(table[center * 256u + at] >> 8) > limit) break;
+        uint4 packed = ((device const uint4 *)table)[
+            16384u + center * 64u + at / 4u];
+        float4 r = query.x - float4(packed & 255u);
+        float4 g = query.y - float4((packed >> 8u) & 255u);
+        float4 b = query.z - float4((packed >> 16u) & 255u);
+        float4 d = float4(dot(float3(r.x, g.x, b.x), float3(r.x, g.x, b.x)),
+                          dot(float3(r.y, g.y, b.y), float3(r.y, g.y, b.y)),
+                          dot(float3(r.z, g.z, b.z), float3(r.z, g.z, b.z)),
+                          dot(float3(r.w, g.w, b.w), float3(r.w, g.w, b.w)));
+        float score = min(min(d.x, d.y), min(d.z, d.w));
+        if (score <= minimum) {
+            uint4 tied = select(uint4(ncolors), packed >> 24u, d == score);
+            uint winner = min(min(tied.x, tied.y), min(tied.z, tied.w));
+            best = score == minimum ? min(best, winner) : winner;
+            minimum = score;
         }
     }
+    (void)configuration;
     return best;
 }

@@ -6,24 +6,41 @@ static uint eytzinger_key(constant uchar *palette, uint i)
     return uint(palette[3*i]) + palette[3*i+1] + palette[3*i+2];
 }
 
+struct EytzingerFractionalTable {
+    uint sorted[256];
+    uchar ranks[767];
+};
+static_assert(sizeof(EytzingerFractionalTable) == 1792, "workspace layout");
+
 /* A bounded parallel rank sort constructs the same projection ordering.
  * Equal projections use palette order so GPU scheduling cannot change it. */
 /* Accel: LOOKUP-EYTZINGER metal */
 kernel void eytzinger_sort(constant uchar *palette [[buffer(0)]],
     constant uint &count [[buffer(1)]],
-    device uint *sorted [[buffer(3)]],
-    uint i [[thread_position_in_grid]])
+    device EytzingerFractionalTable &table [[buffer(3)]],
+    uint lane [[thread_index_in_threadgroup]])
 {
-    uint rank, key, other, j;
+    threadgroup uint keys[256];
 
-    if (i >= count) return;
-    rank = 0;
-    key = eytzinger_key(palette, i);
-    for (j = 0; j < count; ++j) {
-        other = eytzinger_key(palette, j);
-        rank += other < key || (other == key && j < i);
+    if (lane < count) keys[lane] = eytzinger_key(palette, lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane < count) {
+        uint key = keys[lane];
+        uint rank = 0U;
+        for (uint j = 0; j < count; ++j)
+            rank += keys[j] < key || (keys[j] == key && j < lane);
+        table.sorted[rank] = (key << 8U) | lane;
     }
-    sorted[rank] = i;
+    threadgroup_barrier(mem_flags::mem_device);
+    for (uint key = lane; key < 767U; key += 256U) {
+        uint low = 0U, high = count - 1U;
+        while (low < high) {
+            uint middle = (low + high) / 2U;
+            if ((table.sorted[middle] >> 8U) < key) low = middle + 1U;
+            else high = middle;
+        }
+        table.ranks[key] = uchar(low);
+    }
 }
 
 static float eytzinger_distance(float3 query, constant uchar *palette,
@@ -42,24 +59,18 @@ static uint lookup_rgb8_fractional(float3 query, constant uchar *palette,
     uint count, constant uchar *configuration,
     device const uchar *workspace)
 {
-    device const uint *sorted;
-    uint low, high, middle, rank, best, left, right, step, candidate, index;
+    uint rank, best, left, right, step, candidate, packed, index;
     float key, minimum, distance, difference;
     bool left_open, right_open;
 
     (void)configuration;
-    sorted = (device const uint *)workspace;
+    device const EytzingerFractionalTable &table =
+        *(device const EytzingerFractionalTable *)workspace;
     key = query.x + query.y + query.z;
-    low = 0;
-    high = count;
-    while (low < high) {
-        middle = low+(high-low)/2;
-        if (float(eytzinger_key(palette, sorted[middle])) < key)
-            low = middle+1;
-        else high = middle;
-    }
-    rank = min(low, count-1);
-    best = sorted[rank];
+    // Projection keys are integers, so the ceil is only an address.
+    // Continue measuring the original unrounded fractional query.
+    rank = isnan(key) ? 0U : table.ranks[uint(ceil(clamp(key, 0.0f, 766.0f)))];
+    best = table.sorted[rank] & 255U;
     minimum = eytzinger_distance(query, palette, best);
     left = right = rank;
     left_open = right_open = true;
@@ -68,8 +79,9 @@ static uint lookup_rgb8_fractional(float3 query, constant uchar *palette,
             if (left == 0) left_open = false;
             else {
                 candidate = left-1;
-                index = sorted[candidate];
-                difference = key-float(eytzinger_key(palette, index));
+                packed = table.sorted[candidate];
+                index = packed & 255U;
+                difference = key - float(packed >> 8U);
                 if (difference*difference <= minimum) {
                     distance = eytzinger_distance(query, palette, index);
                     if (distance < minimum ||
@@ -84,8 +96,9 @@ static uint lookup_rgb8_fractional(float3 query, constant uchar *palette,
             if (right+1 >= count) right_open = false;
             else {
                 candidate = right+1;
-                index = sorted[candidate];
-                difference = key-float(eytzinger_key(palette, index));
+                packed = table.sorted[candidate];
+                index = packed & 255U;
+                difference = key - float(packed >> 8U);
                 if (difference*difference <= minimum) {
                     distance = eytzinger_distance(query, palette, index);
                     if (distance < minimum ||

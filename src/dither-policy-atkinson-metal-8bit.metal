@@ -13,7 +13,7 @@ struct AtkinsonGpuParams {
     uint batch_stage;
     uint serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint variable, fused_output, opaque;
+    uint variable, fused_output, opaque, source_split;
 };
 
 constant int atkinson_gpu_dx[6] = { 1, 2, -1, 0, 1, 0 };
@@ -67,33 +67,42 @@ static bool atkinson_gpu_hidden(device const uchar *transparent, uint i,
     return !p.opaque && transparent[i] != 0;
 }
 
-static uint atkinson_gpu_version(uint x, uint y, uint step,
-    constant uchar *phase)
-{
-    uint bucket;
-
-    bucket = phase[(y & 63)*64 + (x & 63)];
-    return ((step / 4) + (bucket < step % 4 ? 1u : 0u)) & 1u;
-}
-
 static float3 atkinson_gpu_send(device const packed_float3 *a,
     device const packed_float3 *b, constant uchar *phase, int x, int y,
-    uint tap, constant AtkinsonGpuParams &p)
+    uint tap, uint earlier, constant AtkinsonGpuParams &p)
 {
     uint i;
 
     if (x < 0 || y < 0 || x >= int(p.width) || y >= int(p.height))
         return float3(0.f);
     i = uint(y)*p.width + uint(x);
-    return (atkinson_gpu_version(uint(x), uint(y), p.step, phase)
-        ? float3(b[i]) : float3(a[i])) * atkinson_gpu_weights[tap];
+#if ATKINSON_GPU_BATCH
+    uint ready = phase[(uint(y) & 63u) * 64u + (uint(x) & 63u)] < p.step % 4u;
+#else
+    (void)phase;
+    uint ready = (earlier >> tap) & 1u;
+#endif
+    uint version = (p.step / 4u) ^ ready;
+    return (version != 0u ? float3(b[i]) : float3(a[i]))
+        * atkinson_gpu_weights[tap];
 }
 
 /* The rounded candidate carries the residual; lookup uses its byte
  * projection, as in the CPU carry path. */
+static float3 atkinson_gpu_source(device const uchar *source,
+    device const uchar *tail, uint i, constant AtkinsonGpuParams &p)
+{
+    device const packed_uchar3 *head = (device const packed_uchar3 *)source;
+    device const packed_uchar3 *staged = (device const packed_uchar3 *)tail;
+    return i < p.source_split ? float3(head[i]) :
+        float3(staged[i - p.source_split]);
+}
+
 static float3 atkinson_gpu_candidate(device const uchar *source,
+    device const uchar *tail,
     device const packed_float3 *a, device const packed_float3 *b,
-    constant uchar *phase, int x, int y, constant AtkinsonGpuParams &p)
+    constant uchar *phase, int x, int y, uint earlier,
+    constant AtkinsonGpuParams &p)
 {
     float3 incoming;
     uint i, tap;
@@ -104,9 +113,10 @@ static float3 atkinson_gpu_candidate(device const uchar *source,
     for (tap = 0; tap < 6u; ++tap) {
         sender = y - atkinson_gpu_dy[tap];
         incoming += atkinson_gpu_send(a,b,phase,
-            x - atkinson_gpu_direction(sender,p)*atkinson_gpu_dx[tap],sender,tap,p);
+            x - atkinson_gpu_direction(sender, p) * atkinson_gpu_dx[tap],
+            sender, tap, earlier, p);
     }
-    return atkinson_gpu_carry(float3(source[3*i],source[3*i+1],source[3*i+2]),
+    return atkinson_gpu_carry(atkinson_gpu_source(source, tail, i, p),
         incoming, p);
 }
 
@@ -131,6 +141,7 @@ static float3 atkinson_gpu_candidate(device const uchar *source,
 
 /* Accel: DITHER-ATKINSON metal */
 kernel void atkinson_gpu_initialize(device const uchar *source [[buffer(0)]],
+    device const uchar *tail [[buffer(19)]],
     constant uchar *palette [[buffer(1)]],
     device packed_float3 *a [[buffer(2)]],
     constant AtkinsonGpuParams &p [[buffer(4)]],
@@ -149,7 +160,7 @@ kernel void atkinson_gpu_initialize(device const uchar *source [[buffer(0)]],
     bool inside = i < p.width * p.height;
     bool active = inside && !atkinson_gpu_hidden(transparent, i, p);
 
-    query = active ? float3(source[3*i], source[3*i+1], source[3*i+2])
+    query = active ? atkinson_gpu_source(source, tail, i, p)
                    : float3(0.f);
     best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
                                          candidates[simd_group], simd_lane);
@@ -160,7 +171,7 @@ kernel void atkinson_gpu_initialize(device const uchar *source [[buffer(0)]],
 #if ATKINSON_GPU_BATCH
     if (p.batch_stage == 1) {
         queries[i] = atkinson_gpu_hidden(transparent, i, p) ? float4(0.f) :
-            float4(source[3*i], source[3*i+1], source[3*i+2], 1.f);
+            float4(atkinson_gpu_source(source, tail, i, p), 1.f);
         return;
     }
 #endif
@@ -168,7 +179,7 @@ kernel void atkinson_gpu_initialize(device const uchar *source [[buffer(0)]],
         a[i] = packed_float3(0.f);
         return;
     }
-    query = float3(source[3*i], source[3*i+1], source[3*i+2]);
+    query = atkinson_gpu_source(source, tail, i, p);
     best = ATKINSON_GPU_LOOKUP(query, i);
 #endif
     if (best >= p.ncolors) {
@@ -181,6 +192,7 @@ kernel void atkinson_gpu_initialize(device const uchar *source [[buffer(0)]],
 
 /* Accel: DITHER-ATKINSON metal */
 kernel void atkinson_gpu_iterate(device const uchar *source [[buffer(0)]],
+    device const uchar *tail [[buffer(19)]],
     constant uchar *palette [[buffer(1)]],
     device packed_float3 *a [[buffer(2)]],
     device packed_float3 *b [[buffer(3)]],
@@ -196,7 +208,7 @@ kernel void atkinson_gpu_iterate(device const uchar *source [[buffer(0)]],
     ATKINSON_GPU_QUERY_BUFFERS
     uint lane [[thread_position_in_grid]] SIXEL_GPU_INLINE_ARGUMENTS)
 {
-    uint tile, position, i, best;
+    uint tile, position, i, best, earlier = 0u;
     int x, y;
     float3 query, candidate, residual;
     bool hidden;
@@ -211,6 +223,8 @@ kernel void atkinson_gpu_iterate(device const uchar *source [[buffer(0)]],
 #else
     tile = lane / 1024;
     position = positions[(p.step % 4)*1024 + lane % 1024];
+    earlier = position >> 12u;
+    position &= 4095u;
     x = int((tile % p.tiles_x)*64 + position % 64);
     y = int((tile / p.tiles_x)*64 + position / 64);
 #endif
@@ -220,7 +234,8 @@ kernel void atkinson_gpu_iterate(device const uchar *source [[buffer(0)]],
     i = inside ? uint(y) * p.width + uint(x) : 0u;
     bool active = inside && !atkinson_gpu_hidden(transparent, i, p);
 
-    candidate = active ? atkinson_gpu_candidate(source, a, b, phase, x, y, p)
+    candidate = active ? atkinson_gpu_candidate(source, tail, a, b,
+            phase, x, y, earlier, p)
                        : float3(0.f);
     query = clamp(candidate, 0.f, 255.f);
     best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
@@ -246,7 +261,8 @@ kernel void atkinson_gpu_iterate(device const uchar *source [[buffer(0)]],
     if (!hidden) {
         /* Both batch stages read the same unchanged generations, so the
          * second stage recomputes the candidate the first one queried. */
-        candidate = atkinson_gpu_candidate(source, a, b, phase, x, y, p);
+        candidate = atkinson_gpu_candidate(source, tail, a, b,
+            phase, x, y, earlier, p);
         query = clamp(candidate, 0.f, 255.f);
 #if ATKINSON_GPU_BATCH
         if (p.batch_stage == 1) {

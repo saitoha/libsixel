@@ -14,4 +14,7 @@ void sixel_fs_rgbf32_prepare_cell_lookup(
 void sixel_fs_rgbf32_prepare_lookup(
     sixel_gpu_lookup_rgbf32_program_view_t const *);
 
+int sixel_fs_rgbf32_prepare_residuals(int, int);
+void sixel_fs_rgbf32_release_residuals(void);
+
 #endif
