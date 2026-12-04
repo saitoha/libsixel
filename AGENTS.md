@@ -31,7 +31,7 @@ Important directories include:
 - Put `$TOP_SRCDIR/.local/bin` at the front of `PATH` when invoking Autotools, Meson, or related project-local build tools.
 - Verify changes in proportion to their risk. For normal source changes, the local completion bar is `make staticcheck` followed by `make check`.
 
-- When an FP32 implementation improves a structural cost, such as dispatch, table construction or reuse, or data movement, review the corresponding 8-bit path in the same change. Apply the improvement to 8-bit wherever it preserves the existing output and component boundaries. Verify output and benchmark both precisions with matching inputs, options, and cache states. Record any deferred or inapplicable 8-bit adaptation and its reason in the acceleration ledger.
+- When an FP32 implementation improves a structural cost, such as dispatch, table construction or reuse, or data movement, review the corresponding 8-bit path in the same change. Apply the improvement to 8-bit wherever it preserves the existing output and component boundaries. Verify output and benchmark both precisions with matching inputs, options, and cache states. If FP32 is faster on first application, investigate and improve the corresponding 8-bit path before moving to the next FP32 slice. Keep the slice open while the measured inversion remains. Record any deferred or inapplicable 8-bit adaptation and its reason in the acceleration ledger.
 
 ## Component file naming
 

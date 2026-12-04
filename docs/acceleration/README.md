@@ -34,12 +34,13 @@ An operation has a row in each table that has a backend for it, under the same I
 
 The WebGPU column tracks ports for command-line use. An operation with Metal and Vulkan implementations records a missing WebGPU port as `planned`, including resident palette and body stages. The ledger records the WGSL programs. The WebGPU host code runs in thread-disabled Emscripten builds.
 
-Each cell uses a state from the following table. The `8bit` state applies to GPU backend columns.
+Each cell uses a state from the following table. The precision-specific states apply to GPU backend columns.
 
 | State | Meaning | Tag in source |
 | --- | --- | --- |
 | `done` | Scalar or SIMD implements the operation. A GPU backend implements both the 8bit and FP32 data paths. | SIMD requires a backend tag. GPU requires both the backend tag and its `-fp32` form. |
 | `8bit` | The GPU backend implements the 8bit data path. FP32 support is pending. | The backend tag without a suffix is required. |
+| `fp32` | The GPU backend implements the FP32 data path. | The backend tag with the `-fp32` suffix is required. |
 | `planned` | A port is expected but not written | Not allowed |
 | `n/a` | The backend does not apply; the Notes column gives the reason when it is not obvious | Not allowed |
 | `rejected` | A port was written and measured and did not pay off; the Notes column records the result | Not allowed |
@@ -83,7 +84,7 @@ The migration of legacy code is complete. The same tag and ledger checks apply t
 ## Adding or porting an optimization
 
 1. Find the operation in the [ledger](ledger.md), or add a row with a new ID when the operation is new. Use the SIMD table for a CPU vector backend and the GPU table for a GPU backend, and add a row to the other table under the same ID when the operation gains a backend of that kind. Mark every backend whose port is expected as `planned`.
-2. Tag the new function or kernel and update its cell in the same change. Use `8bit` for a GPU backend with only the 8bit path. Use `done` once both GPU paths are implemented and tagged.
+2. Tag the new function or kernel and update its cell in the same change. Use `8bit` or `fp32` for a GPU backend that implements a single data path. Use `done` once both GPU paths are implemented and tagged.
 3. When a port is measured and dropped, change the cell to `rejected` and record the result in Notes.
 4. Run `make staticcheck`.
 
@@ -93,7 +94,7 @@ The migration of legacy code is complete. The same tag and ledger checks apply t
 
 | ID | Contract | Owning test |
 | --- | --- | --- |
-| AC-01 | Every detected SIMD or GPU unit carries a tag consistent with its ledger cell. SIMD `done` and GPU `8bit` require a matching backend tag. GPU `done` requires tags for both paths. | [tests/_static/sh/staticcheck-accel-ledger.sh](../../tests/_static/sh/staticcheck-accel-ledger.sh) |
+| AC-01 | Every detected SIMD or GPU unit carries a tag consistent with its ledger cell. SIMD `done`, GPU `8bit` and GPU `fp32` require the corresponding backend tag. GPU `done` requires tags for both paths. | [tests/_static/sh/staticcheck-accel-ledger.sh](../../tests/_static/sh/staticcheck-accel-ledger.sh) |
 | AC-02 | The checker rejects missing, misplaced, malformed and mismatched tags, unsupported vector constructs, and inconsistent ledger rows and cells. Controls cover GPU precision states, nested sources, shader fragments, embedded shaders, and scalar and AVX helper tags. | [tests/_static/sh/staticcheck-accel-ledger-controls.sh](../../tests/_static/sh/staticcheck-accel-ledger-controls.sh) |
 | AC-03 | No function compiled with an AVX2 target attribute under `src/` takes a 256-bit or 512-bit vector parameter by value, since 32-bit x86 GCC and Cygwin/MSYS x86-64 GCC load such an argument from a stack slot without 32-byte alignment; the check rejects a by-value control and accepts the pointer form. | [tests/_static/sh/staticcheck-avx-vector-params.sh](../../tests/_static/sh/staticcheck-avx-vector-params.sh) |
 

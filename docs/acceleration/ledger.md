@@ -42,7 +42,7 @@ Operations are split into a SIMD table and a GPU table, so neither grows too wid
 
 ### GPU
 
-The `8bit` entries identify GPU implementations awaiting an FP32 data path. See [backends and states](README.md#backends-and-states) for the completion criteria.
+Use the precision-specific states when a GPU backend has a single implemented data path. See [backends and states](README.md#backends-and-states) for the completion criteria.
 
 <!-- accel-ledger gpu -->
 

@@ -85,7 +85,7 @@ table != "" {
     for (k = 1; k <= ncolumns; k++) {
         state = cell[k + 3]
         if (state !~ /^(done|planned|n\/a|rejected)$/ &&
-            !(state == "8bit" && (column[k] in gpu)))
+            !(state ~ /^(8bit|fp32)$/ && (column[k] in gpu)))
             fail("ledger: " id " " column[k] " has unknown state \"" state "\"")
         if (k > 1 && state != "n/a")
             applies = 1
@@ -156,7 +156,8 @@ END {
                 continue
             }
             state = ledger[pair[1], family]
-            if (state != "done" && !(state == "8bit" && !fp32))
+            if (state != "done" && !(state == "8bit" && !fp32) &&
+                !(state == "fp32" && fp32))
                 fail(where ": Accel tag " pair[1] " " pair[2] \
                      " but the ledger says " state)
             tagged[pair[1], pair[2]] = 1
@@ -176,9 +177,9 @@ END {
             if ((state == "done" || (state == "8bit" && (family in gpu))) &&
                 !((id, family) in tagged))
                 fail("ledger: " id " " family " is " state " but no Accel tag names it")
-            if (state == "done" && (family in gpu) &&
+            if ((state == "done" || state == "fp32") && (family in gpu) &&
                 !((id, family "-fp32") in tagged))
-                fail("ledger: " id " " family " is done but no FP32 Accel tag names it")
+                fail("ledger: " id " " family " is " state " but no FP32 Accel tag names it")
         }
     }
 

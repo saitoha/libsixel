@@ -30,6 +30,7 @@ cat > "$ledger" <<'DATA'
 | ID | Operation | Scalar | Metal | Vulkan | WebGPU | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | A-ONE | Tagged on several backends | done | 8bit | done | 8bit | |
+| B-FLOAT | An FP32-only port | done | fp32 | planned | planned | |
 
 <!-- accel-ledger-end -->
 DATA
@@ -63,6 +64,8 @@ printf '%s\n' '// Accel: A-ONE webgpu' '@compute @workgroup_size(1) fn main() {}
     > "$root/src/program.wgsl"
 printf '%s\n' '/* Accel: A-ONE metal */' 'constant uint y = 1;' \
     > "$root/src/fragment.metal"
+printf '%s\n' '/* Accel: B-FLOAT metal-fp32 */' 'constant uint z = 1;' \
+    > "$root/src/float-fragment.metal"
 cat > "$root/src/tagged.m" <<'DATA'
 /* Accel: A-ONE metal */
 static char const *source = "kern"
@@ -94,9 +97,11 @@ cat > "$ledger" <<'DATA'
 | ID | Operation | Scalar | Metal | Vulkan | WebGPU | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | A-ONE | Tagged on several backends | done | done | 8bit | done | |
+| B-FLOAT | An FP32-only port | done | fp32 | planned | planned | |
 | D-GPU | Listed in both tables without a SIMD backend | planned | n/a | planned | n/a | |
 | E-NONE | Listed without a GPU backend | done | n/a | n/a | n/a | |
 | F-BYTE | A byte path without a tag | done | 8bit | n/a | n/a | |
+| G-FLOAT | An FP32 path without a tag | done | fp32 | n/a | n/a | |
 <!-- accel-ledger-end -->
 DATA
 cat > "$root/src/drift.c" <<'DATA'
@@ -153,6 +158,7 @@ not ok 1 - acceleration units agree with the ledger
 # ledger: D-GPU scalar differs between the tables
 # ledger: E-NONE has no GPU backend; remove its GPU row
 # ledger: F-BYTE metal is 8bit but no Accel tag names it
+# ledger: G-FLOAT metal is fp32 but no FP32 Accel tag names it
 # src/drift.c:1 mismatch: Accel tag names unused backend neon
 # src/drift.c:1 mismatch: uses sse2 without a matching Accel tag
 # src/drift.c:12 unknown: Accel tag B-NONE is not in the ledger
