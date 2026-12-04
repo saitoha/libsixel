@@ -176,12 +176,9 @@ gpu_body_decode(gpu_body_sink_t const *sink, int *width, int *height)
     return pixels;
 }
 
-#endif
-
-int
-test_0184_core_gpu_body(int argc, char **argv)
+static int
+gpu_body_compare(int empty)
 {
-#if SIXEL_ENABLE_THREADS
     sixel_allocator_t *allocator;
     sixel_indexed_frame_t *image;
     gpu_body_sink_t cpu;
@@ -192,8 +189,6 @@ test_0184_core_gpu_body(int argc, char **argv)
     int x, y, i, painted;
     int ok;
 
-    (void)argc;
-    (void)argv;
     allocator = NULL;
     image = NULL;
     cpu_pixels = gpu_pixels = NULL;
@@ -207,6 +202,9 @@ test_0184_core_gpu_body(int argc, char **argv)
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL)
             != SIXEL_OK) goto end;
     image = gpu_body_image(allocator);
+    if (empty && image != NULL) {
+        memset(image->skip, SIXEL_INDEXED_KEEP, image->pixels);
+    }
     if (image == NULL ||
             sixel_indexed_frame_publish(image, image->description.height)
                 != SIXEL_OK ||
@@ -221,6 +219,11 @@ test_0184_core_gpu_body(int argc, char **argv)
     }
     if (cpu.used != gpu.used || memcmp(cpu.bytes, gpu.bytes, cpu.used) != 0) {
         fprintf(stderr, "GPU body bytes differ from the CPU compose\n");
+        goto end;
+    }
+    /* An empty body has no painted registers to check after decoding. */
+    if (empty) {
+        ok = 1;
         goto end;
     }
     cpu_pixels = gpu_body_decode(&cpu, &cpu_width, &cpu_height);
@@ -259,9 +262,17 @@ end:
     if (image != NULL) sixel_indexed_frame_unref(image);
     if (allocator != NULL) sixel_allocator_unref(allocator);
     return ok ? 0 : 1;
-#else
+}
+#endif
+
+int
+test_0184_core_gpu_body(int argc, char **argv)
+{
     (void)argc;
     (void)argv;
+#if SIXEL_ENABLE_THREADS
+    return gpu_body_compare(0) || gpu_body_compare(1);
+#else
     return 77;
 #endif
 }

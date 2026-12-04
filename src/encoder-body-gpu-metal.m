@@ -487,6 +487,8 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
     size_t gap_bound;
     size_t byte_bound;
     int spell;
+    uint32_t *band_bytes;
+    unsigned char *bytes;
 
     if (context == NULL || request == NULL || result == NULL ||
             request->indexes == NULL || request->width <= 0 ||
@@ -633,6 +635,31 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         }
         context->band_first[params.bands] = (uint32_t)nodes_total;
         params.nodes = (uint32_t)nodes_total;
+        spell = request->registers != NULL;
+        if (spell && nodes_total == 0) {
+            /* The ordinary spelling kernel emits one separator between
+             * adjacent empty bands. The counts already prove this body
+             * has no spans, so publish those bytes without another submit. */
+            if (sixel_body_gpu_buffer(context, BODY_BAND_BYTES,
+                    ((size_t)params.bands + 1U) * 4U) == nil ||
+                    sixel_body_gpu_buffer(context, BODY_BYTES,
+                        params.bands) == nil)
+                return SIXEL_BAD_ALLOCATION;
+            band_bytes = (uint32_t *)[(__bridge id<MTLBuffer>)
+                context->buffers[BODY_BAND_BYTES] contents];
+            bytes = (unsigned char *)[(__bridge id<MTLBuffer>)
+                context->buffers[BODY_BYTES] contents];
+            band_bytes[0] = 0;
+            for (b = 1; b <= params.bands; ++b)
+                band_bytes[b] = (uint32_t)b - 1U;
+            memset(bytes, '-', params.bands - 1U);
+            memset([(__bridge id<MTLBuffer>)
+                context->buffers[BODY_FIRST_SEEN] contents], 0xff,
+                pairs * 4U);
+            sixel_trace_topic_message("metal_body", "empty body");
+            goto complete;
+        }
+
         if (sixel_body_gpu_buffer(context, BODY_NODES,
                     (size_t)nodes_total * sizeof(sixel_body_gpu_node_t))
                     == nil ||
@@ -646,7 +673,6 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         /* Every span costs at most '$', a selector, its leading gap and
          * one byte per column; a gap is no longer than the limited
          * spelling of the full width. */
-        spell = request->registers != NULL;
         if (spell) {
             gap_bound = 5U * (params.encoded_width / 255U) + 2U;
             for (t = params.encoded_width; t > 0; t /= 10) ++gap_bound;
@@ -720,6 +746,7 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         if ([command status] != MTLCommandBufferStatusCompleted) {
             return SIXEL_RUNTIME_ERROR;
         }
+    complete:
         result->nodes = (sixel_body_gpu_node_t const *)
             [context->buffers[BODY_NODES] contents];
         result->map = (unsigned char *)[context->buffers[BODY_MAP] contents];
