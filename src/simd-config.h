@@ -49,4 +49,19 @@
 # define SIXEL_SIMD_LITTLE_ENDIAN 1
 #endif
 
+/* RGB DotProd kernels reinterpret packed words as four byte lanes. */
+#if SIXEL_SIMD_NEON_A64 && SIXEL_SIMD_LITTLE_ENDIAN && HAVE_NEON_DOTPROD
+# define SIXEL_SIMD_NEON_DOTPROD 1
+#else
+# define SIXEL_SIMD_NEON_DOTPROD 0
+#endif
+
+#if SIXEL_SIMD_NEON_DOTPROD && HAVE_NEON_DOTPROD_DARWIN_DISPATCH
+# define SIXEL_SIMD_NEON_DOTPROD_RUNTIME 1
+# define SIXEL_TARGET_NEON_DOTPROD __attribute__((target("dotprod")))
+#else
+# define SIXEL_SIMD_NEON_DOTPROD_RUNTIME 0
+# define SIXEL_TARGET_NEON_DOTPROD
+#endif
+
 #endif /* LIBSIXEL_SIMD_CONFIG_H */

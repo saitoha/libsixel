@@ -32,24 +32,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cpu.h"
 #include "lookup-policy-ordered.h"
 #include "sixel_atomic.h"
 
 #if SIXEL_SIMD_NEON_A64
 #include <arm_neon.h>
 #endif
-
-/* The packed RGB words below have byte lanes in little-endian order. */
-#if SIXEL_SIMD_NEON_A64 && SIXEL_SIMD_LITTLE_ENDIAN && HAVE_NEON_DOTPROD
-# define SIXEL_ORDERED_DOTPROD 1
-# if HAVE_NEON_DOTPROD_DARWIN_DISPATCH
-#  include <sys/sysctl.h>
-#  define SIXEL_ORDERED_TARGET_DOTPROD __attribute__((target("dotprod")))
-# else
-#  define SIXEL_ORDERED_TARGET_DOTPROD
-# endif
-#endif
-
 
 /*
  * IDL (internal contract)
@@ -79,7 +68,7 @@ typedef struct sixel_lookup_policy_ordered_object {
     sixel_allocator_t *allocator;
     int prepared;
     int ncolors;
-#if defined(SIXEL_ORDERED_DOTPROD) && HAVE_NEON_DOTPROD_DARWIN_DISPATCH
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
     int dotprod;
 #endif
     unsigned char palette[SIXEL_PALETTE_MAX * 3];
@@ -313,9 +302,9 @@ sixel_lookup_policy_ordered_prepare_8bit(
     return SIXEL_OK;
 }
 
-#if defined(SIXEL_ORDERED_DOTPROD)
+#if SIXEL_SIMD_NEON_DOTPROD
 /* Accel: LOOKUP-ORDERED neon */
-SIXEL_ORDERED_TARGET_DOTPROD
+SIXEL_TARGET_NEON_DOTPROD
 static uint32_t
 sixel_lookup_policy_ordered_scan_dotprod(
     uint32_t const *keys, uint32_t const *colors, int count,
@@ -357,7 +346,7 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
     sixel_lookup_policy_ordered_object_t const *object;
     uint32_t best, key, limit;
     int cell, center, at;
-#if defined(SIXEL_ORDERED_DOTPROD)
+#if SIXEL_SIMD_NEON_DOTPROD
     int dotprod;
 #endif
 #if SIXEL_SIMD_NEON_A64
@@ -392,8 +381,8 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
      * Strict exclusion keeps boundary ties; the packed key resolves them
      * by original index even though the row is not in palette order. */
     limit = 4U * (best >> 8);
-#if defined(SIXEL_ORDERED_DOTPROD)
-# if HAVE_NEON_DOTPROD_DARWIN_DISPATCH
+#if SIXEL_SIMD_NEON_DOTPROD
+# if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
     dotprod = object->dotprod;
 # else
     dotprod = 1;
@@ -484,11 +473,6 @@ sixel_lookup_policy_ordered_new(
     void **policy)
 {
     sixel_lookup_policy_ordered_object_t *object;
-#if defined(SIXEL_ORDERED_DOTPROD) && HAVE_NEON_DOTPROD_DARWIN_DISPATCH
-    size_t feature_size;
-    int feature;
-#endif
-
     if (allocator == NULL || policy == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -501,12 +485,8 @@ sixel_lookup_policy_ordered_new(
         return SIXEL_BAD_ALLOCATION;
     }
     memset(object, 0, sizeof(*object));
-#if defined(SIXEL_ORDERED_DOTPROD) && HAVE_NEON_DOTPROD_DARWIN_DISPATCH
-    feature = 0;
-    feature_size = sizeof(feature);
-    object->dotprod = sysctlbyname("hw.optional.arm.FEAT_DotProd", &feature,
-                                 &feature_size, NULL, 0) == 0
-        && feature_size == sizeof(feature) && feature != 0;
+#if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
+    object->dotprod = sixel_cpu_neon_dotprod_available();
 #endif
     object->base.vtbl = vtbl;
     object->ref = 1U;
