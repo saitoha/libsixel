@@ -103,7 +103,7 @@ The scan of `c`'s list therefore stops at the first neighbor with `d(c,p)^2 > 4 
 
 Among equally near colors the refinement returns the lowest index. The result is thus a function of the query alone: the start, and hence the previous pixel, affects only the work, never the answer. The hint is owned by the caller's scan loop, so the prepared tree keeps no scan history and one instance can serve concurrent bands.
 
-The float32 neighbor distances are stored rounded toward zero and the float32 scan bound carries a relative slack far above the rounding error of the double query distances. Both adjustments can only lengthen a scan, never end it before a color that could win. The 8-bit backend uses exact integer distances.
+The float32 neighbor distances are stored rounded toward zero and the float32 scan bound carries a relative slack far above the rounding error of the double query distances. Both adjustments can only lengthen a scan, never end it before a color that could win. The 8-bit backend uses exact integer distances. On targets with AArch64 DotProd, RGB888 palettes with at most 256 colors store squared bounds and packed RGB colors with their original indexes in separate contiguous arrays for each sorted row. Each row excludes its already scored center. The scan evaluates four candidates at a time within the bound and resumes from the first candidate that strictly improves the distance.
 
 ## Guarantee
 
