@@ -80,6 +80,12 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_frame_view_profile_rgb(sixel_frame_t *frame,
     sixel_allocator_t *allocator, sixel_frame_t **result);
 
+SIXEL_INTERNAL_API int
+sixel_frame_has_metal_linear_srgb(sixel_frame_t const *frame);
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_frame_convert_metal_srgb(sixel_frame_t *frame);
+
 /* Decode the original raster coordinates selected by a sampling grid.
  * A full decode can reuse the same source's previously decoded grid. */
 SIXEL_INTERNAL_API SIXELSTATUS

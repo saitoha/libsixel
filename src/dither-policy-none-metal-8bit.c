@@ -161,6 +161,8 @@ d_none_m8_execute(d_none_m8_plan_t *plan,
     request.dest = run->result->indexes;
     request.pixels = source.pixels;
     request.source_buffer = sixel_frame_get_gpu_pixels(run->source);
+    request.metal_input = sixel_frame_get_metal_input(run->source,
+                                                     source.pixels);
     request.pixel_count = run->result->pixels;
     request.width = source.width;
     request.height = source.height;

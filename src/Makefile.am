@@ -23,6 +23,8 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-sierra3-metal-8bit.metal \
     $(srcdir)/retained-plane-gpu.metal \
     $(srcdir)/filter-sample-gpu.metal \
+    $(srcdir)/filter-sample-metal-float32.metal \
+    $(srcdir)/filter-colors-metal-float32.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
     $(srcdir)/lookup-policy-ordered-metal-8bit.metal \
@@ -287,6 +289,8 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-sierra3-metal-8bit.lo \
     libsixel_la-retained-plane-metal.lo \
     libsixel_la-filter-sample-metal.lo \
+    libsixel_la-filter-sample-metal-float32.lo \
+    libsixel_la-filter-colors-metal-float32.lo \
     libsixel_la-gpu-ycbcr-metal.lo \
     libsixel_la-decoder-gpu-metal.lo \
     libsixel_la-encoder-body-gpu-metal.lo \
@@ -780,6 +784,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/filter-resize.h \
                 $(srcdir)/filter-sample.c \
                 $(srcdir)/filter-sample.h \
+                $(srcdir)/filter-sample-metal-float32.h \
+                $(srcdir)/filter-colors-metal-float32.h \
                 $(srcdir)/filter.c \
                 $(srcdir)/filter.h \
                 $(srcdir)/scale.c \
@@ -1006,6 +1012,8 @@ $(srcdir)/dither-policy-lso2-metal-float32.m \
 $(srcdir)/encoder-body-gpu-metal.m \
 $(srcdir)/retained-plane-metal.m \
 $(srcdir)/filter-sample-metal.m \
+$(srcdir)/filter-sample-metal-float32.m \
+$(srcdir)/filter-colors-metal-float32.m \
 $(srcdir)/gpu-ycbcr-metal.m \
 $(srcdir)/decoder-gpu-metal.m \
 $(srcdir)/palette-kmeans-metal.m \

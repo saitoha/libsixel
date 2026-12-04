@@ -44,6 +44,7 @@ typedef struct sixel_playback_independent {
     int started;
     int abort_start;
     int fallback;
+    int float32;
     uint64_t generation, revision, cancelled_through, encoded_generation;
     int geometry[6];
     uint64_t failure_sequence;
@@ -252,8 +253,10 @@ sixel_playback_independent_prepare(void *context)
         sixel_mutex_unlock(&c->gate);
         if (sixel_encoder_frame_pipeline_take(c->pipeline, 1,
                 &r->slot.frame, &r->slot.metadata) != 1) break;
-        if (sixel_frame_format(r->slot.frame) !=
-                SIXEL_PIXELFORMAT_RGB888 ||
+        if ((c->float32
+                ? !sixel_frame_has_metal_linear_srgb(r->slot.frame)
+                : sixel_frame_format(r->slot.frame) !=
+                    SIXEL_PIXELFORMAT_RGB888) ||
                 sixel_encoder_frame_working_geometry(encoder,
                     r->slot.frame) !=
                     sixel_color_geometry(SIXEL_COLORSPACE_SRGB)) {
@@ -391,7 +394,7 @@ sixel_playback_independent_solve(void *context)
         sample->valid |= SIXEL_PLAYBACK_PIPELINE_PALETTE_WAIT;
         preparation.origin_x = r->origin_x;
         preparation.origin_y = r->origin_y;
-        if (r->slot.status == SIXEL_OK) {
+        if (r->slot.status == SIXEL_OK && !c->float32) {
             r->slot.status = sixel_playback_prepare_application(&preparation,
                 &r->slot);
             /* Ordinary indexed providers have no deferred capability. R
@@ -658,13 +661,39 @@ sixel_encoder_frame_pipeline_run_deferred(
     unsigned int i, created;
     double start, delivered;
     size_t offset;
-    int amount, finished;
+    int amount, finished, float32;
 
     encoder = pipeline->encoder;
+    float32 = 0;
+#if defined(HAVE_METAL)
+    /* The native indexed provider resolves FP32 lookup and delta together
+     * against R's current history. E can consume that result as RGB101. */
+    float32 = encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+        (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        pipeline->policy.options.palette == SIXEL_THREADING_PALETTE_FRAME &&
+        encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
+        encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
+        encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+        encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
+        encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
+        encoder->presentation == NULL && encoder->progressive_context == NULL &&
+        !encoder->fdrcs &&
+        encoder->working_icc == NULL && encoder->output_icc == NULL &&
+        encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
+        encoder->output_gamut_samples == SIXEL_TARGET_COLOR_CLUSTER_SOURCE &&
+        (!sixel_encoder_6delta_accumulation_requested(encoder) ||
+         sixel_encoder_resolve_transparent_policy(encoder) !=
+             SIXEL_ALPHA_POLICY_CLEAR) &&
+        !(encoder->clipwidth > 0 && encoder->clipheight > 0) &&
+        encoder->pixelwidth < 0 && encoder->pixelheight < 0 &&
+        encoder->percentwidth < 0 && encoder->percentheight < 0;
+#endif
     if (pipeline->playback == NULL || pipeline->playback->capacity < 2 ||
             pipeline->output == NULL ||
             encoder->gpu_policy == SIXEL_GPU_POLICY_OFF ||
-            encoder->prefer_float32 || encoder->gamut_mapper != NULL ||
+            (encoder->prefer_float32 && !float32) ||
+            encoder->gamut_mapper != NULL ||
             encoder->working->space != SIXEL_COLORSPACE_SRGB ||
             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
             encoder->ormode || encoder->fuse_macro ||
@@ -673,6 +702,7 @@ sixel_encoder_frame_pipeline_run_deferred(
         return sixel_encoder_frame_pipeline_run_deferred_legacy(pipeline);
     memset(&c, 0, sizeof(c));
     c.pipeline = pipeline;
+    c.float32 = float32;
     sixel_palette_store_set_capacity(pipeline->palette_store,
         (int)pipeline->playback->capacity);
     created = 0;

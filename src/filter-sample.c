@@ -38,6 +38,9 @@
 #include <sixel.h>
 
 #include "filter-sample.h"
+#if defined(HAVE_METAL)
+# include "filter-sample-metal-float32.h"
+#endif
 #if SIXEL_SIMD_NEON_A64
 # include <arm_neon.h>
 # define SIXEL_SAMPLE_NEON 1
@@ -72,6 +75,7 @@
 #include "loader-common.h"
 #include "pixelformat.h"
 #include "timeline-logger.h"
+#include "timer.h"
 #include "threading.h"
 #include "sixel_atomic.h"
 #include <6cells.h>
@@ -1499,6 +1503,9 @@ sixel_filter_sample_copy_frame(
     size_t grid_count;
     size_t slot;
     unsigned int which;
+    int trace;
+    int used_gpu;
+    double started, gather_started;
 
     status = SIXEL_FALSE;
     solid_count = 0u;
@@ -1542,6 +1549,8 @@ sixel_filter_sample_copy_frame(
     if (frame == NULL || sample_out == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
+    trace = sixel_trace_topic_is_enabled("sampling");
+    started = trace ? sixel_timer_monotonic() : 0.0;
     frame_if = sixel_frame_as_interface(frame);
     src_pixelformat = sixel_frame_format(frame);
     if ((src_pixelformat & SIXEL_FORMATTYPE_PALETTE)) {
@@ -1873,17 +1882,34 @@ sixel_filter_sample_copy_frame(
     ctx.sample_width = sample_width;
     ctx.jobs = sixel_filter_sample_threads(width, height, ctx.rows);
     ctx.logger = logger;
-#if defined(HAVE_VULKAN)
-    if (sixel_frame_get_gpu_pixels(
-            sixel_frame_as_interface(share_owner)) == NULL ||
-        src_mask != NULL || depth != 3 ||
-        sixel_filter_sample_grid_vulkan(src_pixels, src_width, src_height,
-            clip_x, clip_y, width, height, share_owner, dst_pixels,
-            (int)stride) != SIXEL_OK)
+    gather_started = trace ? sixel_timer_monotonic() : 0.0;
+    used_gpu = 0;
+#if defined(HAVE_METAL)
+    /* CPU gathering wins on sparse grids unless the caller explicitly
+     * requests offload of optional stages. */
+    if (config != NULL && config->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
+            src_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            src_mask == NULL && clip_x >= 0 && clip_y >= 0 &&
+            stride > 1u) {
+        used_gpu = sixel_filter_sample_metal_float32(frame_if, src_pixels,
+            src_width, src_height, clip_x, clip_y, stride, sample_width,
+            ctx.rows, dst_pixels) == SIXEL_OK;
+    }
 #endif
-    {
+#if defined(HAVE_VULKAN)
+    if (!used_gpu && sixel_frame_get_gpu_pixels(
+            sixel_frame_as_interface(share_owner)) != NULL &&
+            src_mask == NULL && depth == 3 &&
+            sixel_filter_sample_grid_vulkan(src_pixels, src_width, src_height,
+                clip_x, clip_y, width, height, share_owner, dst_pixels,
+                (int)stride) == SIXEL_OK) {
+        used_gpu = 1;
+    }
+#endif
+    if (!used_gpu) {
         sixel_filter_sample_dispatch(&ctx);
     }
+    gather_started = trace ? sixel_timer_monotonic() - gather_started : 0.0;
     dst_index = (size_t)ctx.rows * (size_t)sample_width;
 
     /*
@@ -1906,6 +1932,15 @@ sixel_filter_sample_copy_frame(
 
     *sample_out = sample;
     sixel_allocator_free(allocator, normalized_src_pixels);
+    if (trace) {
+        sixel_trace_topic_message("sampling",
+            "grid backend=%s format=%d source=%dx%d step=%d "
+            "count=%" SIXEL_PRI_SIZE " jobs=%d ms=%.3f total_ms=%.3f",
+            used_gpu ? "metal" : "cpu", src_pixelformat, src_width,
+            src_height, ctx.stride, SIXEL_PRINTF_SIZE(grid.count), ctx.jobs,
+            1000.0 * gather_started, 1000.0 * (sixel_timer_monotonic()
+                - started));
+    }
 
     return SIXEL_OK;
 }

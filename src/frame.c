@@ -54,6 +54,9 @@
 #include "scale.h"
 #include "gpu-ycbcr.h"
 #include "gpu-palette.h"
+#if defined(HAVE_METAL)
+# include "filter-colors-metal-float32.h"
+#endif
 #include "cpu.h"
 #include "sixel_atomic.h"
 
@@ -350,12 +353,17 @@ sixel_frame_pixel_storage(sixel_frame_t const *frame)
 SIXEL_INTERNAL_API void *
 sixel_frame_metal_pixels(sixel_frame_t const *frame, void const *pixels)
 {
+#if defined(HAVE_METAL)
     for (; frame != NULL && frame->pixels.u8ptr == pixels;
          frame = frame->pixel_owner) {
         if (frame->metal_pixels != NULL) {
-            return frame->metal_pixels;
+            return sixel_gpu_metal_frame_input(frame->metal_pixels);
         }
     }
+#else
+    (void)frame;
+    (void)pixels;
+#endif
     return NULL;
 }
 
@@ -370,7 +378,7 @@ sixel_frame_get_metal_input(sixel_frame_interface_t const *frame,
 
 /* A null output slot requests ordinary allocator-owned storage. */
 SIXEL_INTERNAL_API void *
-sixel_frame_allocate_float_pixels(sixel_allocator_t *allocator, size_t bytes,
+sixel_frame_allocate_pixels(sixel_allocator_t *allocator, size_t bytes,
     void *volatile *metal)
 {
 #if defined(HAVE_METAL)
@@ -383,7 +391,7 @@ sixel_frame_allocate_float_pixels(sixel_allocator_t *allocator, size_t bytes,
             allocator->fn_malloc != malloc || allocator->fn_free != free) {
             return sixel_allocator_malloc(allocator, bytes);
         }
-        pixels = sixel_gpu_metal_allocate_frame_pixels(bytes, metal);
+        pixels = sixel_gpu_metal_allocate_frame_pixels(bytes, metal, 1);
         if (pixels != NULL) {
             return pixels;
         }
@@ -2102,6 +2110,46 @@ sixel_frame_init_rgbf32_borrowed(sixel_frame_t *frame, float *pixels,
     return SIXEL_OK;
 }
 
+SIXELAPI SIXELSTATUS
+sixel_frame_alloc_rgbf32_metal(sixel_frame_t *frame, int width, int height,
+    sixel_color_def_t const *definition, void **buffer)
+{
+#if defined(HAVE_METAL)
+    void *storage;
+    float *pixels;
+    SIXELSTATUS status;
+
+    if (buffer == NULL) return SIXEL_BAD_ARGUMENT;
+    *buffer = NULL;
+    if (frame == NULL || definition == NULL ||
+            width <= 0 || height <= 0 ||
+            (size_t)width > SIXEL_ALLOCATE_BYTES_MAX / (3u * sizeof(float)) /
+                (size_t)height)
+        return SIXEL_BAD_ARGUMENT;
+    pixels = sixel_gpu_metal_allocate_frame_pixels(
+        (size_t)width * (size_t)height * 3u * sizeof(float), &storage, 0);
+    if (pixels == NULL) return SIXEL_BAD_ALLOCATION;
+    status = sixel_frame_init_rgbf32_borrowed(frame, pixels, width, height,
+                                            definition);
+    if (status != SIXEL_OK) {
+        sixel_gpu_metal_release_frame_pixels(storage);
+        return status;
+    }
+    frame->metal_pixels = storage;
+    frame->prefer_metal_pixels = SIXEL_PIXELFORMAT_RGBFLOAT32;
+    frame->handoff_shareable = 1;
+    *buffer = sixel_gpu_metal_frame_input(storage);
+    return SIXEL_OK;
+#else
+    (void)frame;
+    (void)width;
+    (void)height;
+    (void)definition;
+    if (buffer != NULL) *buffer = NULL;
+    return SIXEL_NOT_IMPLEMENTED;
+#endif
+}
+
 SIXELAPI sixel_ycbcr_def_t *
 sixel_ycbcr_def_new(sixel_ycbcr_def_config_t const *config)
 {
@@ -2495,7 +2543,7 @@ sixel_frame_get_pixelformat(sixel_frame_t /* in */ *frame)  /* frame object */
  * and numeric failures atomic for both owned and borrowed source storage. */
 static SIXELSTATUS
 sixel_frame_render_fixed_rgb888(sixel_frame_t const *frame,
-                                unsigned char **result)
+                                unsigned char **result, void **metal)
 {
     SIXELSTATUS status;
     unsigned char *pixels;
@@ -2522,7 +2570,7 @@ sixel_frame_render_fixed_rgb888(sixel_frame_t const *frame,
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    pixels = (unsigned char *)sixel_allocator_malloc(frame->allocator, bytes);
+    pixels = sixel_frame_allocate_pixels(frame->allocator, bytes, metal);
     if (pixels == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }
@@ -2544,7 +2592,8 @@ sixel_frame_render_fixed_rgb888(sixel_frame_t const *frame,
                 frame->format.coordinates, SIXEL_COLORSPACE_SRGB);
         }
         if (!converted) {
-            sixel_allocator_free(frame->allocator, pixels);
+            sixel_frame_free_pixels(frame->allocator, pixels,
+                metal != NULL ? *metal : NULL);
             sixel_helper_set_additional_message(
                 "frame byte conversion: nonfinite or domain error.");
             return SIXEL_BAD_INPUT;
@@ -2601,7 +2650,7 @@ sixel_frame_apply_shared_matrix(sixel_color_def_t const *source,
  * needs this buffer to keep the original frame intact until scaling ends. */
 static SIXELSTATUS
 sixel_frame_render_float(sixel_frame_t const *frame, int target,
-                         int space, unsigned char **result)
+                         int space, unsigned char **result, void **metal)
 {
     sixel_color_def_t *srgb;
     SIXELSTATUS status;
@@ -2622,7 +2671,8 @@ sixel_frame_render_float(sixel_frame_t const *frame, int target,
 
     if (frame->format.rgb == NULL) {
         return target == SIXEL_PIXELFORMAT_RGB888 ?
-            sixel_frame_render_fixed_rgb888(frame, result) : SIXEL_BAD_ARGUMENT;
+            sixel_frame_render_fixed_rgb888(frame, result, metal)
+            : SIXEL_BAD_ARGUMENT;
     }
     if (target != SIXEL_PIXELFORMAT_RGB888 &&
         !SIXEL_WORKFORMAT_IS_FLOAT32(target)) {
@@ -2654,7 +2704,7 @@ sixel_frame_render_float(sixel_frame_t const *frame, int target,
                         shared_matrix[3 * c + 1] != 0.0 ? 1 : 2;
         }
     }
-    pixels = sixel_allocator_malloc(frame->allocator, bytes);
+    pixels = sixel_frame_allocate_pixels(frame->allocator, bytes, metal);
     if (pixels == NULL) {
         sixel_cdef_free(srgb);
         return SIXEL_BAD_ALLOCATION;
@@ -2707,7 +2757,8 @@ sixel_frame_render_float(sixel_frame_t const *frame, int target,
     return SIXEL_OK;
 
 invalid:
-    sixel_allocator_free(frame->allocator, pixels);
+    sixel_frame_free_pixels(frame->allocator, pixels,
+                            metal != NULL ? *metal : NULL);
     sixel_cdef_free(srgb);
     return SIXEL_BAD_INPUT;
 }
@@ -2730,11 +2781,14 @@ static SIXELSTATUS
 sixel_frame_convert_float(sixel_frame_t *frame, int target, int space)
 {
     unsigned char *pixels;
+    void *metal;
     SIXELSTATUS status;
 
+    metal = NULL;
     status = sixel_frame_render_float(frame,
         target == SIXEL_PIXELFORMAT_BGR888 ? SIXEL_PIXELFORMAT_RGB888 : target,
-        space, &pixels);
+        space, &pixels, target == SIXEL_PIXELFORMAT_RGB888 &&
+            frame->prefer_metal_pixels == target ? &metal : NULL);
     if (SIXEL_SUCCEEDED(status)) {
         sixel_frame_release_owned_pixels(frame);
         if (target == SIXEL_PIXELFORMAT_BGR888) {
@@ -2749,9 +2803,66 @@ sixel_frame_convert_float(sixel_frame_t *frame, int target, int space)
         frame->pixel_extent = (size_t)frame->width * frame->height * 3u *
             (SIXEL_WORKFORMAT_IS_FLOAT32(target) ? sizeof(float) : 1u);
         frame->owns_pixels = 1;
+        frame->metal_pixels = metal;
         sixel_frame_assign_layout(frame, target, space);
     }
     return status;
+}
+
+SIXEL_INTERNAL_API int
+sixel_frame_has_metal_linear_srgb(sixel_frame_t const *frame)
+{
+#if defined(HAVE_METAL)
+    return frame != NULL && frame->width > 0 && frame->height > 0 &&
+        frame->format.layout == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        frame->pixels.f32ptr != NULL && frame->alpha == NULL &&
+        frame->transparent_mask == NULL && frame->transparent < 0 &&
+        sixel_cdef_matches_srgb(frame->format.rgb,
+                               SIXEL_COLORSPACE_SRGB_LINEAR) &&
+        sixel_frame_metal_pixels(frame, frame->pixels.f32ptr) != NULL;
+#else
+    (void)frame;
+    return 0;
+#endif
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_frame_convert_metal_srgb(sixel_frame_t *frame)
+{
+#if defined(HAVE_METAL)
+    void *storage;
+    void *input;
+    float *gamma;
+    size_t count, bytes;
+    SIXELSTATUS status;
+
+    if (!sixel_frame_has_metal_linear_srgb(frame))
+        return SIXEL_FALSE;
+    status = sixel_frame_validate_size("Metal sRGB frame", frame->width,
+        frame->height, SIXEL_PIXELFORMAT_RGBFLOAT32, &count, &bytes, NULL);
+    if (status != SIXEL_OK) return status;
+    input = sixel_frame_metal_pixels(frame, frame->pixels.f32ptr);
+    gamma = sixel_gpu_metal_allocate_frame_pixels(bytes, &storage, 0);
+    if (gamma == NULL) return SIXEL_FALSE;
+    status = sixel_filter_colors_metal_float32(input, frame->pixels.f32ptr,
+        count * 3u, sixel_gpu_metal_frame_input(storage), gamma);
+    if (status != SIXEL_OK) {
+        sixel_gpu_metal_release_frame_pixels(storage);
+        return status;
+    }
+    /* The command and exact rounding repairs have completed. Publish the
+     * new coordinates only after the source can safely be released. */
+    sixel_frame_release_owned_pixels(frame);
+    frame->pixels.f32ptr = gamma;
+    frame->pixel_extent = bytes;
+    frame->metal_pixels = storage;
+    sixel_frame_assign_layout(frame, SIXEL_PIXELFORMAT_RGBFLOAT32,
+                              SIXEL_COLORSPACE_SRGB);
+    return SIXEL_OK;
+#else
+    (void)frame;
+    return SIXEL_FALSE;
+#endif
 }
 
 
@@ -4601,8 +4712,9 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
     }
     bytes = pixel_total * 3U * sizeof(float);
     metal = NULL;
-    float_pixels = sixel_frame_allocate_float_pixels(frame->allocator, bytes,
-        frame->prefer_metal_pixels ? &metal : NULL);
+    float_pixels = sixel_frame_allocate_pixels(frame->allocator, bytes,
+        frame->prefer_metal_pixels == SIXEL_PIXELFORMAT_RGBFLOAT32
+            ? &metal : NULL);
     if (float_pixels == NULL) {
         sixel_helper_set_additional_message(
             "sixel_frame_promote_to_float32: "
@@ -4803,7 +4915,7 @@ sixel_frame_resize(
     if (frame->format.layout == SIXEL_PIXELFORMAT_RGBFLOAT32) {
         status = sixel_frame_render_float(frame, SIXEL_PIXELFORMAT_RGB888,
                                           SIXEL_COLORSPACE_SRGB,
-                                          &rendered_rgb);
+                                          &rendered_rgb, NULL);
         source = rendered_rgb;
     } else {
         status = sixel_frame_convert_to_rgb888(frame);

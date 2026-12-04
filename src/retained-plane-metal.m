@@ -5,13 +5,18 @@
 #if defined(HAVE_METAL)
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <dispatch/dispatch.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include "gpu-runtime-metal.h"
+#include "gpu-program.h"
 #include "gpu-statistics.h"
+#include "loader-common.h"
 #include "retained-plane-gpu.h"
 #include "threading.h"
+#include "timer.h"
 
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -69,6 +74,85 @@ sixel_retained_gpu_free(sixel_retained_gpu_t *gpu)
     free(gpu);
 }
 
+/* The immutable pipeline belongs to the process-wide Metal device.
+ * Canvas buffers and history remain owned by an individual plane. */
+static pthread_mutex_t retained_metal_pipeline_gate = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLComputePipelineState> retained_metal_pipeline;
+
+static id<MTLComputePipelineState>
+sixel_retained_metal_pipeline_acquire(id<MTLDevice> native)
+{
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    id<MTLComputePipelineState> pipeline;
+    NSMutableString *source;
+    size_t chunk;
+    double start;
+
+    (void)pthread_mutex_lock(&retained_metal_pipeline_gate);
+    if (retained_metal_pipeline == nil) {
+        start = sixel_trace_topic_is_enabled("metal_startup")
+            ? sixel_timer_monotonic() : 0;
+        @autoreleasepool {
+            source = [NSMutableString string];
+            for (chunk = 0; chunk < sizeof(retained_metal_source) /
+                    sizeof(retained_metal_source[0]); ++chunk) {
+                [source appendString:[NSString stringWithUTF8String:
+                    retained_metal_source[chunk]]];
+            }
+            library = [native newLibraryWithSource:source options:nil
+                error:NULL];
+            function = [library newFunctionWithName:@"retained_expand"];
+            if (function != nil) {
+                retained_metal_pipeline =
+                    [native newComputePipelineStateWithFunction:function
+                        error:NULL];
+            }
+            [function release];
+            [library release];
+        }
+        if (start != 0)
+            sixel_trace_topic_message("metal_startup", "retain_kernel ms=%.3f",
+                1000.0 * (sixel_timer_monotonic() - start));
+    }
+    pipeline = [retained_metal_pipeline retain];
+    (void)pthread_mutex_unlock(&retained_metal_pipeline_gate);
+    return pipeline;
+}
+
+SIXEL_INTERNAL_API void
+sixel_retained_metal_prepare_async(void)
+{
+    static dispatch_once_t submitted;
+
+    dispatch_once(&submitted, ^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+            ^{
+                sixel_gpu_device_interface_t *device;
+                id<MTLDevice> native;
+                id<MTLComputePipelineState> pipeline;
+                double start;
+
+                @autoreleasepool {
+                    start = sixel_trace_topic_is_enabled("metal_startup")
+                        ? sixel_timer_monotonic() : 0;
+                    if (sixel_gpu_device_acquire(&device) != SIXEL_OK) return;
+                    native = sixel_gpu_metal_device(device);
+                    if (native != nil) {
+                        pipeline =
+                            sixel_retained_metal_pipeline_acquire(native);
+                        [pipeline release];
+                    }
+                    device->vtbl->unref(device);
+                    if (start != 0)
+                        sixel_trace_topic_message("metal_startup",
+                            "retain_preparation ms=%.3f",
+                            1000.0 * (sixel_timer_monotonic() - start));
+                }
+            });
+    });
+}
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_retained_gpu_new(sixel_gpu_device_interface_t *device,
     sixel_retained_plane_description_t const *description,
@@ -77,14 +161,11 @@ sixel_retained_gpu_new(sixel_gpu_device_interface_t *device,
 {
     sixel_retained_gpu_t *gpu;
     id<MTLDevice> native;
-    id<MTLLibrary> library;
-    id<MTLFunction> function;
-    NSError *error;
-    NSMutableString *source;
-    size_t chunk;
     void *memory;
     size_t pixels;
     NSUInteger simd;
+    double start, compiled, allocated;
+    size_t rgb_bytes, rgb_aligned, valid_aligned;
     int i;
     SIXELSTATUS status;
 
@@ -100,29 +181,17 @@ sixel_retained_gpu_new(sixel_gpu_device_interface_t *device,
     gpu->description = *description;
     device->vtbl->ref(device);
     status = SIXEL_BAD_ALLOCATION;
+    start = sixel_trace_topic_is_enabled("metal_startup")
+        ? sixel_timer_monotonic() : 0;
     @autoreleasepool {
-        error = nil;
-        source = [NSMutableString string];
-        for (chunk = 0; chunk < sizeof(retained_metal_source) /
-                sizeof(retained_metal_source[0]); ++chunk) {
-            [source appendString:[NSString stringWithUTF8String:
-                retained_metal_source[chunk]]];
-        }
-        library = [native newLibraryWithSource:source
-            options:nil error:&error];
-        function = [library newFunctionWithName:@"retained_expand"];
-        if (function != nil) {
-            gpu->pipeline = [native newComputePipelineStateWithFunction:function
-                error:&error];
-        }
-        [function release];
-        [library release];
+        gpu->pipeline = sixel_retained_metal_pipeline_acquire(native);
         if (gpu->pipeline == nil) {
             sixel_helper_set_additional_message(
                 "retained plane: Metal kernel preparation failed");
             status = SIXEL_FEATURE_ERROR;
             goto fail;
         }
+        compiled = start != 0 ? sixel_timer_monotonic() : 0;
         simd = [gpu->pipeline threadExecutionWidth];
         gpu->threads = [gpu->pipeline maxTotalThreadsPerThreadgroup];
         if (gpu->threads > 256) gpu->threads = 256;
@@ -138,38 +207,46 @@ sixel_retained_gpu_new(sixel_gpu_device_interface_t *device,
         }
         gpu->groups = (pixels + gpu->threads - 1) / gpu->threads;
         gpu->queue = [native newCommandQueue];
-        gpu->indexes = [native newBufferWithLength:pixels
-            options:MTLResourceStorageModeShared];
-        gpu->skip = [native newBufferWithLength:pixels
-            options:MTLResourceStorageModeShared];
         gpu->paint = [native newBufferWithLength:1
             options:MTLResourceStorageModeShared];
         gpu->stats = [native newBufferWithLength:gpu->groups * 8
             options:MTLResourceStorageModeShared];
-        if (gpu->queue == nil || gpu->indexes == nil || gpu->skip == nil ||
-                gpu->paint == nil || gpu->stats == nil) goto fail;
+        if (gpu->queue == nil || gpu->paint == nil || gpu->stats == nil)
+            goto fail;
+        rgb_bytes = pixels * 3;
+        rgb_aligned = (rgb_bytes + 3) & ~(size_t)3;
+        valid_aligned = (pixels + 3) & ~(size_t)3;
         for (i = 0; i < 2; ++i) {
             status = device->vtbl->create_buffer(device,
-                (pixels * 3 + 3) & ~(size_t)3, &gpu->rgb[i]);
+                rgb_aligned, &gpu->rgb[i]);
             if (status != SIXEL_OK) goto fail;
             status = gpu->rgb[i]->vtbl->shared_memory(gpu->rgb[i], &memory);
             if (status != SIXEL_OK) goto fail;
             gpu->rgb_map[i] = memory;
             status = device->vtbl->create_buffer(device,
-                (pixels + 3) & ~(size_t)3, &gpu->valid[i]);
+                valid_aligned, &gpu->valid[i]);
             if (status != SIXEL_OK) goto fail;
             status = gpu->valid[i]->vtbl->shared_memory(gpu->valid[i], &memory);
             if (status != SIXEL_OK) goto fail;
             gpu->valid_map[i] = memory;
         }
+        allocated = start != 0 ? sixel_timer_monotonic() : 0;
+        /* Only the committed canvas is initialized here. Partial updates
+         * already synchronize stale spans before writing the inactive one.
+         * A full first update overwrites it without the extra copy. */
         for (i = 0; i < 2; ++i) {
-            memset(gpu->rgb_map[i], 0, (pixels * 3 + 3) & ~(size_t)3);
-            memset(gpu->valid_map[i], 0, (pixels + 3) & ~(size_t)3);
+            memset(gpu->rgb_map[i] + rgb_bytes, 0, rgb_aligned - rgb_bytes);
+            memset(gpu->valid_map[i] + pixels, 0, valid_aligned - pixels);
         }
-        memcpy(gpu->rgb_map[0], rgb, pixels * 3);
+        memcpy(gpu->rgb_map[0], rgb, rgb_bytes);
         memcpy(gpu->valid_map[0], valid, pixels);
-        memcpy(gpu->rgb_map[1], rgb, pixels * 3);
-        memcpy(gpu->valid_map[1], valid, pixels);
+        sixel_retained_gpu_cpu_write(gpu);
+        if (start != 0)
+            sixel_trace_topic_message("metal_startup",
+                "retain %dx%d kernel_ms=%.3f allocate_ms=%.3f init_ms=%.3f",
+                description->width, description->height,
+                1000.0 * (compiled - start), 1000.0 * (allocated - compiled),
+                1000.0 * (sixel_timer_monotonic() - allocated));
         *result = gpu;
         return SIXEL_OK;
     fail:
@@ -252,7 +329,7 @@ sixel_retained_gpu_stage(sixel_retained_gpu_t *gpu,
     uint32_t const *counts;
     size_t pixels;
     size_t i;
-    int current;
+    int current, shared;
     SIXELSTATUS status;
 
     if (fault == 1) return SIXEL_RUNTIME_ERROR;
@@ -262,10 +339,30 @@ sixel_retained_gpu_stage(sixel_retained_gpu_t *gpu,
      * place; other frames are staged into the owned buffers. */
     bound_indexes = sixel_gpu_metal_buffer(gpu->device, indexes_buffer);
     bound_skip = sixel_gpu_metal_buffer(gpu->device, skip_buffer);
-    if (bound_indexes == nil || bound_skip == nil || skip == NULL ||
-            [bound_indexes contents] != (void *)indexes ||
-            [bound_skip contents] != (void *)skip ||
-            [bound_indexes length] < pixels || [bound_skip length] < pixels) {
+    shared = bound_indexes != nil && bound_skip != nil && skip != NULL &&
+        [bound_indexes contents] == (void *)indexes &&
+        [bound_skip contents] == (void *)skip &&
+        [bound_indexes length] >= pixels && [bound_skip length] >= pixels;
+    if (!shared) {
+        /* Shared frames never need private upload buffers. Grow these
+         * only for callers supplying host-owned planes. */
+        if ([gpu->indexes length] < pixels || [gpu->skip length] < pixels) {
+            bound_indexes = [sixel_gpu_metal_device(gpu->device)
+                newBufferWithLength:pixels
+                options:MTLResourceStorageModeShared];
+            bound_skip = [sixel_gpu_metal_device(gpu->device)
+                newBufferWithLength:pixels
+                options:MTLResourceStorageModeShared];
+            if (bound_indexes == nil || bound_skip == nil) {
+                [bound_indexes release];
+                [bound_skip release];
+                return SIXEL_BAD_ALLOCATION;
+            }
+            [gpu->indexes release];
+            [gpu->skip release];
+            gpu->indexes = bound_indexes;
+            gpu->skip = bound_skip;
+        }
         bound_indexes = gpu->indexes;
         bound_skip = gpu->skip;
         memcpy([gpu->indexes contents], indexes, pixels);
@@ -364,6 +461,8 @@ sixel_retained_gpu_stage(sixel_retained_gpu_t *gpu,
             stats->refinement_needed |= counts[i * 2 + 1] != 0;
         }
         if (paint != NULL) memcpy(paint, [gpu->paint contents], pixels);
+        sixel_trace_topic_message("gpu_contract",
+            "LSXGPU2|consumer=retain|backend=metal|shared=%d", shared);
         return SIXEL_OK;
     }
 }

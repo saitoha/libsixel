@@ -38,7 +38,10 @@ extern "C" {
 
 #if defined(HAVE_METAL)
 SIXEL_INTERNAL_API void *
-sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage);
+sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage,
+                                     int cpu_producer);
+SIXEL_INTERNAL_API void *
+sixel_gpu_metal_frame_input(void *storage);
 SIXEL_INTERNAL_API void
 sixel_gpu_metal_release_frame_pixels(void *storage);
 #endif
@@ -290,6 +293,7 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request);
 #if defined(HAVE_METAL)
 void
 sixel_gpu_palette_metal_prepare_async(int method, int lut_policy);
+SIXEL_INTERNAL_API void sixel_gpu_palette_metal_prepare_none_8bit_async(void);
 void sixel_gpu_palette_metal_prepare_fhedt_feedback_async(int, int, int, int);
 void sixel_lookup_gridlut_metal_8bit_prepare_async(void);
 void sixel_lookup_fhedt_metal_8bit_prepare_async(int resolution, int refine,

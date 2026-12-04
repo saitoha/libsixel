@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-/* Composition root for the fixed RGB888 representation. Admission is before
- * output; unsupported precision, coverage and wire modes use the legacy
- * adapter. Once output starts, failures never retry a different backend. */
+/* Composition root for indexed application and retained output. Admission
+ * is before output; unsupported precision, coverage and wire modes use the
+ * legacy adapter. Once output starts, failures never retry a different backend. */
 static SIXELSTATUS
 sixel_session_write(char const *bytes, size_t size, void *context)
 {
@@ -31,6 +31,7 @@ typedef struct sixel_indexed_subgraph {
     sixel_filter_t stream_filter;
     sixel_filter_t commit_filter;
     sixel_palette_apply_interface_t *apply;
+    sixel_palette_t *rgbf32_palette;
     sixel_encoder_core_t *core;
     sixel_writer_t *writer;
     sixel_writer_image_header_t header;
@@ -43,6 +44,17 @@ typedef struct sixel_indexed_subgraph {
     int applied;
     SIXELSTATUS apply_status;
 } sixel_indexed_subgraph_t;
+
+static SIXELSTATUS
+sixel_indexed_run(sixel_indexed_subgraph_t *graph)
+{
+#if defined(HAVE_METAL)
+    if (graph->rgbf32_palette != NULL)
+        return sixel_dither_none_metal_float32_run(graph->rgbf32_palette,
+            graph->run);
+#endif
+    return graph->apply->vtbl->run(graph->apply, graph->run);
+}
 
 static SIXELSTATUS
 sixel_indexed_apply_filter(sixel_filter_t *filter,
@@ -59,7 +71,7 @@ sixel_indexed_apply_filter(sixel_filter_t *filter,
     graph->applied = 1;
     sixel_timeline_logger_logf(logger, "controller", "dither",
         "apply_start", -1);
-    status = graph->apply->vtbl->run(graph->apply, graph->run);
+    status = sixel_indexed_run(graph);
     graph->apply_status = status;
     sixel_timeline_logger_logf(logger, "controller", "dither",
         "apply_finish", -1);
@@ -197,6 +209,8 @@ sixel_indexed_wire_palette(sixel_dither_t *dither, sixel_output_t *output,
     sixel_palette_entries_view_t entries;
     sixel_wire_color_definition_t definitions[SIXEL_PALETTE_MAX];
     unsigned char colors[SIXEL_PALETTE_MAX * 3];
+    unsigned char const *rgb101;
+    unsigned int count;
     sixel_wire_palette_request_t wire_request;
     double rgb[3];
     size_t i;
@@ -209,6 +223,13 @@ sixel_indexed_wire_palette(sixel_dither_t *dither, sixel_output_t *output,
     if (entries.entry_count == 0 || entries.entry_count > SIXEL_PALETTE_MAX) {
         status = SIXEL_BAD_ARGUMENT;
         return status;
+    }
+    rgb101 = NULL;
+    if (dither->use_rgb101_palette) {
+        status = sixel_palette_get_rgb101(dither->palette, &rgb101, &count);
+        if (status != SIXEL_OK) return status;
+        if (rgb101 == NULL || count != entries.entry_count)
+            return SIXEL_BAD_ARGUMENT;
     }
     memcpy(colors, entries.entries, entries.entry_count * 3);
     if (dither->palette_snap_exact) {
@@ -226,6 +247,7 @@ sixel_indexed_wire_palette(sixel_dither_t *dither, sixel_output_t *output,
         } else {
             for (channel = 0; channel < 3; ++channel) {
                 definitions[i].fields[channel] =
+                    rgb101 != NULL ? rgb101[i * 3 + channel] :
                     (colors[i * 3 + channel] * 100 + 127) / 255;
             }
         }
@@ -241,7 +263,8 @@ sixel_indexed_wire_palette(sixel_dither_t *dither, sixel_output_t *output,
 /* Resolve geometry and application before acquiring retained state. */
 static SIXELSTATUS
 sixel_indexed_prepare(sixel_legacy_encode_request_t const *request,
-    sixel_frame_t *frame, sixel_output_deferred_t *prepared, int include_mask)
+    sixel_frame_t *frame, sixel_output_deferred_t *prepared, int include_mask,
+    int rgbf32)
 {
     sixel_dither_t *dither;
     sixel_output_t *output;
@@ -268,9 +291,11 @@ prepare:
     wire = NULL;
     apply = NULL;
     memset(&prepare, 0, sizeof(prepare));
-    status = sixel_dither_prepare_indexed_components(dither, threads > 1, 0,
-                                                     include_mask);
-    if (status != SIXEL_OK) goto end;
+    if (!rgbf32) {
+        status = sixel_dither_prepare_indexed_components(dither, threads > 1,
+            0, include_mask);
+        if (status != SIXEL_OK) goto end;
+    }
     pixels = (size_t)request->width * (size_t)request->height;
     memset(&description, 0, sizeof(description));
     status = sixel_indexed_wire_palette(dither, output, &wire);
@@ -293,8 +318,16 @@ prepare:
     description.keycolor = dither->keycolor;
     description.keycolor_reserved = dither->keycolor_reserved;
     description.transparent_background = dither->keycolor >= 0 ||
+        (rgbf32 && dither->pipeline_6delta_enabled) ||
         output->require_keep_header ||
         sixel_output_has_transparent_offset(output);
+    /* The encoder already owns the original read-only RGB plane.
+     * Reuse its frame so the apply component can bind resident storage. */
+    if (frame == NULL && !include_mask && dither->pipeline_metal_frame != NULL
+            && sixel_frame_get_pixels(dither->pipeline_metal_frame) ==
+                request->pixels) {
+        frame = dither->pipeline_metal_frame;
+    }
     if (frame != NULL) {
         /* Playback owns the preprocessed frame and its coverage. GPU solve
          * needs the mask before it distributes error to visible neighbors. */
@@ -304,7 +337,8 @@ prepare:
         status = sixel_frame_new(&source, dither->allocator);
         if (SIXEL_FAILED(status)) goto end;
         status = sixel_frame_init_borrowed(source, request->pixels,
-            request->width, request->height, SIXEL_PIXELFORMAT_RGB888,
+            request->width, request->height, rgbf32
+                ? SIXEL_PIXELFORMAT_RGBFLOAT32 : SIXEL_PIXELFORMAT_RGB888,
             NULL, -1);
         if (SIXEL_FAILED(status)) goto end;
         if (include_mask) {
@@ -312,6 +346,7 @@ prepare:
             if (status != SIXEL_OK) goto end;
         }
     }
+    if (rgbf32) goto prepared;
     status = dither->gpu_dither != NULL
         ? dither->gpu_dither->vtbl->get_configuration(dither->gpu_dither,
             &configuration)
@@ -353,6 +388,7 @@ prepare:
         status = SIXEL_FALSE;
     }
     if (status != SIXEL_OK) goto end;
+prepared:
     prepared->apply = apply;
     prepared->source = source;
     prepared->description = description;
@@ -417,7 +453,7 @@ sixel_output_prepare_deferred(sixel_legacy_encode_request_t const *request,
                                             request->output)) {
         return SIXEL_FEATURE_ERROR;
     }
-    status = sixel_indexed_prepare(request, frame, prepared, 0);
+    status = sixel_indexed_prepare(request, frame, prepared, 0, 0);
     if (status == SIXEL_OK)
         status = prepared->apply->vtbl->get_deferred(prepared->apply,
             &prepared->capability);
@@ -671,7 +707,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     sixel_dither_encode_allocation_t allocation;
     sixel_indexed_subgraph_t graph;
     size_t pixels;
-    int threads, clear, capture, include_mask, saved_gpu_policy;
+    int threads, clear, capture, include_mask, saved_gpu_policy, rgbf32;
+    int body_gpu_policy;
     sixel_output_deferred_t local, *prepared;
     sixel_palette_apply_resolve_request_t resolve;
     double resolve_started, emit_started, history_started;
@@ -683,15 +720,45 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     clear = !sixel_indexed_accepts_transparency(dither, output);
     capture = sixel_output_is_resolve_only(output);
     saved_gpu_policy = dither->gpu_policy;
+    rgbf32 = 0;
+    retained_device = NULL;
+#if defined(HAVE_METAL)
+    /* The FP32 provider consumes gamma queries and emitted RGB101 colors.
+     * Full opaque capture has no history or clear-mask work to preserve. */
+    if ((session != NULL || capture) && dither->use_rgb101_palette &&
+            dither->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            output->colorspace == SIXEL_COLORSPACE_SRGB &&
+            output->palette_type != SIXEL_PALETTETYPE_HLS &&
+            (output->transparent_policy != SIXEL_ALPHA_POLICY_CLEAR ||
+             (capture && session == NULL && dither->keycolor < 0)) &&
+            !output->ormode && !dither->bodyonly &&
+            !sixel_dither_is_terminal_mono(dither) &&
+            dither->icc_workspace == NULL &&
+            dither->pipeline_transparent_mask == NULL &&
+            (dither->keycolor < 0 || dither->keycolor_reserved) &&
+            dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
+            dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+            sixel_palette_output_is_gamma(dither->palette) &&
+            (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+             saved_gpu_policy == SIXEL_GPU_POLICY_OFFLOAD)) {
+        status = sixel_gpu_device_acquire(&retained_device);
+        if (status == SIXEL_OK) rgbf32 = 1;
+    }
+#endif
+    if (rgbf32) clear = 0;
+    body_gpu_policy = rgbf32 || clear
+        ? SIXEL_GPU_POLICY_OFF : saved_gpu_policy;
     /* No change to the legacy mono shortcut, explicit precision or output
      * interpretation is allowed merely to qualify for this physical plan. */
     if (output->indexed_disabled || dither->target_color != NULL ||
-            !sixel_encode_delta_is_legacy(dither, output) ||
+            (!rgbf32 && !sixel_encode_delta_is_legacy(dither, output)) ||
             output->source_colorspace != SIXEL_COLORSPACE_SRGB ||
             (clear && (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
                        !capture)) ||
             ((dither->pipeline_accumulation_result_enabled ||
               dither->pipeline_6delta_enabled) && session == NULL)) {
+        if (retained_device != NULL)
+            retained_device->vtbl->unref(retained_device);
         return SIXEL_FALSE;
     }
     if (clear) {
@@ -725,7 +792,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         include_mask = capture && dither->keycolor >= 0 &&
             dither->pipeline_transparent_mask != NULL;
         status = sixel_indexed_prepare(request, request->source, &local,
-                                       include_mask);
+                                       include_mask, rgbf32);
         if (status != SIXEL_OK) goto end;
         if (prepared != NULL) local.capture = prepared->capture;
         prepared = &local;
@@ -748,13 +815,19 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         goto end;
     }
     /* GPU applies write and consumers read the planes in shared storage. */
-    status = apply->vtbl->get_device(apply, &retained_device);
-    if (status != SIXEL_OK) goto end;
+    if (!rgbf32) {
+        status = apply->vtbl->get_device(apply, &retained_device);
+        if (status != SIXEL_OK) goto end;
+    }
     status = sixel_indexed_frame_new_on_device(&image, &description,
         dither->allocator,
         sixel_gpu_device_shares_frames(retained_device)
             ? retained_device : NULL);
     if (status != SIXEL_OK) goto end;
+    if (rgbf32 && image->gpu_device != retained_device) {
+        status = SIXEL_BAD_ALLOCATION;
+        goto end;
+    }
     pixels = (size_t)request->width * request->height;
 #if SIXEL_ENABLE_THREADS
     sixel_parallel_dither_configure(request->height, threads, pixels,
@@ -773,7 +846,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     if (session != NULL) {
         status = session->plane->vtbl->set_device(session->plane,
             retained_device);
-        if (status != SIXEL_OK && status != SIXEL_FEATURE_ERROR) goto end;
+        if (status != SIXEL_OK && (rgbf32 || status != SIXEL_FEATURE_ERROR))
+            goto end;
         status = session->plane->vtbl->acquire_read(session->plane, &read);
         if (SIXEL_FAILED(status)) goto end;
         status = sixel_retained_read_get_view(read, &baseline);
@@ -803,7 +877,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         if (SIXEL_FAILED(status)) goto end;
     }
     if (output->core != NULL) {
-        sixel_encoder_core_set_gpu_body(output->core, dither->gpu_policy);
+        sixel_encoder_core_set_gpu_body(output->core, body_gpu_policy);
         sixel_encoder_core_set_gpu_body_threshold(output->core,
             output->gpu_body_threshold);
     }
@@ -845,7 +919,10 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     run.delta.metric = dither->pipeline_6delta_metric;
     run.delta.compare = dither->pipeline_6delta_compare;
     run.delta.selection = execution.selection;
-    if (prepared->capture == NULL && prepared->solution == NULL &&
+    graph.apply = apply;
+    graph.rgbf32_palette = rgbf32 ? dither->palette : NULL;
+    graph.run = &run;
+    if (!rgbf32 && prepared->capture == NULL && prepared->solution == NULL &&
             allocation.mode == SIXEL_DITHER_ENCODE_PIPELINE) {
         run.rows_ready = sixel_session_rows;
         run.rows_context = output->core;
@@ -885,7 +962,11 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         /* Resolve owns the only history edge. Reserve the destination before
          * entering this call; publication cannot be followed by queue loss. */
         if (!graph.applied) {
-            status = apply->vtbl->run(apply, &run);
+            sixel_timeline_logger_logf(logger, "controller", "dither",
+                "apply_start", -1);
+            status = sixel_indexed_run(&graph);
+            sixel_timeline_logger_logf(logger, "controller", "dither",
+                "apply_finish", -1);
             if (status != SIXEL_OK) goto end;
         }
         /* The packet writer and history read the host indexes. */
@@ -893,6 +974,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         if (status != SIXEL_OK) goto end;
         history_started = sixel_timer_monotonic();
         if (session != NULL) {
+            sixel_timeline_logger_logf(logger, "controller", "retained_stage",
+                "start", -1);
             status = session->plane->vtbl->stage(session->plane, update);
             if (status != SIXEL_OK) goto end;
             sixel_retained_read_unref(read);
@@ -904,6 +987,9 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             session->update = update;
             update = NULL;
         }
+        if (session != NULL)
+            sixel_timeline_logger_logf(logger, "controller", "retained_stage",
+                "finish", -1);
         prepared->history_seconds = sixel_timer_monotonic() - history_started;
         if (output->deferred != NULL)
             output->deferred->history_seconds = prepared->history_seconds;
@@ -911,7 +997,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         prepared->capture->options = body.options;
         prepared->capture->header = header;
         prepared->capture->threads = body.threads;
-        prepared->capture->gpu_body = dither->gpu_policy;
+        prepared->capture->gpu_body = body_gpu_policy;
         image = NULL;
         emit_started = 0;
         ++dither->apply_count;
@@ -921,11 +1007,9 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         goto end;
     }
     graph.prepared = prepared;
-    graph.apply = apply;
     graph.core = output->core;
     graph.writer = output->writer;
     graph.header = header;
-    graph.run = &run;
     graph.session = session;
     graph.update = update;
     (void)sixel_filter_init(&graph.apply_filter, "palette-apply",
@@ -978,6 +1062,7 @@ end:
         prepared->stages.emit_seconds = sixel_timer_monotonic() - emit_started;
         prepared->stages.valid |= SIXEL_PLAYBACK_STAGE_EMIT;
     }
+    if (rgbf32) retained_device->vtbl->unref(retained_device);
     sixel_output_dispose_deferred(&local);
     dither->pipeline_logger = saved_logger;
     if (saved_logger == NULL) sixel_timeline_logger_unref(logger);

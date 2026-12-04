@@ -16,6 +16,8 @@ metal_sources = files(
   '../dither-policy-bluenoise-gpu-query.metal',
   '../retained-plane-gpu.metal',
   '../filter-sample-gpu.metal',
+  '../filter-sample-metal-float32.metal',
+  '../filter-colors-metal-float32.metal',
   '../decoder-gpu.metal',
   '../encoder-body-gpu.metal',
   '../dither-policy-lso2-metal-8bit.metal',
