@@ -5936,6 +5936,55 @@ fi
 if test "x$have_neon_a64" = xyes; then
     AC_DEFINE([HAVE_NEON_A64], [1],
               [Define if AArch64 NEON intrinsics are available])
+    AC_CACHE_CHECK([for DotProd intrinsics in the compiler target],
+        [sixel_cv_neon_dotprod], [
+        AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#include <arm_neon.h>
+#ifndef __ARM_FEATURE_DOTPROD
+#error DotProd is not a baseline instruction
+#endif
+        ]], [[
+            uint8x16_t v = vdupq_n_u8(1);
+            return (int)vgetq_lane_u32(vdotq_u32(vdupq_n_u32(0), v, v), 0);
+        ]])], [sixel_cv_neon_dotprod=yes], [sixel_cv_neon_dotprod=no])
+    ])
+    have_neon_dotprod=$sixel_cv_neon_dotprod
+    case "${host_os}" in
+    darwin*)
+        if test "x$sixel_cv_neon_dotprod" != xyes; then
+            AC_CACHE_CHECK([for Darwin DotProd runtime dispatch],
+                [sixel_cv_neon_dotprod_darwin_dispatch], [
+                AC_LINK_IFELSE([AC_LANG_PROGRAM([[
+#include <arm_neon.h>
+#include <sys/sysctl.h>
+__attribute__((target("dotprod")))
+static uint32x4_t sixel_probe_dotprod(uint8x16_t v)
+{
+    return vdotq_u32(vdupq_n_u32(0), v, v);
+}
+                ]], [[
+                    int feature = 0;
+                    size_t size = sizeof(feature);
+                    if (sysctlbyname("hw.optional.arm.FEAT_DotProd",
+                                     &feature, &size, 0, 0) != 0)
+                        return 0;
+                    return (int)vgetq_lane_u32(
+                        sixel_probe_dotprod(vdupq_n_u8((uint8_t)feature)), 0);
+                ]])], [sixel_cv_neon_dotprod_darwin_dispatch=yes],
+                      [sixel_cv_neon_dotprod_darwin_dispatch=no])
+            ])
+            if test "x$sixel_cv_neon_dotprod_darwin_dispatch" = xyes; then
+                AC_DEFINE([HAVE_NEON_DOTPROD_DARWIN_DISPATCH], [1],
+                          [Define if Darwin DotProd runtime dispatch works])
+                have_neon_dotprod=yes
+            fi
+        fi
+        ;;
+    esac
+    if test "x$have_neon_dotprod" = xyes; then
+        AC_DEFINE([HAVE_NEON_DOTPROD], [1],
+                  [Define if AArch64 NEON DotProd intrinsics are available])
+    fi
 fi
 
 AC_MSG_CHECKING([for getpid declared in unistd.h])

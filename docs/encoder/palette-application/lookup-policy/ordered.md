@@ -30,7 +30,7 @@ The GPU provider also admits fractional code-value queries in `[0,255]^3` for GP
 
 | Path | Preparation | Query data |
 | --- | --- | --- |
-| CPU byte | Stable radix sorting of exact integer distances; 8x8x8 seed grid | Packed distance and RGB rows; four-color NEON comparisons on AArch64, portable scalar comparisons elsewhere |
+| CPU byte | Stable radix sorting of exact integer distances; 8x8x8 seed grid | Packed distance and RGB rows; four-color NEON comparisons on AArch64 (with unsigned byte dot products on supported targets), portable scalar comparisons elsewhere |
 | Metal, Vulkan and WebGPU byte | Parallel bitonic row sorting directly emits packed rows; 32x32x32 seed grid | Four-color integer comparisons without palette-indirection loads |
 | CPU float32 | Own distance-sorted palette rows | Native float coordinates, normalized double distances and conservative triangle bounds; a valid hint or index zero selects the seed |
 
