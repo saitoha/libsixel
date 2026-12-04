@@ -86,6 +86,7 @@ sixel_encoding_planner_resolve_threads_max(
 static int
 sixel_encoding_planner_resolve_pin_threads(
     sixel_encoder_t const *encoder);
+
 static int
 sixel_encoding_planner_replan_palette_branch(sixel_encoding_planner_t *planner,
                                              sixel_encoder_t *encoder,
@@ -253,6 +254,7 @@ sixel_encoding_planner_dag_clear(sixel_encoding_planner_t *planner)
         return;
     }
 
+    planner->palette_route = SIXEL_PLANNER_PALETTE_STAGED;
     planner->dag_node_count = 0;
     planner->dag_edge_count = 0;
     for (i = 0; i < SIXEL_PLANNER_DAG_NODE_MAX; ++i) {
@@ -480,6 +482,119 @@ sixel_encoding_planner_build_dag(sixel_encoding_planner_t *planner,
                                         encode_node,
                                         planner->pipeline_active != 0);
 }
+
+#if defined(HAVE_METAL)
+/* Choose the lowest-traffic input edge of the admitted resident interval.
+ * Binding the original Metal buffer and copying into shared scratch use
+ * the same kernels, one submission and one blocking completion. Spelling
+ * the body, when allowed by the wire policy, extends that same interval.
+ * The staged fallback may produce a different palette. Keep it available
+ * on backend decline and do not use its byte cost to change the result. */
+sixel_planner_palette_route_t
+sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
+    sixel_encoder_t const *encoder, sixel_frame_t *frame, size_t pixels,
+    int multiframe, int delay, int allow_body, void **metal_input)
+{
+    sixel_planner_palette_route_t route;
+    size_t upload_bytes;
+    size_t indexed_bytes;
+
+    *metal_input = sixel_frame_get_metal_input(
+        sixel_frame_as_interface(frame), sixel_frame_get_pixels(frame));
+    upload_bytes = *metal_input != NULL ? 0U : 3U * pixels;
+    indexed_bytes = pixels + 3U * (size_t)encoder->reqcolors;
+    route = SIXEL_PLANNER_PALETTE_METAL_INDEXED;
+    if (allow_body && !multiframe && delay <= 0 &&
+            !encoder->penetrate_multiplexer &&
+            encoder->transparent_offset_left == 0 &&
+            encoder->transparent_offset_top == 0 &&
+            encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
+            encoder->encode_policy != SIXEL_ENCODEPOLICY_SIZE &&
+            sixel_frame_get_width(frame) <= 2048 &&
+            sixel_frame_get_height(frame) <= 2048 &&
+            pixels <= 1024u * 1024u) {
+        route = SIXEL_PLANNER_PALETTE_METAL_BODY;
+    }
+    sixel_encoding_planner_record_metal_palette(planner, route);
+    sixel_trace_topic_message("palette_contract",
+        "LSXPLANNERPALETTE1|route=%s|input=%s|"
+        "upload_bytes=%" SIXEL_PRI_SIZE "|indexed_bytes=%" SIXEL_PRI_SIZE
+        "|completion_waits=1",
+        route == SIXEL_PLANNER_PALETTE_METAL_BODY ? "metal-body" :
+            "metal-indexed",
+        *metal_input != NULL ? "metal-buffer" : "shared-upload",
+        upload_bytes, indexed_bytes);
+    return route;
+}
+
+int
+sixel_encoding_planner_select_metal_heckbert_float32(
+    sixel_encoding_planner_t *planner, sixel_encoder_t const *encoder)
+{
+    if (planner == NULL || planner->clip_active || planner->scale_active ||
+            planner->working_pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+            encoder->precision_requested != SIXEL_OPTION_PRECISION_FLOAT32 ||
+            encoder->gpu_policy != SIXEL_GPU_POLICY_FORCE ||
+            encoder->quantize_model != SIXEL_QUANTIZE_MODEL_MEDIANCUT ||
+            encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE ||
+            (encoder->lut_policy != SIXEL_LUT_POLICY_NONE &&
+             encoder->lut_policy != SIXEL_LUT_POLICY_6BIT))
+        return 0;
+    sixel_encoding_planner_record_metal_palette(planner,
+        SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32);
+    sixel_trace_topic_message("palette_resident",
+        "LSXPLANNERPALETTE1|route=metal-heckbert-float32|completion_waits=1");
+    return 1;
+}
+
+void
+sixel_encoding_planner_record_metal_palette(sixel_encoding_planner_t *planner,
+    sixel_planner_palette_route_t route)
+{
+    int i;
+    int load;
+    int emit;
+    int resident;
+    char const *label;
+
+    planner->palette_route = route;
+    load = -1;
+    emit = -1;
+    resident = -1;
+    for (i = 0; i < planner->dag_node_count; ++i) {
+        switch (planner->dag_nodes[i].kind) {
+        case SIXEL_PLANNER_NODE_LOAD:
+            load = i;
+            break;
+        case SIXEL_PLANNER_NODE_ENCODE:
+            emit = i;
+            break;
+        case SIXEL_PLANNER_NODE_METAL_RESIDENT_PALETTE:
+            resident = i;
+            break;
+        default:
+            break;
+        }
+    }
+    if (route == SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32) {
+        label = "metal-resident-heckbert-float32";
+    } else {
+        label = route == SIXEL_PLANNER_PALETTE_METAL_BODY ?
+            "metal-resident-8bit-body" : "metal-resident-8bit-indexed";
+    }
+    if (resident >= 0) {
+        if (route != SIXEL_PLANNER_PALETTE_STAGED)
+            planner->dag_nodes[resident].label = label;
+        return;
+    }
+    if (route == SIXEL_PLANNER_PALETTE_STAGED || load < 0 || emit < 0)
+        return;
+    resident = sixel_encoding_planner_dag_add_node(planner,
+        SIXEL_PLANNER_NODE_METAL_RESIDENT_PALETTE, label);
+    sixel_encoding_planner_dag_add_edge(planner, load, resident, 0);
+    sixel_encoding_planner_dag_add_edge(planner, resident, emit, 0);
+}
+#endif
 
 static int
 sixel_encoding_planner_replan_palette_branch(sixel_encoding_planner_t *planner,
@@ -1429,8 +1544,11 @@ sixel_encoding_planner_dump(sixel_encoding_planner_t *planner,
     edge = NULL;
     from = NULL;
     to = NULL;
-    sixel_encoding_planner_replan(planner, encoder, frame,
-                                  palette_ready);
+    /* A resident route was admitted using the prepared frame. Keep its
+     * alternate branch when printing the plan that actually ran. */
+    if (planner->palette_route == SIXEL_PLANNER_PALETTE_STAGED) {
+        sixel_encoding_planner_replan(planner, encoder, frame, palette_ready);
+    }
 
     fprintf(stream, "[planner] DAG (Directed Acyclic Graph)\n");
     fprintf(stream,
@@ -1483,6 +1601,16 @@ sixel_encoding_planner_dump(sixel_encoding_planner_t *planner,
                 : "unknown",
             planner->loader_pipeline_active != 0 ? "pipeline" : "serial");
 
+    if (planner->palette_route != SIXEL_PLANNER_PALETTE_STAGED) {
+        for (i = 0; i < planner->dag_node_count; ++i) {
+            if (planner->dag_nodes[i].kind ==
+                    SIXEL_PLANNER_NODE_METAL_RESIDENT_PALETTE) {
+                fprintf(stream, "  palette route: %s\n",
+                        planner->dag_nodes[i].label);
+                break;
+            }
+        }
+    }
     fprintf(stream, "  nodes:\n");
     for (i = 0; i < planner->dag_node_count; ++i) {
         fprintf(stream, "    %s\n", planner->dag_nodes[i].label);

@@ -17,6 +17,7 @@ metal_sources = files(
   '../retained-plane-gpu.metal',
   '../filter-sample-gpu.metal',
   '../filter-sample-metal-float32.metal',
+  '../palette-heckbert-metal-float32.metal',
   '../filter-colors-metal-float32.metal',
   '../decoder-gpu.metal',
   '../encoder-body-gpu.metal',

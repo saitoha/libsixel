@@ -324,11 +324,13 @@ amalgamation_units = files(
   '../src/filter-load.c',
   '../src/filter-lookup.c',
   '../src/filter-binning.c',
+  '../src/filter-binning-heckbert-cpu-float32.c',
   '../src/filter-palette.c',
   '../src/filter-resize.c',
   '../src/filter-sample.c',
   '../src/filter-sample-metal-float32.h',
   '../src/filter-sample-metal-float32.m',
+  '../src/palette-heckbert-metal-float32.m',
   '../src/filter-colors-metal-float32.h',
   '../src/filter-colors-metal-float32.m',
   '../src/filter-fhedt.c',
@@ -388,6 +390,7 @@ amalgamation_units = files(
 )
 
 amalgamation_headers = files(
+  '../src/palette-heckbert-metal-float32.h',
   '../include/sixel.h.in',
   '../src/sixel_atomic.h',
   '../src/threading.h',

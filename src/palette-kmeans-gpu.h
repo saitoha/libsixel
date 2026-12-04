@@ -94,7 +94,7 @@ typedef struct sixel_palette_resident_body {
  * published only after a successful indexed solve. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
-    unsigned char const *rgb, unsigned char *indices,
+    void *metal_input, unsigned char const *rgb, unsigned char *indices,
     unsigned char *palette, unsigned int *colors,
     sixel_palette_resident_body_t *body);
 SIXEL_INTERNAL_API SIXELSTATUS

@@ -18,6 +18,7 @@
 #include "filter-factory.h"
 #include "filter-sample.h"
 #include "compat_stub.h"
+#include "loader-common.h"
 #include "options.h"
 #include "timer.h"
 #include "gpu-runtime-metal.h"
@@ -895,7 +896,7 @@ sixel_resident_buffers_allocate(id<MTLBuffer> *buffers,
 static int
 sixel_km_resident_storage(unsigned int samples, unsigned int pixels,
                           unsigned int colors, int heckbert, int ward,
-                          int spell)
+                          int spell, int copy_rgb)
 {
     NSUInteger padded, groups;
     NSUInteger lengths[KM_BUFFER_COUNT];
@@ -918,7 +919,7 @@ sixel_km_resident_storage(unsigned int samples, unsigned int pixels,
     memcpy(lengths, (NSUInteger[]){
         12*padded, 4*padded, 12*colors, 4*padded, 4*padded,
         16*colors*groups, 16*colors, 20, 68*groups, 24,
-        3*(NSUInteger)pixels, 16*32768, 0, 4*256, 24,
+        copy_rgb ? 3*(NSUInteger)pixels : 0, 16*32768, 0, 4*256, 24,
         48*((padded+63)/64), 16, 8*padded, 8*padded, 0, 4,
         768, 262144, pixels, 0, 256, 16*4096, 4*4096, 78, 776
     }, sizeof(lengths));
@@ -956,7 +957,8 @@ sixel_km_resident_storage(unsigned int samples, unsigned int pixels,
 static int
 sixel_km_resident_dispatch(id<MTLCommandBuffer> command, unsigned int stage,
     unsigned int count, unsigned int lanes, int indirect, unsigned int arg,
-    int reverse, sixel_km_geometry_t const *geometry, uint32_t const policy[4])
+    int reverse, sixel_km_geometry_t const *geometry, uint32_t const policy[4],
+    id<MTLBuffer> rgb_input)
 {
     id<MTLComputeCommandEncoder> encoder;
     id<MTLBuffer> *buffers;
@@ -971,7 +973,9 @@ sixel_km_resident_dispatch(id<MTLCommandBuffer> command, unsigned int stage,
         return 0;
     [encoder setComputePipelineState:sixel_km_resident_stages[stage]];
     for (i = 0; i < KM_RESULT; ++i) {
-        if (buffers[i] != nil)
+        if (i == KM_RGB)
+            [encoder setBuffer:rgb_input offset:0 atIndex:i];
+        else if (buffers[i] != nil)
             [encoder setBuffer:buffers[i] offset:0 atIndex:i];
     }
     if ((stage >= HB_FIRST && stage <= HB_WARD_SOLVE) ||
@@ -1036,6 +1040,7 @@ sixel_km_resident_dispatch(id<MTLCommandBuffer> command, unsigned int stage,
 
 typedef struct sixel_metal_binning_context {
     id<MTLCommandBuffer> command;
+    id<MTLBuffer> rgb_input;
     sixel_km_geometry_t const *geometry;
     uint32_t const *policy;
     int heckbert;
@@ -1052,7 +1057,8 @@ sixel_metal_record_binning(void *context,
     samples = (unsigned int)grid->count;
 #define RECORD(stage, count, lanes, arg) \
     if (!sixel_km_resident_dispatch(binning->command, stage, count, lanes, \
-             -1, arg, 0, binning->geometry, binning->policy)) \
+             -1, arg, 0, binning->geometry, binning->policy, \
+             binning->rgb_input)) \
         return SIXEL_RUNTIME_ERROR
     if (binning->heckbert) {
         tiles = (samples + HB_GRID_TILE - 1u) / HB_GRID_TILE;
@@ -1079,7 +1085,7 @@ sixel_metal_record_binning(void *context,
 
 SIXELSTATUS
 sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
-    unsigned char const *rgb, unsigned char *indices,
+    void *metal_input, unsigned char const *rgb, unsigned char *indices,
     unsigned char *palette, unsigned int *colors,
     sixel_palette_resident_body_t *body)
 {
@@ -1094,9 +1100,12 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
     uint32_t const *result;
     unsigned int samples, pixels, i, run, tiles, split_stage;
     unsigned int ward_rows_width, ward_merge_lanes;
-    int reverse, heckbert, ward;
+    int reverse, heckbert, ward, trace;
+    double uploaded, submitted, waited, readback;
+    size_t rgb_bytes, upload_bytes, result_bytes;
     SIXELSTATUS status;
     id<MTLBuffer> *buffers;
+    id<MTLBuffer> rgb_input;
     id<MTLCommandBuffer> command;
     id<MTLBlitCommandEncoder> blit;
     unsigned char *table;
@@ -1135,6 +1144,7 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
     policy[2] = request->soft;
     policy[3] = request->grow;
     buffers = sixel_km_resident_buffers;
+    trace = sixel_trace_topic_is_enabled("palette_resident");
     pthread_mutex_lock(&sixel_km_resident_lock);
     @autoreleasepool {
         if (body != NULL && sixel_km_resident_body == NULL &&
@@ -1161,11 +1171,26 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
                 goto end;
             }
         }
+        /* All sampling and application dispatches read the same input.
+         * A different device or CPU view still uses the shared upload. */
+        rgb_bytes = 3U * (size_t)pixels;
+        rgb_input = (__bridge id<MTLBuffer>)metal_input;
+        if ([rgb_input device] != sixel_km_resident_device ||
+                [rgb_input contents] != rgb || [rgb_input length] < rgb_bytes)
+            rgb_input = nil;
+        upload_bytes = rgb_input == nil ? rgb_bytes : 0U;
         status = SIXEL_BAD_ALLOCATION;
         if (!sixel_km_resident_storage(samples, pixels, geometry.colors,
-                heckbert, ward, body != NULL))
+                heckbert, ward, body != NULL, upload_bytes != 0U))
             goto end;
-        memcpy(buffers[KM_RGB].contents, rgb, 3*(size_t)pixels);
+        uploaded = 0.0;
+        if (upload_bytes != 0U) {
+            rgb_input = buffers[KM_RGB];
+            uploaded = trace ? sixel_timer_monotonic() : 0.0;
+            memcpy([rgb_input contents], rgb, upload_bytes);
+            if (trace)
+                uploaded = sixel_timer_monotonic() - uploaded;
+        }
         if (request->snap) {
             table = buffers[KM_SNAP_TABLE].contents;
             for (i = 0; i < 256; ++i) {
@@ -1210,7 +1235,7 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
 
         memset(&binning, 0, sizeof(binning));
         binning_context = (sixel_metal_binning_context_t){
-            command, &geometry, policy, heckbert};
+            command, rgb_input, &geometry, policy, heckbert};
         binning.grid_input = grid;
         binning.record = sixel_metal_record_binning;
         binning.record_context = &binning_context;
@@ -1226,7 +1251,8 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
 
 #define RUN(stage, count, lanes, indirect, arg, reverse) \
         if (!sixel_km_resident_dispatch(command, stage, count, lanes, \
-                 indirect, arg, reverse, &geometry, policy)) goto end
+                 indirect, arg, reverse, &geometry, policy, rgb_input)) \
+            goto end
         if (heckbert) {
             split_stage = ward ? HB_WARD_SOLVE : HB_SOLVE;
             simd = sixel_km_resident_stages[split_stage].threadExecutionWidth;
@@ -1331,25 +1357,44 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
                         toBuffer:buffers[KM_RESULT] destinationOffset:4 size:4];
             [blit endEncoding];
         }
+        submitted = trace ? sixel_timer_monotonic() : 0.0;
         [command commit];
         [command waitUntilCompleted];
+        waited = trace ? sixel_timer_monotonic() - submitted : 0.0;
         sixel_gpu_statistics_record_metal(command);
         if (command.status != MTLCommandBufferStatusCompleted)
             goto end;
+        readback = trace ? sixel_timer_monotonic() : 0.0;
         if (body != NULL) {
             status = sixel_body_metal_copy(sixel_km_resident_body,
                 &body->bytes, &body->size);
-            goto end;
+            if (status != SIXEL_OK)
+                goto end;
+            result_bytes = (size_t)body->size;
+        } else {
+            result = buffers[KM_RESULT].contents;
+            if (result[1] || result[0] == 0 || result[0] > 256) {
+                if (ward)
+                    status = SIXEL_FALSE;
+                goto end;
+            }
+            *colors = result[0];
+            memcpy(palette, result+2, 3*result[0]);
+            memcpy(indices, buffers[KM_INDICES].contents, pixels);
+            result_bytes = (size_t)pixels + 3U * result[0];
         }
-        result = buffers[KM_RESULT].contents;
-        if (result[1] || result[0] == 0 || result[0] > 256) {
-            if (ward)
-                status = SIXEL_FALSE;
-            goto end;
+        if (trace) {
+            sixel_trace_topic_message("palette_resident",
+                "LSXMETALRESIDENT1|output=%s|upload_bytes=%" SIXEL_PRI_SIZE
+                "|output_copy_bytes=%" SIXEL_PRI_SIZE
+                "|upload_ms=%.4f|submit_to_complete_ms=%.4f|gpu_ms=%.4f"
+                "|output_copy_ms=%.4f|submissions=1|completion_waits=1"
+                "|intermediate_readbacks=0",
+                body != NULL ? "body" : "indexed", upload_bytes,
+                result_bytes, 1000.0 * uploaded, 1000.0 * waited,
+                1000.0 * (command.GPUEndTime - command.GPUStartTime),
+                1000.0 * (sixel_timer_monotonic() - readback));
         }
-        *colors = result[0];
-        memcpy(palette, result+2, 3*result[0]);
-        memcpy(indices, buffers[KM_INDICES].contents, pixels);
         status = SIXEL_OK;
 end:
         pthread_mutex_unlock(&sixel_km_resident_lock);
