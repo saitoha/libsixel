@@ -71,7 +71,7 @@ sixel_cpu_arm_optional_feature(char const *name)
 #endif
 
 #if SIXEL_SIMD_NEON_DOTPROD
-int
+SIXEL_INTERNAL_API int
 sixel_cpu_neon_dotprod_available(void)
 {
     if (sixel_cpu_simd_level() != SIXEL_SIMD_LEVEL_NEON) {

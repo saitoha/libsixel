@@ -5,11 +5,12 @@
  *
  * Distance-ordered candidates must preserve exhaustive results and the
  * lowest-index tie rule, including reverse strides and short tails.
- * Float selection delegates to the existing exact blockcull backend.
+ * Cold VP-tree queries also check exact DotProd refinement with a hint.
  */
 
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
+#include "src/simd-config.h"
 #endif
 
 #include <limits.h>
@@ -22,6 +23,7 @@
 #include <sixel.h>
 #include <6cells.h>
 
+#include "src/cpu.h"
 #include "src/factory.h"
 
 enum {
@@ -163,7 +165,7 @@ ordered_exact_create(char const *class_name, sixel_allocator_t *allocator)
 /* RGBFLOAT32 has unit channel ranges. Evaluate the distance independently
  * in double, including nonfinite queries: no finite winner selects zero.
  * Comparing bulk output only to its own scalar method would miss a shared
- * regression in the delegated float backend. */
+ * regression in distance evaluation. */
 static int
 ordered_exact_float_oracle(float const *palette, int ncolors,
                            float const *pixel)
@@ -336,6 +338,79 @@ end:
     return ok;
 }
 
+static int
+vptree_dotprod_hint_exact(void)
+{
+#if SIXEL_SIMD_NEON_DOTPROD
+    static unsigned char const palette[][3] = {
+        {136, 128, 128}, {120, 128, 128},
+        {128, 136, 128}, {128, 120, 128},
+        {128, 128, 136}, {128, 128, 120},
+        {0, 128, 128}, {24, 128, 128}, {48, 128, 128},
+        {72, 128, 128}, {96, 128, 128}
+    };
+    static struct {
+        char const *name;
+        unsigned char pixel[3];
+        int hint;
+    } const queries[] = {
+        {"restart", {124, 129, 129}, 6},
+        {"tie", {128, 128, 128}, 5}
+    };
+    sixel_allocator_t *allocator;
+    sixel_lookup_policy_interface_t *policy;
+    sixel_lookup_policy_prepare_request_t request;
+    size_t i;
+    int actual, expected, result;
+
+    if (!sixel_cpu_neon_dotprod_available()) {
+        return 77;
+    }
+    if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL,
+                                         NULL))) {
+        return EXIT_FAILURE;
+    }
+    policy = ordered_exact_create("lookup/vptree.8bit", allocator);
+    if (policy == NULL) {
+        sixel_allocator_unref(allocator);
+        return EXIT_FAILURE;
+    }
+    memset(&request, 0, sizeof(request));
+    request.palette = palette[0];
+    request.depth = 3;
+    request.reqcolor = sizeof(palette) / sizeof(palette[0]);
+    request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
+    request.allocator = allocator;
+    result = EXIT_FAILURE;
+    if (SIXEL_FAILED(policy->vtbl->prepare(policy, &request))) {
+        goto end;
+    }
+
+    /* Each RGB key is new to this instance. The distant hint walks through
+     * successive centers. The other hint starts on the tied shell, where
+     * at least four neighbors fit the bound and index zero must win. */
+    for (i = 0; i < sizeof(queries) / sizeof(queries[0]); ++i) {
+        expected = ordered_exact_byte_oracle(request.palette,
+            request.reqcolor, queries[i].pixel);
+        fprintf(stderr, "vptree-hint-case=%s\n", queries[i].name);
+        actual = policy->vtbl->map_pixel_hint(policy, queries[i].pixel,
+                                              queries[i].hint);
+        if (actual != expected) {
+            fprintf(stderr, "vptree hinted index=%d expected=%d\n",
+                    actual, expected);
+            goto end;
+        }
+    }
+    result = EXIT_SUCCESS;
+end:
+    policy->vtbl->unref(policy);
+    sixel_allocator_unref(allocator);
+    return result;
+#else
+    return 77;
+#endif
+}
+
 int
 test_lookup_0039_ordered_exact(int argc, char **argv)
 {
@@ -346,6 +421,9 @@ test_lookup_0039_ordered_exact(int argc, char **argv)
     size_t i;
     int ok;
 
+    if (argc > 1 && strcmp(argv[1], "vptree-dotprod-hint") == 0) {
+        return vptree_dotprod_hint_exact();
+    }
     allocator = NULL;
     is_float = argc > 1 && strcmp(argv[1], "float") == 0;
     class_name = is_float ? "lookup/ordered.float32" : "lookup/ordered.8bit";
