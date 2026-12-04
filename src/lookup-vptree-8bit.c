@@ -50,6 +50,7 @@
 
 #include "allocator.h"
 #include "cpu.h"
+#include "lookup-policy-ordered.h"
 #include "lookup-vptree-8bit.h"
 #include "sixel_atomic.h"
 #include "status.h"
@@ -284,16 +285,58 @@ sixel_lookup_vptree_8bit_pair_compare(void const *left,
     return 0;
 }
 
+/* Accel: LOOKUP-VPTREE scalar */
+static void
+sixel_lookup_vptree_8bit_prepare_rgb_neighbors(sixel_lookup_vptree_8bit_t *tree)
+{
+    sixel_lookup_vptree_8bit_neighbor_t *list;
+    uint32_t keys[SIXEL_PALETTE_MAX];
+    uint32_t *bounds, *colors;
+    uint32_t key;
+    unsigned char const *rgb;
+    int index, other, candidate, packed_position, nearest_pos;
+
+    for (index = 0; index < tree->ncolors; ++index) {
+        sixel_lookup_ordered_row(tree->palette, tree->ncolors, index, keys);
+        /* A duplicate can precede the center at distance zero. The first
+         * key other than the center supplies the same radius as a scan. */
+        nearest_pos = (keys[0] & 255U) == (uint32_t)index;
+        tree->safe_dist2[index] = tree->ncolors == 1
+            ? 0 : (int)((keys[nearest_pos] >> 8) / 4U);
+        if (tree->rgb_neighbors != NULL) {
+            /* Keep bounds and packed colors in contiguous streams. Omit the
+             * center, which is already scored by refinement. */
+            bounds = tree->rgb_neighbors + (size_t)index * tree->ncolors * 2;
+            colors = bounds + tree->ncolors;
+            packed_position = 0;
+            for (other = 0; other < tree->ncolors; ++other) {
+                key = keys[other];
+                candidate = (int)(key & 255U);
+                if (candidate == index) {
+                    continue;
+                }
+                rgb = tree->palette + 3 * candidate;
+                bounds[packed_position] = key >> 8;
+                colors[packed_position++] = ((uint32_t)candidate << 24)
+                    | ((uint32_t)rgb[0] << 16) | ((uint32_t)rgb[1] << 8)
+                    | rgb[2];
+            }
+        } else {
+            list = tree->neighbors + (size_t)index * (size_t)tree->ncolors;
+            for (other = 0; other < tree->ncolors; ++other) {
+                list[other].distance = (int)(keys[other] >> 8);
+                list[other].index = (int)(keys[other] & 255U);
+            }
+        }
+    }
+}
+
 static SIXELSTATUS
 sixel_lookup_vptree_8bit_prepare_neighbors(sixel_lookup_vptree_8bit_t *tree)
 {
     sixel_lookup_vptree_8bit_pair_t *pairs;
     sixel_lookup_vptree_8bit_neighbor_t *list;
-    uint32_t *bounds, *colors;
-    unsigned char const *rgb;
-    int index;
-    int other;
-    int packed_position;
+    int index, other;
 
     pairs = (sixel_lookup_vptree_8bit_pair_t *)sixel_allocator_malloc(
         tree->allocator,
@@ -312,31 +355,12 @@ sixel_lookup_vptree_8bit_prepare_neighbors(sixel_lookup_vptree_8bit_t *tree)
               (size_t)tree->ncolors,
               sizeof(sixel_lookup_vptree_8bit_pair_t),
               sixel_lookup_vptree_8bit_pair_compare);
-        if (tree->rgb_neighbors != NULL) {
-            /* Keep bounds and packed colors in contiguous streams. Omit the
-             * center, which is already scored, preserving all other order. */
-            bounds = tree->rgb_neighbors + (size_t)index * tree->ncolors * 2;
-            colors = bounds + tree->ncolors;
-            packed_position = 0;
-            for (other = 0; other < tree->ncolors; ++other) {
-                if (pairs[other].index == index) {
-                    continue;
-                }
-                rgb = tree->palette + 3 * pairs[other].index;
-                bounds[packed_position] = (uint32_t)pairs[other].distance;
-                colors[packed_position++] = ((uint32_t)pairs[other].index << 24)
-                    | ((uint32_t)rgb[0] << 16) | ((uint32_t)rgb[1] << 8)
-                    | rgb[2];
-            }
-        } else {
-            list = tree->neighbors + (size_t)index * (size_t)tree->ncolors;
-            for (other = 0; other < tree->ncolors; ++other) {
-                list[other].distance = pairs[other].distance;
-                list[other].index = pairs[other].index;
-            }
+        list = tree->neighbors + (size_t)index * (size_t)tree->ncolors;
+        for (other = 0; other < tree->ncolors; ++other) {
+            list[other].distance = pairs[other].distance;
+            list[other].index = pairs[other].index;
         }
     }
-
     sixel_allocator_free(tree->allocator, pairs);
     return SIXEL_OK;
 }
@@ -754,6 +778,7 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
     int *indices;
     int index;
     int packed_rows;
+    int byte_palette;
 #if SIXEL_SIMD_NEON_DOTPROD
     unsigned char const *rgb;
 #endif
@@ -769,10 +794,11 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
     tree->palette = palette;
     tree->ncolors = ncolors;
     tree->depth = depth;
+    byte_palette = depth == 3 && ncolors <= SIXEL_PALETTE_MAX;
     /* The packed layout is paired with the DotProd candidate scan.
      * Keep the generic layout on targets that only use scalar refinement. */
 #if SIXEL_SIMD_NEON_DOTPROD
-    packed_rows = depth == 3 && ncolors <= 256;
+    packed_rows = byte_palette;
 # if SIXEL_SIMD_NEON_DOTPROD_RUNTIME
     tree->dotprod = packed_rows && sixel_cpu_neon_dotprod_available();
     packed_rows = tree->dotprod;
@@ -801,10 +827,12 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
         return SIXEL_BAD_ALLOCATION;
     }
 
-    status = sixel_lookup_vptree_8bit_prepare_safe_distances(tree);
-    if (SIXEL_FAILED(status)) {
-        sixel_lookup_vptree_8bit_release(tree);
-        return status;
+    if (!byte_palette) {
+        status = sixel_lookup_vptree_8bit_prepare_safe_distances(tree);
+        if (SIXEL_FAILED(status)) {
+            sixel_lookup_vptree_8bit_release(tree);
+            return status;
+        }
     }
 
     indices = (int *)sixel_allocator_malloc(tree->allocator,
@@ -834,13 +862,18 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
         sixel_lookup_vptree_8bit_release(tree);
         return SIXEL_BAD_ALLOCATION;
     }
-    status = sixel_lookup_vptree_8bit_prepare_neighbors(tree);
-    if (SIXEL_FAILED(status)) {
-        sixel_helper_set_additional_message(
-            "sixel_lookup_vptree_8bit_configure: neighbor allocation failed.");
-        sixel_allocator_free(tree->allocator, indices);
-        sixel_lookup_vptree_8bit_release(tree);
-        return status;
+    if (byte_palette) {
+        sixel_lookup_vptree_8bit_prepare_rgb_neighbors(tree);
+    } else {
+        status = sixel_lookup_vptree_8bit_prepare_neighbors(tree);
+        if (SIXEL_FAILED(status)) {
+            sixel_helper_set_additional_message(
+                "sixel_lookup_vptree_8bit_configure: "
+                "neighbor allocation failed.");
+            sixel_allocator_free(tree->allocator, indices);
+            sixel_lookup_vptree_8bit_release(tree);
+            return status;
+        }
     }
 
     for (index = 0; index < ncolors; ++index) {
@@ -858,7 +891,7 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
 
     /* The memo packs a byte index, so it serves RGB palettes of up to 256
      * colors; other shapes search every time. */
-    if (depth == 3 && ncolors <= 256) {
+    if (byte_palette) {
         tree->memo = (sixel_atomic_i32_t *)sixel_allocator_malloc(
             tree->allocator,
             ((size_t)1 << SIXEL_LOOKUP_VPTREE_8BIT_MEMO_BITS)

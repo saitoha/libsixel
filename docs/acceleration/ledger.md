@@ -26,7 +26,7 @@ Operations are split into a SIMD table and a GPU table, so neither grows too wid
 | ICC-PRODUCT-RESIDUAL | Recover the double-precision product residual for ICC arithmetic | done | n/a | done | n/a | n/a | The x86 128-bit implementation requires FMA3 and OS AVX support. |
 | LOOKUP-DELAUNAY | Walk Delaunay neighbors and score cold candidates | done | done | done | planned | done | |
 | LOOKUP-ORDERED | Scan packed candidates for hinted ordered lookup | done | done | planned | planned | planned | AArch64 DotProd uses `UABD` and `UDOT` to score four RGB8 candidates per query. |
-| LOOKUP-VPTREE | Compute VP-tree distances and score cold candidates | done | done | done | planned | planned | AArch64 DotProd uses `UABD` and `UDOT` for four candidates in packed RGB8 refinement rows and for eight RGB8 memo misses in the row mapper. |
+| LOOKUP-VPTREE | Prepare and query VP-tree lookup | done | done | done | planned | planned | RGB8 neighbor rows reuse the ordered radix sort and supply the safe radii. AArch64 DotProd uses `UABD` and `UDOT` for four refinement candidates and for eight RGB8 memo misses in the row mapper. |
 | PUBLISH-INDEX-SCAN | Check published index rows for bytes that need correction | done | done | done | planned | planned | |
 | REFRESH-COARSE | Reduce the activity map to 4x4 tiles | done | planned | planned | done | planned | |
 | REFRESH-LUMA | Compute luma for spatial refresh | done | planned | planned | done | planned | |

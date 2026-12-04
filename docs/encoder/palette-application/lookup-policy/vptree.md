@@ -93,7 +93,7 @@ The tree search applies this test to the pivots it visits. It is a proof radius,
 
 Dither queries arrive in scan order, and adjacent queries usually map to the same or a neighboring color. The dither loops therefore pass the index they mapped for the previous pixel as the `hint` of the lookup contract's `map_pixel_hint()` ([`include/6cells.idl`](../../../../include/6cells.idl)), and `vptree` refines that start with Orchard's neighbor-list method. Without a usable hint, as for the first pixel of a band or a plain `map_pixel()` call, the tree search supplies the start.
 
-Preparation stores, for every palette color, all palette colors sorted by distance from it. For a query `x` and current center `c`, any color `p` at least as close to `x` as `c` satisfies:
+Preparation stores, for every palette color, all palette colors sorted by distance from it. For RGB888 palettes of up to 256 colors, preparation shares the [ordered lookup's stable radix sort](ordered.md#cpu-and-gpu-construction) and takes each safe radius from the nearest non-self entry in the sorted row. For a query `x` and current center `c`, any color `p` at least as close to `x` as `c` satisfies:
 
 ```text
 d(c, p) <= d(c, x) + d(x, p) <= 2 d(c, x)
