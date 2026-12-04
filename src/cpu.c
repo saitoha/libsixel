@@ -56,6 +56,13 @@
 #include "loader-common.h"
 #include "threading.h"
 
+static enum sixel_simd_level
+sixel_cpu_requested_cap(void)
+{
+    return (enum sixel_simd_level)sixel_runtime_policy_simd_level(
+        SIXEL_SIMD_LEVEL_NEON);
+}
+
 #if SIXEL_SIMD_NEON_DOTPROD_RUNTIME || SIXEL_SIMD_NEON_I8MM_RUNTIME
 static int
 sixel_cpu_arm_optional_feature(char const *name)
@@ -86,10 +93,12 @@ sixel_cpu_neon_dotprod_available(void)
 #endif
 
 #if SIXEL_SIMD_NEON_I8MM
-int
+SIXEL_INTERNAL_API int
 sixel_cpu_neon_i8mm_available(void)
 {
-    if (sixel_cpu_simd_level() != SIXEL_SIMD_LEVEL_NEON) {
+    /* Legacy auto and neon ceilings permit all native ARM extensions. */
+    if (sixel_cpu_simd_level() != SIXEL_SIMD_LEVEL_NEON
+            || sixel_cpu_requested_cap() == SIXEL_SIMD_LEVEL_DOTPROD) {
         return 0;
     }
 #if SIXEL_SIMD_NEON_I8MM_RUNTIME
@@ -135,13 +144,6 @@ static int simd_cached = -1;
          : 0)
 # define SIXEL_CPU_CACHE_STORE(value) do { simd_cached = (value); } while (0)
 #endif
-
-static enum sixel_simd_level
-sixel_cpu_env_cap(void)
-{
-    return (enum sixel_simd_level)sixel_runtime_policy_simd_level(
-        SIXEL_SIMD_LEVEL_NEON);
-}
 
 void
 sixel_cpu_reset_simd_cache(void)
@@ -298,7 +300,7 @@ sixel_cpu_simd_level(void)
         return cached;
     }
 
-    env_cap = sixel_cpu_env_cap();
+    env_cap = sixel_cpu_requested_cap();
     native = sixel_cpu_detect_native();
     resolved = (int)sixel_cpu_min(env_cap, native);
     sixel_trace_topic_message(
