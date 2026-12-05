@@ -32,6 +32,7 @@ typedef struct sixel_indexed_subgraph {
     sixel_filter_t commit_filter;
     sixel_palette_apply_interface_t *apply;
     sixel_palette_t *rgbf32_palette;
+    int rgbf32_lookup;
     sixel_encoder_core_t *core;
     sixel_writer_t *writer;
     sixel_writer_image_header_t header;
@@ -51,7 +52,7 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
 #if defined(HAVE_METAL)
     if (graph->rgbf32_palette != NULL)
         return sixel_dither_none_metal_float32_run(graph->rgbf32_palette,
-            graph->run);
+            graph->run, graph->rgbf32_lookup);
 #endif
     return graph->apply->vtbl->run(graph->apply, graph->run);
 }
@@ -741,7 +742,10 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             dither->icc_workspace == NULL &&
             dither->pipeline_transparent_mask == NULL &&
             (dither->keycolor < 0 || dither->keycolor_reserved) &&
-            dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
+            (dither->lut_policy == SIXEL_LUT_POLICY_NONE ||
+             (dither->pipeline_residual_mask.tiled == 1U &&
+              sixel_dither_none_metal_float32_refresh_lookup(
+                  dither->lut_policy))) &&
             dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
             sixel_palette_output_is_gamma(dither->palette) &&
             (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
@@ -926,6 +930,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     run.delta.selection = execution.selection;
     graph.apply = apply;
     graph.rgbf32_palette = rgbf32 ? dither->palette : NULL;
+    graph.rgbf32_lookup = dither->lut_policy;
     graph.run = &run;
     if (!rgbf32 && prepared->capture == NULL && prepared->solution == NULL &&
             allocation.mode == SIXEL_DITHER_ENCODE_PIPELINE) {
