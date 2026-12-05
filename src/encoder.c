@@ -171,6 +171,7 @@
 #if defined(HAVE_METAL)
 #include "retained-plane-gpu.h"
 #include "dither-policy-none-metal-float32.h"
+#include "gpu-retained-metal-float32.h"
 #endif
 #include "lookup-policy-5bit-metal-float32.h"
 #include "lookup-policy-6bit-metal-float32.h"
@@ -9870,9 +9871,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
                 encoder->method_for_diffuse) &&
             (!encoder->sixdelta_enabled ||
-             (sixel_dither_none_metal_float32_delta_lookup(
-                  encoder->lut_policy) &&
-              encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+             (sixel_gpu_retained_metal_float32_supports(encoder->lut_policy,
+                  encoder->method_for_diffuse) &&
               palette_type == SIXEL_PALETTETYPE_RGB &&
               encoder->output_icc == NULL && encoder->gamut_mapper == NULL &&
               encoder->output_gamut_diffusion ==
@@ -12817,6 +12817,23 @@ sixel_encoder_output_without_macro(
                                          dither->method_for_diffuse) &&
         !sixel_encoder_frame_has_transparent_mask(frame) &&
         sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
+#if defined(HAVE_METAL)
+    /* The retained positional pass reads the prepared frame, and publishes
+     * indexes and omissions in its own shared planes. Bind native FP32
+     * storage directly rather than staging it through two full-frame copies. */
+    if (!metal_input && encoder->sixdelta_enabled &&
+            pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            frame_colorspace == SIXEL_COLORSPACE_SRGB &&
+            dither->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
+            sixel_gpu_retained_metal_float32_supports(dither->lut_policy,
+                dither->method_for_diffuse) &&
+            (dither->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+             dither->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+            !sixel_encoder_frame_has_transparent_mask(frame)) {
+        metal_input = sixel_frame_metal_pixels(frame,
+            sixel_frame_get_pixels(frame)) != NULL;
+    }
+#endif
     if (!metal_input && pixelformat == SIXEL_PIXELFORMAT_RGB888 &&
             sixel_encoder_metal_byte_pixels(encoder) &&
             !sixel_encoder_frame_has_transparent_mask(frame)) {

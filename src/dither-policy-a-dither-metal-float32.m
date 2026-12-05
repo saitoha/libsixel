@@ -19,6 +19,8 @@
 #include "dither-policy-a-dither-metal-float32.h"
 #include "dither-common-pipeline.h"
 #include "gpu-runtime-metal.h"
+#include "gpu-retained-metal-float32.h"
+#include "dither-policy-private.h"
 #include "loader-common.h"
 #include "options.h"
 
@@ -107,6 +109,24 @@ sixel_a_rgbf32_reserve(id<MTLBuffer> *buffer, NSUInteger size)
     return replacement;
 }
 
+static void
+sixel_a_rgbf32_exact_query(void const *context, float const *pixel,
+    unsigned int x, unsigned int y, float *query)
+{
+    unsigned int phase;
+    int channel;
+    float noise, strength;
+
+    strength = *(float const *)context;
+    x &= 255u;
+    y &= 255u;
+    for (channel = 0; channel < 3; ++channel) {
+        phase = (x + (unsigned int)channel * 67u + y * 236u) * 119u;
+        noise = ((float)(phase & 255u) / 128.0f - 1.0f) * strength;
+        query[channel] = pixel[channel] + noise * (32.0f / 255.0f);
+    }
+}
+
 /* Recreate the CPU positional expression before resolving overlapping
  * distance bounds in double with the lookup component's tie order. */
 static int
@@ -115,17 +135,13 @@ sixel_a_rgbf32_exact_index(float const *pixel, float const *palette,
     sixel_gpu_rgbf32_repair_index_t repair, int const *order)
 {
     double minimum, distance, difference;
-    float query[3], noise;
-    unsigned int phase, x, y, i;
+    float query[3];
+    unsigned int i;
     int channel, index;
 
-    x = (unsigned int)(position % params->width) & 255u;
-    y = (unsigned int)(position / params->width) & 255u;
-    for (channel = 0; channel < 3; ++channel) {
-        phase = (x + (unsigned int)channel * 67u + y * 236u) * 119u;
-        noise = ((float)(phase & 255u) / 128.0f - 1.0f) * params->strength;
-        query[channel] = pixel[channel] + noise * (32.0f / 255.0f);
-    }
+    sixel_a_rgbf32_exact_query(&params->strength, pixel,
+        (unsigned int)(position % params->width),
+        (unsigned int)(position / params->width), query);
     if (repair != NULL)
         return repair(query, palette, order, (int)params->colors);
     index = -1;
@@ -739,6 +755,43 @@ sixel_dither_policy_a_dither_metal_float32_new(sixel_allocator_t *allocator,
     }
     *result = &sixel_a_rgbf32_singleton;
     return SIXEL_OK;
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_dither_a_dither_metal_float32_run(sixel_dither_t *dither,
+    sixel_palette_apply_run_request_t const *run, int lookup)
+{
+    sixel_gpu_retained_metal_float32_query_t component;
+    sixel_dither_policy_options_t options;
+    sixel_a_rgbf32_params_t params;
+    float unit;
+    float shifts[3 * 256], value;
+    unsigned int phase, channel;
+
+    memset(&component, 0, sizeof(component));
+    memset(&params, 0, sizeof(params));
+    sixel_dither_policy_capture_options(dither, &options);
+    params.strength = options.a_dither_strength;
+    unit = 1.0f;
+    component.source = a_rgbf32_source;
+    component.label = "a_dither";
+    component.exact = sixel_a_rgbf32_exact_query;
+    component.context = &params.strength;
+    component.parameters = &params;
+    component.parameters_size = sizeof(params);
+    component.weights = &unit;
+    component.weights_size = sizeof(unit);
+    for (phase = 0; phase < 256U; ++phase) {
+        for (channel = 0; channel < 3U; ++channel) {
+            value = (float)((phase + 37U * channel) & 255U) / 128.0f - 1.0f;
+            value *= options.a_dither_strength;
+            shifts[phase * 3 + channel] = value * (32.0f / 255.0f);
+        }
+    }
+    component.noise = shifts;
+    component.noise_size = sizeof(shifts);
+    return sixel_gpu_retained_metal_float32_run(dither->palette, run,
+        lookup, &component);
 }
 
 #endif /* HAVE_METAL */

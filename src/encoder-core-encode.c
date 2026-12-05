@@ -98,6 +98,10 @@
 #include "gpu-palette.h"
 #if defined(HAVE_METAL)
 #include "dither-policy-none-metal-float32.h"
+#include "dither-policy-a-dither-metal-float32.h"
+#include "dither-policy-x-dither-metal-float32.h"
+#include "dither-policy-bluenoise-metal-float32.h"
+#include "gpu-retained-metal-float32.h"
 #endif
 #include "encoder-body-gpu.h"
 #include "planner.h"

@@ -61,6 +61,7 @@ metal_sources = files(
   '../lookup-policy-6bit-metal-8bit-query.metal',
   '../gpu-palette-metal-8bit-legacy-pixel.metal',
   '../dither-policy-none-metal-float32.metal',
+  '../gpu-retained-metal-float32.metal',
   '../lookup-policy-5bit-metal-float32.metal',
   '../lookup-policy-6bit-metal-float32.metal',
   '../lookup-policy-certlut-metal-float32.metal',

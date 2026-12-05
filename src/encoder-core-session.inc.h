@@ -31,8 +31,7 @@ typedef struct sixel_indexed_subgraph {
     sixel_filter_t stream_filter;
     sixel_filter_t commit_filter;
     sixel_palette_apply_interface_t *apply;
-    sixel_palette_t *rgbf32_palette;
-    int rgbf32_lookup;
+    sixel_dither_t *rgbf32_dither;
     sixel_encoder_core_t *core;
     sixel_writer_t *writer;
     sixel_writer_image_header_t header;
@@ -50,9 +49,25 @@ static SIXELSTATUS
 sixel_indexed_run(sixel_indexed_subgraph_t *graph)
 {
 #if defined(HAVE_METAL)
-    if (graph->rgbf32_palette != NULL)
-        return sixel_dither_none_metal_float32_run(graph->rgbf32_palette,
-            graph->run, graph->rgbf32_lookup);
+    sixel_dither_t *dither;
+
+    dither = graph->rgbf32_dither;
+    if (dither != NULL) {
+        switch (dither->method_for_diffuse) {
+        case SIXEL_DIFFUSE_A_DITHER:
+            return sixel_dither_a_dither_metal_float32_run(dither, graph->run,
+                dither->lut_policy);
+        case SIXEL_DIFFUSE_X_DITHER:
+            return sixel_dither_x_dither_metal_float32_run(dither, graph->run,
+                dither->lut_policy);
+        case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+            return sixel_dither_bluenoise_metal_float32_run(dither, graph->run,
+                dither->lut_policy);
+        default:
+            return sixel_dither_none_metal_float32_run(dither->palette,
+                graph->run, dither->lut_policy);
+        }
+    }
 #endif
     return graph->apply->vtbl->run(graph->apply, graph->run);
 }
@@ -745,8 +760,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             dither->pipeline_transparent_mask == NULL &&
             (dither->keycolor < 0 || dither->keycolor_reserved) &&
             (session != NULL || dither->lut_policy == SIXEL_LUT_POLICY_NONE) &&
-            sixel_dither_none_metal_float32_delta_lookup(dither->lut_policy) &&
-            dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+            sixel_gpu_retained_metal_float32_supports(dither->lut_policy,
+                dither->method_for_diffuse) &&
             sixel_palette_output_is_gamma(dither->palette) &&
             (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
              saved_gpu_policy == SIXEL_GPU_POLICY_OFFLOAD)) {
@@ -755,7 +770,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     }
 #endif
     if (rgbf32) clear = 0;
-    body_gpu_policy = rgbf32 || clear
+    body_gpu_policy = clear ||
+        (rgbf32 && dither->method_for_diffuse == SIXEL_DIFFUSE_NONE)
         ? SIXEL_GPU_POLICY_OFF : saved_gpu_policy;
     /* No change to the legacy mono shortcut, explicit precision or output
      * interpretation is allowed merely to qualify for this physical plan. */
@@ -929,8 +945,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     run.delta.compare = dither->pipeline_6delta_compare;
     run.delta.selection = execution.selection;
     graph.apply = apply;
-    graph.rgbf32_palette = rgbf32 ? dither->palette : NULL;
-    graph.rgbf32_lookup = dither->lut_policy;
+    graph.rgbf32_dither = rgbf32 ? dither : NULL;
     graph.run = &run;
     if (!rgbf32 && prepared->capture == NULL && prepared->solution == NULL &&
             allocation.mode == SIXEL_DITHER_ENCODE_PIPELINE) {
