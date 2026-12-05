@@ -454,6 +454,9 @@ runs:
     - name: Prepare Emscripten toolchain
       if: ${{ contains(fromJSON(inputs.matrix_json).label, 'emscripten') }}
       shell: bash
+      env:
+        # SDKs 7.0.2 and 7.0.3 bundle Binaryen 134 while emcc expects 133.
+        EMSDK_VERSION: '7.0.0'
       run: |
         set -exv
         emsdk_archive="$RUNNER_TEMP/emsdk-source.tar.gz"
@@ -461,7 +464,8 @@ runs:
         # delay marks the final attempt.
         for retry_delay in 10 30 60 180 600 1200 0; do
           rm -rf emsdk
-          if git clone --depth 1 https://github.com/emscripten-core/emsdk.git; then
+          if git clone --depth 1 --branch "$EMSDK_VERSION" \
+              https://github.com/emscripten-core/emsdk.git; then
             break
           fi
           # Hosted runners can reach the source archive even when GitHub
@@ -470,7 +474,7 @@ runs:
           mkdir emsdk
           if curl --fail --location --connect-timeout 15 --max-time 60 \
               --output "$emsdk_archive" \
-              https://codeload.github.com/emscripten-core/emsdk/tar.gz/refs/heads/main &&
+              "https://codeload.github.com/emscripten-core/emsdk/tar.gz/refs/tags/$EMSDK_VERSION" &&
               tar -xzf "$emsdk_archive" -C emsdk --strip-components=1 &&
               test -f emsdk/emsdk; then
             break
@@ -483,7 +487,7 @@ runs:
           sleep "$retry_delay"
         done
         for attempt in 1 2 3; do
-          if sh emsdk/emsdk install latest; then
+          if sh emsdk/emsdk install "$EMSDK_VERSION"; then
             break
           fi
           if [ "$attempt" -eq 3 ]; then
@@ -492,7 +496,7 @@ runs:
           fi
           sleep $((attempt * 10))
         done
-        sh emsdk/emsdk activate latest
+        sh emsdk/emsdk activate "$EMSDK_VERSION"
         # Add both emscripten frontend tools and bundled LLVM utilities.
         echo "$PWD/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
         echo "$PWD/emsdk/upstream/bin" >> "$GITHUB_PATH"
