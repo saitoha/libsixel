@@ -1858,7 +1858,9 @@ sixel_dither_6delta_keep_float(
                 SIXEL_COLORSPACE_SRGB)) {
         return 0;
     }
-    threshold = (double)dither->pipeline_6delta_threshold / 255.0;
+    threshold = (double)sixel_delta_mask_threshold(
+        &dither->pipeline_residual_mask, x, y,
+        dither->pipeline_6delta_threshold) / 255.0;
     within = 1;
     keep_distance = 0.0;
     chosen_distance = 0.0;

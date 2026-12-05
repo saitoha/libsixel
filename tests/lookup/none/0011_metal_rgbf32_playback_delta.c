@@ -39,7 +39,7 @@ playback_delta_done(sixel_playback_result_t const *result, void *context)
 
 static SIXELSTATUS
 playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
-                      int independent)
+                      int independent, int refresh)
 {
     static struct {
         int flag;
@@ -57,27 +57,37 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
     size_t painted[] = {
         PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT, 8 * 6, 0
     };
-    static int const refine[] = { 0, 0, 1 };
+    int refine[] = { 0, 0, 1 };
     sixel_encoder_t *encoder;
     sixel_output_t *output;
     sixel_playback_t *playback;
     sixel_frame_t *frame;
-    sixel_color_def_t *linear;
+    sixel_color_def_t *source_color;
     void *metal;
     sixel_playback_config_t config;
     playback_delta_result_t sample;
     float pixels[PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT * 3];
     size_t i;
-    int n, x, y, channel;
+    float gray;
+    int n, x, y, channel, width, height;
     SIXELSTATUS status;
 
     encoder = NULL;
     output = NULL;
     playback = NULL;
     frame = NULL;
-    linear = NULL;
+    source_color = NULL;
     memset(&sample, 0, sizeof(sample));
+    width = PLAYBACK_DELTA_WIDTH;
+    height = PLAYBACK_DELTA_HEIGHT;
     if (independent) painted[2] = 1;
+    if (refresh) {
+        width = height = 64;
+        painted[0] = 4096;
+        painted[1] = painted[2] = 2048;
+        refine[1] = 1;
+        refine[2] = 1;
+    }
     status = sixel_encoder_new(&encoder, NULL);
     if (status != SIXEL_OK) goto end;
     status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_GPU_POLICY, gpu);
@@ -85,11 +95,16 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
             i < sizeof(options) / sizeof(options[0]); ++i) {
         if (independent && options[i].flag == SIXEL_OPTFLAG_BUILTIN_PALETTE)
             continue;
+        if (refresh && options[i].flag == SIXEL_OPTFLAG_UPDATE_POLICY)
+            continue;
         status = sixel_encoder_setopt(encoder, options[i].flag,
                                       options[i].value);
     }
     if (independent && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_COLORS, "16");
+    if (refresh && status == SIXEL_OK)
+        status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
+            "delta:threshold=48:error=skip:refresh=2");
     if (status != SIXEL_OK) goto end;
     status = sixel_output_new(&output, playback_test_write, wire, NULL);
     if (status != SIXEL_OK) goto end;
@@ -101,14 +116,21 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
     config.done_context = &sample;
     status = sixel_playback_new(&playback, encoder, output, &config, NULL);
     if (status != SIXEL_OK) goto end;
-    linear = sixel_color_def_new_named("srgb-linear");
-    if (linear == NULL) {
+    source_color = sixel_color_def_new_named(refresh ? "srgb" : "srgb-linear");
+    if (source_color == NULL) {
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
     for (n = 0; n < PLAYBACK_DELTA_FRAMES; ++n) {
-        for (i = 0, y = 0; y < PLAYBACK_DELTA_HEIGHT; ++y) {
-            for (x = 0; x < PLAYBACK_DELTA_WIDTH; ++x) {
+        gray = (float)((n == 0 ? 102.0 : 108.0) / 255.0);
+        for (i = 0, y = 0; y < height; ++y) {
+            for (x = 0; x < width; ++x) {
+                if (refresh) {
+                    pixels[i++] = gray;
+                    pixels[i++] = gray;
+                    pixels[i++] = gray;
+                    continue;
+                }
                 /* Change only the first strip and repeat the changed frame.
                  * A successful keep must preserve the updated color. */
                 channel = n > 0 && x < 8 && y < 6
@@ -118,7 +140,7 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
                 pixels[i++] = (float)(channel == 2);
             }
         }
-        if (n == 2) {
+        if (!refresh && n == 2) {
             /* The blue strip stays on screen. One red component is on
              * the gamma-space comparison boundary; the next is safely
              * inside it and must request refinement. */
@@ -129,12 +151,13 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
         if (status != SIXEL_OK) goto end;
         if (independent && strcmp(gpu, "force") == 0) {
             status = sixel_frame_alloc_rgbf32_metal(frame,
-                PLAYBACK_DELTA_WIDTH, PLAYBACK_DELTA_HEIGHT, linear, &metal);
+                width, height, source_color, &metal);
             if (status == SIXEL_OK)
-                memcpy(sixel_frame_get_pixels(frame), pixels, sizeof(pixels));
+                memcpy(sixel_frame_get_pixels(frame), pixels,
+                    (size_t)width * height * 3 * sizeof(*pixels));
         } else {
             status = sixel_frame_init_rgbf32_borrowed(frame, pixels,
-                PLAYBACK_DELTA_WIDTH, PLAYBACK_DELTA_HEIGHT, linear);
+                width, height, source_color);
         }
         if (status != SIXEL_OK) goto end;
         status = sixel_playback_submit(playback, frame, SIXEL_PLAYBACK_WAIT,
@@ -157,7 +180,7 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
 end:
     if (playback != NULL) sixel_playback_unref(playback);
     if (frame != NULL) sixel_frame_unref(frame);
-    if (linear != NULL) sixel_color_def_free(linear);
+    if (source_color != NULL) sixel_color_def_free(source_color);
     if (output != NULL) sixel_output_unref(output);
     if (encoder != NULL) sixel_encoder_unref(encoder);
     return status;
@@ -170,15 +193,17 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
     playback_test_buffer_t cpu, metal;
     SIXELSTATUS status;
-    int failed, independent;
+    int failed, independent, refresh;
 
-    independent = argc > 1 && strcmp(argv[1], "independent") == 0;
+    refresh = argc > 1 && strcmp(argv[1], "refresh") == 0;
+    independent = refresh ||
+        (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
-    status = playback_delta_encode("off", &cpu, independent);
+    status = playback_delta_encode("off", &cpu, independent, refresh);
     if (status == SIXEL_OK)
-        status = playback_delta_encode("force", &metal, independent);
+        status = playback_delta_encode("force", &metal, independent, refresh);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());
