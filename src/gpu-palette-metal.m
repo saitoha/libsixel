@@ -522,6 +522,30 @@ sixel_gpu_palette_metal_prepare_async(int method, int lut_policy)
     });
 }
 
+#if __has_include(<Metal/MTLResidencySet.h>)
+id<MTLResidencySet>
+sixel_gpu_metal_new_residency_set(id<MTLDevice> device)
+{
+    MTLResidencySetDescriptor *descriptor;
+    id<MTLResidencySet> residency;
+
+    /* Paravirtual devices can report a compatible GPU family without
+     * implementing residency sets. Metal API Validation aborts on creation
+     * in that case. Ordinary command submission works without a set. */
+    if ((![device supportsFamily:MTLGPUFamilyApple6] &&
+            ![device supportsFamily:MTLGPUFamilyMetal3]) ||
+            [[device name] localizedCaseInsensitiveContainsString:
+                @"paravirtual"]) {
+        return nil;
+    }
+
+    descriptor = [MTLResidencySetDescriptor new];
+    residency = [device newResidencySetWithDescriptor:descriptor error:NULL];
+    [descriptor release];
+    return residency;
+}
+#endif
+
 /* CPU-filled frames request residency ahead of their first GPU consumer.
  * GPU producers bind a shared output directly without that CPU-side
  * residency work. Keep one idle buffer for each producer. */
@@ -555,9 +579,6 @@ sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage,
     sixel_gpu_metal_frame_storage_t *frame;
     sixel_gpu_metal_frame_storage_t **idle;
     id<MTLDevice> device;
-#if __has_include(<Metal/MTLResidencySet.h>)
-    MTLResidencySetDescriptor *descriptor;
-#endif
 
     *storage = NULL;
     frame = NULL;
@@ -583,10 +604,8 @@ sixel_gpu_metal_allocate_frame_pixels(size_t bytes, void *volatile *storage,
             if (@available(macOS 15.0, iOS 18.0, *)) {
                 if (cpu_producer && frame->buffer != nil &&
                         bytes <= SIXEL_METAL_FRAME_CACHE_LIMIT) {
-                    descriptor = [MTLResidencySetDescriptor new];
-                    frame->residency = [device
-                        newResidencySetWithDescriptor:descriptor error:NULL];
-                    [descriptor release];
+                    frame->residency =
+                        sixel_gpu_metal_new_residency_set(device);
                     [frame->residency addAllocation:frame->buffer];
                     [frame->residency commit];
                 }

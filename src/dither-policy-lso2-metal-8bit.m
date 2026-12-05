@@ -87,7 +87,6 @@ sixel_lso2_metal_8bit_prepare_residuals(int width, int height)
 {
 #if __has_include(<Metal/MTLResidencySet.h>)
     id<MTLDevice> device;
-    MTLResidencySetDescriptor *descriptor;
     size_t bytes;
     int ready;
 
@@ -108,10 +107,8 @@ sixel_lso2_metal_8bit_prepare_residuals(int width, int height)
                 options:MTLResourceStorageModeShared];
             if (lso2_gpu_first_state[0] != nil &&
                     lso2_gpu_first_state[1] != nil) {
-                descriptor = [MTLResidencySetDescriptor new];
-                lso2_gpu_first_residency = [device
-                    newResidencySetWithDescriptor:descriptor error:NULL];
-                [descriptor release];
+                lso2_gpu_first_residency =
+                    sixel_gpu_metal_new_residency_set(device);
                 [lso2_gpu_first_residency
                     addAllocation:lso2_gpu_first_state[0]];
                 [lso2_gpu_first_residency
@@ -1044,9 +1041,6 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     float weights[6 * 256], ratio;
     double gain;
     size_t lengths[19], pixels, i, j, k, x, y, bucket, tile, tile_x, tile_y;
-#if __has_include(<Metal/MTLResidencySet.h>)
-    MTLResidencySetDescriptor *descriptor;
-#endif
     SIXELSTATUS status;
 
     if (request->device == NULL || request->lookup == NULL ||
@@ -1177,10 +1171,8 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
                 [plan->buffers[2] length] <= 40U * 1024U * 1024U &&
                 [plan->buffers[3] length] <= 40U * 1024U * 1024U) {
             /* Request residency while the indexed plan is being prepared. */
-            descriptor = [MTLResidencySetDescriptor new];
-            plan->residual_residency = [device
-                newResidencySetWithDescriptor:descriptor error:NULL];
-            [descriptor release];
+            plan->residual_residency =
+                sixel_gpu_metal_new_residency_set(device);
             [plan->residual_residency addAllocation:plan->buffers[2]];
             [plan->residual_residency addAllocation:plan->buffers[3]];
             [plan->residual_residency commit];

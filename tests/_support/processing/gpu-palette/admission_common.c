@@ -3,11 +3,13 @@
 #include <string.h>
 #include "component_common.h"
 #include "src/encode-result.h"
-#include "src/dither-policy-none-cpu-8bit.h"
+#include "src/dither-policy-a-dither-cpu-8bit.h"
 
 typedef struct admission_probe {
     sixel_lookup_preparer_interface_t cpu;
     sixel_gpu_lookup_preparer_interface_t gpu;
+    sixel_gpu_dither_preparer_interface_t dither;
+    sixel_dither_policy_prepare_request_t configuration;
     int cpu_calls;
     int gpu_calls;
     SIXELSTATUS gpu_status;
@@ -57,6 +59,44 @@ admission_gpu_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     return probe->gpu_status;
 }
 
+static void
+admission_dither_ref(sixel_gpu_dither_preparer_interface_t *self)
+{
+    (void)self;
+}
+
+static SIXELSTATUS
+admission_dither_configuration(
+    sixel_gpu_dither_preparer_interface_t const *self,
+    sixel_dither_policy_prepare_request_t *configuration)
+{
+    admission_probe_t const *probe;
+
+    probe = (admission_probe_t const *)((unsigned char const *)self
+        - offsetof(admission_probe_t, dither));
+    memcpy(configuration, &probe->configuration, sizeof(*configuration));
+    return SIXEL_OK;
+}
+
+/* Exercise lookup admission through the injected preparer on every build. */
+static SIXELSTATUS
+admission_dither_prepare(sixel_gpu_dither_preparer_interface_t const *self,
+    sixel_gpu_dither_prepare_request_t const *request,
+    sixel_gpu_dither_plan_interface_t **result)
+{
+    sixel_gpu_lookup_plan_interface_t *lookup;
+
+    (void)self;
+    *result = NULL;
+    return request->lookup->vtbl->prepare(request->lookup, NULL,
+        request->device, &lookup);
+}
+
+static sixel_gpu_dither_preparer_vtbl_t const admission_dither_vtbl = {
+    admission_dither_ref, admission_dither_ref, NULL,
+    admission_dither_configuration, admission_dither_prepare
+};
+
 static sixel_lookup_preparer_vtbl_t const admission_cpu_vtbl = {
     admission_cpu_ref, admission_cpu_ref, admission_cpu_prepare
 };
@@ -94,16 +134,19 @@ lookup_admission_test(int policy, size_t threshold, SIXELSTATUS gpu_status,
     if (!gpu_component_open(&fixture, 0)) goto end;
     probe.cpu.vtbl = &admission_cpu_vtbl;
     probe.gpu.vtbl = &admission_gpu_vtbl;
+    probe.dither.vtbl = &admission_dither_vtbl;
     probe.gpu_status = gpu_status;
     object = NULL;
-    if (sixel_dither_policy_none_8bit_new(fixture.allocator, &object)
+    if (sixel_dither_policy_a_dither_8bit_new(fixture.allocator, &object)
             != SIXEL_OK) goto end;
     dither = object;
     dither_request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
     dither_request.method_for_scan = SIXEL_SCAN_RASTER;
     dither_request.options.ncolors = 2;
-    dither_request.options.method_for_diffuse = SIXEL_DIFFUSE_NONE;
+    dither_request.options.method_for_diffuse = SIXEL_DIFFUSE_A_DITHER;
     if (dither->vtbl->prepare(dither, &dither_request) != SIXEL_OK) goto end;
+    if (dither->vtbl->get_configuration(dither, &probe.configuration)
+            != SIXEL_OK) goto end;
     wire_request.definitions = definitions;
     wire_request.count = 2;
     wire_request.color_definition = SIXEL_PALETTE_OUTPUT_LEGACY;
@@ -112,6 +155,7 @@ lookup_admission_test(int policy, size_t threshold, SIXELSTATUS gpu_status,
             != SIXEL_OK) goto end;
     request.working_palette = fixture.palette;
     request.dither = dither;
+    request.gpu_dither = &probe.dither;
     request.cpu_lookup = &probe.cpu;
     request.gpu_lookup = &probe.gpu;
     request.device = &fixture.device;
