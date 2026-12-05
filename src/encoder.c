@@ -9863,10 +9863,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
                 encoder->method_for_diffuse) &&
             (!encoder->sixdelta_enabled ||
-             ((encoder->lut_policy == SIXEL_LUT_POLICY_NONE ||
-               (sixel_encoder_refresh_enabled(encoder) &&
-                sixel_dither_none_metal_float32_refresh_lookup(
-                    encoder->lut_policy))) &&
+             (sixel_dither_none_metal_float32_delta_lookup(
+                  encoder->lut_policy) &&
               encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
               palette_type == SIXEL_PALETTETYPE_RGB &&
               encoder->output_icc == NULL && encoder->gamut_mapper == NULL &&
