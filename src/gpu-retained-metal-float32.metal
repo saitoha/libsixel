@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 struct rgbf32_delta_params {
     uint pixels, colors, width, stride, origin, enabled;
-    uint threshold, tiled, height, compare_query;
+    uint threshold, tiled, height, compare_query, allow_omission;
 };
 
 /* Compare the exact FP32 samples against the integer-code threshold. Two
@@ -59,37 +59,56 @@ rgbf32_delta_nearest(float3 query, uchar3 history, uchar3 candidate,
     return da < db ? 1 : 0;
 }
 
-/* Accel: DITHER-NONE metal-fp32 */
-#if defined(RGBF32_DELTA_LOOKUP)
-kernel void sixel_gpu_palette_rgbf32_lookup_delta(
-#else
-kernel void sixel_gpu_palette_rgbf32_none_delta(
-#endif
-    device const packed_float3 *pixels [[buffer(0)]],
-    constant const packed_float3 *palette [[buffer(1)]],
-    device uchar *indexes [[buffer(2)]],
-    constant rgbf32_delta_params &params [[buffer(3)]],
-    device uchar *skip [[buffer(4)]],
-    device const packed_uchar3 *history [[buffer(5)]],
-    device const uchar *valid [[buffer(6)]],
-    constant const packed_uchar3 *wire [[buffer(7)]],
-    constant const float *levels [[buffer(8)]],
-    device atomic_uint *uncertain [[buffer(9)]],
-    constant const uint *thresholds [[buffer(10)]],
-#if defined(RGBF32_DELTA_LOOKUP)
-    device const uchar *workspace [[buffer(11)]],
-#endif
-    constant const uint *activity [[buffer(12)]],
-    constant const float *levels_low [[buffer(17)]],
-#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
-    constant uchar *dither_parameters [[buffer(13)]],
-    device const float *noise [[buffer(14)]],
-    device const uchar *gradient [[buffer(15)]],
-    constant const float *weights [[buffer(16)]],
-#endif
-    uint gid [[thread_position_in_grid]])
+#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL) && !defined(RGBF32_DELTA_LOOKUP)
+/* Exhaustive positional lookup has no table. Certify the winner against
+ * the runner-up with the same query-error bound as the point programs. */
+static uint
+rgbf32_retained_exhaustive(float3 query, constant packed_float3 *palette,
+    uint colors, float error)
 {
-    if (gid >= params.pixels) return;
+    float best = INFINITY, next = INFINITY;
+    uint index = colors;
+    for (uint i = 0; i < colors; ++i) {
+        float3 gap = query - float3(palette[i]);
+        float distance = (gap.x * gap.x + gap.y * gap.y) + gap.z * gap.z;
+        if (!isfinite(distance)) return colors;
+        if (distance < best) {
+            next = best;
+            best = distance;
+            index = i;
+        } else {
+            next = min(next, distance);
+        }
+    }
+    if (isfinite(next) && next - best <=
+            next * 0x1p-19f + 0x1p-118f + 4.0f * sqrt(next) * error)
+        return colors;
+    return index;
+}
+#endif
+
+struct rgbf32_delta_sample {
+    float3 query, error, comparison, comparison_error;
+    uchar3 old;
+    uchar decision;
+    bool have_history;
+};
+
+static rgbf32_delta_sample rgbf32_delta_prepare(uint gid,
+    device const packed_float3 *pixels,
+    constant rgbf32_delta_params &params,
+    device const packed_uchar3 *history, device const uchar *valid,
+    constant const float *levels, constant const float *levels_low,
+    constant const uint *thresholds, constant const uint *activity
+#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
+    , constant uchar *dither_parameters, device const float *noise,
+    device const uchar *gradient, constant const float *weights
+#endif
+    )
+{
+    if (gid >= params.pixels)
+        return {float3(INFINITY), float3(0), float3(0), float3(0),
+                uchar3(0), 0, false};
     uint x = gid % params.width, y = gid / params.width;
     float3 query = float3(pixels[gid]);
     float3 error = float3(0.0f);
@@ -159,33 +178,148 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
         decision = uncertain_luma ? 255 : rgbf32_delta_early(comparison,
             retained, comparison_error, levels[code], levels_low[code]);
     }
-#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
-    if (decision == 1 || decision == 3) {
+    if (params.allow_omission && (decision == 1 || decision == 3))
+        query = float3(INFINITY);
+#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL) && \
+        !defined(RGBF32_DELTA_PREINDEXED)
+    else if (params.compare_query == 0)
+        query = rgbf32_retained_query(query, x, y, dither_parameters, noise,
+            gradient, weights, error);
+#endif
+    return {query, error, comparison, comparison_error, old, decision,
+            have_history};
+}
+
+static void rgbf32_delta_publish(uint gid, uint index,
+    thread const rgbf32_delta_sample &sample,
+    constant rgbf32_delta_params &params,
+    device uchar *indexes, device uchar *skip,
+    device atomic_uint *uncertain, constant const packed_uchar3 *wire,
+    constant const float *levels)
+{
+    uchar decision = sample.decision;
+    if (params.allow_omission && (decision == 1 || decision == 3)) {
         // Omitted indices are never consumed by retention or SIXEL output.
         indexes[gid] = 0;
         skip[gid] = decision;
         return;
     }
-    if (params.compare_query == 0)
-        query = rgbf32_retained_query(query, x, y, dither_parameters, noise,
-            gradient, weights, error);
-#endif
-#if defined(RGBF32_DELTA_LOOKUP)
-    uint index = lookup_rgbf32_certified(query, palette, params.colors,
-        workspace, 2.0f * (error.x + error.y + error.z));
-#else
-    uint index = rgbf32_none_index(query, palette, params.colors);
-#endif
     if (index >= params.colors) {
         // 254 requests lookup and retention. 255 requests retention only.
         decision = 254;
-    } else if (have_history && decision == 0) {
-        decision = rgbf32_delta_nearest(comparison, old, uchar3(wire[index]),
-            levels, comparison_error);
+    } else if (sample.have_history && decision == 0) {
+        decision = rgbf32_delta_nearest(sample.comparison, sample.old,
+            uchar3(wire[index]), levels, sample.comparison_error);
     }
     if (decision >= 254)
         atomic_fetch_or_explicit(uncertain + (gid >> 5),
             1u << (gid & 31), memory_order_relaxed);
     indexes[gid] = uchar(index);
     skip[gid] = decision;
+}
+
+#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
+#define RETAINED_DITHER_ARGS , dither_parameters, noise, gradient, weights
+#else
+#define RETAINED_DITHER_ARGS
+#endif
+#define RETAINED_SAMPLE(i) rgbf32_delta_prepare(i, pixels, params, history, \
+    valid, levels, levels_low, thresholds, activity RETAINED_DITHER_ARGS)
+
+static float rgbf32_delta_query_bound(float3 error)
+{
+    return 2.0f * (error.x + error.y + error.z);
+}
+
+/* Accel: DITHER-NONE metal-fp32 */
+#if defined(RGBF32_DELTA_PREINDEXED)
+kernel void sixel_gpu_palette_rgbf32_fhedt_delta(
+#elif defined(RGBF32_DELTA_LOOKUP)
+kernel void sixel_gpu_palette_rgbf32_lookup_delta(
+#else
+kernel void sixel_gpu_palette_rgbf32_none_delta(
+#endif
+    device const packed_float3 *pixels [[buffer(0)]],
+    constant const packed_float3 *palette [[buffer(1)]],
+    device uchar *indexes [[buffer(2)]],
+    constant rgbf32_delta_params &params [[buffer(3)]],
+    device uchar *skip [[buffer(4)]],
+    device const packed_uchar3 *history [[buffer(5)]],
+    device const uchar *valid [[buffer(6)]],
+    constant const packed_uchar3 *wire [[buffer(7)]],
+    constant const float *levels [[buffer(8)]],
+    device atomic_uint *uncertain [[buffer(9)]],
+    constant const uint *thresholds [[buffer(10)]],
+#if defined(RGBF32_DELTA_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+    device const uchar *workspace [[buffer(11)]],
+#endif
+    constant const uint *activity [[buffer(12)]],
+    constant const float *levels_low [[buffer(17)]],
+#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
+    constant uchar *dither_parameters [[buffer(13)]],
+    device const float *noise [[buffer(14)]],
+    device const uchar *gradient [[buffer(15)]],
+    constant const float *weights [[buffer(16)]],
+#endif
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    uint2 position [[thread_position_in_grid]],
+    uint2 grid_group [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint group [[simdgroup_index_in_threadgroup]],
+    uint groups [[simdgroups_per_threadgroup]])
+#else
+    uint gid [[thread_position_in_grid]])
+#endif
+{
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    threadgroup uchar candidates[4][256];
+    uint gid = position.x;
+    uint second = params.pixels;
+    if (params.colors > 32u) {
+        uint2 origin = uint2((grid_group.x * groups + group) * 8u,
+                            grid_group.y * 8u);
+        if (origin.x >= params.width) return;
+        uint2 xy = origin + uint2(lane & 7u, lane / 8u);
+        gid = xy.x < params.width && xy.y < params.height
+            ? xy.y * params.width + xy.x : params.pixels;
+        xy.y += 4u;
+        if (xy.x < params.width && xy.y < params.height)
+            second = xy.y * params.width + xy.x;
+    }
+    rgbf32_delta_sample a = RETAINED_SAMPLE(gid);
+    rgbf32_delta_sample b = RETAINED_SAMPLE(second);
+    // Padded and early-keep lanes still participate in the tile reduction.
+    uint2 index = lookup_rgbf32_tile_pair(a.query,
+        rgbf32_delta_query_bound(a.error), b.query,
+        rgbf32_delta_query_bound(b.error), palette, params.colors,
+        candidates[group], lane);
+    if (gid < params.pixels)
+        rgbf32_delta_publish(gid, index.x, a, params, indexes, skip,
+            uncertain, wire, levels);
+    if (second < params.pixels)
+        rgbf32_delta_publish(second, index.y, b, params, indexes, skip,
+            uncertain, wire, levels);
+#else
+    if (gid >= params.pixels) return;
+    rgbf32_delta_sample sample = RETAINED_SAMPLE(gid);
+    if (params.allow_omission &&
+            (sample.decision == 1 || sample.decision == 3)) {
+        indexes[gid] = 0;
+        skip[gid] = sample.decision;
+        return;
+    }
+#if defined(RGBF32_DELTA_PREINDEXED)
+    uint index = indexes[gid];
+#elif defined(RGBF32_DELTA_LOOKUP)
+    uint index = lookup_rgbf32_certified(sample.query, palette, params.colors,
+        workspace, rgbf32_delta_query_bound(sample.error));
+#elif defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
+    uint index = rgbf32_retained_exhaustive(sample.query, palette,
+        params.colors, rgbf32_delta_query_bound(sample.error));
+#else
+    uint index = rgbf32_none_index(sample.query, palette, params.colors);
+#endif
+    rgbf32_delta_publish(gid, index, sample, params, indexes, skip,
+        uncertain, wire, levels);
+#endif
 }

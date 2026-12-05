@@ -12818,13 +12818,12 @@ sixel_encoder_output_without_macro(
         !sixel_encoder_frame_has_transparent_mask(frame) &&
         sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
 #if defined(HAVE_METAL)
-    /* The retained positional pass reads the prepared frame, and publishes
+    /* The retained delta pass reads the prepared frame and publishes
      * indexes and omissions in its own shared planes. Bind native FP32
      * storage directly rather than staging it through two full-frame copies. */
     if (!metal_input && encoder->sixdelta_enabled &&
             pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
             frame_colorspace == SIXEL_COLORSPACE_SRGB &&
-            dither->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
             sixel_gpu_retained_metal_float32_supports(dither->lut_policy,
                 dither->method_for_diffuse) &&
             (dither->gpu_policy == SIXEL_GPU_POLICY_FORCE ||

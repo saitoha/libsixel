@@ -898,7 +898,7 @@ sixel_dither_bluenoise_metal_float32_run(sixel_dither_t *dither,
     component.noise = tile;
     component.noise_size = sizeof(tile);
     component.weights = weights;
-    return sixel_gpu_retained_metal_float32_run(dither->palette, run,
+    return sixel_gpu_retained_metal_float32_run(dither, run,
         lookup, &component);
 }
 

@@ -64,7 +64,7 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
             return sixel_dither_bluenoise_metal_float32_run(dither, graph->run,
                 dither->lut_policy);
         default:
-            return sixel_dither_none_metal_float32_run(dither->palette,
+            return sixel_dither_none_metal_float32_run(dither,
                 graph->run, dither->lut_policy);
         }
     }
