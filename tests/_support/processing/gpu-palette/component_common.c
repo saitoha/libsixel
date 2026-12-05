@@ -1,4 +1,7 @@
 /* SPDX-License-Identifier: MIT */
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
 #include "component_common.h"
@@ -65,6 +68,28 @@ static sixel_gpu_device_vtbl_t const fixture_device_vtbl = {
     fixture_device_ref, fixture_device_ref, fixture_format, fixture_allocate
 };
 
+/* NONE providers are built per backend. Use a matching mock device so
+ * their cache contract can be checked without physical GPU access. */
+static char const *
+fixture_none_format(sixel_gpu_device_interface_t const *self)
+{
+    (void)self;
+#if defined(HAVE_METAL)
+    return "metal.lookup-rgb8.v1";
+#elif defined(HAVE_VULKAN)
+    return "vulkan.lookup-rgb8.v1";
+#elif defined(HAVE_WEBGPU)
+    return "webgpu.lookup-rgb8.v1";
+#else
+    return NULL;
+#endif
+}
+
+static sixel_gpu_device_vtbl_t const fixture_none_device_vtbl = {
+    fixture_device_ref, fixture_device_ref, fixture_none_format,
+    fixture_allocate
+};
+
 int
 gpu_component_set_palette(gpu_component_fixture_t *fixture, unsigned char r)
 {
@@ -111,6 +136,10 @@ gpu_component_open(gpu_component_fixture_t *fixture, int kind)
         return 0;
     memset(&configuration, 0, sizeof(configuration));
     configuration.kind = policies[kind];
+    if (configuration.kind == SIXEL_LUT_POLICY_NONE) {
+        fixture->device.vtbl = &fixture_none_device_vtbl;
+        fixture->other_device.vtbl = &fixture_none_device_vtbl;
+    }
     configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
     configuration.fhedt_resolution = 64;
     configuration.fhedt_refine = 1;

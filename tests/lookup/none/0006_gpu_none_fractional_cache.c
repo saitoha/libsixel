@@ -1,4 +1,7 @@
 /* SPDX-License-Identifier: MIT */
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#endif
 #include "tests/_support/processing/gpu-palette/component_common.h"
 
 /* Precision belongs to the immutable plan's cache key. A byte plan held
@@ -6,6 +9,7 @@
 int
 test_gpu_none_fractional_cache(int argc, char **argv)
 {
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN) || defined(HAVE_WEBGPU)
     gpu_component_fixture_t f;
     sixel_gpu_lookup_program_view_t byte_view, fractional_view;
     int result;
@@ -28,4 +32,9 @@ test_gpu_none_fractional_cache(int argc, char **argv)
 end:
     gpu_component_close(&f);
     return result;
+#else
+    (void)argc;
+    (void)argv;
+    return 77;
+#endif
 }

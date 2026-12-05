@@ -14,7 +14,9 @@ mkdir "$fixture/include" "$fixture/src" "$fixture/src/generated-metal"
 : > "$fixture/include/sixel.h"
 printf '%s\n' 'typedef int nested_type;' '#if 0' \
     '#include "outer.inc.h"' '#endif' '#if ACTIVE' \
-    '#include "outer.inc.h"' '#endif' > "$fixture/src/owner.c"
+    '#include "outer.inc.h"' '#endif' \
+    'static char continued_shader[] = {' "#include \\" \
+    '    <generated-metal/continued.inc.h>' '};' > "$fixture/src/owner.c"
 printf '%s\n' 'static nested_type nested_outer;' \
     '#include "inner.inc.h"' > "$fixture/src/outer.inc.h"
 printf '%s\n' 'static nested_type nested_inner;' \
@@ -23,6 +25,8 @@ printf '%s\n' 'static nested_type nested_inner;' \
     > "$fixture/src/inner.inc.h"
 printf '%s\n' '0x61, 0x00 /* nested_shader_bytes */' \
     > "$fixture/src/generated-metal/nested.inc.h"
+printf '%s\n' '0x62, 0x00 /* continued_shader_bytes */' \
+    > "$fixture/src/generated-metal/continued.inc.h"
 sh "$src_root/tools/gen-amalgamation.sh" "$fixture/sixel.c" \
     "$fixture" "$fixture" >&2 || {
     echo 'not ok 1 - nested fragment generation'
@@ -43,10 +47,12 @@ awk '
     inner++
 }
 /nested_shader_bytes/ { if (inner != bytes + 1) bad = 1; bytes++ }
+/continued_shader_bytes/ { if (bytes != 2) bad = 1; continued++ }
 /^# *include.*(outer.inc.h|inner.inc.h|generated-metal)/ { bad = 1 }
+/^[[:space:]]*<generated-metal\// { bad = 1 }
 END {
     exit bad || outer != 2 || inner != 2 || bytes != 2 ||
-        outer_guard != 2 || inner_guard != 2
+        outer_guard != 2 || inner_guard != 2 || continued != 1
 }
 ' "$fixture/sixel.c" || {
     echo 'not ok 1 - nested fragments must retain both conditional sites'

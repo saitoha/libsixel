@@ -25,7 +25,7 @@ test_ordered_metal_rgbf32_indexes(int argc, char **argv)
         0.0f, 1.0f, 0.0f,
         0.0f, 0x1.000002p+0f, 0.0f
     };
-    static float const queries[] = {
+    float const queries[] = {
         -0.125f, 0.0f, 0.0f,
         -0x1.fcp-4f, 0.0f, 0.0f,
         -0x1.fep-4f, 0.0f, 0.0f,

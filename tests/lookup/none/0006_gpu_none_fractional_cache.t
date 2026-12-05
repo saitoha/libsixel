@@ -3,7 +3,14 @@
 set -eux
 echo "1..1"
 set -v
-${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu/none_fractional_cache || {
+status=0
+${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu/none_fractional_cache ||
+    status=$?
+test "$status" -ne 77 || {
+    printf '\n%s\n' 'ok 1 # SKIP GPU lookup backend is unavailable'
+    exit 0
+}
+test "$status" -eq 0 || {
     printf '\n%s\n' "not ok 1 - none fractional cache"
     exit 0
 }

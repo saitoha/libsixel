@@ -449,6 +449,12 @@ BEGIN {
     inline_once["stb_image_write.h"] = 1;
 }
 {
+    # Match a continued include as the C preprocessor sees it. The long
+    # generated shader paths can span two physical lines in their C owner.
+    while ($0 ~ /^[ \t]*#[ \t]*include[ \t]+.*\\$/) {
+        if (getline continuation <= 0) break;
+        $0 = substr($0, 1, length($0) - 1) continuation;
+    }
     if (emit_metal_include($0)) next;
     if ($0 ~ /^[ \t]*#pragma[ \t]+once[ \t]*$/) {
         print "/* #pragma once */";

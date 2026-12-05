@@ -3,7 +3,7 @@
 #include <string.h>
 #include "component_common.h"
 #include "src/encode-result.h"
-#include "src/dither-policy-none-cpu-8bit.h"
+#include "src/dither-policy-a-dither.h"
 
 typedef struct admission_probe {
     sixel_lookup_preparer_interface_t cpu;
@@ -96,13 +96,15 @@ lookup_admission_test(int policy, size_t threshold, SIXELSTATUS gpu_status,
     probe.gpu.vtbl = &admission_gpu_vtbl;
     probe.gpu_status = gpu_status;
     object = NULL;
-    if (sixel_dither_policy_none_8bit_new(fixture.allocator, &object)
+    /* This positional preparer calls the injected lookup on every build,
+     * including WASI. The test is about fallback after that lookup fails. */
+    if (sixel_dither_policy_a_dither_8bit_new(fixture.allocator, &object)
             != SIXEL_OK) goto end;
     dither = object;
     dither_request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
     dither_request.method_for_scan = SIXEL_SCAN_RASTER;
     dither_request.options.ncolors = 2;
-    dither_request.options.method_for_diffuse = SIXEL_DIFFUSE_NONE;
+    dither_request.options.method_for_diffuse = SIXEL_DIFFUSE_A_DITHER;
     if (dither->vtbl->prepare(dither, &dither_request) != SIXEL_OK) goto end;
     wire_request.definitions = definitions;
     wire_request.count = 2;
