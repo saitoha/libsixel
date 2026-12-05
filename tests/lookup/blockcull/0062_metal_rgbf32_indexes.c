@@ -10,7 +10,7 @@
 
 #include "src/gpu-palette.h"
 #include "src/gpu-program.h"
-#include "src/lookup-policy-blockcull.h"
+#include "src/lookup-policy-blockcull-cpu-float32.h"
 
 int
 test_blockcull_metal_rgbf32_indexes(int argc, char **argv)

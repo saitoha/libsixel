@@ -6,10 +6,8 @@
 #include <sixel.h>
 #include <6cells.h>
 #include "src/encode-result.h"
-#include "src/dither-policy-lso2-gpu.h"
-#include "src/lookup-policy-ordered-gpu.h"
-#include "src/lookup-policy-vptree-gpu.h"
-#include "src/gpu-program.h"
+#include "src/lookup-policy-gpu.h"
+#include "src/dither-policy-gpu.h"
 #include "src/palette.h"
 #include "src/frame.h"
 #include "src/delta-residual.h"

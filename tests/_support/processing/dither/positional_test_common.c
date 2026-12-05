@@ -12,9 +12,12 @@
 #include "src/lookup-policy.h"
 #include "src/encoder.h"
 #include "src/palette.h"
-#include "src/dither-policy-a-dither.h"
-#include "src/dither-policy-x-dither.h"
-#include "src/dither-policy-bluenoise.h"
+#include "src/dither-policy-a-dither-cpu-8bit.h"
+#include "src/dither-policy-a-dither-cpu-float32.h"
+#include "src/dither-policy-x-dither-cpu-8bit.h"
+#include "src/dither-policy-x-dither-cpu-float32.h"
+#include "src/dither-policy-bluenoise-cpu-8bit.h"
+#include "src/dither-policy-bluenoise-cpu-float32.h"
 #include "positional_reference.h"
 
 static double

@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "src/gpu-palette.h"
-#include "src/lookup-policy-ordered.h"
+#include "src/lookup-policy-ordered-cpu-float32.h"
 
 int
 test_ordered_metal_rgbf32_indexes(int argc, char **argv)

@@ -1,6 +1,6 @@
 # Dithering: `fs` on the GPU
 
-The GPU component of `fs` (`dither/fs.gpu`) runs the Floyd-Steinberg kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. It is a separate component from the CPU `fs` dither and from every other GPU diffusion component; it shares no solver code with them. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
+The RGB8 GPU components for `fs` (`dither/fs.<backend>.8bit`) run the Floyd-Steinberg kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. They are separate components from the CPU `fs` dither and from every other GPU diffusion component. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
 
 ## Selection and supported inputs
 

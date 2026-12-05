@@ -8,7 +8,7 @@
  * Accel: KMEANS-RESIDENT-PACK vulkan
  * Accel: KMEANS-RESIDENT-PCA vulkan
  * Accel: KMEANS-RESIDENT-SNAP vulkan
- * vulkan-companion: lookup-policy-6bit-gpu.glsl
+ * vulkan-companion: lookup-policy-6bit-vulkan-8bit.glsl
  * vulkan-stages: resident_histogram resident_count resident_prefix
  * vulkan-stages: resident_compact resident_moments resident_axis resident_tiles
  * vulkan-stages: resident_merge resident_seed resident_score resident_objective

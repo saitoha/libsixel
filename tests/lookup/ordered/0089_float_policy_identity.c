@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#include "src/lookup-policy-ordered.h"
+#include "src/lookup-policy-ordered-cpu-float32.h"
 
 int
 test_ordered_float_policy_identity(int argc, char **argv)

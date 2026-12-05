@@ -61,7 +61,7 @@
 #include "lookup-policy-gpu.h"
 #include "loader-common.h"
 #include "lookup-policy.h"
-#include "lookup-policy-fhedt.h"
+#include "lookup-policy-fhedt-cpu-8bit.h"
 #include "oklch-lattice256.h"
 #include "dither-policy.h"
 #include "timer.h"
@@ -716,40 +716,6 @@ sixel_dither_prepare_lookup_policy(
     return SIXEL_OK;
 }
 
-/* Each diffusion method owns its GPU component; the method selects the
- * class, and no component solves another method's kernel. */
-static SIXELSTATUS
-sixel_dither_gpu_component_new(sixel_allocator_t *allocator, int method,
-    sixel_gpu_dither_preparer_interface_t **result)
-{
-    SIXELSTATUS status;
-    sixel_factory_t *factory;
-    void *service;
-    char const *classid;
-
-    *result = NULL;
-    switch (method) {
-    case SIXEL_DIFFUSE_LSO2: classid = "dither/lso2.gpu"; break;
-    case SIXEL_DIFFUSE_FS: classid = "dither/fs.gpu"; break;
-    case SIXEL_DIFFUSE_ATKINSON: classid = "dither/atkinson.gpu"; break;
-    case SIXEL_DIFFUSE_JAJUNI: classid = "dither/jajuni.gpu"; break;
-    case SIXEL_DIFFUSE_STUCKI: classid = "dither/stucki.gpu"; break;
-    case SIXEL_DIFFUSE_BURKES: classid = "dither/burkes.gpu"; break;
-    case SIXEL_DIFFUSE_SIERRA1: classid = "dither/sierra1.gpu"; break;
-    case SIXEL_DIFFUSE_SIERRA2: classid = "dither/sierra2.gpu"; break;
-    case SIXEL_DIFFUSE_SIERRA3: classid = "dither/sierra3.gpu"; break;
-    default: return SIXEL_FEATURE_ERROR;
-    }
-    service = NULL;
-    status = sixel_components_getservice("services/factory", &service);
-    if (SIXEL_FAILED(status)) return status;
-    factory = (sixel_factory_t *)service;
-    status = factory->vtbl->create(factory, classid, allocator,
-        (void **)result);
-    factory->vtbl->unref(factory);
-    return status;
-}
-
 static SIXELSTATUS
 sixel_dither_prepare_dither_policy(
     sixel_dither_t *dither,
@@ -786,8 +752,8 @@ sixel_dither_prepare_dither_policy(
             dither->gpu_dither = NULL;
         }
         if (dither->gpu_dither == NULL) {
-            status = sixel_dither_gpu_component_new(dither->allocator,
-                dither->method_for_diffuse, &dither->gpu_dither);
+            status = sixel_gpu_dither_byte_create(dither->allocator,
+                dither->method_for_diffuse, NULL, &dither->gpu_dither);
             if (SIXEL_FAILED(status)) return status;
             dither->gpu_dither_method = dither->method_for_diffuse;
         }
@@ -819,7 +785,8 @@ sixel_dither_prepare_dither_policy(
 
     /* Positional components coexist with the CPU fallback. Error diffusion
      * still chooses its GPU-only working palette in the branch above. */
-    if (dither->gpu_policy != SIXEL_GPU_POLICY_OFF) {
+    if (dither->gpu_policy != SIXEL_GPU_POLICY_OFF &&
+            sixel_gpu_dither_byte_program(dither->method_for_diffuse) != NULL) {
         status = sixel_gpu_dither_byte_create(dither->allocator,
             dither->method_for_diffuse, NULL, &dither->gpu_dither);
         if (status == SIXEL_OK) {

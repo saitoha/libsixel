@@ -58,7 +58,7 @@
 #include "loader-common.h"
 #include "lookup-fhedt-float32.h"
 #include "lookup-fhedt-distances.h"
-#include "lookup-policy-fhedt.h"
+#include "lookup-policy-fhedt-cpu-8bit.h"
 #include "pixelformat.h"
 #include "timeline-logger.h"
 #include "threading.h"

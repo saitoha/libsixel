@@ -2,11 +2,11 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
+#include "dither-policy-none-webgpu-8bit.h"
 #if defined(HAVE_WEBGPU)
 #include <math.h>
 #include "frame.h"
 #include <string.h>
-#include "dither-policy-none-webgpu-8bit.h"
 #include "gpu-palette.h"
 #include "encode-result.h"
 #include "palette.h"
@@ -17,7 +17,7 @@
 static char const *const d_none_w8_prefix[] = { NULL };
 static char const *const d_none_w8_suffix[] = {
 #include <dither-policy-none-webgpu-8bit-wgsl.inc.h>
-#include <gpu-palette-wgsl.inc.h>
+#include <gpu-palette-webgpu-8bit-prefix-wgsl.inc.h>
 };
 static char const *const d_none_w8_legacy[] = { NULL };
 

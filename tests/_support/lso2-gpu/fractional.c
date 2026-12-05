@@ -187,7 +187,7 @@ fail:
 }
 
 static sixel_gpu_lookup_preparer_vtbl_t const probe_provider_vtbl = {
-    probe_provider_ref, probe_provider_unref, probe_prepare
+    probe_provider_ref, probe_provider_unref, probe_prepare, NULL
 };
 
 /* Quarter coordinates have exact float squared distances: multiplying by

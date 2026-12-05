@@ -11,7 +11,6 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
-#include "dither-policy-lso2-gpu.h"
 #include "dither-policy-lso2-metal-8bit.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
@@ -1279,4 +1278,5 @@ sixel_dither_lso2_gpu_metal_prepare(sixel_allocator_t *allocator,
     }
     return status;
 }
+
 #endif /* defined(HAVE_METAL) */

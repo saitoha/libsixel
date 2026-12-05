@@ -11,7 +11,7 @@
 #include "src/dither.h"
 #include "src/dither-policy-private.h"
 #include "src/gpu-palette.h"
-#include "src/lookup-policy-ordered-gpu.h"
+#include "src/lookup-policy-gpu.h"
 #include "src/encoder.h"
 #include "src/sixel_decode_pixels.h"
 #include "src/compat_stub.h"
@@ -233,8 +233,10 @@ delta_compare_pixel_test(int method, int native, int gpu, int gate)
         request.residual_mask = &selection;
         if (gpu == 2) {
             DC_CHECK(sixel_gpu_device_acquire(&device) == SIXEL_OK);
-            DC_CHECK(sixel_gpu_lookup_ordered_create(dither->allocator,
-                &provider) == SIXEL_OK);
+            DC_CHECK(sixel_gpu_lookup_select(dither->allocator,
+                &(sixel_lookup_policy_configuration_t) {
+                    .kind = SIXEL_LUT_POLICY_ORDERED
+                }, device, &provider) == SIXEL_OK);
             lookup.working_palette = dither->palette;
             lookup.ncolors = 2;
             lookup.pixelformat = SIXEL_PIXELFORMAT_RGB888;

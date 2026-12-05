@@ -2,9 +2,9 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
+#include "lookup-policy-none-webgpu-8bit.h"
 #if defined(HAVE_WEBGPU)
 #include <string.h>
-#include "lookup-policy-none-webgpu-8bit.h"
 #include "threading.h"
 #include "sixel_atomic.h"
 static char const *const none_w8_chunks[] = {
@@ -291,7 +291,7 @@ none_w8_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
 }
 
 static sixel_gpu_lookup_preparer_vtbl_t const none_w8_vtbl = {
-    none_w8_ref, none_w8_unref, none_w8_prepare
+    none_w8_ref, none_w8_unref, none_w8_prepare, NULL
 };
 
 SIXELSTATUS

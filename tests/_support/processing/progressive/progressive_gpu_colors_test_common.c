@@ -10,7 +10,7 @@
 #include <sixel.h>
 #include "src/encoder.h"
 #include "src/progressive.h"
-#include "src/dither-policy-bluenoise.h"
+#include "src/dither-policy-bluenoise-cpu-8bit.h"
 #include "src/sixel_decode_pixels.h"
 
 /* The public statistic must identify the backend this build executes. */

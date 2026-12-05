@@ -13,9 +13,9 @@
 #include "dither-policy-private.h"
 #include "src/lookup-policy.h"
 #include "src/palette.h"
-#include "src/dither-policy-a-dither.h"
-#include "src/dither-policy-x-dither.h"
-#include "src/dither-policy-bluenoise.h"
+#include "src/dither-policy-a-dither-cpu-float32.h"
+#include "src/dither-policy-x-dither-cpu-float32.h"
+#include "src/dither-policy-bluenoise-cpu-float32.h"
 
 typedef struct dn_stream {
     char bytes[65536];

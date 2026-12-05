@@ -51,7 +51,7 @@
 #include "allocator.h"
 #include "cpu.h"
 #include "loader-common.h"
-#include "lookup-policy-ordered.h"
+#include "lookup-policy-ordered-cpu-8bit.h"
 #include "lookup-vptree-8bit.h"
 #include "sixel_atomic.h"
 #include "status.h"

@@ -10,7 +10,7 @@
 #include "src/dither.h"
 #include "dither-policy-private.h"
 #include "src/lookup-policy.h"
-#include "src/dither-policy-fs.h"
+#include "src/dither-policy-fs-cpu-float32.h"
 
 static float captured_float;
 static int calls_float;

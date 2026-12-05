@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "progressive-apply.h"
-#include "dither-policy-bluenoise.h"
+#include "dither-policy-bluenoise-cpu-8bit.h"
 
 /* Keep packing, device work and acceptance bounded so the owner can check
  * cancellation, deadlines and ordinary-operation priority between batches. */

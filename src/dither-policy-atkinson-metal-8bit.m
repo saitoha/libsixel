@@ -11,7 +11,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
-#include "dither-policy-atkinson-gpu.h"
+#include <math.h>
 #include "dither-policy-atkinson-metal-8bit.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
@@ -1263,4 +1263,5 @@ sixel_dither_atkinson_gpu_metal_prepare(
     }
     return status;
 }
+
 #endif /* defined(HAVE_METAL) */

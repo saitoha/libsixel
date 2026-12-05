@@ -2301,6 +2301,8 @@ struct sixel_gpu_lookup_plan_interface {
  * failures and must not be disguised as a reason to retry on the CPU.
  * The composer validates/compiles the returned program during preparation.
  * It never branches on logical_name or the concrete policy's enum value. */
+    /* Optional one-time configuration before publishing the preparer.
+     * Fixed policies leave this slot empty. */
 typedef struct sixel_gpu_lookup_preparer_interface
     sixel_gpu_lookup_preparer_interface_t;
 
@@ -2330,6 +2332,8 @@ typedef struct sixel_gpu_lookup_preparer_interface
  *     [const]
  *     SIXELSTATUS prepare(in lookup_execution_request const *request,
  *         in gpu_device *device, out gpu_lookup_plan **plan);
+ *     [mutates]
+ *     SIXELSTATUS configure(in lookup_policy_configuration const *configuration);
  * };
  */
 
@@ -2341,6 +2345,9 @@ typedef struct sixel_gpu_lookup_preparer_vtbl {
         sixel_lookup_execution_request_t const *request,
         sixel_gpu_device_interface_t *device,
         sixel_gpu_lookup_plan_interface_t **plan);
+    SIXELSTATUS (*configure)(
+        sixel_gpu_lookup_preparer_interface_t *self,
+        sixel_lookup_policy_configuration_t const *configuration);
 } sixel_gpu_lookup_preparer_vtbl_t;
 
 struct sixel_gpu_lookup_preparer_interface {
@@ -2885,6 +2892,30 @@ struct sixel_gpu_cell_lookup_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("lookup/5bit.metal.8bit")]
+ * coclass lookup_policy_5bit_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/5bit.vulkan.8bit")]
+ * coclass lookup_policy_5bit_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/5bit.webgpu.8bit")]
+ * coclass lookup_policy_5bit_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("lookup/5bit.metal.float32")]
  * coclass lookup_policy_5bit_metal_float32 {
  *     [default] interface gpu_cell_lookup_rgbf32;
@@ -2893,9 +2924,57 @@ struct sixel_gpu_cell_lookup_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("lookup/6bit.metal.8bit")]
+ * coclass lookup_policy_6bit_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/6bit.vulkan.8bit")]
+ * coclass lookup_policy_6bit_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/6bit.webgpu.8bit")]
+ * coclass lookup_policy_6bit_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("lookup/6bit.metal.float32")]
  * coclass lookup_policy_6bit_metal_float32 {
  *     [default] interface gpu_cell_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/certlut.metal.8bit")]
+ * coclass lookup_policy_certlut_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/certlut.vulkan.8bit")]
+ * coclass lookup_policy_certlut_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/certlut.webgpu.8bit")]
+ * coclass lookup_policy_certlut_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
  * };
  */
 
@@ -2966,9 +3045,57 @@ struct sixel_gpu_point_lookup_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("lookup/eytzinger.metal.8bit")]
+ * coclass lookup_policy_eytzinger_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/eytzinger.vulkan.8bit")]
+ * coclass lookup_policy_eytzinger_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/eytzinger.webgpu.8bit")]
+ * coclass lookup_policy_eytzinger_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("lookup/eytzinger.metal.float32")]
  * coclass lookup_policy_eytzinger_metal_float32 {
  *     [default] interface gpu_point_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/vptree.metal.8bit")]
+ * coclass lookup_policy_vptree_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/vptree.vulkan.8bit")]
+ * coclass lookup_policy_vptree_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/vptree.webgpu.8bit")]
+ * coclass lookup_policy_vptree_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
  * };
  */
 
@@ -2982,6 +3109,30 @@ struct sixel_gpu_point_lookup_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("lookup/rbc.metal.8bit")]
+ * coclass lookup_policy_rbc_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/rbc.vulkan.8bit")]
+ * coclass lookup_policy_rbc_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/rbc.webgpu.8bit")]
+ * coclass lookup_policy_rbc_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("lookup/rbc.metal.float32")]
  * coclass lookup_policy_rbc_metal_float32 {
  *     [default] interface gpu_point_lookup_rgbf32;
@@ -2990,9 +3141,57 @@ struct sixel_gpu_point_lookup_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("lookup/mahalanobis.metal.8bit")]
+ * coclass lookup_policy_mahalanobis_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/mahalanobis.vulkan.8bit")]
+ * coclass lookup_policy_mahalanobis_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/mahalanobis.webgpu.8bit")]
+ * coclass lookup_policy_mahalanobis_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("lookup/mahalanobis.metal.float32")]
  * coclass lookup_policy_mahalanobis_metal_float32 {
  *     [default] interface gpu_point_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/delaunay.metal.8bit")]
+ * coclass lookup_policy_delaunay_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/delaunay.vulkan.8bit")]
+ * coclass lookup_policy_delaunay_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/delaunay.webgpu.8bit")]
+ * coclass lookup_policy_delaunay_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
  * };
  */
 
@@ -3074,6 +3273,30 @@ struct sixel_gpu_fhedt_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("lookup/fhedt.metal.8bit")]
+ * coclass lookup_policy_fhedt_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/fhedt.vulkan.8bit")]
+ * coclass lookup_policy_fhedt_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/fhedt.webgpu.8bit")]
+ * coclass lookup_policy_fhedt_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("lookup/fhedt.metal.float32")]
  * coclass lookup_policy_fhedt_metal_float32 {
  *     [default] interface gpu_fhedt_rgbf32;
@@ -3082,9 +3305,57 @@ struct sixel_gpu_fhedt_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("lookup/gridlut.metal.8bit")]
+ * coclass lookup_policy_gridlut_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/gridlut.vulkan.8bit")]
+ * coclass lookup_policy_gridlut_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/gridlut.webgpu.8bit")]
+ * coclass lookup_policy_gridlut_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("lookup/gridlut.metal.float32")]
  * coclass lookup_policy_gridlut_metal_float32 {
  *     [default] interface gpu_cell_lookup_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/ordered.metal.8bit")]
+ * coclass lookup_policy_ordered_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/ordered.vulkan.8bit")]
+ * coclass lookup_policy_ordered_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/ordered.webgpu.8bit")]
+ * coclass lookup_policy_ordered_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
  * };
  */
 
@@ -3150,6 +3421,30 @@ typedef struct sixel_gpu_blockcull_rgbf32_vtbl {
 struct sixel_gpu_blockcull_rgbf32_interface {
     sixel_gpu_blockcull_rgbf32_vtbl_t const *vtbl;
 };
+
+/*
+ * IDL coclass:
+ * [classid("lookup/blockcull.metal.8bit")]
+ * coclass lookup_policy_blockcull_metal_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/blockcull.vulkan.8bit")]
+ * coclass lookup_policy_blockcull_vulkan_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("lookup/blockcull.webgpu.8bit")]
+ * coclass lookup_policy_blockcull_webgpu_8bit {
+ *     [default] interface gpu_lookup_preparer;
+ * };
+ */
 
 /*
  * IDL coclass:
@@ -4108,96 +4403,288 @@ struct sixel_gpu_lso2_dither_rgbf32_interface {
 
 /*
  * IDL coclass:
- * [classid("dither/a_dither.gpu")]
- * coclass dither_policy_a_dither_gpu {
+ * [classid("dither/a_dither.metal.8bit")]
+ * coclass dither_policy_a_dither_metal_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/x_dither.gpu")]
- * coclass dither_policy_x_dither_gpu {
+ * [classid("dither/a_dither.vulkan.8bit")]
+ * coclass dither_policy_a_dither_vulkan_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/bluenoise.gpu")]
- * coclass dither_policy_bluenoise_gpu {
+ * [classid("dither/a_dither.webgpu.8bit")]
+ * coclass dither_policy_a_dither_webgpu_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/lso2.gpu")]
- * coclass dither_policy_lso2_gpu {
+ * [classid("dither/x_dither.metal.8bit")]
+ * coclass dither_policy_x_dither_metal_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/fs.gpu")]
- * coclass dither_policy_fs_gpu {
+ * [classid("dither/x_dither.vulkan.8bit")]
+ * coclass dither_policy_x_dither_vulkan_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/atkinson.gpu")]
- * coclass dither_policy_atkinson_gpu {
+ * [classid("dither/x_dither.webgpu.8bit")]
+ * coclass dither_policy_x_dither_webgpu_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/jajuni.gpu")]
- * coclass dither_policy_jajuni_gpu {
+ * [classid("dither/bluenoise.metal.8bit")]
+ * coclass dither_policy_bluenoise_metal_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/stucki.gpu")]
- * coclass dither_policy_stucki_gpu {
+ * [classid("dither/bluenoise.vulkan.8bit")]
+ * coclass dither_policy_bluenoise_vulkan_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/burkes.gpu")]
- * coclass dither_policy_burkes_gpu {
+ * [classid("dither/bluenoise.webgpu.8bit")]
+ * coclass dither_policy_bluenoise_webgpu_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/sierra1.gpu")]
- * coclass dither_policy_sierra1_gpu {
+ * [classid("dither/lso2.metal.8bit")]
+ * coclass dither_policy_lso2_metal_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/sierra2.gpu")]
- * coclass dither_policy_sierra2_gpu {
+ * [classid("dither/lso2.vulkan.8bit")]
+ * coclass dither_policy_lso2_vulkan_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */
 
 /*
  * IDL coclass:
- * [classid("dither/sierra3.gpu")]
- * coclass dither_policy_sierra3_gpu {
+ * [classid("dither/lso2.webgpu.8bit")]
+ * coclass dither_policy_lso2_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/fs.metal.8bit")]
+ * coclass dither_policy_fs_metal_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/fs.vulkan.8bit")]
+ * coclass dither_policy_fs_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/fs.webgpu.8bit")]
+ * coclass dither_policy_fs_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/atkinson.metal.8bit")]
+ * coclass dither_policy_atkinson_metal_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/atkinson.vulkan.8bit")]
+ * coclass dither_policy_atkinson_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/atkinson.webgpu.8bit")]
+ * coclass dither_policy_atkinson_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/jajuni.metal.8bit")]
+ * coclass dither_policy_jajuni_metal_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/jajuni.vulkan.8bit")]
+ * coclass dither_policy_jajuni_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/jajuni.webgpu.8bit")]
+ * coclass dither_policy_jajuni_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/stucki.metal.8bit")]
+ * coclass dither_policy_stucki_metal_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/stucki.vulkan.8bit")]
+ * coclass dither_policy_stucki_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/stucki.webgpu.8bit")]
+ * coclass dither_policy_stucki_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/burkes.metal.8bit")]
+ * coclass dither_policy_burkes_metal_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/burkes.vulkan.8bit")]
+ * coclass dither_policy_burkes_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/burkes.webgpu.8bit")]
+ * coclass dither_policy_burkes_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra1.metal.8bit")]
+ * coclass dither_policy_sierra1_metal_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra1.vulkan.8bit")]
+ * coclass dither_policy_sierra1_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra1.webgpu.8bit")]
+ * coclass dither_policy_sierra1_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra2.metal.8bit")]
+ * coclass dither_policy_sierra2_metal_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra2.vulkan.8bit")]
+ * coclass dither_policy_sierra2_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra2.webgpu.8bit")]
+ * coclass dither_policy_sierra2_webgpu_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra3.metal.8bit")]
+ * coclass dither_policy_sierra3_metal_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra3.vulkan.8bit")]
+ * coclass dither_policy_sierra3_vulkan_8bit {
+ *     [default] interface gpu_dither_preparer;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/sierra3.webgpu.8bit")]
+ * coclass dither_policy_sierra3_webgpu_8bit {
  *     [default] interface gpu_dither_preparer;
  * };
  */

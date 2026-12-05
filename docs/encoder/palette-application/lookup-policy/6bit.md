@@ -70,7 +70,7 @@ For dense opaque gamma RGBFLOAT32 with `-d none`, the [Metal FP32 component](../
 
 The Metal implementation is [lookup-policy-6bit-metal-8bit-host.inc.h](../../../../src/lookup-policy-6bit-metal-8bit-host.inc.h). The [execution map](../../execution-map/README.md) describes component ownership.
 
-GPU diffusion uses an independent fractional program in [`lookup-policy-6bit-gpu.c`](../../../../src/lookup-policy-6bit-gpu.c) and [`lookup-policy-6bit-metal-8bit-fractional.metal`](../../../../src/lookup-policy-6bit-metal-8bit-fractional.metal). Vulkan byte and fractional queries use the policy-owned [`lookup-policy-6bit-gpu.glsl`](../../../../src/lookup-policy-6bit-gpu.glsl) program. WebGPU byte and fractional queries share the [WGSL cell-table builder and lookup](../../../../src/lookup-policy-cell.wgsl). The continuous query selects the rounded `6bit` address directly, without an intermediate RGB8 rounding. Representatives remain the centers of the integer byte intervals, preserving the declared approximation. The table is completely prebuilt; there is no first-query memoization.
+GPU diffusion uses an independent fractional program in [`lookup-policy-6bit-metal-8bit.c`](../../../../src/lookup-policy-6bit-metal-8bit.c) and [`lookup-policy-6bit-metal-8bit-fractional.metal`](../../../../src/lookup-policy-6bit-metal-8bit-fractional.metal). Vulkan byte and fractional queries use the policy-owned [`lookup-policy-6bit-vulkan-8bit.glsl`](../../../../src/lookup-policy-6bit-vulkan-8bit.glsl) program. WebGPU byte and fractional queries share the [WGSL cell-table builder and lookup](../../../../src/lookup-policy-6bit-webgpu-8bit-cell.wgsl). The continuous query selects the rounded `6bit` address directly, without an intermediate RGB8 rounding. Representatives remain the centers of the integer byte intervals, preserving the declared approximation. The table is completely prebuilt; there is no first-query memoization.
 
 A process-wide idle slot belonging only to `6bit` shares completed workspace across preparers for Metal fractional queries and Vulkan byte/fractional queries, independent of CPU `shared_instance` and packing. Active bindings keep exclusive allocations and cannot overwrite another palette's table. Reuse requires matching device, palette count, ordered palette and successful completion. Completed solves return workspace to the slot while a deferred solution may still retain its frozen plan. The slot holds at most one idle 256 KiB allocation; in-flight plans may temporarily hold additional tables. The Metal byte executor retains its own cache. Neither cache can be borrowed, resized or invalidated by `5bit`.
 
@@ -92,7 +92,7 @@ The `shared_instance` suboption defaults to enabled. The larger table makes work
 
 `6bit` is a libsixel descriptive name derived from six address bits per RGB channel, not a literature algorithm name. It was introduced as a denser alternative to the historical 5-bit table.
 
-The implementation is [`lookup-policy-6bit.c`](../../../../src/lookup-policy-6bit.c). Selection and the non-RGB fallback are in [`lookup-policy.c`](../../../../src/lookup-policy.c).
+The implementation is [`lookup-policy-6bit-cpu-8bit.c`](../../../../src/lookup-policy-6bit-cpu-8bit.c). Selection and the non-RGB fallback are in [`lookup-policy.c`](../../../../src/lookup-policy.c).
 
 ## Test coverage
 

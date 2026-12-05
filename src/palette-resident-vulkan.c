@@ -72,7 +72,7 @@ typedef struct resident_binning {
 
 static char const *const resident_source[] = {
 #include "generated-vulkan/palette-kmeans-resident-shader.inc.h"
-#include "generated-vulkan/lookup-policy-6bit-gpu-shader.inc.h"
+#include "generated-vulkan/lookup-policy-6bit-vulkan-8bit-shader.inc.h"
 };
 static char const *const resident_lloyd_source[] = {
 #include "generated-vulkan/palette-kmeans-gpu-shader.inc.h"

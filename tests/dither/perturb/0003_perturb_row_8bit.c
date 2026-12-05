@@ -10,7 +10,7 @@
 #include "src/dither.h"
 #include "dither-policy-private.h"
 #include "src/lookup-policy.h"
-#include "src/dither-policy-fs.h"
+#include "src/dither-policy-fs-cpu-8bit.h"
 
 static unsigned char captured_8bit;
 static int calls_8bit;

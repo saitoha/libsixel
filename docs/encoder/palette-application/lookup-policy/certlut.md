@@ -154,7 +154,7 @@ Palette count, RGB bytes and device identity determine reuse. Metal byte mapping
 
 The injected provider owns its shader, construction, search and cache without depending on another lookup implementation. Shared [PaletteApply execution](../../execution-map/README.md#4-lookup-per-pixel-application-and-output) owns dither admission, transparency, delta and output publication. GPU-only preparation builds no CPU lookup and remains eligible when CPU instance sharing is disabled. Parallel CPU fallback with worker-local lookup uses the legacy adapter. When the caller selects or falls back to CPU, the existing CPU certlut guarantee applies; exact GPU results are not a promise that both backends produce identical indexes. The legacy direct application fallback and indexed execution failure rules remain those of their callers.
 
-[`lookup-policy-certlut-gpu.c`](../../../../src/lookup-policy-certlut-gpu.c) owns the GPU preparation plan. The [Metal](../../../../src/lookup-policy-certlut-metal-8bit.metal), [Vulkan](../../../../src/lookup-policy-certlut-gpu.glsl) and [WebGPU](../../../../src/lookup-policy-certlut.wgsl) programs use the same two construction passes, packed candidate table and query methods.
+[`lookup-policy-certlut-metal-8bit.c`](../../../../src/lookup-policy-certlut-metal-8bit.c) owns the GPU preparation plan. The [Metal](../../../../src/lookup-policy-certlut-metal-8bit.metal), [Vulkan](../../../../src/lookup-policy-certlut-vulkan-8bit.glsl) and [WebGPU](../../../../src/lookup-policy-certlut-webgpu-8bit.wgsl) programs use the same two construction passes, packed candidate table and query methods.
 
 For [GPU diffusion](../dithering/README.md), the candidate certificate covers each continuous cell through `min(low + 16, 255)` rather than the byte endpoint `low + 15`. The affine squared-distance difference still attains its extremum at an integer corner of that expanded closed box, so construction uses the same exact integer certificate. Final candidate distances retain the fractional query; overflow still scans the entire palette and never truncates candidates. Byte plans retain the original bounds and vector query. The [parent reference](README.md) owns fractional precision and cache identity.
 
@@ -164,7 +164,7 @@ For [GPU diffusion](../dithering/README.md), the candidate certificate covers ea
 
 The float32 index follows the kd-tree introduced by Jon Louis Bentley in [“Multidimensional Binary Search Trees Used for Associative Searching”](https://doi.org/10.1145/361002.361007). The libsixel policy was introduced by the [`certlut` implementation commit](https://github.com/saitoha/libsixel/commit/17f3deea418e2d947d72995a0ae00fd9ce1c8d11).
 
-The CPU implementation is [`lookup-policy-certlut.c`](../../../../src/lookup-policy-certlut.c).
+The CPU implementation is [`lookup-policy-certlut-cpu-8bit.c`](../../../../src/lookup-policy-certlut-cpu-8bit.c).
 
 ## Test coverage
 

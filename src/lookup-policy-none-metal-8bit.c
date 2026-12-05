@@ -2,9 +2,9 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
+#include "lookup-policy-none-metal-8bit.h"
 #if defined(HAVE_METAL)
 #include <string.h>
-#include "lookup-policy-none-metal-8bit.h"
 #include "threading.h"
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"
@@ -324,7 +324,7 @@ none_m8_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
 }
 
 static sixel_gpu_lookup_preparer_vtbl_t const none_m8_vtbl = {
-    none_m8_ref, none_m8_unref, none_m8_prepare
+    none_m8_ref, none_m8_unref, none_m8_prepare, NULL
 };
 
 SIXELSTATUS

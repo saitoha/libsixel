@@ -6,7 +6,9 @@ set -eu
 : "${AWK:=awk}"
 # Amalgamation hoists this header outside the Objective-C source guard;
 # only the GPU backends consume these tables.
-printf '%s\n' '#if defined(HAVE_METAL) || defined(HAVE_VULKAN) || defined(HAVE_WEBGPU)'
+printf '%s\n' '#if (defined(HAVE_METAL) || defined(HAVE_VULKAN) || defined(HAVE_WEBGPU)) \' \
+    '    && !defined(LIBSIXEL_LSO2_GPU_COEFFICIENTS_H)' \
+    '#define LIBSIXEL_LSO2_GPU_COEFFICIENTS_H'
 "$AWK" -v NAME=lso2_gpu_ratios -f "${0%/*}/gen_varcoefs.awk" "$1" |
     "$AWK" '
     /^   \{/ {

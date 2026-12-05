@@ -53,6 +53,9 @@ extern "C" {
  * - IFactory.create("loader/<name>", allocator, &component)
  */
 
+SIXEL_INTERNAL_API int
+sixel_factory_has_class(char const *class_name);
+
 /* @serviceid services/factory */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_factory_get_default(void **factory);
