@@ -6,7 +6,7 @@ set -v
 status=0
 SIXEL_PALETTE_SAMPLE_TARGET=2 SIXEL_FRAME_YCBCR_CHROMA=linear \
     ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" frame/0014_clone_float_canonical \
-    ycbcr420 i420 auto-delta || status=$?
+    ycbcr420 i420 auto-delta >/dev/null || status=$?
 test "$status" -ne 77 || {
     printf '\n%s\n' 'ok 1 # SKIP preparation overlap unavailable'
     exit 0

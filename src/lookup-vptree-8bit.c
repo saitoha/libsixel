@@ -966,7 +966,8 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
                 (size_t)ncolors * (size_t)ncolors
                     * sizeof(sixel_lookup_vptree_8bit_neighbor_t));
     }
-    if (tree->neighbors == NULL && tree->rgb_neighbors == NULL) {
+    /* Validate the allocation for the layout selected above. */
+    if (packed_rows ? tree->rgb_neighbors == NULL : tree->neighbors == NULL) {
         sixel_helper_set_additional_message(
             "sixel_lookup_vptree_8bit_configure: neighbor allocation failed.");
         sixel_allocator_free(tree->allocator, indices);
