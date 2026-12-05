@@ -3,7 +3,6 @@
 #include "config.h"
 #endif
 #include "lookup-policy-ordered-metal-8bit.h"
-#if defined(HAVE_METAL)
 #include <string.h>
 #include "threading.h"
 #include "sixel_atomic.h"
@@ -359,4 +358,3 @@ sixel_lookup_policy_ordered_metal_8bit_new(sixel_allocator_t *allocator,
     *result = &preparer->iface;
     return SIXEL_OK;
 }
-#endif

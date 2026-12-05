@@ -262,9 +262,7 @@ vptree_metal_8bit_set_build_passes(vptree_metal_8bit_plan_t *plan)
 
     width = 32;
     while (width < plan->count) width *= 2;
-    plan->passes[0].entry_point = "vptree_build_rows";
     plan->passes[0].groups[0] = plan->count;
-    /* The WGSL entry declares a fixed workgroup size of 256. */
     plan->passes[0].threads[0] = width;
     plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
     plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
@@ -272,12 +270,6 @@ vptree_metal_8bit_set_build_passes(vptree_metal_8bit_plan_t *plan)
     plan->passes[0].entry_point = "vptree_build_table";
     plan->passes[0].groups[0] += (plan->query_kind ==
         SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL ? 4096U : 32768U) / width;
-    return;
-    plan->passes[1].entry_point = "vptree_build_seeds";
-    plan->passes[1].groups[0] = 256;
-    plan->passes[1].threads[0] = 128;
-    plan->passes[1].groups[1] = plan->passes[1].groups[2] = 1;
-    plan->passes[1].threads[1] = plan->passes[1].threads[2] = 1;
 }
 
 #if defined(HAVE_METAL)
