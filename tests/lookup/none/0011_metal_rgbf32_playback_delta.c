@@ -39,7 +39,7 @@ playback_delta_done(sixel_playback_result_t const *result, void *context)
 
 static SIXELSTATUS
 playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
-                      int independent, int refresh)
+                      int independent, int refresh, int ahead_stages)
 {
     static struct {
         int flag;
@@ -65,6 +65,7 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
     sixel_color_def_t *source_color;
     void *metal;
     sixel_playback_config_t config;
+    sixel_playback_stage_sample_t stages;
     playback_delta_result_t sample;
     float pixels[PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT * 3];
     size_t i;
@@ -105,13 +106,19 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
     if (refresh && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
             "delta:threshold=48:error=skip:refresh=2");
+    if (ahead_stages && status == SIXEL_OK)
+        status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_THREADING_POLICY,
+            "balanced:global_budget=4:prepare=ahead");
     if (status != SIXEL_OK) goto end;
     status = sixel_output_new(&output, playback_test_write, wire, NULL);
     if (status != SIXEL_OK) goto end;
     status = sixel_playback_config_init(&config, sizeof(config));
     if (status != SIXEL_OK) goto end;
     config.capacity = 2;
-    config.palette_mode = SIXEL_PLAYBACK_PALETTE_PER_FRAME;
+    /* AUTO can use the ordinary prepare worker and current-frame palette
+     * rather than the independent GPU controller. */
+    config.palette_mode = ahead_stages ? SIXEL_PLAYBACK_PALETTE_AUTO :
+        SIXEL_PLAYBACK_PALETTE_PER_FRAME;
     config.done = playback_delta_done;
     config.done_context = &sample;
     status = sixel_playback_new(&playback, encoder, output, &config, NULL);
@@ -165,6 +172,21 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
         if (status != SIXEL_OK) goto end;
         status = sixel_playback_drain(playback, -1);
         if (status != SIXEL_OK) goto end;
+        if (ahead_stages && n > 0) {
+            memset(&stages, 0, sizeof(stages));
+            stages.struct_size = sizeof(stages);
+            status = sixel_playback_get_stage_sample(playback, n + 1, &stages);
+            if (status != SIXEL_OK) goto end;
+            if ((stages.valid & (SIXEL_PLAYBACK_STAGE_PREPARE |
+                                SIXEL_PLAYBACK_STAGE_EMIT)) !=
+                    (SIXEL_PLAYBACK_STAGE_PREPARE | SIXEL_PLAYBACK_STAGE_EMIT) ||
+                    stages.prepare_seconds <= 0 || stages.emit_seconds <= 0) {
+                fprintf(stderr, "%s frame %d stage flags %u\n", gpu, n + 1,
+                    stages.valid);
+                status = SIXEL_LOGIC_ERROR;
+                goto end;
+            }
+        }
         sixel_frame_unref(frame);
         frame = NULL;
     }
@@ -193,17 +215,20 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
     playback_test_buffer_t cpu, metal;
     SIXELSTATUS status;
-    int failed, independent, refresh;
+    int failed, independent, refresh, ahead_stages;
 
-    refresh = argc > 1 && strcmp(argv[1], "refresh") == 0;
+    ahead_stages = argc > 1 && strcmp(argv[1], "ahead-stages") == 0;
+    refresh = ahead_stages || (argc > 1 && strcmp(argv[1], "refresh") == 0);
     independent = refresh ||
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
-    status = playback_delta_encode("off", &cpu, independent, refresh);
+    status = playback_delta_encode("off", &cpu, independent, refresh,
+                                   ahead_stages);
     if (status == SIXEL_OK)
-        status = playback_delta_encode("force", &metal, independent, refresh);
+        status = playback_delta_encode("force", &metal, independent, refresh,
+                                       ahead_stages);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());

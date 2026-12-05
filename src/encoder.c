@@ -19459,6 +19459,7 @@ sixel_encoder_prepare_ahead_main(void *arg)
     sixel_encoder_prepare_ahead_t *ahead;
     sixel_encoder_pipeline_slot_t *slot;
     SIXELSTATUS status;
+    double prepare_started;
 
     ahead = (sixel_encoder_prepare_ahead_t *)arg;
     sixel_threading_policy_enter(&policy_scope, &ahead->policy);
@@ -19477,12 +19478,15 @@ sixel_encoder_prepare_ahead_main(void *arg)
         /* Wait here, not in the worker, for the loader to deliver the next
          * frame, so its preparation overlaps the current emission. */
         status = SIXEL_FALSE;
+        prepare_started = 0;
         if (slot->prepare_lease.threads != 0) {
             sixel_palette_lease_enter(&slot->prepare_lease, &clone_policy,
                 &clone_budget);
         }
         if (sixel_encoder_frame_pipeline_take(ahead->pipeline, 1,
                 &slot->frame, &slot->metadata) == 1) {
+            if (ahead->pipeline->playback != NULL)
+                prepare_started = sixel_timer_monotonic();
             sixel_encoder_pipeline_slot_bind(ahead->pipeline, slot);
             status = slot->bind_status;
             /* The worker reports a cancelled frame in order. */
@@ -19543,6 +19547,13 @@ sixel_encoder_prepare_ahead_main(void *arg)
             slot->source = NULL;
         }
 
+        if (prepare_started > 0 && slot->prepared &&
+                slot->status == SIXEL_OK) {
+            /* The loader wait precedes preparation and has no owner here. */
+            slot->metadata.stages.prepare_seconds =
+                sixel_timer_monotonic() - prepare_started;
+            slot->metadata.stages.valid |= SIXEL_PLAYBACK_STAGE_PREPARE;
+        }
         sixel_palette_lease_release(&slot->prepare_lease);
         sixel_mutex_lock(&ahead->mutex);
         ahead->requested = 0;
@@ -19637,7 +19648,7 @@ sixel_encoder_frame_pipeline_run_ahead(
     int index;
     int redo;
     int auto_boundary;
-    double auto_completed;
+    double auto_completed, emit_started;
 
     encoder = pipeline->encoder;
     memset(slots, 0, sizeof(slots));
@@ -19704,6 +19715,10 @@ sixel_encoder_frame_pipeline_run_ahead(
             break;
         }
 
+        /* Preparation or a retry performed by the emitter belongs to its
+         * service interval, not to the prepare-ahead worker. */
+        emit_started = pipeline->playback != NULL
+            ? sixel_timer_monotonic() : 0;
         /* The previous frame has published its history; check the
          * reservation the helper predicted for this frame. */
         redo = 0;
@@ -19775,9 +19790,13 @@ sixel_encoder_frame_pipeline_run_ahead(
                 have_next = 1;
             }
             status = sixel_encoder_frame_job_emit(current->job);
-            if (status == SIXEL_OK && pipeline->playback != NULL)
+            if (status == SIXEL_OK && pipeline->playback != NULL) {
+                current->metadata.stages.emit_seconds =
+                    sixel_timer_monotonic() - emit_started;
+                current->metadata.stages.valid |= SIXEL_PLAYBACK_STAGE_EMIT;
                 sixel_encoder_playback_record_geometry(&current->metadata,
                     &current->job->context);
+            }
         } else {
             encoder->sixdelta_refinement_needed = 0;
             encoder->sixdelta_painted_pixels = 0u;
