@@ -6,7 +6,7 @@ struct FsFloat32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint index_tail, original_count, exact_limit;
+    uint index_tail, original_count, exact_limit, capture_query;
 };
 
 constant int2 fs_float32_offsets[] = {
@@ -124,6 +124,7 @@ sixel_gpu_palette_rgbf32_fs(
     constant FsFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     FS_FP32_LOOKUP_BUFFER
+    device packed_float3 *queries [[buffer(13)]],
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     uint lane [[thread_position_in_grid]],
     uint group [[simdgroup_index_in_threadgroup]],
@@ -222,6 +223,8 @@ sixel_gpu_palette_rgbf32_fs(
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;
     }
+    if (!initialize && cycle != 0u && p.capture_query)
+        queries[pos] = query;
     float3 residual = query - float3(palette[index]);
 #if defined(FS_FP32_PACKED_RESIDUALS)
     // The final pass only needs the index. No later phase reads its carry.

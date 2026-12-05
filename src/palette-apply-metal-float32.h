@@ -58,13 +58,19 @@ sixel_palette_apply_metal_float32_record_diffusion_source(
     sixel_palette_apply_metal_float32_cached_t const *input,
     id<MTLBuffer> gamma);
 
+/* The owner may reuse scratch only after the preceding command completes. */
+typedef struct sixel_fs_metal_float32_scratch {
+    id<MTLBuffer> residuals, workspace;
+} sixel_fs_metal_float32_scratch_t;
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     id<MTLBuffer> pixels, id<MTLBuffer> palette, id<MTLBuffer> count,
     NSUInteger count_offset, id<MTLBuffer> indexes, id<MTLBuffer> failure,
-    NSUInteger failure_offset, unsigned int width, unsigned int height,
-    unsigned int exact_limit,
-    sixel_fs_metal_float32_resident_options_t const *options);
+    NSUInteger failure_offset, id<MTLBuffer> queries,
+    unsigned int width, unsigned int height, unsigned int exact_limit,
+    sixel_fs_metal_float32_resident_options_t const *options,
+    sixel_fs_metal_float32_scratch_t *scratch);
 
 #endif /* HAVE_METAL */
 

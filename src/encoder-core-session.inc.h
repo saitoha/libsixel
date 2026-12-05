@@ -54,6 +54,8 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
     dither = graph->rgbf32_dither;
     if (dither != NULL) {
         switch (dither->method_for_diffuse) {
+        case SIXEL_DIFFUSE_FS:
+            return sixel_gpu_retained_metal_float32_run_fs(dither, graph->run);
         case SIXEL_DIFFUSE_A_DITHER:
             return sixel_dither_a_dither_metal_float32_run(dither, graph->run,
                 dither->lut_policy);
@@ -773,6 +775,15 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     body_gpu_policy = clear ||
         (rgbf32 && dither->method_for_diffuse == SIXEL_DIFFUSE_NONE)
         ? SIXEL_GPU_POLICY_OFF : saved_gpu_policy;
+#if defined(HAVE_METAL)
+    /* FS delta resolves shared indexed planes before body generation. A
+     * CPU writer avoids two more Metal submissions on these lookup routes. */
+    if (dither->pipeline_6delta_enabled &&
+            dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+            (dither->lut_policy == SIXEL_LUT_POLICY_ORDERED ||
+             dither->lut_policy == SIXEL_LUT_POLICY_VPTREE))
+        body_gpu_policy = SIXEL_GPU_POLICY_OFF;
+#endif
     /* No change to the legacy mono shortcut, explicit precision or output
      * interpretation is allowed merely to qualify for this physical plan. */
     if (output->indexed_disabled || dither->target_color != NULL ||

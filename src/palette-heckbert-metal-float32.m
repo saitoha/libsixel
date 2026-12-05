@@ -487,8 +487,8 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
             if (sixel_fs_metal_float32_record(command, working,
                     hb_f32_metal_palette, hb_f32_metal_result,
                     2u * sizeof(uint32_t), hb_f32_metal_indexes,
-                    hb_f32_metal_result, sizeof(uint32_t), p.width,
-                    grid->height, p.limit, fs) != SIXEL_OK)
+                    hb_f32_metal_result, sizeof(uint32_t), nil, p.width,
+                    grid->height, p.limit, fs, NULL) != SIXEL_OK)
                 goto end;
         }
         if (trace && retries == 0U)

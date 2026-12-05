@@ -23,7 +23,7 @@ typedef struct sixel_fs_rgbf32_params {
     uint32_t width, height, colors, serpentine;
     uint32_t step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint32_t index_tail, original_count, exact_limit;
+    uint32_t index_tail, original_count, exact_limit, capture_query;
 } sixel_fs_rgbf32_params_t;
 
 enum { FS_RGBF32_PARAMETER_STRIDE = 256 };
@@ -423,9 +423,10 @@ SIXELSTATUS
 sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     id<MTLBuffer> pixels, id<MTLBuffer> palette, id<MTLBuffer> count,
     NSUInteger count_offset, id<MTLBuffer> indexes, id<MTLBuffer> failure,
-    NSUInteger failure_offset, unsigned int width, unsigned int height,
-    unsigned int exact_limit,
-    sixel_fs_metal_float32_resident_options_t const *options)
+    NSUInteger failure_offset, id<MTLBuffer> queries,
+    unsigned int width, unsigned int height, unsigned int exact_limit,
+    sixel_fs_metal_float32_resident_options_t const *options,
+    sixel_fs_metal_float32_scratch_t *scratch)
 {
     id<MTLComputePipelineState> pipeline, builder;
     id<MTLBlitCommandEncoder> blit;
@@ -433,7 +434,7 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     id<MTLBuffer> params_buffer, a, b, workspace;
     id<MTLDevice> device;
     sixel_fs_rgbf32_params_t params;
-    size_t pixels_count, bytes, second_plane;
+    size_t pixels_count, bytes, second_plane, residual_bytes;
     NSUInteger initial_lanes, group_width;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
     uint32_t counts[2];
@@ -459,57 +460,65 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     workspace = nil;
     if (device != g_fs_rgbf32_device)
         goto end;
-    params_buffer = [device newBufferWithLength:
-        10U * FS_RGBF32_PARAMETER_STRIDE
-        options:MTLResourceStorageModeShared];
+    if (count != nil)
+        params_buffer = [device newBufferWithLength:
+            9U * FS_RGBF32_PARAMETER_STRIDE
+            options:MTLResourceStorageModeShared];
     if (!packed)
         bytes = pixels_count * 4U * sizeof(float);
-    a = [device newBufferWithLength:bytes + (packed ? second_plane : 0U)
-        options:MTLResourceStorageModePrivate];
+    residual_bytes = bytes + (packed ? second_plane : 0U);
+    a = scratch != NULL
+        ? sixel_fs_rgbf32_reserve(&scratch->residuals, residual_bytes,
+                                  MTLResourceStorageModePrivate)
+        : [device newBufferWithLength:residual_bytes
+            options:MTLResourceStorageModePrivate];
     if (!packed)
         b = [device newBufferWithLength:bytes
             options:MTLResourceStorageModePrivate];
     if (builder != nil)
-        workspace = [device newBufferWithLength:program->workspace_size
-            options:MTLResourceStorageModePrivate];
-    if (params_buffer == nil || a == nil || (!packed && b == nil) ||
+        workspace = scratch != NULL
+            ? sixel_fs_rgbf32_reserve(&scratch->workspace,
+                program->workspace_size, MTLResourceStorageModePrivate)
+            : [device newBufferWithLength:program->workspace_size
+                options:MTLResourceStorageModePrivate];
+    if ((count != nil && params_buffer == nil) || a == nil ||
+            (!packed && b == nil) ||
             (builder != nil && workspace == nil))
         goto end;
 
     deadzone = (float)(options->deadzone / 255.0);
-    params = (sixel_fs_rgbf32_params_t){width, height, 0,
+    params = (sixel_fs_rgbf32_params_t){width, height, options->color_limit,
         options->scan == SIXEL_SCAN_SERPENTINE, 0, (width + 63U) / 64U,
         (uint32_t)options->clamp, (uint32_t)pixels_count,
         (float)(options->threshold - 1.0), deadzone * deadzone,
-        (uint32_t)pixels_count, 0, exact_limit
+        (uint32_t)pixels_count, 0, exact_limit, queries != nil
     };
-    for (pass = 0; pass < 9; ++pass) {
-        params.step = pass == 0 ? 8U : pass - 1U;
-        memcpy((unsigned char *)params_buffer.contents +
-                   pass * FS_RGBF32_PARAMETER_STRIDE,
-               &params, sizeof(params));
-    }
-    counts[0] = (uint32_t)pixels_count;
-    counts[1] = options->color_limit;
-    memcpy((unsigned char *)params_buffer.contents +
-               9U * FS_RGBF32_PARAMETER_STRIDE, counts, sizeof(counts));
-    blit = [command blitCommandEncoder];
-    if (blit == nil)
-        goto end;
-    for (pass = 0; pass < 9; ++pass) {
-        [blit copyFromBuffer:count sourceOffset:count_offset
-            toBuffer:params_buffer destinationOffset:
-                pass * FS_RGBF32_PARAMETER_STRIDE +
-                offsetof(sixel_fs_rgbf32_params_t, colors)
-            size:sizeof(params.colors)];
-        if (exact_limit != 0U)
-            [blit copyFromBuffer:count sourceOffset:0
+    /* A retained frame already knows its palette count on the host. */
+    if (count != nil) {
+        for (pass = 0; pass < 9; ++pass) {
+            params.step = pass == 0 ? 8U : pass - 1U;
+            memcpy((unsigned char *)params_buffer.contents +
+                       pass * FS_RGBF32_PARAMETER_STRIDE,
+                   &params, sizeof(params));
+        }
+        blit = [command blitCommandEncoder];
+        if (blit == nil)
+            goto end;
+        for (pass = 0; pass < 9; ++pass) {
+            [blit copyFromBuffer:count sourceOffset:count_offset
                 toBuffer:params_buffer destinationOffset:
-                pass * FS_RGBF32_PARAMETER_STRIDE +
-                    offsetof(sixel_fs_rgbf32_params_t, original_count)
-                size:sizeof(params.original_count)];
+                    pass * FS_RGBF32_PARAMETER_STRIDE +
+                    offsetof(sixel_fs_rgbf32_params_t, colors)
+                size:sizeof(params.colors)];
+            if (exact_limit != 0U)
+                [blit copyFromBuffer:count sourceOffset:0
+                    toBuffer:params_buffer destinationOffset:
+                    pass * FS_RGBF32_PARAMETER_STRIDE +
+                        offsetof(sixel_fs_rgbf32_params_t, original_count)
+                    size:sizeof(params.original_count)];
+        }
+        [blit endEncoding];
     }
-    [blit endEncoding];
 
     if (builder != nil) {
         if (program->build_passes != NULL ||
@@ -520,8 +529,9 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
             goto end;
         [compute setComputePipelineState:builder];
         [compute setBuffer:palette offset:0 atIndex:0];
-        [compute setBuffer:params_buffer
-                    offset:9U * FS_RGBF32_PARAMETER_STRIDE atIndex:1];
+        counts[0] = (uint32_t)pixels_count;
+        counts[1] = options->color_limit;
+        [compute setBytes:counts length:sizeof(counts) atIndex:1];
         [compute setBuffer:workspace offset:0 atIndex:2];
         [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(program->build_threads,
@@ -553,6 +563,7 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     [compute setBuffer:packed ? g_fs_rgbf32_tile_positions :
                 g_fs_rgbf32_positions offset:0 atIndex:6];
     [compute setBuffer:failure offset:failure_offset atIndex:8];
+    [compute setBuffer:queries != nil ? queries : pixels offset:0 atIndex:13];
     if (tiled) {
         [compute setBuffer:pixels offset:0 atIndex:9];
     } else if (workspace != nil) {
@@ -763,6 +774,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
     [compute setBuffer:g_fs_rgbf32_phase offset:0 atIndex:5];
     [compute setBuffer:positions offset:0 atIndex:6];
     [compute setBuffer:invalid offset:0 atIndex:8];
+    [compute setBuffer:pixels offset:0 atIndex:13];
     if (tiled) {
         [compute setBuffer:upload == nil ? pixels : upload
                     offset:0 atIndex:9];
@@ -914,6 +926,7 @@ sixel_fs_rgbf32_apply_to(sixel_gpu_fs_rgbf32_request_t const *r,
     params.deadzone_squared = deadzone * deadzone;
     params.original_count = 0;
     params.exact_limit = 0;
+    params.capture_query = 0;
     @autoreleasepool {
         return sixel_fs_rgbf32_run(r, dest, &params, count, cell, metal_input,
                                   scratch);
