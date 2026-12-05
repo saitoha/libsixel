@@ -70,6 +70,8 @@ include/*.h
 !include/sixel_metal.h
 converters/img2sixel
 converters/sixel2png
+/converters/img2sixel-node-launcher
+/converters/sixel2png-node-launcher
 assessment/lsqa
 tests/test_runner
 tests/test_runner.objects
@@ -78,6 +80,7 @@ tools/lso-timeout
 tools/lso-timer
 tools/progressive-study
 tools/libsixel-config
+/tools/compare/cmp
 package.json
 tools/emsdk*
 amalgamation/sixel.c
