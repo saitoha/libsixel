@@ -399,7 +399,6 @@ sixel_atkinson_rgbf32_prepare_residuals(int width, int height,
     int ready;
     id<MTLDevice> device;
     id<MTLBuffer> a, b, table;
-    MTLResidencySetDescriptor *descriptor;
 
     if (@available(macOS 15.0, iOS 18.0, *)) {
         if (width < 1 || height < 1 || (size_t)width >
@@ -429,10 +428,8 @@ sixel_atkinson_rgbf32_prepare_residuals(int width, int height,
                     options:MTLResourceStorageModeShared];
             }
             if (a != nil && b != nil) {
-                descriptor = [MTLResidencySetDescriptor new];
-                g_atkinson_rgbf32_residency = [device
-                    newResidencySetWithDescriptor:descriptor error:NULL];
-                [descriptor release];
+                g_atkinson_rgbf32_residency =
+                    sixel_gpu_metal_new_residency_set(device);
                 if (g_atkinson_rgbf32_residency != nil) {
                     [g_atkinson_rgbf32_residency addAllocation:a];
                     [g_atkinson_rgbf32_residency addAllocation:b];

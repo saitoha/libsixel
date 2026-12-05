@@ -437,7 +437,6 @@ sixel_lso2_rgbf32_reserve_residuals(size_t bytes, size_t workspace_bytes,
 {
     id<MTLDevice> device;
     id<MTLBuffer> a, b, table;
-    MTLResidencySetDescriptor *descriptor;
 
     /* Do not wait behind shader compilation to reserve GPU storage. */
     device = sixel_lso2_rgbf32_get_device();
@@ -471,10 +470,8 @@ sixel_lso2_rgbf32_reserve_residuals(size_t bytes, size_t workspace_bytes,
         }
         if (@available(macOS 15.0, iOS 18.0, *)) {
             if (a != nil && (packed || b != nil)) {
-                descriptor = [MTLResidencySetDescriptor new];
-                g_lso2_rgbf32_cells_residency = [device
-                    newResidencySetWithDescriptor:descriptor error:NULL];
-                [descriptor release];
+                g_lso2_rgbf32_cells_residency =
+                    sixel_gpu_metal_new_residency_set(device);
                 [g_lso2_rgbf32_cells_residency addAllocation:a];
                 if (b != nil) [g_lso2_rgbf32_cells_residency addAllocation:b];
                 if (table != nil && g_lso2_rgbf32_cells_residency != nil) {
