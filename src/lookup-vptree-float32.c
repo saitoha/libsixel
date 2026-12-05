@@ -981,7 +981,7 @@ sixel_lookup_vptree_float32_map_pixels(
             /* A full double scan wins for small palettes. With more than
              * 64 entries, spatial hints usually refine fewer distances;
              * keep that search while still memoizing complete float keys. */
-            if (tree->simd_batch && entry != NULL && tree->bulk_finite
+            if (entry != NULL && tree->simd_batch && tree->bulk_finite
                     && tree->ncolors <= 64) {
                 memcpy(cold[pending], sample, sizeof(sample));
                 slots[pending] = sixel_vptree_float_memo_slot(key);

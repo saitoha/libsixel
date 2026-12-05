@@ -11,6 +11,7 @@ test "${HAVE_IMG2SIXEL-}" = 1 || {
 echo "1..1"
 set -v
 
+carriage_return=$(printf '\r')
 ceiling=none
 set -- ordered 0039_ordered_exact byte \
        vptree 0039_ordered_exact vptree-byte \
@@ -33,7 +34,8 @@ do
     seen=0
     while IFS= read -r line
     do
-        case "${line}" in
+        # Native Windows stderr can end each trace line with CRLF.
+        case "${line%"${carriage_return}"}" in
             "libsixel[lookup_cpu]: policy=$1 kernel=scalar") seen=1 ;;
             "libsixel[lookup_cpu]:"*)
                 printf '\nnot ok 1 - unexpected CPU kernel: %s\n' "${line}"

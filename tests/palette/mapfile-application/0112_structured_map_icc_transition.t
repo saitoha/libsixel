@@ -7,7 +7,7 @@ set -v
 
 ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" \
     palette/map_cluster/0112_structured_map_icc_transition \
-    "${TOP_SRCDIR}/tests/data/color-numeric/display-p3.icc" <<'PAL' || {
+    "${TOP_SRCDIR}/tests/data/color-numeric/display-p3.icc" >/dev/null <<'PAL' || {
 JASC-PAL
 0100
 2

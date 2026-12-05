@@ -5,7 +5,7 @@ set -v
 
 SIXEL_FRAME_YCBCR_CHROMA=linear \
     ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" frame/0014_clone_float_canonical \
-    ycbcr422-encode playback || {
+    ycbcr422-encode playback >/dev/null || {
     printf '\n%s\n' 'not ok 1 - Packed 4:2:2 playback matches the RGB float32 reference'
     exit 0
 }
