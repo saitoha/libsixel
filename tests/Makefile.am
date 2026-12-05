@@ -10152,7 +10152,9 @@ EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
     lookup/none/0012_metal_rgbf32_independent_delta.t \
     lookup/none/0013_metal_rgbf32_refresh.t
 EXTRA_DIST += lookup/ordered/0090_metal_rgbf32_wire.t \
-    lookup/ordered/0091_metal_rgbf32_indexes.t
+    lookup/ordered/0091_metal_rgbf32_indexes.t \
+    lookup/ordered/0092_metal_rgbf32_delta_refresh.t
+EXTRA_DIST += delta/refresh/0129_float32_oklab_fs_refresh.t
 EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
     lookup/blockcull/0062_metal_rgbf32_indexes.t \
     lookup/blockcull/0063_metal_a-dither_indexes.t \

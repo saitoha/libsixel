@@ -90,7 +90,11 @@ rgbf32_none_delta(float3 query, uchar3 history, uchar3 candidate,
 }
 
 /* Accel: DITHER-NONE metal-fp32 */
+#if defined(RGBF32_DELTA_LOOKUP)
+kernel void sixel_gpu_palette_rgbf32_lookup_delta(
+#else
 kernel void sixel_gpu_palette_rgbf32_none_delta(
+#endif
     device const packed_float3 *pixels [[buffer(0)]],
     constant const packed_float3 *palette [[buffer(1)]],
     device uchar *indexes [[buffer(2)]],
@@ -102,12 +106,20 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     constant const float *levels [[buffer(8)]],
     device atomic_uint *uncertain [[buffer(9)]],
     constant const uint *thresholds [[buffer(10)]],
+#if defined(RGBF32_DELTA_LOOKUP)
+    device const uchar *workspace [[buffer(11)]],
+#endif
     uint gid [[thread_position_in_grid]])
 {
     if (gid >= params.pixels) return;
     float3 query = float3(pixels[gid]);
-    ushort index = rgbf32_none_index(query, palette, params.colors);
-    uchar decision = index == 256 ? 255 : 0;
+#if defined(RGBF32_DELTA_LOOKUP)
+    uint index = lookup_rgbf32_certified(query, palette, params.colors,
+        workspace, 0.0f);
+#else
+    uint index = rgbf32_none_index(query, palette, params.colors);
+#endif
+    uchar decision = index >= params.colors ? 255 : 0;
     if (params.enabled && decision == 0) {
         uint x = gid % params.width, y = gid / params.width;
         uint offset = params.origin + y * params.stride + x;

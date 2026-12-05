@@ -3062,8 +3062,7 @@ sixel_encoder_float_refresh_supported(sixel_encoder_t const *encoder)
     return sixel_encoder_refresh_enabled(encoder) &&
         !encoder->residual_enabled && encoder->refresh_spatial == 0U &&
         sixel_encoder_delta_metric(encoder) != SIXEL_DELTA_METRIC_RGB241 &&
-        encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
-        encoder->lut_policy == SIXEL_LUT_POLICY_NONE && !encoder->ormode;
+        !encoder->ormode;
 }
 
 static SIXELSTATUS
@@ -3073,6 +3072,7 @@ sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
     int diffuse;
     int dither_limited;
     int spatial_supported;
+    int needs_float;
 
 #if SIXEL_ENABLE_THREADS
     spatial_supported = encoder->refresh_floor == 4U &&
@@ -3107,28 +3107,31 @@ sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
     dither_limited = encoder->residual_enabled ||
         sixel_encoder_delta_metric(encoder) == SIXEL_DELTA_METRIC_RGB241;
     diffuse = encoder->method_for_diffuse;
+    needs_float = encoder->precision_requested ==
+            SIXEL_OPTION_PRECISION_FLOAT32 ||
+        encoder->working->space != SIXEL_COLORSPACE_SRGB ||
+        encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
+        encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY;
     if (encoder->update_policy != SIXEL_UPDATE_POLICY_DELTA ||
-            encoder->working->space != SIXEL_COLORSPACE_SRGB ||
-            encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
-            encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
             encoder->palette_type == SIXEL_PALETTETYPE_HLS ||
-            (dither_limited &&
-             diffuse != SIXEL_DIFFUSE_AUTO &&
-             diffuse != SIXEL_DIFFUSE_NONE &&
-             diffuse != SIXEL_DIFFUSE_A_DITHER &&
-             diffuse != SIXEL_DIFFUSE_X_DITHER &&
-             diffuse != SIXEL_DIFFUSE_BLUENOISE_DITHER &&
-             diffuse != SIXEL_DIFFUSE_LSO2)) {
+            (dither_limited && (needs_float ||
+             (diffuse != SIXEL_DIFFUSE_AUTO &&
+              diffuse != SIXEL_DIFFUSE_NONE &&
+              diffuse != SIXEL_DIFFUSE_A_DITHER &&
+              diffuse != SIXEL_DIFFUSE_X_DITHER &&
+              diffuse != SIXEL_DIFFUSE_BLUENOISE_DITHER &&
+              diffuse != SIXEL_DIFFUSE_LSO2)))) {
         sixel_helper_set_additional_message(
             "delta residual/rgb241 requires gamma RGB8, RGB output "
             "and none, a_dither, x_dither, bluenoise or GPU lso2 dither.");
         return SIXEL_BAD_ARGUMENT;
     }
-    if (encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
-            !sixel_encoder_float_refresh_supported(encoder)) {
+    if (needs_float &&
+            (encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
+             !sixel_encoder_float_refresh_supported(encoder))) {
         sixel_helper_set_additional_message(
-            "FP32 delta refresh requires nonspatial max-metric refresh, "
-            "RGB output, --lookup-policy=none and -d none.");
+            "FP32 delta refresh requires nonspatial max-metric refresh "
+            "and ordinary RGB SIXEL output.");
         return SIXEL_BAD_ARGUMENT;
     }
     if (sixel_encoder_refresh_enabled(encoder) &&
@@ -3180,13 +3183,12 @@ sixel_encoder_prepare_residual(sixel_encoder_t *encoder,
     width = sixel_frame_get_width(frame);
     height = sixel_frame_get_height(frame);
     if (width <= 0 || height <= 0 ||
-            (sixel_frame_format(frame) != SIXEL_PIXELFORMAT_RGB888 &&
-             !(sixel_frame_format(frame) == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            (!(sixel_frame_format(frame) == SIXEL_PIXELFORMAT_RGB888 &&
+               sixel_frame_get_colorspace(frame) == SIXEL_COLORSPACE_SRGB &&
+               !dither->use_rgb101_palette) &&
+             !(SIXEL_WORKFORMAT_IS_FLOAT32(sixel_frame_format(frame)) &&
                sixel_encoder_float_refresh_supported(encoder) &&
-               dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
-               dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
                dither->use_rgb101_palette)) ||
-            sixel_frame_get_colorspace(frame) != SIXEL_COLORSPACE_SRGB ||
             ((encoder->residual_enabled ||
               sixel_encoder_delta_metric(encoder) ==
                   SIXEL_DELTA_METRIC_RGB241) &&
@@ -9861,7 +9863,10 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
                 encoder->method_for_diffuse) &&
             (!encoder->sixdelta_enabled ||
-             (encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
+             ((encoder->lut_policy == SIXEL_LUT_POLICY_NONE ||
+               (sixel_encoder_refresh_enabled(encoder) &&
+                sixel_dither_none_metal_float32_refresh_lookup(
+                    encoder->lut_policy))) &&
               encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
               palette_type == SIXEL_PALETTETYPE_RGB &&
               encoder->output_icc == NULL && encoder->gamut_mapper == NULL &&
@@ -13510,6 +13515,22 @@ sixel_encoder_frame_job_prepare(
         if (SIXEL_FAILED(status)) {
             goto end;
         }
+    }
+
+    /* The indexed and gray shortcuts bypass palette application. Expand
+     * native refresh input before planning so each sample can compare with
+     * the retained RGB101 color under its current threshold. */
+    if (sixel_encoder_float_refresh_supported(encoder) &&
+            (encoder->prefer_float32 ||
+             encoder->working->space != SIXEL_COLORSPACE_SRGB ||
+             encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
+             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY) &&
+            (sixel_frame_format(job->context.frame) &
+                (SIXEL_FORMATTYPE_PALETTE | SIXEL_FORMATTYPE_GRAYSCALE))) {
+        status = sixel_frame_convert_workformat(job->context.frame,
+            sixel_pixelformat_for_colorspace(
+                sixel_frame_get_colorspace(job->context.frame), 1));
+        if (SIXEL_FAILED(status)) goto end;
     }
 
     /*
