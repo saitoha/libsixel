@@ -2,9 +2,9 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
+#include "lookup-policy-none-metal-8bit.h"
 #if defined(HAVE_METAL)
 #include <string.h>
-#include "lookup-policy-none-metal-8bit.h"
 #include "threading.h"
 #include "gpu-lookup-metal.h"
 #include "sixel_atomic.h"

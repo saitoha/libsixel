@@ -2,9 +2,9 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
+#include "lookup-policy-none-vulkan-8bit.h"
 #if defined(HAVE_VULKAN)
 #include <string.h>
-#include "lookup-policy-none-vulkan-8bit.h"
 #include "threading.h"
 #include "sixel_atomic.h"
 static char const *const none_v8_chunks[] = {

@@ -71,11 +71,13 @@ sixel_heckbert_float32_compare_bins(void const *left, void const *right)
 
 /* Compact repeated triples before sorting. Stop when distinct colors exceed
  * one quarter of the input or the scratch limit. The fixed probe limit also
- * lets the reference sort handle inputs whose keys cluster in the table. */
+ * lets the reference sort handle inputs whose keys cluster in the table.
+ * The bitwise keys require the range and precision of IEEE binary32. */
 static sixel_heckbert_float32_bin_t *
 sixel_heckbert_float32_hash(float const *pixels, unsigned int count,
     unsigned int *unique, sixel_allocator_t *allocator)
 {
+#if FLT_RADIX == 2 && FLT_MANT_DIG == 24 && FLT_MAX_EXP == 128
     sixel_heckbert_float32_bin_t *bins;
     unsigned int *slots;
     float one;
@@ -89,8 +91,7 @@ sixel_heckbert_float32_hash(float const *pixels, unsigned int count,
     unsigned int distinct;
     unsigned int probes;
 
-    if (count < 1024U || sizeof(float) != sizeof(uint32_t) ||
-            FLT_RADIX != 2 || FLT_MANT_DIG != 24 || FLT_MAX_EXP != 128) {
+    if (count < 1024U || sizeof(float) != sizeof(uint32_t)) {
         return NULL;
     }
     one = 1.0f;
@@ -162,6 +163,12 @@ sixel_heckbert_float32_hash(float const *pixels, unsigned int count,
 fallback:
     sixel_allocator_free(allocator, slots);
     sixel_allocator_free(allocator, bins);
+#else
+    (void)pixels;
+    (void)count;
+    (void)unique;
+    (void)allocator;
+#endif
     return NULL;
 }
 

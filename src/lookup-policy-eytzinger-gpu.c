@@ -14,7 +14,7 @@ static char const * const eytzinger_chunks[] = {
 #if defined(HAVE_VULKAN)
 /* Readable source: lookup-policy-eytzinger-gpu.glsl. */
 static char const * const eytzinger_vulkan_chunks[] = {
-#include <generated-vulkan/lookup-policy-eytzinger-metal-8bit-shader.inc.h>
+#include <generated-vulkan/lookup-policy-eytzinger-gpu-shader.inc.h>
 };
 #endif
 
