@@ -83,7 +83,6 @@ sixel_fs_metal_8bit_prepare_residuals(int width, int height)
 {
 #if __has_include(<Metal/MTLResidencySet.h>)
     id<MTLDevice> device;
-    MTLResidencySetDescriptor *descriptor;
     size_t bytes;
     int ready;
 
@@ -103,10 +102,8 @@ sixel_fs_metal_8bit_prepare_residuals(int width, int height)
             fs_gpu_first_state[1] = [device newBufferWithLength:bytes
                 options:MTLResourceStorageModeShared];
             if (fs_gpu_first_state[0] != nil && fs_gpu_first_state[1] != nil) {
-                descriptor = [MTLResidencySetDescriptor new];
-                fs_gpu_first_residency = [device
-                    newResidencySetWithDescriptor:descriptor error:NULL];
-                [descriptor release];
+                fs_gpu_first_residency =
+                    sixel_gpu_metal_new_residency_set(device);
                 [fs_gpu_first_residency addAllocation:fs_gpu_first_state[0]];
                 [fs_gpu_first_residency addAllocation:fs_gpu_first_state[1]];
                 [fs_gpu_first_residency commit];

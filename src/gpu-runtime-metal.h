@@ -14,6 +14,13 @@ SIXEL_INTERNAL_API id<MTLBuffer>
 sixel_gpu_metal_buffer(sixel_gpu_device_interface_t *device,
     sixel_gpu_buffer_interface_t *buffer);
 
+#if __has_include(<Metal/MTLResidencySet.h>)
+/* Return an owned residency set when the device supports this optimization. */
+id<MTLResidencySet>
+sixel_gpu_metal_new_residency_set(id<MTLDevice> device)
+    API_AVAILABLE(macos(15.0), ios(18.0));
+#endif
+
 /* Borrow the largest whole-element prefix that is backed by complete
  * pages in one VM region. The caller keeps the storage alive through
  * command completion and releases the returned Metal buffer. */

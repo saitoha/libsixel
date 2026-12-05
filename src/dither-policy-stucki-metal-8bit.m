@@ -83,7 +83,6 @@ sixel_stucki_metal_8bit_prepare_residuals(int width, int height)
 {
 #if __has_include(<Metal/MTLResidencySet.h>)
     id<MTLDevice> device;
-    MTLResidencySetDescriptor *descriptor;
     size_t bytes;
     int ready;
 
@@ -104,10 +103,8 @@ sixel_stucki_metal_8bit_prepare_residuals(int width, int height)
                 options:MTLResourceStorageModeShared];
             if (stucki_gpu_first_state[0] != nil &&
                     stucki_gpu_first_state[1] != nil) {
-                descriptor = [MTLResidencySetDescriptor new];
-                stucki_gpu_first_residency = [device
-                    newResidencySetWithDescriptor:descriptor error:NULL];
-                [descriptor release];
+                stucki_gpu_first_residency =
+                    sixel_gpu_metal_new_residency_set(device);
                 [stucki_gpu_first_residency
                     addAllocation:stucki_gpu_first_state[0]];
                 [stucki_gpu_first_residency
