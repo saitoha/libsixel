@@ -18,6 +18,8 @@
 #include "compat_stub.h"
 #include "dither-policy-bluenoise-metal-float32.h"
 #include "gpu-runtime-metal.h"
+#include "gpu-retained-metal-float32.h"
+#include "dither-policy-private.h"
 #include "loader-common.h"
 #include "bluenoise_64x64.h"
 
@@ -151,27 +153,21 @@ sixel_blue_rgbf32_weights(float *weights, float factor)
     weights[255] = 0.0f;
 }
 
-/* Recreate the CPU query before resolving overlapping distance bounds
- * in double with the lookup component's tie order. */
-static int
-sixel_blue_rgbf32_exact_index(sixel_gpu_bluenoise_rgbf32_request_t const *r,
-    sixel_blue_rgbf32_params_t const *params, float const *weights,
-    size_t position,
-    sixel_gpu_rgbf32_repair_index_t repair, int const *order)
+static void
+sixel_blue_rgbf32_exact_query(float const *pixel, unsigned int x,
+    unsigned int y, sixel_blue_rgbf32_params_t const *params,
+    unsigned char const *gradient, float const *weights, float *query)
 {
-    double minimum, distance, difference;
-    float query[3], noise, weight, tap0, tap1;
-    unsigned int x, y, ix, iy, offset_x, offset_y, i;
-    int channel, index;
+    float noise, weight, tap0, tap1;
+    unsigned int ix, iy, offset_x, offset_y;
+    int channel;
     size_t offset;
 
-    x = (unsigned int)(position % params->width);
-    y = (unsigned int)(position / params->width);
     weight = 1.0f;
     if (x < params->gradient_width && y < params->gradient_height) {
         offset = (size_t)y * params->gradient_width + x;
         if (offset < params->gradient_size)
-            weight = weights[r->gradient[offset]];
+            weight = weights[gradient[offset]];
     }
     for (channel = 0; channel < 3; ++channel) {
         offset_x = params->channel_rgb * (unsigned int)(channel + 1) * 17U;
@@ -182,9 +178,45 @@ sixel_blue_rgbf32_exact_index(sixel_gpu_bluenoise_rgbf32_request_t const *r,
         tap1 = sixel_blue_rgbf32_tap(((iy + 29U) & 63U) * SIXEL_BN_W +
                                    ((ix + 13U) & 63U));
         noise = ((tap0 + tap1) - 1.0f) * params->strength * weight;
-        query[channel] = r->pixels[position * 3U + (unsigned int)channel]
+        query[channel] = pixel[channel]
             + noise * (32.0f / 255.0f);
     }
+}
+
+typedef struct sixel_blue_retained_query {
+    sixel_blue_rgbf32_params_t const *params;
+    unsigned char const *gradient;
+    float const *weights;
+} sixel_blue_retained_query_t;
+
+static void
+sixel_blue_rgbf32_retained_exact(void const *context, float const *pixel,
+    unsigned int x, unsigned int y, float *query)
+{
+    sixel_blue_retained_query_t const *blue;
+
+    blue = context;
+    sixel_blue_rgbf32_exact_query(pixel, x, y, blue->params,
+        blue->gradient, blue->weights, query);
+}
+
+/* Recreate the CPU query before resolving overlapping distance bounds
+ * in double with the lookup component's tie order. */
+static int
+sixel_blue_rgbf32_exact_index(sixel_gpu_bluenoise_rgbf32_request_t const *r,
+    sixel_blue_rgbf32_params_t const *params, float const *weights,
+    size_t position,
+    sixel_gpu_rgbf32_repair_index_t repair, int const *order)
+{
+    double minimum, distance, difference;
+    float query[3];
+    unsigned int i;
+    int channel, index;
+
+    sixel_blue_rgbf32_exact_query(r->pixels + position * 3U,
+        (unsigned int)(position % params->width),
+        (unsigned int)(position / params->width), params, r->gradient,
+        weights, query);
     if (repair != NULL)
         return repair(query, r->palette, order, (int)params->colors);
     index = -1;
@@ -813,6 +845,61 @@ sixel_dither_policy_bluenoise_metal_float32_new(sixel_allocator_t *allocator,
     }
     *result = &sixel_blue_rgbf32_singleton;
     return SIXEL_OK;
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_dither_bluenoise_metal_float32_run(sixel_dither_t *dither,
+    sixel_palette_apply_run_request_t const *run, int lookup)
+{
+    sixel_gpu_retained_metal_float32_query_t component;
+    sixel_blue_retained_query_t context;
+    sixel_dither_policy_options_t options;
+    sixel_blue_rgbf32_params_t params;
+    float weights[256], tile[SIXEL_BN_W * SIXEL_BN_H];
+    unsigned int i, next;
+
+    memset(&component, 0, sizeof(component));
+    memset(&params, 0, sizeof(params));
+    sixel_dither_policy_capture_options(dither, &options);
+    if (options.bluenoise_size != SIXEL_BN_W) return SIXEL_FEATURE_ERROR;
+    params.strength = options.bluenoise_strength;
+    params.phase_x = (uint32_t)options.bluenoise_phase_x & 63U;
+    params.phase_y = (uint32_t)options.bluenoise_phase_y & 63U;
+    params.channel_rgb = options.bluenoise_channel_rgb != 0;
+    weights[0] = 1.0f;
+    component.weights_size = sizeof(weights[0]);
+    if (options.bluenoise_gradient_factor > 0.0f &&
+            dither->bluenoise_gradient_map != NULL) {
+        if (dither->bluenoise_gradient_map_size > UINT32_MAX)
+            return SIXEL_BAD_ARGUMENT;
+        params.gradient_size = (uint32_t)dither->bluenoise_gradient_map_size;
+        params.gradient_width = (uint32_t)dither->bluenoise_gradient_width;
+        params.gradient_height = (uint32_t)dither->bluenoise_gradient_height;
+        sixel_blue_rgbf32_weights(weights, options.bluenoise_gradient_factor);
+        component.weights_size = sizeof(weights);
+        component.gradient = dither->bluenoise_gradient_map;
+        component.gradient_size = params.gradient_size;
+    }
+    for (i = 0; i < SIXEL_BN_W * SIXEL_BN_H; ++i) {
+        next = (((i / SIXEL_BN_W + 29U) & 63U) * SIXEL_BN_W) +
+            ((i % SIXEL_BN_W + 13U) & 63U);
+        tile[i] = (sixel_blue_rgbf32_tap(i) + sixel_blue_rgbf32_tap(next))
+            - 1.0f;
+    }
+    context.params = &params;
+    context.gradient = component.gradient;
+    context.weights = weights;
+    component.source = blue_rgbf32_source;
+    component.label = "bluenoise";
+    component.exact = sixel_blue_rgbf32_retained_exact;
+    component.context = &context;
+    component.parameters = &params;
+    component.parameters_size = sizeof(params);
+    component.noise = tile;
+    component.noise_size = sizeof(tile);
+    component.weights = weights;
+    return sixel_gpu_retained_metal_float32_run(dither->palette, run,
+        lookup, &component);
 }
 
 #endif /* HAVE_METAL */

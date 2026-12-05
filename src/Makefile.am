@@ -60,6 +60,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-6bit-metal-8bit-query.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-pixel.metal \
     $(srcdir)/dither-policy-none-metal-float32.metal \
+    $(srcdir)/gpu-retained-metal-float32.metal \
     $(srcdir)/lookup-policy-5bit-metal-float32.metal \
     $(srcdir)/lookup-policy-6bit-metal-float32.metal \
     $(srcdir)/lookup-policy-certlut-metal-float32.metal \
@@ -318,6 +319,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-lookup-policy-certlut-metal-8bit.lo \
     libsixel_la-gpu-palette-metal.lo \
     libsixel_la-dither-policy-none-metal-float32.lo \
+    libsixel_la-gpu-retained-metal-float32.lo \
     libsixel_la-lookup-policy-5bit-metal-float32.lo \
     libsixel_la-lookup-policy-6bit-metal-float32.lo \
     libsixel_la-lookup-policy-certlut-metal-float32.lo \
@@ -758,6 +760,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-none-vulkan-8bit.h \
                 $(srcdir)/dither-policy-none-webgpu-8bit.h \
                 $(srcdir)/dither-policy-none-metal-float32.h \
+                $(srcdir)/gpu-retained-metal-float32.h \
                 $(srcdir)/lookup-policy-5bit-metal-float32.h \
                 $(srcdir)/lookup-policy-6bit-metal-float32.h \
                 $(srcdir)/lookup-policy-certlut-metal-float32.h \
@@ -1161,6 +1164,7 @@ $(srcdir)/dither-policy-sierra2-metal-8bit.m \
 $(srcdir)/dither-policy-sierra3-metal-8bit.m \
 $(srcdir)/gpu-palette-metal.m \
 $(srcdir)/dither-policy-none-metal-float32.m \
+$(srcdir)/gpu-retained-metal-float32.m \
 $(srcdir)/lookup-policy-5bit-metal-float32.m \
 $(srcdir)/lookup-policy-6bit-metal-float32.m \
 $(srcdir)/lookup-policy-certlut-metal-float32.m \

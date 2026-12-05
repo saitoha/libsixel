@@ -59,6 +59,7 @@ static void a_rgbf32_write_index(uint gid, uint index, uint colors,
 }
 #endif
 
+#if !defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
 /* Accel: DITHER-A-DITHER metal-fp32 */
 kernel void sixel_gpu_palette_rgbf32_a_dither(
     device const packed_float3 *pixels [[buffer(0)]],
@@ -219,3 +220,18 @@ kernel void sixel_gpu_palette_rgbf32_a_dither(
 #endif
 #endif
 }
+
+#endif
+
+#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
+static float3 rgbf32_retained_query(float3 sample, uint x, uint y,
+    constant uchar *parameters, device const float *noise,
+    device const uchar *gradient, constant const float *weights,
+    thread float3 &error)
+{
+    uint phase = ((x + 236u * y) * 119u) & 255u;
+    float3 shift = float3(((device const packed_float3 *)noise)[phase]);
+    error = (abs(sample) + abs(shift)) * 0x1p-21f + 0x1p-116f;
+    return sample + shift;
+}
+#endif

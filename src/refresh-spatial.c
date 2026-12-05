@@ -525,8 +525,28 @@ sixel_refresh_spatial_free(sixel_refresh_spatial_t *state)
     sixel_allocator_free(state->allocator, state);
 }
 
+#if SIXEL_REFRESH_SPATIAL_NEON
+/* Accel: REFRESH-SNAPSHOT neon */
+static uint32x4_t
+sixel_refresh_spatial_round_float_neon(float32x4_t sample)
+{
+    float64x2_t a, b, zero, ceiling;
+
+    zero = vdupq_n_f64(0.0);
+    ceiling = vdupq_n_f64(255.0);
+    a = vmulq_n_f64(vcvt_f64_f32(vget_low_f32(sample)), 255.0);
+    b = vmulq_n_f64(vcvt_high_f64_f32(sample), 255.0);
+    /* A failed positive comparison also maps NaNs to zero, as in scalar. */
+    a = vminq_f64(vbslq_f64(vcgtq_f64(a, zero), a, zero), ceiling);
+    b = vminq_f64(vbslq_f64(vcgtq_f64(b, zero), b, zero), ceiling);
+    return vcombine_u32(vmovn_u64(vcvtaq_u64_f64(a)),
+                        vmovn_u64(vcvtaq_u64_f64(b)));
+}
+#endif
+
 /* Quantize only the activity snapshot to the Sobel operator's RGB8
  * contract. The comparison and palette lookup keep their FP32 samples. */
+/* Accel: REFRESH-SNAPSHOT neon */
 static void
 sixel_refresh_spatial_copy(unsigned char *dest, void const *source,
     size_t bytes, int float32)
@@ -540,7 +560,19 @@ sixel_refresh_spatial_copy(unsigned char *dest, void const *source,
         return;
     }
     rgb = source;
-    for (i = 0; i < bytes; ++i) {
+    i = 0;
+#if SIXEL_REFRESH_SPATIAL_NEON
+    /* Round in binary64 so conversion matches the scalar snapshot, even
+     * for FP32 values immediately above or below a half-code boundary. */
+    for (; bytes - i >= 8; i += 8) {
+        vst1_u8(dest + i, vmovn_u16(vcombine_u16(
+            vmovn_u32(sixel_refresh_spatial_round_float_neon(
+                vld1q_f32(rgb + i))),
+            vmovn_u32(sixel_refresh_spatial_round_float_neon(
+                vld1q_f32(rgb + i + 4))))));
+    }
+#endif
+    for (; i < bytes; ++i) {
         value = (double)rgb[i] * 255.0;
         dest[i] = !(value > 0.0) ? 0U : value >= 255.0 ? 255U
             : (unsigned char)(value + 0.5);

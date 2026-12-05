@@ -14076,6 +14076,8 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	lookup/ordered/0093_metal_rgbf32_exact_delta.t \
 	lookup/vptree/0061_metal_rgbf32_exact_delta.t \
 	delta/refresh/0130_float32_metal_spatial.t \
+	delta/refresh/0131_float32_metal_positional_spatial.t \
+	delta/refresh/0132_float32_metal_positional_horizontal8.t \
 	delta/refresh/0129_float32_oklab_fs_refresh.t \
 	lookup/blockcull/0061_metal_rgbf32_wire.t \
 	lookup/blockcull/0062_metal_rgbf32_indexes.t \
