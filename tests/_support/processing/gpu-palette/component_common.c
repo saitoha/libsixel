@@ -6,6 +6,7 @@
 #include <string.h>
 #include "component_common.h"
 #include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-ordered-metal-8bit.h"
 
 typedef struct fixture_buffer {
     sixel_gpu_buffer_interface_t iface;
@@ -145,8 +146,15 @@ gpu_component_open(gpu_component_fixture_t *fixture, int kind)
     configuration.fhedt_refine = 1;
     configuration.fhedt_weights[0] = configuration.fhedt_weights[1] =
         configuration.fhedt_weights[2] = 1.0;
-    status = sixel_gpu_lookup_select(fixture->allocator, &configuration,
-        &fixture->device, &fixture->provider);
+    if (configuration.kind == SIXEL_LUT_POLICY_ORDERED) {
+        /* Cache tests use the portable provider with a mock Metal device. */
+        status = sixel_lookup_policy_ordered_metal_8bit_new(
+            fixture->allocator, &object);
+        if (status == SIXEL_OK) fixture->provider = object;
+    } else {
+        status = sixel_gpu_lookup_select(fixture->allocator, &configuration,
+            &fixture->device, &fixture->provider);
+    }
     if (status != SIXEL_OK) return 0;
     fixture->request.working_palette = fixture->palette;
     fixture->request.ncolors = 2;

@@ -8,6 +8,7 @@
 #include "src/bluenoise_64x64.h"
 #include "src/gpu-palette.h"
 #include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-ordered-metal-8bit.h"
 
 /* Nonzero when the acquired device carries a program for KIND. A device
  * whose ABI does not carry that policy yet skips the test rather than
@@ -22,8 +23,6 @@ lso2_gpu_fixture_serves(lso2_gpu_fixture_t const *f, int kind)
 static int
 lso2_gpu_fixture_open_device(lso2_gpu_fixture_t *f, int require_gpu)
 {
-    sixel_factory_t *factory;
-    void *service;
     void *provider;
     sixel_palette_entries_request_t entries;
     sixel_wire_palette_request_t wire;
@@ -52,12 +51,8 @@ lso2_gpu_fixture_open_device(lso2_gpu_fixture_t *f, int require_gpu)
         return 1;
     if (!require_gpu) {
         /* Rejection tests supply a preparer without acquiring a device. */
-        status = sixel_factory_get_default(&service);
-        if (status != SIXEL_OK) return 1;
-        factory = service;
-        status = factory->vtbl->create(factory, "lookup/ordered.metal.8bit",
-            f->allocator, &provider);
-        factory->vtbl->unref(factory);
+        status = sixel_lookup_policy_ordered_metal_8bit_new(f->allocator,
+            &provider);
         if (status != SIXEL_OK) return 1;
         f->lookup = provider;
     }

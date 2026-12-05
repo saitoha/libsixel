@@ -5,6 +5,7 @@
 #include <6cells.h>
 
 /* @classid lookup/ordered.metal.8bit if HAVE_METAL */
-SIXELSTATUS sixel_lookup_policy_ordered_metal_8bit_new(
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_lookup_policy_ordered_metal_8bit_new(
     sixel_allocator_t *, void **);
 #endif
