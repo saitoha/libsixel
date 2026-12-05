@@ -3055,12 +3055,17 @@ sixel_encoder_refresh_enabled(sixel_encoder_t const *encoder)
     return encoder->refresh_frames != 0U || encoder->refresh_periods[3] != 0U;
 }
 
-/* Nonspatial refresh schedules depend on presentation age and geometry. */
+/* The spatial activity producer accepts gamma sRGB samples. */
 static int
 sixel_encoder_float_refresh_supported(sixel_encoder_t const *encoder)
 {
     return sixel_encoder_refresh_enabled(encoder) &&
-        !encoder->residual_enabled && encoder->refresh_spatial == 0U &&
+        !encoder->residual_enabled &&
+        (!encoder->refresh_spatial ||
+         (encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+          encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
+          encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
+          encoder->output_icc == NULL)) &&
         sixel_encoder_delta_metric(encoder) != SIXEL_DELTA_METRIC_RGB241 &&
         !encoder->ormode;
 }
@@ -3130,8 +3135,8 @@ sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
             (encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
              !sixel_encoder_float_refresh_supported(encoder))) {
         sixel_helper_set_additional_message(
-            "FP32 delta refresh requires nonspatial max-metric refresh "
-            "and ordinary RGB SIXEL output.");
+            "FP32 delta refresh requires the max metric and RGB SIXEL. "
+            "Spatial refresh requires gamma sRGB input and output.");
         return SIXEL_BAD_ARGUMENT;
     }
     if (sixel_encoder_refresh_enabled(encoder) &&
@@ -3246,7 +3251,9 @@ sixel_encoder_prepare_residual(sixel_encoder_t *encoder,
         if (encoder->refresh_spatial) {
             status = sixel_refresh_spatial_prepare(
                 &encoder->refresh_spatial_state, encoder->allocator,
-                sixel_frame_get_pixels(frame), &encoder->residual_state,
+                sixel_frame_get_pixels(frame),
+                sixel_frame_format(frame) == SIXEL_PIXELFORMAT_RGBFLOAT32,
+                &encoder->residual_state,
                 period, encoder->refresh_spatial, periods, NULL);
             if (status != SIXEL_OK) return status;
         }

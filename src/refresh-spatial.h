@@ -28,7 +28,7 @@ typedef struct sixel_refresh_spatial_hooks {
  * producer before accepting new input. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **state,
-    sixel_allocator_t *allocator, unsigned char const *rgb,
+    sixel_allocator_t *allocator, void const *rgb, int float32,
     sixel_delta_residual_t *schedule, unsigned int period,
     unsigned int strength, unsigned int const *band_periods,
     sixel_refresh_spatial_hooks_t const *hooks);

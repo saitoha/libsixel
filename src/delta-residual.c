@@ -129,14 +129,15 @@ sixel_delta_residual_prepare(sixel_delta_residual_t *state,
     }
 }
 
-unsigned int
-sixel_delta_mask_threshold_rgb888(sixel_delta_mask_t const *mask,
+static unsigned int
+sixel_delta_mask_threshold_with_luma(sixel_delta_mask_t const *mask,
     int x, int y, unsigned int threshold, unsigned char const *rgb,
-    unsigned char const *retained)
+    double const *rgbf32, unsigned char const *retained)
 {
     size_t cell;
     unsigned int selected, flags;
     int luma;
+    double r, g, b, float_luma;
 
     if (mask == NULL || mask->columns == 0 || mask->rows == 0 ||
             x < 0 || y < 0 || x >= mask->width || y >= mask->height) {
@@ -170,6 +171,14 @@ sixel_delta_mask_threshold_rgb888(sixel_delta_mask_t const *mask,
                             183 * (rgb[1] - retained[1]) +
                             19 * (rgb[2] - retained[2]);
                         if (luma >= -1024 && luma <= 1024) selected = 16U;
+                    } else if (rgbf32 != NULL && retained != NULL) {
+                        r = rgbf32[0] - (float)retained[0] / 255.0f;
+                        g = rgbf32[1] - (float)retained[1] / 255.0f;
+                        b = rgbf32[2] - (float)retained[2] / 255.0f;
+                        float_luma = (r * 54.0 + g * 183.0) + b * 19.0;
+                        if (float_luma >= -1024.0 / 255.0 &&
+                                float_luma <= 1024.0 / 255.0)
+                            selected = 16U;
                     }
                 }
             }
@@ -183,11 +192,29 @@ sixel_delta_mask_threshold_rgb888(sixel_delta_mask_t const *mask,
 }
 
 unsigned int
+sixel_delta_mask_threshold_rgb888(sixel_delta_mask_t const *mask,
+    int x, int y, unsigned int threshold, unsigned char const *rgb,
+    unsigned char const *retained)
+{
+    return sixel_delta_mask_threshold_with_luma(mask, x, y, threshold,
+        rgb, NULL, retained);
+}
+
+unsigned int
+sixel_delta_mask_threshold_float32(sixel_delta_mask_t const *mask,
+    int x, int y, unsigned int threshold, double const *rgb,
+    unsigned char const *retained)
+{
+    return sixel_delta_mask_threshold_with_luma(mask, x, y, threshold,
+        NULL, rgb, retained);
+}
+
+unsigned int
 sixel_delta_mask_threshold(sixel_delta_mask_t const *mask,
     int x, int y, unsigned int threshold)
 {
-    return sixel_delta_mask_threshold_rgb888(mask, x, y, threshold,
-        NULL, NULL);
+    return sixel_delta_mask_threshold_with_luma(mask, x, y, threshold,
+        NULL, NULL, NULL);
 }
 
 void

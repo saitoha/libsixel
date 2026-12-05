@@ -525,10 +525,32 @@ sixel_refresh_spatial_free(sixel_refresh_spatial_t *state)
     sixel_allocator_free(state->allocator, state);
 }
 
+/* Quantize only the activity snapshot to the Sobel operator's RGB8
+ * contract. The comparison and palette lookup keep their FP32 samples. */
+static void
+sixel_refresh_spatial_copy(unsigned char *dest, void const *source,
+    size_t bytes, int float32)
+{
+    float const *rgb;
+    double value;
+    size_t i;
+
+    if (!float32) {
+        memcpy(dest, source, bytes);
+        return;
+    }
+    rgb = source;
+    for (i = 0; i < bytes; ++i) {
+        value = (double)rgb[i] * 255.0;
+        dest[i] = !(value > 0.0) ? 0U : value >= 255.0 ? 255U
+            : (unsigned char)(value + 0.5);
+    }
+}
+
 static SIXELSTATUS
 sixel_refresh_spatial_new(sixel_refresh_spatial_t **out,
-    sixel_allocator_t *allocator, unsigned char const *rgb, int w, int h,
-    uint64_t frame,
+    sixel_allocator_t *allocator, void const *rgb, int float32,
+    int w, int h, uint64_t frame,
     sixel_refresh_spatial_hooks_t const *hooks)
 {
     sixel_refresh_spatial_t *state;
@@ -564,7 +586,7 @@ sixel_refresh_spatial_new(sixel_refresh_spatial_t **out,
     /* Queue the first due frame before the worker can take the mutex.
      * The worker checks pending on entry, so no wakeup is needed. */
     if (frame % 4U == 0U) {
-        memcpy(state->input, rgb, n * 3);
+        sixel_refresh_spatial_copy(state->input, rgb, n * 3, float32);
         state->queued_frame = frame;
         state->queued_valid = 1;
         state->pending = 1;
@@ -588,7 +610,7 @@ fail_state:
 
 SIXELSTATUS
 sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
-    sixel_allocator_t *allocator, unsigned char const *rgb,
+    sixel_allocator_t *allocator, void const *rgb, int float32,
     sixel_delta_residual_t *schedule, unsigned int period,
     unsigned int strength, unsigned int const *band_periods,
     sixel_refresh_spatial_hooks_t const *hooks)
@@ -611,7 +633,7 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
     }
     queued = 0;
     if (state == NULL) {
-        status = sixel_refresh_spatial_new(owner, allocator, rgb,
+        status = sixel_refresh_spatial_new(owner, allocator, rgb, float32,
             schedule->mask.width, schedule->mask.height, frame, hooks);
         if (status != SIXEL_OK) return status;
         state = *owner;
@@ -630,7 +652,8 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
             state->cached = 1;
         }
         if (frame % 4U == 0U) {
-            memcpy(state->input, rgb, (size_t)state->width * state->height * 3);
+            sixel_refresh_spatial_copy(state->input, rgb,
+                (size_t)state->width * state->height * 3, float32);
             state->queued_frame = frame;
             state->queued_valid = 1;
             state->pending = 1;
@@ -647,7 +670,8 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
             state->cached = 1;
         }
         if (frame % 4U == 0U) {
-            memcpy(state->input, rgb, (size_t)state->width * state->height * 3);
+            sixel_refresh_spatial_copy(state->input, rgb,
+                (size_t)state->width * state->height * 3, float32);
             state->queued_frame = frame;
             state->pending = 1;
             queued = 1;

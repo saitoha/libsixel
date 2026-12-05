@@ -17,6 +17,7 @@
 
 #include "bit-scan.h"
 #include "compat_stub.h"
+#include "delta-residual.h"
 #include "dither-policy-none-metal-float32.h"
 #include "gpu-palette.h"
 #include "gpu-program.h"
@@ -369,7 +370,7 @@ sixel_gpu_rgbf32_exact_keep(float const *query, unsigned char const *history,
 
 typedef struct sixel_gpu_rgbf32_delta_params {
     uint32_t pixels, colors, width, stride, origin, enabled;
-    uint32_t threshold, tiled;
+    uint32_t threshold, tiled, height;
 } sixel_gpu_rgbf32_delta_params_t;
 
 SIXEL_INTERNAL_API void
@@ -436,7 +437,9 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     uint32_t const *flags;
-    uint32_t thresholds[1024], counts[2];
+    uint32_t thresholds[1024], counts[2], no_activity;
+    sixel_delta_mask_t spatial;
+    double recheck_query[3];
     uint32_t word, code, cell;
     float const *query;
     size_t bytes, palette_bytes, flag_bytes, i, offset, total, rechecks;
@@ -486,15 +489,16 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
         program = &lookup_program;
     }
     params.width = (uint32_t)desc->width;
+    params.height = (uint32_t)desc->height;
     params.stride = (uint32_t)desc->plane_width;
     params.origin = (uint32_t)desc->origin_y * params.stride +
         (uint32_t)desc->origin_x;
     params.enabled = run->delta.enabled && run->baseline != NULL;
     params.threshold = run->delta.threshold;
-    params.tiled = params.enabled && run->delta.selection.columns != 0;
-    thresholds[0] = 0;
-    if (params.tiled) {
-        if (run->delta.selection.tiled != 1 ||
+    params.tiled = params.enabled ? run->delta.selection.tiled : 0;
+    thresholds[0] = no_activity = 0;
+    if (params.enabled && run->delta.selection.columns != 0) {
+        if (params.tiled == 0 || params.tiled > 3 ||
                 run->delta.selection.columns != 64 ||
                 run->delta.selection.rows != 64 ||
                 run->delta.selection.width != desc->width ||
@@ -503,12 +507,28 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
                 run->delta.selection.word_count < 128 ||
                 run->delta.selection.selected_threshold > 255 ||
                 (run->delta.selection.cell_thresholds != NULL &&
-                 run->delta.selection.cell_threshold_count < 4096))
+                 run->delta.selection.cell_threshold_count < 4096) ||
+                (params.tiled >= 2 &&
+                 run->delta.selection.cell_thresholds == NULL))
             return SIXEL_BAD_ARGUMENT;
         /* Fold the selection bits and the adaptive ceiling into one byte
          * per local tile cell. The shader and the CPU recheck use it alike. */
         memset(thresholds, 0, sizeof(thresholds));
-        for (cell = 0; cell < 4096; ++cell) {
+        if (params.tiled >= 2) {
+            /* Spatial tiles keep their delay flags and a separate activity
+             * map. The local threshold is resolved against each query. */
+            spatial.tiled = params.tiled;
+            spatial.columns = spatial.rows = 64;
+            spatial.width = desc->width;
+            spatial.height = desc->height;
+            spatial.variable = 1;
+            memcpy(spatial.levels, run->delta.selection.cell_thresholds,
+                sizeof(spatial.levels));
+            memcpy(spatial.cells, run->delta.selection.words,
+                sizeof(spatial.cells));
+            sixel_delta_pack_levels(thresholds, spatial.levels, 4096);
+        }
+        for (cell = 0; params.tiled == 1 && cell < 4096; ++cell) {
             code = params.threshold;
             word = run->delta.selection.words[cell / 32];
             if ((word >> (cell % 32)) & 1U) {
@@ -519,6 +539,8 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
             }
             thresholds[cell / 4] |= code << ((cell % 4) * 8);
         }
+    } else {
+        params.tiled = 0;
     }
     memset(&history, 0, sizeof(history));
     memset(&gpu_history, 0, sizeof(gpu_history));
@@ -621,6 +643,10 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
                   atIndex:10];
         if (workspace != nil)
             [compute setBuffer:workspace offset:0 atIndex:11];
+        [compute setBytes:params.tiled >= 2 ? spatial.cells : &no_activity
+                   length:params.tiled >= 2
+                       ? sizeof(spatial.cells) : sizeof(no_activity)
+                  atIndex:12];
         lanes = pipeline.threadExecutionWidth;
         [compute dispatchThreadgroups:MTLSizeMake(
                 (frame->pixels - 1) / lanes + 1, 1, 1)
@@ -656,7 +682,15 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
                 offset = params.origin + (total / params.width) *
                     params.stride + total % params.width;
                 code = params.threshold;
-                if (params.tiled) {
+                if (params.tiled >= 2 && history.valid[offset]) {
+                    recheck_query[0] = query[0];
+                    recheck_query[1] = query[1];
+                    recheck_query[2] = query[2];
+                    code = sixel_delta_mask_threshold_float32(&spatial,
+                        (int)(total % params.width),
+                        (int)(total / params.width), params.threshold,
+                        recheck_query, history.rgb + offset * 3);
+                } else if (params.tiled == 1) {
                     cell = ((total / params.width) & 63U) * 64U +
                         ((total % params.width) & 63U);
                     code = (thresholds[cell / 4] >> ((cell % 4) * 8)) & 255U;

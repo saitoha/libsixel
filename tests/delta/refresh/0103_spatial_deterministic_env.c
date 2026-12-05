@@ -32,10 +32,10 @@ test_delta_refresh_0103(int argc, char **argv)
     /* Frame one must consume the frame-zero map even if its worker was
      * still computing when this call began. Frame five does the same for
      * the new flat map submitted at frame four. */
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &schedule,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &schedule,
             1, 1, NULL, NULL) != SIXEL_OK) { failed = 1; goto end; }
     schedule.refresh_next_frame = 1;
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &schedule,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &schedule,
             1, 1, NULL, NULL) != SIXEL_OK ||
             schedule.mask.tiled != 2 ||
             schedule.mask.cells[0] != UINT32_MAX) {
@@ -44,10 +44,10 @@ test_delta_refresh_0103(int argc, char **argv)
     }
     memset(rgb, 100, sizeof(rgb));
     schedule.refresh_next_frame = 4;
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &schedule,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &schedule,
             1, 1, NULL, NULL) != SIXEL_OK) { failed = 1; goto end; }
     schedule.refresh_next_frame = 5;
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &schedule,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &schedule,
             1, 1, NULL, NULL) != SIXEL_OK ||
             schedule.mask.tiled != 2 || schedule.mask.cells[0] != 0) {
         failed = 1;

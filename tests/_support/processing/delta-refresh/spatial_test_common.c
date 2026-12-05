@@ -150,7 +150,7 @@ test_refresh_spatial_async(int stale)
     RS_CHECK(sixel_mutex_init(&gate.mutex) == SIXEL_OK);
     RS_CHECK(sixel_cond_init(&gate.cond) == SIXEL_OK);
     s.mask.width = s.mask.height = 64;
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &s, 1, 1,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &s, 1, 1,
             NULL, &hooks) != SIXEL_OK) { failed = 1; goto end; }
     sixel_mutex_lock(&gate.mutex);
     while (!gate.entered &&
@@ -162,10 +162,10 @@ test_refresh_spatial_async(int stale)
     sixel_mutex_unlock(&gate.mutex);
     if (failed) goto end;
     s.refresh_next_frame = 4;
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &s, 1, 1,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &s, 1, 1,
             NULL, &hooks) != SIXEL_OK || s.mask.tiled == 2) failed = 1;
     s.refresh_next_frame = 8;
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &s, 1, 1,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &s, 1, 1,
             NULL, &hooks) != SIXEL_OK || s.mask.tiled == 2) failed = 1;
     sixel_mutex_lock(&gate.mutex);
     gate.release = 1;
@@ -179,7 +179,7 @@ test_refresh_spatial_async(int stale)
     sixel_mutex_unlock(&gate.mutex);
     if (failed) goto end;
     s.refresh_next_frame = stale ? 17 : 9;
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &s, 1, 1,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &s, 1, 1,
             NULL, &hooks) != SIXEL_OK ||
             (s.mask.tiled == 2) == stale) failed = 1;
     sixel_mutex_lock(&gate.mutex);
@@ -190,7 +190,7 @@ test_refresh_spatial_async(int stale)
     s.refresh_next_frame = 0;
     s.mask.tiled = 1;
     s.mask.width = 32;
-    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, &s, 1, 1,
+    if (sixel_refresh_spatial_prepare(&state, allocator, rgb, 0, &s, 1, 1,
             NULL, &hooks) != SIXEL_OK || s.mask.tiled != 1) failed = 1;
 end:
     /* Unblock either test hook before joining on a failed assertion. */
