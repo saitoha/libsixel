@@ -107,24 +107,23 @@ gridlut_metal_prepare(gpu_metal_lookup_run_t *run,
 }
 
 static SIXELSTATUS
-gridlut_metal_build(gpu_metal_lookup_run_t *run,
-    id<MTLCommandBuffer> command, id<MTLBuffer> palette, id<MTLBuffer> params,
-    sixel_gpu_palette_request_t const *request)
+gridlut_metal_record_build(id<MTLCommandBuffer> command,
+    id<MTLComputePipelineState> builder, id<MTLBuffer> palette,
+    id<MTLBuffer> params, id<MTLBuffer> table)
 {
     id<MTLComputeCommandEncoder> encoder;
     NSUInteger threads_per_group, groups;
 
     encoder = [command computeCommandEncoder];
     if (encoder == nil) return SIXEL_RUNTIME_ERROR;
-    (void)request;
     /* Separate encoders give tracked buffers a write/read dependency
      * without a CPU round trip between building and applying. */
-    [encoder setComputePipelineState:g_sixel_gpu_metal_grid_build];
+    [encoder setComputePipelineState:builder];
     [encoder setBuffer:palette offset:0 atIndex:2];
     [encoder setBuffer:params offset:0 atIndex:6];
-    [encoder setBuffer:run->buffers[4] offset:0 atIndex:14];
+    [encoder setBuffer:table offset:0 atIndex:14];
     threads_per_group =
-        [g_sixel_gpu_metal_grid_build maxTotalThreadsPerThreadgroup];
+        [builder maxTotalThreadsPerThreadgroup];
     if (threads_per_group > 128U) {
         threads_per_group = 128U;
     }
@@ -134,6 +133,16 @@ gridlut_metal_build(gpu_metal_lookup_run_t *run,
                 MTLSizeMake(threads_per_group, 1U, 1U)];
     [encoder endEncoding];
     return SIXEL_OK;
+}
+
+static SIXELSTATUS
+gridlut_metal_build(gpu_metal_lookup_run_t *run,
+    id<MTLCommandBuffer> command, id<MTLBuffer> palette, id<MTLBuffer> params,
+    sixel_gpu_palette_request_t const *request)
+{
+    (void)request;
+    return gridlut_metal_record_build(command, g_sixel_gpu_metal_grid_build,
+        palette, params, run->buffers[4]);
 }
 
 /* Identity publication follows successful GPU completion, including every

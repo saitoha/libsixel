@@ -21,9 +21,23 @@ id<MTLBuffer>
 sixel_gpu_metal_borrow_pages(id<MTLDevice> device, void const *pixels,
     size_t size, size_t stride, size_t *borrowed);
 
+struct sixel_gpu_palette_request;
+
+/* Record a byte point lookup against a produced palette.
+ * Its count is copied on device into the existing application parameters. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_gpu_metal_record_rgb8_point(id<MTLCommandBuffer> command,
+    id<MTLBuffer> pixels, id<MTLBuffer> palette, id<MTLBuffer> count,
+    NSUInteger count_offset, id<MTLBuffer> indexes,
+    unsigned int width, unsigned int height, int lookup_policy,
+    int color_limit, struct sixel_gpu_palette_request const *position);
+
 /* Host ticks and Metal's GPU timestamps use the same uptime clock. */
 uint64_t
 sixel_gpu_metal_host_tick(void);
+
+SIXEL_INTERNAL_API double
+sixel_gpu_metal_host_seconds(uint64_t ticks);
 
 void
 sixel_gpu_metal_trace_wait(id<MTLCommandBuffer> command, char const *path,

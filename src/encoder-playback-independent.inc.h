@@ -297,6 +297,13 @@ sixel_playback_independent_prepare(void *context)
         if (r->slot.status == SIXEL_OK) {
             if (hooks != NULL && hooks->begin != NULL)
                 hooks->begin(hooks->context, r->slot.metadata.sequence);
+#if defined(HAVE_METAL)
+            if (c->float32 &&
+                    encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+                    r->job.metal_slot == NULL)
+                r->job.metal_slot =
+                    sixel_palette_kmeans_metal_float32_slot_new();
+#endif
             r->slot.status = sixel_encoder_pipeline_prepare_job(c->pipeline,
                 &r->job, r->slot.work_frame, &r->slot.metadata, NULL, 0);
             if (r->slot.status == SIXEL_OK && r->job.context.latest &&
@@ -387,6 +394,13 @@ sixel_playback_independent_solve(void *context)
                 &r->slot.metadata)) r->slot.status = SIXEL_INTERRUPTED;
         r->slot.metadata.started_at = sixel_timer_now();
         start = sixel_timer_monotonic();
+#if defined(HAVE_METAL)
+        /* P publishes the suspended job immediately after submission.
+         * Collect in sequence here while P can prepare the next frame. */
+        if (r->slot.status == SIXEL_OK && r->job.context.metal_pending)
+            r->slot.status = sixel_encode_dag_run_nodes(&r->job.context,
+                r->job.nodes, SIXEL_DAG_NODE_PALETTE_COLLECT + 1);
+#endif
         if (r->slot.status == SIXEL_OK)
             r->slot.status = sixel_playback_independent_select(&r->job.context);
         selected = sixel_timer_monotonic();
@@ -847,6 +861,11 @@ cleanup:
 no_cond:
     sixel_mutex_destroy(&c.gate);
 no_mutex:
+#if defined(HAVE_METAL)
+    for (i = 0; i < pipeline->playback->capacity; ++i)
+        sixel_palette_kmeans_metal_float32_slot_free(
+            c.records[i].job.metal_slot);
+#endif
     sixel_allocator_free(encoder->allocator, c.records);
     if (c.fallback && pipeline->palette_store != NULL)
         sixel_palette_store_reset(pipeline->palette_store, 0);

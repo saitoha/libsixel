@@ -72,6 +72,7 @@ sixel_kmeans_gpu_refine(sixel_kmeans_gpu_request_t const *request,
 
 #if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 struct sixel_filter_sample_grid;
+struct sixel_gpu_palette_request;
 
 typedef struct sixel_palette_resident_request {
     struct sixel_filter_sample_grid const *grid;
@@ -83,6 +84,8 @@ typedef struct sixel_palette_resident_request {
     unsigned int ward_colors, ward_iterations, representative;
     double snap_rate;
     int body_gri_limit;
+    int lookup_policy;
+    struct sixel_gpu_palette_request const *position;
 } sixel_palette_resident_request_t;
 
 typedef struct sixel_palette_resident_body {

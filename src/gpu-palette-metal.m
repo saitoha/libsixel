@@ -62,6 +62,7 @@
 #include "gpu-lookup-metal.h"
 #include "loader-common.h"
 #include "timer.h"
+#include "dither-policy-none-metal-8bit.h"
 #include "lookup-policy-fhedt-metal-float32.h"
 
 /* Older Metal SDKs lack this declaration. Probe the selector before use. */
@@ -907,10 +908,165 @@ sixel_gpu_palette_metal_prepare_none_8bit_async(void)
 
 #include "lookup-policy-5bit-metal-8bit-host.inc.h"
 #include "lookup-policy-6bit-metal-8bit-host.inc.h"
-#include "lookup-policy-fhedt-metal-8bit-host.inc.h"
-#include "lookup-policy-eytzinger-metal-8bit-host.inc.h"
 #include "lookup-policy-gridlut-metal-8bit-host.inc.h"
 #include "lookup-policy-delaunay-metal-8bit-host.inc.h"
+
+SIXELSTATUS
+sixel_gpu_metal_record_rgb8_point(id<MTLCommandBuffer> command,
+    id<MTLBuffer> pixels, id<MTLBuffer> palette, id<MTLBuffer> count,
+    NSUInteger count_offset, id<MTLBuffer> indexes,
+    unsigned int width, unsigned int height, int lookup_policy,
+    int color_limit, sixel_gpu_palette_request_t const *position)
+{
+    sixel_gpu_metal_params_t params;
+    sixel_gpu_palette_request_t request, effective;
+    sixel_gpu_dither_program_t const *dither;
+    id<MTLComputePipelineState> pipeline, builder;
+    id<MTLComputeCommandEncoder> encoder;
+    id<MTLBlitCommandEncoder> blit;
+    id<MTLBuffer> uniform, noise;
+    NSUInteger lanes, noise_bytes;
+    unsigned int slot, size, table_slot;
+    char const *entry;
+    char const *const *chunks;
+    id<MTLComputePipelineState> delaunay_builders[3];
+    char const *name;
+    gpu_metal_lookup_t const *lookup;
+    id<MTLBuffer> table;
+    SIXELSTATUS status;
+    int five, six, grid, delaunay;
+
+    five = lookup_policy == SIXEL_LUT_POLICY_5BIT;
+    six = lookup_policy == SIXEL_LUT_POLICY_6BIT;
+    grid = lookup_policy == SIXEL_LUT_POLICY_GRIDLUT;
+    delaunay = lookup_policy == SIXEL_LUT_POLICY_DELAUNAY;
+    lookup = five ? &lookup5_metal : six ? &lookup6_metal :
+        grid ? &gridlut_metal : delaunay ? &delaunay_metal : &none_metal;
+    dither = position != NULL ? position->dither_program :
+        &sixel_dither_none_metal_8bit_program;
+    if (dither == NULL)
+        return SIXEL_FALSE;
+    if (position != NULL)
+        request = *position;
+    else
+        memset(&request, 0, sizeof(request));
+    request.width = (int)width;
+    request.height = (int)height;
+    request.pixel_count = (size_t)width * height;
+    status = dither->resolve(&effective, &request);
+    if (status != SIXEL_OK || effective.bluenoise_gradient_factor != 0.0f)
+        return SIXEL_FALSE;
+    entry = grid && position == NULL ? gridlut_metal_plain_entry :
+        lookup->entry;
+    name = five ? "5bit" : six ? "6bit" : grid ? "gridlut" :
+        delaunay ? "delaunay" : "none";
+    chunks = delaunay && position != NULL ? delaunay_metal_voxel_chunks :
+        lookup->chunks;
+    builder = nil;
+    (void)pthread_mutex_lock(&g_sixel_gpu_metal_lock);
+    pipeline = gpu_metal_lookup_pipeline(chunks, dither, entry);
+    if (five && pipeline != nil && !sixel_gpu_lookup5_prepare())
+        pipeline = nil;
+    if (six && pipeline != nil && !sixel_gpu_lookup6_prepare())
+        pipeline = nil;
+    if (grid && pipeline != nil)
+        builder = gpu_metal_lookup_pipeline(lookup->chunks,
+            dither, gridlut_metal_builder_entry);
+    if (delaunay && pipeline != nil &&
+            !delaunay_metal_prepare_builders(chunks, dither,
+                delaunay_builders, color_limit, position != NULL))
+        pipeline = nil;
+    (void)pthread_mutex_unlock(&g_sixel_gpu_metal_lock);
+    if (pipeline == nil || (grid && builder == nil) ||
+            command.device != pipeline.device)
+        return SIXEL_FALSE;
+
+    sixel_gpu_palette_metal_fill_params(&params, &effective);
+    noise = nil;
+    if (effective.bluenoise_tile != NULL) {
+        noise_bytes = (NSUInteger)effective.bluenoise_size *
+            effective.bluenoise_size;
+        noise = [[command.device newBufferWithBytes:effective.bluenoise_tile
+            length:noise_bytes
+            options:MTLResourceStorageModeShared] autorelease];
+        if (noise == nil)
+            return SIXEL_BAD_ALLOCATION;
+    }
+    uniform = [[command.device newBufferWithBytes:&params
+        length:sizeof(params)
+        options:MTLResourceStorageModeShared] autorelease];
+    if (uniform == nil)
+        return SIXEL_BAD_ALLOCATION;
+    blit = [command blitCommandEncoder];
+    if (blit == nil)
+        return SIXEL_RUNTIME_ERROR;
+    [blit copyFromBuffer:count sourceOffset:count_offset toBuffer:uniform
+        destinationOffset:offsetof(sixel_gpu_metal_params_t, ncolors)
+        size:sizeof(params.ncolors)];
+    [blit endEncoding];
+
+    table = nil;
+    if (five || six || grid || delaunay) {
+        if (delaunay)
+            size = (position != NULL ?
+                delaunay_metal_cell_count(color_limit) * 12U :
+                137472U) * sizeof(uint32_t);
+        else
+            size = five ? 32768U : six ? 262144U : 4096U * 65U;
+        table = [[command.device newBufferWithLength:size
+            options:MTLResourceStorageModePrivate] autorelease];
+        if (table == nil)
+            return SIXEL_BAD_ALLOCATION;
+        if (five)
+            status = sixel_gpu_lookup5_encode(command, palette, table,
+                                               0, count, count_offset);
+        else if (six)
+            status = sixel_gpu_lookup6_encode(command, palette, table,
+                                               0, count, count_offset);
+        else if (delaunay)
+            status = delaunay_metal_record_build(command, palette, uniform,
+                table, delaunay_builders, color_limit, position != NULL);
+        else
+            status = gridlut_metal_record_build(command, builder, palette,
+                                                uniform, table);
+        if (status != SIXEL_OK)
+            return status;
+    }
+
+    encoder = [command computeCommandEncoder];
+    if (encoder == nil)
+        return SIXEL_RUNTIME_ERROR;
+    [encoder setComputePipelineState:pipeline];
+    [encoder setBuffer:indexes offset:0 atIndex:0];
+    [encoder setBuffer:pixels offset:0 atIndex:1];
+    [encoder setBuffer:palette offset:0 atIndex:2];
+    // Opaque full-frame application leaves mask and delta disabled.
+    for (slot = 3; slot <= 9; ++slot)
+        [encoder setBuffer:uniform offset:0 atIndex:slot];
+    if (noise != nil)
+        [encoder setBuffer:noise offset:0 atIndex:4];
+    if (grid && position == NULL) {
+        [encoder setBuffer:pixels offset:0 atIndex:10];
+        [encoder setBytes:&params.pixel_count length:sizeof(params.pixel_count)
+                  atIndex:11];
+    }
+    if (table != nil) {
+        table_slot = grid ? 14U : 15U;
+        [encoder setBuffer:table offset:0 atIndex:table_slot];
+    }
+    lanes = pipeline.threadExecutionWidth * 4U;
+    [encoder dispatchThreadgroups:
+        MTLSizeMake((params.pixel_count + lanes - 1U) / lanes, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
+    [encoder endEncoding];
+    sixel_trace_topic_message("palette_resident",
+        "LSXMETALRECORD1|precision=8bit|dither=%s|lookup=%s",
+        dither->name, name);
+    return SIXEL_OK;
+}
+
+#include "lookup-policy-fhedt-metal-8bit-host.inc.h"
+#include "lookup-policy-eytzinger-metal-8bit-host.inc.h"
 #include "lookup-policy-blockcull-metal-8bit-host.inc.h"
 
 #include "gpu-palette-metal-program.inc.h"
@@ -1982,20 +2138,29 @@ sixel_gpu_metal_host_tick(void)
     return mach_absolute_time();
 }
 
+double
+sixel_gpu_metal_host_seconds(uint64_t ticks)
+{
+    mach_timebase_info_data_t timebase;
+
+    if (mach_timebase_info(&timebase) != KERN_SUCCESS)
+        return 0.0;
+    return (double)ticks * (1.0e-9 * (double)timebase.numer / timebase.denom);
+}
+
 void
 sixel_gpu_metal_trace_wait(id<MTLCommandBuffer> command, char const *path,
     uint64_t submitted, uint64_t returned)
 {
-    mach_timebase_info_data_t timebase;
     double seconds_per_tick, gpu_start, gpu_end, host_submit, host_return;
 
     gpu_start = [command GPUStartTime];
     gpu_end = [command GPUEndTime];
+    seconds_per_tick = sixel_gpu_metal_host_seconds(1U);
     if (!(gpu_start > 0.0 && gpu_end >= gpu_start) ||
-            mach_timebase_info(&timebase) != KERN_SUCCESS) {
+            seconds_per_tick <= 0.0) {
         return;
     }
-    seconds_per_tick = 1.0e-9 * (double)timebase.numer / timebase.denom;
     host_submit = (double)submitted * seconds_per_tick;
     host_return = (double)returned * seconds_per_tick;
     if (gpu_start < host_submit || gpu_end > host_return) return;

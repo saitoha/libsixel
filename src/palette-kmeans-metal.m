@@ -18,11 +18,13 @@
 #include "filter-factory.h"
 #include "filter-sample.h"
 #include "compat_stub.h"
+#include "palette-kmeans-metal-float32.h"
 #include "loader-common.h"
 #include "options.h"
 #include "timer.h"
 #include "gpu-runtime-metal.h"
 #include "encoder-body-gpu-metal.h"
+#include "lookup-policy-6bit-metal-8bit-resident.h"
 #include "palette-common-cover.h"
 #include "palette-common-merge.h"
 #include "palette-common-snap.h"
@@ -82,7 +84,7 @@ typedef struct sixel_km_metal_state {
  * ties, including when every residual is zero.
  * All iterations are submitted together: no CPU readback occurs between
  * assignment, reduction, empty-cluster repair and convergence decisions. */
-/* Accel: KMEANS-LLOYD metal */
+/* Accel: KMEANS-LLOYD metal metal-fp32 */
 static char const *const sixel_km_metal_source[] = {
     "#include <metal_stdlib>\n"
     "using namespace metal;\n"
@@ -264,6 +266,18 @@ static char const *const sixel_km_metal_source[] = {
     " else if (delta <= p.threshold && s.iterations >= p.min_iterations)\n"
     "  s.done = 1;\n"
     "}\n"};
+
+void
+sixel_kmeans_metal_append_lloyd_shader(void *source)
+{
+    NSMutableString *text;
+    unsigned int i;
+
+    text = (__bridge NSMutableString *)source;
+    for (i = 0; i < sizeof(sixel_km_metal_source) /
+                    sizeof(sixel_km_metal_source[0]); ++i)
+        [text appendString:@(sixel_km_metal_source[i])];
+}
 
 static SIXELSTATUS sixel_km_metal_prepare(void)
 {
@@ -707,15 +721,13 @@ sixel_kmeans_metal_refine(sixel_kmeans_gpu_request_t const *request,
     }
     return status;
 }
-/* Reuse the production Lloyd, Heckbert split and 6bit lookup shaders. */
+/* Assemble the Lloyd and selected quantizer programs. */
 static char const *const sixel_hb_resident_source[] = {
 #include <generated-metal/palette-heckbert-gpu-shader.inc.h>
 };
 
 static char const *const sixel_km_resident_sources[] = {
-#include <generated-metal/lookup-policy-6bit-metal-8bit-shader.inc.h>
-#include <generated-metal/lookup-policy-6bit-metal-8bit-query-shader.inc.h>
-#include <generated-metal/palette-kmeans-resident-shader.inc.h>
+#include <generated-metal/palette-kmeans-metal-8bit-resident-shader.inc.h>
 };
 
 static char const *const sixel_ward_resident_sources[] = {
@@ -727,7 +739,8 @@ enum {
     KM_HISTOGRAM, KM_COUNT, KM_PREFIX, KM_COMPACT, KM_MOMENTS, KM_AXIS,
     KM_TILES, KM_MERGE, KM_SEED, KM_ASSIGN, KM_PARTIAL, KM_REDUCE, KM_UPDATE,
     KM_SCORE, KM_OBJECTIVE, KM_PACK, KM_SNAP, KM_COVER_HIST, KM_COVER_GAPS,
-    KM_COVER, KM_LUT, KM_APPLY, HB_FIRST, HB_ACCUMULATE, HB_PREFIX, HB_COMPACT,
+    KM_COVER, HB_FIRST,
+    HB_ACCUMULATE, HB_PREFIX, HB_COMPACT,
     HB_SOLVE, HB_REP, HB_WARD_SOLVE,
     WD_KM_POINTS, WD_KM_INIT, WD_KM_COLLECT, WD_KM_CLUSTERS,
     WD_HB_POINTS, WD_HB_CLUSTERS, WD_SEED, WD_ROWS, WD_MERGE, WD_REPLAY,
@@ -738,7 +751,8 @@ enum {
     KM_PARAMS = 9, KM_RGB = 10, KM_HIST = 11, KM_GEOMETRY = 12,
     KM_OFFSETS = 13,
     KM_DISPATCH = 14, KM_FIRST_KEYS = 17, KM_SECOND_KEYS = 18,
-    KM_ARGUMENT = 19, KM_PALETTE = 21, KM_TABLE = 22, KM_INDICES = 23,
+    KM_ARGUMENT = 19, KM_LUT_MASKS = 20, KM_PALETTE = 21, KM_TABLE = 22,
+    KM_INDICES = 23,
     KM_POLICY = 24, KM_SNAP_TABLE = 25, KM_COVER_BINS = 26,
     KM_ANCHORS = 28, KM_RESULT = 29, KM_BUFFER_COUNT = 30
 };
@@ -748,6 +762,8 @@ static id<MTLDevice> sixel_km_resident_device;
 static id<MTLCommandQueue> sixel_km_resident_queue;
 static sixel_body_gpu_t *sixel_km_resident_body;
 static id<MTLComputePipelineState> sixel_km_resident_stages[KM_STAGE_COUNT];
+static id<MTLComputePipelineState>
+    sixel_km_resident_lookup[SIXEL_LOOKUP_6BIT_METAL_8BIT_PASSES];
 static id<MTLBuffer> sixel_km_resident_buffers[KM_BUFFER_COUNT];
 enum {
     HB_POINTS, HB_ORDER, HB_SCRATCH, HB_BOXES, HB_PARAMS, HB_SOLVED,
@@ -773,12 +789,12 @@ typedef struct sixel_km_geometry {
 static SIXELSTATUS
 sixel_km_resident_prepare(int heckbert, int ward)
 {
-    static char const *const names[] = {
+    static char const *const names[KM_STAGE_COUNT] = {
         "histogram", "count_bins", "prefix", "compact", "moments", "axis",
         "tiles", "merge_keys", "seed", "km_assign", "km_partial", "km_reduce",
         "km_update", "score", "objective", "pack", "final_snap",
-        "cover_histogram", "cover_gaps", "cover_repair", "lookup_6bit_build",
-        "apply_palette", "heckbert_histogram_first",
+        "cover_histogram", "cover_gaps", "cover_repair",
+        "heckbert_histogram_first",
         "heckbert_histogram_accumulate", "heckbert_histogram_prefix",
         "heckbert_histogram_compact", "heckbert_solve",
         "heckbert_representatives", "heckbert_solve",
@@ -796,7 +812,7 @@ sixel_km_resident_prepare(int heckbert, int ward)
     NSError *error;
     unsigned int i;
 
-    if (sixel_km_resident_stages[KM_APPLY] != nil &&
+    if (sixel_km_resident_lookup[0] != nil &&
             sixel_km_resident_stages[heckbert ? HB_REP : KM_PACK] != nil &&
             (!heckbert || sixel_km_resident_stages[ward ? HB_WARD_SOLVE
                                                          : HB_SOLVE]) &&
@@ -831,6 +847,7 @@ sixel_km_resident_prepare(int heckbert, int ward)
                          sizeof(sixel_ward_resident_sources[0]); ++i)
             [source appendString:@(sixel_ward_resident_sources[i])];
     }
+    sixel_lookup_6bit_metal_8bit_append(source);
     options = [[MTLCompileOptions alloc] init];
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -862,6 +879,11 @@ sixel_km_resident_prepare(int heckbert, int ward)
             [library release];
             return SIXEL_FEATURE_ERROR;
         }
+    }
+    if (!sixel_lookup_6bit_metal_8bit_prepare(library,
+                                           sixel_km_resident_lookup)) {
+        [library release];
+        return SIXEL_FEATURE_ERROR;
     }
     [library release];
     return SIXEL_OK;
@@ -920,7 +942,7 @@ sixel_km_resident_storage(unsigned int samples, unsigned int pixels,
         12*padded, 4*padded, 12*colors, 4*padded, 4*padded,
         16*colors*groups, 16*colors, 20, 68*groups, 24,
         copy_rgb ? 3*(NSUInteger)pixels : 0, 16*32768, 0, 4*256, 24,
-        48*((padded+63)/64), 16, 8*padded, 8*padded, 0, 4,
+        48*((padded+63)/64), 16, 8*padded, 8*padded, 0, 4096*4,
         768, 262144, pixels, 0, 256, 16*4096, 4*4096, 78, 776
     }, sizeof(lengths));
     if (heckbert) {
@@ -1020,11 +1042,6 @@ sixel_km_resident_dispatch(id<MTLCommandBuffer> command, unsigned int stage,
     [encoder setBytes:geometry length:sizeof(*geometry) atIndex:KM_GEOMETRY];
     [encoder setBytes:&arg length:sizeof(arg) atIndex:KM_ARGUMENT];
     [encoder setBytes:policy length:4*sizeof(*policy) atIndex:KM_POLICY];
-    if (stage == KM_LUT) {
-        [encoder setBuffer:buffers[KM_TABLE] offset:0 atIndex:0];
-        [encoder setBuffer:buffers[KM_PALETTE] offset:0 atIndex:1];
-        [encoder setBuffer:buffers[9] offset:4 atIndex:2];
-    }
     group = MTLSizeMake(lanes, 1, 1);
     if (indirect >= 0) {
         [encoder dispatchThreadgroupsWithIndirectBuffer:buffers[KM_DISPATCH]
@@ -1090,6 +1107,7 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
     sixel_palette_resident_body_t *body)
 {
     sixel_body_metal_palette_t body_palette;
+    sixel_lookup_6bit_metal_8bit_resident_t lookup;
     sixel_km_geometry_t geometry;
     sixel_filter_sample_grid_t const *grid;
     sixel_filter_binning_config_t binning;
@@ -1327,9 +1345,28 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
         if (request->cover) {
             RUN(KM_COVER, 256, 256, -1, 0, 0);
         }
-        RUN(KM_LUT, 262144, 128, -1, 0, 0);
-        RUN(KM_APPLY, pixels, 128, -1, 0, 0);
 #undef RUN
+        lookup = (sixel_lookup_6bit_metal_8bit_resident_t){
+            rgb_input, buffers[KM_PALETTE], buffers[KM_PARAMS],
+            buffers[KM_LUT_MASKS],
+            buffers[KM_TABLE], buffers[KM_INDICES],
+            offsetof(sixel_km_metal_params_t, centers), pixels,
+            !heckbert && geometry.colors <= 32 && !request->cover
+        };
+        if (request->lookup_policy != SIXEL_LUT_POLICY_6BIT ||
+                request->position != NULL)
+            status = sixel_gpu_metal_record_rgb8_point(command, rgb_input,
+                buffers[KM_PALETTE], buffers[KM_PARAMS],
+                offsetof(sixel_km_metal_params_t, centers),
+                buffers[KM_INDICES], grid->width, grid->height,
+                request->lookup_policy, !request->cover ? request->colors :
+                    SIXEL_PALETTE_MAX, request->position);
+        else
+            status = sixel_lookup_6bit_metal_8bit_record(command,
+                sixel_km_resident_lookup, &lookup);
+        if (status != SIXEL_OK)
+            goto end;
+        status = SIXEL_RUNTIME_ERROR;
         if (body != NULL) {
             body_palette = (sixel_body_metal_palette_t){
                 buffers[KM_PALETTE], buffers[KM_PARAMS],
@@ -1376,6 +1413,12 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
             if (result[1] || result[0] == 0 || result[0] > 256) {
                 if (ward)
                     status = SIXEL_FALSE;
+                goto end;
+            }
+            /* The automatic positional amplitude uses the final palette
+             * size. A changed count needs the ordinary resolver. */
+            if (request->position != NULL && result[0] != request->colors) {
+                status = SIXEL_FALSE;
                 goto end;
             }
             *colors = result[0];

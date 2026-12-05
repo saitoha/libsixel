@@ -1,7 +1,7 @@
 # Embed source at build time; no shader files are loaded at runtime.
 metal_headers = []
 metal_sources = files(
-  '../palette-kmeans-resident.metal',
+  '../palette-kmeans-metal-8bit-resident.metal',
   '../dither-policy-none-metal-8bit-prefix.metal',
   '../dither-policy-none-metal-8bit-body.metal',
   '../dither-policy-none-metal-8bit-query.metal',
@@ -18,6 +18,10 @@ metal_sources = files(
   '../filter-sample-gpu.metal',
   '../filter-sample-metal-float32.metal',
   '../palette-heckbert-metal-float32.metal',
+  '../palette-kmeans-metal-float32.metal',
+  '../palette-apply-metal-float32-grid.metal',
+  '../palette-apply-metal-float32-cache.metal',
+  '../lookup-policy-6bit-metal-8bit-resident.metal',
   '../filter-colors-metal-float32.metal',
   '../decoder-gpu.metal',
   '../encoder-body-gpu.metal',

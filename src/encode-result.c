@@ -382,9 +382,10 @@ sixel_indexed_pixels_validate(sixel_indexed_frame_description_t const *desc,
     return SIXEL_OK;
 }
 
-SIXELAPI SIXELSTATUS
-sixel_indexed_frame_take(sixel_indexed_frame_t **result,
-    sixel_indexed_frame_take_request_t *request, sixel_allocator_t *allocator)
+static SIXELSTATUS
+sixel_indexed_frame_take_internal(sixel_indexed_frame_t **result,
+    sixel_indexed_frame_take_request_t *request, sixel_allocator_t *allocator,
+    unsigned int gpu_colors)
 {
     size_t pixels;
     SIXELSTATUS status;
@@ -403,10 +404,15 @@ sixel_indexed_frame_take(sixel_indexed_frame_t **result,
             (void *)request->indexes == (void *)request->skip) {
         return SIXEL_BAD_ARGUMENT;
     }
-    status = sixel_indexed_pixels_validate(&request->description,
-        request->indexes, request->skip, 0, pixels);
-    if (SIXEL_FAILED(status)) {
-        return status;
+    if (gpu_colors == 0) {
+        status = sixel_indexed_pixels_validate(&request->description,
+            request->indexes, request->skip, 0, pixels);
+        if (SIXEL_FAILED(status)) {
+            return status;
+        }
+    } else if (request->skip != NULL || request->description.keycolor >= 0 ||
+            request->description.palette->view.count != gpu_colors) {
+        return SIXEL_BAD_ARGUMENT;
     }
     status = sixel_indexed_frame_allocate(result, &request->description,
         allocator, 0, NULL);
@@ -424,6 +430,24 @@ sixel_indexed_frame_take(sixel_indexed_frame_t **result,
     request->indexes_size = 0;
     request->skip_size = 0;
     return SIXEL_OK;
+}
+
+SIXELAPI SIXELSTATUS
+sixel_indexed_frame_take(sixel_indexed_frame_t **result,
+    sixel_indexed_frame_take_request_t *request, sixel_allocator_t *allocator)
+{
+    return sixel_indexed_frame_take_internal(result, request, allocator, 0);
+}
+
+SIXELSTATUS
+sixel_indexed_frame_take_gpu(sixel_indexed_frame_t **result,
+    sixel_indexed_frame_take_request_t *request, sixel_allocator_t *allocator,
+    unsigned int gpu_colors)
+{
+    if (gpu_colors == 0)
+        return SIXEL_BAD_ARGUMENT;
+    return sixel_indexed_frame_take_internal(result, request, allocator,
+                                              gpu_colors);
 }
 
 SIXELAPI void

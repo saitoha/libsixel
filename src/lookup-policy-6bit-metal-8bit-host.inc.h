@@ -50,7 +50,8 @@ sixel_gpu_lookup6_prepare(void)
 
 static SIXELSTATUS
 sixel_gpu_lookup6_encode(id<MTLCommandBuffer> command,
-    id<MTLBuffer> palette, id<MTLBuffer> table, int colors)
+    id<MTLBuffer> palette, id<MTLBuffer> table, int colors,
+    id<MTLBuffer> colors_buffer, NSUInteger colors_offset)
 {
     id<MTLComputeCommandEncoder> encoder;
     uint32_t palette_count;
@@ -66,7 +67,11 @@ sixel_gpu_lookup6_encode(id<MTLCommandBuffer> command,
     [encoder setComputePipelineState:g_sixel_gpu_lookup_6bit_build];
     [encoder setBuffer:table offset:0 atIndex:0];
     [encoder setBuffer:palette offset:0 atIndex:1];
-    [encoder setBytes:&palette_count length:sizeof(palette_count) atIndex:2];
+    if (colors_buffer != nil)
+        [encoder setBuffer:colors_buffer offset:colors_offset atIndex:2];
+    else
+        [encoder setBytes:&palette_count length:sizeof(palette_count)
+                  atIndex:2];
     [encoder dispatchThreadgroups:MTLSizeMake((count + width - 1U) / width,
         1U, 1U) threadsPerThreadgroup:MTLSizeMake(width, 1U, 1U)];
     [encoder endEncoding];
@@ -117,7 +122,7 @@ lookup6_metal_build(gpu_metal_lookup_run_t *run,
 {
     (void)params;
     return sixel_gpu_lookup6_encode(command, palette, run->buffers[5],
-        request->ncolors);
+        request->ncolors, nil, 0U);
 }
 
 /* Identity publication follows successful GPU completion, including every

@@ -292,9 +292,150 @@ end:
 #endif
 }
 
+#if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
+typedef struct inflight_completion {
+    uint64_t completed;
+    int failed;
+} inflight_completion_t;
+
+static void
+inflight_done(sixel_playback_result_t const *result, void *context)
+{
+    inflight_completion_t *completion;
+
+    completion = context;
+    ++completion->completed;
+    if (result->sequence != completion->completed ||
+            result->status != SIXEL_OK)
+        completion->failed = 1;
+}
+
+static int
+test_kmgpu_inflight_playback(void)
+{
+    enum { WIDTH = 128, HEIGHT = 96, FRAMES = 8 };
+    static struct {
+        int option;
+        char const *value;
+    } const options[] = {
+        { SIXEL_OPTFLAG_GPU_POLICY, "force" },
+        { SIXEL_OPTFLAG_THREADING_POLICY, "greedy:global_budget=4" },
+        { SIXEL_OPTFLAG_PRECISION_POLICY, "float32" },
+        { SIXEL_OPTFLAG_SAMPLING_POLICY, "adaptive-grid:solid=off" },
+        { SIXEL_OPTFLAG_BINNING_POLICY, "hard" },
+        { SIXEL_OPTFLAG_QUANTIZE_MODEL,
+            "kmeans:backend=gpu:inittype=pca:binbits=5:iter=6" },
+        { SIXEL_OPTFLAG_LUT_POLICY, "none" },
+        { SIXEL_OPTFLAG_DIFFUSION, "none" },
+        { SIXEL_OPTFLAG_WORKING_COLORSPACE, "srgb" },
+        { SIXEL_OPTFLAG_CLUSTERING_COLORSPACE, "srgb" },
+        { SIXEL_OPTFLAG_ENCODE_POLICY, "size" },
+        { SIXEL_OPTFLAG_COLORS, "16" },
+        { SIXEL_OPTFLAG_COVER_POLICY, "off" },
+        { SIXEL_OPTFLAG_SNAP_POLICY, "none" }
+    };
+    sixel_frame_t *frames[FRAMES];
+    sixel_color_def_t *linear;
+    sixel_encoder_t *encoder;
+    sixel_output_t *output;
+    sixel_playback_t *playback;
+    sixel_playback_config_t config;
+    resident_sink_t sinks[2];
+    inflight_completion_t completion[2];
+    void *storage;
+    float *rgb, gray;
+    unsigned int i, pixel, mode;
+    int result;
+    SIXELSTATUS status;
+
+    if (!sixel_kmeans_gpu_is_available())
+        return 77;
+    memset(frames, 0, sizeof(frames));
+    memset(sinks, 0, sizeof(sinks));
+    memset(completion, 0, sizeof(completion));
+    encoder = NULL;
+    output = NULL;
+    playback = NULL;
+    result = EXIT_FAILURE;
+    linear = sixel_color_def_new_named("srgb-linear");
+    if (linear == NULL)
+        goto end;
+
+#define INFLIGHT_CHECK(call) do { \
+    status = (call); \
+    if (status != SIXEL_OK) { \
+        fprintf(stderr, "%s: 0x%x %s\n", #call, (unsigned int)status, \
+                sixel_helper_get_additional_message()); \
+        goto end; \
+    } \
+} while (0)
+    for (i = 0; i < FRAMES; ++i) {
+        INFLIGHT_CHECK(sixel_frame_new(&frames[i], NULL));
+        INFLIGHT_CHECK(sixel_frame_alloc_rgbf32_metal(frames[i], WIDTH, HEIGHT,
+                                                    linear, &storage));
+        rgb = (float *)sixel_frame_get_pixels(frames[i]);
+        for (pixel = 0; pixel < WIDTH * HEIGHT; ++pixel) {
+            gray = (float)((pixel * 7u + i * 3u) % 73u + i + 4u) / 128.0f;
+            rgb[3u * pixel] = gray;
+            rgb[3u * pixel + 1u] = gray;
+            rgb[3u * pixel + 2u] = gray;
+        }
+    }
+    for (mode = 0; mode < 2; ++mode) {
+        INFLIGHT_CHECK(sixel_encoder_new(&encoder, NULL));
+        for (i = 0; i < sizeof(options) / sizeof(options[0]); ++i)
+            INFLIGHT_CHECK(sixel_encoder_setopt(encoder, options[i].option,
+                                               options[i].value));
+        INFLIGHT_CHECK(sixel_output_new(&output, resident_write, &sinks[mode],
+                                       NULL));
+        INFLIGHT_CHECK(sixel_playback_config_init(&config, sizeof(config)));
+        config.capacity = mode == 0 ? 1u : 4u;
+        config.done = inflight_done;
+        config.done_context = &completion[mode];
+        INFLIGHT_CHECK(sixel_playback_new(&playback, encoder, output, &config,
+                                         NULL));
+        for (i = 0; i < FRAMES; ++i)
+            INFLIGHT_CHECK(sixel_playback_submit(playback, frames[i],
+                                                 SIXEL_PLAYBACK_WAIT, -1,
+                                                 NULL));
+        INFLIGHT_CHECK(sixel_playback_drain(playback, -1));
+        if (completion[mode].failed || completion[mode].completed != FRAMES)
+            goto end;
+        sixel_playback_unref(playback);
+        sixel_output_unref(output);
+        sixel_encoder_unref(encoder);
+        playback = NULL;
+        output = NULL;
+        encoder = NULL;
+    }
+    if (sinks[0].length == 0 || sinks[0].length != sinks[1].length ||
+            sinks[0].hash != sinks[1].hash) {
+        fprintf(stderr, "serial and asynchronous playback output differ\n");
+        goto end;
+    }
+    result = EXIT_SUCCESS;
+end:
+    sixel_playback_unref(playback);
+    sixel_output_unref(output);
+    sixel_encoder_unref(encoder);
+    for (i = 0; i < FRAMES; ++i)
+        sixel_frame_unref(frames[i]);
+    sixel_color_def_free(linear);
+    return result;
+#undef INFLIGHT_CHECK
+}
+#endif
+
 int
 test_kmgpu_resident_playback(int argc, char **argv)
 {
+    if (argc > 1 && strcmp(argv[1], "inflight") == 0) {
+#if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
+        return test_kmgpu_inflight_playback();
+#else
+        return 77;
+#endif
+    }
     return test_resident_playback(0, argc > 1 &&
         strcmp(argv[1], "ward") == 0);
 }

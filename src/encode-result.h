@@ -59,6 +59,13 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_indexed_frame_publish(sixel_indexed_frame_t *image, int rows);
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_indexed_frame_publish_applied(sixel_indexed_frame_t *image, int rows);
+/* Adopt an opaque raster written by a completed fixed GPU kernel. Every
+ * index must be below gpu_colors, the count used by the producer. Take
+ * checks the storage and wire palette count before transferring ownership. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_indexed_frame_take_gpu(sixel_indexed_frame_t **result,
+    sixel_indexed_frame_take_request_t *request, sixel_allocator_t *allocator,
+    unsigned int gpu_colors);
 /* Only the fixed GPU kernel may use this publication: it already restricts
  * every painted index and writes canonical final skip codes. Imported or
  * pluggable-policy output must use the validating publication path. */

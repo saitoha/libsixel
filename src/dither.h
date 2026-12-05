@@ -128,6 +128,7 @@ struct sixel_dither {
     /* The encoder retains this frame for the duration of the apply call. */
     sixel_frame_t *pipeline_metal_frame;
     int resident_indexed; /* The pixel source already contains final indexes. */
+    unsigned int resident_gpu_colors; /* Exclusive bound from a fixed kernel. */
     int optimized;                  /* pixel is 15bpp compressible */
     int bodyonly;                   /* do not output palette section if true */
     int method_for_largest;         /* method for finding the largest dimension

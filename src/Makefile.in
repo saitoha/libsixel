@@ -170,6 +170,9 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-apply-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-colors-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-ycbcr-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-gpu-metal.m \
@@ -562,6 +565,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/filter-sample.c $(srcdir)/filter-sample.h \
 	$(srcdir)/filter-sample-metal-float32.h \
 	$(srcdir)/palette-heckbert-metal-float32.h \
+	$(srcdir)/palette-kmeans-metal-float32.h \
+	$(srcdir)/palette-apply-metal-float32.h \
+	$(srcdir)/lookup-policy-6bit-metal-8bit-resident.h \
 	$(srcdir)/filter-colors-metal-float32.h $(srcdir)/filter.c \
 	$(srcdir)/filter.h $(srcdir)/scale.c $(srcdir)/scale.h \
 	$(srcdir)/gpu-ycbcr.h $(srcdir)/chunk.c $(srcdir)/chunk.h \
@@ -699,6 +705,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/filter-sample-metal.m \
 	$(srcdir)/filter-sample-metal-float32.m \
 	$(srcdir)/palette-heckbert-metal-float32.m \
+	$(srcdir)/palette-kmeans-metal-float32.m \
+	$(srcdir)/palette-apply-metal-float32.m \
+	$(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 	$(srcdir)/filter-colors-metal-float32.m \
 	$(srcdir)/gpu-ycbcr-metal.m $(srcdir)/decoder-gpu-metal.m \
 	$(srcdir)/palette-kmeans-metal.m \
@@ -774,6 +783,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-apply-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-colors-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-ycbcr-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-gpu-metal.lo \
@@ -1233,6 +1245,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-lookup-policy-5bit-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-5bit.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-6bit-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-8bit-resident.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-6bit.Plo \
 	./$(DEPDIR)/libsixel_la-lookup-policy-blockcull-gpu.Plo \
@@ -1281,6 +1294,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-options-registry.Plo \
 	./$(DEPDIR)/libsixel_la-options.Plo \
 	./$(DEPDIR)/libsixel_la-output.Plo \
+	./$(DEPDIR)/libsixel_la-palette-apply-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-palette-apply.Plo \
 	./$(DEPDIR)/libsixel_la-palette-bin-histogram.Plo \
 	./$(DEPDIR)/libsixel_la-palette-common-cover.Plo \
@@ -1296,6 +1310,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-assign.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans.Plo \
@@ -1700,6 +1715,10 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/filter-sample-gpu.metal \
     $(srcdir)/filter-sample-metal-float32.metal \
     $(srcdir)/palette-heckbert-metal-float32.metal \
+    $(srcdir)/palette-kmeans-metal-float32.metal \
+    $(srcdir)/palette-apply-metal-float32-grid.metal \
+    $(srcdir)/palette-apply-metal-float32-cache.metal \
+    $(srcdir)/lookup-policy-6bit-metal-8bit-resident.metal \
     $(srcdir)/filter-colors-metal-float32.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
@@ -1720,7 +1739,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-heckbert-gpu.metal \
     $(srcdir)/palette-ward.metal \
     $(srcdir)/palette-ward-resident.metal \
-    $(srcdir)/palette-kmeans-resident.metal \
+    $(srcdir)/palette-kmeans-metal-8bit-resident.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-types.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-query.metal \
     $(srcdir)/lookup-policy-gridlut-metal-8bit.metal \
@@ -1952,6 +1971,9 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-filter-sample-metal.lo \
     libsixel_la-filter-sample-metal-float32.lo \
     libsixel_la-palette-heckbert-metal-float32.lo \
+    libsixel_la-palette-kmeans-metal-float32.lo \
+    libsixel_la-palette-apply-metal-float32.lo \
+    libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
     libsixel_la-filter-colors-metal-float32.lo \
     libsixel_la-gpu-ycbcr-metal.lo \
     libsixel_la-decoder-gpu-metal.lo \
@@ -2403,6 +2425,9 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-sample.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-sample-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-heckbert-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-apply-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-6bit-metal-8bit-resident.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-colors-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter.h \
@@ -3128,6 +3153,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-5bit-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-5bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-6bit-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-8bit-resident.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-6bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-lookup-policy-blockcull-gpu.Plo@am__quote@ # am--include-marker
@@ -3176,6 +3202,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-options-registry.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-options.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-output.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-apply-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-apply.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-bin-histogram.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-common-cover.Plo@am__quote@ # am--include-marker
@@ -3191,6 +3218,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-assign.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans.Plo@am__quote@ # am--include-marker
@@ -5378,6 +5406,27 @@ libsixel_la-palette-heckbert-metal-float32.lo: palette-heckbert-metal-float32.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-heckbert-metal-float32.lo `test -f 'palette-heckbert-metal-float32.m' || echo '$(srcdir)/'`palette-heckbert-metal-float32.m
 
+libsixel_la-palette-kmeans-metal-float32.lo: palette-kmeans-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-kmeans-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Tpo -c -o libsixel_la-palette-kmeans-metal-float32.lo `test -f 'palette-kmeans-metal-float32.m' || echo '$(srcdir)/'`palette-kmeans-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Tpo $(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='palette-kmeans-metal-float32.m' object='libsixel_la-palette-kmeans-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-kmeans-metal-float32.lo `test -f 'palette-kmeans-metal-float32.m' || echo '$(srcdir)/'`palette-kmeans-metal-float32.m
+
+libsixel_la-palette-apply-metal-float32.lo: palette-apply-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-apply-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-apply-metal-float32.Tpo -c -o libsixel_la-palette-apply-metal-float32.lo `test -f 'palette-apply-metal-float32.m' || echo '$(srcdir)/'`palette-apply-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-apply-metal-float32.Tpo $(DEPDIR)/libsixel_la-palette-apply-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='palette-apply-metal-float32.m' object='libsixel_la-palette-apply-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-apply-metal-float32.lo `test -f 'palette-apply-metal-float32.m' || echo '$(srcdir)/'`palette-apply-metal-float32.m
+
+libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo: lookup-policy-6bit-metal-8bit-resident.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo -MD -MP -MF $(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-8bit-resident.Tpo -c -o libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo `test -f 'lookup-policy-6bit-metal-8bit-resident.m' || echo '$(srcdir)/'`lookup-policy-6bit-metal-8bit-resident.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-8bit-resident.Tpo $(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-8bit-resident.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='lookup-policy-6bit-metal-8bit-resident.m' object='libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo `test -f 'lookup-policy-6bit-metal-8bit-resident.m' || echo '$(srcdir)/'`lookup-policy-6bit-metal-8bit-resident.m
+
 libsixel_la-filter-colors-metal-float32.lo: filter-colors-metal-float32.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-filter-colors-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-colors-metal-float32.Tpo -c -o libsixel_la-filter-colors-metal-float32.lo `test -f 'filter-colors-metal-float32.m' || echo '$(srcdir)/'`filter-colors-metal-float32.m
 @am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-filter-colors-metal-float32.Tpo $(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo
@@ -5811,6 +5860,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-5bit-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-5bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-6bit-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-8bit-resident.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-6bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-blockcull-gpu.Plo
@@ -5859,6 +5909,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-options-registry.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-options.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-output.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-apply-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-apply.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-bin-histogram.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-common-cover.Plo
@@ -5874,6 +5925,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-assign.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans.Plo
@@ -6161,6 +6213,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-5bit-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-5bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-6bit-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-8bit-resident.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-6bit-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-6bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-lookup-policy-blockcull-gpu.Plo
@@ -6209,6 +6262,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-options-registry.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-options.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-output.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-apply-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-apply.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-bin-histogram.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-common-cover.Plo
@@ -6224,6 +6278,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-assign.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans.Plo

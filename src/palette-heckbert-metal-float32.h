@@ -5,6 +5,7 @@
 #include <sixel.h>
 
 #include "filter-sample.h"
+#include "dither-policy-fs-metal-float32.h"
 
 /* A non-null retry_conversion requests linear sRGB conversion before
  * sampling. It reports whether the caller should try staged conversion.
@@ -13,6 +14,7 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
     void *metal_input, void const *pixels, int pixelformat, unsigned int limit,
     unsigned char *indexes, float *palette, unsigned int *colors,
-    int *retry_conversion);
+    int *retry_conversion, int average_colors,
+    sixel_fs_metal_float32_resident_options_t const *fs);
 
 #endif

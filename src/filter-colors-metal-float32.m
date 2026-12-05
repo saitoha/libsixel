@@ -28,7 +28,7 @@ enum {
 };
 
 typedef struct colors_srgb_params {
-    uint32_t count, first, entries, decline;
+    uint32_t count, first, entries;
 } colors_srgb_params_t;
 
 typedef struct colors_srgb_repair_entry {
@@ -43,6 +43,36 @@ static id<MTLBuffer> colors_srgb_coefficients;
 static id<MTLBuffer> colors_srgb_repairs;
 static id<MTLBuffer> colors_srgb_exact;
 
+static size_t
+colors_srgb_exact_slot(uint32_t key)
+{
+    return (key ^ (key >> 11u) ^ (key >> 21u)) &
+           (SRGB_REPAIR_CACHE_SIZE - 1U);
+}
+
+static void
+colors_srgb_fill_exact(colors_srgb_repair_entry_t *entry, uint32_t key)
+{
+    float linear;
+
+    memcpy(&linear, &key, sizeof(linear));
+    entry->value = (float)sixel_color_encode_srgb(linear);
+    entry->key = key;
+}
+
+SIXEL_INTERNAL_API void
+sixel_filter_colors_metal_float32_append_shader(void *source)
+{
+    NSMutableString *program;
+    size_t i;
+
+    program = (__bridge NSMutableString *)source;
+    for (i = 0; i < sizeof(colors_srgb_source) /
+            sizeof(colors_srgb_source[0]); ++i)
+        [program appendString:[NSString stringWithUTF8String:
+            colors_srgb_source[i]]];
+}
+
 static int
 colors_srgb_prepare(id<MTLDevice> device)
 {
@@ -50,20 +80,11 @@ colors_srgb_prepare(id<MTLDevice> device)
     MTLCompileOptions *options;
     id<MTLLibrary> library;
     id<MTLFunction> function;
-    size_t i;
-    union {
-        uint32_t bits;
-        float value;
-    } x;
-    float *table;
-    double base, powered, relative, step, exponent;
 
     if (colors_srgb_pipeline == nil) {
         source = [NSMutableString string];
-        for (i = 0; i < sizeof(colors_srgb_source) /
-                sizeof(colors_srgb_source[0]); ++i)
-            [source appendString:[NSString stringWithUTF8String:
-                colors_srgb_source[i]]];
+        sixel_filter_colors_metal_float32_append_shader(
+            (__bridge void *)source);
         options = [MTLCompileOptions new];
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -84,6 +105,20 @@ colors_srgb_prepare(id<MTLDevice> device)
     if ([colors_srgb_pipeline threadExecutionWidth] != 32u ||
             [colors_srgb_pipeline device] != device)
         return 0;
+    return 1;
+}
+
+static int
+colors_srgb_prepare_tables(id<MTLDevice> device)
+{
+    size_t i;
+    union {
+        uint32_t bits;
+        float value;
+    } x;
+    float *table;
+    double base, powered, relative, step, exponent;
+
     if (colors_srgb_coefficients == nil) {
         colors_srgb_coefficients = [device newBufferWithLength:
             SRGB_ENTRIES * 4u * sizeof(float)
@@ -105,6 +140,8 @@ colors_srgb_prepare(id<MTLDevice> device)
             table += 4;
         }
     }
+    if ([colors_srgb_coefficients device] != device)
+        return 0;
     if (colors_srgb_exact == nil) {
         colors_srgb_exact = [device newBufferWithLength:
             SRGB_REPAIR_CACHE_SIZE * sizeof(colors_srgb_repair_entry_t)
@@ -116,12 +153,9 @@ colors_srgb_prepare(id<MTLDevice> device)
     return 1;
 }
 
-/* The shared coefficients are immutable. For a caller-owned command,
- * capture a snapshot of the CPU repair cache while holding its lock. */
 static int
 colors_srgb_encode(id<MTLCommandBuffer> command, id<MTLBuffer> input,
-    id<MTLBuffer> output, uint32_t count, id<MTLBuffer> failure,
-    NSUInteger offset, uint32_t reason)
+    id<MTLBuffer> output, uint32_t count)
 {
     id<MTLComputeCommandEncoder> compute;
     colors_srgb_params_t p;
@@ -132,21 +166,13 @@ colors_srgb_encode(id<MTLCommandBuffer> command, id<MTLBuffer> input,
     p.count = count;
     p.first = SRGB_FIRST;
     p.entries = SRGB_ENTRIES;
-    p.decline = reason;
     [compute setComputePipelineState:colors_srgb_pipeline];
     [compute setBuffer:input offset:0 atIndex:0];
     [compute setBuffer:output offset:0 atIndex:1];
     [compute setBuffer:colors_srgb_coefficients offset:0 atIndex:2];
-    [compute setBuffer:reason ? failure : colors_srgb_repairs
-                offset:0 atIndex:3];
+    [compute setBuffer:colors_srgb_repairs offset:0 atIndex:3];
     [compute setBytes:&p length:sizeof(p) atIndex:4];
-    if (reason) {
-        [compute setBytes:[colors_srgb_exact contents]
-                   length:[colors_srgb_exact length] atIndex:5];
-    } else {
-        [compute setBuffer:colors_srgb_exact offset:0 atIndex:5];
-    }
-    [compute setBuffer:failure offset:offset atIndex:6];
+    [compute setBuffer:colors_srgb_exact offset:0 atIndex:5];
     [compute dispatchThreadgroups:MTLSizeMake((count + 31u) / 32u, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
     [compute endEncoding];
@@ -154,38 +180,66 @@ colors_srgb_encode(id<MTLCommandBuffer> command, id<MTLBuffer> input,
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_filter_colors_metal_float32_encode(void *command_handle, void *source,
-    void *destination, size_t count, void *failure_handle, size_t offset,
-    uint32_t reason)
+sixel_filter_colors_metal_float32_transfer(void *device,
+    sixel_metal_srgb_transfer_t *transfer)
 {
-    id<MTLCommandBuffer> command;
-    id<MTLBuffer> input, output, failure;
-    id<MTLDevice> device;
     SIXELSTATUS status;
 
-    command = (__bridge id<MTLCommandBuffer>)command_handle;
-    input = (__bridge id<MTLBuffer>)source;
-    output = (__bridge id<MTLBuffer>)destination;
-    failure = (__bridge id<MTLBuffer>)failure_handle;
-    if (count == 0u || count > UINT32_MAX - 32u || reason == 0u ||
-            command == nil || input == nil || output == nil ||
-            failure == nil || offset % sizeof(uint32_t) != 0u ||
-            [failure length] < sizeof(uint32_t) ||
-            offset > [failure length] - sizeof(uint32_t) ||
+    if (device == NULL || transfer == NULL ||
             pthread_mutex_trylock(&colors_srgb_lock) != 0)
         return SIXEL_FALSE;
-    device = [command device];
     status = SIXEL_FALSE;
-    if ([input device] == device && [output device] == device &&
-            [failure device] == device &&
-            [input length] >= count * sizeof(float) &&
-            [output length] >= count * sizeof(float) &&
-            colors_srgb_prepare(device) &&
-            colors_srgb_encode(command, input, output, (uint32_t)count,
-                               failure, offset, reason))
+    if (colors_srgb_prepare_tables((__bridge id<MTLDevice>)device) &&
+            [colors_srgb_exact length] == sizeof(transfer->exact)) {
+        transfer->coefficients = (__bridge void *)colors_srgb_coefficients;
+        transfer->first = SRGB_FIRST;
+        transfer->entries = SRGB_ENTRIES;
+        memcpy(transfer->exact, [colors_srgb_exact contents],
+               sizeof(transfer->exact));
         status = SIXEL_OK;
+    }
     pthread_mutex_unlock(&colors_srgb_lock);
     return status;
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_filter_colors_metal_float32_repair(sixel_metal_srgb_transfer_t *transfer,
+    uint32_t const *keys, size_t count, unsigned int *repaired)
+{
+    uint32_t pending[SRGB_REPAIR_CACHE_SIZE] = {0};
+    colors_srgb_repair_entry_t *exact;
+    size_t i, slot;
+    uint32_t key;
+
+    *repaired = 0U;
+    for (i = 0U; i < count; ++i) {
+        key = keys[i];
+        if (key == 0U)
+            continue;
+        if ((key & 0x7f800000U) == 0x7f800000U)
+            return SIXEL_FALSE;
+        slot = colors_srgb_exact_slot(key);
+        if (pending[slot] != 0U && pending[slot] != key)
+            return SIXEL_FALSE;
+        pending[slot] = key;
+        ++*repaired;
+    }
+    if (*repaired == 0U || pthread_mutex_trylock(&colors_srgb_lock) != 0)
+        return SIXEL_FALSE;
+    exact = [colors_srgb_exact contents];
+    for (i = 0U; i < count; ++i) {
+        key = keys[i];
+        if (key == 0U)
+            continue;
+        slot = colors_srgb_exact_slot(key);
+        if (exact[slot].key != key)
+            colors_srgb_fill_exact(exact + slot, key);
+        /* Keep entries used by the first attempt even if another command
+         * has since replaced them in the process-wide cache. */
+        memcpy(transfer->exact + 2U * slot, exact + slot, sizeof(*exact));
+    }
+    pthread_mutex_unlock(&colors_srgb_lock);
+    return SIXEL_OK;
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
@@ -219,7 +273,8 @@ sixel_filter_colors_metal_float32(void *source, float const *linear,
         if ([output device] != device ||
                 [input length] < count * sizeof(float) ||
                 [output length] < count * sizeof(float) ||
-                !colors_srgb_prepare(device))
+                !colors_srgb_prepare(device) ||
+                !colors_srgb_prepare_tables(device))
             goto end;
         if ([colors_srgb_repairs length] < bytes) {
             [colors_srgb_repairs release];
@@ -230,8 +285,7 @@ sixel_filter_colors_metal_float32(void *source, float const *linear,
         if (colors_srgb_queue == nil)
             colors_srgb_queue = [device newCommandQueue];
         command = [colors_srgb_queue commandBuffer];
-        if (!colors_srgb_encode(command, input, output, (uint32_t)count,
-                                colors_srgb_repairs, 0u, 0u))
+        if (!colors_srgb_encode(command, input, output, (uint32_t)count))
             goto end;
         submitted = trace ? sixel_timer_monotonic() : 0.0;
         [command commit];
@@ -251,12 +305,9 @@ sixel_filter_colors_metal_float32(void *source, float const *linear,
                 memcpy(&key, linear + index, sizeof(key));
                 if ((key & 0x7f800000u) == 0x7f800000u)
                     goto end;
-                slot = (key ^ (key >> 11u) ^ (key >> 21u)) &
-                       (SRGB_REPAIR_CACHE_SIZE - 1U);
+                slot = colors_srgb_exact_slot(key);
                 if (exact[slot].key != key) {
-                    exact[slot].value = (float)sixel_color_encode_srgb(
-                        linear[index]);
-                    exact[slot].key = key;
+                    colors_srgb_fill_exact(exact + slot, key);
                     ++evaluated;
                 }
                 gamma[index] = exact[slot].value;

@@ -92,6 +92,8 @@ kernel void moments(device const packed_float3 *pts ARG(0),
                     device const float *w ARG(1), device Moment *part ARG(15),
                     constant Params &p ARG(9), GID)
 {
+    if (i >= (p.points + 63) / 64)
+        return;
     Moment m = {};
     for (uint j = i * 64; j < min(i * 64 + 64, p.points); ++j) {
         float3 a = float3(pts[j]) - 128.0f;
@@ -229,17 +231,6 @@ kernel void pack(device const packed_float3 *centers ARG(2),
     if (i < p.centers)
         pal[i] = uchar3(float3(centers[i]));
 }
-/* Accel: KMEANS-RESIDENT-LOOKUP metal */
-kernel void apply_palette(device const packed_uchar3 *rgb ARG(10),
-                          device const uchar *lut ARG(22),
-                          device uchar *idx ARG(23),
-                          constant Geometry &geometry ARG(12), GID)
-{
-    if (i >= geometry.width * geometry.height)
-        return;
-    idx[i] = lookup_6bit_palette_lookup(lut, uchar3(rgb[i]));
-}
-
 // Gamma RGB888 final snap. The immutable byte table uses the host's existing
 // percentage lattice, approach rate and exact byte-rounding function.
 /* Accel: KMEANS-RESIDENT-SNAP metal */

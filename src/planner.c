@@ -528,22 +528,30 @@ sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
 }
 
 int
-sixel_encoding_planner_select_metal_heckbert_float32(
+sixel_encoding_planner_select_metal_float32_palette(
     sixel_encoding_planner_t *planner, sixel_encoder_t const *encoder)
 {
+    int kmeans;
+
+    kmeans = encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS;
     if (planner == NULL || planner->clip_active || planner->scale_active ||
             planner->working_pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
             encoder->precision_requested != SIXEL_OPTION_PRECISION_FLOAT32 ||
             encoder->gpu_policy != SIXEL_GPU_POLICY_FORCE ||
-            encoder->quantize_model != SIXEL_QUANTIZE_MODEL_MEDIANCUT ||
-            encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE ||
-            (encoder->lut_policy != SIXEL_LUT_POLICY_NONE &&
+            (!kmeans &&
+             encoder->quantize_model != SIXEL_QUANTIZE_MODEL_MEDIANCUT) ||
+            (encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
+             (kmeans || encoder->method_for_diffuse != SIXEL_DIFFUSE_FS)) ||
+            (encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+             encoder->lut_policy != SIXEL_LUT_POLICY_NONE &&
              encoder->lut_policy != SIXEL_LUT_POLICY_6BIT))
         return 0;
     sixel_encoding_planner_record_metal_palette(planner,
-        SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32);
+        kmeans ? SIXEL_PLANNER_PALETTE_METAL_KMEANS_FLOAT32 :
+            SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32);
     sixel_trace_topic_message("palette_resident",
-        "LSXPLANNERPALETTE1|route=metal-heckbert-float32|completion_waits=1");
+        "LSXPLANNERPALETTE1|route=%s|completion_waits=1",
+        kmeans ? "metal-kmeans-float32" : "metal-heckbert-float32");
     return 1;
 }
 
@@ -578,6 +586,8 @@ sixel_encoding_planner_record_metal_palette(sixel_encoding_planner_t *planner,
     }
     if (route == SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32) {
         label = "metal-resident-heckbert-float32";
+    } else if (route == SIXEL_PLANNER_PALETTE_METAL_KMEANS_FLOAT32) {
+        label = "metal-resident-kmeans-float32";
     } else {
         label = route == SIXEL_PLANNER_PALETTE_METAL_BODY ?
             "metal-resident-8bit-body" : "metal-resident-8bit-indexed";

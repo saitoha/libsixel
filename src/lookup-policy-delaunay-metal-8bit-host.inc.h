@@ -74,6 +74,34 @@ delaunay_metal_cell_count(int colors)
     return colors <= 32 ? 4096U : 32768U;
 }
 
+static int
+delaunay_metal_prepare_builders(char const *const *chunks,
+    sixel_gpu_dither_program_t const *dither,
+    id<MTLComputePipelineState> *builders, int colors, int positional)
+{
+    NSUInteger sort_width;
+
+    if (positional) {
+        builders[0] = gpu_metal_lookup_pipeline(chunks, dither,
+                                                "sixel_gpu_delaunay_voxels");
+        return [builders[0] maxTotalThreadsPerThreadgroup] >= 128U;
+    }
+    builders[0] = gpu_metal_lookup_pipeline(chunks, dither,
+                                           "sixel_gpu_delaunay_bounds");
+    builders[1] = gpu_metal_lookup_pipeline(chunks, dither,
+                                           "sixel_gpu_delaunay_sort");
+    builders[2] = gpu_metal_lookup_pipeline(chunks, dither,
+                                           "sixel_gpu_delaunay_seeds");
+    sort_width = 32U;
+    while (sort_width < (NSUInteger)colors)
+        sort_width <<= 1;
+    return builders[2] != nil &&
+        [builders[0] threadExecutionWidth] == 32U &&
+        [builders[1] threadExecutionWidth] == 32U &&
+        [builders[0] maxTotalThreadsPerThreadgroup] >= 32U &&
+        [builders[1] maxTotalThreadsPerThreadgroup] >= sort_width;
+}
+
 static SIXELSTATUS
 delaunay_metal_prepare_voxels(gpu_metal_lookup_run_t *run,
     sixel_gpu_palette_request_t const *request)
@@ -82,10 +110,9 @@ delaunay_metal_prepare_voxels(gpu_metal_lookup_run_t *run,
 
     run->pipeline = gpu_metal_lookup_pipeline(delaunay_metal_voxel_chunks,
         run->dither, "lookup_delaunay_apply");
-    g_delaunay_voxel_builder = gpu_metal_lookup_pipeline(
-        delaunay_metal_voxel_chunks, run->dither, "sixel_gpu_delaunay_voxels");
     if (run->pipeline == nil ||
-            [g_delaunay_voxel_builder maxTotalThreadsPerThreadgroup] < 128U)
+            !delaunay_metal_prepare_builders(delaunay_metal_voxel_chunks,
+                run->dither, &g_delaunay_voxel_builder, request->ncolors, 1))
         return SIXEL_FEATURE_ERROR;
     cells = delaunay_metal_cell_count(request->ncolors);
     run->buffers[5] = sixel_gpu_metal_ensure_buffer(
@@ -109,38 +136,21 @@ delaunay_metal_prepare(gpu_metal_lookup_run_t *run,
 {
     SIXELSTATUS status;
     id<MTLComputePipelineState> builders[3];
-    NSUInteger sort_width;
 
     (void)params;
     if (request->method_for_diffuse != SIXEL_DIFFUSE_NONE)
         return delaunay_metal_prepare_voxels(run, request);
-    g_sixel_gpu_metal_delaunay_bounds = gpu_metal_lookup_pipeline(
-        delaunay_metal_chunks, run->dither, "sixel_gpu_delaunay_bounds");
-    g_sixel_gpu_metal_delaunay_sort = gpu_metal_lookup_pipeline(
-        delaunay_metal_chunks, run->dither, "sixel_gpu_delaunay_sort");
-    g_sixel_gpu_metal_delaunay_seeds = gpu_metal_lookup_pipeline(
-        delaunay_metal_chunks, run->dither, "sixel_gpu_delaunay_seeds");
-    builders[0] = g_sixel_gpu_metal_delaunay_bounds;
-    builders[1] = g_sixel_gpu_metal_delaunay_sort;
-    builders[2] = g_sixel_gpu_metal_delaunay_seeds;
-    sort_width = 32U;
-    while (sort_width < (NSUInteger)request->ncolors) {
-        sort_width <<= 1;
-    }
-    /* Reductions assume 32-lane SIMD groups. Reject unavailable
-     * pipelines before publishing results. A prepared indexed plan
-     * reports this failure without retrying the frame on CPU. */
-    if (builders[0] == nil || builders[1] == nil ||
-            builders[2] == nil ||
-            [builders[0] threadExecutionWidth] != 32U ||
-            [builders[1] threadExecutionWidth] != 32U ||
-            [builders[0] maxTotalThreadsPerThreadgroup] < 32U ||
-            [builders[1] maxTotalThreadsPerThreadgroup] < sort_width) {
+    /* Bounds and sorted adjacency assume 32-lane SIMD groups. */
+    if (!delaunay_metal_prepare_builders(delaunay_metal_chunks, run->dither,
+                                        builders, request->ncolors, 0)) {
         sixel_helper_set_additional_message(
             "gpu palette apply: delaunay pipelines unavailable.");
         status = SIXEL_FEATURE_ERROR;
         return status;
     }
+    g_sixel_gpu_metal_delaunay_bounds = builders[0];
+    g_sixel_gpu_metal_delaunay_sort = builders[1];
+    g_sixel_gpu_metal_delaunay_seeds = builders[2];
     run->buffers[5] = sixel_gpu_metal_ensure_buffer(
         &g_sixel_gpu_metal_delaunay, 137472U * sizeof(uint32_t));
     run->rebuild =
@@ -158,33 +168,29 @@ delaunay_metal_prepare(gpu_metal_lookup_run_t *run,
 }
 
 static SIXELSTATUS
-delaunay_metal_build(gpu_metal_lookup_run_t *run,
-    id<MTLCommandBuffer> command, id<MTLBuffer> palette, id<MTLBuffer> params,
-    sixel_gpu_palette_request_t const *request)
+delaunay_metal_record_build(id<MTLCommandBuffer> command,
+    id<MTLBuffer> palette, id<MTLBuffer> params, id<MTLBuffer> table,
+    id<MTLComputePipelineState> const *builders, int colors, int positional)
 {
     id<MTLComputeCommandEncoder> encoder;
     NSUInteger threads_per_group, groups;
-    id<MTLComputePipelineState> builders[3];
     NSUInteger sort_width, build_stage;
 
     encoder = [command computeCommandEncoder];
     if (encoder == nil) return SIXEL_RUNTIME_ERROR;
-    if (request->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
-        [encoder setComputePipelineState:g_delaunay_voxel_builder];
+    if (positional) {
+        [encoder setComputePipelineState:builders[0]];
         [encoder setBuffer:palette offset:0 atIndex:2];
         [encoder setBuffer:params offset:0 atIndex:6];
-        [encoder setBuffer:run->buffers[5] offset:0 atIndex:15];
-        groups = delaunay_metal_cell_count(request->ncolors) / 128U;
+        [encoder setBuffer:table offset:0 atIndex:15];
+        groups = delaunay_metal_cell_count(colors) / 128U;
         [encoder dispatchThreadgroups:MTLSizeMake(groups, 1U, 1U)
             threadsPerThreadgroup:MTLSizeMake(128U, 1U, 1U)];
         [encoder endEncoding];
         return SIXEL_OK;
     }
-    builders[0] = g_sixel_gpu_metal_delaunay_bounds;
-    builders[1] = g_sixel_gpu_metal_delaunay_sort;
-    builders[2] = g_sixel_gpu_metal_delaunay_seeds;
     sort_width = 32U;
-    while (sort_width < (NSUInteger)request->ncolors) sort_width <<= 1;
+    while (sort_width < (NSUInteger)colors) sort_width <<= 1;
     /* Bounds, compact sorted adjacency and seeds stay on the GPU.
      * Encoder boundaries establish tracked-buffer visibility; apply
      * follows in this command buffer with no intermediate wait. */
@@ -192,9 +198,9 @@ delaunay_metal_build(gpu_metal_lookup_run_t *run,
         [encoder setComputePipelineState:builders[build_stage]];
         [encoder setBuffer:palette offset:0 atIndex:2];
         [encoder setBuffer:params offset:0 atIndex:6];
-        [encoder setBuffer:run->buffers[5] offset:0 atIndex:15];
+        [encoder setBuffer:table offset:0 atIndex:15];
         threads_per_group = build_stage == 0U ? 32U : sort_width;
-        groups = (NSUInteger)request->ncolors;
+        groups = (NSUInteger)colors;
         if (build_stage == 2U) {
             threads_per_group = [builders[2]
                 maxTotalThreadsPerThreadgroup];
@@ -215,6 +221,23 @@ delaunay_metal_build(gpu_metal_lookup_run_t *run,
     }
     [encoder endEncoding];
     return SIXEL_OK;
+}
+
+static SIXELSTATUS
+delaunay_metal_build(gpu_metal_lookup_run_t *run,
+    id<MTLCommandBuffer> command, id<MTLBuffer> palette, id<MTLBuffer> params,
+    sixel_gpu_palette_request_t const *request)
+{
+    id<MTLComputePipelineState> builders[3];
+    int positional;
+
+    positional = request->method_for_diffuse != SIXEL_DIFFUSE_NONE;
+    builders[0] = positional ? g_delaunay_voxel_builder :
+        g_sixel_gpu_metal_delaunay_bounds;
+    builders[1] = g_sixel_gpu_metal_delaunay_sort;
+    builders[2] = g_sixel_gpu_metal_delaunay_seeds;
+    return delaunay_metal_record_build(command, palette, params,
+        run->buffers[5], builders, request->ncolors, positional);
 }
 
 /* Identity publication follows successful GPU completion, including every
