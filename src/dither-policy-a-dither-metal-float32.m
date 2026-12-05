@@ -790,7 +790,7 @@ sixel_dither_a_dither_metal_float32_run(sixel_dither_t *dither,
     }
     component.noise = shifts;
     component.noise_size = sizeof(shifts);
-    return sixel_gpu_retained_metal_float32_run(dither->palette, run,
+    return sixel_gpu_retained_metal_float32_run(dither, run,
         lookup, &component);
 }
 

@@ -294,10 +294,10 @@ sixel_dither_none_metal_float32_prepare_delta_async(void)
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
+sixel_dither_none_metal_float32_run(sixel_dither_t *dither,
     sixel_palette_apply_run_request_t const *run, int lookup)
 {
-    return sixel_gpu_retained_metal_float32_run(palette, run, lookup,
+    return sixel_gpu_retained_metal_float32_run(dither, run, lookup,
         &rgbf32_none_query);
 }
 

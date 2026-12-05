@@ -29,7 +29,7 @@ sixel_gpu_retained_metal_float32_prepare(
     sixel_gpu_retained_metal_float32_query_t const *);
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_gpu_retained_metal_float32_run(sixel_palette_t *,
+sixel_gpu_retained_metal_float32_run(sixel_dither_t *,
     sixel_palette_apply_run_request_t const *, int,
     sixel_gpu_retained_metal_float32_query_t const *);
 

@@ -767,7 +767,7 @@ sixel_dither_x_dither_metal_float32_run(sixel_dither_t *dither,
     component.parameters_size = sizeof(params);
     component.weights = &unit;
     component.weights_size = sizeof(unit);
-    return sixel_gpu_retained_metal_float32_run(dither->palette, run,
+    return sixel_gpu_retained_metal_float32_run(dither, run,
         lookup, &component);
 }
 
