@@ -21,7 +21,7 @@ def check_generators(source_root, awk):
         print(f"{idl}: Python and AWK generated different declarations", file=sys.stderr)
         return 1
 
-    for shader in ("src/lookup-policy-blockcull-metal-8bit.metal", "src/dither-policy-sierra2-gpu.glsl"):
+    for shader in ("src/lookup-policy-blockcull-metal-8bit.metal", "src/dither-policy-sierra2-vulkan-8bit.glsl"):
         # Skip the license and provenance lines before comparing the literals.
         actual = generate(sys.executable, "tools/embed-shader.py", shader, "-").split(b"\n", 2)[2]
         expected = generate(awk, "-f", "tools/embed-metal.awk", shader).split(b"\n", 2)[2]

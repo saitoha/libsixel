@@ -1,6 +1,6 @@
 # Dithering: `lso2` on the GPU
 
-The GPU component of `lso2` (`dither/lso2.gpu`) is a spatial error-diffusion solver for RGB8 images in gamma RGB. Metal also has a native opaque gamma RGBFLOAT32 component (`dither/lso2.metal.float32`). It uses four spatial phases and two cycles to distribute quantization error within the current image. It has no residual carried between video frames. The CPU `lso2` component remains the CPU form; the encoder selects this component only when the GPU policy admits it. The fixed-coefficient methods have their own GPU components, listed in the [dithering reference](README.md), which also owns the general separation between dither and palette lookup.
+The RGB8 GPU components for `lso2` (`dither/lso2.<backend>.8bit`) provide spatial error diffusion for RGB8 images in gamma RGB. Metal also has a native opaque gamma RGBFLOAT32 component (`dither/lso2.metal.float32`). It uses four spatial phases and two cycles to distribute quantization error within the current image. It has no residual carried between video frames. The CPU `lso2` component remains the CPU form; the encoder selects this component only when the GPU policy admits it. The fixed-coefficient methods have their own GPU components, listed in the [dithering reference](README.md), which also owns the general separation between dither and palette lookup.
 
 ## Selection and supported inputs
 

@@ -472,7 +472,7 @@ No universal speedup or quality threshold is claimed here. Per-pixel RGB selecti
 
 - [High-level encoder](../../../src/encoder.c): option/default handling, `sixel_encoder_bind_transparent_mask`, geometry resolution, palette-key reservation, public plane APIs, and `sixel_encoder_update_accumulation_from_frame`.
 - [Dither state and keep helpers](../../../src/dither.c): `sixel_dither_rgb888_delta_within`, origin/validity checks, `sixel_dither_pipeline_6delta_try_keep_rgb888`, `sixel_dither_pipeline_6delta_try_keep_after_lookup`, result masks, and RGB capture.
-- [FS](../../../src/dither-policy-fs.c), [LSO2](../../../src/dither-policy-lso2.c), and [blue noise](../../../src/dither-policy-bluenoise.c): sample selection and policy-specific handling of kept pixels.
+- [FS](../../../src/dither-policy-fs-cpu-float32.c), [LSO2](../../../src/dither-policy-lso2-cpu-float32.c), and [blue noise](../../../src/dither-policy-bluenoise-cpu-float32.c): sample selection and policy-specific handling of kept pixels.
 - [Indexed encoder core](../../../src/encoder-core-encode.c): emitted palette/index capture and SIXEL serialization.
 - [GPU request checks](../../../src/gpu-palette.c) and [Metal implementation](../../../src/gpu-palette-metal.m) and [Vulkan implementation](../../../src/gpu-palette-vulkan.c): retained-plane capability and per-pixel GPU decisions.
 - [Option registry](../../../src/options-registry.c), [CLI help](../../../converters/img2sixel.c), and [manual](../../../converters/img2sixel.1): accepted controls and environment defaults.

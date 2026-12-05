@@ -229,8 +229,8 @@ Concrete policy files share the `lookup-policy-<name>` stem. The following certl
 
 | Responsibility | Source or build product |
 | --- | --- |
-| CPU policy | [lookup-policy-certlut.c](../../../src/lookup-policy-certlut.c) |
-| GPU preparation, cache and workspace lifetime | [lookup-policy-certlut-gpu.c](../../../src/lookup-policy-certlut-gpu.c) and its private header |
+| CPU policy | [lookup-policy-certlut-cpu-8bit.c](../../../src/lookup-policy-certlut-cpu-8bit.c) |
+| GPU preparation, cache and workspace lifetime | [lookup-policy-certlut-metal-8bit.c](../../../src/lookup-policy-certlut-metal-8bit.c) and its private header |
 | GPU construction and search arithmetic | [lookup-policy-certlut-metal-8bit.metal](../../../src/lookup-policy-certlut-metal-8bit.metal) |
 | Embedded literal fragments | Build-tree `src/generated-metal/lookup-policy-certlut-metal-8bit-shader.inc.h` |
 
@@ -302,7 +302,7 @@ RGB palette output emits DECGCI type 2 with integer component percentages. HLS p
 | Palette dispatch | `sixel_encoder_prepare_palette` in [`encoder.c`](../../../src/encoder.c) and `sixel_palette_vtbl_generate` in [`palette.c`](../../../src/palette.c) |
 | Quantizer implementations | [`palette-heckbert.c`](../../../src/palette-heckbert.c), [`palette-kmeans.c`](../../../src/palette-kmeans.c), [`palette-kmedoids.c`](../../../src/palette-kmedoids.c), and [`palette-kcenter.c`](../../../src/palette-kcenter.c) |
 | Lookup preparation and PaletteApply | `sixel_encoder_apply_lut_filter` in [`encoder.c`](../../../src/encoder.c), plus `sixel_dither_apply_palette` and `sixel_dither_resolve_indexes` in [`dither.c`](../../../src/dither.c) |
-| Per-policy pixel loops | [`dither-policy-none-cpu-8bit.c`](../../../src/dither-policy-none-cpu-8bit.c), [`dither-policy-none-cpu-float32.c`](../../../src/dither-policy-none-cpu-float32.c), [`dither-policy-fs.c`](../../../src/dither-policy-fs.c), and the other `dither-policy-*.c` implementations |
+| Per-policy pixel loops | [`dither-policy-none-cpu-8bit.c`](../../../src/dither-policy-none-cpu-8bit.c), [`dither-policy-none-cpu-float32.c`](../../../src/dither-policy-none-cpu-float32.c), [`dither-policy-fs-cpu-float32.c`](../../../src/dither-policy-fs-cpu-float32.c), and the other `dither-policy-*.c` implementations |
 | Wire palette conversion and RGB/HLS | `sixel_encode_dither`, `output_rgb_palette_definition`, and `output_hls_palette_definition` in [`encoder-core-encode.c`](../../../src/encoder-core-encode.c) |
 
 ## Reproducing the figures

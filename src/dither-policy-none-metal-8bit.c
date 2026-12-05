@@ -2,11 +2,11 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
+#include "dither-policy-none-metal-8bit.h"
 #if defined(HAVE_METAL)
 #include <math.h>
 #include "frame.h"
 #include <string.h>
-#include "dither-policy-none-metal-8bit.h"
 #include "gpu-palette.h"
 #include "encode-result.h"
 #include "palette.h"

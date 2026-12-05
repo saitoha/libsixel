@@ -33,23 +33,72 @@ expected=$tmpdir/classid-factory.expected.gperf
 failed=0
 
 if ! awk -f "$generator" \
-    "$src_root"/src/lookup-policy-5bit.h \
-    "$src_root"/src/lookup-policy-6bit.h \
-    "$src_root"/src/lookup-policy-certlut.h \
-    "$src_root"/src/lookup-policy-eytzinger.h \
-    "$src_root"/src/lookup-policy-fhedt.h \
-    "$src_root"/src/lookup-policy-mahalanobis.h \
-    "$src_root"/src/lookup-policy-mono-darkbg.h \
-    "$src_root"/src/lookup-policy-mono-lightbg.h \
+    "$src_root"/src/lookup-policy-5bit-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-5bit-cpu-float32.h \
+    "$src_root"/src/lookup-policy-5bit-metal-8bit.h \
+    "$src_root"/src/lookup-policy-5bit-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-5bit-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-6bit-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-6bit-cpu-float32.h \
+    "$src_root"/src/lookup-policy-6bit-metal-8bit.h \
+    "$src_root"/src/lookup-policy-6bit-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-6bit-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-certlut-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-certlut-cpu-float32.h \
+    "$src_root"/src/lookup-policy-certlut-metal-8bit.h \
+    "$src_root"/src/lookup-policy-certlut-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-certlut-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-eytzinger-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-eytzinger-cpu-float32.h \
+    "$src_root"/src/lookup-policy-eytzinger-metal-8bit.h \
+    "$src_root"/src/lookup-policy-eytzinger-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-eytzinger-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-fhedt-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-fhedt-cpu-float32.h \
+    "$src_root"/src/lookup-policy-fhedt-metal-8bit.h \
+    "$src_root"/src/lookup-policy-fhedt-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-fhedt-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-mahalanobis-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-mahalanobis-cpu-float32.h \
+    "$src_root"/src/lookup-policy-mahalanobis-metal-8bit.h \
+    "$src_root"/src/lookup-policy-mahalanobis-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-mahalanobis-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-mono-darkbg-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-mono-darkbg-cpu-float32.h \
+    "$src_root"/src/lookup-policy-mono-lightbg-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-mono-lightbg-cpu-float32.h \
     "$src_root"/src/lookup-policy-none-cpu-8bit.h \
     "$src_root"/src/lookup-policy-none-cpu-float32.h \
-    "$src_root"/src/lookup-policy-rbc.h \
-    "$src_root"/src/lookup-policy-vptree.h \
-    "$src_root"/src/lookup-policy-delaunay.h \
+    "$src_root"/src/lookup-policy-rbc-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-rbc-cpu-float32.h \
+    "$src_root"/src/lookup-policy-rbc-metal-8bit.h \
+    "$src_root"/src/lookup-policy-rbc-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-rbc-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-vptree-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-vptree-cpu-float32.h \
+    "$src_root"/src/lookup-policy-vptree-metal-8bit.h \
+    "$src_root"/src/lookup-policy-vptree-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-vptree-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-delaunay-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-delaunay-cpu-float32.h \
+    "$src_root"/src/lookup-policy-delaunay-metal-8bit.h \
+    "$src_root"/src/lookup-policy-delaunay-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-delaunay-webgpu-8bit.h \
     "$src_root"/src/lookup-policy-gridlut-cpu-8bit.h \
     "$src_root"/src/lookup-policy-gridlut-cpu-float32.h \
-    "$src_root"/src/lookup-policy-ordered.h \
-    "$src_root"/src/lookup-policy-blockcull.h \
+    "$src_root"/src/lookup-policy-gridlut-metal-8bit.h \
+    "$src_root"/src/lookup-policy-gridlut-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-gridlut-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-ordered-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-ordered-cpu-float32.h \
+    "$src_root"/src/lookup-policy-ordered-metal-8bit.h \
+    "$src_root"/src/lookup-policy-ordered-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-ordered-webgpu-8bit.h \
+    "$src_root"/src/lookup-policy-blockcull-cpu-8bit.h \
+    "$src_root"/src/lookup-policy-blockcull-cpu-float32.h \
+    "$src_root"/src/lookup-policy-blockcull-metal-8bit.h \
+    "$src_root"/src/lookup-policy-blockcull-vulkan-8bit.h \
+    "$src_root"/src/lookup-policy-blockcull-webgpu-8bit.h \
     "$src_root"/src/lookup-policy-none-metal-8bit.h \
     "$src_root"/src/lookup-policy-none-vulkan-8bit.h \
     "$src_root"/src/lookup-policy-none-webgpu-8bit.h \
@@ -70,32 +119,68 @@ if ! awk -f "$generator" \
     "$src_root"/src/dither-policy-sierra2-metal-float32.h \
     "$src_root"/src/dither-policy-sierra3-metal-float32.h \
     "$src_root"/src/dither-policy-lso2-metal-float32.h \
-    "$src_root"/src/dither-policy-a-dither-gpu.h \
-    "$src_root"/src/dither-policy-x-dither-gpu.h \
-    "$src_root"/src/dither-policy-bluenoise-gpu.h \
+    "$src_root"/src/dither-policy-a-dither-metal-8bit.h \
+    "$src_root"/src/dither-policy-a-dither-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-a-dither-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-x-dither-metal-8bit.h \
+    "$src_root"/src/dither-policy-x-dither-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-x-dither-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-bluenoise-metal-8bit.h \
+    "$src_root"/src/dither-policy-bluenoise-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-bluenoise-webgpu-8bit.h \
     "$src_root"/src/dither-policy-none-cpu-8bit.h \
     "$src_root"/src/dither-policy-none-cpu-float32.h \
-    "$src_root"/src/dither-policy-fs.h \
-    "$src_root"/src/dither-policy-atkinson.h \
-    "$src_root"/src/dither-policy-jajuni.h \
-    "$src_root"/src/dither-policy-stucki.h \
-    "$src_root"/src/dither-policy-burkes.h \
-    "$src_root"/src/dither-policy-sierra1.h \
-    "$src_root"/src/dither-policy-sierra2.h \
-    "$src_root"/src/dither-policy-sierra3.h \
-    "$src_root"/src/dither-policy-lso2-gpu.h \
-    "$src_root"/src/dither-policy-fs-gpu.h \
-    "$src_root"/src/dither-policy-atkinson-gpu.h \
-    "$src_root"/src/dither-policy-jajuni-gpu.h \
-    "$src_root"/src/dither-policy-stucki-gpu.h \
-    "$src_root"/src/dither-policy-burkes-gpu.h \
-    "$src_root"/src/dither-policy-sierra1-gpu.h \
-    "$src_root"/src/dither-policy-sierra2-gpu.h \
-    "$src_root"/src/dither-policy-sierra3-gpu.h \
-    "$src_root"/src/dither-policy-lso2.h \
-    "$src_root"/src/dither-policy-a-dither.h \
-    "$src_root"/src/dither-policy-x-dither.h \
-    "$src_root"/src/dither-policy-bluenoise.h \
+    "$src_root"/src/dither-policy-fs-cpu-8bit.h \
+    "$src_root"/src/dither-policy-fs-cpu-float32.h \
+    "$src_root"/src/dither-policy-atkinson-cpu-8bit.h \
+    "$src_root"/src/dither-policy-atkinson-cpu-float32.h \
+    "$src_root"/src/dither-policy-jajuni-cpu-8bit.h \
+    "$src_root"/src/dither-policy-jajuni-cpu-float32.h \
+    "$src_root"/src/dither-policy-stucki-cpu-8bit.h \
+    "$src_root"/src/dither-policy-stucki-cpu-float32.h \
+    "$src_root"/src/dither-policy-burkes-cpu-8bit.h \
+    "$src_root"/src/dither-policy-burkes-cpu-float32.h \
+    "$src_root"/src/dither-policy-sierra1-cpu-8bit.h \
+    "$src_root"/src/dither-policy-sierra1-cpu-float32.h \
+    "$src_root"/src/dither-policy-sierra2-cpu-8bit.h \
+    "$src_root"/src/dither-policy-sierra2-cpu-float32.h \
+    "$src_root"/src/dither-policy-sierra3-cpu-8bit.h \
+    "$src_root"/src/dither-policy-sierra3-cpu-float32.h \
+    "$src_root"/src/dither-policy-lso2-metal-8bit.h \
+    "$src_root"/src/dither-policy-lso2-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-lso2-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-fs-metal-8bit.h \
+    "$src_root"/src/dither-policy-fs-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-fs-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-atkinson-metal-8bit.h \
+    "$src_root"/src/dither-policy-atkinson-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-atkinson-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-jajuni-metal-8bit.h \
+    "$src_root"/src/dither-policy-jajuni-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-jajuni-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-stucki-metal-8bit.h \
+    "$src_root"/src/dither-policy-stucki-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-stucki-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-burkes-metal-8bit.h \
+    "$src_root"/src/dither-policy-burkes-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-burkes-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-sierra1-metal-8bit.h \
+    "$src_root"/src/dither-policy-sierra1-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-sierra1-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-sierra2-metal-8bit.h \
+    "$src_root"/src/dither-policy-sierra2-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-sierra2-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-sierra3-metal-8bit.h \
+    "$src_root"/src/dither-policy-sierra3-vulkan-8bit.h \
+    "$src_root"/src/dither-policy-sierra3-webgpu-8bit.h \
+    "$src_root"/src/dither-policy-lso2-cpu-8bit.h \
+    "$src_root"/src/dither-policy-lso2-cpu-float32.h \
+    "$src_root"/src/dither-policy-a-dither-cpu-8bit.h \
+    "$src_root"/src/dither-policy-a-dither-cpu-float32.h \
+    "$src_root"/src/dither-policy-x-dither-cpu-8bit.h \
+    "$src_root"/src/dither-policy-x-dither-cpu-float32.h \
+    "$src_root"/src/dither-policy-bluenoise-cpu-8bit.h \
+    "$src_root"/src/dither-policy-bluenoise-cpu-float32.h \
     "$src_root"/src/loader-builtin.h \
     "$src_root"/src/loader-coregraphics.h \
     "$src_root"/src/loader-gd.h \

@@ -46,7 +46,7 @@ byte_only_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
 }
 
 static sixel_gpu_lookup_preparer_vtbl_t const byte_only_vtbl = {
-    byte_only_ref, byte_only_unref, byte_only_prepare
+    byte_only_ref, byte_only_unref, byte_only_prepare, NULL
 };
 
 int

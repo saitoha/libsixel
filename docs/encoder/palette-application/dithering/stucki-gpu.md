@@ -1,6 +1,6 @@
 # Dithering: `stucki` on the GPU
 
-The GPU component of `stucki` (`dither/stucki.gpu`) runs the Stucki kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. It is a separate component from the CPU `stucki` dither and from every other GPU diffusion component; it shares no solver code with them. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
+The RGB8 GPU components for `stucki` (`dither/stucki.<backend>.8bit`) run the Stucki kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. They are separate components from the CPU `stucki` dither and from every other GPU diffusion component. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
 
 ## Selection and supported inputs
 

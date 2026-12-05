@@ -12,7 +12,7 @@
 #include <stdlib.h>
 
 #include "src/compat_stub.h"
-#include "src/lookup-policy-fhedt.h"
+#include "src/lookup-policy-fhedt-cpu-8bit.h"
 
 static int
 timeline_line_policy_matches(char const *text,

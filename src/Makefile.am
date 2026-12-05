@@ -105,15 +105,15 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-none-metal-8bit-prefix.metal \
     $(srcdir)/dither-policy-none-metal-8bit-body.metal \
     $(srcdir)/dither-policy-none-metal-8bit-query.metal \
-    $(srcdir)/dither-policy-a-dither-gpu-prefix.metal \
-    $(srcdir)/dither-policy-a-dither-gpu.metal \
-    $(srcdir)/dither-policy-a-dither-gpu-query.metal \
-    $(srcdir)/dither-policy-x-dither-gpu-prefix.metal \
-    $(srcdir)/dither-policy-x-dither-gpu.metal \
-    $(srcdir)/dither-policy-x-dither-gpu-query.metal \
-    $(srcdir)/dither-policy-bluenoise-gpu-prefix.metal \
-    $(srcdir)/dither-policy-bluenoise-gpu.metal \
-    $(srcdir)/dither-policy-bluenoise-gpu-query.metal
+    $(srcdir)/dither-policy-a-dither-metal-8bit-prefix.metal \
+    $(srcdir)/dither-policy-a-dither-metal-8bit.metal \
+    $(srcdir)/dither-policy-a-dither-metal-8bit-query.metal \
+    $(srcdir)/dither-policy-x-dither-metal-8bit-prefix.metal \
+    $(srcdir)/dither-policy-x-dither-metal-8bit.metal \
+    $(srcdir)/dither-policy-x-dither-metal-8bit-query.metal \
+    $(srcdir)/dither-policy-bluenoise-metal-8bit-prefix.metal \
+    $(srcdir)/dither-policy-bluenoise-metal-8bit.metal \
+    $(srcdir)/dither-policy-bluenoise-metal-8bit-query.metal
 SIXEL_METAL_FRAGMENTS = $(patsubst $(srcdir)/%.metal,generated-metal/%-shader.inc.h,$(SIXEL_METAL_INPUTS))
 # The "vulkan.lookup-rgb8.v1" programs. Every GLSL chunk is embedded as
 # text: the runtime composes consumer prefix, lookup policy and consumer
@@ -122,31 +122,31 @@ SIXEL_METAL_FRAGMENTS = $(patsubst $(srcdir)/%.metal,generated-metal/%-shader.in
 # SPIR-V; libshaderc compiles any other composition at runtime.
 SIXEL_VULKAN_BUILDER_PREFIX = $(srcdir)/gpu-lookup-builder-prefix.glsl
 SIXEL_VULKAN_POLICIES = $(srcdir)/lookup-policy-none-vulkan-8bit.glsl \
-    $(srcdir)/lookup-policy-fhedt-gpu.glsl \
-    $(srcdir)/lookup-policy-5bit-gpu.glsl \
-    $(srcdir)/lookup-policy-6bit-gpu.glsl \
-    $(srcdir)/lookup-policy-eytzinger-gpu.glsl \
-    $(srcdir)/lookup-policy-ordered-gpu.glsl \
-    $(srcdir)/lookup-policy-vptree-gpu.glsl \
-    $(srcdir)/lookup-policy-rbc-gpu.glsl \
-    $(srcdir)/lookup-policy-mahalanobis-gpu.glsl \
-    $(srcdir)/lookup-policy-certlut-gpu.glsl \
-    $(srcdir)/lookup-policy-gridlut-gpu.glsl \
-    $(srcdir)/lookup-policy-blockcull-gpu.glsl \
-    $(srcdir)/lookup-policy-delaunay-gpu.glsl
+    $(srcdir)/lookup-policy-fhedt-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-5bit-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-6bit-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-eytzinger-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-ordered-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-vptree-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-rbc-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-mahalanobis-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-certlut-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-gridlut-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-blockcull-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-delaunay-vulkan-8bit.glsl
 SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-none-vulkan-8bit-body.glsl \
-    $(srcdir)/dither-policy-a-dither-gpu-prefix.glsl:$(srcdir)/dither-policy-a-dither-gpu.glsl \
-    $(srcdir)/dither-policy-x-dither-gpu-prefix.glsl:$(srcdir)/dither-policy-x-dither-gpu.glsl \
-    $(srcdir)/dither-policy-bluenoise-gpu-prefix.glsl:$(srcdir)/dither-policy-bluenoise-gpu.glsl \
-    $(srcdir)/dither-policy-lso2-gpu-prefix.glsl:$(srcdir)/dither-policy-lso2-gpu.glsl \
-    $(srcdir)/dither-policy-fs-gpu-prefix.glsl:$(srcdir)/dither-policy-fs-gpu.glsl \
-    $(srcdir)/dither-policy-atkinson-gpu-prefix.glsl:$(srcdir)/dither-policy-atkinson-gpu.glsl \
-    $(srcdir)/dither-policy-jajuni-gpu-prefix.glsl:$(srcdir)/dither-policy-jajuni-gpu.glsl \
-    $(srcdir)/dither-policy-stucki-gpu-prefix.glsl:$(srcdir)/dither-policy-stucki-gpu.glsl \
-    $(srcdir)/dither-policy-burkes-gpu-prefix.glsl:$(srcdir)/dither-policy-burkes-gpu.glsl \
-    $(srcdir)/dither-policy-sierra1-gpu-prefix.glsl:$(srcdir)/dither-policy-sierra1-gpu.glsl \
-    $(srcdir)/dither-policy-sierra2-gpu-prefix.glsl:$(srcdir)/dither-policy-sierra2-gpu.glsl \
-    $(srcdir)/dither-policy-sierra3-gpu-prefix.glsl:$(srcdir)/dither-policy-sierra3-gpu.glsl
+    $(srcdir)/dither-policy-a-dither-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-a-dither-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-x-dither-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-x-dither-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-bluenoise-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-bluenoise-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-lso2-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-lso2-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-fs-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-fs-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-atkinson-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-atkinson-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-jajuni-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-jajuni-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-stucki-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-stucki-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-burkes-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-burkes-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-sierra1-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra1-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-sierra2-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra2-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-sierra3-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra3-vulkan-8bit.glsl
 SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/gpu-dequant-fast4.glsl \
     $(srcdir)/gpu-ycbcr.glsl \
@@ -166,43 +166,43 @@ SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
     $(srcdir)/gpu-lookup-builder-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-body.glsl \
-    $(srcdir)/dither-policy-a-dither-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-a-dither-gpu.glsl \
-    $(srcdir)/dither-policy-x-dither-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-x-dither-gpu.glsl \
-    $(srcdir)/dither-policy-bluenoise-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-bluenoise-gpu.glsl \
-    $(srcdir)/dither-policy-lso2-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-lso2-gpu.glsl \
-    $(srcdir)/dither-policy-fs-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-fs-gpu.glsl \
-    $(srcdir)/dither-policy-atkinson-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-atkinson-gpu.glsl \
-    $(srcdir)/dither-policy-jajuni-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-jajuni-gpu.glsl \
-    $(srcdir)/dither-policy-stucki-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-stucki-gpu.glsl \
-    $(srcdir)/dither-policy-burkes-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-burkes-gpu.glsl \
-    $(srcdir)/dither-policy-sierra1-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-sierra1-gpu.glsl \
-    $(srcdir)/dither-policy-sierra2-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-sierra2-gpu.glsl \
-    $(srcdir)/dither-policy-sierra3-gpu-prefix.glsl \
-    $(srcdir)/dither-policy-sierra3-gpu.glsl \
+    $(srcdir)/dither-policy-a-dither-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-a-dither-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-x-dither-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-x-dither-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-bluenoise-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-bluenoise-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-lso2-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-lso2-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-fs-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-fs-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-atkinson-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-atkinson-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-jajuni-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-jajuni-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-stucki-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-stucki-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-burkes-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-burkes-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-sierra1-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-sierra1-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-sierra2-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-sierra2-vulkan-8bit.glsl \
+    $(srcdir)/dither-policy-sierra3-vulkan-8bit-prefix.glsl \
+    $(srcdir)/dither-policy-sierra3-vulkan-8bit.glsl \
     $(srcdir)/lookup-policy-none-vulkan-8bit.glsl \
-    $(srcdir)/lookup-policy-fhedt-gpu.glsl \
-    $(srcdir)/lookup-policy-5bit-gpu.glsl \
-    $(srcdir)/lookup-policy-6bit-gpu.glsl \
-    $(srcdir)/lookup-policy-eytzinger-gpu.glsl \
-    $(srcdir)/lookup-policy-ordered-gpu.glsl \
-    $(srcdir)/lookup-policy-vptree-gpu.glsl \
-    $(srcdir)/lookup-policy-rbc-gpu.glsl \
-    $(srcdir)/lookup-policy-mahalanobis-gpu.glsl \
-    $(srcdir)/lookup-policy-certlut-gpu.glsl \
-    $(srcdir)/lookup-policy-gridlut-gpu.glsl \
-    $(srcdir)/lookup-policy-blockcull-gpu.glsl \
-    $(srcdir)/lookup-policy-delaunay-gpu.glsl
+    $(srcdir)/lookup-policy-fhedt-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-5bit-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-6bit-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-eytzinger-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-ordered-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-vptree-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-rbc-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-mahalanobis-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-certlut-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-gridlut-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-blockcull-vulkan-8bit.glsl \
+    $(srcdir)/lookup-policy-delaunay-vulkan-8bit.glsl
 SIXEL_VULKAN_FRAGMENTS =
 if HAVE_VULKAN
 SIXEL_VULKAN_FRAGMENTS += \
@@ -242,32 +242,32 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-retained-plane-vulkan.lo \
     libsixel_la-encoder-body-gpu-vulkan.lo \
     libsixel_la-progressive-gpu-vulkan.lo \
-    libsixel_la-dither-policy-lso2-gpu-vulkan.lo \
+    libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
     libsixel_la-dither-policy-none-vulkan-8bit.lo \
-    libsixel_la-dither-policy-a-dither-gpu.lo \
-    libsixel_la-dither-policy-x-dither-gpu.lo \
-    libsixel_la-dither-policy-bluenoise-gpu.lo \
-    libsixel_la-dither-policy-fs-gpu-vulkan.lo \
-    libsixel_la-dither-policy-atkinson-gpu-vulkan.lo \
-    libsixel_la-dither-policy-jajuni-gpu-vulkan.lo \
-    libsixel_la-dither-policy-stucki-gpu-vulkan.lo \
-    libsixel_la-dither-policy-burkes-gpu-vulkan.lo \
-    libsixel_la-dither-policy-sierra1-gpu-vulkan.lo \
-    libsixel_la-dither-policy-sierra2-gpu-vulkan.lo \
-    libsixel_la-dither-policy-sierra3-gpu-vulkan.lo \
+    libsixel_la-dither-policy-a-dither-vulkan-8bit.lo \
+    libsixel_la-dither-policy-x-dither-vulkan-8bit.lo \
+    libsixel_la-dither-policy-bluenoise-vulkan-8bit.lo \
+    libsixel_la-dither-policy-fs-vulkan-8bit.lo \
+    libsixel_la-dither-policy-atkinson-vulkan-8bit.lo \
+    libsixel_la-dither-policy-jajuni-vulkan-8bit.lo \
+    libsixel_la-dither-policy-stucki-vulkan-8bit.lo \
+    libsixel_la-dither-policy-burkes-vulkan-8bit.lo \
+    libsixel_la-dither-policy-sierra1-vulkan-8bit.lo \
+    libsixel_la-dither-policy-sierra2-vulkan-8bit.lo \
+    libsixel_la-dither-policy-sierra3-vulkan-8bit.lo \
     libsixel_la-lookup-policy-none-vulkan-8bit.lo \
-    libsixel_la-lookup-policy-fhedt-gpu.lo \
-    libsixel_la-lookup-policy-5bit-gpu.lo \
-    libsixel_la-lookup-policy-6bit-gpu.lo \
-    libsixel_la-lookup-policy-eytzinger-gpu.lo \
-    libsixel_la-lookup-policy-ordered-gpu.lo \
-    libsixel_la-lookup-policy-vptree-gpu.lo \
-    libsixel_la-lookup-policy-rbc-gpu.lo \
-    libsixel_la-lookup-policy-mahalanobis-gpu.lo \
-    libsixel_la-lookup-policy-certlut-gpu.lo \
-    libsixel_la-lookup-policy-gridlut-gpu.lo \
-    libsixel_la-lookup-policy-blockcull-gpu.lo \
-    libsixel_la-lookup-policy-delaunay-gpu.lo
+    libsixel_la-lookup-policy-fhedt-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-5bit-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-6bit-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-eytzinger-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-ordered-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-vptree-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-rbc-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-mahalanobis-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-certlut-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-gridlut-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-blockcull-vulkan-8bit.lo \
+    libsixel_la-lookup-policy-delaunay-vulkan-8bit.lo
 $(SIXEL_VULKAN_CONSUMERS): $(SIXEL_VULKAN_FRAGMENTS)
 
 generated-metal/%-shader.inc.h: $(srcdir)/%.metal \
@@ -281,9 +281,9 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-kmeans-metal.lo \
     libsixel_la-dither-policy-lso2-metal-8bit.lo \
     libsixel_la-dither-policy-none-metal-8bit.lo \
-    libsixel_la-dither-policy-a-dither-gpu.lo \
-    libsixel_la-dither-policy-x-dither-gpu.lo \
-    libsixel_la-dither-policy-bluenoise-gpu.lo \
+    libsixel_la-dither-policy-a-dither-metal-8bit.lo \
+    libsixel_la-dither-policy-x-dither-metal-8bit.lo \
+    libsixel_la-dither-policy-bluenoise-metal-8bit.lo \
     libsixel_la-dither-policy-fs-metal-8bit.lo \
     libsixel_la-dither-policy-atkinson-metal-8bit.lo \
     libsixel_la-dither-policy-jajuni-metal-8bit.lo \
@@ -303,19 +303,19 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-gpu-ycbcr-metal.lo \
     libsixel_la-decoder-gpu-metal.lo \
     libsixel_la-encoder-body-gpu-metal.lo \
-    libsixel_la-lookup-policy-ordered-gpu.lo \
+    libsixel_la-lookup-policy-ordered-metal-8bit.lo \
     libsixel_la-lookup-policy-none-metal-8bit.lo \
-    libsixel_la-lookup-policy-eytzinger-gpu.lo \
-    libsixel_la-lookup-policy-gridlut-gpu.lo \
-    libsixel_la-lookup-policy-blockcull-gpu.lo \
-    libsixel_la-lookup-policy-5bit-gpu.lo \
-    libsixel_la-lookup-policy-6bit-gpu.lo \
-    libsixel_la-lookup-policy-fhedt-gpu.lo \
-    libsixel_la-lookup-policy-delaunay-gpu.lo \
-    libsixel_la-lookup-policy-vptree-gpu.lo \
-    libsixel_la-lookup-policy-rbc-gpu.lo \
-    libsixel_la-lookup-policy-mahalanobis-gpu.lo \
-    libsixel_la-lookup-policy-certlut-gpu.lo \
+    libsixel_la-lookup-policy-eytzinger-metal-8bit.lo \
+    libsixel_la-lookup-policy-gridlut-metal-8bit.lo \
+    libsixel_la-lookup-policy-blockcull-metal-8bit.lo \
+    libsixel_la-lookup-policy-5bit-metal-8bit.lo \
+    libsixel_la-lookup-policy-6bit-metal-8bit.lo \
+    libsixel_la-lookup-policy-fhedt-metal-8bit.lo \
+    libsixel_la-lookup-policy-delaunay-metal-8bit.lo \
+    libsixel_la-lookup-policy-vptree-metal-8bit.lo \
+    libsixel_la-lookup-policy-rbc-metal-8bit.lo \
+    libsixel_la-lookup-policy-mahalanobis-metal-8bit.lo \
+    libsixel_la-lookup-policy-certlut-metal-8bit.lo \
     libsixel_la-gpu-palette-metal.lo \
     libsixel_la-dither-policy-none-metal-float32.lo \
     libsixel_la-lookup-policy-5bit-metal-float32.lo \
@@ -411,7 +411,7 @@ EXTRA_LTLIBRARIES = libfloatlookup.la
 libfloatlookup_la_SOURCES = $(srcdir)/lookup-vptree-float32.c \
     $(srcdir)/lookup-delaunay-float32.c \
     $(srcdir)/lookup-blockcull-float32.c \
-    $(srcdir)/lookup-policy-ordered-float32.c \
+    $(srcdir)/lookup-policy-ordered-cpu-float32.c \
     $(srcdir)/lookup-policy-gridlut-cpu-float32.c
 libfloatlookup_la_CPPFLAGS = $(libsixel_la_CPPFLAGS)
 libfloatlookup_la_CFLAGS = $(libsixel_la_CFLAGS) $(FLOAT_LOOKUP_CFLAGS)
@@ -461,20 +461,32 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy.c \
                 $(srcdir)/lookup-policy-none-cpu-8bit.c \
                 $(srcdir)/lookup-policy-none-cpu-float32.c \
-                $(srcdir)/lookup-policy-mono-darkbg.c \
-                $(srcdir)/lookup-policy-mono-lightbg.c \
-                $(srcdir)/lookup-policy-certlut.c \
-                $(srcdir)/lookup-policy-5bit.c \
-                $(srcdir)/lookup-policy-6bit.c \
-                $(srcdir)/lookup-policy-eytzinger.c \
-                $(srcdir)/lookup-policy-fhedt.c \
-                $(srcdir)/lookup-policy-vptree.c \
-                $(srcdir)/lookup-policy-delaunay.c \
+                $(srcdir)/lookup-policy-mono-darkbg-cpu-8bit.c \
+                $(srcdir)/lookup-policy-mono-darkbg-cpu-float32.c \
+                $(srcdir)/lookup-policy-mono-lightbg-cpu-8bit.c \
+                $(srcdir)/lookup-policy-mono-lightbg-cpu-float32.c \
+                $(srcdir)/lookup-policy-certlut-cpu-8bit.c \
+                $(srcdir)/lookup-policy-certlut-cpu-float32.c \
+                $(srcdir)/lookup-policy-5bit-cpu-8bit.c \
+                $(srcdir)/lookup-policy-5bit-cpu-float32.c \
+                $(srcdir)/lookup-policy-6bit-cpu-8bit.c \
+                $(srcdir)/lookup-policy-6bit-cpu-float32.c \
+                $(srcdir)/lookup-policy-eytzinger-cpu-8bit.c \
+                $(srcdir)/lookup-policy-eytzinger-cpu-float32.c \
+                $(srcdir)/lookup-policy-fhedt-cpu-8bit.c \
+                $(srcdir)/lookup-policy-fhedt-cpu-float32.c \
+                $(srcdir)/lookup-policy-vptree-cpu-8bit.c \
+                $(srcdir)/lookup-policy-vptree-cpu-float32.c \
+                $(srcdir)/lookup-policy-delaunay-cpu-8bit.c \
+                $(srcdir)/lookup-policy-delaunay-cpu-float32.c \
                 $(srcdir)/lookup-policy-gridlut-cpu-8bit.c \
-                $(srcdir)/lookup-policy-ordered.c \
-                $(srcdir)/lookup-policy-blockcull.c \
-                $(srcdir)/lookup-policy-rbc.c \
-                $(srcdir)/lookup-policy-mahalanobis.c \
+                $(srcdir)/lookup-policy-ordered-cpu-8bit.c \
+                $(srcdir)/lookup-policy-blockcull-cpu-8bit.c \
+                $(srcdir)/lookup-policy-blockcull-cpu-float32.c \
+                $(srcdir)/lookup-policy-rbc-cpu-8bit.c \
+                $(srcdir)/lookup-policy-rbc-cpu-float32.c \
+                $(srcdir)/lookup-policy-mahalanobis-cpu-8bit.c \
+                $(srcdir)/lookup-policy-mahalanobis-cpu-float32.c \
                 $(srcdir)/factory.c \
                 $(srcdir)/components.c \
                 $(srcdir)/lookup-fhedt-8bit.c \
@@ -494,21 +506,67 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy.h \
                 $(srcdir)/lookup-policy-none-cpu-8bit.h \
                 $(srcdir)/lookup-policy-none-cpu-float32.h \
-                $(srcdir)/lookup-policy-mono-darkbg.h \
-                $(srcdir)/lookup-policy-mono-lightbg.h \
-                $(srcdir)/lookup-policy-certlut.h \
-                $(srcdir)/lookup-policy-5bit.h \
-                $(srcdir)/lookup-policy-6bit.h \
-                $(srcdir)/lookup-policy-eytzinger.h \
-                $(srcdir)/lookup-policy-fhedt.h \
-                $(srcdir)/lookup-policy-vptree.h \
-                $(srcdir)/lookup-policy-delaunay.h \
+                $(srcdir)/lookup-policy-mono-darkbg-cpu-8bit.h \
+                $(srcdir)/lookup-policy-mono-darkbg-cpu-float32.h \
+                $(srcdir)/lookup-policy-mono-lightbg-cpu-8bit.h \
+                $(srcdir)/lookup-policy-mono-lightbg-cpu-float32.h \
+                $(srcdir)/lookup-policy-certlut-cpu-8bit.h \
+                $(srcdir)/lookup-policy-certlut-cpu-float32.h \
+    $(srcdir)/lookup-policy-certlut-metal-8bit.h \
+    $(srcdir)/lookup-policy-certlut-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-certlut-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-5bit-cpu-8bit.h \
+                $(srcdir)/lookup-policy-5bit-cpu-float32.h \
+    $(srcdir)/lookup-policy-5bit-metal-8bit.h \
+    $(srcdir)/lookup-policy-5bit-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-5bit-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-6bit-cpu-8bit.h \
+                $(srcdir)/lookup-policy-6bit-cpu-float32.h \
+    $(srcdir)/lookup-policy-6bit-metal-8bit.h \
+    $(srcdir)/lookup-policy-6bit-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-6bit-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-eytzinger-cpu-8bit.h \
+                $(srcdir)/lookup-policy-eytzinger-cpu-float32.h \
+    $(srcdir)/lookup-policy-eytzinger-metal-8bit.h \
+    $(srcdir)/lookup-policy-eytzinger-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-eytzinger-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-fhedt-cpu-8bit.h \
+                $(srcdir)/lookup-policy-fhedt-cpu-float32.h \
+    $(srcdir)/lookup-policy-fhedt-metal-8bit.h \
+    $(srcdir)/lookup-policy-fhedt-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-fhedt-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-vptree-cpu-8bit.h \
+                $(srcdir)/lookup-policy-vptree-cpu-float32.h \
+    $(srcdir)/lookup-policy-vptree-metal-8bit.h \
+    $(srcdir)/lookup-policy-vptree-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-vptree-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-delaunay-cpu-8bit.h \
+                $(srcdir)/lookup-policy-delaunay-cpu-float32.h \
+    $(srcdir)/lookup-policy-delaunay-metal-8bit.h \
+    $(srcdir)/lookup-policy-delaunay-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-delaunay-webgpu-8bit.h \
                 $(srcdir)/lookup-policy-gridlut-cpu-8bit.h \
                 $(srcdir)/lookup-policy-gridlut-cpu-float32.h \
-                $(srcdir)/lookup-policy-ordered.h \
-                $(srcdir)/lookup-policy-blockcull.h \
-                $(srcdir)/lookup-policy-rbc.h \
-                $(srcdir)/lookup-policy-mahalanobis.h \
+    $(srcdir)/lookup-policy-gridlut-metal-8bit.h \
+    $(srcdir)/lookup-policy-gridlut-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-gridlut-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-ordered-cpu-8bit.h \
+                $(srcdir)/lookup-policy-ordered-cpu-float32.h \
+                $(srcdir)/lookup-policy-blockcull-cpu-8bit.h \
+                $(srcdir)/lookup-policy-blockcull-cpu-float32.h \
+    $(srcdir)/lookup-policy-blockcull-metal-8bit.h \
+    $(srcdir)/lookup-policy-blockcull-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-blockcull-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-rbc-cpu-8bit.h \
+                $(srcdir)/lookup-policy-rbc-cpu-float32.h \
+    $(srcdir)/lookup-policy-rbc-metal-8bit.h \
+    $(srcdir)/lookup-policy-rbc-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-rbc-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-mahalanobis-cpu-8bit.h \
+                $(srcdir)/lookup-policy-mahalanobis-cpu-float32.h \
+    $(srcdir)/lookup-policy-mahalanobis-metal-8bit.h \
+    $(srcdir)/lookup-policy-mahalanobis-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-mahalanobis-webgpu-8bit.h \
                 $(srcdir)/factory.h \
                 $(srcdir)/palette-heckbert.c \
                 $(srcdir)/palette-heckbert.h \
@@ -581,51 +639,102 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy.h \
                 $(srcdir)/dither-policy-none-cpu-8bit.c \
                 $(srcdir)/dither-policy-none-cpu-float32.c \
-                $(srcdir)/dither-policy-fs.c \
-                $(srcdir)/dither-policy-atkinson.c \
-                $(srcdir)/dither-policy-jajuni.c \
-                $(srcdir)/dither-policy-stucki.c \
-                $(srcdir)/dither-policy-burkes.c \
-                $(srcdir)/dither-policy-sierra1.c \
-                $(srcdir)/dither-policy-sierra2.c \
-                $(srcdir)/dither-policy-sierra3.c \
-                $(srcdir)/dither-policy-a-dither.c \
-                $(srcdir)/dither-policy-x-dither.c \
-                $(srcdir)/dither-policy-bluenoise.c \
-                $(srcdir)/dither-policy-lso2-gpu.c \
-                $(srcdir)/dither-policy-fs-gpu.c \
-                $(srcdir)/dither-policy-atkinson-gpu.c \
-                $(srcdir)/dither-policy-jajuni-gpu.c \
-                $(srcdir)/dither-policy-stucki-gpu.c \
-                $(srcdir)/dither-policy-burkes-gpu.c \
-                $(srcdir)/dither-policy-sierra1-gpu.c \
-                $(srcdir)/dither-policy-sierra2-gpu.c \
-                $(srcdir)/dither-policy-sierra3-gpu.c \
+                $(srcdir)/dither-policy-fs-cpu-8bit.c \
+                $(srcdir)/dither-policy-fs-cpu-float32.c \
+                $(srcdir)/dither-policy-atkinson-cpu-8bit.c \
+                $(srcdir)/dither-policy-atkinson-cpu-float32.c \
+                $(srcdir)/dither-policy-jajuni-cpu-8bit.c \
+                $(srcdir)/dither-policy-jajuni-cpu-float32.c \
+                $(srcdir)/dither-policy-stucki-cpu-8bit.c \
+                $(srcdir)/dither-policy-stucki-cpu-float32.c \
+                $(srcdir)/dither-policy-burkes-cpu-8bit.c \
+                $(srcdir)/dither-policy-burkes-cpu-float32.c \
+                $(srcdir)/dither-policy-sierra1-cpu-8bit.c \
+                $(srcdir)/dither-policy-sierra1-cpu-float32.c \
+                $(srcdir)/dither-policy-sierra2-cpu-8bit.c \
+                $(srcdir)/dither-policy-sierra2-cpu-float32.c \
+                $(srcdir)/dither-policy-sierra3-cpu-8bit.c \
+                $(srcdir)/dither-policy-sierra3-cpu-float32.c \
+                $(srcdir)/dither-policy-a-dither-cpu-8bit.c \
+                $(srcdir)/dither-policy-a-dither-cpu-float32.c \
+                $(srcdir)/dither-policy-x-dither-cpu-8bit.c \
+                $(srcdir)/dither-policy-x-dither-cpu-float32.c \
+                $(srcdir)/dither-policy-bluenoise-cpu-8bit.c \
+                $(srcdir)/dither-policy-bluenoise-cpu-float32.c \
+                $(srcdir)/dither-policy-lso2-webgpu-8bit.c \
+                $(srcdir)/dither-policy-fs-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-atkinson-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-jajuni-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-stucki-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-burkes-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-sierra1-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-sierra2-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-sierra3-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-lso2-metal-8bit-preparer.c \
+                $(srcdir)/dither-policy-fs-webgpu-8bit.c \
+                $(srcdir)/dither-policy-atkinson-webgpu-8bit.c \
+                $(srcdir)/dither-policy-jajuni-webgpu-8bit.c \
+                $(srcdir)/dither-policy-stucki-webgpu-8bit.c \
+                $(srcdir)/dither-policy-burkes-webgpu-8bit.c \
+                $(srcdir)/dither-policy-sierra1-webgpu-8bit.c \
+                $(srcdir)/dither-policy-sierra2-webgpu-8bit.c \
+                $(srcdir)/dither-policy-sierra3-webgpu-8bit.c \
                 $(srcdir)/lso2-gpu-coefficients.h \
-                $(srcdir)/dither-policy-lso2.c \
+                $(srcdir)/dither-policy-lso2-cpu-8bit.c \
+                $(srcdir)/dither-policy-lso2-cpu-float32.c \
                 $(srcdir)/dither-policy-none-cpu-8bit.h \
                 $(srcdir)/dither-policy-none-cpu-float32.h \
-                $(srcdir)/dither-policy-fs.h \
-                $(srcdir)/dither-policy-atkinson.h \
-                $(srcdir)/dither-policy-jajuni.h \
-                $(srcdir)/dither-policy-stucki.h \
-                $(srcdir)/dither-policy-burkes.h \
-                $(srcdir)/dither-policy-sierra1.h \
-                $(srcdir)/dither-policy-sierra2.h \
-                $(srcdir)/dither-policy-sierra3.h \
-                $(srcdir)/dither-policy-lso2-gpu.h \
-                $(srcdir)/dither-policy-fs-gpu.h \
-                $(srcdir)/dither-policy-atkinson-gpu.h \
-                $(srcdir)/dither-policy-jajuni-gpu.h \
-                $(srcdir)/dither-policy-stucki-gpu.h \
-                $(srcdir)/dither-policy-burkes-gpu.h \
-                $(srcdir)/dither-policy-sierra1-gpu.h \
-                $(srcdir)/dither-policy-sierra2-gpu.h \
-                $(srcdir)/dither-policy-sierra3-gpu.h \
-    $(srcdir)/dither-policy-lso2.h \
-                $(srcdir)/dither-policy-a-dither.h \
-                $(srcdir)/dither-policy-x-dither.h \
-                $(srcdir)/dither-policy-bluenoise.h \
+                $(srcdir)/dither-policy-fs-cpu-8bit.h \
+                $(srcdir)/dither-policy-fs-cpu-float32.h \
+                $(srcdir)/dither-policy-atkinson-cpu-8bit.h \
+                $(srcdir)/dither-policy-atkinson-cpu-float32.h \
+                $(srcdir)/dither-policy-jajuni-cpu-8bit.h \
+                $(srcdir)/dither-policy-jajuni-cpu-float32.h \
+                $(srcdir)/dither-policy-stucki-cpu-8bit.h \
+                $(srcdir)/dither-policy-stucki-cpu-float32.h \
+                $(srcdir)/dither-policy-burkes-cpu-8bit.h \
+                $(srcdir)/dither-policy-burkes-cpu-float32.h \
+                $(srcdir)/dither-policy-sierra1-cpu-8bit.h \
+                $(srcdir)/dither-policy-sierra1-cpu-float32.h \
+                $(srcdir)/dither-policy-sierra2-cpu-8bit.h \
+                $(srcdir)/dither-policy-sierra2-cpu-float32.h \
+                $(srcdir)/dither-policy-sierra3-cpu-8bit.h \
+                $(srcdir)/dither-policy-sierra3-cpu-float32.h \
+                $(srcdir)/dither-policy-lso2-metal-8bit.h \
+                $(srcdir)/dither-policy-lso2-vulkan-8bit.h \
+                $(srcdir)/dither-policy-lso2-webgpu-8bit.h \
+                $(srcdir)/dither-policy-fs-metal-8bit.h \
+                $(srcdir)/dither-policy-fs-vulkan-8bit.h \
+                $(srcdir)/dither-policy-fs-webgpu-8bit.h \
+                $(srcdir)/dither-policy-atkinson-metal-8bit.h \
+                $(srcdir)/dither-policy-atkinson-vulkan-8bit.h \
+                $(srcdir)/dither-policy-atkinson-webgpu-8bit.h \
+                $(srcdir)/dither-policy-jajuni-metal-8bit.h \
+                $(srcdir)/dither-policy-jajuni-vulkan-8bit.h \
+                $(srcdir)/dither-policy-jajuni-webgpu-8bit.h \
+                $(srcdir)/dither-policy-stucki-metal-8bit.h \
+                $(srcdir)/dither-policy-stucki-vulkan-8bit.h \
+                $(srcdir)/dither-policy-stucki-webgpu-8bit.h \
+                $(srcdir)/dither-policy-burkes-metal-8bit.h \
+                $(srcdir)/dither-policy-burkes-vulkan-8bit.h \
+                $(srcdir)/dither-policy-burkes-webgpu-8bit.h \
+                $(srcdir)/dither-policy-sierra1-metal-8bit.h \
+                $(srcdir)/dither-policy-sierra1-vulkan-8bit.h \
+                $(srcdir)/dither-policy-sierra1-webgpu-8bit.h \
+                $(srcdir)/dither-policy-sierra2-metal-8bit.h \
+                $(srcdir)/dither-policy-sierra2-vulkan-8bit.h \
+                $(srcdir)/dither-policy-sierra2-webgpu-8bit.h \
+                $(srcdir)/dither-policy-sierra3-metal-8bit.h \
+                $(srcdir)/dither-policy-sierra3-vulkan-8bit.h \
+                $(srcdir)/dither-policy-sierra3-webgpu-8bit.h \
+                $(srcdir)/dither-policy-lso2-cpu-8bit.h \
+                $(srcdir)/dither-policy-lso2-cpu-float32.h \
+                $(srcdir)/dither-policy-a-dither-cpu-8bit.h \
+                $(srcdir)/dither-policy-a-dither-cpu-float32.h \
+                $(srcdir)/dither-policy-x-dither-cpu-8bit.h \
+                $(srcdir)/dither-policy-x-dither-cpu-float32.h \
+                $(srcdir)/dither-policy-bluenoise-cpu-8bit.h \
+                $(srcdir)/dither-policy-bluenoise-cpu-float32.h \
                 $(srcdir)/dither-clamp.c \
                 $(srcdir)/dither-carry.c \
                 $(srcdir)/dither-clamp.h \
@@ -664,15 +773,6 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-x-dither-metal-float32.h \
                 $(srcdir)/dither-policy-bluenoise-metal-float32.h \
                 $(srcdir)/dither-policy-fs-metal-float32.h \
-                $(srcdir)/dither-policy-fs-metal-8bit.h \
-                $(srcdir)/dither-policy-atkinson-metal-8bit.h \
-                $(srcdir)/dither-policy-jajuni-metal-8bit.h \
-                $(srcdir)/dither-policy-stucki-metal-8bit.h \
-                $(srcdir)/dither-policy-burkes-metal-8bit.h \
-                $(srcdir)/dither-policy-sierra1-metal-8bit.h \
-                $(srcdir)/dither-policy-sierra2-metal-8bit.h \
-                $(srcdir)/dither-policy-sierra3-metal-8bit.h \
-                $(srcdir)/dither-policy-lso2-metal-8bit.h \
                 $(srcdir)/dither-policy-atkinson-metal-float32.h \
                 $(srcdir)/dither-policy-jajuni-metal-float32.h \
                 $(srcdir)/dither-policy-stucki-metal-float32.h \
@@ -681,47 +781,107 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-sierra2-metal-float32.h \
                 $(srcdir)/dither-policy-sierra3-metal-float32.h \
                 $(srcdir)/dither-policy-lso2-metal-float32.h \
-                $(srcdir)/dither-policy-a-dither-gpu.c \
-                $(srcdir)/dither-policy-a-dither-gpu.h \
-                $(srcdir)/dither-policy-x-dither-gpu.c \
-                $(srcdir)/dither-policy-x-dither-gpu.h \
-                $(srcdir)/dither-policy-bluenoise-gpu.c \
-                $(srcdir)/dither-policy-bluenoise-gpu.h \
+                $(srcdir)/dither-policy-a-dither-metal-8bit.c \
+                $(srcdir)/dither-policy-a-dither-vulkan-8bit.c \
+                $(srcdir)/dither-policy-a-dither-webgpu-8bit.c \
+                $(srcdir)/dither-policy-a-dither-metal-8bit.h \
+                $(srcdir)/dither-policy-a-dither-vulkan-8bit.h \
+                $(srcdir)/dither-policy-a-dither-webgpu-8bit.h \
+                $(srcdir)/dither-policy-x-dither-metal-8bit.c \
+                $(srcdir)/dither-policy-x-dither-vulkan-8bit.c \
+                $(srcdir)/dither-policy-x-dither-webgpu-8bit.c \
+                $(srcdir)/dither-policy-x-dither-metal-8bit.h \
+                $(srcdir)/dither-policy-x-dither-vulkan-8bit.h \
+                $(srcdir)/dither-policy-x-dither-webgpu-8bit.h \
+                $(srcdir)/dither-policy-bluenoise-metal-8bit.c \
+                $(srcdir)/dither-policy-bluenoise-vulkan-8bit.c \
+                $(srcdir)/dither-policy-bluenoise-webgpu-8bit.c \
+                $(srcdir)/dither-policy-bluenoise-metal-8bit.h \
+                $(srcdir)/dither-policy-bluenoise-vulkan-8bit.h \
+                $(srcdir)/dither-policy-bluenoise-webgpu-8bit.h \
                 $(srcdir)/gpu-palette.c \
                 $(srcdir)/gpu-statistics.c \
-                $(srcdir)/lookup-policy-ordered-gpu.c \
+                $(srcdir)/lookup-policy-ordered-metal-8bit.c \
+                $(srcdir)/lookup-policy-ordered-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-ordered-webgpu-8bit.c \
                 $(srcdir)/lookup-policy-none-metal-8bit.c \
                 $(srcdir)/lookup-policy-none-vulkan-8bit.c \
                 $(srcdir)/lookup-policy-none-webgpu-8bit.c \
-                $(srcdir)/lookup-policy-eytzinger-gpu.c \
-                $(srcdir)/lookup-policy-gridlut-gpu.c \
-                $(srcdir)/lookup-policy-blockcull-gpu.c \
-                $(srcdir)/lookup-policy-5bit-gpu.c \
-                $(srcdir)/lookup-policy-6bit-gpu.c \
-                $(srcdir)/lookup-policy-fhedt-gpu.c \
-                $(srcdir)/lookup-policy-delaunay-gpu.c \
-                $(srcdir)/lookup-policy-vptree-gpu.c \
-                $(srcdir)/lookup-policy-rbc-gpu.c \
-                $(srcdir)/lookup-policy-mahalanobis-gpu.c \
-                $(srcdir)/lookup-policy-certlut-gpu.c \
-                $(srcdir)/lookup-policy-gpu-registry.c \
+                $(srcdir)/lookup-policy-eytzinger-metal-8bit.c \
+                $(srcdir)/lookup-policy-eytzinger-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-eytzinger-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-gridlut-metal-8bit.c \
+                $(srcdir)/lookup-policy-gridlut-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-gridlut-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-blockcull-metal-8bit.c \
+                $(srcdir)/lookup-policy-blockcull-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-blockcull-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-5bit-metal-8bit.c \
+                $(srcdir)/lookup-policy-5bit-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-5bit-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-6bit-metal-8bit.c \
+                $(srcdir)/lookup-policy-6bit-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-6bit-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-fhedt-metal-8bit.c \
+                $(srcdir)/lookup-policy-fhedt-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-fhedt-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-delaunay-metal-8bit.c \
+                $(srcdir)/lookup-policy-delaunay-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-delaunay-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-vptree-metal-8bit.c \
+                $(srcdir)/lookup-policy-vptree-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-vptree-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-rbc-metal-8bit.c \
+                $(srcdir)/lookup-policy-rbc-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-rbc-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-mahalanobis-metal-8bit.c \
+                $(srcdir)/lookup-policy-mahalanobis-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-mahalanobis-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-certlut-metal-8bit.c \
+                $(srcdir)/lookup-policy-certlut-vulkan-8bit.c \
+                $(srcdir)/lookup-policy-certlut-webgpu-8bit.c \
+                $(srcdir)/lookup-policy-gpu-select.c \
                 $(srcdir)/lookup-policy-gpu-compat.c \
                 $(srcdir)/lookup-policy-gpu.h \
-                $(srcdir)/lookup-policy-ordered-gpu.h \
+                $(srcdir)/lookup-policy-ordered-metal-8bit.h \
+                $(srcdir)/lookup-policy-ordered-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-ordered-webgpu-8bit.h \
                 $(srcdir)/lookup-policy-none-metal-8bit.h \
                 $(srcdir)/lookup-policy-none-vulkan-8bit.h \
                 $(srcdir)/lookup-policy-none-webgpu-8bit.h \
-                $(srcdir)/lookup-policy-eytzinger-gpu.h \
-                $(srcdir)/lookup-policy-gridlut-gpu.h \
-                $(srcdir)/lookup-policy-blockcull-gpu.h \
-                $(srcdir)/lookup-policy-5bit-gpu.h \
-                $(srcdir)/lookup-policy-6bit-gpu.h \
-                $(srcdir)/lookup-policy-fhedt-gpu.h \
-                $(srcdir)/lookup-policy-delaunay-gpu.h \
-                $(srcdir)/lookup-policy-vptree-gpu.h \
-                $(srcdir)/lookup-policy-rbc-gpu.h \
-                $(srcdir)/lookup-policy-mahalanobis-gpu.h \
-                $(srcdir)/lookup-policy-certlut-gpu.h \
+                $(srcdir)/lookup-policy-eytzinger-metal-8bit.h \
+                $(srcdir)/lookup-policy-eytzinger-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-eytzinger-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-gridlut-metal-8bit.h \
+                $(srcdir)/lookup-policy-gridlut-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-gridlut-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-blockcull-metal-8bit.h \
+                $(srcdir)/lookup-policy-blockcull-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-blockcull-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-5bit-metal-8bit.h \
+                $(srcdir)/lookup-policy-5bit-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-5bit-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-6bit-metal-8bit.h \
+                $(srcdir)/lookup-policy-6bit-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-6bit-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-fhedt-metal-8bit.h \
+                $(srcdir)/lookup-policy-fhedt-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-fhedt-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-delaunay-metal-8bit.h \
+                $(srcdir)/lookup-policy-delaunay-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-delaunay-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-vptree-metal-8bit.h \
+                $(srcdir)/lookup-policy-vptree-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-vptree-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-rbc-metal-8bit.h \
+                $(srcdir)/lookup-policy-rbc-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-rbc-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-mahalanobis-metal-8bit.h \
+                $(srcdir)/lookup-policy-mahalanobis-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-mahalanobis-webgpu-8bit.h \
+                $(srcdir)/lookup-policy-certlut-metal-8bit.h \
+                $(srcdir)/lookup-policy-certlut-vulkan-8bit.h \
+                $(srcdir)/lookup-policy-certlut-webgpu-8bit.h \
                 $(srcdir)/gpu-program.h \
                 $(srcdir)/gpu-palette-metal-program.inc.h \
                 $(srcdir)/lookup-policy-none-metal-8bit-host.inc.h \
@@ -977,15 +1137,15 @@ $(srcdir)/retained-plane-vulkan.c \
 $(srcdir)/encoder-body-gpu-vulkan.c \
 $(srcdir)/progressive-gpu-vulkan.c \
 $(srcdir)/gpu-palette-vulkan.c \
-$(srcdir)/dither-policy-lso2-gpu-vulkan.c \
-$(srcdir)/dither-policy-fs-gpu-vulkan.c \
-$(srcdir)/dither-policy-atkinson-gpu-vulkan.c \
-$(srcdir)/dither-policy-jajuni-gpu-vulkan.c \
-$(srcdir)/dither-policy-stucki-gpu-vulkan.c \
-$(srcdir)/dither-policy-burkes-gpu-vulkan.c \
-$(srcdir)/dither-policy-sierra1-gpu-vulkan.c \
-$(srcdir)/dither-policy-sierra2-gpu-vulkan.c \
-$(srcdir)/dither-policy-sierra3-gpu-vulkan.c
+$(srcdir)/dither-policy-lso2-vulkan-8bit.c \
+$(srcdir)/dither-policy-fs-vulkan-8bit.c \
+$(srcdir)/dither-policy-atkinson-vulkan-8bit.c \
+$(srcdir)/dither-policy-jajuni-vulkan-8bit.c \
+$(srcdir)/dither-policy-stucki-vulkan-8bit.c \
+$(srcdir)/dither-policy-burkes-vulkan-8bit.c \
+$(srcdir)/dither-policy-sierra1-vulkan-8bit.c \
+$(srcdir)/dither-policy-sierra2-vulkan-8bit.c \
+$(srcdir)/dither-policy-sierra3-vulkan-8bit.c
 endif
 if HAVE_METAL
 libsixel_la_SOURCES += \
@@ -1137,23 +1297,72 @@ GPERF_SERVICEID_OPT=--language=ANSI-C \
                   -W sixel_components_serviceid_wordlist
 
 LOOKUP_POLICY_CLASSID_INPUTS = \
-    $(srcdir)/lookup-policy-5bit.h \
-    $(srcdir)/lookup-policy-6bit.h \
-    $(srcdir)/lookup-policy-certlut.h \
-    $(srcdir)/lookup-policy-eytzinger.h \
-    $(srcdir)/lookup-policy-fhedt.h \
-    $(srcdir)/lookup-policy-mahalanobis.h \
-    $(srcdir)/lookup-policy-mono-darkbg.h \
-    $(srcdir)/lookup-policy-mono-lightbg.h \
+    $(srcdir)/lookup-policy-5bit-cpu-8bit.h \
+    $(srcdir)/lookup-policy-5bit-cpu-float32.h \
+    $(srcdir)/lookup-policy-5bit-metal-8bit.h \
+    $(srcdir)/lookup-policy-5bit-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-5bit-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-6bit-cpu-8bit.h \
+    $(srcdir)/lookup-policy-6bit-cpu-float32.h \
+    $(srcdir)/lookup-policy-6bit-metal-8bit.h \
+    $(srcdir)/lookup-policy-6bit-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-6bit-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-certlut-cpu-8bit.h \
+    $(srcdir)/lookup-policy-certlut-cpu-float32.h \
+    $(srcdir)/lookup-policy-certlut-metal-8bit.h \
+    $(srcdir)/lookup-policy-certlut-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-certlut-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-eytzinger-cpu-8bit.h \
+    $(srcdir)/lookup-policy-eytzinger-cpu-float32.h \
+    $(srcdir)/lookup-policy-eytzinger-metal-8bit.h \
+    $(srcdir)/lookup-policy-eytzinger-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-eytzinger-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-fhedt-cpu-8bit.h \
+    $(srcdir)/lookup-policy-fhedt-cpu-float32.h \
+    $(srcdir)/lookup-policy-fhedt-metal-8bit.h \
+    $(srcdir)/lookup-policy-fhedt-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-fhedt-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-mahalanobis-cpu-8bit.h \
+    $(srcdir)/lookup-policy-mahalanobis-cpu-float32.h \
+    $(srcdir)/lookup-policy-mahalanobis-metal-8bit.h \
+    $(srcdir)/lookup-policy-mahalanobis-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-mahalanobis-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-mono-darkbg-cpu-8bit.h \
+    $(srcdir)/lookup-policy-mono-darkbg-cpu-float32.h \
+    $(srcdir)/lookup-policy-mono-lightbg-cpu-8bit.h \
+    $(srcdir)/lookup-policy-mono-lightbg-cpu-float32.h \
     $(srcdir)/lookup-policy-none-cpu-8bit.h \
     $(srcdir)/lookup-policy-none-cpu-float32.h \
-    $(srcdir)/lookup-policy-rbc.h \
-    $(srcdir)/lookup-policy-vptree.h \
-    $(srcdir)/lookup-policy-delaunay.h \
+    $(srcdir)/lookup-policy-rbc-cpu-8bit.h \
+    $(srcdir)/lookup-policy-rbc-cpu-float32.h \
+    $(srcdir)/lookup-policy-rbc-metal-8bit.h \
+    $(srcdir)/lookup-policy-rbc-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-rbc-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-vptree-cpu-8bit.h \
+    $(srcdir)/lookup-policy-vptree-cpu-float32.h \
+    $(srcdir)/lookup-policy-vptree-metal-8bit.h \
+    $(srcdir)/lookup-policy-vptree-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-vptree-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-delaunay-cpu-8bit.h \
+    $(srcdir)/lookup-policy-delaunay-cpu-float32.h \
+    $(srcdir)/lookup-policy-delaunay-metal-8bit.h \
+    $(srcdir)/lookup-policy-delaunay-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-delaunay-webgpu-8bit.h \
     $(srcdir)/lookup-policy-gridlut-cpu-8bit.h \
     $(srcdir)/lookup-policy-gridlut-cpu-float32.h \
-    $(srcdir)/lookup-policy-ordered.h \
-    $(srcdir)/lookup-policy-blockcull.h \
+    $(srcdir)/lookup-policy-gridlut-metal-8bit.h \
+    $(srcdir)/lookup-policy-gridlut-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-gridlut-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-ordered-cpu-8bit.h \
+    $(srcdir)/lookup-policy-ordered-cpu-float32.h \
+    $(srcdir)/lookup-policy-ordered-metal-8bit.h \
+    $(srcdir)/lookup-policy-ordered-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-ordered-webgpu-8bit.h \
+    $(srcdir)/lookup-policy-blockcull-cpu-8bit.h \
+    $(srcdir)/lookup-policy-blockcull-cpu-float32.h \
+    $(srcdir)/lookup-policy-blockcull-metal-8bit.h \
+    $(srcdir)/lookup-policy-blockcull-vulkan-8bit.h \
+    $(srcdir)/lookup-policy-blockcull-webgpu-8bit.h \
     $(srcdir)/lookup-policy-none-metal-8bit.h \
     $(srcdir)/lookup-policy-none-vulkan-8bit.h \
     $(srcdir)/lookup-policy-none-webgpu-8bit.h
@@ -1168,15 +1377,6 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-x-dither-metal-float32.h \
     $(srcdir)/dither-policy-bluenoise-metal-float32.h \
     $(srcdir)/dither-policy-fs-metal-float32.h \
-    $(srcdir)/dither-policy-fs-metal-8bit.h \
-    $(srcdir)/dither-policy-atkinson-metal-8bit.h \
-    $(srcdir)/dither-policy-jajuni-metal-8bit.h \
-    $(srcdir)/dither-policy-stucki-metal-8bit.h \
-    $(srcdir)/dither-policy-burkes-metal-8bit.h \
-    $(srcdir)/dither-policy-sierra1-metal-8bit.h \
-    $(srcdir)/dither-policy-sierra2-metal-8bit.h \
-    $(srcdir)/dither-policy-sierra3-metal-8bit.h \
-    $(srcdir)/dither-policy-lso2-metal-8bit.h \
     $(srcdir)/dither-policy-atkinson-metal-float32.h \
     $(srcdir)/dither-policy-jajuni-metal-float32.h \
     $(srcdir)/dither-policy-stucki-metal-float32.h \
@@ -1185,32 +1385,68 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-sierra2-metal-float32.h \
     $(srcdir)/dither-policy-sierra3-metal-float32.h \
     $(srcdir)/dither-policy-lso2-metal-float32.h \
-    $(srcdir)/dither-policy-a-dither-gpu.h \
-    $(srcdir)/dither-policy-x-dither-gpu.h \
-    $(srcdir)/dither-policy-bluenoise-gpu.h \
+    $(srcdir)/dither-policy-a-dither-metal-8bit.h \
+    $(srcdir)/dither-policy-a-dither-vulkan-8bit.h \
+    $(srcdir)/dither-policy-a-dither-webgpu-8bit.h \
+    $(srcdir)/dither-policy-x-dither-metal-8bit.h \
+    $(srcdir)/dither-policy-x-dither-vulkan-8bit.h \
+    $(srcdir)/dither-policy-x-dither-webgpu-8bit.h \
+    $(srcdir)/dither-policy-bluenoise-metal-8bit.h \
+    $(srcdir)/dither-policy-bluenoise-vulkan-8bit.h \
+    $(srcdir)/dither-policy-bluenoise-webgpu-8bit.h \
     $(srcdir)/dither-policy-none-cpu-8bit.h \
     $(srcdir)/dither-policy-none-cpu-float32.h \
-    $(srcdir)/dither-policy-fs.h \
-    $(srcdir)/dither-policy-atkinson.h \
-    $(srcdir)/dither-policy-jajuni.h \
-    $(srcdir)/dither-policy-stucki.h \
-    $(srcdir)/dither-policy-burkes.h \
-    $(srcdir)/dither-policy-sierra1.h \
-    $(srcdir)/dither-policy-sierra2.h \
-    $(srcdir)/dither-policy-sierra3.h \
-    $(srcdir)/dither-policy-lso2-gpu.h \
-    $(srcdir)/dither-policy-fs-gpu.h \
-    $(srcdir)/dither-policy-atkinson-gpu.h \
-    $(srcdir)/dither-policy-jajuni-gpu.h \
-    $(srcdir)/dither-policy-stucki-gpu.h \
-    $(srcdir)/dither-policy-burkes-gpu.h \
-    $(srcdir)/dither-policy-sierra1-gpu.h \
-    $(srcdir)/dither-policy-sierra2-gpu.h \
-    $(srcdir)/dither-policy-sierra3-gpu.h \
-    $(srcdir)/dither-policy-lso2.h \
-    $(srcdir)/dither-policy-a-dither.h \
-    $(srcdir)/dither-policy-x-dither.h \
-    $(srcdir)/dither-policy-bluenoise.h
+    $(srcdir)/dither-policy-fs-cpu-8bit.h \
+    $(srcdir)/dither-policy-fs-cpu-float32.h \
+    $(srcdir)/dither-policy-atkinson-cpu-8bit.h \
+    $(srcdir)/dither-policy-atkinson-cpu-float32.h \
+    $(srcdir)/dither-policy-jajuni-cpu-8bit.h \
+    $(srcdir)/dither-policy-jajuni-cpu-float32.h \
+    $(srcdir)/dither-policy-stucki-cpu-8bit.h \
+    $(srcdir)/dither-policy-stucki-cpu-float32.h \
+    $(srcdir)/dither-policy-burkes-cpu-8bit.h \
+    $(srcdir)/dither-policy-burkes-cpu-float32.h \
+    $(srcdir)/dither-policy-sierra1-cpu-8bit.h \
+    $(srcdir)/dither-policy-sierra1-cpu-float32.h \
+    $(srcdir)/dither-policy-sierra2-cpu-8bit.h \
+    $(srcdir)/dither-policy-sierra2-cpu-float32.h \
+    $(srcdir)/dither-policy-sierra3-cpu-8bit.h \
+    $(srcdir)/dither-policy-sierra3-cpu-float32.h \
+    $(srcdir)/dither-policy-lso2-metal-8bit.h \
+    $(srcdir)/dither-policy-lso2-vulkan-8bit.h \
+    $(srcdir)/dither-policy-lso2-webgpu-8bit.h \
+    $(srcdir)/dither-policy-fs-metal-8bit.h \
+    $(srcdir)/dither-policy-fs-vulkan-8bit.h \
+    $(srcdir)/dither-policy-fs-webgpu-8bit.h \
+    $(srcdir)/dither-policy-atkinson-metal-8bit.h \
+    $(srcdir)/dither-policy-atkinson-vulkan-8bit.h \
+    $(srcdir)/dither-policy-atkinson-webgpu-8bit.h \
+    $(srcdir)/dither-policy-jajuni-metal-8bit.h \
+    $(srcdir)/dither-policy-jajuni-vulkan-8bit.h \
+    $(srcdir)/dither-policy-jajuni-webgpu-8bit.h \
+    $(srcdir)/dither-policy-stucki-metal-8bit.h \
+    $(srcdir)/dither-policy-stucki-vulkan-8bit.h \
+    $(srcdir)/dither-policy-stucki-webgpu-8bit.h \
+    $(srcdir)/dither-policy-burkes-metal-8bit.h \
+    $(srcdir)/dither-policy-burkes-vulkan-8bit.h \
+    $(srcdir)/dither-policy-burkes-webgpu-8bit.h \
+    $(srcdir)/dither-policy-sierra1-metal-8bit.h \
+    $(srcdir)/dither-policy-sierra1-vulkan-8bit.h \
+    $(srcdir)/dither-policy-sierra1-webgpu-8bit.h \
+    $(srcdir)/dither-policy-sierra2-metal-8bit.h \
+    $(srcdir)/dither-policy-sierra2-vulkan-8bit.h \
+    $(srcdir)/dither-policy-sierra2-webgpu-8bit.h \
+    $(srcdir)/dither-policy-sierra3-metal-8bit.h \
+    $(srcdir)/dither-policy-sierra3-vulkan-8bit.h \
+    $(srcdir)/dither-policy-sierra3-webgpu-8bit.h \
+    $(srcdir)/dither-policy-lso2-cpu-8bit.h \
+    $(srcdir)/dither-policy-lso2-cpu-float32.h \
+    $(srcdir)/dither-policy-a-dither-cpu-8bit.h \
+    $(srcdir)/dither-policy-a-dither-cpu-float32.h \
+    $(srcdir)/dither-policy-x-dither-cpu-8bit.h \
+    $(srcdir)/dither-policy-x-dither-cpu-float32.h \
+    $(srcdir)/dither-policy-bluenoise-cpu-8bit.h \
+    $(srcdir)/dither-policy-bluenoise-cpu-float32.h
 
 LOADER_COMPONENT_CLASSID_INPUTS = \
     $(srcdir)/loader-builtin.h \
@@ -1319,44 +1555,62 @@ endif
 include $(top_srcdir)/build-aux/dependency-bootstrap.am
 
 webgpu_shaders = \
-    dither-diffusion.wgsl \
-    dither-diffusion-batch.wgsl \
-    dither-diffusion-fixed.wgsl \
-    dither-diffusion-pack.wgsl \
-    dither-diffusion-point.wgsl \
-    dither-policy-a-dither.wgsl \
-    dither-policy-atkinson.wgsl \
-    dither-policy-bluenoise.wgsl \
-    dither-policy-burkes.wgsl \
-    dither-policy-fs.wgsl \
-    dither-policy-jajuni.wgsl \
-    dither-policy-lso2.wgsl \
+    dither-policy-fs-webgpu-8bit-body.wgsl \
+    dither-policy-atkinson-webgpu-8bit-body.wgsl \
+    dither-policy-jajuni-webgpu-8bit-body.wgsl \
+    dither-policy-stucki-webgpu-8bit-body.wgsl \
+    dither-policy-burkes-webgpu-8bit-body.wgsl \
+    dither-policy-sierra1-webgpu-8bit-body.wgsl \
+    dither-policy-sierra2-webgpu-8bit-body.wgsl \
+    dither-policy-sierra3-webgpu-8bit-body.wgsl \
+    dither-policy-lso2-webgpu-8bit-body.wgsl \
+    dither-diffusion-webgpu-8bit-batch.wgsl \
+    dither-policy-fs-webgpu-8bit-fixed.wgsl \
+    dither-policy-atkinson-webgpu-8bit-fixed.wgsl \
+    dither-policy-jajuni-webgpu-8bit-fixed.wgsl \
+    dither-policy-stucki-webgpu-8bit-fixed.wgsl \
+    dither-policy-burkes-webgpu-8bit-fixed.wgsl \
+    dither-policy-sierra1-webgpu-8bit-fixed.wgsl \
+    dither-policy-sierra2-webgpu-8bit-fixed.wgsl \
+    dither-policy-sierra3-webgpu-8bit-fixed.wgsl \
+    dither-diffusion-webgpu-8bit-pack.wgsl \
+    dither-diffusion-webgpu-8bit-point.wgsl \
+    dither-policy-a-dither-webgpu-8bit.wgsl \
+    dither-policy-atkinson-webgpu-8bit.wgsl \
+    dither-policy-bluenoise-webgpu-8bit.wgsl \
+    dither-policy-burkes-webgpu-8bit.wgsl \
+    dither-policy-fs-webgpu-8bit.wgsl \
+    dither-policy-jajuni-webgpu-8bit.wgsl \
+    dither-policy-lso2-webgpu-8bit.wgsl \
     dither-policy-none-webgpu-8bit.wgsl \
-    dither-policy-sierra1.wgsl \
-    dither-policy-sierra2.wgsl \
-    dither-policy-sierra3.wgsl \
-    dither-policy-stucki.wgsl \
-    dither-policy-x-dither.wgsl \
+    dither-policy-sierra1-webgpu-8bit.wgsl \
+    dither-policy-sierra2-webgpu-8bit.wgsl \
+    dither-policy-sierra3-webgpu-8bit.wgsl \
+    dither-policy-stucki-webgpu-8bit.wgsl \
+    dither-policy-x-dither-webgpu-8bit.wgsl \
     encoder-body-webgpu.wgsl \
     filter-sample-gpu.wgsl \
-    gpu-palette.wgsl \
+    gpu-palette-webgpu-8bit-prefix.wgsl \
     gpu-palette-webgpu-8bit-batch.wgsl \
     gpu-palette-webgpu-8bit-point.wgsl \
-    lookup-policy-5bit.wgsl \
-    lookup-policy-6bit.wgsl \
-    lookup-policy-blockcull.wgsl \
-    lookup-policy-cell.wgsl \
-    lookup-policy-certlut.wgsl \
-    lookup-policy-delaunay.wgsl \
-    lookup-policy-eytzinger.wgsl \
-    lookup-policy-fhedt.wgsl \
-    lookup-policy-gridlut.wgsl \
-    lookup-policy-mahalanobis.wgsl \
+    lookup-policy-5bit-webgpu-8bit.wgsl \
+    lookup-policy-6bit-webgpu-8bit.wgsl \
+    lookup-policy-blockcull-webgpu-8bit.wgsl \
+    lookup-policy-5bit-webgpu-8bit-cell.wgsl \
+    lookup-policy-6bit-webgpu-8bit-cell.wgsl \
+    lookup-policy-certlut-webgpu-8bit.wgsl \
+    lookup-policy-delaunay-webgpu-8bit.wgsl \
+    lookup-policy-eytzinger-webgpu-8bit.wgsl \
+    lookup-policy-fhedt-webgpu-8bit.wgsl \
+    lookup-policy-gridlut-webgpu-8bit.wgsl \
+    lookup-policy-mahalanobis-webgpu-8bit.wgsl \
     lookup-policy-none-webgpu-8bit.wgsl \
-    lookup-policy-ordered.wgsl \
-    lookup-policy-rbc.wgsl \
-    lookup-policy-table.wgsl \
-    lookup-policy-vptree.wgsl
+    lookup-policy-ordered-webgpu-8bit.wgsl \
+    lookup-policy-rbc-webgpu-8bit.wgsl \
+    lookup-policy-5bit-webgpu-8bit-table.wgsl \
+    lookup-policy-6bit-webgpu-8bit-table.wgsl \
+    lookup-policy-fhedt-webgpu-8bit-table.wgsl \
+    lookup-policy-vptree-webgpu-8bit.wgsl
 
 # The amalgamation generator emits WGSL headers even without WebGPU support.
 webgpu_headers = $(webgpu_shaders:.wgsl=-wgsl.inc.h)
@@ -1374,35 +1628,35 @@ BUILT_SOURCES += $(webgpu_headers)
 # for individual objects. This also supports direct parallel library builds.
 webgpu_consumers = \
     libsixel_la-dither-diffusion-webgpu.lo \
-    libsixel_la-dither-policy-a-dither-gpu.lo \
-    libsixel_la-dither-policy-atkinson-gpu.lo \
-    libsixel_la-dither-policy-bluenoise-gpu.lo \
-    libsixel_la-dither-policy-burkes-gpu.lo \
-    libsixel_la-dither-policy-fs-gpu.lo \
-    libsixel_la-dither-policy-jajuni-gpu.lo \
-    libsixel_la-dither-policy-lso2-gpu.lo \
+    libsixel_la-dither-policy-a-dither-webgpu-8bit.lo \
+    libsixel_la-dither-policy-atkinson-webgpu-8bit.lo \
+    libsixel_la-dither-policy-bluenoise-webgpu-8bit.lo \
+    libsixel_la-dither-policy-burkes-webgpu-8bit.lo \
+    libsixel_la-dither-policy-fs-webgpu-8bit.lo \
+    libsixel_la-dither-policy-jajuni-webgpu-8bit.lo \
+    libsixel_la-dither-policy-lso2-webgpu-8bit.lo \
     libsixel_la-dither-policy-none-webgpu-8bit.lo \
-    libsixel_la-dither-policy-sierra1-gpu.lo \
-    libsixel_la-dither-policy-sierra2-gpu.lo \
-    libsixel_la-dither-policy-sierra3-gpu.lo \
-    libsixel_la-dither-policy-stucki-gpu.lo \
-    libsixel_la-dither-policy-x-dither-gpu.lo \
+    libsixel_la-dither-policy-sierra1-webgpu-8bit.lo \
+    libsixel_la-dither-policy-sierra2-webgpu-8bit.lo \
+    libsixel_la-dither-policy-sierra3-webgpu-8bit.lo \
+    libsixel_la-dither-policy-stucki-webgpu-8bit.lo \
+    libsixel_la-dither-policy-x-dither-webgpu-8bit.lo \
     libsixel_la-encoder-body-gpu-webgpu.lo \
     libsixel_la-filter-sample-webgpu.lo \
     libsixel_la-gpu-palette-webgpu.lo \
-    libsixel_la-lookup-policy-5bit-gpu.lo \
-    libsixel_la-lookup-policy-6bit-gpu.lo \
-    libsixel_la-lookup-policy-blockcull-gpu.lo \
-    libsixel_la-lookup-policy-certlut-gpu.lo \
-    libsixel_la-lookup-policy-delaunay-gpu.lo \
-    libsixel_la-lookup-policy-eytzinger-gpu.lo \
-    libsixel_la-lookup-policy-fhedt-gpu.lo \
-    libsixel_la-lookup-policy-gridlut-gpu.lo \
-    libsixel_la-lookup-policy-mahalanobis-gpu.lo \
+    libsixel_la-lookup-policy-5bit-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-6bit-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-blockcull-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-certlut-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-delaunay-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-eytzinger-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-fhedt-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-gridlut-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-mahalanobis-webgpu-8bit.lo \
     libsixel_la-lookup-policy-none-webgpu-8bit.lo \
-    libsixel_la-lookup-policy-ordered-gpu.lo \
-    libsixel_la-lookup-policy-rbc-gpu.lo \
-    libsixel_la-lookup-policy-vptree-gpu.lo
+    libsixel_la-lookup-policy-ordered-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-rbc-webgpu-8bit.lo \
+    libsixel_la-lookup-policy-vptree-webgpu-8bit.lo
 $(webgpu_consumers): $(webgpu_headers)
 %-wgsl.inc.h: $(srcdir)/%.wgsl $(top_srcdir)/tools/embed-metal.sh $(top_srcdir)/tools/embed-metal.awk
 	$(AM_V_GEN)AWK="$(AWK)" $(SHELL) $(top_srcdir)/tools/embed-metal.sh "$<" "$@"

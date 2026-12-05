@@ -7,13 +7,13 @@ echo '1..1'
 set -v
 awk '
 function valid(text) {
-    return text ~ /^#if defined\(HAVE_METAL\) \|\| defined\(HAVE_VULKAN\) \|\| defined\(HAVE_WEBGPU\)\n/ &&
+    return text ~ /^#if \(defined\(HAVE_METAL\) \|\| defined\(HAVE_VULKAN\) \|\| defined\(HAVE_WEBGPU\)\) \\\n    \&\& !defined\(LIBSIXEL_LSO2_GPU_COEFFICIENTS_H\)\n#define LIBSIXEL_LSO2_GPU_COEFFICIENTS_H\n/ &&
         text ~ /\n#endif \/\* HAVE_METAL \|\| HAVE_VULKAN \|\| HAVE_WEBGPU \*\/\n$/ &&
         text !~ /\n#[ \t]*(if|else|elif|endif)[^\n]*\n[^\n]/
 }
 function generator_valid(text,    begin, end, table) {
-    begin = "printf \047%s\\n\047 \047#if defined(HAVE_METAL) || " \
-        "defined(HAVE_VULKAN) || defined(HAVE_WEBGPU)\047\n"
+    begin = "#if (defined(HAVE_METAL) || " \
+        "defined(HAVE_VULKAN) || defined(HAVE_WEBGPU))"
     end = "printf \047%s\\n\047 \047#endif /* HAVE_METAL || " \
         "HAVE_VULKAN || HAVE_WEBGPU */\047\n"
     table = "\"$AWK\" -v NAME=lso2_gpu_ratios"

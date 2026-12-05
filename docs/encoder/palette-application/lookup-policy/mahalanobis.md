@@ -74,7 +74,7 @@ Any future pruning rule must prove a lower bound in the same metric as the final
 
 ## Metal RGB8 execution
 
-The RGB888 gamma-space GPU provider preserves the CPU byte implementation's unweighted exhaustive RGB metric and first-index tie rule. It does not compute covariance, change the selected distance or call another policy's search. Its shader, preparation, workspace and cache are independently owned. On Vulkan, [`lookup-policy-mahalanobis-gpu.glsl`](../../../../src/lookup-policy-mahalanobis-gpu.glsl) implements the same palette packing and byte and fractional queries. The injected program supports 1 through 256 paintable colors; shared PaletteApply admission controls eligible dithers and delta views as described in the [execution map](../../execution-map/README.md#4-lookup-per-pixel-application-and-output).
+The RGB888 gamma-space GPU provider preserves the CPU byte implementation's unweighted exhaustive RGB metric and first-index tie rule. It does not compute covariance, change the selected distance or call another policy's search. Its shader, preparation, workspace and cache are independently owned. On Vulkan, [`lookup-policy-mahalanobis-vulkan-8bit.glsl`](../../../../src/lookup-policy-mahalanobis-vulkan-8bit.glsl) implements the same palette packing and byte and fractional queries. The injected program supports 1 through 256 paintable colors; shared PaletteApply admission controls eligible dithers and delta views as described in the [execution map](../../execution-map/README.md#4-lookup-per-pixel-application-and-output).
 
 The Vulkan plans pack the palette into 256 four-byte entries containing RGB and original index. An integer query of the packed palette scans four entries at a time and minimizes a packed distance/index key. Short vector tails repeat the last valid entry, retaining the first-index tie rule without reading outside the palette. The private workspace uses 1,024 bytes. One GPU pass writes a fixed 256 packed entries; palette identity checks and copies take `O(K)` host work, and each query takes `Theta(K)` work.
 
@@ -90,7 +90,7 @@ The [Metal FP32 component](../../../../src/lookup-policy-mahalanobis-metal-float
 
 The name refers to P. C. Mahalanobis's generalized statistical distance, introduced in [“On the Generalised Distance in Statistics”](https://doi.org/10.1007/s13171-019-00164-5). That source explains the statistical distance; it does not describe libsixel's RBC clustering or current query loop.
 
-The policy was introduced with RBC in the [`mahalanobis` implementation commit](https://github.com/saitoha/libsixel/commit/ff38055039f1ac41aec32b81447f10b7c82fd691). The implementation is [`lookup-policy-mahalanobis.c`](../../../../src/lookup-policy-mahalanobis.c).
+The policy was introduced with RBC in the [`mahalanobis` implementation commit](https://github.com/saitoha/libsixel/commit/ff38055039f1ac41aec32b81447f10b7c82fd691). The implementation is [`lookup-policy-mahalanobis-cpu-8bit.c`](../../../../src/lookup-policy-mahalanobis-cpu-8bit.c).
 
 ## Test coverage
 
