@@ -1,4 +1,7 @@
 /* SPDX-License-Identifier: MIT */
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#endif
 #include "fixture.h"
 #include "src/dither.h"
 #include "src/factory.h"
@@ -453,9 +456,20 @@ positional_gpu_reconfigure_check(int method)
     sixel_dither_set_diffusion_type(dither, method);
     LSO2_GPU_CHECK(sixel_dither_prepare_indexed_components(dither, 0, 0, 0)
         == SIXEL_OK);
-    LSO2_GPU_CHECK(dither->gpu_dither != NULL);
-    LSO2_GPU_CHECK(dither->gpu_dither->vtbl->get_configuration(
-        dither->gpu_dither, &configuration) == SIXEL_OK);
+#if !defined(HAVE_METAL) && !defined(HAVE_VULKAN) && !defined(HAVE_WEBGPU)
+    if (method == SIXEL_DIFFUSE_NONE) {
+        /* NONE has no GPU preparer on a backend-free build. Its CPU
+         * configuration must still allow a return to the FS component. */
+        LSO2_GPU_CHECK(dither->gpu_dither == NULL);
+        LSO2_GPU_CHECK(dither->dither_policy->vtbl->get_configuration(
+            dither->dither_policy, &configuration) == SIXEL_OK);
+    } else
+#endif
+    {
+        LSO2_GPU_CHECK(dither->gpu_dither != NULL);
+        LSO2_GPU_CHECK(dither->gpu_dither->vtbl->get_configuration(
+            dither->gpu_dither, &configuration) == SIXEL_OK);
+    }
     LSO2_GPU_CHECK(configuration.options.method_for_diffuse == method);
     dither->diffuse_on_gpu = 1;
     sixel_dither_set_diffusion_type(dither, SIXEL_DIFFUSE_FS);
