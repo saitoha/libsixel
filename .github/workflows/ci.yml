@@ -7847,8 +7847,9 @@ jobs:
           - label: Autotools-ubuntu-x86_64-pcc-shared-png-jpeg-tiff-webp
             buildtool: autotools
             runner: ubuntu-24.04
+            # PCC crashes while emitting debug info for the libpng loader.
             setup_prefix: >-
-              CC=pcc
+              CC=pcc CFLAGS=-O2
             setup_options: >-
               --with-png
               --with-jpeg
@@ -7865,8 +7866,9 @@ jobs:
           - label: Autotools-ubuntu-x86_64-pcc-shared-gd
             buildtool: autotools
             runner: ubuntu-24.04
+            # PCC crashes while emitting debug info for the libpng loader.
             setup_prefix: >-
-              CC=pcc
+              CC=pcc CFLAGS=-O2
             setup_options: >-
               --with-gd
             extra_packages: >-
