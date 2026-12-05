@@ -25,6 +25,10 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/filter-sample-gpu.metal \
     $(srcdir)/filter-sample-metal-float32.metal \
     $(srcdir)/palette-heckbert-metal-float32.metal \
+    $(srcdir)/palette-kmeans-metal-float32.metal \
+    $(srcdir)/palette-apply-metal-float32-grid.metal \
+    $(srcdir)/palette-apply-metal-float32-cache.metal \
+    $(srcdir)/lookup-policy-6bit-metal-8bit-resident.metal \
     $(srcdir)/filter-colors-metal-float32.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
@@ -45,7 +49,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-heckbert-gpu.metal \
     $(srcdir)/palette-ward.metal \
     $(srcdir)/palette-ward-resident.metal \
-    $(srcdir)/palette-kmeans-resident.metal \
+    $(srcdir)/palette-kmeans-metal-8bit-resident.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-types.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-query.metal \
     $(srcdir)/lookup-policy-gridlut-metal-8bit.metal \
@@ -292,6 +296,9 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-filter-sample-metal.lo \
     libsixel_la-filter-sample-metal-float32.lo \
     libsixel_la-palette-heckbert-metal-float32.lo \
+    libsixel_la-palette-kmeans-metal-float32.lo \
+    libsixel_la-palette-apply-metal-float32.lo \
+    libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
     libsixel_la-filter-colors-metal-float32.lo \
     libsixel_la-gpu-ycbcr-metal.lo \
     libsixel_la-decoder-gpu-metal.lo \
@@ -791,6 +798,9 @@ libsixel_la_SOURCES = \
                 $(srcdir)/filter-sample.h \
                 $(srcdir)/filter-sample-metal-float32.h \
                 $(srcdir)/palette-heckbert-metal-float32.h \
+                $(srcdir)/palette-kmeans-metal-float32.h \
+                $(srcdir)/palette-apply-metal-float32.h \
+                $(srcdir)/lookup-policy-6bit-metal-8bit-resident.h \
                 $(srcdir)/filter-colors-metal-float32.h \
                 $(srcdir)/filter.c \
                 $(srcdir)/filter.h \
@@ -1020,6 +1030,9 @@ $(srcdir)/retained-plane-metal.m \
 $(srcdir)/filter-sample-metal.m \
 $(srcdir)/filter-sample-metal-float32.m \
 $(srcdir)/palette-heckbert-metal-float32.m \
+$(srcdir)/palette-kmeans-metal-float32.m \
+$(srcdir)/palette-apply-metal-float32.m \
+$(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 $(srcdir)/filter-colors-metal-float32.m \
 $(srcdir)/gpu-ycbcr-metal.m \
 $(srcdir)/decoder-gpu-metal.m \

@@ -489,7 +489,7 @@ sixel_gpu_palette_rgbf32_positional_class(int method)
     }
 }
 
-static SIXELSTATUS
+SIXELSTATUS
 sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
     sixel_allocator_t *allocator, int lut_policy, int ncolors,
     sixel_gpu_lookup_rgbf32_program_view_t *program)
@@ -558,6 +558,21 @@ sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
         }
     }
     return status;
+}
+
+int
+sixel_gpu_palette_rgbf32_cell_lookup(int policy)
+{
+    return policy == SIXEL_LUT_POLICY_5BIT ||
+           policy == SIXEL_LUT_POLICY_6BIT ||
+           policy == SIXEL_LUT_POLICY_GRIDLUT ||
+           policy == SIXEL_LUT_POLICY_CERTLUT ||
+           policy == SIXEL_LUT_POLICY_EYTZINGER ||
+           policy == SIXEL_LUT_POLICY_VPTREE ||
+           policy == SIXEL_LUT_POLICY_RBC ||
+           policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
+           policy == SIXEL_LUT_POLICY_DELAUNAY ||
+           policy == SIXEL_LUT_POLICY_FHEDT;
 }
 
 /* Precompile the same per-component solver used by explicit FP32 offload. */
@@ -839,16 +854,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         if (!use_fhedt_feedback)
             class_id = "lookup/fhedt.metal.float32";
     }
-    cell_feedback = request->lut_policy == SIXEL_LUT_POLICY_5BIT ||
-           request->lut_policy == SIXEL_LUT_POLICY_6BIT ||
-           request->lut_policy == SIXEL_LUT_POLICY_GRIDLUT ||
-           request->lut_policy == SIXEL_LUT_POLICY_CERTLUT ||
-           request->lut_policy == SIXEL_LUT_POLICY_EYTZINGER ||
-           request->lut_policy == SIXEL_LUT_POLICY_VPTREE ||
-           request->lut_policy == SIXEL_LUT_POLICY_RBC ||
-           request->lut_policy == SIXEL_LUT_POLICY_MAHALANOBIS ||
-           request->lut_policy == SIXEL_LUT_POLICY_DELAUNAY ||
-           request->lut_policy == SIXEL_LUT_POLICY_FHEDT;
+    cell_feedback = sixel_gpu_palette_rgbf32_cell_lookup(request->lut_policy);
     allocator = request->allocator;
     if (allocator == NULL) {
         status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);

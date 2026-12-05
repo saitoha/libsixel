@@ -291,6 +291,14 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request);
 
 #if defined(HAVE_METAL)
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_gpu_palette_describe_rgbf32_lookup(sixel_factory_t *factory,
+    sixel_allocator_t *allocator, int lut_policy, int ncolors,
+    sixel_gpu_lookup_rgbf32_program_view_t *program);
+
+SIXEL_INTERNAL_API int
+sixel_gpu_palette_rgbf32_cell_lookup(int policy);
+
 void
 sixel_gpu_palette_metal_prepare_async(int method, int lut_policy);
 SIXEL_INTERNAL_API void sixel_gpu_palette_metal_prepare_none_8bit_async(void);

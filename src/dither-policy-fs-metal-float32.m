@@ -14,6 +14,7 @@
 
 #include "compat_stub.h"
 #include "dither-policy-fs-metal-float32.h"
+#include "palette-apply-metal-float32.h"
 #include "gpu-runtime-metal.h"
 #include "loader-common.h"
 #include "bluenoise_64x64.h"
@@ -22,8 +23,10 @@ typedef struct sixel_fs_rgbf32_params {
     uint32_t width, height, colors, serpentine;
     uint32_t step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint32_t index_tail;
+    uint32_t index_tail, original_count, exact_limit;
 } sixel_fs_rgbf32_params_t;
+
+enum { FS_RGBF32_PARAMETER_STRIDE = 256 };
 
 static pthread_mutex_t g_fs_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
 /* Cell executions serialize the workspace and reusable scratch buffers.
@@ -394,6 +397,192 @@ sixel_fs_rgbf32_release_residuals(void)
 #endif
 }
 
+/* One encoder preserves bindings for initialization and both phase cycles.
+ * Resident parameters get their color count from the producer on the GPU. */
+static void
+sixel_fs_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
+    sixel_fs_rgbf32_params_t *params, id<MTLBuffer> resident,
+    NSUInteger initial_lanes, NSUInteger group_width)
+{
+    NSUInteger pass, lanes, groups, phase_lanes;
+
+    phase_lanes = (NSUInteger)params->tiles_x *
+        ((params->height + 63U) / 64U) * 1024U;
+    for (pass = 0; pass < 9; ++pass) {
+        params->step = pass == 0 ? 8U : (uint32_t)(pass - 1U);
+        lanes = pass == 0 ? initial_lanes : phase_lanes;
+        groups = (lanes + group_width - 1U) / group_width;
+        if (resident != nil)
+            [compute setBuffer:resident
+                        offset:pass * FS_RGBF32_PARAMETER_STRIDE atIndex:7];
+        else
+            [compute setBytes:params length:sizeof(*params) atIndex:7];
+        [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(group_width, 1, 1)];
+    }
+}
+
+SIXELSTATUS
+sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
+    id<MTLBuffer> pixels, id<MTLBuffer> palette, id<MTLBuffer> count,
+    NSUInteger count_offset, id<MTLBuffer> indexes, id<MTLBuffer> failure,
+    NSUInteger failure_offset, unsigned int width, unsigned int height,
+    unsigned int exact_limit,
+    sixel_fs_metal_float32_resident_options_t const *options)
+{
+    id<MTLComputePipelineState> pipeline, builder;
+    id<MTLBlitCommandEncoder> blit;
+    id<MTLComputeCommandEncoder> compute;
+    id<MTLBuffer> params_buffer, a, b, workspace;
+    id<MTLDevice> device;
+    sixel_fs_rgbf32_params_t params;
+    size_t pixels_count, bytes, second_plane;
+    NSUInteger initial_lanes, group_width;
+    sixel_gpu_lookup_rgbf32_program_view_t const *program;
+    uint32_t counts[2];
+    int cell, packed, tiled;
+    unsigned int pass;
+    float deadzone;
+    SIXELSTATUS status;
+
+    program = options->lookup;
+    cell = options->cell;
+    tiled = program != NULL && program->tile_edge != 0U;
+    packed = cell || tiled;
+    if (!sixel_fs_rgbf32_prepare(program, cell, &pipeline, &builder))
+        return SIXEL_FALSE;
+    device = command.device;
+    pixels_count = (size_t)width * height;
+    bytes = pixels_count * 3U * sizeof(float);
+    second_plane = (bytes + 15U) & ~(size_t)15U;
+    status = SIXEL_FALSE;
+    params_buffer = nil;
+    a = nil;
+    b = nil;
+    workspace = nil;
+    if (device != g_fs_rgbf32_device)
+        goto end;
+    params_buffer = [device newBufferWithLength:
+        10U * FS_RGBF32_PARAMETER_STRIDE
+        options:MTLResourceStorageModeShared];
+    if (!packed)
+        bytes = pixels_count * 4U * sizeof(float);
+    a = [device newBufferWithLength:bytes + (packed ? second_plane : 0U)
+        options:MTLResourceStorageModePrivate];
+    if (!packed)
+        b = [device newBufferWithLength:bytes
+            options:MTLResourceStorageModePrivate];
+    if (builder != nil)
+        workspace = [device newBufferWithLength:program->workspace_size
+            options:MTLResourceStorageModePrivate];
+    if (params_buffer == nil || a == nil || (!packed && b == nil) ||
+            (builder != nil && workspace == nil))
+        goto end;
+
+    deadzone = (float)(options->deadzone / 255.0);
+    params = (sixel_fs_rgbf32_params_t){width, height, 0,
+        options->scan == SIXEL_SCAN_SERPENTINE, 0, (width + 63U) / 64U,
+        (uint32_t)options->clamp, (uint32_t)pixels_count,
+        (float)(options->threshold - 1.0), deadzone * deadzone,
+        (uint32_t)pixels_count, 0, exact_limit
+    };
+    for (pass = 0; pass < 9; ++pass) {
+        params.step = pass == 0 ? 8U : pass - 1U;
+        memcpy((unsigned char *)params_buffer.contents +
+                   pass * FS_RGBF32_PARAMETER_STRIDE,
+               &params, sizeof(params));
+    }
+    counts[0] = (uint32_t)pixels_count;
+    counts[1] = options->color_limit;
+    memcpy((unsigned char *)params_buffer.contents +
+               9U * FS_RGBF32_PARAMETER_STRIDE, counts, sizeof(counts));
+    blit = [command blitCommandEncoder];
+    if (blit == nil)
+        goto end;
+    for (pass = 0; pass < 9; ++pass) {
+        [blit copyFromBuffer:count sourceOffset:count_offset
+            toBuffer:params_buffer destinationOffset:
+                pass * FS_RGBF32_PARAMETER_STRIDE +
+                offsetof(sixel_fs_rgbf32_params_t, colors)
+            size:sizeof(params.colors)];
+        if (exact_limit != 0U)
+            [blit copyFromBuffer:count sourceOffset:0
+                toBuffer:params_buffer destinationOffset:
+                pass * FS_RGBF32_PARAMETER_STRIDE +
+                    offsetof(sixel_fs_rgbf32_params_t, original_count)
+                size:sizeof(params.original_count)];
+    }
+    [blit endEncoding];
+
+    if (builder != nil) {
+        if (program->build_passes != NULL ||
+            program->build_threads > builder.maxTotalThreadsPerThreadgroup)
+            goto end;
+        compute = [command computeCommandEncoder];
+        if (compute == nil)
+            goto end;
+        [compute setComputePipelineState:builder];
+        [compute setBuffer:palette offset:0 atIndex:0];
+        [compute setBuffer:params_buffer
+                    offset:9U * FS_RGBF32_PARAMETER_STRIDE atIndex:1];
+        [compute setBuffer:workspace offset:0 atIndex:2];
+        [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
+                 threadsPerThreadgroup:MTLSizeMake(program->build_threads,
+                                                  1, 1)];
+        [compute endEncoding];
+    }
+
+    group_width = pipeline.threadExecutionWidth * 4U;
+    initial_lanes = pixels_count;
+    if (tiled) {
+        if (group_width != 128U ||
+                group_width > pipeline.maxTotalThreadsPerThreadgroup)
+            goto end;
+        if (options->color_limit > 32U)
+            initial_lanes = ((width + 7U) / 8U) *
+                (NSUInteger)((height + 3U) / 4U) * 32U;
+    }
+    compute = [command computeCommandEncoder];
+    if (compute == nil)
+        goto end;
+    [compute setComputePipelineState:pipeline];
+    [compute setBuffer:pixels offset:0 atIndex:0];
+    [compute setBuffer:palette offset:0 atIndex:1];
+    [compute setBuffer:a offset:0 atIndex:2];
+    [compute setBuffer:packed ? a : b
+                 offset:packed ? second_plane : 0U atIndex:3];
+    [compute setBuffer:indexes offset:0 atIndex:4];
+    [compute setBuffer:g_fs_rgbf32_phase offset:0 atIndex:5];
+    [compute setBuffer:packed ? g_fs_rgbf32_tile_positions :
+                g_fs_rgbf32_positions offset:0 atIndex:6];
+    [compute setBuffer:failure offset:failure_offset atIndex:8];
+    if (tiled) {
+        [compute setBuffer:pixels offset:0 atIndex:9];
+    } else if (workspace != nil) {
+        [compute setBuffer:workspace offset:0 atIndex:9];
+        if (cell) {
+            [compute setBuffer:pixels offset:0 atIndex:10];
+            [compute setBuffer:indexes offset:0 atIndex:11];
+        }
+    }
+    sixel_fs_rgbf32_record_phases(compute, &params, params_buffer,
+                                 initial_lanes, group_width);
+    [compute endEncoding];
+    sixel_trace_topic_message("palette_resident",
+        "LSXMETALRECORD1|precision=float32|dither=fs|lookup=%s|phases=8",
+        program == NULL ? "none" : program->logical_name);
+    status = SIXEL_OK;
+
+end:
+    [workspace release];
+    [b release];
+    [a release];
+    [params_buffer release];
+    [builder release];
+    [pipeline release];
+    return status;
+}
+
 /* Encode both cycles in one command buffer. Each encoder boundary orders
  * its phase's writes before the next phase reads the updated generation. */
 static SIXELSTATUS
@@ -411,7 +600,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
     uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
-    NSUInteger pass, lanes, groups, group_width, phase_lanes, initial_lanes;
+    NSUInteger group_width, initial_lanes;
     size_t bytes, borrowed_bytes, palette_bytes, result_bytes, residual_bytes;
     size_t second_plane;
     SIXELSTATUS status;
@@ -549,8 +738,6 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
         }
         [compute endEncoding];
     }
-    phase_lanes = (NSUInteger)params->tiles_x *
-        ((params->height + 63U) / 64U) * 1024U;
     group_width = [pipeline threadExecutionWidth] * 4U;
     if (tiled && (group_width != 128U ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
@@ -595,14 +782,8 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
             }
         }
     }
-    for (pass = 0; pass < 9; ++pass) {
-        params->step = pass == 0 ? 8U : (uint32_t)(pass - 1U);
-        lanes = pass == 0 ? initial_lanes : phase_lanes;
-        groups = (lanes + group_width - 1U) / group_width;
-        [compute setBytes:params length:sizeof(*params) atIndex:7];
-        [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(group_width, 1, 1)];
-    }
+    sixel_fs_rgbf32_record_phases(compute, params, nil, initial_lanes,
+                                 group_width);
     [compute endEncoding];
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
@@ -734,6 +915,8 @@ sixel_fs_rgbf32_apply_to(sixel_gpu_fs_rgbf32_request_t const *r,
     params.margin = (float)(r->options->clamp_threshold - 1.0);
     deadzone = (float)(r->options->diffusion_deadzone / 255.0);
     params.deadzone_squared = deadzone * deadzone;
+    params.original_count = 0;
+    params.exact_limit = 0;
     @autoreleasepool {
         return sixel_fs_rgbf32_run(r, dest, &params, count, cell, metal_input,
                                   scratch);

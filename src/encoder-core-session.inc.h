@@ -660,7 +660,12 @@ sixel_encode_resident_indexed(sixel_legacy_encode_request_t const *request)
         goto end;
     memcpy(take.indexes, request->pixels, pixels);
     take.indexes_size = pixels;
-    status = sixel_indexed_frame_take(&result.image, &take, allocator);
+    if (request->dither->resident_gpu_colors != 0) {
+        status = sixel_indexed_frame_take_gpu(&result.image, &take, allocator,
+            request->dither->resident_gpu_colors);
+    } else {
+        status = sixel_indexed_frame_take(&result.image, &take, allocator);
+    }
     if (status != SIXEL_OK)
         goto end;
     result.options.has_gri_arg_limit = output->has_gri_arg_limit;
