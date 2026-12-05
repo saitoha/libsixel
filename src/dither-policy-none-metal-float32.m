@@ -329,7 +329,7 @@ sixel_gpu_rgbf32_exact_keep(float const *query, unsigned char const *history,
 
 typedef struct sixel_gpu_rgbf32_delta_params {
     uint32_t pixels, colors, width, stride, origin, enabled;
-    float threshold;
+    uint32_t threshold, tiled;
 } sixel_gpu_rgbf32_delta_params_t;
 
 SIXEL_INTERNAL_API void
@@ -383,7 +383,8 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     uint32_t const *flags;
-    uint32_t word;
+    uint32_t thresholds[1024];
+    uint32_t word, code, cell;
     float const *query;
     size_t bytes, palette_bytes, flag_bytes, i, offset, total, rechecks;
     NSUInteger lanes;
@@ -423,8 +424,36 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
     params.origin = (uint32_t)desc->origin_y * params.stride +
         (uint32_t)desc->origin_x;
     params.enabled = run->delta.enabled && run->baseline != NULL;
-    threshold = run->delta.threshold / 255.0;
-    params.threshold = (float)threshold;
+    params.threshold = run->delta.threshold;
+    params.tiled = params.enabled && run->delta.selection.columns != 0;
+    thresholds[0] = 0;
+    if (params.tiled) {
+        if (run->delta.selection.tiled != 1 ||
+                run->delta.selection.columns != 64 ||
+                run->delta.selection.rows != 64 ||
+                run->delta.selection.width != desc->width ||
+                run->delta.selection.height != desc->height ||
+                run->delta.selection.words == NULL ||
+                run->delta.selection.word_count < 128 ||
+                run->delta.selection.selected_threshold > 255 ||
+                (run->delta.selection.cell_thresholds != NULL &&
+                 run->delta.selection.cell_threshold_count < 4096))
+            return SIXEL_BAD_ARGUMENT;
+        /* Fold the selection bits and the adaptive ceiling into one byte
+         * per local tile cell. The shader and the CPU recheck use it alike. */
+        memset(thresholds, 0, sizeof(thresholds));
+        for (cell = 0; cell < 4096; ++cell) {
+            code = params.threshold;
+            word = run->delta.selection.words[cell / 32];
+            if ((word >> (cell % 32)) & 1U) {
+                code = run->delta.selection.cell_thresholds != NULL
+                    ? run->delta.selection.cell_thresholds[cell]
+                    : run->delta.selection.selected_threshold;
+                if (code > params.threshold) code = params.threshold;
+            }
+            thresholds[cell / 4] |= code << ((cell % 4) * 8);
+        }
+    }
     memset(&history, 0, sizeof(history));
     memset(&gpu_history, 0, sizeof(gpu_history));
     if (params.enabled) {
@@ -481,6 +510,9 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
         [compute setBytes:rgb length:wire.count * 3 atIndex:7];
         [compute setBytes:levels length:sizeof(levels) atIndex:8];
         [compute setBuffer:uncertain offset:0 atIndex:9];
+        [compute setBytes:thresholds
+                   length:params.tiled ? sizeof(thresholds) : sizeof(uint32_t)
+                  atIndex:10];
         lanes = g_rgbf32_delta_pipeline.threadExecutionWidth;
         [compute dispatchThreadgroups:MTLSizeMake(
                 (frame->pixels - 1) / lanes + 1, 1, 1)
@@ -511,6 +543,13 @@ sixel_dither_none_metal_float32_run(sixel_palette_t *palette,
                 frame->indexes[total] = (sixel_index_t)index;
                 offset = params.origin + (total / params.width) *
                     params.stride + total % params.width;
+                code = params.threshold;
+                if (params.tiled) {
+                    cell = ((total / params.width) & 63U) * 64U +
+                        ((total % params.width) & 63U);
+                    code = (thresholds[cell / 4] >> ((cell % 4) * 8)) & 255U;
+                }
+                threshold = code / 255.0;
                 frame->skip[total] = !params.enabled || !history.valid[offset]
                     ? SIXEL_INDEXED_PAINT : sixel_gpu_rgbf32_exact_keep(
                         query, history.rgb + offset * 3, rgb + 3 * index,

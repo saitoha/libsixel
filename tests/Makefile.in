@@ -14068,6 +14068,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	lookup/none/0010_metal_rgbf32_indexes.t \
 	lookup/none/0011_metal_rgbf32_playback_delta.t \
 	lookup/none/0012_metal_rgbf32_independent_delta.t \
+	lookup/none/0013_metal_rgbf32_refresh.t \
 	lookup/ordered/0090_metal_rgbf32_wire.t \
 	lookup/ordered/0091_metal_rgbf32_indexes.t \
 	lookup/blockcull/0061_metal_rgbf32_wire.t \

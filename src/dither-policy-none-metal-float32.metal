@@ -58,7 +58,7 @@ kernel void sixel_gpu_palette_rgbf32_none(
 
 struct rgbf32_delta_params {
     uint pixels, colors, width, stride, origin, enabled;
-    float threshold;
+    uint threshold, tiled;
 };
 
 /* A skip byte uses the indexed-frame paint/keep/approximate encoding.
@@ -101,6 +101,7 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     constant const packed_uchar3 *wire [[buffer(7)]],
     constant const float *levels [[buffer(8)]],
     device atomic_uint *uncertain [[buffer(9)]],
+    constant const uint *thresholds [[buffer(10)]],
     uint gid [[thread_position_in_grid]])
 {
     if (gid >= params.pixels) return;
@@ -108,11 +109,16 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     ushort index = rgbf32_none_index(query, palette, params.colors);
     uchar decision = index == 256 ? 255 : 0;
     if (params.enabled && decision == 0) {
-        uint offset = params.origin + (gid / params.width) *
-            params.stride + gid % params.width;
+        uint x = gid % params.width, y = gid / params.width;
+        uint offset = params.origin + y * params.stride + x;
         if (valid[offset]) {
+            uint code = params.threshold;
+            if (params.tiled) {
+                uint cell = (y & 63u) * 64u + (x & 63u);
+                code = (thresholds[cell / 4] >> ((cell % 4) * 8)) & 255u;
+            }
             decision = rgbf32_none_delta(query, uchar3(history[offset]),
-                uchar3(wire[index]), levels, params.threshold);
+                uchar3(wire[index]), levels, levels[code]);
         }
     }
     if (decision == 255)
