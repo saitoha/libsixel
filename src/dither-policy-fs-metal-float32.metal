@@ -6,7 +6,7 @@ struct FsFloat32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint index_tail;
+    uint index_tail, original_count, exact_limit;
 };
 
 constant int2 fs_float32_offsets[] = {
@@ -135,6 +135,9 @@ sixel_gpu_palette_rgbf32_fs(
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     threadgroup uchar candidates[4][256];
 #endif
+    if (p.colors == 0u ||
+        (p.exact_limit != 0u && p.original_count <= p.exact_limit))
+        return;
     bool initialize = p.step == 8u;
     uint x;
     uint y;
@@ -215,7 +218,7 @@ sixel_gpu_palette_rgbf32_fs(
     }
     uint index = FS_FP32_NEAREST(query);
     if (!active) return;
-    if (index == p.colors) {
+    if (index >= p.colors) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;
     }

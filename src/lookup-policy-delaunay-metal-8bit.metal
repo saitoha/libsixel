@@ -27,6 +27,7 @@ kernel void sixel_gpu_delaunay_bounds(constant uchar *palette [[buffer(2)]],
     int limit, rest, numerator, denominator, quotient, remainder;
     uint pass, k, axis, u, v;
 
+    if (row >= params.ncolors) return;
     lo = int3(0);
     hi = int3(255);
     point = delaunay_color(palette, row);
@@ -90,6 +91,7 @@ kernel void sixel_gpu_delaunay_sort(constant uchar *palette [[buffer(2)]],
     uint width, step, other, a, b, key, k, rgb, keep, sum;
     bool ascending;
 
+    if (row >= params.ncolors) return;
     keep = 0;
     key = UINT_MAX;
     if (lane < params.ncolors && lane != row) {

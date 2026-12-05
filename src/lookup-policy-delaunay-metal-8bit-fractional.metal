@@ -92,7 +92,9 @@ kernel void sixel_gpu_delaunay_voxels(
     device uint4 *table [[buffer(15)]],
     uint cell [[thread_position_in_grid]])
 {
-    delaunay_rgb8_build_voxel(palette, params.ncolors, table, cell);
+    uint edge = delaunay_rgb8_edge(params.ncolors);
+    if (cell < edge * edge * edge)
+        delaunay_rgb8_build_voxel(palette, params.ncolors, table, cell);
 }
 #else
 /* Accel: LOOKUP-DELAUNAY metal */

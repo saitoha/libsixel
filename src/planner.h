@@ -110,7 +110,8 @@ typedef enum sixel_planner_palette_route {
     SIXEL_PLANNER_PALETTE_STAGED = 0,
     SIXEL_PLANNER_PALETTE_METAL_INDEXED,
     SIXEL_PLANNER_PALETTE_METAL_BODY,
-    SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32
+    SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32,
+    SIXEL_PLANNER_PALETTE_METAL_KMEANS_FLOAT32
 } sixel_planner_palette_route_t;
 
 typedef struct sixel_encoding_planner {
@@ -161,7 +162,7 @@ sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
     void **metal_input);
 
 int
-sixel_encoding_planner_select_metal_heckbert_float32(
+sixel_encoding_planner_select_metal_float32_palette(
     sixel_encoding_planner_t *planner, struct sixel_encoder const *encoder);
 
 void

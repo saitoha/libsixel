@@ -2298,6 +2298,7 @@ sixel_dither_new(
     (*ppdither)->palette_snap_exact = 0;
     (*ppdither)->pipeline_metal_frame = NULL;
     (*ppdither)->resident_indexed = 0;
+    (*ppdither)->resident_gpu_colors = 0;
     (*ppdither)->use_rgb101_palette = 0;
     (*ppdither)->standalone_palette_colors = 0;
     (*ppdither)->standalone_palette_pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
