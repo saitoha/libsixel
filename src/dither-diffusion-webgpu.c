@@ -18,14 +18,14 @@
 #include "bluenoise_64x64.h"
 
 static char const *const diffusion_point_main[] = {
-#include <dither-diffusion-point-wgsl.inc.h>
+#include <dither-diffusion-webgpu-8bit-point-wgsl.inc.h>
 };
 static char const *const diffusion_batch_main[] = {
-#include <dither-diffusion-batch-wgsl.inc.h>
+#include <dither-diffusion-webgpu-8bit-batch-wgsl.inc.h>
 };
 
 static char const *const diffusion_pack_main[] = {
-#include <dither-diffusion-pack-wgsl.inc.h>
+#include <dither-diffusion-webgpu-8bit-pack-wgsl.inc.h>
 };
 
 /* Run modes: a monolithic run, a history-free solve, or its resolve. */

@@ -20,7 +20,17 @@ trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
 bad=$tmpdir/bad.txt
 : > "$bad"
 
-sh "$source_files_helper" "$src_root/src" --max-depth 1 --name 'dither-policy-*.inc.h'| LC_ALL=C sort >> "$bad"
+sh "$source_files_helper" "$src_root/src" --max-depth 1 \
+    --name 'dither-policy-*.inc.h' | LC_ALL=C sort | while IFS= read -r path
+do
+    # Generated WebGPU source is owned by the matching WGSL file.
+    case "$path" in
+        *-webgpu-8bit-wgsl.inc.h|*-webgpu-8bit-*-wgsl.inc.h)
+            test -f "${path%-wgsl.inc.h}.wgsl" && continue
+            ;;
+    esac
+    printf '%s\n' "$path"
+done >> "$bad"
 
 sh "$source_files_helper" "$src_root/src" --max-depth 1 --name 'dither-policy-*.c'| LC_ALL=C sort | while IFS= read -r path
  do

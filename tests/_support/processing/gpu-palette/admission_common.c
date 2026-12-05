@@ -61,7 +61,7 @@ static sixel_lookup_preparer_vtbl_t const admission_cpu_vtbl = {
     admission_cpu_ref, admission_cpu_ref, admission_cpu_prepare
 };
 static sixel_gpu_lookup_preparer_vtbl_t const admission_gpu_vtbl = {
-    admission_gpu_ref, admission_gpu_ref, admission_gpu_prepare
+    admission_gpu_ref, admission_gpu_ref, admission_gpu_prepare, NULL
 };
 
 int

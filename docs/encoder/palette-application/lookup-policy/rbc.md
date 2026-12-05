@@ -85,7 +85,7 @@ one 8-bit query           Theta(K)
 
 ## GPU RGB8 execution
 
-The RGB888 gamma-space GPU provider is independent of the CPU float cluster implementation and of other lookup policies. The [Metal](../../../../src/lookup-policy-rbc-metal-8bit.metal), [Vulkan](../../../../src/lookup-policy-rbc-gpu.glsl) and [WebGPU](../../../../src/lookup-policy-rbc.wgsl) programs share the cluster table layout and bounded query method. The byte query preserves the CPU byte scan's unweighted squared RGB distance and first-index tie rule. The injected program supports 1 through 256 paintable colors; shared PaletteApply admission controls eligible dithers and delta views as described in the [execution map](../../execution-map/README.md#4-lookup-per-pixel-application-and-output).
+The RGB888 gamma-space GPU provider is independent of the CPU float cluster implementation and of other lookup policies. The [Metal](../../../../src/lookup-policy-rbc-metal-8bit.metal), [Vulkan](../../../../src/lookup-policy-rbc-vulkan-8bit.glsl) and [WebGPU](../../../../src/lookup-policy-rbc-webgpu-8bit.wgsl) programs share the cluster table layout and bounded query method. The byte query preserves the CPU byte scan's unweighted squared RGB distance and first-index tie rule. The injected program supports 1 through 256 paintable colors; shared PaletteApply admission controls eligible dithers and delta views as described in the [execution map](../../execution-map/README.md#4-lookup-per-pixel-application-and-output).
 
 Vulkan and WebGPU prepare the private cluster table in three dispatches. Metal assigns and packs the palette in a single threadgroup, then dispatches the seed and mask builder:
 
@@ -111,7 +111,7 @@ RBC means Random Ball Cover. Lawrence Cayton introduced the data structure for p
 
 libsixel borrows the representative, assignment, radius, and triangle-bound shape. Because its current representatives are deterministic and it performs an exact bounded search, it should not be described as a verbatim implementation of Cayton's construction or GPU algorithm.
 
-The policy was added with the related Mahalanobis policy in the [`rbc` implementation commit](https://github.com/saitoha/libsixel/commit/ff38055039f1ac41aec32b81447f10b7c82fd691). Its current implementation is [`lookup-policy-rbc.c`](../../../../src/lookup-policy-rbc.c).
+The policy was added with the related Mahalanobis policy in the [`rbc` implementation commit](https://github.com/saitoha/libsixel/commit/ff38055039f1ac41aec32b81447f10b7c82fd691). Its current implementation is [`lookup-policy-rbc-cpu-8bit.c`](../../../../src/lookup-policy-rbc-cpu-8bit.c).
 
 ## Test coverage
 

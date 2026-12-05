@@ -2,20 +2,14 @@
 /* Compile the actual private scan so optional-path selection is observable. */
 #include <math.h>
 #if !defined(SIXEL_AMALGAMATION)
-#define sixel_lookup_policy_5bit_8bit_new filtered_5_byte_new
 #define sixel_lookup_policy_5bit_float32_new filtered_5_float_new
-/* Every external definition in the included unit needs a private name. */
-#define sixel_lookup_policy_5bit_shared_instance_enabled \
-    filtered_5_shared_instance_enabled
-#include "src/lookup-policy-5bit.c"
-#undef sixel_lookup_policy_5bit_shared_instance_enabled
-#undef sixel_lookup_policy_5bit_8bit_new
+#include "src/lookup-policy-5bit-cpu-float32.c"
 #undef sixel_lookup_policy_5bit_float32_new
 #define FILTER_NEW filtered_5_float_new
 #else
 #define FILTER_NEW sixel_lookup_policy_5bit_float32_new
 #endif
-#define FILTER_OBJECT sixel_lookup_policy_bit5_object_t
+#define FILTER_OBJECT sixel_lookup_policy_bit5_object_t_float32
 #define FILTER_TEST test_filtered_5bit
 #define filtered_oracle filtered_oracle_5
 #define filtered_malloc filtered_malloc_5

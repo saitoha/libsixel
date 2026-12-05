@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include <stdlib.h>
 #include <string.h>
-#include "src/lookup-policy-fhedt.h"
+#include "src/lookup-policy-fhedt-cpu-8bit.h"
 
 /* A prepared policy owns resolved settings even after the caller changes
  * its request. Each invocation selects one refinement mode. */

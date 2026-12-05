@@ -1,6 +1,6 @@
 # Dithering: `sierra:variant=3` on the GPU
 
-The GPU component of `sierra:variant=3` (`dither/sierra3.gpu`) runs the Sierra-3 kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. It is a separate component from the CPU `sierra:variant=3` dither and from every other GPU diffusion component; it shares no solver code with them. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
+The RGB8 GPU components for `sierra:variant=3` (`dither/sierra3.<backend>.8bit`) run the Sierra-3 kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. They are separate components from the CPU `sierra:variant=3` dither and from every other GPU diffusion component. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
 
 ## Selection and supported inputs
 

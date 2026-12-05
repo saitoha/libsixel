@@ -1,6 +1,6 @@
 # Dithering: `jajuni` on the GPU
 
-The GPU component of `jajuni` (`dither/jajuni.gpu`) runs the Jarvis, Judice and Ninke kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. It is a separate component from the CPU `jajuni` dither and from every other GPU diffusion component; it shares no solver code with them. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
+The RGB8 GPU components for `jajuni` (`dither/jajuni.<backend>.8bit`) run the Jarvis, Judice and Ninke kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. They are separate components from the CPU `jajuni` dither and from every other GPU diffusion component. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
 
 ## Selection and supported inputs
 

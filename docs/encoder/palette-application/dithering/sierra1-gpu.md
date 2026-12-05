@@ -1,6 +1,6 @@
 # Dithering: `sierra` on the GPU
 
-The GPU component of `sierra` (`dither/sierra1.gpu`) runs the Sierra Lite kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. It is a separate component from the CPU `sierra` dither and from every other GPU diffusion component; it shares no solver code with them. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
+The RGB8 GPU components for `sierra` (`dither/sierra1.<backend>.8bit`) run the Sierra Lite kernel as a spatial error-diffusion solver for RGB8 images in gamma RGB. They are separate components from the CPU `sierra` dither and from every other GPU diffusion component. The [dithering reference](README.md) owns the general separation between dither and palette lookup.
 
 ## Selection and supported inputs
 

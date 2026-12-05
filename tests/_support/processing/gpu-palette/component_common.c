@@ -87,9 +87,13 @@ gpu_component_open(gpu_component_fixture_t *fixture, int kind)
     void *object;
     sixel_lookup_policy_configuration_t configuration;
     static int const policies[] = {
-        SIXEL_LUT_POLICY_EYTZINGER, SIXEL_LUT_POLICY_GRIDLUT,
-        SIXEL_LUT_POLICY_BLOCKCULL, SIXEL_LUT_POLICY_5BIT,
-        SIXEL_LUT_POLICY_6BIT, SIXEL_LUT_POLICY_FHEDT
+        SIXEL_LUT_POLICY_VPTREE, SIXEL_LUT_POLICY_ORDERED,
+        SIXEL_LUT_POLICY_RBC, SIXEL_LUT_POLICY_MAHALANOBIS,
+        SIXEL_LUT_POLICY_CERTLUT, SIXEL_LUT_POLICY_NONE,
+        SIXEL_LUT_POLICY_DELAUNAY, SIXEL_LUT_POLICY_EYTZINGER,
+        SIXEL_LUT_POLICY_GRIDLUT, SIXEL_LUT_POLICY_BLOCKCULL,
+        SIXEL_LUT_POLICY_5BIT, SIXEL_LUT_POLICY_6BIT,
+        SIXEL_LUT_POLICY_FHEDT
     };
     SIXELSTATUS status;
 
@@ -103,49 +107,17 @@ gpu_component_open(gpu_component_fixture_t *fixture, int kind)
     }
     fixture->palette = object;
     if (!gpu_component_set_palette(fixture, 17)) return 0;
-    if (kind >= 7 && kind <= 12) {
-        memset(&configuration,0,sizeof(configuration));
-        configuration.kind = policies[kind-7];
-        configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
-        configuration.fhedt_resolution = 64;
-        configuration.fhedt_refine = 1;
-        configuration.fhedt_weights[0] = configuration.fhedt_weights[1] =
-            configuration.fhedt_weights[2] = 1.0;
-        status = sixel_gpu_lookup_select(fixture->allocator, &configuration,
-            &fixture->device, &fixture->provider);
-    } else switch (kind) {
-    case 0:
-        status = sixel_gpu_lookup_vptree_create(fixture->allocator,
-            &fixture->provider);
-        break;
-    case 1:
-        status = sixel_gpu_lookup_ordered_create(fixture->allocator,
-            &fixture->provider);
-        break;
-    case 2:
-        status = sixel_gpu_lookup_rbc_create(fixture->allocator,
-            &fixture->provider);
-        break;
-    case 3:
-        status = sixel_gpu_lookup_mahalanobis_create(fixture->allocator,
-            &fixture->provider);
-        break;
-    case 5:
-        memset(&configuration, 0, sizeof(configuration));
-        configuration.kind = SIXEL_LUT_POLICY_NONE;
-        configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
-        status = sixel_gpu_lookup_select(fixture->allocator, &configuration,
-            &fixture->device, &fixture->provider);
-        break;
-    case 6:
-        status = sixel_gpu_lookup_delaunay_create(fixture->allocator,
-            &fixture->provider);
-        break;
-    default:
-        status = sixel_gpu_lookup_certlut_create(fixture->allocator,
-            &fixture->provider);
-        break;
-    }
+    if (kind < 0 || (size_t)kind >= sizeof(policies) / sizeof(*policies))
+        return 0;
+    memset(&configuration, 0, sizeof(configuration));
+    configuration.kind = policies[kind];
+    configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
+    configuration.fhedt_resolution = 64;
+    configuration.fhedt_refine = 1;
+    configuration.fhedt_weights[0] = configuration.fhedt_weights[1] =
+        configuration.fhedt_weights[2] = 1.0;
+    status = sixel_gpu_lookup_select(fixture->allocator, &configuration,
+        &fixture->device, &fixture->provider);
     if (status != SIXEL_OK) return 0;
     fixture->request.working_palette = fixture->palette;
     fixture->request.ncolors = 2;

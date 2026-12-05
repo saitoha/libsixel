@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: MIT */
 #include "tests/_support/lso2-gpu/fixture.h"
-#include "src/dither-policy-atkinson-gpu.h"
 
 /* Solve the shared fixture image with the atkinson GPU component. A deadzone
  * above every possible correction discards all carry, so the result is the
@@ -16,8 +15,8 @@ atkinson_gpu_carry_solve(int scan, double deadzone, unsigned char *indexes)
     if (outcome == 0) {
         f.dither->vtbl->unref(f.dither);
         f.dither = NULL;
-        if (sixel_dither_policy_atkinson_gpu_new(f.allocator,
-                (void **)&f.dither) != SIXEL_OK) outcome = 1;
+        if (sixel_gpu_dither_byte_create(f.allocator, SIXEL_DIFFUSE_ATKINSON,
+                f.device, &f.dither) != SIXEL_OK) outcome = 1;
     }
     if (outcome != 0) {
         lso2_gpu_fixture_close(&f);
@@ -51,7 +50,8 @@ test_atkinson_gpu_carry_configure(int method, int scan, int policy,
     dither = NULL;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return SIXEL_RUNTIME_ERROR;
-    status = sixel_dither_policy_atkinson_gpu_new(allocator, (void **)&dither);
+    status = sixel_gpu_dither_byte_create(allocator,
+        SIXEL_DIFFUSE_ATKINSON, NULL, &dither);
     if (status == SIXEL_OK) {
         memset(&request, 0, sizeof(request));
         request.options.method_for_diffuse = method;

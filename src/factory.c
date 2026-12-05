@@ -61,6 +61,17 @@ sixel_factory_unref(sixel_factory_t *factory)
     (void)factory;
 }
 
+int
+sixel_factory_has_class(char const *class_name)
+{
+    struct sixel_factory_classid_entry const *entry;
+
+    if (class_name == NULL) return 0;
+    entry = sixel_factory_classid_lookup(class_name,
+        (unsigned int)strlen(class_name));
+    return entry != NULL && entry->create != NULL;
+}
+
 static SIXELSTATUS
 sixel_factory_create(sixel_factory_t *factory,
                      char const *class_name,

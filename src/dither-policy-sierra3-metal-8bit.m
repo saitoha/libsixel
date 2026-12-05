@@ -11,7 +11,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
-#include "dither-policy-sierra3-gpu.h"
+#include <math.h>
 #include "dither-policy-sierra3-metal-8bit.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
@@ -1241,4 +1241,5 @@ sixel_dither_sierra3_gpu_metal_prepare(
     }
     return status;
 }
+
 #endif /* defined(HAVE_METAL) */

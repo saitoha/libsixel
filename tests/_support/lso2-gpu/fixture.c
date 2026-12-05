@@ -1,17 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 #include "fixture.h"
 #include "src/dither.h"
+#include "src/factory.h"
 #include "src/bluenoise_64x64.h"
 #include "src/gpu-palette.h"
 #include "src/lookup-policy-gpu.h"
-#include "src/dither-policy-fs-gpu.h"
-#include "src/dither-policy-atkinson-gpu.h"
-#include "src/dither-policy-jajuni-gpu.h"
-#include "src/dither-policy-stucki-gpu.h"
-#include "src/dither-policy-burkes-gpu.h"
-#include "src/dither-policy-sierra1-gpu.h"
-#include "src/dither-policy-sierra2-gpu.h"
-#include "src/dither-policy-sierra3-gpu.h"
 
 /* Nonzero when the acquired device carries a program for KIND. A device
  * whose ABI does not carry that policy yet skips the test rather than
@@ -26,6 +19,9 @@ lso2_gpu_fixture_serves(lso2_gpu_fixture_t const *f, int kind)
 static int
 lso2_gpu_fixture_open_device(lso2_gpu_fixture_t *f, int require_gpu)
 {
+    sixel_factory_t *factory;
+    void *service;
+    void *provider;
     sixel_palette_entries_request_t entries;
     sixel_wire_palette_request_t wire;
     sixel_wire_color_definition_t definitions[5] = {
@@ -46,10 +42,26 @@ lso2_gpu_fixture_open_device(lso2_gpu_fixture_t *f, int require_gpu)
         if (status == SIXEL_FEATURE_ERROR) return 77;
         if (status != SIXEL_OK) return 1;
     }
-    if (sixel_gpu_lookup_ordered_create(f->allocator, &f->lookup) != SIXEL_OK)
+    if (require_gpu && sixel_gpu_lookup_select(f->allocator,
+            &(sixel_lookup_policy_configuration_t) {
+                .kind = SIXEL_LUT_POLICY_ORDERED
+            }, f->device, &f->lookup) != SIXEL_OK)
         return 1;
-    if (sixel_dither_policy_lso2_gpu_new(f->allocator,
-            (void **)&f->dither) != SIXEL_OK) return 1;
+    if (!require_gpu) {
+        /* Rejection tests supply a preparer without acquiring a device. */
+        status = sixel_factory_get_default(&service);
+        if (status != SIXEL_OK) return 1;
+        factory = service;
+        status = factory->vtbl->create(factory, "lookup/ordered.metal.8bit",
+            f->allocator, &provider);
+        factory->vtbl->unref(factory);
+        if (status != SIXEL_OK) return 1;
+        f->lookup = provider;
+    }
+    status = sixel_gpu_dither_byte_create(f->allocator, SIXEL_DIFFUSE_LSO2,
+        f->device, &f->dither);
+    if (status == SIXEL_FEATURE_ERROR) return 77;
+    if (status != SIXEL_OK) return 1;
     if (sixel_palette_apply_factory_new(f->allocator, (void **)&f->apply)
             != SIXEL_OK) return 1;
     if (sixel_palette_factory_new(f->allocator, (void **)&f->palette)
@@ -118,29 +130,10 @@ lso2_gpu_fixture_open(lso2_gpu_fixture_t *f, int require_gpu)
 int
 lso2_gpu_fixture_use_method(lso2_gpu_fixture_t *f, int method)
 {
-    static struct {
-        int method;
-        SIXELSTATUS (*create)(sixel_allocator_t *, void **);
-    } const components[] = {
-        { SIXEL_DIFFUSE_LSO2, sixel_dither_policy_lso2_gpu_new },
-        { SIXEL_DIFFUSE_FS, sixel_dither_policy_fs_gpu_new },
-        { SIXEL_DIFFUSE_ATKINSON, sixel_dither_policy_atkinson_gpu_new },
-        { SIXEL_DIFFUSE_JAJUNI, sixel_dither_policy_jajuni_gpu_new },
-        { SIXEL_DIFFUSE_STUCKI, sixel_dither_policy_stucki_gpu_new },
-        { SIXEL_DIFFUSE_BURKES, sixel_dither_policy_burkes_gpu_new },
-        { SIXEL_DIFFUSE_SIERRA1, sixel_dither_policy_sierra1_gpu_new },
-        { SIXEL_DIFFUSE_SIERRA2, sixel_dither_policy_sierra2_gpu_new },
-        { SIXEL_DIFFUSE_SIERRA3, sixel_dither_policy_sierra3_gpu_new }
-    };
-    size_t i;
-
-    for (i = 0; i < sizeof(components) / sizeof(*components); ++i) {
-        if (components[i].method != method) continue;
-        f->dither->vtbl->unref(f->dither);
-        f->dither = NULL;
-        if (components[i].create(f->allocator, (void **)&f->dither)
-                != SIXEL_OK) return 1;
-    }
+    f->dither->vtbl->unref(f->dither);
+    f->dither = NULL;
+    if (sixel_gpu_dither_byte_create(f->allocator, method, f->device,
+            &f->dither) != SIXEL_OK) return 1;
     f->prepare.gpu_dither = f->dither;
     f->configuration.options.method_for_diffuse = method;
     if (method != SIXEL_DIFFUSE_LSO2) {
@@ -350,36 +343,17 @@ positional_gpu_oracle(lso2_gpu_fixture_t const *f, int method)
 static int
 positional_gpu_open(lso2_gpu_fixture_t *f, int method, int direct)
 {
-    static char const *const classes[] = {
-        NULL, "dither/a_dither.gpu",
-        "dither/x_dither.gpu", "dither/bluenoise.gpu"
-    };
-    static int const methods[] = {SIXEL_DIFFUSE_NONE, SIXEL_DIFFUSE_A_DITHER,
-        SIXEL_DIFFUSE_X_DITHER, SIXEL_DIFFUSE_BLUENOISE_DITHER};
     sixel_factory_t *factory;
     sixel_lookup_policy_configuration_t lookup;
-    char const *class_name;
-    char const *format;
+    char class_name[48];
     void *service;
-    int outcome, i;
+    int outcome;
     SIXELSTATUS status;
 
     outcome = lso2_gpu_fixture_open(f, 1);
     if (outcome != 0) return outcome;
-    for (i = 0; i < 4 && methods[i] != method; ++i) {}
-    if (i == 4) return 1;
-    class_name = classes[i];
-    if (method == SIXEL_DIFFUSE_NONE) {
-        format = f->device->vtbl->program_format(f->device);
-        if (format == NULL) return 1;
-        if (strcmp(format, "metal.lookup-rgb8.v1") == 0)
-            class_name = "dither/none.metal.8bit";
-        else if (strcmp(format, "vulkan.lookup-rgb8.v1") == 0)
-            class_name = "dither/none.vulkan.8bit";
-        else if (strcmp(format, "webgpu.lookup-rgb8.v1") == 0)
-            class_name = "dither/none.webgpu.8bit";
-        if (class_name == NULL) return 1;
-    }
+    if (sixel_gpu_dither_byte_class(method, f->device, class_name,
+            sizeof(class_name)) == NULL) return 1;
     if (sixel_components_getservice("services/factory", &service) != SIXEL_OK)
         return 1;
     factory = service;

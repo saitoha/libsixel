@@ -61,7 +61,7 @@
 #include "loader-common.h"
 #include "lookup-fhedt-8bit.h"
 #include "lookup-fhedt-distances.h"
-#include "lookup-policy-fhedt.h"
+#include "lookup-policy-fhedt-cpu-8bit.h"
 #include "timeline-logger.h"
 #include "threading.h"
 #include <6cells.h>
