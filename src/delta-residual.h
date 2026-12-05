@@ -115,6 +115,11 @@ sixel_delta_mask_threshold_rgb888(sixel_delta_mask_t const *mask,
     unsigned char const *retained);
 
 SIXEL_INTERNAL_API unsigned int
+sixel_delta_mask_threshold_float32(sixel_delta_mask_t const *mask,
+    int x, int y, unsigned int threshold, double const *rgb,
+    unsigned char const *retained);
+
+SIXEL_INTERNAL_API unsigned int
 sixel_delta_mask_threshold(sixel_delta_mask_t const *mask,
     int x, int y, unsigned int threshold);
 

@@ -1521,7 +1521,7 @@ sixel_dither_6delta_row_prepare(sixel_dither_t const *dither, int y,
     if (dither->pipeline_accumulation_valid_mask != NULL) {
         row->valid = dither->pipeline_accumulation_valid_mask + base_index;
     }
-    /* sixel_delta_mask_threshold() ignores cells for such a row. */
+    /* The threshold lookup ignores cells for such a row. */
     mask = &dither->pipeline_residual_mask;
     row->threshold = dither->pipeline_6delta_threshold;
     row->threshold_uniform = mask->columns == 0 || mask->rows == 0 ||
@@ -1858,9 +1858,9 @@ sixel_dither_6delta_keep_float(
                 SIXEL_COLORSPACE_SRGB)) {
         return 0;
     }
-    threshold = (double)sixel_delta_mask_threshold(
+    threshold = (double)sixel_delta_mask_threshold_float32(
         &dither->pipeline_residual_mask, x, y,
-        dither->pipeline_6delta_threshold) / 255.0;
+        dither->pipeline_6delta_threshold, query, pixel) / 255.0;
     within = 1;
     keep_distance = 0.0;
     chosen_distance = 0.0;

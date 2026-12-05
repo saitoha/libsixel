@@ -58,7 +58,7 @@ kernel void sixel_gpu_palette_rgbf32_none(
 
 struct rgbf32_delta_params {
     uint pixels, colors, width, stride, origin, enabled;
-    uint threshold, tiled;
+    uint threshold, tiled, height;
 };
 
 /* A skip byte uses the indexed-frame paint/keep/approximate encoding.
@@ -109,6 +109,7 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
 #if defined(RGBF32_DELTA_LOOKUP)
     device const uchar *workspace [[buffer(11)]],
 #endif
+    constant const uint *activity [[buffer(12)]],
     uint gid [[thread_position_in_grid]])
 {
     if (gid >= params.pixels) return;
@@ -129,7 +130,46 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
                 uint cell = (y & 63u) * 64u + (x & 63u);
                 code = (thresholds[cell / 4] >> ((cell % 4) * 8)) & 255u;
             }
-            decision = rgbf32_none_delta(query, uchar3(history[offset]),
+            uchar3 old = uchar3(history[offset]);
+            bool uncertain_luma = false;
+            if (params.tiled >= 2) {
+                if (code == 255u) {
+                    code = params.threshold;
+                } else {
+                    uint flags = code & 192u;
+                    code &= 63u;
+                    if (flags) {
+                        uint row = uint(((ulong(y) + 1) * 64 - 1) /
+                            params.height);
+                        uint col = uint(((ulong(x) + 1) * 64 - 1) /
+                            params.width);
+                        uint cell = row * 64u + col;
+                        if (activity[cell / 32] & (1u << (cell & 31u))) {
+                            if (flags & 128u) code = 8u;
+                            if (flags & 64u) {
+                                if (params.tiled == 2) {
+                                    code = 16u;
+                                } else {
+                                    float3 diff = query - float3(
+                                        levels[old.x], levels[old.y],
+                                        levels[old.z]);
+                                    float luma = abs(dot(diff,
+                                        float3(54.0f, 183.0f, 19.0f)));
+                                    float limit = 1024.0f / 255.0f;
+                                    /* Reevaluate only the middle-band luma
+                                     * boundary with the CPU's FP64 sum. */
+                                    uncertain_luma = abs(luma - limit) <=
+                                        (dot(abs(diff), float3(54, 183, 19)) +
+                                         limit) * 0x1p-20f;
+                                    if (luma <= limit) code = 16u;
+                                }
+                            }
+                        }
+                    }
+                    code = min(code, params.threshold);
+                }
+            }
+            decision = uncertain_luma ? 255 : rgbf32_none_delta(query, old,
                 uchar3(wire[index]), levels, levels[code]);
         }
     }
