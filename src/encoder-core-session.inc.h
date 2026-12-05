@@ -730,7 +730,9 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     retained_device = NULL;
 #if defined(HAVE_METAL)
     /* The FP32 provider consumes gamma queries and emitted RGB101 colors.
-     * Full opaque capture has no history or clear-mask work to preserve. */
+     * Full opaque capture has no history or clear-mask work to preserve.
+     * Supported lookups also use uniform thresholds without a refresh mask,
+     * including the zero threshold used for exact overlay damage. */
     if ((session != NULL || capture) && dither->use_rgb101_palette &&
             dither->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
             output->colorspace == SIXEL_COLORSPACE_SRGB &&
@@ -742,10 +744,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             dither->icc_workspace == NULL &&
             dither->pipeline_transparent_mask == NULL &&
             (dither->keycolor < 0 || dither->keycolor_reserved) &&
-            (dither->lut_policy == SIXEL_LUT_POLICY_NONE ||
-             (dither->pipeline_residual_mask.tiled == 1U &&
-              sixel_dither_none_metal_float32_refresh_lookup(
-                  dither->lut_policy))) &&
+            (session != NULL || dither->lut_policy == SIXEL_LUT_POLICY_NONE) &&
+            sixel_dither_none_metal_float32_delta_lookup(dither->lut_policy) &&
             dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
             sixel_palette_output_is_gamma(dither->palette) &&
             (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||

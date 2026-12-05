@@ -406,10 +406,10 @@ sixel_dither_none_metal_float32_prepare_delta_async(void)
 }
 
 SIXEL_INTERNAL_API int
-sixel_dither_none_metal_float32_refresh_lookup(int lookup)
+sixel_dither_none_metal_float32_delta_lookup(int lookup)
 {
-    return lookup == SIXEL_LUT_POLICY_ORDERED ||
-        lookup == SIXEL_LUT_POLICY_VPTREE;
+    return lookup == SIXEL_LUT_POLICY_NONE ||
+        lookup == SIXEL_LUT_POLICY_ORDERED || lookup == SIXEL_LUT_POLICY_VPTREE;
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS

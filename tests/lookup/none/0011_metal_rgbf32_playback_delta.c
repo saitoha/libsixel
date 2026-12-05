@@ -38,8 +38,9 @@ playback_delta_done(sixel_playback_result_t const *result, void *context)
 }
 
 static SIXELSTATUS
-playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
-                      int independent, int refresh, int ahead_stages)
+playback_delta_encode(char const *gpu, char const *lookup,
+                      playback_test_buffer_t *wire, int independent,
+                      int refresh, int ahead_stages, int exact_damage)
 {
     static struct {
         int flag;
@@ -48,7 +49,6 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
         { SIXEL_OPTFLAG_BUILTIN_PALETTE, "xterm16" },
         { SIXEL_OPTFLAG_UPDATE_POLICY, "delta:threshold=4:error=skip" },
         { SIXEL_OPTFLAG_DIFFUSION, "none" },
-        { SIXEL_OPTFLAG_LUT_POLICY, "none" },
         { SIXEL_OPTFLAG_WORKING_COLORSPACE, "srgb" },
         { SIXEL_OPTFLAG_CLUSTERING_COLORSPACE, "srgb" },
         { SIXEL_OPTFLAG_PALETTE_TYPE, "rgb" },
@@ -65,6 +65,7 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
     sixel_color_def_t *source_color;
     void *metal;
     sixel_playback_config_t config;
+    sixel_playback_options_t submit;
     sixel_playback_stage_sample_t stages;
     playback_delta_result_t sample;
     float pixels[PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT * 3];
@@ -82,6 +83,7 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
     width = PLAYBACK_DELTA_WIDTH;
     height = PLAYBACK_DELTA_HEIGHT;
     if (independent) painted[2] = 1;
+    if (exact_damage) refine[2] = 0;
     if (refresh) {
         width = height = 64;
         painted[0] = 4096;
@@ -101,14 +103,19 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
         status = sixel_encoder_setopt(encoder, options[i].flag,
                                       options[i].value);
     }
+    if (status == SIXEL_OK)
+        status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_LUT_POLICY,
+                                      lookup);
     if (independent && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_COLORS, "16");
     if (refresh && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
             "delta:threshold=48:error=skip:refresh=2");
-    if (ahead_stages && status == SIXEL_OK)
+    if ((ahead_stages || exact_damage) && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_THREADING_POLICY,
             "balanced:global_budget=4:prepare=ahead");
+    if (exact_damage && status == SIXEL_OK)
+        status = sixel_encoder_set_6delta_plane_size(encoder, width, height);
     if (status != SIXEL_OK) goto end;
     status = sixel_output_new(&output, playback_test_write, wire, NULL);
     if (status != SIXEL_OK) goto end;
@@ -117,8 +124,8 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
     config.capacity = 2;
     /* AUTO can use the ordinary prepare worker and current-frame palette
      * rather than the independent GPU controller. */
-    config.palette_mode = ahead_stages ? SIXEL_PLAYBACK_PALETTE_AUTO :
-        SIXEL_PLAYBACK_PALETTE_PER_FRAME;
+    config.palette_mode = (ahead_stages || exact_damage)
+        ? SIXEL_PLAYBACK_PALETTE_AUTO : SIXEL_PLAYBACK_PALETTE_PER_FRAME;
     config.done = playback_delta_done;
     config.done_context = &sample;
     status = sixel_playback_new(&playback, encoder, output, &config, NULL);
@@ -128,7 +135,13 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
+    status = sixel_playback_options_init(&submit, sizeof(submit));
+    if (status != SIXEL_OK) goto end;
     for (n = 0; n < PLAYBACK_DELTA_FRAMES; ++n) {
+        if (exact_damage) {
+            width = n == 1 ? 8 : PLAYBACK_DELTA_WIDTH;
+            height = n == 1 ? 6 : PLAYBACK_DELTA_HEIGHT;
+        }
         gray = (float)((n == 0 ? 102.0 : 108.0) / 255.0);
         for (i = 0, y = 0; y < height; ++y) {
             for (x = 0; x < width; ++x) {
@@ -140,14 +153,21 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
                 }
                 /* Change only the first strip and repeat the changed frame.
                  * A successful keep must preserve the updated color. */
-                channel = n > 0 && x < 8 && y < 6
-                    ? 2 : (x / 8 + y / 6) % 3;
+                if (exact_damage) {
+                    /* Paint a blue damage rectangle at (8, 0), then
+                     * include it in the next full-frame comparison. */
+                    channel = n == 1 || (n == 2 && x >= 8 && x < 16 && y < 6)
+                        ? 2 : (x / 8 + y / 6) % 3;
+                } else {
+                    channel = n > 0 && x < 8 && y < 6
+                        ? 2 : (x / 8 + y / 6) % 3;
+                }
                 pixels[i++] = (float)(channel == 0);
                 pixels[i++] = (float)(channel == 1);
                 pixels[i++] = (float)(channel == 2);
             }
         }
-        if (!refresh && n == 2) {
+        if (!refresh && !exact_damage && n == 2) {
             /* The blue strip stays on screen. One red component is on
              * the gamma-space comparison boundary; the next is safely
              * inside it and must request refinement. */
@@ -167,8 +187,16 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
                 width, height, source_color);
         }
         if (status != SIXEL_OK) goto end;
+        /* The compositor sets a zero ceiling for the changed UI frame.
+         * The following frame returns to the normal threshold. */
+        if (exact_damage) {
+            submit.flags = SIXEL_PLAYBACK_OPTION_ORIGIN |
+                SIXEL_PLAYBACK_OPTION_THRESHOLD_LIMIT;
+            submit.origin_x = n == 1 ? 8 : 0;
+            submit.threshold_limit = n == 1 ? 0 : 255;
+        }
         status = sixel_playback_submit(playback, frame, SIXEL_PLAYBACK_WAIT,
-                                       -1, NULL);
+                                       -1, &submit);
         if (status != SIXEL_OK) goto end;
         status = sixel_playback_drain(playback, -1);
         if (status != SIXEL_OK) goto end;
@@ -179,7 +207,8 @@ playback_delta_encode(char const *gpu, playback_test_buffer_t *wire,
             if (status != SIXEL_OK) goto end;
             if ((stages.valid & (SIXEL_PLAYBACK_STAGE_PREPARE |
                                 SIXEL_PLAYBACK_STAGE_EMIT)) !=
-                    (SIXEL_PLAYBACK_STAGE_PREPARE | SIXEL_PLAYBACK_STAGE_EMIT) ||
+                    (SIXEL_PLAYBACK_STAGE_PREPARE | SIXEL_PLAYBACK_STAGE_EMIT)
+                    ||
                     stages.prepare_seconds <= 0 || stages.emit_seconds <= 0) {
                 fprintf(stderr, "%s frame %d stage flags %u\n", gpu, n + 1,
                     stages.valid);
@@ -215,20 +244,24 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
     playback_test_buffer_t cpu, metal;
     SIXELSTATUS status;
-    int failed, independent, refresh, ahead_stages;
+    char const *lookup;
+    int failed, independent, refresh, ahead_stages, exact_damage;
 
     ahead_stages = argc > 1 && strcmp(argv[1], "ahead-stages") == 0;
+    exact_damage = argc > 1 && (strcmp(argv[1], "ordered") == 0 ||
+                               strcmp(argv[1], "vptree") == 0);
+    lookup = exact_damage ? argv[1] : "none";
     refresh = ahead_stages || (argc > 1 && strcmp(argv[1], "refresh") == 0);
     independent = refresh ||
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
-    status = playback_delta_encode("off", &cpu, independent, refresh,
-                                   ahead_stages);
+    status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
+                                   ahead_stages, exact_damage);
     if (status == SIXEL_OK)
-        status = playback_delta_encode("force", &metal, independent, refresh,
-                                       ahead_stages);
+        status = playback_delta_encode("force", lookup, &metal, independent,
+                                       refresh, ahead_stages, exact_damage);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());
