@@ -2834,8 +2834,22 @@ sixel_frame_convert_metal_srgb(sixel_frame_t *frame)
     void *input;
     float *gamma;
     size_t count, bytes;
+    int saved_preference;
     SIXELSTATUS status;
 
+    /* Gamma byte promotion writes directly to storage the next Metal
+     * stage can bind. Keep the scalar conversion and allocator fallback. */
+    if (frame != NULL && frame->format.layout == SIXEL_PIXELFORMAT_RGB888 &&
+            frame->format.coordinates == SIXEL_COLORSPACE_SRGB &&
+            frame->format.rgb == NULL && frame->alpha == NULL &&
+            frame->transparent_mask == NULL && frame->transparent < 0) {
+        saved_preference = frame->prefer_metal_pixels;
+        frame->prefer_metal_pixels = SIXEL_PIXELFORMAT_RGBFLOAT32;
+        status = sixel_frame_convert_pixels(frame,
+            SIXEL_PIXELFORMAT_RGBFLOAT32, SIXEL_COLORSPACE_SRGB);
+        frame->prefer_metal_pixels = saved_preference;
+        return status;
+    }
     if (!sixel_frame_has_metal_linear_srgb(frame))
         return SIXEL_FALSE;
     status = sixel_frame_validate_size("Metal sRGB frame", frame->width,
@@ -4760,32 +4774,41 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
         }
     }
 
-    for (index = 0U; index < pixel_total; ++index) {
-        if (indices != NULL) {
-            pixel = sixel_frame_indexed_color(frame, palette_entries,
-                                              indices[index]);
-            if (pixel == NULL) {
-                status = SIXEL_BAD_INPUT;
-                goto failed;
+    if (frame->format.layout == SIXEL_PIXELFORMAT_RGB888 &&
+            float_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32) {
+        /* Gamma RGB triples use the same exact normalization for each
+         * byte. The contiguous loop lets the compiler vectorize it. */
+        for (index = 0U; index < pixel_total * 3U; ++index) {
+            float_pixels[index] = (float)byte_pixels[index] / 255.0f;
+        }
+    } else {
+        for (index = 0U; index < pixel_total; ++index) {
+            if (indices != NULL) {
+                pixel = sixel_frame_indexed_color(frame, palette_entries,
+                                                  indices[index]);
+                if (pixel == NULL) {
+                    status = SIXEL_BAD_INPUT;
+                    goto failed;
+                }
+            } else {
+                pixel = byte_pixels + index * (size_t)step;
             }
-        } else {
-            pixel = byte_pixels + index * (size_t)step;
-        }
-        if (packed_reader != NULL) {
-            packed_reader(pixel, &r8, &g8, &b8);
-        } else {
-            r8 = pixel[index_r];
-            g8 = pixel[index_g];
-            b8 = pixel[index_b];
-        }
+            if (packed_reader != NULL) {
+                packed_reader(pixel, &r8, &g8, &b8);
+            } else {
+                r8 = pixel[index_r];
+                g8 = pixel[index_g];
+                b8 = pixel[index_b];
+            }
 
-        base = index * 3U;
-        float_pixels[base + 0U] =
-            sixel_pixelformat_byte_to_float(float_pixelformat, 0, r8);
-        float_pixels[base + 1U] =
-            sixel_pixelformat_byte_to_float(float_pixelformat, 1, g8);
-        float_pixels[base + 2U] =
-            sixel_pixelformat_byte_to_float(float_pixelformat, 2, b8);
+            base = index * 3U;
+            float_pixels[base + 0U] =
+                sixel_pixelformat_byte_to_float(float_pixelformat, 0, r8);
+            float_pixels[base + 1U] =
+                sixel_pixelformat_byte_to_float(float_pixelformat, 1, g8);
+            float_pixels[base + 2U] =
+                sixel_pixelformat_byte_to_float(float_pixelformat, 2, b8);
+        }
     }
 
     if (source_space != target_space) {
