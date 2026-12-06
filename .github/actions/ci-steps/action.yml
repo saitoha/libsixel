@@ -654,7 +654,14 @@ runs:
         mkdir -p "$PWD/pgo"
         ${{ fromJSON(inputs.matrix_json).setup_prefix || '' }} ${rel-.}/configure ${{ fromJSON(inputs.matrix_json).setup_options || '' }}
         ${{ fromJSON(inputs.matrix_json).make || 'make' }} -j"${{ steps.autotools_jobs.outputs.count }}" V=1
-        ${{ fromJSON(inputs.matrix_json).make || 'make' }} -j"${{ steps.autotools_jobs.outputs.count }}" \
+        test_jobs="${{ steps.autotools_jobs.outputs.count }}"
+        if [[ "$RUNNER_OS-$RUNNER_ARCH" == macOS-X64 ]]; then
+          # Isolate Metal test processes on Intel runners. Keep the same
+          # assertions and let command-buffer failures fail the job.
+          system_profiler SPDisplaysDataType || true
+          test_jobs=1
+        fi
+        ${{ fromJSON(inputs.matrix_json).make || 'make' }} -j"$test_jobs" \
           SIXEL_TEST_SHARD=${{ fromJSON(inputs.matrix_json).test_shard || '' }} \
           ${{ fromJSON(inputs.matrix_json).check_target || 'check' }}
 
@@ -667,6 +674,11 @@ runs:
         mkdir -p "$PWD/pgo"
         ${{ fromJSON(inputs.matrix_json).setup_prefix || '' }} meson setup builddir ${{ fromJSON(inputs.matrix_json).setup_options || '' }} -Dtest_shard=${{ fromJSON(inputs.matrix_json).test_shard || '1/1' }}
         meson compile -C builddir -v
+        if [[ "$RUNNER_OS-$RUNNER_ARCH" == macOS-X64 ]]; then
+          # Separate overlapping Metal clients from failures in one test.
+          system_profiler SPDisplaysDataType || true
+          export MESON_TESTTHREADS=1
+        fi
         meson ${{ fromJSON(inputs.matrix_json).check_target || 'test' }} -C builddir
 
     - name: Verify every WebGPU case ran
