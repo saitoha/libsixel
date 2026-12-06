@@ -471,6 +471,7 @@ srcs = [
   'sixel_decode_pixels.h',
   'sixel_atomic_fallback.c',
   'lookup-policy.h',
+  'lookup-rgb-cpu-8bit-simd.inc.h',
   'lookup-policy-none-cpu-8bit.h',
   'lookup-policy-none-cpu-float32.h',
   'lookup-policy-mono-darkbg.h',

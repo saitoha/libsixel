@@ -324,6 +324,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/lookup-vptree-float32.h \
 	$(srcdir)/lookup-delaunay-float32.h \
 	$(srcdir)/lookup-blockcull-float32.h $(srcdir)/lookup-policy.h \
+	$(srcdir)/lookup-rgb-cpu-8bit-simd.inc.h \
 	$(srcdir)/lookup-policy-none-cpu-8bit.h \
 	$(srcdir)/lookup-policy-none-cpu-float32.h \
 	$(srcdir)/lookup-policy-mono-darkbg.h \
@@ -2097,6 +2098,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-delaunay-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-blockcull-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-rgb-cpu-8bit-simd.inc.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-cpu-8bit.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-none-cpu-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-mono-darkbg.h \

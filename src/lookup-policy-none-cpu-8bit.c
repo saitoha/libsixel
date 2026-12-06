@@ -29,8 +29,21 @@
 #include <limits.h>
 #include <string.h>
 
+#include "simd-config.h"
+
+#include "cpu.h"
+#include "loader-common.h"
 #include "lookup-policy-none-cpu-8bit.h"
+#include "lookup-rgb-cpu-8bit-simd.inc.h"
 #include "sixel_atomic.h"
+
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+enum {
+    SIXEL_LOOKUP_NONE_SCALAR,
+    SIXEL_LOOKUP_NONE_DOTPROD,
+    SIXEL_LOOKUP_NONE_I8MM
+};
+#endif
 
 typedef struct sixel_lookup_policy_none_8bit_object {
     sixel_lookup_policy_interface_t base;
@@ -39,6 +52,21 @@ typedef struct sixel_lookup_policy_none_8bit_object {
     unsigned char const *palette;
     int depth;
     int reqcolor;
+    int trace_lookup;
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+    int kernel;
+    union {
+#if SIXEL_SIMD_NEON_DOTPROD
+        uint32_t dotprod[SIXEL_PALETTE_MAX];
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+        struct {
+            uint64_t colors[SIXEL_PALETTE_MAX];
+            uint64_t bias[SIXEL_PALETTE_MAX / 2];
+        } i8mm;
+#endif
+    } packed;
+#endif
 } sixel_lookup_policy_none_8bit_object_t;
 
 static sixel_lookup_policy_none_8bit_object_t *
@@ -133,8 +161,14 @@ sixel_lookup_policy_none_8bit_prepare(
     sixel_lookup_policy_prepare_request_t const *request)
 {
     sixel_lookup_policy_none_8bit_object_t *object;
-
-    object = NULL;
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+    unsigned char const *left;
+    int i;
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+    unsigned char const *right;
+    int partner;
+#endif
 
     if (policy == NULL || request == NULL || request->palette == NULL
             || request->depth <= 0 || request->reqcolor <= 0) {
@@ -145,6 +179,43 @@ sixel_lookup_policy_none_8bit_prepare(
     object->palette = request->palette;
     object->depth = request->depth;
     object->reqcolor = request->reqcolor;
+    object->trace_lookup = sixel_trace_topic_is_enabled("lookup_cpu");
+
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+    object->kernel = SIXEL_LOOKUP_NONE_SCALAR;
+    if (request->pixelformat != SIXEL_PIXELFORMAT_RGB888 || object->depth != 3
+            || object->reqcolor < 4 || object->reqcolor > SIXEL_PALETTE_MAX) {
+        return SIXEL_OK;
+    }
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+    if (sixel_cpu_neon_i8mm_available()) {
+        object->kernel = SIXEL_LOOKUP_NONE_I8MM;
+        /* Prepack the full palette once. An odd final color pairs with
+         * itself and keeps its original index in both score lanes. */
+        for (i = 0; i < object->reqcolor; i += 2) {
+            partner = i + 1 < object->reqcolor ? i + 1 : i;
+            left = object->palette + 3 * i;
+            right = object->palette + 3 * partner;
+            object->packed.i8mm.colors[i] = sixel_lookup_rgb8_pack(left);
+            object->packed.i8mm.colors[i + 1] = sixel_lookup_rgb8_pack(right);
+            object->packed.i8mm.bias[i / 2] = sixel_lookup_rgb8_pair(
+                sixel_lookup_rgb8_bias(left) | (uint32_t)i,
+                sixel_lookup_rgb8_bias(right) | (uint32_t)partner);
+        }
+        return SIXEL_OK;
+    }
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD
+    if (sixel_cpu_neon_dotprod_available()) {
+        object->kernel = SIXEL_LOOKUP_NONE_DOTPROD;
+        for (i = 0; i < object->reqcolor; ++i) {
+            left = object->palette + 3 * i;
+            object->packed.dotprod[i] =
+                sixel_lookup_rgb8_pack(left) | ((uint32_t)i << 24);
+        }
+    }
+#endif
 
     return SIXEL_OK;
 }
@@ -184,6 +255,69 @@ sixel_lookup_policy_none_map_pixel_hint_8bit(
     return sixel_lookup_policy_none_map_pixel_8bit(policy, pixel);
 }
 
+/* Only the bulk interface amortizes the packed palette search. Point and
+ * hinted queries retain the generic exhaustive distance calculation. */
+static void
+sixel_lookup_policy_none_map_pixels_8bit(
+    sixel_lookup_policy_interface_t const *policy,
+    unsigned char const *pixels, size_t count, int pixel_stride,
+    sixel_index_t *result, int result_stride, void *workspace)
+{
+    sixel_lookup_policy_none_8bit_object_t const *object;
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+    size_t n;
+#endif
+
+    if (policy == NULL || count == 0) {
+        return;
+    }
+    object = sixel_lookup_policy_none_8bit_from_base_const(policy);
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+    if (pixels != NULL && count >= 4
+            && object->kernel != SIXEL_LOOKUP_NONE_SCALAR) {
+        for (;;) {
+            n = count < SIXEL_LOOKUP_RGB8_RUN ? count : SIXEL_LOOKUP_RGB8_RUN;
+#if SIXEL_SIMD_NEON_I8MM
+            if (object->kernel == SIXEL_LOOKUP_NONE_I8MM) {
+                if (object->trace_lookup) {
+                    sixel_trace_topic_message("lookup_cpu",
+                        "policy=none kernel=i8mm pixels=%d colors=%d",
+                        (int)n, object->reqcolor);
+                }
+                sixel_lookup_rgb8_i8mm(pixels, n, pixel_stride,
+                    object->packed.i8mm.colors, object->packed.i8mm.bias,
+                    (object->reqcolor + 1) / 2, result, result_stride);
+            } else
+#endif
+            {
+#if SIXEL_SIMD_NEON_DOTPROD
+                if (object->trace_lookup) {
+                    sixel_trace_topic_message("lookup_cpu",
+                        "policy=none kernel=dotprod pixels=%d colors=%d",
+                        (int)n, object->reqcolor);
+                }
+                sixel_lookup_rgb8_dotprod(pixels, n, pixel_stride,
+                    object->packed.dotprod, object->reqcolor, result,
+                    result_stride);
+#endif
+            }
+            count -= n;
+            if (count == 0) {
+                return;
+            }
+            pixels += (ptrdiff_t)n * pixel_stride;
+            result += (ptrdiff_t)n * result_stride;
+        }
+    }
+#endif
+    if (object->trace_lookup) {
+        sixel_trace_topic_message("lookup_cpu", "policy=none kernel=scalar");
+    }
+    sixel_lookup_policy_map_pixels_default(policy, pixels, count,
+                                            pixel_stride, result,
+                                            result_stride, workspace);
+}
+
 static int
 sixel_lookup_policy_none_8bit_get_kind(
     sixel_lookup_policy_interface_t const *policy)
@@ -199,7 +333,7 @@ static sixel_lookup_policy_vtbl_t
     sixel_lookup_policy_none_8bit_prepare,
     sixel_lookup_policy_none_map_pixel_8bit,
     sixel_lookup_policy_none_map_pixel_hint_8bit,
-    sixel_lookup_policy_map_pixels_default,
+    sixel_lookup_policy_none_map_pixels_8bit,
     NULL,
     sixel_lookup_policy_none_8bit_get_kind,
     NULL,
