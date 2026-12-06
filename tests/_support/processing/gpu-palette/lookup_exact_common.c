@@ -334,14 +334,19 @@ gpu_lookup_exact_test(int argc, char **argv, int lookup)
                                 keep, diffusions[diffusion],
                                 retained, valid,
                                 SIXEL_GPU_POLICY_OFF, lookup, cpu_mask);
+        if (cpu == NULL) {
+            fprintf(stderr, "CPU apply failed: colors=%d keep=%d: %s\n",
+                    ncolors, keep, sixel_helper_get_additional_message());
+            goto end;
+        }
         gpu = gpupal_lookup_apply(allocator, palette, ncolors,
                                 pixels,
                                 keep, diffusions[diffusion],
                                 retained, valid,
                                 SIXEL_GPU_POLICY_FORCE, lookup, gpu_mask);
-        if (cpu == NULL || gpu == NULL) {
-            fprintf(stderr, "apply failed: colors=%d keep=%d\n",
-                    ncolors, keep);
+        if (gpu == NULL) {
+            fprintf(stderr, "GPU apply failed: colors=%d keep=%d: %s\n",
+                    ncolors, keep, sixel_helper_get_additional_message());
             goto end;
         }
         for (pixel = 0; pixel < GPUPAL_LOOKUP_PIXELS; ++pixel) {
