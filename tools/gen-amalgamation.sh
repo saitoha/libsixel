@@ -397,7 +397,7 @@ function deferred(name) {
         name == "cms-curv.h" || name == "loader-libpng-chrm.h" ||
         name == "loader-libpng-chrm-area.h";
 }
-function emit_deferred(name,    path, guard, line, included, number) {
+function emit_deferred(name,    path, guard, line, included, number, next_line) {
     path = src_root "/" header[name];
     if (expanding[path]) return;
     expanding[path] = 1;
@@ -408,6 +408,13 @@ function emit_deferred(name,    path, guard, line, included, number) {
     number = 0;
     while ((getline line < path) > 0) {
         number++;
+        # Resolve continued includes inside private fragments as in their owner.
+        # Read from the same fragment and count every physical line for #line.
+        while (line ~ /^[ \t]*#[ \t]*include[ \t]+.*\\$/) {
+            if ((getline next_line < path) <= 0) break;
+            line = substr(line, 1, length(line) - 1) next_line;
+            number++;
+        }
         if (emit_metal_include(line)) continue;
         if (line ~ /^[ \t]*#pragma[ \t]+once[ \t]*$/) continue;
         if (line ~ /^[ \t]*#[ \t]*include[ \t]*["<][^">]+[">]/) {
