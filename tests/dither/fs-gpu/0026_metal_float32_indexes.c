@@ -195,6 +195,7 @@ static int
 fs_test_fhedt_indexes(int method)
 {
     static int const sizes[] = {64, 128, 256};
+    static float const deadzone_scales[] = {0.99f, 1.0f, 1.01f};
     float pixels[fs_test_count * 3], palette[SIXEL_PALETTE_MAX * 3];
     unsigned char rgb[SIXEL_PALETTE_MAX * 3] = {0};
     sixel_index_t expect[fs_test_count], actual[fs_test_count];
@@ -207,8 +208,10 @@ fs_test_fhedt_indexes(int method)
     void *service, *object;
     size_t r, i;
     int mode, scan, colors, result;
-    float reciprocal_tap;
+    float reciprocal_tap, sender_green;
     uint32_t rng;
+    SIXELSTATUS status;
+    sixel_index_t second;
 
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
@@ -332,9 +335,8 @@ fs_test_fhedt_indexes(int method)
     }
     if (method == SIXEL_DIFFUSE_SIERRA1 || method == SIXEL_DIFFUSE_SIERRA2 ||
             method == SIXEL_DIFFUSE_SIERRA3) {
-        /* The first tap is the only nonzero contribution. The rounded sum
-         * of squares reaches the deadzone boundary, so the tap must move
-         * the second pixel from black to the green palette entry. */
+        /* The first tap is the only nonzero contribution. At the boundary
+         * and above, the received tap moves the second pixel to green. */
         request.width = 2;
         request.pixel_count = 2;
         request.method_for_scan = SIXEL_SCAN_RASTER;
@@ -358,10 +360,24 @@ fs_test_fhedt_indexes(int method)
             pixels[2] = 0x1.0624dep-7f * reciprocal_tap;
             pixels[4] = 0.09f;
         }
-        if (sixel_gpu_palette_apply(&request) != SIXEL_OK ||
-                actual[0] != 0 || actual[1] != 1) {
-            fprintf(stderr, "FHEDT Sierra deadzone lost the tap\n");
-            goto end;
+        sender_green = pixels[1];
+        for (i = 0; i < sizeof(deadzone_scales) / sizeof(*deadzone_scales);
+                ++i) {
+            pixels[1] = sender_green * deadzone_scales[i];
+            second = i == 0 ? 0 : 1;
+            status = sixel_gpu_palette_apply(&request);
+            if (status != SIXEL_OK) {
+                fprintf(stderr, "FHEDT Sierra deadzone dispatch: %s\n",
+                        sixel_helper_get_additional_message());
+                goto end;
+            }
+            if (actual[0] != 0 || actual[1] != second) {
+                fprintf(stderr, "FHEDT Sierra deadzone case %u: "
+                        "expected 0,%u, Metal %u,%u\n", (unsigned int)i,
+                        (unsigned int)second, (unsigned int)actual[0],
+                        (unsigned int)actual[1]);
+                goto end;
+            }
         }
     }
     result = 0;
