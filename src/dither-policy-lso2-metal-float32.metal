@@ -6,7 +6,7 @@ struct Lso2Float32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin;
-    uint index_tail;
+    uint index_tail, capture_query;
 };
 
 constant int2 lso2_float32_offsets[] = {
@@ -30,7 +30,8 @@ constant int2 lso2_float32_offsets[] = {
 #define LSO2_FP32_LOOKUP_BUFFER \
     device const uchar *lookup [[buffer(10)]], \
     device const packed_float3 *tail [[buffer(11)]], \
-    device uchar *index_tail [[buffer(12)]], LSO2_FP32_CONFIG
+    device uchar *index_tail [[buffer(12)]], \
+    device packed_float3 *queries [[buffer(14)]], LSO2_FP32_CONFIG
 #elif defined(LSO2_FP32_LOOKUP_PROGRAM)
 #define LSO2_FP32_LOOKUP_BUFFER device const uchar *lookup [[buffer(10)]],
 #define LSO2_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
@@ -264,6 +265,9 @@ sixel_gpu_palette_rgbf32_lso2(
         b[pos] = packed_float3(query - float3(palette[index]));
     } else {
 #if defined(LSO2_FP32_CELL_LOOKUP)
+        // Retained comparisons consume the same corrected query as lookup.
+        if (p.capture_query != 0u)
+            queries[pos] = packed_float3(query);
         // No phase reads residuals produced by the final dispatch.
         if (p.step != 7u)
 #endif

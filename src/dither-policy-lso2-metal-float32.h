@@ -17,4 +17,12 @@ void sixel_lso2_rgbf32_prepare_lookup(
 void sixel_lso2_rgbf32_prepare_cell_lookup(
     sixel_gpu_lookup_rgbf32_program_view_t const *);
 
+struct sixel_metal_float32_diffusion_record;
+struct sixel_metal_float32_diffusion_scratch;
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_lso2_metal_float32_record_retained(
+    struct sixel_metal_float32_diffusion_record const *,
+    struct sixel_metal_float32_diffusion_scratch *);
+
 #endif
