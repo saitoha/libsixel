@@ -463,7 +463,56 @@ sixel_burkes_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
     }
 }
 
-/* The caller serializes this scratch until the command completes. Captured
+/* Build the lookup before recording any phase that reads its workspace. */
+static int
+sixel_burkes_rgbf32_record_build(id<MTLCommandBuffer> command,
+    id<MTLComputePipelineState> builder, id<MTLBuffer> palette,
+    id<MTLBuffer> lookup, sixel_gpu_lookup_rgbf32_program_view_t const *program,
+    uint32_t const counts[2])
+{
+    id<MTLComputeCommandEncoder> compute;
+    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
+    uint32_t stage;
+
+    compute = [command computeCommandEncoder];
+    if (compute == nil) return 0;
+    [compute setComputePipelineState:builder];
+    [compute setBuffer:palette offset:0 atIndex:0];
+    [compute setBytes:counts length:2U * sizeof(*counts) atIndex:1];
+    [compute setBuffer:lookup offset:0 atIndex:2];
+    if (program->build_passes == NULL) {
+        if (program->build_threads >
+                [builder maxTotalThreadsPerThreadgroup]) {
+            [compute endEncoding];
+            return 0;
+        }
+        [compute dispatchThreadgroups:
+            MTLSizeMake(program->build_groups, 1, 1)
+            threadsPerThreadgroup:
+                MTLSizeMake(program->build_threads, 1, 1)];
+    } else {
+        [compute setBytes:program->configuration
+                   length:program->configuration_size atIndex:3];
+        for (stage = 0; stage < program->build_pass_count; ++stage) {
+            build_pass = &program->build_passes[stage];
+            if (build_pass->groups == 0U) continue;
+            if (build_pass->threads == 0U || build_pass->threads >
+                    [builder maxTotalThreadsPerThreadgroup]) {
+                [compute endEncoding];
+                return 0;
+            }
+            [compute setBytes:&stage length:sizeof(stage) atIndex:4];
+            [compute dispatchThreadgroups:
+                MTLSizeMake(build_pass->groups, 1, 1)
+                threadsPerThreadgroup:
+                    MTLSizeMake(build_pass->threads, 1, 1)];
+        }
+    }
+    [compute endEncoding];
+    return 1;
+}
+
+/* The caller keeps the scratch until this command completes. The captured
  * samples serve the retained comparison in this command or a later one. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_burkes_metal_float32_record_retained(
@@ -472,19 +521,20 @@ sixel_burkes_metal_float32_record_retained(
 {
     id<MTLComputePipelineState> pipeline, builder;
     id<MTLComputeCommandEncoder> compute;
-    id<MTLBuffer> a, lookup;
+    id<MTLBuffer> residuals, lookup, positions;
     sixel_burkes_rgbf32_params_t params;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
     uint32_t counts[2];
     size_t pixels, bytes, second_plane;
     float deadzone;
     SIXELSTATUS status;
-    int cache;
+    NSUInteger group_width, initial_lanes;
+    int cache, cell, tiled;
 
     program = r->lookup;
-    if (program->tile_edge != 0U || program->build_passes != NULL ||
-            program->configuration != NULL ||
-            !sixel_burkes_rgbf32_prepare(program, 1, &pipeline, &builder))
+    tiled = program != NULL && program->tile_edge != 0U;
+    cell = program != NULL && !tiled;
+    if (!sixel_burkes_rgbf32_prepare(program, cell, &pipeline, &builder))
         return SIXEL_FEATURE_ERROR;
     pixels = (size_t)r->width * r->height;
     bytes = pixels * 3U * sizeof(float);
@@ -493,33 +543,42 @@ sixel_burkes_metal_float32_record_retained(
         [pipeline release];
         return SIXEL_BAD_ARGUMENT;
     }
-    /* The query plane also holds the initial residual generation. */
+    /* With capture, the query plane holds A's initial residuals until the
+     * second cycle replaces them with corrected samples. */
     second_plane = r->queries == nil ? (bytes + 15U) & ~(size_t)15U : 0U;
     cache = bytes <= 32U * 1024U * 1024U;
-    a = sixel_burkes_rgbf32_residual(cache ? &scratch->a : NULL,
+    residuals = sixel_burkes_rgbf32_residual(cache ? &scratch->a : NULL,
         bytes + second_plane);
-    lookup = sixel_burkes_rgbf32_residual(&scratch->workspace,
-        program->workspace_size);
+    lookup = program == NULL
+        ? sixel_burkes_rgbf32_lookup([r->palette contents], r->colors)
+        : tiled ? nil : sixel_burkes_rgbf32_residual(&scratch->workspace,
+            program->workspace_size);
     status = SIXEL_BAD_ALLOCATION;
-    if (a == nil || lookup == nil)
+    if (residuals == nil || (!tiled && lookup == nil))
         goto end;
     status = SIXEL_FEATURE_ERROR;
-    if (r->command.device != g_burkes_rgbf32_device || builder == nil ||
-            program->build_threads > builder.maxTotalThreadsPerThreadgroup)
+    if (r->command.device != g_burkes_rgbf32_device || (cell && builder == nil))
         goto end;
 
     counts[0] = (uint32_t)pixels;
     counts[1] = r->colors;
-    compute = [r->command computeCommandEncoder];
-    if (compute == nil) goto end;
-    [compute setComputePipelineState:builder];
-    [compute setBuffer:r->palette offset:0 atIndex:0];
-    [compute setBytes:counts length:sizeof(counts) atIndex:1];
-    [compute setBuffer:lookup offset:0 atIndex:2];
-    [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
-    [compute endEncoding];
+    if (builder != nil && !sixel_burkes_rgbf32_record_build(r->command,
+            builder, r->palette, lookup, program, counts))
+        goto end;
 
+    positions = cell || tiled ? g_burkes_rgbf32_tile_positions
+                              : g_burkes_rgbf32_positions;
+    initial_lanes = pixels;
+    group_width = pipeline.threadExecutionWidth * 4U;
+    if (tiled) {
+        /* Each tile lookup dispatch needs four complete SIMD groups. */
+        if (group_width != 128U ||
+                group_width > pipeline.maxTotalThreadsPerThreadgroup)
+            goto end;
+        if (r->colors > 32U)
+            initial_lanes = ((r->width + 7U) / 8U) *
+                (NSUInteger)((r->height + 3U) / 4U) * 32U;
+    }
     deadzone = (float)(r->options.diffusion_deadzone / 255.0);
     params = (sixel_burkes_rgbf32_params_t){
         r->width, r->height, r->colors, r->scan == SIXEL_SCAN_SERPENTINE,
@@ -532,26 +591,35 @@ sixel_burkes_metal_float32_record_retained(
     [compute setComputePipelineState:pipeline];
     [compute setBuffer:r->pixels offset:0 atIndex:0];
     [compute setBuffer:r->palette offset:0 atIndex:1];
-    [compute setBuffer:r->queries != nil ? r->queries : a
+    [compute setBuffer:r->queries != nil ? r->queries : residuals
                   offset:0 atIndex:2];
-    [compute setBuffer:a offset:second_plane atIndex:3];
+    [compute setBuffer:residuals offset:second_plane atIndex:3];
     [compute setBuffer:r->indexes offset:0 atIndex:4];
     [compute setBuffer:g_burkes_rgbf32_phase offset:0 atIndex:5];
-    [compute setBuffer:g_burkes_rgbf32_tile_positions offset:0 atIndex:6];
+    [compute setBuffer:positions offset:0 atIndex:6];
     [compute setBuffer:r->failure offset:0 atIndex:8];
-    [compute setBuffer:lookup offset:0 atIndex:10];
-    [compute setBuffer:r->pixels offset:0 atIndex:11];
-    [compute setBuffer:r->indexes offset:0 atIndex:12];
-    sixel_burkes_rgbf32_record_phases(compute, &params, pixels,
-        pipeline.threadExecutionWidth * 4U);
+    if (tiled) {
+        [compute setBuffer:r->pixels offset:0 atIndex:10];
+    } else {
+        [compute setBuffer:lookup offset:0 atIndex:10];
+        if (cell) {
+            [compute setBuffer:r->pixels offset:0 atIndex:11];
+            [compute setBuffer:r->indexes offset:0 atIndex:12];
+            if (program->configuration != NULL)
+                [compute setBytes:program->configuration
+                           length:program->configuration_size atIndex:13];
+        }
+    }
+    sixel_burkes_rgbf32_record_phases(compute, &params, initial_lanes,
+        group_width);
     [compute endEncoding];
     sixel_trace_topic_message("palette_resident",
         "LSXMETALRECORD1|precision=float32|dither=burkes|lookup=%s|phases=8",
-        program->logical_name);
+        program == NULL ? "none" : program->logical_name);
     status = SIXEL_OK;
 end:
     [lookup release];
-    [a release];
+    [residuals release];
     [builder release];
     [pipeline release];
     return status;
@@ -568,8 +636,7 @@ sixel_burkes_rgbf32_run(sixel_gpu_burkes_rgbf32_request_t const *r,
     id<MTLBuffer> direct, a, b, invalid, lookup;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
-    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
-    uint32_t counts[2], stage;
+    uint32_t counts[2];
     uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
@@ -671,43 +738,9 @@ sixel_burkes_rgbf32_run(sixel_gpu_burkes_rgbf32_request_t const *r,
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_burkes_rgbf32_queue commandBuffer];
-    if (rebuild) {
-        compute = [command computeCommandEncoder];
-        if (compute == nil) goto end;
-        [compute setComputePipelineState:builder];
-        [compute setBuffer:palette offset:0 atIndex:0];
-        [compute setBytes:counts length:sizeof(counts) atIndex:1];
-        [compute setBuffer:lookup offset:0 atIndex:2];
-        if (program->build_passes == NULL) {
-            if (program->build_threads >
-                    [builder maxTotalThreadsPerThreadgroup]) {
-                [compute endEncoding];
-                goto end;
-            }
-            [compute dispatchThreadgroups:
-                MTLSizeMake(program->build_groups, 1, 1)
-                threadsPerThreadgroup:
-                    MTLSizeMake(program->build_threads, 1, 1)];
-        } else {
-            [compute setBytes:program->configuration
-                       length:program->configuration_size atIndex:3];
-            for (stage = 0; stage < program->build_pass_count; ++stage) {
-                build_pass = &program->build_passes[stage];
-                if (build_pass->groups == 0U) continue;
-                if (build_pass->threads == 0U || build_pass->threads >
-                        [builder maxTotalThreadsPerThreadgroup]) {
-                    [compute endEncoding];
-                    goto end;
-                }
-                [compute setBytes:&stage length:sizeof(stage) atIndex:4];
-                [compute dispatchThreadgroups:
-                    MTLSizeMake(build_pass->groups, 1, 1)
-                    threadsPerThreadgroup:
-                        MTLSizeMake(build_pass->threads, 1, 1)];
-            }
-        }
-        [compute endEncoding];
-    }
+    if (rebuild && !sixel_burkes_rgbf32_record_build(command, builder,
+            palette, lookup, program, counts))
+        goto end;
     group_width = [pipeline threadExecutionWidth] * 4U;
     if (tiled && (group_width != 128U ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
