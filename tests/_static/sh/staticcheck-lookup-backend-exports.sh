@@ -44,25 +44,37 @@ if test -s "$forbidden"; then
     exit 1
 fi
 
-# Every WebGPU byte provider passes through sixel_webgpu_check_lookup.
-# Zero-initializing the view cannot substitute for its plan metadata.
+# The WebGPU validator needs the palette metadata and the plan's query kind.
+# Report the provider and missing fields before the runtime GPU tests.
 awk '
 /^[[:alnum:]_]+_describe\(sixel_gpu_lookup_plan_interface_t/ {
     describe = 1
-    views++
+    views[FILENAME]++
+}
+describe && /^[[:space:]]*view->palette[[:space:]]*=[^=]/ { palette = 1 }
+describe && /^[[:space:]]*view->palette_size[[:space:]]*=[^=]/ { size = 1 }
+describe && /^[[:space:]]*view->ncolors[[:space:]]*=[^=]/ { count = 1 }
+describe && /^[[:space:]]*view->query_kind[[:space:]]*=[[:space:]]*[[:alnum:]_]+->query_kind[[:space:]]*;/ {
+    kind = 1
 }
 /^}/ && describe {
-    if (!palette || !size || !count || !kind) {
-        print "# " FILENAME ": incomplete WebGPU lookup program view"
+    missing = (palette ? "" : " palette") (size ? "" : " palette_size") \
+        (count ? "" : " ncolors") (kind ? "" : " plan query_kind")
+    if (missing != "") {
+        print "# " FILENAME ": missing WebGPU lookup metadata:" missing
         bad = 1
     }
     describe = palette = size = count = kind = 0
 }
-describe && /view->palette[[:space:]]*=/ { palette = 1 }
-describe && /view->palette_size[[:space:]]*=/ { size = 1 }
-describe && /view->ncolors[[:space:]]*=/ { count = 1 }
-describe && /view->query_kind[[:space:]]*=/ { kind = 1 }
-END { exit bad || describe || views != ARGC - 1 }
+END {
+    for (i = 1; i < ARGC; i++) {
+        if (views[ARGV[i]] != 1) {
+            print "# " ARGV[i] ": expected one WebGPU lookup descriptor"
+            bad = 1
+        }
+    }
+    exit bad || describe
+}
 ' "$src_root"/src/lookup-policy-*-webgpu-8bit.c || {
     echo "not ok 1 - WebGPU lookup providers describe complete program views"
     exit 1
