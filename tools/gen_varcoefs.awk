@@ -2,9 +2,13 @@
 # gen_varcoefs.awk
 # Usage:
 #   awk -f gen_varcoefs.awk var_coefs.key > var_coefs.h
+# From the repository root, regenerate the CPU LSO2 table with
+#   LC_ALL=C awk -f tools/gen_varcoefs.awk src/lso2.key > src/lso2.h
 #
 # Input format (*.key):
-#   g  w10  w20  wm11  w01  w11  w02   (g in [0..255], weights may be int or float)
+#   g  w10  w20  wm11  w01  w11  w02  cr
+#   g is in [0..255]. The six weights define the stencil shape, and cr
+#   sets the fraction of the error distributed to those taps.
 #   Lines starting with '#' are comments.
 #
 #         curr  w10  w20

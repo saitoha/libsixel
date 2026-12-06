@@ -1397,5 +1397,5 @@ $(webgpu_consumers): $(webgpu_headers)
 endif
 
 EXTRA_DIST += dither-diffusion-webgpu.h
-EXTRA_DIST += $(webgpu_shaders) lso2-gpu.key $(SIXEL_METAL_INPUTS) generated-metal/meson.build \
+EXTRA_DIST += $(webgpu_shaders) lso2.key lso2-gpu.key $(SIXEL_METAL_INPUTS) generated-metal/meson.build \
     $(SIXEL_VULKAN_INPUTS) generated-vulkan/meson.build

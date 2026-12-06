@@ -2635,7 +2635,7 @@ libsixel_la_LIBADD = $(FLOAT_LOOKUP_LIB) -lm \
 dist_man_MANS = $(srcdir)/sixel.5
 EXTRA_DIST = $(srcdir)/rgblookup.gperf $(srcdir)/classid-factory.gperf \
 	$(srcdir)/classid-service.gperf dither-diffusion-webgpu.h \
-	$(webgpu_shaders) lso2-gpu.key $(SIXEL_METAL_INPUTS) \
+	$(webgpu_shaders) lso2.key lso2-gpu.key $(SIXEL_METAL_INPUTS) \
 	generated-metal/meson.build $(SIXEL_VULKAN_INPUTS) \
 	generated-vulkan/meson.build
 GPERF_OPT = --ignore-case --language=ANSI-C

@@ -171,6 +171,7 @@ clamp_test_kernel(int method)
     float seen[12];
     double grid[4] = { .95, 1.1, .603125, .7669921875 };
     double expected[3] = { 1.1, 1.1, 1.1 };
+    double threshold;
     int pixelformat;
     float last[3] = { 0.0f, 0.0f, 0.0f };
     unsigned char palette[6] = { 0, 0, 0, 255, 255, 255 };
@@ -182,6 +183,7 @@ clamp_test_kernel(int method)
     int serpentine;
 
     pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
+    threshold = 1.1;
     spatial = method >= 12;
     serpentine = method == 13;
     if (spatial) {
@@ -195,6 +197,13 @@ clamp_test_kernel(int method)
         }
         for (n = 0; n < 3; ++n) {
             expected[n] = grid[3];
+        }
+    }
+    if (method >= 8) {
+        /* The tuned LSO2 right tap crosses 1.05 for this input. */
+        threshold = 1.05;
+        for (n = 0; n < 3; ++n) {
+            expected[n] = threshold;
         }
     }
     if (method >= 9) {
@@ -229,7 +238,7 @@ clamp_test_kernel(int method)
     }
     sixel_dither_set_palette(dither, palette);
     status = sixel_dither_set_clamp_policy(dither,
-        SIXEL_DITHER_CLAMP_SOFT, 1.1);
+        SIXEL_DITHER_CLAMP_SOFT, threshold);
     if (SIXEL_FAILED(status)) {
         goto end;
     }
