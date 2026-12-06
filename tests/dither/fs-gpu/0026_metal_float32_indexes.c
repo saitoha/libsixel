@@ -505,7 +505,12 @@ fs_test_metal_float32_indexes(char const *mode)
             request.ncolors = tile_sizes[pass];
             status = tile_lookup->vtbl->describe_program(tile_lookup,
                 request.ncolors, &program);
-            if (status != SIXEL_OK) goto end;
+            if (status != SIXEL_OK) {
+                fprintf(stderr, "%s\n",
+                        sixel_helper_get_additional_message());
+                if (status == SIXEL_NOT_IMPLEMENTED) result = 77;
+                goto end;
+            }
             request.lookup_program = &program;
         }
         if (cell_lookup != NULL) {

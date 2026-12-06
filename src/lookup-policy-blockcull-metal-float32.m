@@ -43,6 +43,9 @@ static pthread_mutex_t blockcull_fp32_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLDevice> blockcull_fp32_device;
 static id<MTLCommandQueue> blockcull_fp32_queue;
 static id<MTLComputePipelineState> blockcull_fp32_pipeline;
+/* Pipeline geometry cannot change for this device. Cache a refusal so
+ * unsupported hardware does not recompile the same shader every frame. */
+static char blockcull_fp32_geometry_error[192];
 static id<MTLBuffer> blockcull_fp32_input;
 static id<MTLBuffer> blockcull_fp32_output;
 static id<MTLBuffer> blockcull_fp32_masks;
@@ -71,7 +74,7 @@ blockcull_fp32_report(char const *message, NSError *error)
     sixel_helper_set_additional_message(message);
 }
 
-static int
+static SIXELSTATUS
 blockcull_fp32_prepare(int report_error)
 {
     NSMutableString *source;
@@ -80,9 +83,16 @@ blockcull_fp32_prepare(int report_error)
     id<MTLFunction> function;
     NSError *error;
     size_t i;
+    NSUInteger simd_width, max_threads;
 
     if (blockcull_fp32_pipeline != nil) {
-        return 1;
+        return SIXEL_OK;
+    }
+    if (blockcull_fp32_geometry_error[0] != '\0') {
+        if (report_error) {
+            blockcull_fp32_report(blockcull_fp32_geometry_error, nil);
+        }
+        return SIXEL_NOT_IMPLEMENTED;
     }
     if (blockcull_fp32_device == nil) {
         blockcull_fp32_device = MTLCreateSystemDefaultDevice();
@@ -95,7 +105,7 @@ blockcull_fp32_prepare(int report_error)
             blockcull_fp32_report("gpu palette apply: Metal is unavailable",
                                   nil);
         }
-        return 0;
+        return SIXEL_FEATURE_ERROR;
     }
 
     source = [NSMutableString string];
@@ -125,20 +135,33 @@ blockcull_fp32_prepare(int report_error)
     }
     [function release];
     [library release];
-    if ([blockcull_fp32_pipeline threadExecutionWidth] !=
-            blockcull_fp32_simd_width ||
-        [blockcull_fp32_pipeline maxTotalThreadsPerThreadgroup] <
-            blockcull_fp32_group_width) {
-        [blockcull_fp32_pipeline release];
-        blockcull_fp32_pipeline = nil;
+    if (blockcull_fp32_pipeline == nil) {
         if (report_error) {
             blockcull_fp32_report(
-                "gpu palette apply: Metal FP32 blockcull pipeline unavailable",
+                "gpu palette apply: could not build Metal FP32 blockcull",
                 error);
         }
-        return 0;
+        return SIXEL_FEATURE_ERROR;
     }
-    return 1;
+    simd_width = [blockcull_fp32_pipeline threadExecutionWidth];
+    max_threads = [blockcull_fp32_pipeline maxTotalThreadsPerThreadgroup];
+    if (simd_width != blockcull_fp32_simd_width ||
+            max_threads < blockcull_fp32_group_width) {
+        [blockcull_fp32_pipeline release];
+        blockcull_fp32_pipeline = nil;
+        (void)snprintf(blockcull_fp32_geometry_error,
+                       sizeof(blockcull_fp32_geometry_error),
+            "gpu palette apply: Metal FP32 blockcull needs %u SIMD lanes and "
+            "%u threads per group (device: %lu lanes, %lu max threads)",
+            (unsigned int)blockcull_fp32_simd_width,
+            (unsigned int)blockcull_fp32_group_width,
+            (unsigned long)simd_width, (unsigned long)max_threads);
+        if (report_error) {
+            blockcull_fp32_report(blockcull_fp32_geometry_error, nil);
+        }
+        return SIXEL_NOT_IMPLEMENTED;
+    }
+    return SIXEL_OK;
 }
 
 void
@@ -260,10 +283,11 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
     prefix = nil;
     (void)pthread_mutex_lock(&blockcull_fp32_lock);
     @autoreleasepool {
-        if (!blockcull_fp32_prepare(1)) {
-            status = SIXEL_FEATURE_ERROR;
+        status = blockcull_fp32_prepare(1);
+        if (status != SIXEL_OK) {
             goto end;
         }
+        status = SIXEL_RUNTIME_ERROR;
         if (bytes > [blockcull_fp32_device maxBufferLength]) {
             status = SIXEL_BAD_ARGUMENT;
             goto end;
@@ -364,11 +388,22 @@ static SIXELSTATUS
 blockcull_fp32_describe(sixel_gpu_blockcull_rgbf32_interface_t const *self,
     int colors, sixel_gpu_lookup_rgbf32_program_view_t *view)
 {
+    SIXELSTATUS status;
+
     (void)self;
     if (view == NULL || colors < 1 || colors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
-    memset(view, 0, sizeof(*view));
+    /* Fused consumers use the same 32-lane candidate layout. Reject
+     * unsupported devices before publishing the shader fragment. */
+    (void)pthread_mutex_lock(&blockcull_fp32_lock);
+    @autoreleasepool {
+        status = blockcull_fp32_prepare(1);
+    }
+    (void)pthread_mutex_unlock(&blockcull_fp32_lock);
+    if (status != SIXEL_OK) {
+        return status;
+    }
     memset(view, 0, sizeof(*view));
     view->logical_name = "blockcull";
     view->chunks = blockcull_fp32_query_source;
