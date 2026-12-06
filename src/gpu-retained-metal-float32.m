@@ -22,6 +22,9 @@
 #include "dither-policy-jajuni-metal-float32.h"
 #include "dither-policy-stucki-metal-float32.h"
 #include "dither-policy-burkes-metal-float32.h"
+#include "dither-policy-sierra1-metal-float32.h"
+#include "dither-policy-sierra2-metal-float32.h"
+#include "dither-policy-sierra3-metal-float32.h"
 #include "dither-policy-private.h"
 #include "gpu-retained-metal-float32.h"
 #include "gpu-palette.h"
@@ -55,6 +58,9 @@ static sixel_metal_float32_diffusion_scratch_t g_retained_atkinson_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_retained_jajuni_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_retained_stucki_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_retained_burkes_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_retained_sierra1_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_retained_sierra2_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_retained_sierra3_scratch;
 static id<MTLBuffer> g_retained_noise, g_retained_gradient;
 static char const *const *g_retained_component;
 static char const *const *g_retained_exhaustive_component;
@@ -321,7 +327,8 @@ sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
         (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_ATKINSON ||
          method == SIXEL_DIFFUSE_JAJUNI || method == SIXEL_DIFFUSE_STUCKI ||
-         method == SIXEL_DIFFUSE_BURKES);
+         method == SIXEL_DIFFUSE_BURKES || method == SIXEL_DIFFUSE_SIERRA1 ||
+         method == SIXEL_DIFFUSE_SIERRA2 || method == SIXEL_DIFFUSE_SIERRA3);
 }
 
 SIXEL_INTERNAL_API int
@@ -675,6 +682,18 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                     status = sixel_burkes_metal_float32_record_retained(
                         &diffusion, &g_retained_burkes_scratch);
                     break;
+                case SIXEL_DIFFUSE_SIERRA1:
+                    status = sixel_sierra1_metal_float32_record_retained(
+                        &diffusion, &g_retained_sierra1_scratch);
+                    break;
+                case SIXEL_DIFFUSE_SIERRA2:
+                    status = sixel_sierra2_metal_float32_record_retained(
+                        &diffusion, &g_retained_sierra2_scratch);
+                    break;
+                case SIXEL_DIFFUSE_SIERRA3:
+                    status = sixel_sierra3_metal_float32_record_retained(
+                        &diffusion, &g_retained_sierra3_scratch);
+                    break;
                 default:
                     status = SIXEL_BAD_ARGUMENT;
                     break;
@@ -934,6 +953,15 @@ sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *dither,
         break;
     case SIXEL_DIFFUSE_BURKES:
         component.label = "burkes";
+        break;
+    case SIXEL_DIFFUSE_SIERRA1:
+        component.label = "sierra1";
+        break;
+    case SIXEL_DIFFUSE_SIERRA2:
+        component.label = "sierra2";
+        break;
+    case SIXEL_DIFFUSE_SIERRA3:
+        component.label = "sierra3";
         break;
     default:
         return SIXEL_BAD_ARGUMENT;

@@ -6,7 +6,7 @@ struct Sierra1Float32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint index_tail;
+    uint index_tail, capture_query;
 };
 
 constant int2 sierra1_float32_offsets[] = {
@@ -127,6 +127,7 @@ sixel_gpu_palette_rgbf32_sierra1(
     constant Sierra1Float32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     SIERRA1_FP32_LOOKUP_BUFFER
+    device packed_float3 *queries [[buffer(14)]],
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     uint lane [[thread_position_in_grid]],
     uint group [[simdgroup_index_in_threadgroup]],
@@ -187,7 +188,7 @@ sixel_gpu_palette_rgbf32_sierra1(
     uint pos = y * p.width + x;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(SIERRA1_FP32_CELL_LOOKUP)
         if (x >= 1u && x + 1u < p.width && y >= 1u) {
             // Check the whole stencil once for interior pixels.
             int direction = p.serpentine && (y & 1u) ? -1 : 1;
@@ -244,6 +245,8 @@ sixel_gpu_palette_rgbf32_sierra1(
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;
     }
+    if (!initialize && cycle != 0u && p.capture_query)
+        queries[pos] = query;
     if (initialize) {
         a[pos] = query - float3(palette[index]);
         return;

@@ -22,7 +22,7 @@ typedef struct sixel_sierra1_rgbf32_params {
     uint32_t width, height, colors, serpentine;
     uint32_t step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint32_t index_tail;
+    uint32_t index_tail, capture_query;
 } sixel_sierra1_rgbf32_params_t;
 
 static pthread_mutex_t g_sierra1_rgbf32_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -443,6 +443,118 @@ sixel_sierra1_rgbf32_release_residuals(void)
 #endif
 }
 
+static void
+sixel_sierra1_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
+    sixel_sierra1_rgbf32_params_t *params, NSUInteger initial_lanes,
+    NSUInteger group_width)
+{
+    NSUInteger pass, lanes, groups, phase_lanes;
+
+    phase_lanes = (NSUInteger)params->tiles_x *
+        ((params->height + 63U) / 64U) * 1024U;
+    for (pass = 0; pass < 9; ++pass) {
+        params->step = pass == 0 ? 8U : (uint32_t)(pass - 1U);
+        lanes = pass == 0 ? initial_lanes : phase_lanes;
+        groups = (lanes + group_width - 1U) / group_width;
+        [compute setBytes:params length:sizeof(*params) atIndex:7];
+        [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(group_width, 1, 1)];
+    }
+}
+
+/* The retained owner serializes this scratch until the command completes.
+ * It supplies shared output planes and appends the comparison dispatch. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_sierra1_metal_float32_record_retained(
+    sixel_metal_float32_diffusion_record_t const *r,
+    sixel_metal_float32_diffusion_scratch_t *scratch)
+{
+    id<MTLComputePipelineState> pipeline, builder;
+    id<MTLComputeCommandEncoder> compute;
+    id<MTLBuffer> a, lookup;
+    sixel_sierra1_rgbf32_params_t params;
+    sixel_gpu_lookup_rgbf32_program_view_t const *program;
+    uint32_t counts[2];
+    size_t pixels, bytes, second_plane;
+    float deadzone;
+    SIXELSTATUS status;
+    int cache;
+
+    program = r->lookup;
+    pixels = (size_t)r->width * r->height;
+    bytes = pixels * 3U * sizeof(float);
+    if (bytes > SIZE_MAX / 2U - 15U)
+        return SIXEL_BAD_ARGUMENT;
+    second_plane = (bytes + 15U) & ~(size_t)15U;
+    if (bytes + second_plane > r->command.device.maxBufferLength ||
+            program->workspace_size > r->command.device.maxBufferLength ||
+            program->tile_edge != 0U || program->build_passes != NULL ||
+            program->configuration != NULL ||
+            !sixel_sierra1_rgbf32_prepare(program, 1, &pipeline, &builder))
+        return SIXEL_FEATURE_ERROR;
+    cache = bytes <= 32U * 1024U * 1024U;
+    a = sixel_sierra1_rgbf32_residual(cache ? &scratch->a : NULL,
+        bytes + second_plane);
+    lookup = sixel_sierra1_rgbf32_residual(&scratch->workspace,
+        program->workspace_size);
+    status = SIXEL_BAD_ALLOCATION;
+    if (a == nil || lookup == nil)
+        goto end;
+    status = SIXEL_FEATURE_ERROR;
+    if (r->command.device != g_sierra1_rgbf32_device || builder == nil ||
+            program->build_threads > builder.maxTotalThreadsPerThreadgroup)
+        goto end;
+
+    counts[0] = (uint32_t)pixels;
+    counts[1] = r->colors;
+    compute = [r->command computeCommandEncoder];
+    if (compute == nil) goto end;
+    [compute setComputePipelineState:builder];
+    [compute setBuffer:r->palette offset:0 atIndex:0];
+    [compute setBytes:counts length:sizeof(counts) atIndex:1];
+    [compute setBuffer:lookup offset:0 atIndex:2];
+    [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
+    [compute endEncoding];
+
+    deadzone = (float)(r->options.diffusion_deadzone / 255.0);
+    params = (sixel_sierra1_rgbf32_params_t){
+        r->width, r->height, r->colors, r->scan == SIXEL_SCAN_SERPENTINE,
+        0, (r->width + 63U) / 64U, (uint32_t)r->options.clamp_policy,
+        (uint32_t)pixels, (float)(r->options.clamp_threshold - 1.0),
+        deadzone * deadzone, (uint32_t)pixels, r->queries != nil
+    };
+    compute = [r->command computeCommandEncoder];
+    if (compute == nil) goto end;
+    [compute setComputePipelineState:pipeline];
+    [compute setBuffer:r->pixels offset:0 atIndex:0];
+    [compute setBuffer:r->palette offset:0 atIndex:1];
+    [compute setBuffer:a offset:0 atIndex:2];
+    [compute setBuffer:a offset:second_plane atIndex:3];
+    [compute setBuffer:r->indexes offset:0 atIndex:4];
+    [compute setBuffer:g_sierra1_rgbf32_phase offset:0 atIndex:5];
+    [compute setBuffer:g_sierra1_rgbf32_tile_positions offset:0 atIndex:6];
+    [compute setBuffer:r->failure offset:0 atIndex:8];
+    [compute setBuffer:lookup offset:0 atIndex:10];
+    [compute setBuffer:r->pixels offset:0 atIndex:11];
+    [compute setBuffer:r->indexes offset:0 atIndex:12];
+    [compute setBuffer:r->queries != nil ? r->queries : r->pixels
+                  offset:0 atIndex:14];
+    sixel_sierra1_rgbf32_record_phases(compute, &params, pixels,
+        pipeline.threadExecutionWidth * 4U);
+    [compute endEncoding];
+    sixel_trace_topic_message("palette_resident",
+        "LSXMETALRECORD1|precision=float32|dither=sierra1|lookup=%s|phases=8",
+        program->logical_name);
+    status = SIXEL_OK;
+end:
+    [lookup release];
+    [a release];
+    [builder release];
+    [pipeline release];
+    return status;
+}
+
 /* Encode both cycles in one command buffer. Serial dispatches publish each
  * phase's residuals before another phase reads the updated generation. */
 static SIXELSTATUS
@@ -459,7 +571,7 @@ sixel_sierra1_rgbf32_run(sixel_gpu_sierra1_rgbf32_request_t const *r,
     uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
-    NSUInteger pass, lanes, groups, group_width, phase_lanes, initial_lanes;
+    NSUInteger group_width, initial_lanes;
     size_t bytes, borrowed_bytes, palette_bytes, direct_bytes;
     SIXELSTATUS status;
     int tiled, rebuild, trace_wait, cache_scratch;
@@ -594,8 +706,6 @@ sixel_sierra1_rgbf32_run(sixel_gpu_sierra1_rgbf32_request_t const *r,
         }
         [compute endEncoding];
     }
-    phase_lanes = (NSUInteger)params->tiles_x *
-        ((params->height + 63U) / 64U) * 1024U;
     group_width = [pipeline threadExecutionWidth] * 4U;
     if (tiled && (group_width != 128U ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
@@ -626,6 +736,7 @@ sixel_sierra1_rgbf32_run(sixel_gpu_sierra1_rgbf32_request_t const *r,
     [compute setBuffer:g_sierra1_rgbf32_phase offset:0 atIndex:5];
     [compute setBuffer:positions offset:0 atIndex:6];
     [compute setBuffer:invalid offset:0 atIndex:8];
+    [compute setBuffer:pixels offset:0 atIndex:14];
     if (tiled) {
         [compute setBuffer:upload == nil ? pixels : upload
                     offset:0 atIndex:10];
@@ -642,14 +753,8 @@ sixel_sierra1_rgbf32_run(sixel_gpu_sierra1_rgbf32_request_t const *r,
             }
         }
     }
-    for (pass = 0; pass < 9; ++pass) {
-        params->step = pass == 0 ? 8U : (uint32_t)(pass - 1U);
-        lanes = pass == 0 ? initial_lanes : phase_lanes;
-        groups = (lanes + group_width - 1U) / group_width;
-        [compute setBytes:params length:sizeof(*params) atIndex:7];
-        [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(group_width, 1, 1)];
-    }
+    sixel_sierra1_rgbf32_record_phases(compute, params, initial_lanes,
+        group_width);
     [compute endEncoding];
     trace_wait = cell && sixel_trace_topic_is_enabled("gpu_wait");
     submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
@@ -769,6 +874,7 @@ sixel_sierra1_rgbf32_apply_to(sixel_gpu_sierra1_rgbf32_request_t const *r,
         }
     }
     count = (size_t)r->width * (size_t)r->height;
+    params.capture_query = 0;
     params.width = (uint32_t)r->width;
     params.height = (uint32_t)r->height;
     params.colors = (uint32_t)r->ncolors;
