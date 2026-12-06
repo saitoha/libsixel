@@ -22,17 +22,24 @@ constant float atkinson_float32_weights[] = {
 #define ATKINSON_FP32_NEAREST(q) \
     lookup_rgbf32_tile_nearest(q, palette, p.colors, candidates[group], \
                               simd, true)
-#elif defined(ATKINSON_FP32_CELL_LOOKUP)
+#elif defined(ATKINSON_FP32_PACKED_PHASES)
 #if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
 #define ATKINSON_FP32_CONFIG constant uchar *config [[buffer(13)]],
 #define ATKINSON_FP32_NEAREST(q) \
     lookup_rgbf32(q, palette, p.colors, lookup, config)
-#else
+#elif defined(ATKINSON_FP32_LOOKUP_PROGRAM)
 #define ATKINSON_FP32_CONFIG
 #define ATKINSON_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#else
+#define ATKINSON_FP32_CONFIG
+#define ATKINSON_FP32_NEAREST(q) atkinson_float32_nearest(q, lookup, p.colors)
 #endif
-#define ATKINSON_FP32_LOOKUP_BUFFER \
-    device const uchar *lookup [[buffer(10)]], \
+#ifdef ATKINSON_FP32_LOOKUP_PROGRAM
+#define ATKINSON_FP32_TABLE device const uchar *lookup [[buffer(10)]],
+#else
+#define ATKINSON_FP32_TABLE constant float4 *lookup [[buffer(10)]],
+#endif
+#define ATKINSON_FP32_LOOKUP_BUFFER ATKINSON_FP32_TABLE \
     device const packed_float3 *tail [[buffer(11)]], \
     device uchar *index_tail [[buffer(12)]], ATKINSON_FP32_CONFIG
 #elif defined(ATKINSON_FP32_LOOKUP_PROGRAM)
@@ -41,6 +48,9 @@ constant float atkinson_float32_weights[] = {
 #else
 #define ATKINSON_FP32_LOOKUP_BUFFER constant float4 *lookup [[buffer(10)]],
 #define ATKINSON_FP32_NEAREST(q) atkinson_float32_nearest(q, lookup, p.colors)
+#endif
+
+#if !defined(ATKINSON_FP32_LOOKUP_PROGRAM)
 /* Score four palette entries at once. Lane minima keep the earliest
  * entry on ties, then the final reduction resolves ties across lanes. */
 static uint
@@ -89,8 +99,6 @@ atkinson_float32_candidate(float3 source, float3 incoming,
     if (all(value >= lo) && all(value <= hi)) {
         return value;
     }
-    // In-bounds corrections already have unit scale.
-    if (all(value >= lo) && all(value <= hi)) return value;
     float scale = 1.0f;
     for (uint channel = 0; channel < 3u; ++channel) {
         if (value[channel] < lo[channel]) {
@@ -104,7 +112,7 @@ atkinson_float32_candidate(float3 source, float3 incoming,
     return source + incoming * scale;
 }
 
-#if defined(ATKINSON_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(ATKINSON_FP32_PACKED_PHASES)
 template <bool Interior>
 static float3 atkinson_float32_incoming(
     device const packed_float3 *a, device const packed_float3 *b,
@@ -148,7 +156,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     device packed_float3 *b [[buffer(3)]],
     device uchar *indexes [[buffer(4)]],
     constant uchar *phase [[buffer(5)]],
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_PACKED_PHASES)
     constant uint2 *positions [[buffer(6)]],
 #else
     constant uint *positions [[buffer(6)]],
@@ -171,7 +179,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     bool initialize = p.step == 8u;
     uint x;
     uint y;
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_PACKED_PHASES)
     uint earlier = 0u;
 #endif
     if (initialize) {
@@ -191,7 +199,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     } else {
         uint tile = lane / 1024u;
         uint entry = (p.step % 4u) * 1024u + lane % 1024u;
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_PACKED_PHASES)
         uint packed = p.serpentine != 0u ? positions[entry].y
                                          : positions[entry].x;
         uint position = packed & 4095u;
@@ -212,7 +220,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     uint cycle = p.step / 4u;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
-#if defined(ATKINSON_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(ATKINSON_FP32_PACKED_PHASES)
         if (x >= 2u && x + 2u < p.width && y >= 2u)
             incoming = atkinson_float32_incoming<true>(a, b, queries, indexes,
                 palette, x, y, earlier, cycle, p);
@@ -227,7 +235,7 @@ sixel_gpu_palette_rgbf32_atkinson(
             int sx = int(x) - direction * atkinson_float32_offsets[i].x;
             if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
             uint sender = uint(sy) * p.width + uint(sx);
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_PACKED_PHASES)
             uint version = cycle ^ ((earlier >> i) & 1u);
 #else
             uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
@@ -241,7 +249,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
     if (active) {
-#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(ATKINSON_FP32_CELL_LOOKUP)
+#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(ATKINSON_FP32_PACKED_PHASES)
         float3 src = pos < p.source_tail ? float3(source[pos])
                                        : float3(tail[pos - p.source_tail]);
 #else
@@ -268,7 +276,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     } else {
         if (p.capture_query)
             queries[pos] = query;
-#if defined(ATKINSON_FP32_CELL_LOOKUP)
+#if defined(ATKINSON_FP32_PACKED_PHASES)
         // Captured queries and their published indexes carry the same final
         // residuals. The last phase has no subsequent reader.
         if (!p.capture_query && p.step != 7u)
@@ -276,7 +284,7 @@ sixel_gpu_palette_rgbf32_atkinson(
         {
             a[pos] = query - float3(palette[index]);
         }
-#if defined(ATKINSON_FP32_CELL_LOOKUP)
+#if defined(ATKINSON_FP32_PACKED_PHASES) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
         device uchar *out = pos < p.index_tail ? indexes + pos
             : index_tail + (pos - p.index_tail);
         *out = uchar(index);
