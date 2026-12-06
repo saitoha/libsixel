@@ -172,7 +172,11 @@ sixel_gpu_retained_metal_float32_fs_supports(int lookup)
         lookup == SIXEL_LUT_POLICY_5BIT ||
         lookup == SIXEL_LUT_POLICY_6BIT ||
         lookup == SIXEL_LUT_POLICY_GRIDLUT ||
-        lookup == SIXEL_LUT_POLICY_CERTLUT;
+        lookup == SIXEL_LUT_POLICY_CERTLUT ||
+        lookup == SIXEL_LUT_POLICY_EYTZINGER ||
+        lookup == SIXEL_LUT_POLICY_RBC ||
+        lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
+        lookup == SIXEL_LUT_POLICY_DELAUNAY;
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
@@ -513,22 +517,13 @@ sixel_gpu_retained_metal_float32_prepare(
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 {
-    if (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_LSO2) {
-        return lookup == SIXEL_LUT_POLICY_ORDERED ||
-            lookup == SIXEL_LUT_POLICY_VPTREE ||
-            lookup == SIXEL_LUT_POLICY_5BIT ||
-            lookup == SIXEL_LUT_POLICY_6BIT ||
-            lookup == SIXEL_LUT_POLICY_GRIDLUT ||
-            lookup == SIXEL_LUT_POLICY_CERTLUT ||
-            (method == SIXEL_DIFFUSE_LSO2 &&
-             (lookup == SIXEL_LUT_POLICY_EYTZINGER ||
-              lookup == SIXEL_LUT_POLICY_RBC ||
-              lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
-              lookup == SIXEL_LUT_POLICY_DELAUNAY ||
-              lookup == SIXEL_LUT_POLICY_NONE ||
-              lookup == SIXEL_LUT_POLICY_BLOCKCULL ||
-              lookup == SIXEL_LUT_POLICY_FHEDT));
-    }
+    if (method == SIXEL_DIFFUSE_FS)
+        return sixel_gpu_retained_metal_float32_fs_supports(lookup);
+    if (method == SIXEL_DIFFUSE_LSO2)
+        return sixel_gpu_retained_metal_float32_fs_supports(lookup) ||
+            lookup == SIXEL_LUT_POLICY_NONE ||
+            lookup == SIXEL_LUT_POLICY_BLOCKCULL ||
+            lookup == SIXEL_LUT_POLICY_FHEDT;
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
         (method == SIXEL_DIFFUSE_ATKINSON ||
