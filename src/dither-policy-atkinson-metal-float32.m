@@ -38,15 +38,15 @@ static uint32_t g_atkinson_rgbf32_cells_key_counts[2];
 static float g_atkinson_rgbf32_cells_key_palette[3 * SIXEL_PALETTE_MAX];
 static id<MTLDevice> g_atkinson_rgbf32_device;
 static id<MTLCommandQueue> g_atkinson_rgbf32_queue;
-static id<MTLComputePipelineState> g_atkinson_rgbf32_pipeline;
+static id<MTLComputePipelineState> g_atkinson_rgbf32_pipeline[2];
 static id<MTLComputePipelineState> g_atkinson_rgbf32_lookup_pipeline;
 static id<MTLComputePipelineState> g_atkinson_rgbf32_lookup_builder;
-static id<MTLComputePipelineState> g_atkinson_rgbf32_tile_pipeline;
-static char const *const *g_atkinson_rgbf32_tile_chunks;
+static id<MTLComputePipelineState> g_atkinson_rgbf32_tile_pipeline[2];
+static char const *const *g_atkinson_rgbf32_tile_chunks[2];
 static char const *const *g_atkinson_rgbf32_lookup_chunks;
 static char const *g_atkinson_rgbf32_lookup_entry;
 static char const *g_atkinson_rgbf32_lookup_prefix;
-static int g_atkinson_rgbf32_lookup_is_cell;
+static int g_atkinson_rgbf32_lookup_packed;
 static id<MTLBuffer> g_atkinson_rgbf32_phase;
 static id<MTLBuffer> g_atkinson_rgbf32_positions;
 static id<MTLBuffer> g_atkinson_rgbf32_tile_positions;
@@ -199,7 +199,7 @@ sixel_atkinson_rgbf32_prepare_feedback_positions(void)
  * pipelines for this call before permitting replacement of the cached pair. */
 static int
 sixel_atkinson_rgbf32_prepare(
-    sixel_gpu_lookup_rgbf32_program_view_t const *program, int cell,
+    sixel_gpu_lookup_rgbf32_program_view_t const *program, int packed,
     id<MTLComputePipelineState> *pipeline,
     id<MTLComputePipelineState> *builder)
 {
@@ -220,31 +220,31 @@ sixel_atkinson_rgbf32_prepare(
     if (!sixel_atkinson_rgbf32_prepare_device()) goto end;
     if (program != NULL && program->tile_edge != 0 &&
             !sixel_atkinson_rgbf32_prepare_tile_positions()) goto end;
-    if (program != NULL && (cell || program->source_prefix != NULL) &&
+    if ((packed || (program != NULL && program->source_prefix != NULL)) &&
             !sixel_atkinson_rgbf32_prepare_feedback_positions()) goto end;
-    if (program == NULL && g_atkinson_rgbf32_pipeline != nil) {
-        *pipeline = [g_atkinson_rgbf32_pipeline retain];
+    if (program == NULL && g_atkinson_rgbf32_pipeline[packed] != nil) {
+        *pipeline = [g_atkinson_rgbf32_pipeline[packed] retain];
         goto end;
     }
     if (program != NULL && program->tile_edge != 0 &&
-            program->chunks == g_atkinson_rgbf32_tile_chunks) {
-        *pipeline = [g_atkinson_rgbf32_tile_pipeline retain];
+            program->chunks == g_atkinson_rgbf32_tile_chunks[packed]) {
+        *pipeline = [g_atkinson_rgbf32_tile_pipeline[packed] retain];
         goto end;
     }
     if (program != NULL && program->chunks == g_atkinson_rgbf32_lookup_chunks &&
             program->build_entry == g_atkinson_rgbf32_lookup_entry &&
             program->source_prefix == g_atkinson_rgbf32_lookup_prefix &&
-            cell == g_atkinson_rgbf32_lookup_is_cell) {
+            packed == g_atkinson_rgbf32_lookup_packed) {
         *pipeline = [g_atkinson_rgbf32_lookup_pipeline retain];
         *builder = [g_atkinson_rgbf32_lookup_builder retain];
         goto end;
     }
 
     source = [NSMutableString string];
-    if (cell) {
+    if (packed) {
         [source appendString:@"#define SIXEL_RGBF32_FEEDBACK_LOOKUP 1\n"
                               "#define SIXEL_RGBF32_FEEDBACK_RGB_ORDER 1\n"];
-        [source appendString:@"#define ATKINSON_FP32_CELL_LOOKUP 1\n"];
+        [source appendString:@"#define ATKINSON_FP32_PACKED_PHASES 1\n"];
     }
     if (program != NULL) {
         [source appendString:@"#define ATKINSON_FP32_LOOKUP_PROGRAM 1\n"];
@@ -294,18 +294,18 @@ sixel_atkinson_rgbf32_prepare(
         goto end;
     }
     if (program == NULL) {
-        g_atkinson_rgbf32_pipeline = compiled;
+        g_atkinson_rgbf32_pipeline[packed] = compiled;
     } else if (program->tile_edge != 0) {
-        [g_atkinson_rgbf32_tile_pipeline release];
-        g_atkinson_rgbf32_tile_chunks = program->chunks;
-        g_atkinson_rgbf32_tile_pipeline = compiled;
+        [g_atkinson_rgbf32_tile_pipeline[packed] release];
+        g_atkinson_rgbf32_tile_chunks[packed] = program->chunks;
+        g_atkinson_rgbf32_tile_pipeline[packed] = compiled;
     } else {
         [g_atkinson_rgbf32_lookup_builder release];
         [g_atkinson_rgbf32_lookup_pipeline release];
         g_atkinson_rgbf32_lookup_chunks = program->chunks;
         g_atkinson_rgbf32_lookup_entry = program->build_entry;
         g_atkinson_rgbf32_lookup_prefix = program->source_prefix;
-        g_atkinson_rgbf32_lookup_is_cell = cell;
+        g_atkinson_rgbf32_lookup_packed = packed;
         g_atkinson_rgbf32_lookup_pipeline = compiled;
         g_atkinson_rgbf32_lookup_builder = build;
     }
@@ -497,6 +497,56 @@ sixel_atkinson_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
     }
 }
 
+/* Both callers record the same ordered palette builder passes. */
+static int
+sixel_atkinson_rgbf32_record_build(id<MTLCommandBuffer> command,
+    id<MTLComputePipelineState> builder, id<MTLBuffer> palette,
+    id<MTLBuffer> lookup,
+    sixel_gpu_lookup_rgbf32_program_view_t const *program,
+    uint32_t const counts[2])
+{
+    id<MTLComputeCommandEncoder> compute;
+    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
+    uint32_t stage;
+
+    compute = [command computeCommandEncoder];
+    if (compute == nil) return 0;
+    [compute setComputePipelineState:builder];
+    [compute setBuffer:palette offset:0 atIndex:0];
+    [compute setBytes:counts length:2U * sizeof(*counts) atIndex:1];
+    [compute setBuffer:lookup offset:0 atIndex:2];
+    if (program->build_passes == NULL) {
+        if (program->build_threads >
+                [builder maxTotalThreadsPerThreadgroup]) {
+            [compute endEncoding];
+            return 0;
+        }
+        [compute dispatchThreadgroups:
+            MTLSizeMake(program->build_groups, 1, 1)
+            threadsPerThreadgroup:
+                MTLSizeMake(program->build_threads, 1, 1)];
+    } else {
+        [compute setBytes:program->configuration
+                   length:program->configuration_size atIndex:3];
+        for (stage = 0; stage < program->build_pass_count; ++stage) {
+            build_pass = &program->build_passes[stage];
+            if (build_pass->groups == 0U) continue;
+            if (build_pass->threads == 0U || build_pass->threads >
+                    [builder maxTotalThreadsPerThreadgroup]) {
+                [compute endEncoding];
+                return 0;
+            }
+            [compute setBytes:&stage length:sizeof(stage) atIndex:4];
+            [compute dispatchThreadgroups:
+                MTLSizeMake(build_pass->groups, 1, 1)
+                threadsPerThreadgroup:
+                    MTLSizeMake(build_pass->threads, 1, 1)];
+        }
+    }
+    [compute endEncoding];
+    return 1;
+}
+
 /* The retained owner serializes this scratch until the command completes.
  * It supplies shared output planes and appends the comparison dispatch. */
 SIXEL_INTERNAL_API SIXELSTATUS
@@ -513,39 +563,47 @@ sixel_atkinson_metal_float32_record_retained(
     size_t pixels, bytes;
     float deadzone;
     SIXELSTATUS status;
-    int cache;
+    NSUInteger initial_lanes, group_width;
+    int cache, tiled;
 
     program = r->lookup;
-    if (program->tile_edge != 0U || program->build_passes != NULL ||
-            program->configuration != NULL ||
-            !sixel_atkinson_rgbf32_prepare(program, 1, &pipeline, &builder))
+    tiled = program != NULL && program->tile_edge != 0U;
+    if (!sixel_atkinson_rgbf32_prepare(program, 1, &pipeline, &builder))
         return SIXEL_FEATURE_ERROR;
     pixels = (size_t)r->width * r->height;
     bytes = pixels * 3U * sizeof(float);
     cache = bytes <= 32U * 1024U * 1024U;
     a = sixel_atkinson_rgbf32_residual(cache ? &scratch->a : NULL, bytes);
     b = sixel_atkinson_rgbf32_residual(cache ? &scratch->b : NULL, bytes);
-    lookup = sixel_atkinson_rgbf32_residual(&scratch->workspace,
-        program->workspace_size);
+    lookup = program == NULL
+        ? sixel_atkinson_rgbf32_lookup([r->palette contents], r->colors)
+        : tiled ? nil : sixel_atkinson_rgbf32_residual(&scratch->workspace,
+            program->workspace_size);
     status = SIXEL_BAD_ALLOCATION;
-    if (a == nil || b == nil || lookup == nil)
+    if (a == nil || b == nil || (!tiled && lookup == nil))
         goto end;
     status = SIXEL_FEATURE_ERROR;
-    if (r->command.device != g_atkinson_rgbf32_device || builder == nil ||
-            program->build_threads > builder.maxTotalThreadsPerThreadgroup)
+    if (r->command.device != g_atkinson_rgbf32_device ||
+            (program != NULL && !tiled && builder == nil))
         goto end;
 
     counts[0] = (uint32_t)pixels;
     counts[1] = r->colors;
-    compute = [r->command computeCommandEncoder];
-    if (compute == nil) goto end;
-    [compute setComputePipelineState:builder];
-    [compute setBuffer:r->palette offset:0 atIndex:0];
-    [compute setBytes:counts length:sizeof(counts) atIndex:1];
-    [compute setBuffer:lookup offset:0 atIndex:2];
-    [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
-    [compute endEncoding];
+    if (builder != nil && !sixel_atkinson_rgbf32_record_build(r->command,
+            builder, r->palette, lookup, program, counts))
+        goto end;
+
+    initial_lanes = pixels;
+    group_width = pipeline.threadExecutionWidth * 4U;
+    if (tiled) {
+        /* The tile collective needs four complete SIMD groups per dispatch. */
+        if (group_width != 128U ||
+                group_width > pipeline.maxTotalThreadsPerThreadgroup)
+            goto end;
+        if (r->colors > 32U)
+            initial_lanes = ((r->width + 7U) / 8U) *
+                (NSUInteger)((r->height + 3U) / 4U) * 32U;
+    }
 
     deadzone = (float)(r->options.diffusion_deadzone / 255.0);
     params = (sixel_atkinson_rgbf32_params_t){
@@ -566,17 +624,24 @@ sixel_atkinson_metal_float32_record_retained(
     [compute setBuffer:g_atkinson_rgbf32_feedback_positions
                   offset:0 atIndex:6];
     [compute setBuffer:r->failure offset:0 atIndex:8];
-    [compute setBuffer:lookup offset:0 atIndex:10];
-    [compute setBuffer:r->pixels offset:0 atIndex:11];
-    [compute setBuffer:r->indexes offset:0 atIndex:12];
+    if (tiled) {
+        [compute setBuffer:r->pixels offset:0 atIndex:10];
+    } else {
+        [compute setBuffer:lookup offset:0 atIndex:10];
+        [compute setBuffer:r->pixels offset:0 atIndex:11];
+        [compute setBuffer:r->indexes offset:0 atIndex:12];
+        if (program != NULL && program->configuration != NULL)
+            [compute setBytes:program->configuration
+                       length:program->configuration_size atIndex:13];
+    }
     [compute setBuffer:r->queries != nil ? r->queries : r->pixels
                   offset:0 atIndex:14];
-    sixel_atkinson_rgbf32_record_phases(compute, &params, pixels,
-        pipeline.threadExecutionWidth * 4U);
+    sixel_atkinson_rgbf32_record_phases(compute, &params, initial_lanes,
+        group_width);
     [compute endEncoding];
     sixel_trace_topic_message("palette_resident",
         "LSXMETALRECORD1|precision=float32|dither=atkinson|lookup=%s|phases=8",
-        program->logical_name);
+        program == NULL ? "none" : program->logical_name);
     status = SIXEL_OK;
 end:
     [lookup release];
@@ -598,8 +663,7 @@ sixel_atkinson_rgbf32_run(sixel_gpu_atkinson_rgbf32_request_t const *r,
     id<MTLBuffer> direct, a, b, invalid, lookup;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
-    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
-    uint32_t counts[2], stage;
+    uint32_t counts[2];
     uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
@@ -701,43 +765,9 @@ sixel_atkinson_rgbf32_run(sixel_gpu_atkinson_rgbf32_request_t const *r,
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_atkinson_rgbf32_queue commandBuffer];
-    if (rebuild) {
-        compute = [command computeCommandEncoder];
-        if (compute == nil) goto end;
-        [compute setComputePipelineState:builder];
-        [compute setBuffer:palette offset:0 atIndex:0];
-        [compute setBytes:counts length:sizeof(counts) atIndex:1];
-        [compute setBuffer:lookup offset:0 atIndex:2];
-        if (program->build_passes == NULL) {
-            if (program->build_threads >
-                    [builder maxTotalThreadsPerThreadgroup]) {
-                [compute endEncoding];
-                goto end;
-            }
-            [compute dispatchThreadgroups:
-                MTLSizeMake(program->build_groups, 1, 1)
-                threadsPerThreadgroup:
-                    MTLSizeMake(program->build_threads, 1, 1)];
-        } else {
-            [compute setBytes:program->configuration
-                       length:program->configuration_size atIndex:3];
-            for (stage = 0; stage < program->build_pass_count; ++stage) {
-                build_pass = &program->build_passes[stage];
-                if (build_pass->groups == 0U) continue;
-                if (build_pass->threads == 0U || build_pass->threads >
-                        [builder maxTotalThreadsPerThreadgroup]) {
-                    [compute endEncoding];
-                    goto end;
-                }
-                [compute setBytes:&stage length:sizeof(stage) atIndex:4];
-                [compute dispatchThreadgroups:
-                    MTLSizeMake(build_pass->groups, 1, 1)
-                    threadsPerThreadgroup:
-                        MTLSizeMake(build_pass->threads, 1, 1)];
-            }
-        }
-        [compute endEncoding];
-    }
+    if (rebuild && !sixel_atkinson_rgbf32_record_build(command, builder,
+            palette, lookup, program, counts))
+        goto end;
     group_width = [pipeline threadExecutionWidth] * 4U;
     if (tiled && (group_width != 128U ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {

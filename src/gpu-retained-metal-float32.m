@@ -189,11 +189,12 @@ sixel_gpu_retained_metal_float32_fs_supports(int lookup)
         lookup == SIXEL_LUT_POLICY_FHEDT;
 }
 
-/* Atkinson's retained recorder uses the cell lookup's single build pass. */
 static int
 sixel_gpu_retained_metal_float32_atkinson_supports(int lookup)
 {
-    return lookup == SIXEL_LUT_POLICY_ORDERED ||
+    return lookup == SIXEL_LUT_POLICY_NONE ||
+        lookup == SIXEL_LUT_POLICY_ORDERED ||
+        lookup == SIXEL_LUT_POLICY_BLOCKCULL ||
         lookup == SIXEL_LUT_POLICY_VPTREE ||
         lookup == SIXEL_LUT_POLICY_5BIT ||
         lookup == SIXEL_LUT_POLICY_6BIT ||
@@ -202,7 +203,8 @@ sixel_gpu_retained_metal_float32_atkinson_supports(int lookup)
         lookup == SIXEL_LUT_POLICY_EYTZINGER ||
         lookup == SIXEL_LUT_POLICY_RBC ||
         lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
-        lookup == SIXEL_LUT_POLICY_DELAUNAY;
+        lookup == SIXEL_LUT_POLICY_DELAUNAY ||
+        lookup == SIXEL_LUT_POLICY_FHEDT;
 }
 
 SIXEL_INTERNAL_API int
@@ -328,7 +330,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                 .queries = solved->queries, .width = (unsigned int)input.width,
                 .height = (unsigned int)input.height,
                 .colors = (unsigned int)colors, .scan = dither->method_for_scan,
-                .lookup = &lookup
+                .lookup = lookup.logical_name != NULL ? &lookup : NULL
             };
             sixel_dither_policy_capture_options(dither, &atkinson.options);
             status = sixel_atkinson_metal_float32_record_retained(&atkinson,

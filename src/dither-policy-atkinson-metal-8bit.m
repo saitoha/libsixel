@@ -696,20 +696,18 @@ atkinson_gpu_run_impl(atkinson_gpu_plan_t *plan,
     }
     if (mode != 2) {
         borrowed = 0U;
-        if (params.opaque) {
-            prefix = sixel_frame_get_metal_input(request->source,
-                                                  source.pixels);
-            if (prefix != nil && [prefix device] == [commands device] &&
-                    [prefix length] >= pixels * 3U) {
-                [prefix retain];
-                borrowed = pixels * 3U;
-            } else {
-                /* Borrow complete pages when the frame has no Metal buffer. */
-                prefix = sixel_gpu_metal_borrow_pages([commands device],
-                    source.pixels, pixels * 3U, 3U, &borrowed);
-            }
-            if (prefix != nil) params.source_split = (uint32_t)(borrowed / 3U);
+        /* Source pages and the transparency plane have separate bindings.
+         * The solve can borrow the source while leaving the mask staged. */
+        prefix = sixel_frame_get_metal_input(request->source, source.pixels);
+        if (prefix != nil && [prefix device] == [commands device] &&
+                [prefix length] >= pixels * 3U) {
+            [prefix retain];
+            borrowed = pixels * 3U;
+        } else {
+            prefix = sixel_gpu_metal_borrow_pages([commands device],
+                source.pixels, pixels * 3U, 3U, &borrowed);
         }
+        if (prefix != nil) params.source_split = (uint32_t)(borrowed / 3U);
         input_bytes = pixels * 3U - borrowed;
         if (input_bytes != 0U) {
             memcpy([plan->buffers[0] contents], source.pixels + borrowed,
