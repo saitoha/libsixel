@@ -3,6 +3,20 @@
 #define LIBSIXEL_GPU_RETAINED_METAL_FLOAT32_H
 #include <6cells.h>
 
+typedef struct sixel_gpu_retained_metal_float32_fs
+    sixel_gpu_retained_metal_float32_fs_t;
+
+SIXEL_INTERNAL_API int
+sixel_gpu_retained_metal_float32_fs_supports(int);
+
+SIXEL_INTERNAL_API void
+sixel_gpu_retained_metal_float32_fs_free(
+    sixel_gpu_retained_metal_float32_fs_t *);
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_gpu_retained_metal_float32_fs_solve(sixel_dither_t *,
+    sixel_frame_interface_t *, sixel_gpu_retained_metal_float32_fs_t **);
+
 /* The apply component supplies its own Metal and scalar queries. This backend
  * owns command submission, retained comparison, and indexed-plane publication. */
 typedef struct sixel_gpu_retained_metal_float32_query {
@@ -19,6 +33,7 @@ typedef struct sixel_gpu_retained_metal_float32_query {
     float const *weights;
     size_t weights_size;
     void const *context;
+    sixel_gpu_retained_metal_float32_fs_t const *solved_fs;
 } sixel_gpu_retained_metal_float32_query_t;
 
 SIXEL_INTERNAL_API int
@@ -38,6 +53,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *,
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *,
-    sixel_palette_apply_run_request_t const *);
+    sixel_palette_apply_run_request_t const *,
+    sixel_gpu_retained_metal_float32_fs_t const *);
 
 #endif

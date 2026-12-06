@@ -2,6 +2,7 @@
 struct rgbf32_delta_params {
     uint pixels, colors, width, stride, origin, enabled;
     uint threshold, tiled, height, compare_query, allow_omission;
+    uint separate_indexes;
 };
 
 /* Compare the exact FP32 samples against the integer-code threshold. Two
@@ -261,6 +262,9 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
 #endif
     constant const uint *activity [[buffer(12)]],
     constant const float *levels_low [[buffer(17)]],
+#if defined(RGBF32_DELTA_PREINDEXED)
+    device const uchar *solved [[buffer(18)]],
+#endif
 #if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
     constant uchar *dither_parameters [[buffer(13)]],
     device const float *noise [[buffer(14)]],
@@ -308,7 +312,9 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
 #else
     if (gid >= params.pixels) return;
 #if defined(RGBF32_DELTA_PREINDEXED)
-    if (!params.enabled && indexes[gid] < params.colors) {
+    uint index = solved[gid];
+    if (params.separate_indexes) indexes[gid] = uchar(index);
+    if (!params.enabled && index < params.colors) {
         skip[gid] = 0;
         return;
     }
@@ -321,7 +327,7 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
         return;
     }
 #if defined(RGBF32_DELTA_PREINDEXED)
-    uint index = indexes[gid];
+    // The phase recorder already selected the final register.
 #elif defined(RGBF32_DELTA_LOOKUP)
     uint index = lookup_rgbf32_certified(sample.query, palette, params.colors,
         workspace, rgbf32_delta_query_bound(sample.error));

@@ -110,20 +110,204 @@ sixel_metal_retained_prepare_device(id<MTLDevice> native)
 }
 
 static id<MTLBuffer>
-sixel_metal_retained_reserve(id<MTLBuffer> *buffer, NSUInteger size)
+sixel_metal_retained_reserve_on(id<MTLDevice> device,
+    id<MTLBuffer> *buffer, NSUInteger size)
 {
     id<MTLBuffer> replacement;
 
-    if ([*buffer length] >= size) {
+    if ([*buffer device] == device && [*buffer length] >= size) {
         return *buffer;
     }
-    replacement = [g_retained_device newBufferWithLength:size
+    replacement = [device newBufferWithLength:size
         options:MTLResourceStorageModeShared];
     if (replacement != nil) {
         [*buffer release];
         *buffer = replacement;
     }
     return replacement;
+}
+
+static id<MTLBuffer>
+sixel_metal_retained_reserve(id<MTLBuffer> *buffer, NSUInteger size)
+{
+    return sixel_metal_retained_reserve_on(g_retained_device, buffer, size);
+}
+
+/* S owns the recorder and its carry workspace. Only completed per-record
+ * indexes and queries cross to R, which uses its own queue and scratch. */
+static pthread_mutex_t g_fs_solve_lock = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLCommandQueue> g_fs_solve_queue;
+static id<MTLBuffer> g_fs_solve_palette, g_fs_solve_status;
+static sixel_fs_metal_float32_scratch_t g_fs_solve_scratch;
+
+struct sixel_gpu_retained_metal_float32_fs {
+    id<MTLBuffer> indexes, queries;
+    sixel_allocator_t *allocator;
+    float palette[3 * SIXEL_PALETTE_MAX];
+    float const *pixels;
+    int width, height, lookup, scan, clamp;
+    double threshold, deadzone;
+    uint32_t colors;
+};
+
+SIXEL_INTERNAL_API void
+sixel_gpu_retained_metal_float32_fs_free(
+    sixel_gpu_retained_metal_float32_fs_t *solved)
+{
+    sixel_allocator_t *allocator;
+
+    if (solved == NULL) return;
+    allocator = solved->allocator;
+    [solved->indexes release];
+    [solved->queries release];
+    sixel_allocator_free(allocator, solved);
+    sixel_allocator_unref(allocator);
+}
+
+SIXEL_INTERNAL_API int
+sixel_gpu_retained_metal_float32_fs_supports(int lookup)
+{
+    return lookup == SIXEL_LUT_POLICY_5BIT ||
+        lookup == SIXEL_LUT_POLICY_6BIT ||
+        lookup == SIXEL_LUT_POLICY_GRIDLUT ||
+        lookup == SIXEL_LUT_POLICY_CERTLUT;
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_gpu_retained_metal_float32_fs_solve(sixel_dither_t *dither,
+    sixel_frame_interface_t *source,
+    sixel_gpu_retained_metal_float32_fs_t **slot)
+{
+    sixel_gpu_retained_metal_float32_fs_t *solved;
+    sixel_frame_pixels_view_t input;
+    sixel_palette_float32_entries_view_t palette;
+    sixel_gpu_lookup_rgbf32_program_view_t lookup = {0};
+    sixel_fs_metal_float32_resident_options_t options;
+    sixel_factory_t *factory;
+    void *service;
+    id<MTLDevice> device;
+    id<MTLBuffer> pixels, table, failure;
+    id<MTLCommandBuffer> command;
+    size_t count, bytes, palette_bytes;
+    double started, submitted;
+    int colors, trace_wait;
+    SIXELSTATUS status;
+
+    if (dither->method_for_diffuse != SIXEL_DIFFUSE_FS ||
+            !sixel_gpu_retained_metal_float32_fs_supports(dither->lut_policy) ||
+            dither->diffusion_perturb > 0.0f || dither->palette == NULL ||
+            !dither->use_rgb101_palette ||
+            (dither->gpu_policy != SIXEL_GPU_POLICY_FORCE &&
+             dither->gpu_policy != SIXEL_GPU_POLICY_OFFLOAD) ||
+            (dither->keycolor >= 0 && !dither->keycolor_reserved))
+        return SIXEL_FALSE;
+    status = sixel_frame_get_work_pixels(source, &input);
+    if (status != SIXEL_OK) return status;
+    if (input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+            input.pixels_float32 == NULL || input.width <= 0 ||
+            input.height <= 0 ||
+            (uint64_t)input.width * input.height > UINT32_MAX)
+        return SIXEL_FALSE;
+    count = (size_t)input.width * input.height;
+    if (count > SIZE_MAX / (3 * sizeof(float))) return SIXEL_FALSE;
+    bytes = count * 3 * sizeof(float);
+    pixels = sixel_frame_get_metal_input(source, input.pixels_float32);
+    if ([pixels length] < bytes) return SIXEL_FALSE;
+    device = [pixels device];
+    status = dither->palette->vtbl->get_entries_float32(dither->palette,
+        &palette);
+    if (status != SIXEL_OK) return status;
+    if (palette.entry_count > SIXEL_PALETTE_MAX) return SIXEL_FALSE;
+    colors = (int)palette.entry_count - (dither->keycolor_reserved != 0);
+    if (colors <= 0 ||
+            (dither->keycolor_reserved && dither->keycolor != colors) ||
+            palette.entries == NULL ||
+            palette.depth != 3 * (int)sizeof(float) ||
+            palette.entries_size < palette.entry_count * 3 * sizeof(float))
+        return SIXEL_FALSE;
+    status = sixel_components_getservice("services/factory", &service);
+    if (status != SIXEL_OK) return status;
+    factory = service;
+    status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
+        dither->allocator, dither->lut_policy, colors, &lookup);
+    factory->vtbl->unref(factory);
+    if (status != SIXEL_OK) return status;
+    if (*slot == NULL) {
+        *slot = sixel_allocator_calloc(dither->allocator, 1, sizeof(**slot));
+        if (*slot == NULL) return SIXEL_BAD_ALLOCATION;
+        sixel_allocator_ref(dither->allocator);
+        (*slot)->allocator = dither->allocator;
+    }
+    solved = *slot;
+    if (sixel_metal_retained_reserve_on(device, &solved->indexes,
+            count) == nil ||
+            sixel_metal_retained_reserve_on(device, &solved->queries,
+                bytes) == nil) return SIXEL_BAD_ALLOCATION;
+
+    options = (sixel_fs_metal_float32_resident_options_t){
+        dither->method_for_scan, dither->clamp_policy, 1,
+        (unsigned int)colors, &lookup, dither->clamp_threshold,
+        dither->diffusion_deadzone
+    };
+    palette_bytes = (size_t)colors * 3 * sizeof(float);
+    trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
+    started = trace_wait ? sixel_timer_monotonic() : 0.0;
+    status = SIXEL_RUNTIME_ERROR;
+    (void)pthread_mutex_lock(&g_fs_solve_lock);
+    @autoreleasepool {
+        if (g_fs_solve_queue == nil) g_fs_solve_queue =
+            [device newCommandQueue];
+        if ([g_fs_solve_queue device] != device) goto done;
+        table = sixel_metal_retained_reserve_on(device, &g_fs_solve_palette,
+            palette_bytes);
+        failure = sixel_metal_retained_reserve_on(device, &g_fs_solve_status,
+            sizeof(uint32_t));
+        if (table == nil || failure == nil) goto done;
+        memcpy([table contents], palette.entries, palette_bytes);
+        *(uint32_t *)[failure contents] = 0;
+        command = [g_fs_solve_queue commandBuffer];
+        if (command == nil) goto done;
+        status = sixel_fs_metal_float32_record(command, pixels, table,
+            nil, 0, solved->indexes, failure, 0, solved->queries, input.width,
+            input.height, 0, &options, &g_fs_solve_scratch);
+        if (status != SIXEL_OK) goto done;
+        submitted = trace_wait ? sixel_timer_monotonic() : 0.0;
+        [command commit];
+        sixel_thread_work_end();
+        [command waitUntilCompleted];
+        sixel_gpu_statistics_record_metal(command);
+        sixel_thread_work_begin();
+        if ([command status] != MTLCommandBufferStatusCompleted) {
+            status = SIXEL_RUNTIME_ERROR;
+            goto done;
+        }
+        if (*(uint32_t *)[failure contents] != 0) {
+            status = SIXEL_BAD_INPUT;
+            goto done;
+        }
+        memcpy(solved->palette, palette.entries, palette_bytes);
+        solved->pixels = input.pixels_float32;
+        solved->width = input.width;
+        solved->height = input.height;
+        solved->lookup = dither->lut_policy;
+        solved->scan = options.scan;
+        solved->clamp = options.clamp;
+        solved->threshold = options.threshold;
+        solved->deadzone = options.deadzone;
+        solved->colors = (uint32_t)colors;
+        if (trace_wait)
+            sixel_trace_topic_message("gpu_wait",
+                "fp32 fs ahead lookup=%s started=%.6f submitted=%.6f"
+                " completed=%.6f execution_ms=%.3f gpu_start=%.6f"
+                " gpu_end=%.6f",
+                lookup.logical_name, started, submitted,
+                sixel_timer_monotonic(),
+                (command.GPUEndTime - command.GPUStartTime) * 1000.0,
+                command.GPUStartTime, command.GPUEndTime);
+    done:
+        (void)pthread_mutex_unlock(&g_fs_solve_lock);
+    }
+    return status;
 }
 
 /* Resolve overlapping distance bounds in double, using the first register
@@ -286,6 +470,7 @@ sixel_metal_retained_exact_keep(float const *query,
 typedef struct sixel_metal_retained_delta_params {
     uint32_t pixels, colors, width, stride, origin, enabled;
     uint32_t threshold, tiled, height, compare_query, allow_omission;
+    uint32_t separate_indexes;
 } sixel_metal_retained_delta_params_t;
 
 SIXEL_INTERNAL_API void
@@ -477,6 +662,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     sixel_fs_metal_float32_resident_options_t fs_options;
     sixel_metal_float32_diffusion_record_t diffusion;
     sixel_dither_policy_options_t dither_options;
+    sixel_gpu_retained_metal_float32_fs_t const *solved;
     id<MTLComputePipelineState> pipeline;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
@@ -636,6 +822,21 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     }
     bytes = frame->pixels * 3 * sizeof(float);
     palette_bytes = params.colors * 3 * sizeof(float);
+    solved = component->solved_fs;
+    /* The ordered pass may bind a different palette or working frame.
+     * Reuse only the inputs that produced these exact carried residuals. */
+    if (solved != NULL && (solved->pixels != input.pixels_float32 ||
+            solved->width != input.width || solved->height != input.height ||
+            solved->lookup != lookup || solved->colors != params.colors ||
+            solved->scan != dither->method_for_scan ||
+            solved->clamp != dither_options.clamp_policy ||
+            solved->threshold != dither_options.clamp_threshold ||
+            solved->deadzone != dither_options.diffusion_deadzone ||
+            [solved->indexes device] !=
+                sixel_gpu_metal_device(frame->gpu_device) ||
+            memcmp(solved->palette, colors.entries, palette_bytes) != 0))
+        solved = NULL;
+    params.separate_indexes = solved != NULL;
     flag_bytes = ((frame->pixels - 1) / 32 + 1) * sizeof(*flags);
     rechecks = 0;
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
@@ -677,7 +878,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         queries = nil;
         failure = nil;
         build = 0;
-        if (diffuse) {
+        if (solved != NULL) {
+            queries = solved->queries;
+        } else if (diffuse) {
             /* Error diffusion compares its corrected sample, including
              * compare=target in this gamma RGB route. */
             if (params.enabled) {
@@ -833,6 +1036,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                   atIndex:10];
         if (workspace != nil)
             [compute setBuffer:workspace offset:0 atIndex:11];
+        if (preindexed)
+            [compute setBuffer:solved != NULL ? solved->indexes : indexes
+                          offset:0 atIndex:18];
         [compute setBytes:params.tiled >= 2 ? spatial.cells : &no_activity
                    length:params.tiled >= 2
                        ? sizeof(spatial.cells) : sizeof(no_activity)
@@ -953,21 +1159,25 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             "LSXGPU2|consumer=palette-apply|"
             "kernel=sixel_gpu_palette_rgbf32_%s_delta|pixels=%"
             SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "|lookup=%s"
-            "|dither=%s|native=%d",
+            "|dither=%s|native=%d|ahead=%d",
             diffuse ? component->label : preindexed ? "fhedt" :
                 program != NULL ? "lookup" : "none",
             SIXEL_PRINTF_SIZE(frame->pixels), SIXEL_PRINTF_SIZE(rechecks),
             lookup_program.logical_name != NULL ? lookup_program.logical_name
                 : preindexed && !diffuse ? "fhedt" : "none",
-            component->label != NULL ? component->label : "none", native);
+            component->label != NULL ? component->label : "none", native,
+            solved != NULL);
         if (trace_wait)
             sixel_trace_topic_message("gpu_wait",
                 "fp32 retained wait_ms=%.3f execution_ms=%.3f repair_ms=%.3f"
-                " pipeline_ms=%.3f build=%d native=%d",
+                " pipeline_ms=%.3f build=%d native=%d ahead=%d"
+                " submitted=%.6f completed=%.6f gpu_start=%.6f gpu_end=%.6f",
                 (completed - submitted) * 1000.0,
                 (command.GPUEndTime - command.GPUStartTime) * 1000.0,
                 (sixel_timer_monotonic() - completed) * 1000.0,
-                (setup_end - setup_start) * 1000.0, build, native);
+                (setup_end - setup_start) * 1000.0, build, native,
+                solved != NULL, submitted, completed,
+                command.GPUStartTime, command.GPUEndTime);
         status = SIXEL_OK;
     end:
         (void)pthread_mutex_unlock(&g_retained_lock);
@@ -984,7 +1194,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
  * pass consumes them using the same thresholds as other FP32 delta routes. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *dither,
-    sixel_palette_apply_run_request_t const *run)
+    sixel_palette_apply_run_request_t const *run,
+    sixel_gpu_retained_metal_float32_fs_t const *solved)
 {
     static char const *const source[] = {
         "#include <metal_stdlib>\nusing namespace metal;\n", NULL
@@ -995,6 +1206,7 @@ sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *dither,
     switch (dither->method_for_diffuse) {
     case SIXEL_DIFFUSE_FS:
         component.label = "fs";
+        component.solved_fs = solved;
         break;
     case SIXEL_DIFFUSE_ATKINSON:
         component.label = "atkinson";
