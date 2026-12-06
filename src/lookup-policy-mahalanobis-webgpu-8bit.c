@@ -78,14 +78,21 @@ static SIXELSTATUS
 mahal_webgpu_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     sixel_gpu_lookup_program_view_t *view)
 {
-    (void)self;
+    mahal_webgpu_8bit_plan_t const *plan;
 
     if (view == NULL) return SIXEL_BAD_ARGUMENT;
+    plan = (mahal_webgpu_8bit_plan_t const *)self;
     memset(view, 0, sizeof(*view));
     view->program_format = "webgpu.lookup-rgb8.v1";
+    view->logical_name = "mahalanobis";
     view->chunks = mahal_webgpu_8bit_webgpu_chunks;
     view->chunk_count = sizeof(mahal_webgpu_8bit_webgpu_chunks) /
         sizeof(mahal_webgpu_8bit_webgpu_chunks[0]);
+    /* The packed palette is already bound by the WebGPU transport. */
+    view->palette = plan->palette;
+    view->palette_size = plan->count * 3U;
+    view->ncolors = plan->count;
+    view->query_kind = plan->query_kind;
     return SIXEL_OK;
 }
 

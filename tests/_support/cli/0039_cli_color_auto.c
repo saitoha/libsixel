@@ -366,15 +366,13 @@ color_auto_child(char const *name, char const *binary, char const *fixture,
      * protocol. Immediate replies do not wait for the budget to expire.
      * Partial/save/set/restore timeouts must first reach their intended
      * phase, so their preceding peer replies also keep the normal budget.
-     * Silent probes and explicit duration checks can use shorter waits. */
+     * The silent fallback cases need the normal budget to send the query
+     * under load. They check complete output and image equality. */
     color_option = "-Uauto";
     if (color_auto_is(name, "multiple")) {
         /* Allow for peer scheduling while checking the restore order
          * across both frames. */
         color_option = "-Uauto:timeout_ms=500";
-    } else if (color_auto_is(name, "silent") ||
-               color_auto_is(name, "multiple-silent")) {
-        color_option = "-Uauto:timeout_ms=20";
     } else if (color_auto_is(name, "timeout-long")) {
         color_option = "-Uauto:timeout_ms=40";
     } else if (color_auto_is(name, "timeout-compact")) {

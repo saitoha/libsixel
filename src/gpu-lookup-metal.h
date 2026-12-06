@@ -14,12 +14,6 @@ typedef struct gpu_metal_lookup_program {
 #if defined(HAVE_METAL)
 SIXEL_INTERNAL_API gpu_metal_lookup_t const *
 sixel_lookup_none_gpu_metal(void);
-#else
-static inline gpu_metal_lookup_t const *
-sixel_lookup_none_gpu_metal(void)
-{
-    return NULL;
-}
 #endif
 
 #if defined(HAVE_METAL)
