@@ -30,12 +30,19 @@ constant float jajuni_float32_weights[] = {
 #define JAJUNI_FP32_CONFIG constant uchar *config [[buffer(13)]],
 #define JAJUNI_FP32_NEAREST(q) \
     lookup_rgbf32(q, palette, p.colors, lookup, config)
-#else
+#elif defined(JAJUNI_FP32_LOOKUP_PROGRAM)
 #define JAJUNI_FP32_CONFIG
 #define JAJUNI_FP32_NEAREST(q) lookup_rgbf32(q, palette, p.colors, lookup)
+#else
+#define JAJUNI_FP32_CONFIG
+#define JAJUNI_FP32_NEAREST(q) jajuni_float32_nearest(q, lookup, p.colors)
 #endif
-#define JAJUNI_FP32_LOOKUP_BUFFER \
-    device const uchar *lookup [[buffer(10)]], \
+#ifdef JAJUNI_FP32_LOOKUP_PROGRAM
+#define JAJUNI_FP32_TABLE device const uchar *lookup [[buffer(10)]],
+#else
+#define JAJUNI_FP32_TABLE constant float4 *lookup [[buffer(10)]],
+#endif
+#define JAJUNI_FP32_LOOKUP_BUFFER JAJUNI_FP32_TABLE \
     device const packed_float3 *tail [[buffer(11)]], \
     device uchar *index_tail [[buffer(12)]], JAJUNI_FP32_CONFIG
 #elif defined(JAJUNI_FP32_LOOKUP_PROGRAM)
@@ -44,6 +51,9 @@ constant float jajuni_float32_weights[] = {
 #else
 #define JAJUNI_FP32_LOOKUP_BUFFER constant float4 *lookup [[buffer(10)]],
 #define JAJUNI_FP32_NEAREST(q) jajuni_float32_nearest(q, lookup, p.colors)
+#endif
+
+#if !defined(JAJUNI_FP32_LOOKUP_PROGRAM)
 /* Score four palette entries at once. Lane minima keep the earliest
  * entry on ties, then the final reduction resolves ties across lanes. */
 static uint
@@ -242,7 +252,7 @@ sixel_gpu_palette_rgbf32_jajuni(
         {
             a[pos] = query - float3(palette[index]);
         }
-#if defined(JAJUNI_FP32_CELL_LOOKUP)
+#if defined(JAJUNI_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
         device uchar *out = pos < p.index_tail ? indexes + pos
             : index_tail + (pos - p.index_tail);
         *out = uchar(index);

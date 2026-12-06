@@ -38,11 +38,11 @@ static uint32_t g_jajuni_rgbf32_cells_key_counts[2];
 static float g_jajuni_rgbf32_cells_key_palette[3 * SIXEL_PALETTE_MAX];
 static id<MTLDevice> g_jajuni_rgbf32_device;
 static id<MTLCommandQueue> g_jajuni_rgbf32_queue;
-static id<MTLComputePipelineState> g_jajuni_rgbf32_pipeline;
+static id<MTLComputePipelineState> g_jajuni_rgbf32_pipeline[2];
 static id<MTLComputePipelineState> g_jajuni_rgbf32_lookup_pipeline;
 static id<MTLComputePipelineState> g_jajuni_rgbf32_lookup_builder;
-static id<MTLComputePipelineState> g_jajuni_rgbf32_tile_pipeline;
-static char const *const *g_jajuni_rgbf32_tile_chunks;
+static id<MTLComputePipelineState> g_jajuni_rgbf32_tile_pipeline[2];
+static char const *const *g_jajuni_rgbf32_tile_chunks[2];
 static char const *const *g_jajuni_rgbf32_lookup_chunks;
 static char const *g_jajuni_rgbf32_lookup_entry;
 static char const *g_jajuni_rgbf32_lookup_prefix;
@@ -199,13 +199,13 @@ sixel_jajuni_rgbf32_prepare(
     if (program != NULL &&
             (program->tile_edge != 0 || program->build_passes != NULL) &&
             !sixel_jajuni_rgbf32_prepare_tile_positions()) goto end;
-    if (program == NULL && g_jajuni_rgbf32_pipeline != nil) {
-        *pipeline = [g_jajuni_rgbf32_pipeline retain];
+    if (program == NULL && g_jajuni_rgbf32_pipeline[cell] != nil) {
+        *pipeline = [g_jajuni_rgbf32_pipeline[cell] retain];
         goto end;
     }
     if (program != NULL && program->tile_edge != 0 &&
-            program->chunks == g_jajuni_rgbf32_tile_chunks) {
-        *pipeline = [g_jajuni_rgbf32_tile_pipeline retain];
+            program->chunks == g_jajuni_rgbf32_tile_chunks[cell]) {
+        *pipeline = [g_jajuni_rgbf32_tile_pipeline[cell] retain];
         goto end;
     }
     if (program != NULL && program->chunks == g_jajuni_rgbf32_lookup_chunks &&
@@ -271,11 +271,11 @@ sixel_jajuni_rgbf32_prepare(
         goto end;
     }
     if (program == NULL) {
-        g_jajuni_rgbf32_pipeline = compiled;
+        g_jajuni_rgbf32_pipeline[cell] = compiled;
     } else if (program->tile_edge != 0) {
-        [g_jajuni_rgbf32_tile_pipeline release];
-        g_jajuni_rgbf32_tile_chunks = program->chunks;
-        g_jajuni_rgbf32_tile_pipeline = compiled;
+        [g_jajuni_rgbf32_tile_pipeline[cell] release];
+        g_jajuni_rgbf32_tile_chunks[cell] = program->chunks;
+        g_jajuni_rgbf32_tile_pipeline[cell] = compiled;
     } else {
         [g_jajuni_rgbf32_lookup_builder release];
         [g_jajuni_rgbf32_lookup_pipeline release];
@@ -474,8 +474,58 @@ sixel_jajuni_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
     }
 }
 
-/* The retained owner serializes this scratch until the command completes.
- * It supplies shared output planes and appends the comparison dispatch. */
+/* Both callers record the same ordered palette builder passes. */
+static int
+sixel_jajuni_rgbf32_record_build(id<MTLCommandBuffer> command,
+    id<MTLComputePipelineState> builder, id<MTLBuffer> palette,
+    id<MTLBuffer> lookup,
+    sixel_gpu_lookup_rgbf32_program_view_t const *program,
+    uint32_t const counts[2])
+{
+    id<MTLComputeCommandEncoder> compute;
+    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
+    uint32_t stage;
+
+    compute = [command computeCommandEncoder];
+    if (compute == nil) return 0;
+    [compute setComputePipelineState:builder];
+    [compute setBuffer:palette offset:0 atIndex:0];
+    [compute setBytes:counts length:2U * sizeof(*counts) atIndex:1];
+    [compute setBuffer:lookup offset:0 atIndex:2];
+    if (program->build_passes == NULL) {
+        if (program->build_threads >
+                [builder maxTotalThreadsPerThreadgroup]) {
+            [compute endEncoding];
+            return 0;
+        }
+        [compute dispatchThreadgroups:
+            MTLSizeMake(program->build_groups, 1, 1)
+            threadsPerThreadgroup:
+                MTLSizeMake(program->build_threads, 1, 1)];
+    } else {
+        [compute setBytes:program->configuration
+                   length:program->configuration_size atIndex:3];
+        for (stage = 0; stage < program->build_pass_count; ++stage) {
+            build_pass = &program->build_passes[stage];
+            if (build_pass->groups == 0U) continue;
+            if (build_pass->threads == 0U || build_pass->threads >
+                    [builder maxTotalThreadsPerThreadgroup]) {
+                [compute endEncoding];
+                return 0;
+            }
+            [compute setBytes:&stage length:sizeof(stage) atIndex:4];
+            [compute dispatchThreadgroups:
+                MTLSizeMake(build_pass->groups, 1, 1)
+                threadsPerThreadgroup:
+                    MTLSizeMake(build_pass->threads, 1, 1)];
+        }
+    }
+    [compute endEncoding];
+    return 1;
+}
+
+/* The caller keeps the scratch until this command completes. Captured
+ * samples serve the retained comparison in this command or a later one. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_jajuni_metal_float32_record_retained(
     sixel_metal_float32_diffusion_record_t const *r,
@@ -483,19 +533,19 @@ sixel_jajuni_metal_float32_record_retained(
 {
     id<MTLComputePipelineState> pipeline, builder;
     id<MTLComputeCommandEncoder> compute;
-    id<MTLBuffer> a, b, lookup;
+    id<MTLBuffer> a, b, lookup, positions;
     sixel_jajuni_rgbf32_params_t params;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
     uint32_t counts[2];
     size_t pixels, bytes;
     float deadzone;
     SIXELSTATUS status;
-    int cache;
+    NSUInteger initial_lanes, group_width;
+    int cache, tiled;
 
     program = r->lookup;
-    if (program->tile_edge != 0U || program->build_passes != NULL ||
-            program->configuration != NULL ||
-            !sixel_jajuni_rgbf32_prepare(program, 1, &pipeline, &builder))
+    tiled = program != NULL && program->tile_edge != 0U;
+    if (!sixel_jajuni_rgbf32_prepare(program, 1, &pipeline, &builder))
         return SIXEL_FEATURE_ERROR;
     pixels = (size_t)r->width * r->height;
     bytes = pixels * 3U * sizeof(float);
@@ -505,27 +555,39 @@ sixel_jajuni_metal_float32_record_retained(
     a = r->queries != nil ? [r->queries retain] :
         sixel_jajuni_rgbf32_residual(cache ? &scratch->a : NULL, bytes);
     b = sixel_jajuni_rgbf32_residual(cache ? &scratch->b : NULL, bytes);
-    lookup = sixel_jajuni_rgbf32_residual(&scratch->workspace,
-        program->workspace_size);
+    lookup = program == NULL
+        ? sixel_jajuni_rgbf32_lookup([r->palette contents], r->colors)
+        : tiled ? nil : sixel_jajuni_rgbf32_residual(&scratch->workspace,
+            program->workspace_size);
     status = SIXEL_BAD_ALLOCATION;
-    if (a == nil || b == nil || lookup == nil)
+    if (a == nil || b == nil || (!tiled && lookup == nil))
         goto end;
     status = SIXEL_FEATURE_ERROR;
-    if (r->command.device != g_jajuni_rgbf32_device || builder == nil ||
-            program->build_threads > builder.maxTotalThreadsPerThreadgroup)
+    if (r->command.device != g_jajuni_rgbf32_device ||
+            (program != NULL && !tiled && builder == nil))
         goto end;
 
     counts[0] = (uint32_t)pixels;
     counts[1] = r->colors;
-    compute = [r->command computeCommandEncoder];
-    if (compute == nil) goto end;
-    [compute setComputePipelineState:builder];
-    [compute setBuffer:r->palette offset:0 atIndex:0];
-    [compute setBytes:counts length:sizeof(counts) atIndex:1];
-    [compute setBuffer:lookup offset:0 atIndex:2];
-    [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
-    [compute endEncoding];
+    if (builder != nil && !sixel_jajuni_rgbf32_record_build(r->command,
+            builder, r->palette, lookup, program, counts))
+        goto end;
+
+    initial_lanes = pixels;
+    positions = program != NULL && program->build_passes != NULL
+        ? g_jajuni_rgbf32_tile_positions : g_jajuni_rgbf32_positions;
+    group_width = pipeline.threadExecutionWidth * 4U;
+    if (tiled) {
+        /* The tile collective needs four complete SIMD groups per dispatch. */
+        if (group_width != 128U ||
+                group_width > pipeline.maxTotalThreadsPerThreadgroup)
+            goto end;
+        if (r->colors > 32U) {
+            positions = g_jajuni_rgbf32_tile_positions;
+            initial_lanes = ((r->width + 7U) / 8U) *
+                (NSUInteger)((r->height + 3U) / 4U) * 32U;
+        }
+    }
 
     deadzone = (float)(r->options.diffusion_deadzone / 255.0);
     params = (sixel_jajuni_rgbf32_params_t){
@@ -542,17 +604,24 @@ sixel_jajuni_metal_float32_record_retained(
     [compute setBuffer:a offset:0 atIndex:2];
     [compute setBuffer:b offset:0 atIndex:3];
     [compute setBuffer:r->indexes offset:0 atIndex:4];
-    [compute setBuffer:g_jajuni_rgbf32_positions offset:0 atIndex:6];
+    [compute setBuffer:positions offset:0 atIndex:6];
     [compute setBuffer:r->failure offset:0 atIndex:8];
-    [compute setBuffer:lookup offset:0 atIndex:10];
-    [compute setBuffer:r->pixels offset:0 atIndex:11];
-    [compute setBuffer:r->indexes offset:0 atIndex:12];
-    sixel_jajuni_rgbf32_record_phases(compute, &params, pixels,
-        pipeline.threadExecutionWidth * 4U);
+    if (tiled) {
+        [compute setBuffer:r->pixels offset:0 atIndex:10];
+    } else {
+        [compute setBuffer:lookup offset:0 atIndex:10];
+        [compute setBuffer:r->pixels offset:0 atIndex:11];
+        [compute setBuffer:r->indexes offset:0 atIndex:12];
+        if (program != NULL && program->configuration != NULL)
+            [compute setBytes:program->configuration
+                       length:program->configuration_size atIndex:13];
+    }
+    sixel_jajuni_rgbf32_record_phases(compute, &params, initial_lanes,
+        group_width);
     [compute endEncoding];
     sixel_trace_topic_message("palette_resident",
         "LSXMETALRECORD1|precision=float32|dither=jajuni|lookup=%s|phases=8",
-        program->logical_name);
+        program == NULL ? "none" : program->logical_name);
     status = SIXEL_OK;
 end:
     [lookup release];
@@ -574,8 +643,7 @@ sixel_jajuni_rgbf32_run(sixel_gpu_jajuni_rgbf32_request_t const *r,
     id<MTLBuffer> direct, a, b, invalid, lookup;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
-    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
-    uint32_t counts[2], stage;
+    uint32_t counts[2];
     uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
@@ -677,43 +745,9 @@ sixel_jajuni_rgbf32_run(sixel_gpu_jajuni_rgbf32_request_t const *r,
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_jajuni_rgbf32_queue commandBuffer];
-    if (rebuild) {
-        compute = [command computeCommandEncoder];
-        if (compute == nil) goto end;
-        [compute setComputePipelineState:builder];
-        [compute setBuffer:palette offset:0 atIndex:0];
-        [compute setBytes:counts length:sizeof(counts) atIndex:1];
-        [compute setBuffer:lookup offset:0 atIndex:2];
-        if (program->build_passes == NULL) {
-            if (program->build_threads >
-                    [builder maxTotalThreadsPerThreadgroup]) {
-                [compute endEncoding];
-                goto end;
-            }
-            [compute dispatchThreadgroups:
-                MTLSizeMake(program->build_groups, 1, 1)
-                threadsPerThreadgroup:
-                    MTLSizeMake(program->build_threads, 1, 1)];
-        } else {
-            [compute setBytes:program->configuration
-                       length:program->configuration_size atIndex:3];
-            for (stage = 0; stage < program->build_pass_count; ++stage) {
-                build_pass = &program->build_passes[stage];
-                if (build_pass->groups == 0U) continue;
-                if (build_pass->threads == 0U || build_pass->threads >
-                        [builder maxTotalThreadsPerThreadgroup]) {
-                    [compute endEncoding];
-                    goto end;
-                }
-                [compute setBytes:&stage length:sizeof(stage) atIndex:4];
-                [compute dispatchThreadgroups:
-                    MTLSizeMake(build_pass->groups, 1, 1)
-                    threadsPerThreadgroup:
-                        MTLSizeMake(build_pass->threads, 1, 1)];
-            }
-        }
-        [compute endEncoding];
-    }
+    if (rebuild && !sixel_jajuni_rgbf32_record_build(command, builder,
+            palette, lookup, program, counts))
+        goto end;
     group_width = [pipeline threadExecutionWidth] * 4U;
     if (tiled && (group_width != 128U ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
