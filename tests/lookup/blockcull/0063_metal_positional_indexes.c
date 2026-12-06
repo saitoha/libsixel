@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "src/dither.h"
+#include "src/factory.h"
+#include "src/gpu-palette.h"
 #include "src/gpu-program.h"
 #include "src/palette.h"
 
@@ -106,6 +108,10 @@ test_blockcull_metal_positional_indexes(int argc, char **argv)
     static int const sizes[] = { 16, 33, 256 };
     sixel_gpu_device_interface_t *device;
     sixel_allocator_t *allocator;
+    sixel_factory_t *factory;
+    sixel_gpu_lookup_rgbf32_program_view_t program;
+    SIXELSTATUS status;
+    void *service;
     float palette[SIXEL_PALETTE_MAX * 3], pixels[bc_test_pixels * 3];
     unsigned int seed;
     int method, result;
@@ -122,6 +128,21 @@ test_blockcull_metal_positional_indexes(int argc, char **argv)
         method = SIXEL_DIFFUSE_BLUENOISE_DITHER;
     } else {
         return 1;
+    }
+
+    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
+        return 1;
+    status = sixel_factory_get_default(&service);
+    if (status == SIXEL_OK) {
+        factory = service;
+        status = sixel_gpu_palette_describe_rgbf32_lookup(factory, allocator,
+            SIXEL_LUT_POLICY_BLOCKCULL, sizes[0], &program);
+        factory->vtbl->unref(factory);
+    }
+    if (status != SIXEL_OK) {
+        fprintf(stderr, "%s\n", sixel_helper_get_additional_message());
+        sixel_allocator_unref(allocator);
+        return status == SIXEL_NOT_IMPLEMENTED ? 77 : 1;
     }
 
     seed = 73U;
@@ -141,8 +162,6 @@ test_blockcull_metal_positional_indexes(int argc, char **argv)
     palette[3U * 255U + 2U] = 0.5f;
     memcpy(pixels + 3U * (bc_test_pixels - 1U), palette + 3U * 255U,
            3U * sizeof(float));
-    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
-        return 1;
     result = 0;
     for (i = 0; i < sizeof(sizes) / sizeof(*sizes); ++i) {
         /* Overflow the sparse list while keeping a real register 255. */
