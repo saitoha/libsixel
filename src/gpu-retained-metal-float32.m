@@ -140,6 +140,7 @@ static id<MTLCommandQueue> g_diffusion_solve_queue;
 static id<MTLBuffer> g_diffusion_solve_palette, g_diffusion_solve_status;
 static sixel_fs_metal_float32_scratch_t g_fs_solve_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_atkinson_solve_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_jajuni_solve_scratch;
 
 static SIXELSTATUS
 sixel_metal_retained_describe_fhedt(sixel_dither_t *, float const *, int,
@@ -212,6 +213,9 @@ sixel_gpu_retained_metal_float32_supports_solve(int lookup, int method)
 {
     if (method == SIXEL_DIFFUSE_FS)
         return sixel_gpu_retained_metal_float32_fs_supports(lookup);
+    if (method == SIXEL_DIFFUSE_JAJUNI)
+        return lookup == SIXEL_LUT_POLICY_ORDERED ||
+            lookup == SIXEL_LUT_POLICY_VPTREE;
     return method == SIXEL_DIFFUSE_ATKINSON &&
         sixel_gpu_retained_metal_float32_atkinson_supports(lookup);
 }
@@ -227,8 +231,9 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     sixel_gpu_lookup_rgbf32_program_view_t lookup = {0};
     sixel_fhedt_feedback_program_t feedback;
     sixel_fs_metal_float32_resident_options_t fs;
-    sixel_metal_float32_diffusion_record_t atkinson;
+    sixel_metal_float32_diffusion_record_t diffusion;
     sixel_factory_t *factory;
+    char const *label;
     void *service;
     id<MTLDevice> device;
     id<MTLBuffer> pixels, table, failure;
@@ -314,6 +319,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         command = [g_diffusion_solve_queue commandBuffer];
         if (command == nil) goto done;
         if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS) {
+            label = "fs";
             fs = (sixel_fs_metal_float32_resident_options_t){
                 dither->method_for_scan, dither->clamp_policy,
                 lookup.tile_edge == 0, (unsigned int)colors,
@@ -324,7 +330,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                 nil, 0, solved->indexes, failure, 0, solved->queries,
                 input.width, input.height, 0, &fs, &g_fs_solve_scratch);
         } else {
-            atkinson = (sixel_metal_float32_diffusion_record_t){
+            diffusion = (sixel_metal_float32_diffusion_record_t){
                 .command = command, .pixels = pixels, .palette = table,
                 .indexes = solved->indexes, .failure = failure,
                 .queries = solved->queries, .width = (unsigned int)input.width,
@@ -332,9 +338,16 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                 .colors = (unsigned int)colors, .scan = dither->method_for_scan,
                 .lookup = lookup.logical_name != NULL ? &lookup : NULL
             };
-            sixel_dither_policy_capture_options(dither, &atkinson.options);
-            status = sixel_atkinson_metal_float32_record_retained(&atkinson,
-                &g_atkinson_solve_scratch);
+            sixel_dither_policy_capture_options(dither, &diffusion.options);
+            if (dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
+                label = "atkinson";
+                status = sixel_atkinson_metal_float32_record_retained(
+                    &diffusion, &g_atkinson_solve_scratch);
+            } else {
+                label = "jajuni";
+                status = sixel_jajuni_metal_float32_record_retained(
+                    &diffusion, &g_jajuni_solve_scratch);
+            }
         }
         if (status != SIXEL_OK) goto done;
         submitted = trace_wait ? sixel_timer_monotonic() : 0.0;
@@ -372,7 +385,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                 "fp32 %s ahead lookup=%s started=%.6f submitted=%.6f"
                 " completed=%.6f execution_ms=%.3f gpu_start=%.6f"
                 " gpu_end=%.6f",
-                solved->method == SIXEL_DIFFUSE_FS ? "fs" : "atkinson",
+                label,
                 lookup.logical_name != NULL ? lookup.logical_name : "none",
                 started, submitted,
                 sixel_timer_monotonic(),
@@ -585,13 +598,13 @@ sixel_gpu_retained_metal_float32_prepare(
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 {
-    if (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_LSO2)
+    if (method == SIXEL_DIFFUSE_LSO2)
         return sixel_gpu_retained_metal_float32_fs_supports(lookup);
-    if (method == SIXEL_DIFFUSE_ATKINSON)
-        return sixel_gpu_retained_metal_float32_atkinson_supports(lookup);
+    if (sixel_gpu_retained_metal_float32_supports_solve(lookup, method))
+        return 1;
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
-        (method == SIXEL_DIFFUSE_JAJUNI || method == SIXEL_DIFFUSE_STUCKI ||
+        (method == SIXEL_DIFFUSE_STUCKI ||
          method == SIXEL_DIFFUSE_BURKES || method == SIXEL_DIFFUSE_SIERRA1 ||
          method == SIXEL_DIFFUSE_SIERRA2 || method == SIXEL_DIFFUSE_SIERRA3);
 }
@@ -1120,7 +1133,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         lanes = pipeline.threadExecutionWidth;
         if (diffuse &&
                 (dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) &&
+                 dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+                 dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI) &&
                 lanes * 4U <= pipeline.maxTotalThreadsPerThreadgroup)
             lanes *= 4U;
         groups = (frame->pixels - 1) / lanes + 1;
