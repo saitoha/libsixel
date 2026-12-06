@@ -140,11 +140,17 @@ static id<MTLCommandQueue> g_fs_solve_queue;
 static id<MTLBuffer> g_fs_solve_palette, g_fs_solve_status;
 static sixel_fs_metal_float32_scratch_t g_fs_solve_scratch;
 
+static SIXELSTATUS
+sixel_metal_retained_describe_fhedt(sixel_dither_t *, float const *, int,
+    sixel_fhedt_feedback_program_t *, sixel_gpu_lookup_rgbf32_program_view_t *);
+
 struct sixel_gpu_retained_metal_float32_fs {
     id<MTLBuffer> indexes, queries;
     sixel_allocator_t *allocator;
     float palette[3 * SIXEL_PALETTE_MAX];
     float const *pixels;
+    char const *lookup_prefix;
+    uint32_t lookup_dist2;
     int width, height, lookup, scan, clamp;
     double threshold, deadzone;
     uint32_t colors;
@@ -176,7 +182,10 @@ sixel_gpu_retained_metal_float32_fs_supports(int lookup)
         lookup == SIXEL_LUT_POLICY_EYTZINGER ||
         lookup == SIXEL_LUT_POLICY_RBC ||
         lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
-        lookup == SIXEL_LUT_POLICY_DELAUNAY;
+        lookup == SIXEL_LUT_POLICY_DELAUNAY ||
+        lookup == SIXEL_LUT_POLICY_NONE ||
+        lookup == SIXEL_LUT_POLICY_BLOCKCULL ||
+        lookup == SIXEL_LUT_POLICY_FHEDT;
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
@@ -188,6 +197,7 @@ sixel_gpu_retained_metal_float32_fs_solve(sixel_dither_t *dither,
     sixel_frame_pixels_view_t input;
     sixel_palette_float32_entries_view_t palette;
     sixel_gpu_lookup_rgbf32_program_view_t lookup = {0};
+    sixel_fhedt_feedback_program_t feedback;
     sixel_fs_metal_float32_resident_options_t options;
     sixel_factory_t *factory;
     void *service;
@@ -231,13 +241,19 @@ sixel_gpu_retained_metal_float32_fs_solve(sixel_dither_t *dither,
             palette.depth != 3 * (int)sizeof(float) ||
             palette.entries_size < palette.entry_count * 3 * sizeof(float))
         return SIXEL_FALSE;
-    status = sixel_components_getservice("services/factory", &service);
-    if (status != SIXEL_OK) return status;
-    factory = service;
-    status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
-        dither->allocator, dither->lut_policy, colors, &lookup);
-    factory->vtbl->unref(factory);
-    if (status != SIXEL_OK) return status;
+    if (dither->lut_policy == SIXEL_LUT_POLICY_FHEDT) {
+        status = sixel_metal_retained_describe_fhedt(dither, palette.entries,
+            colors, &feedback, &lookup);
+        if (status != SIXEL_OK) return status;
+    } else if (dither->lut_policy != SIXEL_LUT_POLICY_NONE) {
+        status = sixel_components_getservice("services/factory", &service);
+        if (status != SIXEL_OK) return status;
+        factory = service;
+        status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
+            dither->allocator, dither->lut_policy, colors, &lookup);
+        factory->vtbl->unref(factory);
+        if (status != SIXEL_OK) return status;
+    }
     if (*slot == NULL) {
         *slot = sixel_allocator_calloc(dither->allocator, 1, sizeof(**slot));
         if (*slot == NULL) return SIXEL_BAD_ALLOCATION;
@@ -251,8 +267,10 @@ sixel_gpu_retained_metal_float32_fs_solve(sixel_dither_t *dither,
                 bytes) == nil) return SIXEL_BAD_ALLOCATION;
 
     options = (sixel_fs_metal_float32_resident_options_t){
-        dither->method_for_scan, dither->clamp_policy, 1,
-        (unsigned int)colors, &lookup, dither->clamp_threshold,
+        dither->method_for_scan, dither->clamp_policy,
+        lookup.tile_edge == 0,
+        (unsigned int)colors, lookup.logical_name != NULL ? &lookup : NULL,
+        dither->clamp_threshold,
         dither->diffusion_deadzone
     };
     palette_bytes = (size_t)colors * 3 * sizeof(float);
@@ -296,6 +314,11 @@ sixel_gpu_retained_metal_float32_fs_solve(sixel_dither_t *dither,
         solved->width = input.width;
         solved->height = input.height;
         solved->lookup = dither->lut_policy;
+        /* FHEDT's prefix identifies the resolution and refinement. The
+         * distance mode is a runtime constant in its shader configuration. */
+        solved->lookup_prefix = lookup.source_prefix;
+        solved->lookup_dist2 = dither->lut_policy == SIXEL_LUT_POLICY_FHEDT
+            ? feedback.configuration.dist2 : 0;
         solved->scan = options.scan;
         solved->clamp = options.clamp;
         solved->threshold = options.threshold;
@@ -306,7 +329,8 @@ sixel_gpu_retained_metal_float32_fs_solve(sixel_dither_t *dither,
                 "fp32 fs ahead lookup=%s started=%.6f submitted=%.6f"
                 " completed=%.6f execution_ms=%.3f gpu_start=%.6f"
                 " gpu_end=%.6f",
-                lookup.logical_name, started, submitted,
+                lookup.logical_name != NULL ? lookup.logical_name : "none",
+                started, submitted,
                 sixel_timer_monotonic(),
                 (command.GPUEndTime - command.GPUStartTime) * 1000.0,
                 command.GPUStartTime, command.GPUEndTime);
@@ -517,13 +541,8 @@ sixel_gpu_retained_metal_float32_prepare(
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 {
-    if (method == SIXEL_DIFFUSE_FS)
+    if (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_LSO2)
         return sixel_gpu_retained_metal_float32_fs_supports(lookup);
-    if (method == SIXEL_DIFFUSE_LSO2)
-        return sixel_gpu_retained_metal_float32_fs_supports(lookup) ||
-            lookup == SIXEL_LUT_POLICY_NONE ||
-            lookup == SIXEL_LUT_POLICY_BLOCKCULL ||
-            lookup == SIXEL_LUT_POLICY_FHEDT;
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
         (method == SIXEL_DIFFUSE_ATKINSON ||
@@ -825,6 +844,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     if (solved != NULL && (solved->pixels != input.pixels_float32 ||
             solved->width != input.width || solved->height != input.height ||
             solved->lookup != lookup || solved->colors != params.colors ||
+            solved->lookup_prefix != lookup_program.source_prefix ||
+            (lookup == SIXEL_LUT_POLICY_FHEDT &&
+             solved->lookup_dist2 != fhedt_feedback.configuration.dist2) ||
             solved->scan != dither->method_for_scan ||
             solved->clamp != dither_options.clamp_policy ||
             solved->threshold != dither_options.clamp_threshold ||
@@ -896,9 +918,10 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 fs_options.clamp = dither_options.clamp_policy;
                 /* Packed carries and precomputed sender phases also apply
                  * when lookup builds its table from the current palette. */
-                fs_options.cell = 1;
+                fs_options.cell = lookup_program.tile_edge == 0;
                 fs_options.color_limit = params.colors;
-                fs_options.lookup = &lookup_program;
+                fs_options.lookup = lookup_program.logical_name != NULL
+                    ? &lookup_program : NULL;
                 fs_options.threshold = dither_options.clamp_threshold;
                 fs_options.deadzone = dither_options.diffusion_deadzone;
                 status = sixel_fs_metal_float32_record(command, pixels, table,

@@ -102,7 +102,7 @@ fs_float32_candidate(float3 source, float3 incoming,
     return source + incoming * scale;
 }
 
-#if defined(FS_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(FS_FP32_PACKED_RESIDUALS)
 template <bool Interior>
 static float3
 fs_float32_incoming(device const packed_float3 *a,
@@ -217,7 +217,7 @@ sixel_gpu_palette_rgbf32_fs(
     uint cycle = p.step / 4u;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
-#if defined(FS_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+#if defined(FS_FP32_PACKED_RESIDUALS)
         if (x > 0u && x + 1u < p.width && y > 0u)
             incoming = fs_float32_incoming<true>(a, b, queries, indexes,
                 palette, x, y, earlier, cycle, p);
@@ -232,15 +232,9 @@ sixel_gpu_palette_rgbf32_fs(
             int sx = int(x) - direction * fs_float32_offsets[i].x;
             if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
             uint sender = uint(sy) * p.width + uint(sx);
-#if defined(FS_FP32_PACKED_RESIDUALS)
-            uint version = cycle ^ ((earlier >> i) & 1U);
-            float3 error = version == 0u ? float3(a[sender])
-                                         : float3(b[sender]);
-#else
             uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
             uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
             float3 error = version == 0 ? a[sender].xyz : b[sender].xyz;
-#endif
             incoming += error * fs_float32_weights[i];
         }
 #endif
@@ -248,7 +242,7 @@ sixel_gpu_palette_rgbf32_fs(
     uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
     if (active) {
-#if defined(FS_FP32_PACKED_RESIDUALS)
+#if defined(FS_FP32_PACKED_RESIDUALS) && defined(FS_FP32_LOOKUP_PROGRAM)
         float3 src = pos < p.source_tail ? float3(source[pos])
                                        : float3(tail[pos - p.source_tail]);
 #else
@@ -273,16 +267,12 @@ sixel_gpu_palette_rgbf32_fs(
     // The final pass only needs the index. No later phase reads its carry.
     if (p.step != 7u) {
         if (!initialize && cycle == 0u) b[pos] = residual;
-        // In retained cell mapping the second cycle's output query and
-        // index also contain the exact operands of the outgoing carry.
-#if defined(FS_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+        // The second cycle's output query and index also contain the exact
+        // operands of the outgoing carry when retained comparison is active.
         else if (initialize || !p.capture_query) a[pos] = residual;
-#else
-        else a[pos] = residual;
-#endif
     }
     if (!initialize && cycle != 0u) {
-#if defined(FS_FP32_CELL_LOOKUP)
+#if defined(FS_FP32_CELL_LOOKUP) && defined(FS_FP32_LOOKUP_PROGRAM)
         if (pos >= p.index_tail) {
             index_tail[pos - p.index_tail] = uchar(index);
         } else

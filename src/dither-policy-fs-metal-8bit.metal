@@ -458,6 +458,8 @@ kernel void fs_gpu_resolve(constant uchar *palette [[buffer(1)]],
     device uchar *result [[buffer(11)]],
     device uchar *skip [[buffer(15)]],
     constant uint *levels [[buffer(18)]],
+    device const uchar *solved_indexes [[buffer(20)]],
+    device const uchar *solved_candidates [[buffer(21)]],
     uint i [[thread_position_in_grid]])
 {
     uint best, code, threshold, r;
@@ -466,14 +468,14 @@ kernel void fs_gpu_resolve(constant uchar *palette [[buffer(1)]],
     bool within;
 
     if (i >= p.width*p.height) return;
-    best = uint(result[i]);
+    best = uint(solved_indexes[i]);
     code = 0;
     if (transparent[i]) {
         code = 1;
     } else if (p.delta && valid[r = fs_gpu_retained(i, p)]) {
         /* The ready solution owns q and j; no lookup is needed here. */
         query = float3(b[i]);
-        best = uint(skip[i]);
+        best = uint(solved_candidates[i]);
         fresh = fs_gpu_color(palette,best);
         old = float3(retained[3*r], retained[3*r+1], retained[3*r+2]);
         gap = abs(query-old);

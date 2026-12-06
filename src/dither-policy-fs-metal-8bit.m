@@ -671,11 +671,11 @@ fs_gpu_run_impl(fs_gpu_plan_t *plan,
             goto end;
         }
     }
-    /* Ordinary output can publish both planes directly on this device.
-     * Deferred and retained output still owns its intermediate planes. */
+    /* Resolve reads the solution from the plan and can publish directly
+     * into the frame when both output planes share the Metal device. */
     frame_indexes = nil;
     frame_skip = nil;
-    if (params.fused_output) {
+    if (params.fused_output || mode == 2) {
         frame_indexes = sixel_gpu_metal_buffer(plan->device,
             request->result->gpu_indexes);
         frame_skip = sixel_gpu_metal_buffer(plan->device,
@@ -772,6 +772,10 @@ fs_gpu_run_impl(fs_gpu_plan_t *plan,
                 }
                 if (i < 9U)
                     [encoder setBuffer:plan->buffers[0] offset:0 atIndex:19];
+                if (mode == 2) {
+                    [encoder setBuffer:plan->buffers[11] offset:0 atIndex:20];
+                    [encoder setBuffer:plan->buffers[15] offset:0 atIndex:21];
+                }
             }
             [encoder setComputePipelineState:pipeline];
             [encoder setBytes:&params length:sizeof(params) atIndex:4];
