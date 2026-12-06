@@ -219,7 +219,11 @@ sixel_gpu_retained_metal_float32_supports_solve(int lookup, int method)
             lookup == SIXEL_LUT_POLICY_5BIT ||
             lookup == SIXEL_LUT_POLICY_6BIT ||
             lookup == SIXEL_LUT_POLICY_GRIDLUT ||
-            lookup == SIXEL_LUT_POLICY_CERTLUT;
+            lookup == SIXEL_LUT_POLICY_CERTLUT ||
+            lookup == SIXEL_LUT_POLICY_EYTZINGER ||
+            lookup == SIXEL_LUT_POLICY_RBC ||
+            lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
+            lookup == SIXEL_LUT_POLICY_DELAUNAY;
     return method == SIXEL_DIFFUSE_ATKINSON &&
         sixel_gpu_retained_metal_float32_atkinson_supports(lookup);
 }
