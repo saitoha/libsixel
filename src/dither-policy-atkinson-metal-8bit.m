@@ -36,6 +36,7 @@ typedef struct atkinson_gpu_params {
     uint32_t serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
     uint32_t variable, fused_output, opaque, source_split;
+    uint32_t retained_stride, retained_x, retained_y;
 } atkinson_gpu_params_t;
 
 typedef struct atkinson_gpu_plan {
@@ -541,10 +542,11 @@ atkinson_gpu_run_impl(atkinson_gpu_plan_t *plan,
     sixel_frame_pixels_view_t source;
     sixel_frame_transparency_t transparency;
     sixel_retained_read_view_t baseline;
+    sixel_retained_gpu_read_view_t retained;
     sixel_gpu_lookup_binding_interface_t *binding;
     sixel_gpu_lookup_binding_view_t binding_view;
     sixel_gpu_lookup_build_pass_t const *pass;
-    id<MTLBuffer> workspace, prefix;
+    id<MTLBuffer> workspace, prefix, retained_rgb, retained_valid;
     id<MTLBuffer> frame_indexes, frame_skip;
     id<MTLCommandBuffer> commands;
     id<MTLComputeCommandEncoder> encoder;
@@ -554,7 +556,7 @@ atkinson_gpu_run_impl(atkinson_gpu_plan_t *plan,
     size_t borrowed, input_bytes;
     uint32_t ncolors, zero;
     uint64_t submitted;
-    int direct, trace_wait;
+    int direct, trace_wait, in_place;
     char const *wait_path;
     SIXELSTATUS status, finish;
 
@@ -607,7 +609,34 @@ atkinson_gpu_run_impl(atkinson_gpu_plan_t *plan,
             memset([plan->buffers[8] contents], 0, pixels);
         }
     }
+    retained_rgb = plan->buffers[9];
+    retained_valid = plan->buffers[10];
+    params.retained_stride = params.width;
+    params.retained_x = params.retained_y = 0U;
+    in_place = 0;
     if (params.delta) {
+        status = sixel_retained_read_get_gpu_view(request->baseline,
+            plan->device, &retained);
+        if (status == SIXEL_OK &&
+                (uint64_t)retained.valid_stride * retained.description.height
+                    <= UINT32_MAX / 3U &&
+                retained.rgb_stride == retained.valid_stride * 3U) {
+            /* Resolve can read the live Metal canvas through its read
+             * lease, including the origin of a partial frame. */
+            retained_rgb = sixel_gpu_metal_buffer(plan->device, retained.rgb);
+            retained_valid = sixel_gpu_metal_buffer(plan->device,
+                retained.valid);
+            if (retained_rgb == nil || retained_valid == nil)
+                return SIXEL_RUNTIME_ERROR;
+            params.retained_stride = (uint32_t)retained.valid_stride;
+            params.retained_x = (uint32_t)plan->output.origin_x;
+            params.retained_y = (uint32_t)plan->output.origin_y;
+            in_place = 1;
+        } else if (status != SIXEL_OK && status != SIXEL_FEATURE_ERROR) {
+            return status;
+        }
+    }
+    if (params.delta && !in_place) {
         status = sixel_retained_read_get_view(request->baseline, &baseline);
         if (status != SIXEL_OK)
             return status;
@@ -648,11 +677,11 @@ atkinson_gpu_run_impl(atkinson_gpu_plan_t *plan,
             goto end;
         }
     }
-    /* The second cycle writes both planes before ordinary publication.
-     * Retained passes need private indexes from solve through resolve. */
+    /* Resolve reads the solution from the plan and writes the shared frame
+     * planes directly when the frame and plan use the same Metal device. */
     frame_indexes = nil;
     frame_skip = nil;
-    if (params.fused_output) {
+    if (params.fused_output || mode == 2) {
         frame_indexes = sixel_gpu_metal_buffer(plan->device,
             request->result->gpu_indexes);
         frame_skip = sixel_gpu_metal_buffer(plan->device,
@@ -737,6 +766,9 @@ atkinson_gpu_run_impl(atkinson_gpu_plan_t *plan,
                             prefix != nil) {
                         /* Opaque fused kernels never read the mask. */
                         [encoder setBuffer:prefix offset:0 atIndex:y];
+                    } else if (y == 9 || y == 10) {
+                        [encoder setBuffer:y == 9
+                            ? retained_rgb : retained_valid offset:0 atIndex:y];
                     } else if ((y == 11 || y == 15) && direct) {
                         [encoder setBuffer:y == 11 ? frame_indexes : frame_skip
                                      offset:0 atIndex:y];
@@ -745,6 +777,10 @@ atkinson_gpu_run_impl(atkinson_gpu_plan_t *plan,
                     } else {
                         [encoder setBuffer:plan->buffers[y] offset:0 atIndex:y];
                     }
+                }
+                if (mode == 2) {
+                    [encoder setBuffer:plan->buffers[11] offset:0 atIndex:20];
+                    [encoder setBuffer:plan->buffers[15] offset:0 atIndex:21];
                 }
                 if (i < 9U) {
                     /* A fully borrowed frame never reads the staging tail.
@@ -799,8 +835,8 @@ atkinson_gpu_run_impl(atkinson_gpu_plan_t *plan,
         sixel_gpu_metal_trace_wait(commands, wait_path, submitted,
                                    sixel_gpu_metal_host_tick());
         fprintf(stderr, "LSXGPU3|dither=atkinson|input_copy_bytes=%"
-            SIXEL_PRI_SIZE "|direct_output=%d\n",
-            SIXEL_PRINTF_SIZE(input_bytes), direct);
+            SIXEL_PRI_SIZE "|direct_output=%d|direct_history=%d\n",
+            SIXEL_PRINTF_SIZE(input_bytes), direct, in_place);
     }
     sixel_gpu_statistics_record_metal(commands);
     status = [commands status] == MTLCommandBufferStatusCompleted

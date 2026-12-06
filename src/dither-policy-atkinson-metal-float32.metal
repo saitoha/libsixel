@@ -104,6 +104,41 @@ atkinson_float32_candidate(float3 source, float3 incoming,
     return source + incoming * scale;
 }
 
+#if defined(ATKINSON_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+template <bool Interior>
+static float3 atkinson_float32_incoming(
+    device const packed_float3 *a, device const packed_float3 *b,
+    device const packed_float3 *queries, device const uchar *indexes,
+    constant packed_float3 *palette, uint x, uint y, uint earlier, uint cycle,
+    constant AtkinsonFloat32Params &p)
+{
+    uint pos = y * p.width + x;
+    float3 incoming(0.0f);
+#pragma clang loop unroll(full)
+    for (uint i = 0; i < 6u; ++i) {
+        int2 tap = atkinson_float32_offsets[i];
+        int sy = int(y) - tap.y;
+        int direction = (p.serpentine != 0 && (sy & 1)) ? -1 : 1;
+        int dx = direction * tap.x;
+        int sx = int(x) - dx;
+        if (!Interior && (sy < 0 || sx < 0 || sx >= int(p.width)))
+            continue;
+        uint sender = pos - uint(tap.y) * p.width - uint(dx);
+        uint version = cycle ^ ((earlier >> i) & 1u);
+        float3 residual;
+        if (version != 0u)
+            residual = float3(b[sender]);
+        else if (cycle != 0u && p.capture_query)
+            residual = float3(queries[sender]) -
+                float3(palette[indexes[sender]]);
+        else
+            residual = float3(a[sender]);
+        incoming += residual * atkinson_float32_weights[i];
+    }
+    return incoming;
+}
+#endif
+
 /* Accel: DITHER-ATKINSON metal-fp32 */
 kernel void
 sixel_gpu_palette_rgbf32_atkinson(
@@ -177,6 +212,14 @@ sixel_gpu_palette_rgbf32_atkinson(
     uint cycle = p.step / 4u;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
+#if defined(ATKINSON_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+        if (x >= 2u && x + 2u < p.width && y >= 2u)
+            incoming = atkinson_float32_incoming<true>(a, b, queries, indexes,
+                palette, x, y, earlier, cycle, p);
+        else
+            incoming = atkinson_float32_incoming<false>(a, b, queries, indexes,
+                palette, x, y, earlier, cycle, p);
+#else
 #pragma clang loop unroll(full)
         for (uint i = 0; i < 6u; ++i) {
             int sy = int(y) - atkinson_float32_offsets[i].y;
@@ -192,7 +235,8 @@ sixel_gpu_palette_rgbf32_atkinson(
 #endif
             incoming += (version == 0 ? float3(a[sender]) : float3(b[sender]))
                         * atkinson_float32_weights[i];
-            }
+        }
+#endif
     }
     uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
@@ -225,8 +269,9 @@ sixel_gpu_palette_rgbf32_atkinson(
         if (p.capture_query)
             queries[pos] = query;
 #if defined(ATKINSON_FP32_CELL_LOOKUP)
-        // No phase reads residuals produced by the final dispatch.
-        if (p.step != 7u)
+        // Captured queries and their published indexes carry the same final
+        // residuals. The last phase has no subsequent reader.
+        if (!p.capture_query && p.step != 7u)
 #endif
         {
             a[pos] = query - float3(palette[index]);

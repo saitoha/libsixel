@@ -14,6 +14,7 @@ struct AtkinsonGpuParams {
     uint serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
     uint variable, fused_output, opaque, source_split;
+    uint retained_stride, retained_x, retained_y;
 };
 
 constant int atkinson_gpu_dx[6] = { 1, 2, -1, 0, 1, 0 };
@@ -302,6 +303,12 @@ kernel void atkinson_gpu_iterate(device const uchar *source [[buffer(0)]],
 }
 
 /* The delta gate compares the same corrected query as ordinary refresh. */
+static uint atkinson_gpu_retained(uint i, constant AtkinsonGpuParams &p)
+{
+    return (i / p.width + p.retained_y) * p.retained_stride +
+        i % p.width + p.retained_x;
+}
+
 static uint atkinson_gpu_threshold(uint i, float3 delta,
     constant AtkinsonGpuParams &p, constant uint *levels)
 {
@@ -354,7 +361,7 @@ kernel void atkinson_gpu_finish(constant uchar *palette [[buffer(1)]],
     ATKINSON_GPU_QUERY_BUFFERS
     uint i [[thread_position_in_grid]])
 {
-    uint best, code, threshold;
+    uint best, code, threshold, r;
     float3 query, old, gap, fresh;
     float old_distance, new_distance;
     bool within;
@@ -373,7 +380,7 @@ kernel void atkinson_gpu_finish(constant uchar *palette [[buffer(1)]],
     code = 0;
     if (transparent[i]) {
         code = 1;
-    } else if (p.delta && valid[i]) {
+    } else if (p.delta && valid[r = atkinson_gpu_retained(i, p)]) {
         /* Reconstruct the solved fractional query. Retained history is
          * consulted only now and never seeds a later frame's diffusion. */
         fresh = atkinson_gpu_color(palette,best);
@@ -384,7 +391,7 @@ kernel void atkinson_gpu_finish(constant uchar *palette [[buffer(1)]],
             return;
         }
         fresh = atkinson_gpu_color(palette,best);
-        old = float3(retained[3*i],retained[3*i+1],retained[3*i+2]);
+        old = float3(retained[3*r], retained[3*r+1], retained[3*r+2]);
         gap = abs(query-old);
         threshold = atkinson_gpu_threshold(i, query - old, p, levels);
         within = all(gap <= float(threshold));
@@ -453,24 +460,26 @@ kernel void atkinson_gpu_resolve(constant uchar *palette [[buffer(1)]],
     device uchar *result [[buffer(11)]],
     device uchar *skip [[buffer(15)]],
     constant uint *levels [[buffer(18)]],
+    device const uchar *solved_indexes [[buffer(20)]],
+    device const uchar *solved_candidates [[buffer(21)]],
     uint i [[thread_position_in_grid]])
 {
-    uint best, code, threshold;
+    uint best, code, threshold, r;
     float3 query, old, gap, fresh;
     float old_distance, new_distance;
     bool within;
 
     if (i >= p.width*p.height) return;
-    best = uint(result[i]);
+    best = uint(solved_indexes[i]);
     code = 0;
     if (transparent[i]) {
         code = 1;
-    } else if (p.delta && valid[i]) {
+    } else if (p.delta && valid[r = atkinson_gpu_retained(i, p)]) {
         /* The ready solution owns q and j; no lookup is needed here. */
         query = float3(b[i]);
-        best = uint(skip[i]);
+        best = uint(solved_candidates[i]);
         fresh = atkinson_gpu_color(palette,best);
-        old = float3(retained[3*i],retained[3*i+1],retained[3*i+2]);
+        old = float3(retained[3*r], retained[3*r+1], retained[3*r+2]);
         gap = abs(query-old);
         threshold = atkinson_gpu_threshold(i, query - old, p, levels);
         within = all(gap <= float(threshold));

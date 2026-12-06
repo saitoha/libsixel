@@ -65,7 +65,7 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
         case SIXEL_DIFFUSE_LSO2:
             return sixel_gpu_retained_metal_float32_run_diffusion(dither,
                 graph->run, graph->prepared != NULL
-                    ? graph->prepared->metal_fs : NULL);
+                    ? graph->prepared->metal_diffusion : NULL);
         case SIXEL_DIFFUSE_A_DITHER:
             return sixel_dither_a_dither_metal_float32_run(dither, graph->run,
                 dither->lut_policy);
@@ -841,7 +841,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         if (status != SIXEL_OK) goto end;
         if (prepared != NULL) {
             local.capture = prepared->capture;
-            local.metal_fs = prepared->metal_fs;
+            local.metal_diffusion = prepared->metal_diffusion;
         }
         prepared = &local;
     }
