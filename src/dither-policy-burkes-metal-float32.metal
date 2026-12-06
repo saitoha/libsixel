@@ -121,7 +121,6 @@ sixel_gpu_palette_rgbf32_burkes(
     constant BurkesFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     BURKES_FP32_LOOKUP_BUFFER
-    device packed_float3 *queries [[buffer(14)]],
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     uint lane [[thread_position_in_grid]],
     uint group [[simdgroup_index_in_threadgroup]],
@@ -194,7 +193,10 @@ sixel_gpu_palette_rgbf32_burkes(
                 uint sender = pos - uint(offset.y) * p.width - uint(dx);
                 uint version = cycle ^ ((earlier >> i) & 1u);
                 device const packed_float3 *state = version == 0u ? a : b;
-                incoming += float3(state[sender]) * burkes_float32_weights[i];
+                float3 residual = float3(state[sender]);
+                if (version == 0u && cycle != 0u && p.capture_query)
+                    residual -= float3(palette[indexes[sender]]);
+                incoming += residual * burkes_float32_weights[i];
             }
         } else
 #endif
@@ -210,6 +212,10 @@ sixel_gpu_palette_rgbf32_burkes(
                 uint version = cycle ^ ((earlier >> i) & 1U);
                 float3 error = version == 0u ? float3(a[sender])
                                              : float3(b[sender]);
+#if defined(BURKES_FP32_CELL_LOOKUP)
+                if (version == 0u && cycle != 0u && p.capture_query)
+                    error -= float3(palette[indexes[sender]]);
+#endif
 #else
                 uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
                 uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
@@ -246,11 +252,11 @@ sixel_gpu_palette_rgbf32_burkes(
     if (cycle == 0u) {
         b[pos] = query - float3(palette[index]);
     } else {
-        if (p.capture_query)
-            queries[pos] = query;
 #if defined(BURKES_FP32_CELL_LOOKUP)
-        // No phase reads residuals produced by the final dispatch.
-        if (p.step != 7u)
+        // Later phases recover the carry from the captured sample and index.
+        if (p.capture_query)
+            a[pos] = packed_float3(query);
+        else if (p.step != 7u)
 #endif
         {
             a[pos] = query - float3(palette[index]);

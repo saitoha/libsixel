@@ -13,7 +13,8 @@ struct BurkesGpuParams {
     uint batch_stage;
     uint serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint variable, fused_output, opaque;
+    uint variable, fused_output, opaque, source_split;
+    uint retained_stride, retained_x, retained_y;
 };
 
 constant int burkes_gpu_dx[7] = { 1, 2, -2, -1, 0, 1, 2 };
@@ -88,9 +89,18 @@ static float3 burkes_gpu_send(device const packed_float3 *a,
     return float3(state[i]) * burkes_gpu_weights[tap];
 }
 
+static float3 burkes_gpu_source(device const uchar *source,
+    device const uchar *tail, uint i, constant BurkesGpuParams &p)
+{
+    device const uchar *rgb = i < p.source_split ? source + 3u * i
+        : tail + 3u * (i - p.source_split);
+    return float3(rgb[0], rgb[1], rgb[2]);
+}
+
 /* The rounded candidate carries the residual; lookup uses its byte
  * projection, as in the CPU carry path. */
 static float3 burkes_gpu_candidate(device const uchar *source,
+    device const uchar *tail,
     device const packed_float3 *a, device const packed_float3 *b,
     constant uchar *phase, int x, int y, uint earlier,
     constant BurkesGpuParams &p)
@@ -128,7 +138,7 @@ static float3 burkes_gpu_candidate(device const uchar *source,
                 sender, tap, earlier, p);
         }
     }
-    return burkes_gpu_carry(float3(source[3*i],source[3*i+1],source[3*i+2]),
+    return burkes_gpu_carry(burkes_gpu_source(source, tail, i, p),
         incoming, p);
 }
 
@@ -164,6 +174,7 @@ static float3 burkes_gpu_candidate(device const uchar *source,
 
 /* Accel: DITHER-BURKES metal */
 kernel void burkes_gpu_initialize(device const uchar *source [[buffer(0)]],
+    device const uchar *tail [[buffer(19)]],
     constant uchar *palette [[buffer(1)]],
     device packed_float3 *a [[buffer(2)]],
     constant BurkesGpuParams &p [[buffer(4)]],
@@ -182,7 +193,7 @@ kernel void burkes_gpu_initialize(device const uchar *source [[buffer(0)]],
     bool inside = i < p.width * p.height;
     bool active = inside && !burkes_gpu_hidden(transparent, i, p);
 
-    query = active ? float3(source[3*i], source[3*i+1], source[3*i+2])
+    query = active ? burkes_gpu_source(source, tail, i, p)
                    : float3(0.f);
     best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
                                          candidates[simd_group], simd_lane);
@@ -193,7 +204,7 @@ kernel void burkes_gpu_initialize(device const uchar *source [[buffer(0)]],
 #if BURKES_GPU_BATCH
     if (p.batch_stage == 1) {
         queries[i] = burkes_gpu_hidden(transparent, i, p) ? float4(0.f) :
-            float4(source[3*i], source[3*i+1], source[3*i+2], 1.f);
+            float4(burkes_gpu_source(source, tail, i, p), 1.f);
         return;
     }
 #endif
@@ -201,7 +212,7 @@ kernel void burkes_gpu_initialize(device const uchar *source [[buffer(0)]],
         a[i] = packed_float3(0.f);
         return;
     }
-    query = float3(source[3*i], source[3*i+1], source[3*i+2]);
+    query = burkes_gpu_source(source, tail, i, p);
     best = BURKES_GPU_SOLVE_LOOKUP(query, i);
 #endif
     if (best >= p.ncolors) {
@@ -214,6 +225,7 @@ kernel void burkes_gpu_initialize(device const uchar *source [[buffer(0)]],
 
 /* Accel: DITHER-BURKES metal */
 kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
+    device const uchar *tail [[buffer(19)]],
     constant uchar *palette [[buffer(1)]],
     device packed_float3 *a [[buffer(2)]],
     device packed_float3 *b [[buffer(3)]],
@@ -255,7 +267,7 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
     i = inside ? uint(y) * p.width + uint(x) : 0u;
     bool active = inside && !burkes_gpu_hidden(transparent, i, p);
 
-    candidate = active ? burkes_gpu_candidate(source, a, b,
+    candidate = active ? burkes_gpu_candidate(source, tail, a, b,
             phase, x, y, earlier, p)
                        : float3(0.f);
     query = clamp(candidate, 0.f, 255.f);
@@ -282,7 +294,8 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
     if (!hidden) {
         /* Both batch stages read the same unchanged generations, so the
          * second stage recomputes the candidate the first one queried. */
-        candidate = burkes_gpu_candidate(source, a, b, phase, x, y, earlier, p);
+        candidate = burkes_gpu_candidate(source, tail, a, b, phase, x, y,
+                                          earlier, p);
         query = clamp(candidate, 0.f, 255.f);
 #if BURKES_GPU_BATCH
         if (p.batch_stage == 1) {
@@ -319,6 +332,12 @@ kernel void burkes_gpu_iterate(device const uchar *source [[buffer(0)]],
      * No thread can read another same-phase thread's incomplete write. */
     if (((p.step / 4) + 1) & 1) b[i] = packed_float3(residual);
     else a[i] = packed_float3(residual);
+}
+
+static uint burkes_gpu_retained(uint i, constant BurkesGpuParams &p)
+{
+    return (i / p.width + p.retained_y) * p.retained_stride +
+        i % p.width + p.retained_x;
 }
 
 /* The delta gate compares the same corrected query as ordinary refresh. */
@@ -374,7 +393,7 @@ kernel void burkes_gpu_finish(constant uchar *palette [[buffer(1)]],
     BURKES_GPU_QUERY_BUFFERS
     uint i [[thread_position_in_grid]])
 {
-    uint best, code, threshold;
+    uint best, code, threshold, r;
     float3 query, old, gap, fresh;
     float old_distance, new_distance;
     bool within;
@@ -393,7 +412,7 @@ kernel void burkes_gpu_finish(constant uchar *palette [[buffer(1)]],
     code = 0;
     if (transparent[i]) {
         code = 1;
-    } else if (p.delta && valid[i]) {
+    } else if (p.delta && valid[r = burkes_gpu_retained(i, p)]) {
         /* Reconstruct the solved fractional query. Retained history is
          * consulted only now and never seeds a later frame's diffusion. */
         fresh = burkes_gpu_color(palette,best);
@@ -404,7 +423,7 @@ kernel void burkes_gpu_finish(constant uchar *palette [[buffer(1)]],
             return;
         }
         fresh = burkes_gpu_color(palette,best);
-        old = float3(retained[3*i],retained[3*i+1],retained[3*i+2]);
+        old = float3(retained[3*r], retained[3*r+1], retained[3*r+2]);
         gap = abs(query-old);
         threshold = burkes_gpu_threshold(i, query - old, p, levels);
         within = all(gap <= float(threshold));
@@ -473,24 +492,26 @@ kernel void burkes_gpu_resolve(constant uchar *palette [[buffer(1)]],
     device uchar *result [[buffer(11)]],
     device uchar *skip [[buffer(15)]],
     constant uint *levels [[buffer(18)]],
+    device const uchar *solved_indexes [[buffer(20)]],
+    device const uchar *solved_candidates [[buffer(21)]],
     uint i [[thread_position_in_grid]])
 {
-    uint best, code, threshold;
+    uint best, code, threshold, r;
     float3 query, old, gap, fresh;
     float old_distance, new_distance;
     bool within;
 
     if (i >= p.width*p.height) return;
-    best = uint(result[i]);
+    best = uint(solved_indexes[i]);
     code = 0;
     if (transparent[i]) {
         code = 1;
-    } else if (p.delta && valid[i]) {
+    } else if (p.delta && valid[r = burkes_gpu_retained(i, p)]) {
         /* The ready solution owns q and j; no lookup is needed here. */
         query = float3(b[i]);
-        best = uint(skip[i]);
+        best = uint(solved_candidates[i]);
         fresh = burkes_gpu_color(palette,best);
-        old = float3(retained[3*i],retained[3*i+1],retained[3*i+2]);
+        old = float3(retained[3*r], retained[3*r+1], retained[3*r+2]);
         gap = abs(query-old);
         threshold = burkes_gpu_threshold(i, query - old, p, levels);
         within = all(gap <= float(threshold));
