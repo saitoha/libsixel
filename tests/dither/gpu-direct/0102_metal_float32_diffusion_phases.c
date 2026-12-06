@@ -214,6 +214,7 @@ phased_test_run(int policy)
     phased_test_method_t const *method;
     unsigned int i, scan, hash, d, pass, passes;
     int gain, gain_variants, ordered, blockcull, cell, point;
+    SIXELSTATUS status;
 
     ordered = policy == SIXEL_LUT_POLICY_ORDERED;
     blockcull = policy == SIXEL_LUT_POLICY_BLOCKCULL;
@@ -295,8 +296,15 @@ phased_test_run(int policy)
                     phased_test_reference(pixels, palette, request.ncolors,
                                            scan != 0U, method, gain != 0,
                                            expect);
-                    if (sixel_gpu_palette_apply(&request) != SIXEL_OK ||
-                        memcmp(expect, actual, sizeof(actual)) != 0) {
+                    status = sixel_gpu_palette_apply(&request);
+                    if (status != SIXEL_OK) {
+                        fprintf(stderr, "%s\n",
+                                sixel_helper_get_additional_message());
+                        if (blockcull && status == SIXEL_NOT_IMPLEMENTED)
+                            return 77;
+                        return 1;
+                    }
+                    if (memcmp(expect, actual, sizeof(actual)) != 0) {
                         fprintf(stderr,
                             "Lookup %d, phased method %d differs for "
                             "scan %d, gain %d, %d colors\n",

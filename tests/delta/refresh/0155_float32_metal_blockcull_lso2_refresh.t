@@ -9,14 +9,14 @@ test "${HAVE_IMG2SIXEL-}" = 1 || {
     exit 0
 }
 status=0
-${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" none/metal_rgbf32_indexes --probe ||
+${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" blockcull/metal_rgbf32_indexes --probe ||
     status=$?
 test "$status" -ne 77 || {
-    printf '\n%s\n' 'ok 1 # SKIP Metal is unavailable'
+    printf '\n%s\n' 'ok 1 # SKIP Metal FP32 blockcull is unavailable'
     exit 0
 }
 test "$status" -eq 0 || {
-    printf '\n%s\n' 'not ok 1 - Metal availability probe failed'
+    printf '\n%s\n' 'not ok 1 - Metal FP32 blockcull probe failed'
     exit 0
 }
 export _SIXEL_TEST_REFRESH_SPATIAL_DETERMINISTIC=1

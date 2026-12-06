@@ -8,7 +8,7 @@ status=0
 ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" dither/fs-gpu/metal_float32_indexes --blockcull ||
     status=$?
 test "$status" -ne 77 || {
-    printf '\n%s\n' 'ok 1 # SKIP Metal is unavailable'
+    printf '\n%s\n' 'ok 1 # SKIP Metal FP32 blockcull is unavailable'
     exit 0
 }
 test "$status" -eq 0 || {

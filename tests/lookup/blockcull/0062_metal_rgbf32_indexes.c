@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "src/factory.h"
 #include "src/gpu-palette.h"
 #include "src/gpu-program.h"
 #include "src/lookup-policy-blockcull-cpu-float32.h"
@@ -40,21 +41,38 @@ test_blockcull_metal_rgbf32_indexes(int argc, char **argv)
     sixel_index_t indexes[samples], expected;
     sixel_lookup_policy_prepare_request_t cpu_request;
     sixel_gpu_palette_request_t gpu_request;
+    sixel_gpu_lookup_rgbf32_program_view_t program;
+    sixel_factory_t *factory;
+    SIXELSTATUS status;
     sixel_lookup_policy_interface_t *cpu;
     sixel_allocator_t *allocator;
     sixel_gpu_device_interface_t *device;
     void *object;
     size_t i, j;
     unsigned int hash;
-    int pass, result;
+    int pass, result, probe;
 #endif
 
 #if defined(HAVE_METAL)
     if (sixel_gpu_device_acquire(&device) != SIXEL_OK) return 77;
     device->vtbl->unref(device);
-    if (argc == 2 && strcmp(argv[1], "--probe") == 0) return 0;
+    probe = argc == 2 && strcmp(argv[1], "--probe") == 0;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return 1;
+    status = sixel_factory_get_default(&object);
+    if (status == SIXEL_OK) {
+        factory = object;
+        status = sixel_gpu_palette_describe_rgbf32_lookup(factory, allocator,
+            SIXEL_LUT_POLICY_BLOCKCULL, 64, &program);
+        factory->vtbl->unref(factory);
+    }
+    if (status != SIXEL_OK || probe) {
+        if (status != SIXEL_OK)
+            fprintf(stderr, "%s\n", sixel_helper_get_additional_message());
+        sixel_allocator_unref(allocator);
+        if (status == SIXEL_NOT_IMPLEMENTED) return 77;
+        return status == SIXEL_OK ? 0 : 1;
+    }
     if (sixel_lookup_policy_blockcull_float32_new(allocator, &object) !=
             SIXEL_OK) {
         sixel_allocator_unref(allocator);
