@@ -57,6 +57,8 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
         case SIXEL_DIFFUSE_FS:
         case SIXEL_DIFFUSE_ATKINSON:
         case SIXEL_DIFFUSE_JAJUNI:
+        case SIXEL_DIFFUSE_STUCKI:
+        case SIXEL_DIFFUSE_BURKES:
             return sixel_gpu_retained_metal_float32_run_diffusion(dither,
                 graph->run);
         case SIXEL_DIFFUSE_A_DITHER:

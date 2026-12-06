@@ -20,6 +20,8 @@
 #include "delta-residual.h"
 #include "dither-policy-atkinson-metal-float32.h"
 #include "dither-policy-jajuni-metal-float32.h"
+#include "dither-policy-stucki-metal-float32.h"
+#include "dither-policy-burkes-metal-float32.h"
 #include "dither-policy-private.h"
 #include "gpu-retained-metal-float32.h"
 #include "gpu-palette.h"
@@ -51,6 +53,8 @@ static id<MTLBuffer> g_retained_diffusion_query, g_retained_diffusion_status;
 static sixel_fs_metal_float32_scratch_t g_retained_fs_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_retained_atkinson_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_retained_jajuni_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_retained_stucki_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_retained_burkes_scratch;
 static id<MTLBuffer> g_retained_noise, g_retained_gradient;
 static char const *const *g_retained_component;
 static char const *const *g_retained_exhaustive_component;
@@ -316,7 +320,8 @@ sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
         (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_ATKINSON ||
-         method == SIXEL_DIFFUSE_JAJUNI);
+         method == SIXEL_DIFFUSE_JAJUNI || method == SIXEL_DIFFUSE_STUCKI ||
+         method == SIXEL_DIFFUSE_BURKES);
 }
 
 SIXEL_INTERNAL_API int
@@ -560,11 +565,16 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     memset(&history, 0, sizeof(history));
     memset(&gpu_history, 0, sizeof(gpu_history));
     if (params.enabled) {
-        status = sixel_retained_read_get_gpu_view(run->baseline,
-            frame->gpu_device, &gpu_history);
-        if (status != SIXEL_OK) return status;
         status = sixel_retained_read_get_view(run->baseline, &history);
         if (status != SIXEL_OK) return status;
+        /* A new or fully invalidated plane has no retained samples. */
+        if (diffuse && history.sequence == 0) {
+            params.enabled = 0;
+        } else {
+            status = sixel_retained_read_get_gpu_view(run->baseline,
+                frame->gpu_device, &gpu_history);
+            if (status != SIXEL_OK) return status;
+        }
     }
     for (i = 0; i < wire.count; ++i)
         memcpy(rgb + 3 * i, wire.colors[i].emitted_rgb, 3);
@@ -648,12 +658,27 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                     params.width, params.height, params.colors,
                     dither->method_for_scan, dither_options, &lookup_program
                 };
-                if (dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON)
+                switch (dither->method_for_diffuse) {
+                case SIXEL_DIFFUSE_ATKINSON:
                     status = sixel_atkinson_metal_float32_record_retained(
                         &diffusion, &g_retained_atkinson_scratch);
-                else
+                    break;
+                case SIXEL_DIFFUSE_JAJUNI:
                     status = sixel_jajuni_metal_float32_record_retained(
                         &diffusion, &g_retained_jajuni_scratch);
+                    break;
+                case SIXEL_DIFFUSE_STUCKI:
+                    status = sixel_stucki_metal_float32_record_retained(
+                        &diffusion, &g_retained_stucki_scratch);
+                    break;
+                case SIXEL_DIFFUSE_BURKES:
+                    status = sixel_burkes_metal_float32_record_retained(
+                        &diffusion, &g_retained_burkes_scratch);
+                    break;
+                default:
+                    status = SIXEL_BAD_ARGUMENT;
+                    break;
+                }
             }
             if (status != SIXEL_OK) {
                 if (status == SIXEL_FALSE) status = SIXEL_FEATURE_ERROR;
@@ -903,6 +928,12 @@ sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *dither,
         break;
     case SIXEL_DIFFUSE_JAJUNI:
         component.label = "jajuni";
+        break;
+    case SIXEL_DIFFUSE_STUCKI:
+        component.label = "stucki";
+        break;
+    case SIXEL_DIFFUSE_BURKES:
+        component.label = "burkes";
         break;
     default:
         return SIXEL_BAD_ARGUMENT;

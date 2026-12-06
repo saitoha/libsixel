@@ -6,7 +6,7 @@ struct BurkesFloat32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint index_tail;
+    uint index_tail, capture_query;
 };
 
 constant int2 burkes_float32_offsets[] = {
@@ -121,6 +121,7 @@ sixel_gpu_palette_rgbf32_burkes(
     constant BurkesFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     BURKES_FP32_LOOKUP_BUFFER
+    device packed_float3 *queries [[buffer(14)]],
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     uint lane [[thread_position_in_grid]],
     uint group [[simdgroup_index_in_threadgroup]],
@@ -181,7 +182,7 @@ sixel_gpu_palette_rgbf32_burkes(
     uint pos = y * p.width + x;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(BURKES_FP32_CELL_LOOKUP)
         if (x >= 2u && x + 2u < p.width && y >= 1u) {
             // Check the whole stencil once for interior pixels.
             int direction = p.serpentine && (y & 1u) ? -1 : 1;
@@ -245,6 +246,8 @@ sixel_gpu_palette_rgbf32_burkes(
     if (cycle == 0u) {
         b[pos] = query - float3(palette[index]);
     } else {
+        if (p.capture_query)
+            queries[pos] = query;
 #if defined(BURKES_FP32_CELL_LOOKUP)
         // No phase reads residuals produced by the final dispatch.
         if (p.step != 7u)
