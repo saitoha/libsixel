@@ -15,7 +15,7 @@ enum {
 };
 
 struct MahalByteCell {
-    uint seed_and_count;
+    uint seed_and_words;
     uint words[8];
 };
 
@@ -66,27 +66,26 @@ kernel void mahalanobis_build(constant uchar *palette [[buffer(0)]],
         }
     }
     int3 pivot = mahal_byte_rgb(mahal_byte_pack(palette, seed));
-    uint mask[8] = {};
-    uint2 packed(0u);
-    uint count = 0u;
-    for (uint i = 0u; i < colors; ++i) {
-        if (i == seed) continue;
-        int3 color = mahal_byte_rgb(mahal_byte_pack(palette, i));
-        int3 corner = select(low, high, color > pivot);
-        // Equality stays eligible so scoring can preserve the register tie.
-        if (mahal_byte_score(corner - color) >
-                mahal_byte_score(corner - pivot) + fractional) continue;
-        mask[i >> 5u] |= 1u << (i & 31u);
-        if (count < 8u) packed[count >> 2u] |= i << ((count & 3u) * 8u);
-        ++count;
+    // Build each word in a scalar and use the same layout for every cell.
+    // The high bits of the header delimit the words needed by the query.
+    uint words = 0u;
+    for (uint base = 0u; base < colors; base += 32u) {
+        uint mask = 0u;
+        uint end = min(base + 32u, colors);
+        for (uint i = base; i < end; ++i) {
+            if (i == seed) continue;
+            int3 color = mahal_byte_rgb(mahal_byte_pack(palette, i));
+            int3 corner = select(low, high, color > pivot);
+            // Keep equal distances eligible for the register tie-break.
+            if (mahal_byte_score(corner - color) >
+                    mahal_byte_score(corner - pivot) + fractional) continue;
+            mask |= 1u << (i - base);
+        }
+        uint word = base >> 5u;
+        table.cells[cell].words[word] = mask;
+        if (mask != 0u) words = word + 1u;
     }
-    table.cells[cell].seed_and_count = seed | (count << 8u);
-    if (count <= 8u) {
-        table.cells[cell].words[0] = packed.x;
-        table.cells[cell].words[1] = packed.y;
-    } else {
-        for (uint i = 0u; i < 8u; ++i) table.cells[cell].words[i] = mask[i];
-    }
+    table.cells[cell].seed_and_words = seed | (words << 8u);
 }
 
 static uint mahal_byte_key(int3 q, device const MahalByteTable &table, uint i)
@@ -105,24 +104,17 @@ static uint lookup_rgb8(uchar3 query, constant uchar *palette,
     device const MahalByteCell &cell =
         table.cells[(code.x << (2 * mahal_byte_bits)) |
                     (code.y << mahal_byte_bits) | code.z];
-    uint seed = cell.seed_and_count & 255u;
-    uint count = cell.seed_and_count >> 8u;
-    if (count == 0u) return seed;
+    uint seed = cell.seed_and_words & 255u;
+    uint words = cell.seed_and_words >> 8u;
+    if (words == 0u) return seed;
     int3 q = int3(query);
     uint best = mahal_byte_key(q, table, seed);
-    if (count <= 8u) {
-        for (uint i = 0u; i < count; ++i) {
-            uint index = (cell.words[i >> 2u] >> ((i & 3u) * 8u)) & 255u;
+    for (uint word = 0u; word < words; ++word) {
+        uint mask = cell.words[word];
+        while (mask != 0u) {
+            uint index = word * 32u + ctz(mask);
             best = min(best, mahal_byte_key(q, table, index));
-        }
-    } else {
-        for (uint word = 0u; word < 8u; ++word) {
-            uint mask = cell.words[word];
-            while (mask != 0u) {
-                uint index = word * 32u + ctz(mask);
-                best = min(best, mahal_byte_key(q, table, index));
-                mask &= mask - 1u;
-            }
+            mask &= mask - 1u;
         }
     }
     return best & 255u;
@@ -167,31 +159,24 @@ static uint lookup_rgb8_fractional(float3 q, constant uchar *palette,
     uint ncolors, constant uchar *configuration,
     device const uchar *workspace)
 {
-    (void)palette; (void)configuration;
+    (void)palette; (void)ncolors; (void)configuration;
     device const MahalByteTable &table =
         *(device const MahalByteTable *)workspace;
     uint3 code = uint3(q) >> (8 - mahal_byte_bits);
     device const MahalByteCell &cell =
         table.cells[(code.x << (2 * mahal_byte_bits)) |
                     (code.y << mahal_byte_bits) | code.z];
-    uint winner = cell.seed_and_count & 255u;
-    uint count = cell.seed_and_count >> 8u;
-    if (count == 0u) return winner;
+    uint winner = cell.seed_and_words & 255u;
+    uint words = cell.seed_and_words >> 8u;
+    if (words == 0u) return winner;
     float3 gap = q - float3(mahal_byte_rgb(table.palette[winner]));
     float best = dot(gap, gap);
-    if (count <= 8u) {
-        for (uint i = 0u; i < count; ++i) {
-            uint index = (cell.words[i >> 2u] >> ((i & 3u) * 8u)) & 255u;
+    for (uint word = 0u; word < words; ++word) {
+        uint mask = cell.words[word];
+        while (mask != 0u) {
+            uint index = word * 32u + ctz(mask);
             mahal_fractional_consider(q, table, index, best, winner);
-        }
-    } else {
-        for (uint word = 0u; word < (ncolors + 31u) / 32u; ++word) {
-            uint mask = cell.words[word];
-            while (mask != 0u) {
-                uint index = word * 32u + ctz(mask);
-                mahal_fractional_consider(q, table, index, best, winner);
-                mask &= mask - 1u;
-            }
+            mask &= mask - 1u;
         }
     }
     return winner;

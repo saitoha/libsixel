@@ -3,7 +3,7 @@
 using namespace metal;
 
 struct MahalFloat32Cell {
-    uint seed_and_count;
+    uint seed_and_words;
     uint words[8];
 };
 
@@ -39,27 +39,26 @@ static void mahal_f32_build_cell(constant packed_float3 *palette,
     // The distance difference is affine, so its minimum over the cell
     // occurs at the corner toward the other color. Keep FP32 roundoff slack.
     float3 pivot = float3(palette[seed]);
-    uint mask[8] = {};
-    uint2 packed(0u);
-    uint count = 0u;
-    for (uint i = 0u; i < colors; ++i) {
-        if (i == seed) continue;
-        float3 color = float3(palette[i]);
-        float3 corner = select(low, high, color > pivot);
-        float margin = mahal_f32_score(corner - color) -
-                       mahal_f32_score(corner - pivot);
-        if (margin > 0x1p-17f) continue;
-        mask[i >> 5u] |= 1u << (i & 31u);
-        if (count < 8u) packed[count >> 2u] |= i << ((count & 3u) * 8u);
-        ++count;
+    // Build each word in a scalar and use the same layout for every cell.
+    // The high bits of the header delimit the words needed by the query.
+    uint words = 0u;
+    for (uint base = 0u; base < colors; base += 32u) {
+        uint mask = 0u;
+        uint end = min(base + 32u, colors);
+        for (uint i = base; i < end; ++i) {
+            if (i == seed) continue;
+            float3 color = float3(palette[i]);
+            float3 corner = select(low, high, color > pivot);
+            float margin = mahal_f32_score(corner - color) -
+                           mahal_f32_score(corner - pivot);
+            if (margin > 0x1p-17f) continue;
+            mask |= 1u << (i - base);
+        }
+        uint word = base >> 5u;
+        entry.words[word] = mask;
+        if (mask != 0u) words = word + 1u;
     }
-    entry.seed_and_count = seed | (count << 8u);
-    if (count <= 8u) {
-        entry.words[0] = packed.x;
-        entry.words[1] = packed.y;
-    } else {
-        for (uint i = 0u; i < 8u; ++i) entry.words[i] = mask[i];
-    }
+    entry.seed_and_words = seed | (words << 8u);
 }
 
 #if defined(MAHAL_FLOAT32_LOOKUP_PROGRAM)
@@ -88,7 +87,7 @@ kernel void mahal_f32_build_dither(
             float3 color = float3(palette[i]);
             bounded &= all(color >= 0.0f) && all(color <= 1.0f);
         }
-        table[mahal_f32_cell_count(edge)].seed_and_count = uint(bounded);
+        table[mahal_f32_cell_count(edge)].seed_and_words = uint(bounded);
     }
     // Include positional rounding and the usual dither excursions.
     mahal_f32_build_cell(palette, colors, table[cell], cell, edge,
@@ -135,7 +134,7 @@ static uint mahal_f32_lookup(float3 q, constant packed_float3 *palette,
 #if defined(MAHAL_FLOAT32_LOOKUP_PROGRAM)
     if (!all(isfinite(q))) return colors;
     uint edge = mahal_f32_edge(colors);
-    bool bounded = table[mahal_f32_cell_count(edge)].seed_and_count != 0u;
+    bool bounded = table[mahal_f32_cell_count(edge)].seed_and_words != 0u;
     bool valid = bounded && all(q >= -0.0625f) && all(q <= 1.0625f) &&
         error <= 0x1p-14f;
     if (!valid) {
@@ -159,24 +158,17 @@ static uint mahal_f32_lookup(float3 q, constant packed_float3 *palette,
     uint3 code = min(uint3(saturate(q) * float(edge)), edge - 1u);
     device const MahalFloat32Cell &cell =
         table[(code.x * edge + code.y) * edge + code.z];
-    uint winner = cell.seed_and_count & 255u;
-    uint count = cell.seed_and_count >> 8u;
-    if (count == 0u) return winner;
+    uint winner = cell.seed_and_words & 255u;
+    uint words = cell.seed_and_words >> 8u;
+    if (words == 0u) return winner;
     float best = mahal_f32_query_score(q - float3(palette[winner]));
     float next = INFINITY;
-    if (count <= 8u) {
-        for (uint i = 0u; i < count; ++i) {
-            uint index = (cell.words[i >> 2u] >> ((i & 3u) * 8u)) & 255u;
+    for (uint word = 0u; word < words; ++word) {
+        uint mask = cell.words[word];
+        while (mask != 0u) {
+            uint index = word * 32u + ctz(mask);
             mahal_f32_consider(q, palette, index, best, next, winner);
-        }
-    } else {
-        for (uint word = 0u; word < (colors + 31u) / 32u; ++word) {
-            uint mask = cell.words[word];
-            while (mask != 0u) {
-                uint index = word * 32u + ctz(mask);
-                mahal_f32_consider(q, palette, index, best, next, winner);
-                mask &= mask - 1u;
-            }
+            mask &= mask - 1u;
         }
     }
 #if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
