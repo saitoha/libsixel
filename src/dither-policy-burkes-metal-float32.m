@@ -463,8 +463,8 @@ sixel_burkes_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
     }
 }
 
-/* The retained owner serializes this scratch until the command completes.
- * It supplies shared output planes and appends the comparison dispatch. */
+/* The caller serializes this scratch until the command completes. Captured
+ * samples serve the retained comparison in this command or a later one. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_burkes_metal_float32_record_retained(
     sixel_metal_float32_diffusion_record_t const *r,
@@ -493,7 +493,8 @@ sixel_burkes_metal_float32_record_retained(
         [pipeline release];
         return SIXEL_BAD_ARGUMENT;
     }
-    second_plane = (bytes + 15U) & ~(size_t)15U;
+    /* The query plane also holds the initial residual generation. */
+    second_plane = r->queries == nil ? (bytes + 15U) & ~(size_t)15U : 0U;
     cache = bytes <= 32U * 1024U * 1024U;
     a = sixel_burkes_rgbf32_residual(cache ? &scratch->a : NULL,
         bytes + second_plane);
@@ -531,7 +532,8 @@ sixel_burkes_metal_float32_record_retained(
     [compute setComputePipelineState:pipeline];
     [compute setBuffer:r->pixels offset:0 atIndex:0];
     [compute setBuffer:r->palette offset:0 atIndex:1];
-    [compute setBuffer:a offset:0 atIndex:2];
+    [compute setBuffer:r->queries != nil ? r->queries : a
+                  offset:0 atIndex:2];
     [compute setBuffer:a offset:second_plane atIndex:3];
     [compute setBuffer:r->indexes offset:0 atIndex:4];
     [compute setBuffer:g_burkes_rgbf32_phase offset:0 atIndex:5];
@@ -540,8 +542,6 @@ sixel_burkes_metal_float32_record_retained(
     [compute setBuffer:lookup offset:0 atIndex:10];
     [compute setBuffer:r->pixels offset:0 atIndex:11];
     [compute setBuffer:r->indexes offset:0 atIndex:12];
-    [compute setBuffer:r->queries != nil ? r->queries : r->pixels
-                  offset:0 atIndex:14];
     sixel_burkes_rgbf32_record_phases(compute, &params, pixels,
         pipeline.threadExecutionWidth * 4U);
     [compute endEncoding];
@@ -738,7 +738,6 @@ sixel_burkes_rgbf32_run(sixel_gpu_burkes_rgbf32_request_t const *r,
     [compute setBuffer:g_burkes_rgbf32_phase offset:0 atIndex:5];
     [compute setBuffer:positions offset:0 atIndex:6];
     [compute setBuffer:invalid offset:0 atIndex:8];
-    [compute setBuffer:pixels offset:0 atIndex:14];
     if (tiled) {
         [compute setBuffer:upload == nil ? pixels : upload
                     offset:0 atIndex:10];
