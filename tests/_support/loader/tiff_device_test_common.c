@@ -455,8 +455,12 @@ tiff_device_test(int fixture, int engine, int mode, int fault,
         if (SIXEL_FAILED(status)) { goto cleanup; }
     }
     if (!td_phase(component, chunk, 0)) { goto cleanup; }
-    if (fault && (!td_phase(component, chunk, fault) ||
-                  !td_phase(component, chunk, 0))) { goto cleanup; }
+    if (fault) {
+        /* Fall through after the recovery check. PCC 1.2 at -O2 can lose
+         * the component pointer when these checks also jump to cleanup. */
+        td.ok = td_phase(component, chunk, fault) &&
+            td_phase(component, chunk, 0);
+    }
 cleanup:
     td.ok &= SIXEL_SUCCEEDED(status);
     if (component != NULL) { component->vtbl->unref(component); }
