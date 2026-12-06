@@ -18,6 +18,8 @@
 #include "bit-scan.h"
 #include "compat_stub.h"
 #include "delta-residual.h"
+#include "dither-policy-atkinson-metal-float32.h"
+#include "dither-policy-jajuni-metal-float32.h"
 #include "dither-policy-private.h"
 #include "gpu-retained-metal-float32.h"
 #include "gpu-palette.h"
@@ -45,8 +47,10 @@ static char const *const *g_retained_lookup_chunks;
 static id<MTLBuffer> g_retained_uncertain = nil;
 static id<MTLBuffer> g_retained_pixels = nil;
 static id<MTLBuffer> g_retained_palette = nil;
-static id<MTLBuffer> g_retained_fs_query, g_retained_fs_status;
+static id<MTLBuffer> g_retained_diffusion_query, g_retained_diffusion_status;
 static sixel_fs_metal_float32_scratch_t g_retained_fs_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_retained_atkinson_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_retained_jajuni_scratch;
 static id<MTLBuffer> g_retained_noise, g_retained_gradient;
 static char const *const *g_retained_component;
 static char const *const *g_retained_exhaustive_component;
@@ -307,11 +311,19 @@ sixel_gpu_retained_metal_float32_prepare(
 }
 
 SIXEL_INTERNAL_API int
+sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
+{
+    return (lookup == SIXEL_LUT_POLICY_ORDERED ||
+            lookup == SIXEL_LUT_POLICY_VPTREE) &&
+        (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_ATKINSON ||
+         method == SIXEL_DIFFUSE_JAJUNI);
+}
+
+SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports(int lookup, int method)
 {
-    if (method == SIXEL_DIFFUSE_FS)
-        return lookup == SIXEL_LUT_POLICY_ORDERED ||
-            lookup == SIXEL_LUT_POLICY_VPTREE;
+    if (sixel_gpu_retained_metal_float32_supports_diffusion(lookup, method))
+        return 1;
     switch (lookup) {
     case SIXEL_LUT_POLICY_NONE:
     case SIXEL_LUT_POLICY_ORDERED:
@@ -406,6 +418,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     id<MTLBuffer> pixels, table, indexes, skip, old, valid, uncertain;
     id<MTLBuffer> workspace, noise, gradient, queries, failure;
     sixel_fs_metal_float32_resident_options_t fs_options;
+    sixel_metal_float32_diffusion_record_t diffusion;
     sixel_dither_policy_options_t dither_options;
     id<MTLComputePipelineState> pipeline;
     id<MTLCommandBuffer> command;
@@ -422,7 +435,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     NSUInteger lanes, tiles_x, groups, rows;
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
-    int trace_wait, preindexed, fs;
+    int trace_wait, preindexed, diffuse;
     SIXELSTATUS status;
 
     frame = run->result;
@@ -454,8 +467,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     params.colors = (uint32_t)wire.count - (desc->keycolor_reserved != 0);
     if (params.colors == 0) return SIXEL_BAD_ARGUMENT;
     program = NULL;
-    fs = dither->method_for_diffuse == SIXEL_DIFFUSE_FS;
-    preindexed = lookup == SIXEL_LUT_POLICY_FHEDT || fs;
+    diffuse = sixel_gpu_retained_metal_float32_supports_diffusion(
+        lookup, dither->method_for_diffuse);
+    preindexed = lookup == SIXEL_LUT_POLICY_FHEDT || diffuse;
     if (lookup == SIXEL_LUT_POLICY_FHEDT) {
         status = sixel_metal_retained_map_fhedt(dither, run, &input, &colors,
             params.colors);
@@ -470,22 +484,14 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             frame->allocator, lookup, (int)params.colors, &lookup_program);
         factory->vtbl->unref(factory);
         if (status != SIXEL_OK) return status;
-        if (fs) {
+        if (diffuse) {
             sixel_dither_policy_capture_options(dither, &dither_options);
-            if (dither_options.diffusion_perturb > 0.0f) {
+            if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+                    dither_options.diffusion_perturb > 0.0f) {
                 sixel_helper_set_additional_message(
                     "gpu palette apply: Metal FP32 FS needs fixed taps.");
                 return SIXEL_FEATURE_ERROR;
             }
-            fs_options.scan = dither->method_for_scan;
-            fs_options.clamp = dither_options.clamp_policy;
-            /* Packed carries and precomputed sender phases also apply
-             * to ordered lookup with a fixed palette. */
-            fs_options.cell = 1;
-            fs_options.color_limit = params.colors;
-            fs_options.lookup = &lookup_program;
-            fs_options.threshold = dither_options.clamp_threshold;
-            fs_options.deadzone = dither_options.diffusion_deadzone;
         } else {
             program = &lookup_program;
         }
@@ -609,23 +615,46 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         queries = nil;
         failure = nil;
         build = 0;
-        if (fs) {
+        if (diffuse) {
             /* Error diffusion compares its corrected sample, including
              * compare=target in this gamma RGB route. */
             if (params.enabled) {
-                queries = sixel_metal_retained_reserve(&g_retained_fs_query,
-                    bytes);
+                queries = sixel_metal_retained_reserve(
+                    &g_retained_diffusion_query, bytes);
                 if (queries == nil) goto end;
             }
-            failure = sixel_metal_retained_reserve(&g_retained_fs_status,
-                sizeof(uint32_t));
+            failure = sixel_metal_retained_reserve(
+                &g_retained_diffusion_status, sizeof(uint32_t));
             if (failure == nil) goto end;
             *(uint32_t *)[failure contents] = 0;
             /* End the phase encoder before the gate reads final indexes.
              * Both passes publish through the same command completion. */
-            status = sixel_fs_metal_float32_record(command, pixels, table,
-                nil, 0, indexes, failure, 0, queries, params.width,
-                params.height, 0, &fs_options, &g_retained_fs_scratch);
+            if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS) {
+                fs_options.scan = dither->method_for_scan;
+                fs_options.clamp = dither_options.clamp_policy;
+                /* Packed carries and precomputed sender phases also apply
+                 * to ordered lookup with a fixed palette. */
+                fs_options.cell = 1;
+                fs_options.color_limit = params.colors;
+                fs_options.lookup = &lookup_program;
+                fs_options.threshold = dither_options.clamp_threshold;
+                fs_options.deadzone = dither_options.diffusion_deadzone;
+                status = sixel_fs_metal_float32_record(command, pixels, table,
+                    nil, 0, indexes, failure, 0, queries, params.width,
+                    params.height, 0, &fs_options, &g_retained_fs_scratch);
+            } else {
+                diffusion = (sixel_metal_float32_diffusion_record_t){
+                    command, pixels, table, indexes, failure, queries,
+                    params.width, params.height, params.colors,
+                    dither->method_for_scan, dither_options, &lookup_program
+                };
+                if (dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON)
+                    status = sixel_atkinson_metal_float32_record_retained(
+                        &diffusion, &g_retained_atkinson_scratch);
+                else
+                    status = sixel_jajuni_metal_float32_record_retained(
+                        &diffusion, &g_retained_jajuni_scratch);
+            }
             if (status != SIXEL_OK) {
                 if (status == SIXEL_FALSE) status = SIXEL_FEATURE_ERROR;
                 goto end;
@@ -827,10 +856,10 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             "kernel=sixel_gpu_palette_rgbf32_%s_delta|pixels=%"
             SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "|lookup=%s"
             "|dither=%s|native=%d",
-            fs ? "fs" : preindexed ? "fhedt" :
+            diffuse ? component->label : preindexed ? "fhedt" :
                 program != NULL ? "lookup" : "none",
             SIXEL_PRINTF_SIZE(frame->pixels), SIXEL_PRINTF_SIZE(rechecks),
-            fs ? lookup_program.logical_name : preindexed ? "fhedt" :
+            diffuse ? lookup_program.logical_name : preindexed ? "fhedt" :
                 program != NULL ? program->logical_name : "none",
             component->label != NULL ? component->label : "none", native);
         if (trace_wait)
@@ -853,18 +882,31 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     return status;
 }
 
-/* FS supplies final indexes through its own phase recorder. The retained
+/* The dither supplies final indexes through its phase recorder. The retained
  * pass consumes them using the same thresholds as other FP32 delta routes. */
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_gpu_retained_metal_float32_run_fs(sixel_dither_t *dither,
+sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *dither,
     sixel_palette_apply_run_request_t const *run)
 {
     static char const *const source[] = {
         "#include <metal_stdlib>\nusing namespace metal;\n", NULL
     };
-    static sixel_gpu_retained_metal_float32_query_t const component = {
-        .source = source, .label = "fs"
-    };
+    sixel_gpu_retained_metal_float32_query_t component = {0};
+
+    component.source = source;
+    switch (dither->method_for_diffuse) {
+    case SIXEL_DIFFUSE_FS:
+        component.label = "fs";
+        break;
+    case SIXEL_DIFFUSE_ATKINSON:
+        component.label = "atkinson";
+        break;
+    case SIXEL_DIFFUSE_JAJUNI:
+        component.label = "jajuni";
+        break;
+    default:
+        return SIXEL_BAD_ARGUMENT;
+    }
 
     return sixel_gpu_retained_metal_float32_run(dither, run, dither->lut_policy,
         &component);
