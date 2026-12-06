@@ -485,6 +485,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-delaunay-float32.h \
                 $(srcdir)/lookup-blockcull-float32.h \
                 $(srcdir)/lookup-policy.h \
+                $(srcdir)/lookup-rgb-cpu-8bit-simd.inc.h \
                 $(srcdir)/lookup-policy-none-cpu-8bit.h \
                 $(srcdir)/lookup-policy-none-cpu-float32.h \
                 $(srcdir)/lookup-policy-mono-darkbg.h \

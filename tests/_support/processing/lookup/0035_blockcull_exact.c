@@ -179,8 +179,8 @@ blockcull_exact_float_oracle(float const *palette, int ncolors,
 }
 
 static int
-blockcull_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors,
-                    int trace_route)
+blockcull_exact_run(sixel_allocator_t *allocator, char const *class_name,
+                    int is_float, int ncolors, int trace_route)
 {
     static unsigned char pixels[BLOCKCULL_EXACT_QUERIES * 3];
     static float pixels_float[BLOCKCULL_EXACT_QUERIES * 3];
@@ -202,9 +202,7 @@ blockcull_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors,
 
     ok = 0;
     reference = NULL;
-    policy = blockcull_exact_create(is_float ? "lookup/blockcull.float32"
-                                             : "lookup/blockcull.8bit",
-                                    allocator);
+    policy = blockcull_exact_create(class_name, allocator);
     if (policy == NULL) {
         fprintf(stderr, "blockcull: create failed\n");
         return 0;
@@ -305,15 +303,122 @@ end:
     return ok;
 }
 
+static int
+lookup_rgb8_exact_tail(char const *class_name, char const *kernel)
+{
+    static unsigned char const colors[][3] = {
+        {0, 0, 0}, {8, 0, 0}, {12, 0, 0}, {16, 0, 0}, {24, 0, 0}
+    };
+    static int const candidates[] = {3, 6, 19, 34, 255};
+    static unsigned char const pixels[] = {
+        0, 0, 0, 12, 0, 0, 16, 0, 0, 8, 0, 0,
+        24, 0, 0, 4, 0, 0, 24, 0, 0
+    };
+    unsigned char palette[256 * 3];
+    sixel_index_t actual[9];
+    sixel_allocator_t *allocator;
+    sixel_lookup_policy_interface_t *policy;
+    sixel_lookup_policy_prepare_request_t request;
+    size_t i, count;
+    int expected, ok, available, smallest_palette;
+
+    available = strcmp(kernel, "scalar") == 0;
+#if SIXEL_SIMD_NEON_DOTPROD
+    if (strcmp(kernel, "dotprod") == 0) {
+        available = sixel_cpu_neon_dotprod_available();
+    }
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+    if (strcmp(kernel, "i8mm") == 0) {
+        available = sixel_cpu_neon_i8mm_available();
+    }
+#endif
+    if (!available) {
+        return 77;
+    }
+
+    if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL,
+                                         NULL))) {
+        return EXIT_FAILURE;
+    }
+    policy = blockcull_exact_create(class_name, allocator);
+    if (policy == NULL) {
+        sixel_allocator_unref(allocator);
+        return EXIT_FAILURE;
+    }
+    /* Five colors lie in the query box, and white is beyond its bound.
+     * The final candidate wins in the tail. Red=4 ties indexes 3 and 6. */
+    memset(palette, 255, sizeof(palette));
+    for (i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
+        memcpy(palette + 3 * candidates[i], colors[i],
+               sizeof(colors[i]));
+    }
+    memset(&request, 0, sizeof(request));
+    request.palette = palette;
+    request.depth = 3;
+    request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
+    request.allocator = allocator;
+
+    ok = 0;
+    smallest_palette = strcmp(class_name, "lookup/none.8bit") == 0 ? 255 : 256;
+    for (request.reqcolor = 256; request.reqcolor >= smallest_palette;
+            --request.reqcolor) {
+        /* On the exhaustive scan an odd palette ends at index 254.
+         * Move the unique final color there for the second preparation. */
+        memcpy(palette + 3 * (request.reqcolor - 1),
+               colors[4], sizeof(colors[4]));
+        if (SIXEL_FAILED(policy->vtbl->prepare(policy, &request))) {
+            goto end;
+        }
+        for (count = 6; count <= 7; ++count) {
+            /* Use a byte absent from the winners, including index 255. */
+            memset(actual, 0xa5, sizeof(actual));
+            policy->vtbl->map_pixels(policy, pixels, count, 3,
+                                     actual + 1, 1, NULL);
+            for (i = 0; i < count; ++i) {
+                expected = blockcull_exact_byte_oracle(
+                    palette, request.reqcolor, pixels + 3 * i);
+                if (actual[i + 1] != expected) {
+                    fprintf(stderr,
+                        "%s %s n=%d pixel=%d index=%d expected=%d\n",
+                        class_name, kernel, (int)count, (int)i,
+                        (int)actual[i + 1], expected);
+                    goto end;
+                }
+            }
+            if (actual[0] != 0xa5) {
+                goto end;
+            }
+            for (i = count + 1; i < sizeof(actual) / sizeof(actual[0]); ++i) {
+                if (actual[i] != 0xa5) {
+                    goto end;
+                }
+            }
+        }
+    }
+    ok = 1;
+end:
+    policy->vtbl->unref(policy);
+    sixel_allocator_unref(allocator);
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
 int
 test_lookup_0035_blockcull_exact(int argc, char **argv)
 {
-    static int const sizes[] = {1, 2, 7, 33, 64, 200, 256};
+    static int const sizes[] = {1, 2, 7, 33, 64, 200, 255, 256};
     sixel_allocator_t *allocator;
+    char const *class_name;
     int is_float, trace_route;
     size_t i;
     int ok;
 
+    if (argc > 2 && strcmp(argv[1], "tail") == 0) {
+        return lookup_rgb8_exact_tail("lookup/blockcull.8bit", argv[2]);
+    }
+    if (argc > 2 && strcmp(argv[1], "none-tail") == 0) {
+        return lookup_rgb8_exact_tail("lookup/none.8bit", argv[2]);
+    }
     allocator = NULL;
     trace_route = argc > 1 && strcmp(argv[1], "route") == 0;
     if (trace_route && argc > 2) {
@@ -338,16 +443,22 @@ test_lookup_0035_blockcull_exact(int argc, char **argv)
         (void)sixel_cpu_simd_level();
     }
     is_float = argc > 1 && strcmp(argv[1], "float") == 0;
+    class_name = is_float ? "lookup/blockcull.float32"
+                          : "lookup/blockcull.8bit";
+    if (argc > 1 && strcmp(argv[1], "none-byte") == 0) {
+        class_name = "lookup/none.8bit";
+    }
     if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL,
                                          NULL))) {
         return EXIT_FAILURE;
     }
     if (trace_route) {
-        ok = blockcull_exact_run(allocator, 0, 64, 1);
+        ok = blockcull_exact_run(allocator, class_name, 0, 64, 1);
     } else {
         ok = 1;
         for (i = 0; ok && i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
-            ok = blockcull_exact_run(allocator, is_float, sizes[i], 0);
+            ok = blockcull_exact_run(allocator, class_name, is_float,
+                                     sizes[i], 0);
         }
     }
     sixel_allocator_unref(allocator);
