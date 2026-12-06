@@ -73,6 +73,7 @@ sierra1_float32_candidate(float3 source, float3 incoming,
 #if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
     // Match the CPU reference's rounded sum at the deadzone boundary.
 #pragma clang fp contract(off)
+#pragma METAL fp contract(off)
     float squared = (incoming.x * incoming.x + incoming.y * incoming.y)
                   + incoming.z * incoming.z;
 #else
@@ -139,6 +140,7 @@ sixel_gpu_palette_rgbf32_sierra1(
 #if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
     // FHEDT feedback consumes the separately rounded CPU tap sum.
 #pragma clang fp contract(off)
+#pragma METAL fp contract(off)
 #endif
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     threadgroup uchar candidates[4][256];
