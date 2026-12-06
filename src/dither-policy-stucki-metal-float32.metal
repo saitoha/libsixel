@@ -213,15 +213,13 @@ sixel_gpu_palette_rgbf32_stucki(
                 uint version = cycle ^ ((earlier >> i) & 1U);
                 float3 error = version == 0u ? float3(a[sender])
                                              : float3(b[sender]);
-#if defined(STUCKI_FP32_CELL_LOOKUP)
-                if (version == 0u && cycle != 0u && p.capture_query)
-                    error -= float3(palette[indexes[sender]]);
-#endif
 #else
                 uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
                 uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
                 float3 error = version == 0 ? float3(a[sender]) : float3(b[sender]);
 #endif
+                if (version == 0u && cycle != 0u && p.capture_query)
+                    error -= float3(palette[indexes[sender]]);
                 incoming += error * stucki_float32_weights[i];
             }
         }
@@ -246,20 +244,19 @@ sixel_gpu_palette_rgbf32_stucki(
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;
     }
-    float3 residual = query - float3(palette[index]);
-#if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(STUCKI_FP32_CELL_LOOKUP)
-#if defined(STUCKI_FP32_CELL_LOOKUP)
-    // Later phases recover the carry from the captured sample and index.
-    if (!initialize && cycle != 0u && p.capture_query)
-        a[pos] = packed_float3(query);
-    else if (p.step != 7u)
-#endif
-    {
-        if (!initialize && cycle == 0u) b[pos] = residual;
-        else a[pos] = residual;
+    if (initialize) {
+        a[pos] = query - float3(palette[index]);
+        return;
     }
-    if (!initialize && cycle != 0u) {
-#if defined(STUCKI_FP32_CELL_LOOKUP)
+    if (cycle == 0u) {
+        b[pos] = query - float3(palette[index]);
+    } else {
+        // Later phases recover the carry from the captured sample and index.
+        if (p.capture_query)
+            a[pos] = packed_float3(query);
+        else if (p.step != 7u)
+            a[pos] = query - float3(palette[index]);
+#if defined(STUCKI_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
         device uchar *out = pos < p.index_tail ? indexes + pos
             : index_tail + (pos - p.index_tail);
         *out = uchar(index);
@@ -267,16 +264,4 @@ sixel_gpu_palette_rgbf32_stucki(
         indexes[pos] = uchar(index);
 #endif
     }
-#else
-    if (initialize) {
-        a[pos] = residual;
-        return;
-    }
-    if (cycle == 0u) {
-        b[pos] = residual;
-    } else {
-        a[pos] = residual;
-        indexes[pos] = uchar(index);
-    }
-#endif
 }
