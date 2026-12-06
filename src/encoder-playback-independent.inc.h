@@ -7,6 +7,9 @@ typedef struct sixel_playback_record {
     sixel_encoder_pipeline_slot_t slot;
     sixel_encoder_frame_job_t job;
     sixel_output_resolved_t image;
+#if defined(HAVE_METAL)
+    sixel_gpu_retained_metal_float32_fs_t *metal_fs;
+#endif
     unsigned char *bytes;
     size_t size;
     unsigned int packet_slot;
@@ -44,7 +47,7 @@ typedef struct sixel_playback_independent {
     int started;
     int abort_start;
     int fallback;
-    int float32;
+    int float32, cell_fs;
     uint64_t generation, revision, cancelled_through, encoded_generation;
     int geometry[6];
     uint64_t failure_sequence;
@@ -253,8 +256,12 @@ sixel_playback_independent_prepare(void *context)
         sixel_mutex_unlock(&c->gate);
         if (sixel_encoder_frame_pipeline_take(c->pipeline, 1,
                 &r->slot.frame, &r->slot.metadata) != 1) break;
+        /* Cell FS can promote a gamma RGB888 capture during preparation.
+         * Native linear FP32 still takes the existing conversion route. */
         if ((c->float32
-                ? !sixel_frame_has_metal_linear_srgb(r->slot.frame)
+                ? !sixel_frame_has_metal_linear_srgb(r->slot.frame) &&
+                  !(c->cell_fs && sixel_frame_format(r->slot.frame) ==
+                      SIXEL_PIXELFORMAT_RGB888)
                 : sixel_frame_format(r->slot.frame) !=
                     SIXEL_PIXELFORMAT_RGB888) ||
                 sixel_encoder_frame_working_geometry(encoder,
@@ -428,6 +435,18 @@ sixel_playback_independent_solve(void *context)
                     hooks->completed != NULL)
                 hooks->completed(hooks->context, r->slot.metadata.sequence);
         }
+#if defined(HAVE_METAL)
+        /* A speculative solve has no history side effects. R can still run
+         * the combined provider when no usable result was published. */
+        if (r->slot.status == SIXEL_OK && c->float32 && c->cell_fs &&
+                r->job.context.dither != NULL &&
+                !sixel_playback_independent_cancelled(r) &&
+                sixel_gpu_retained_metal_float32_fs_solve(
+                    r->job.context.dither,
+                    sixel_frame_as_interface(r->job.context.frame),
+                    &r->metal_fs) == SIXEL_OK)
+            r->job.context.deferred.metal_fs = r->metal_fs;
+#endif
         r->ready_at = sixel_timer_monotonic();
         sample->solve_seconds = r->ready_at - selected;
         sample->valid |= SIXEL_PLAYBACK_PIPELINE_SOLVE;
@@ -675,20 +694,24 @@ sixel_encoder_frame_pipeline_run_deferred(
     unsigned int i, created;
     double start, delivered;
     size_t offset;
-    int amount, finished, float32;
+    int amount, finished, float32, cell_fs;
 
     encoder = pipeline->encoder;
-    float32 = 0;
+    float32 = cell_fs = 0;
 #if defined(HAVE_METAL)
-    /* The native indexed provider resolves FP32 lookup and delta together
-     * against R's current history. E can consume that result as RGB101. */
+    cell_fs = encoder->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+        encoder->sixdelta_enabled &&
+        sixel_gpu_retained_metal_float32_fs_supports(encoder->lut_policy);
+    /* S can publish a history-free FS result for the cell lookups. R
+     * advances the retained plane before E serializes its RGB101 image. */
     float32 = encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
         pipeline->policy.options.palette == SIXEL_THREADING_PALETTE_FRAME &&
         encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
-        encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
-        encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+        ((encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
+          encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
+         cell_fs) &&
         encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
         encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
         encoder->presentation == NULL && encoder->progressive_context == NULL &&
@@ -717,6 +740,7 @@ sixel_encoder_frame_pipeline_run_deferred(
     memset(&c, 0, sizeof(c));
     c.pipeline = pipeline;
     c.float32 = float32;
+    c.cell_fs = cell_fs;
     sixel_palette_store_set_capacity(pipeline->palette_store,
         (int)pipeline->playback->capacity);
     created = 0;
@@ -862,9 +886,11 @@ no_cond:
     sixel_mutex_destroy(&c.gate);
 no_mutex:
 #if defined(HAVE_METAL)
-    for (i = 0; i < pipeline->playback->capacity; ++i)
+    for (i = 0; i < pipeline->playback->capacity; ++i) {
         sixel_palette_kmeans_metal_float32_slot_free(
             c.records[i].job.metal_slot);
+        sixel_gpu_retained_metal_float32_fs_free(c.records[i].metal_fs);
+    }
 #endif
     sixel_allocator_free(encoder->allocator, c.records);
     if (c.fallback && pipeline->palette_store != NULL)

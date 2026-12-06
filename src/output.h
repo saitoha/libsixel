@@ -79,6 +79,8 @@ typedef struct sixel_output_resolved {
  * The output adapter borrows it only during ordered emission. It contains
  * no retained read, speculative identity or writer receipt. */
 typedef struct sixel_output_deferred {
+    /* Borrowed from the playback record until ordered resolution returns. */
+    struct sixel_gpu_retained_metal_float32_fs *metal_fs;
     sixel_palette_apply_interface_t *apply;
     sixel_palette_apply_deferred_interface_t *capability;
     sixel_palette_apply_solution_interface_t *solution;
