@@ -17,4 +17,12 @@ void sixel_burkes_rgbf32_prepare_cell_lookup(
 int sixel_burkes_rgbf32_prepare_residuals(int, int, size_t);
 void sixel_burkes_rgbf32_release_residuals(void);
 
+struct sixel_metal_float32_diffusion_record;
+struct sixel_metal_float32_diffusion_scratch;
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_burkes_metal_float32_record_retained(
+    struct sixel_metal_float32_diffusion_record const *,
+    struct sixel_metal_float32_diffusion_scratch *);
+
 #endif

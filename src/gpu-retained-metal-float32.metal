@@ -214,7 +214,9 @@ static void rgbf32_delta_publish(uint gid, uint index,
     if (decision >= 254)
         atomic_fetch_or_explicit(uncertain + (gid >> 5),
             1u << (gid & 31), memory_order_relaxed);
+#if !defined(RGBF32_DELTA_PREINDEXED)
     indexes[gid] = uchar(index);
+#endif
     skip[gid] = decision;
 }
 
@@ -301,6 +303,12 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
             uncertain, wire, levels);
 #else
     if (gid >= params.pixels) return;
+#if defined(RGBF32_DELTA_PREINDEXED)
+    if (!params.enabled && indexes[gid] < params.colors) {
+        skip[gid] = 0;
+        return;
+    }
+#endif
     rgbf32_delta_sample sample = RETAINED_SAMPLE(gid);
     if (params.allow_omission &&
             (sample.decision == 1 || sample.decision == 3)) {

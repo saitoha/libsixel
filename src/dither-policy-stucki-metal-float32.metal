@@ -6,7 +6,7 @@ struct StuckiFloat32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint index_tail;
+    uint index_tail, capture_query;
 };
 
 constant int2 stucki_float32_offsets[] = {
@@ -122,6 +122,7 @@ sixel_gpu_palette_rgbf32_stucki(
     constant StuckiFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     STUCKI_FP32_LOOKUP_BUFFER
+    device packed_float3 *queries [[buffer(14)]],
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     uint lane [[thread_position_in_grid]],
     uint group [[simdgroup_index_in_threadgroup]],
@@ -182,7 +183,7 @@ sixel_gpu_palette_rgbf32_stucki(
     uint pos = y * p.width + x;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(STUCKI_FP32_CELL_LOOKUP)
         if (x >= 2u && x + 2u < p.width && y >= 2u) {
             // Check the whole stencil once for interior pixels.
             int direction = p.serpentine && (y & 1u) ? -1 : 1;
@@ -239,6 +240,8 @@ sixel_gpu_palette_rgbf32_stucki(
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         index = 0u;
     }
+    if (!initialize && cycle != 0u && p.capture_query)
+        queries[pos] = query;
     float3 residual = query - float3(palette[index]);
 #if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(STUCKI_FP32_CELL_LOOKUP)
 #if defined(STUCKI_FP32_CELL_LOOKUP)
