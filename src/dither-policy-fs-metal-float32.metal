@@ -102,6 +102,40 @@ fs_float32_candidate(float3 source, float3 incoming,
     return source + incoming * scale;
 }
 
+#if defined(FS_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+template <bool Interior>
+static float3
+fs_float32_incoming(device const packed_float3 *a,
+    device const packed_float3 *b, device const packed_float3 *queries,
+    device const uchar *indexes, constant packed_float3 *palette,
+    uint x, uint y, uint earlier, uint cycle, constant FsFloat32Params &p)
+{
+    int direction = p.serpentine && (y & 1u) ? -1 : 1;
+    int above = p.serpentine ? -direction : direction;
+    uint pos = y * p.width + x;
+    float3 incoming(0.0f);
+#pragma clang loop unroll(full)
+    for (uint i = 0u; i < 4u; ++i) {
+        int2 offset = fs_float32_offsets[i];
+        int dx = offset.x * (offset.y == 0 ? direction : above);
+        int sx = int(x) - dx;
+        if (!Interior && (y < uint(offset.y) || sx < 0 || sx >= int(p.width)))
+            continue;
+        uint sender = pos - uint(offset.y) * p.width - uint(dx);
+        uint version = cycle ^ ((earlier >> i) & 1u);
+        float3 error;
+        if (version != 0u)
+            error = float3(b[sender]);
+        else if (cycle != 0u && p.capture_query)
+            error = float3(queries[sender]) - float3(palette[indexes[sender]]);
+        else
+            error = float3(a[sender]);
+        incoming += error * fs_float32_weights[i];
+    }
+    return incoming;
+}
+#endif
+
 /* Accel: DITHER-FS metal-fp32 */
 kernel void
 sixel_gpu_palette_rgbf32_fs(
@@ -183,6 +217,14 @@ sixel_gpu_palette_rgbf32_fs(
     uint cycle = p.step / 4u;
     float3 incoming = float3(0.0f);
     if (active && !initialize) {
+#if defined(FS_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+        if (x > 0u && x + 1u < p.width && y > 0u)
+            incoming = fs_float32_incoming<true>(a, b, queries, indexes,
+                palette, x, y, earlier, cycle, p);
+        else
+            incoming = fs_float32_incoming<false>(a, b, queries, indexes,
+                palette, x, y, earlier, cycle, p);
+#else
 #pragma clang loop unroll(full)
         for (uint i = 0; i < 4u; ++i) {
             int sy = int(y) - fs_float32_offsets[i].y;
@@ -201,6 +243,7 @@ sixel_gpu_palette_rgbf32_fs(
 #endif
             incoming += error * fs_float32_weights[i];
         }
+#endif
     }
     uint pos = y * p.width + x;
     float3 query = float3(INFINITY);
@@ -230,7 +273,13 @@ sixel_gpu_palette_rgbf32_fs(
     // The final pass only needs the index. No later phase reads its carry.
     if (p.step != 7u) {
         if (!initialize && cycle == 0u) b[pos] = residual;
+        // In retained cell mapping the second cycle's output query and
+        // index also contain the exact operands of the outgoing carry.
+#if defined(FS_FP32_CELL_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+        else if (initialize || !p.capture_query) a[pos] = residual;
+#else
         else a[pos] = residual;
+#endif
     }
     if (!initialize && cycle != 0u) {
 #if defined(FS_FP32_CELL_LOOKUP)

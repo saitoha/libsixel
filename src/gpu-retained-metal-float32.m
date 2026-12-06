@@ -326,24 +326,25 @@ sixel_gpu_retained_metal_float32_prepare(
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 {
-    if (method == SIXEL_DIFFUSE_LSO2) {
+    if (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_LSO2) {
         return lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE ||
             lookup == SIXEL_LUT_POLICY_5BIT ||
             lookup == SIXEL_LUT_POLICY_6BIT ||
             lookup == SIXEL_LUT_POLICY_GRIDLUT ||
             lookup == SIXEL_LUT_POLICY_CERTLUT ||
-            lookup == SIXEL_LUT_POLICY_EYTZINGER ||
-            lookup == SIXEL_LUT_POLICY_RBC ||
-            lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
-            lookup == SIXEL_LUT_POLICY_DELAUNAY ||
-            lookup == SIXEL_LUT_POLICY_NONE ||
-            lookup == SIXEL_LUT_POLICY_BLOCKCULL ||
-            lookup == SIXEL_LUT_POLICY_FHEDT;
+            (method == SIXEL_DIFFUSE_LSO2 &&
+             (lookup == SIXEL_LUT_POLICY_EYTZINGER ||
+              lookup == SIXEL_LUT_POLICY_RBC ||
+              lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
+              lookup == SIXEL_LUT_POLICY_DELAUNAY ||
+              lookup == SIXEL_LUT_POLICY_NONE ||
+              lookup == SIXEL_LUT_POLICY_BLOCKCULL ||
+              lookup == SIXEL_LUT_POLICY_FHEDT));
     }
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
-        (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_ATKINSON ||
+        (method == SIXEL_DIFFUSE_ATKINSON ||
          method == SIXEL_DIFFUSE_JAJUNI || method == SIXEL_DIFFUSE_STUCKI ||
          method == SIXEL_DIFFUSE_BURKES || method == SIXEL_DIFFUSE_SIERRA1 ||
          method == SIXEL_DIFFUSE_SIERRA2 || method == SIXEL_DIFFUSE_SIERRA3);
@@ -694,7 +695,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 fs_options.scan = dither->method_for_scan;
                 fs_options.clamp = dither_options.clamp_policy;
                 /* Packed carries and precomputed sender phases also apply
-                 * to ordered lookup with a fixed palette. */
+                 * when lookup builds its table from the current palette. */
                 fs_options.cell = 1;
                 fs_options.color_limit = params.colors;
                 fs_options.lookup = &lookup_program;
@@ -845,6 +846,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                       atIndex:16];
         }
         lanes = pipeline.threadExecutionWidth;
+        if (diffuse && dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+                lanes * 4U <= pipeline.maxTotalThreadsPerThreadgroup)
+            lanes *= 4U;
         groups = (frame->pixels - 1) / lanes + 1;
         rows = 1;
         if (program != NULL && program->tile_edge != 0 &&

@@ -14,7 +14,8 @@ struct FsGpuParams {
     uint batch_stage;
     uint serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint variable, fused_output, opaque;
+    uint variable, fused_output, opaque, source_split;
+    uint retained_stride, retained_x, retained_y;
 };
 
 constant int fs_gpu_dx[4] = { 1, -1, 0, 1 };
@@ -69,6 +70,21 @@ static bool fs_gpu_hidden(device const uchar *transparent, uint i,
     return !p.opaque && transparent[i] != 0;
 }
 
+static float3 fs_gpu_source(device const packed_uchar3 *source,
+    device const packed_uchar3 *tail, uint i, constant FsGpuParams &p)
+{
+    return i < p.source_split ? float3(source[i])
+                              : float3(tail[i - p.source_split]);
+}
+
+static uint fs_gpu_retained(uint i, constant FsGpuParams &p)
+{
+    if (p.retained_stride == p.width &&
+            p.retained_x == 0u && p.retained_y == 0u) return i;
+    return (i / p.width + p.retained_y) * p.retained_stride +
+        i % p.width + p.retained_x;
+}
+
 static float3 fs_gpu_send(device const packed_float3 *a,
     device const packed_float3 *b, constant uchar *phase, int x, int y,
     uint tap, uint earlier, constant FsGpuParams &p)
@@ -91,8 +107,8 @@ static float3 fs_gpu_send(device const packed_float3 *a,
 
 /* The rounded candidate carries the residual; lookup uses its byte
  * projection, as in the CPU carry path. */
-static float3 fs_gpu_candidate(device const uchar *source,
-    device const packed_float3 *a, device const packed_float3 *b,
+static float3 fs_gpu_candidate(device const packed_uchar3 *source,
+    device const packed_uchar3 *tail, device const packed_float3 *a, device const packed_float3 *b,
     constant uchar *phase, int x, int y, uint earlier,
     constant FsGpuParams &p)
 {
@@ -108,8 +124,7 @@ static float3 fs_gpu_candidate(device const uchar *source,
             x - fs_gpu_direction(sender, p) * fs_gpu_dx[tap],
             sender, tap, earlier, p);
     }
-    return fs_gpu_carry(float3(source[3*i],source[3*i+1],source[3*i+2]),
-        incoming, p);
+    return fs_gpu_carry(fs_gpu_source(source, tail, i, p), incoming, p);
 }
 
 #if FS_GPU_BATCH
@@ -132,7 +147,8 @@ static float3 fs_gpu_candidate(device const uchar *source,
 #endif
 
 /* Accel: DITHER-FS metal */
-kernel void fs_gpu_initialize(device const uchar *source [[buffer(0)]],
+kernel void fs_gpu_initialize(device const packed_uchar3 *source [[buffer(0)]],
+    device const packed_uchar3 *tail [[buffer(19)]],
     constant uchar *palette [[buffer(1)]],
     device packed_float3 *a [[buffer(2)]],
     constant FsGpuParams &p [[buffer(4)]],
@@ -151,7 +167,7 @@ kernel void fs_gpu_initialize(device const uchar *source [[buffer(0)]],
     bool inside = i < p.width * p.height;
     bool active = inside && !fs_gpu_hidden(transparent, i, p);
 
-    query = active ? float3(source[3*i], source[3*i+1], source[3*i+2])
+    query = active ? fs_gpu_source(source, tail, i, p)
                    : float3(0.f);
     best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
                                          candidates[simd_group], simd_lane);
@@ -162,7 +178,7 @@ kernel void fs_gpu_initialize(device const uchar *source [[buffer(0)]],
 #if FS_GPU_BATCH
     if (p.batch_stage == 1) {
         queries[i] = fs_gpu_hidden(transparent, i, p) ? float4(0.f) :
-            float4(source[3*i], source[3*i+1], source[3*i+2], 1.f);
+            float4(fs_gpu_source(source, tail, i, p), 1.f);
         return;
     }
 #endif
@@ -170,7 +186,7 @@ kernel void fs_gpu_initialize(device const uchar *source [[buffer(0)]],
         a[i] = packed_float3(0.f);
         return;
     }
-    query = float3(source[3*i], source[3*i+1], source[3*i+2]);
+    query = fs_gpu_source(source, tail, i, p);
     best = FS_GPU_LOOKUP(query, i);
 #endif
     if (best >= p.ncolors) {
@@ -182,7 +198,8 @@ kernel void fs_gpu_initialize(device const uchar *source [[buffer(0)]],
 }
 
 /* Accel: DITHER-FS metal */
-kernel void fs_gpu_iterate(device const uchar *source [[buffer(0)]],
+kernel void fs_gpu_iterate(device const packed_uchar3 *source [[buffer(0)]],
+    device const packed_uchar3 *tail [[buffer(19)]],
     constant uchar *palette [[buffer(1)]],
     device packed_float3 *a [[buffer(2)]],
     device packed_float3 *b [[buffer(3)]],
@@ -224,7 +241,7 @@ kernel void fs_gpu_iterate(device const uchar *source [[buffer(0)]],
     i = inside ? uint(y) * p.width + uint(x) : 0u;
     bool active = inside && !fs_gpu_hidden(transparent, i, p);
 
-    candidate = active ? fs_gpu_candidate(source, a, b, phase, x, y, earlier, p)
+    candidate = active ? fs_gpu_candidate(source, tail, a, b, phase, x, y, earlier, p)
                        : float3(0.f);
     query = clamp(candidate, 0.f, 255.f);
     best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
@@ -250,7 +267,7 @@ kernel void fs_gpu_iterate(device const uchar *source [[buffer(0)]],
     if (!hidden) {
         /* Both batch stages read the same unchanged generations, so the
          * second stage recomputes the candidate the first one queried. */
-        candidate = fs_gpu_candidate(source, a, b, phase, x, y, earlier, p);
+        candidate = fs_gpu_candidate(source, tail, a, b, phase, x, y, earlier, p);
         query = clamp(candidate, 0.f, 255.f);
 #if FS_GPU_BATCH
         if (p.batch_stage == 1) {
@@ -342,7 +359,7 @@ kernel void fs_gpu_finish(constant uchar *palette [[buffer(1)]],
     FS_GPU_QUERY_BUFFERS
     uint i [[thread_position_in_grid]])
 {
-    uint best, code, threshold;
+    uint best, code, threshold, r;
     float3 query, old, gap, fresh;
     float old_distance, new_distance;
     bool within;
@@ -361,7 +378,7 @@ kernel void fs_gpu_finish(constant uchar *palette [[buffer(1)]],
     code = 0;
     if (transparent[i]) {
         code = 1;
-    } else if (p.delta && valid[i]) {
+    } else if (p.delta && valid[r = fs_gpu_retained(i, p)]) {
         /* Reconstruct the solved fractional query. Retained history is
          * consulted only now and never seeds a later frame's diffusion. */
         fresh = fs_gpu_color(palette,best);
@@ -372,7 +389,7 @@ kernel void fs_gpu_finish(constant uchar *palette [[buffer(1)]],
             return;
         }
         fresh = fs_gpu_color(palette,best);
-        old = float3(retained[3*i],retained[3*i+1],retained[3*i+2]);
+        old = float3(retained[3*r], retained[3*r+1], retained[3*r+2]);
         gap = abs(query-old);
         threshold = fs_gpu_threshold(i, query - old, p, levels);
         within = all(gap <= float(threshold));
@@ -443,7 +460,7 @@ kernel void fs_gpu_resolve(constant uchar *palette [[buffer(1)]],
     constant uint *levels [[buffer(18)]],
     uint i [[thread_position_in_grid]])
 {
-    uint best, code, threshold;
+    uint best, code, threshold, r;
     float3 query, old, gap, fresh;
     float old_distance, new_distance;
     bool within;
@@ -453,12 +470,12 @@ kernel void fs_gpu_resolve(constant uchar *palette [[buffer(1)]],
     code = 0;
     if (transparent[i]) {
         code = 1;
-    } else if (p.delta && valid[i]) {
+    } else if (p.delta && valid[r = fs_gpu_retained(i, p)]) {
         /* The ready solution owns q and j; no lookup is needed here. */
         query = float3(b[i]);
         best = uint(skip[i]);
         fresh = fs_gpu_color(palette,best);
-        old = float3(retained[3*i],retained[3*i+1],retained[3*i+2]);
+        old = float3(retained[3*r], retained[3*r+1], retained[3*r+2]);
         gap = abs(query-old);
         threshold = fs_gpu_threshold(i, query - old, p, levels);
         within = all(gap <= float(threshold));
