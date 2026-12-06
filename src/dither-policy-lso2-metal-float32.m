@@ -573,6 +573,77 @@ sixel_lso2_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
     }
 }
 
+/* Encode the lookup's immutable builder stages before the first phase. */
+static int
+sixel_lso2_rgbf32_record_build(id<MTLCommandBuffer> command,
+    id<MTLComputePipelineState> builder, id<MTLBuffer> palette,
+    id<MTLBuffer> lookup, sixel_gpu_lookup_rgbf32_program_view_t const *program,
+    uint32_t const counts[2])
+{
+    id<MTLComputeCommandEncoder> compute;
+    sixel_gpu_lookup_rgbf32_build_pass_t const *pass;
+    uint32_t stage;
+    NSUInteger limit;
+
+    if (builder == nil) return 0;
+    limit = builder.maxTotalThreadsPerThreadgroup;
+    if (program->build_passes == NULL) {
+        if (program->build_threads == 0 || program->build_threads > limit)
+            return 0;
+    } else {
+        for (stage = 0; stage < program->build_pass_count; ++stage) {
+            pass = &program->build_passes[stage];
+            if (pass->groups != 0 && (pass->threads == 0 ||
+                                     pass->threads > limit))
+                return 0;
+        }
+    }
+    compute = [command computeCommandEncoder];
+    if (compute == nil) return 0;
+    [compute setComputePipelineState:builder];
+    [compute setBuffer:palette offset:0 atIndex:0];
+    [compute setBytes:counts length:2U * sizeof(*counts) atIndex:1];
+    [compute setBuffer:lookup offset:0 atIndex:2];
+    if (program->build_passes == NULL) {
+        [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
+    } else {
+        [compute setBytes:program->configuration
+                   length:program->configuration_size atIndex:3];
+        for (stage = 0; stage < program->build_pass_count; ++stage) {
+            pass = &program->build_passes[stage];
+            if (pass->groups == 0) continue;
+            [compute setBytes:&stage length:sizeof(stage) atIndex:4];
+            [compute dispatchThreadgroups:MTLSizeMake(pass->groups, 1, 1)
+                threadsPerThreadgroup:MTLSizeMake(pass->threads, 1, 1)];
+        }
+    }
+    [compute endEncoding];
+    return 1;
+}
+
+static NSUInteger
+sixel_lso2_rgbf32_initial_lanes(sixel_lso2_rgbf32_params_t const *params,
+    size_t pixels, int tiled)
+{
+    return tiled && params->colors > 32U
+        ? ((params->width + 7U) / 8U) *
+          (NSUInteger)((params->height + 3U) / 4U) * 32U : pixels;
+}
+
+static int
+sixel_lso2_rgbf32_tile_width(id<MTLComputePipelineState> pipeline,
+    NSUInteger group_width)
+{
+    if (group_width != 128U ||
+            pipeline.maxTotalThreadsPerThreadgroup < group_width) {
+        sixel_helper_set_additional_message(
+            "gpu palette apply: Metal FP32 lso2 tile dispatch unavailable.");
+        return 0;
+    }
+    return 1;
+}
+
 /* The retained owner serializes this scratch until the command completes.
  * It supplies shared output planes and appends the comparison dispatch. */
 SIXEL_INTERNAL_API SIXELSTATUS
@@ -587,8 +658,9 @@ sixel_lso2_metal_float32_record_retained(
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
     uint32_t counts[2];
     size_t pixels, bytes, second_plane;
+    NSUInteger group_width;
     SIXELSTATUS status;
-    int cache;
+    int cache, tiled, cell, feedback;
 
     /* AUTO uses the same serpentine stencil as standalone Metal LSO2. */
     if (r->scan != SIXEL_SCAN_AUTO && r->scan != SIXEL_SCAN_SERPENTINE)
@@ -597,42 +669,41 @@ sixel_lso2_metal_float32_record_retained(
             r->options.lso2_gain != SIXEL_LSO2_GAIN_SMALL_ERROR)
         return SIXEL_BAD_ARGUMENT;
     program = r->lookup;
+    tiled = program != NULL && program->tile_edge != 0;
+    cell = program != NULL && !tiled;
+    feedback = cell && program->build_passes != NULL;
     pixels = (size_t)r->width * r->height;
     bytes = pixels * 3U * sizeof(float);
     if (bytes > SIZE_MAX / 2U - 15U)
         return SIXEL_BAD_ARGUMENT;
     second_plane = (bytes + 15U) & ~(size_t)15U;
     if (bytes + second_plane > r->command.device.maxBufferLength ||
-            program->workspace_size > r->command.device.maxBufferLength ||
-            program->tile_edge != 0U || program->build_passes != NULL ||
-            program->configuration != NULL ||
-            !sixel_lso2_rgbf32_prepare(program, 1, &pipeline, &builder))
+            (cell && program->workspace_size >
+                r->command.device.maxBufferLength) ||
+            !sixel_lso2_rgbf32_prepare(program, cell, &pipeline, &builder))
         return SIXEL_FEATURE_ERROR;
     cache = bytes <= 32U * 1024U * 1024U;
     a = sixel_lso2_rgbf32_residual(r->command.device,
         cache ? &scratch->a : NULL, bytes + second_plane);
-    lookup = sixel_lso2_rgbf32_residual(r->command.device,
-        &scratch->workspace, program->workspace_size);
-    weights = sixel_lso2_rgbf32_weights(r->options.lso2_gain, 0);
+    lookup = cell ? sixel_lso2_rgbf32_residual(r->command.device,
+        &scratch->workspace, program->workspace_size)
+        : tiled ? nil : sixel_lso2_rgbf32_lookup([r->palette contents],
+            r->colors);
+    weights = sixel_lso2_rgbf32_weights(r->options.lso2_gain, feedback);
     status = SIXEL_BAD_ALLOCATION;
-    if (a == nil || lookup == nil || weights == nil)
+    if (a == nil || (!tiled && lookup == nil) || weights == nil)
         goto end;
     status = SIXEL_FEATURE_ERROR;
-    if (r->command.device != g_lso2_rgbf32_device || builder == nil ||
-            program->build_threads > builder.maxTotalThreadsPerThreadgroup)
+    group_width = pipeline.threadExecutionWidth * 4U;
+    if (r->command.device != g_lso2_rgbf32_device ||
+            (tiled && !sixel_lso2_rgbf32_tile_width(pipeline, group_width)))
         goto end;
 
     counts[0] = (uint32_t)pixels;
     counts[1] = r->colors;
-    compute = [r->command computeCommandEncoder];
-    if (compute == nil) goto end;
-    [compute setComputePipelineState:builder];
-    [compute setBuffer:r->palette offset:0 atIndex:0];
-    [compute setBytes:counts length:sizeof(counts) atIndex:1];
-    [compute setBuffer:lookup offset:0 atIndex:2];
-    [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
-    [compute endEncoding];
+    if (cell && !sixel_lso2_rgbf32_record_build(r->command, builder,
+            r->palette, lookup, program, counts))
+        goto end;
 
     params = (sixel_lso2_rgbf32_params_t){
         r->width, r->height, r->colors, 1U,
@@ -649,20 +720,27 @@ sixel_lso2_metal_float32_record_retained(
     [compute setBuffer:a offset:second_plane atIndex:3];
     [compute setBuffer:r->indexes offset:0 atIndex:4];
     [compute setBuffer:g_lso2_rgbf32_phase offset:0 atIndex:5];
-    [compute setBuffer:g_lso2_rgbf32_tile_positions offset:0 atIndex:6];
+    [compute setBuffer:tiled || cell ? g_lso2_rgbf32_tile_positions
+                                    : g_lso2_rgbf32_positions
+                  offset:0 atIndex:6];
     [compute setBuffer:r->failure offset:0 atIndex:8];
     [compute setBuffer:weights offset:0 atIndex:9];
-    [compute setBuffer:lookup offset:0 atIndex:10];
-    [compute setBuffer:r->pixels offset:0 atIndex:11];
-    [compute setBuffer:r->indexes offset:0 atIndex:12];
+    [compute setBuffer:tiled ? r->pixels : lookup offset:0 atIndex:10];
+    if (cell) {
+        [compute setBuffer:r->pixels offset:0 atIndex:11];
+        [compute setBuffer:r->indexes offset:0 atIndex:12];
+        if (feedback)
+            [compute setBytes:program->configuration
+                       length:program->configuration_size atIndex:13];
+    }
     [compute setBuffer:r->queries != nil ? r->queries : r->pixels
                   offset:0 atIndex:14];
-    sixel_lso2_rgbf32_record_phases(compute, &params, pixels,
-        pipeline.threadExecutionWidth * 4U);
+    sixel_lso2_rgbf32_record_phases(compute, &params,
+        sixel_lso2_rgbf32_initial_lanes(&params, pixels, tiled), group_width);
     [compute endEncoding];
     sixel_trace_topic_message("palette_resident",
         "LSXMETALRECORD1|precision=float32|dither=lso2|lookup=%s|phases=8"
-        "|gain=%s", program->logical_name,
+        "|gain=%s", program != NULL ? program->logical_name : "none",
         r->options.lso2_gain == SIXEL_LSO2_GAIN_SMALL_ERROR
             ? "small-error" : "standard");
     status = SIXEL_OK;
@@ -686,8 +764,7 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
     id<MTLBuffer> direct, a, b, invalid, lookup, weights;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
-    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
-    uint32_t counts[2], stage;
+    uint32_t counts[2];
     uint64_t submitted;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
@@ -824,57 +901,15 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_lso2_rgbf32_queue commandBuffer];
-    if (rebuild) {
-        compute = [command computeCommandEncoder];
-        if (compute == nil) goto end;
-        [compute setComputePipelineState:builder];
-        [compute setBuffer:palette offset:0 atIndex:0];
-        [compute setBytes:counts length:sizeof(counts) atIndex:1];
-        [compute setBuffer:lookup offset:0 atIndex:2];
-        if (program->build_passes == NULL) {
-            if (program->build_threads >
-                    [builder maxTotalThreadsPerThreadgroup]) {
-                [compute endEncoding];
-                goto end;
-            }
-            [compute dispatchThreadgroups:
-                MTLSizeMake(program->build_groups, 1, 1)
-                threadsPerThreadgroup:
-                    MTLSizeMake(program->build_threads, 1, 1)];
-        } else {
-            [compute setBytes:program->configuration
-                       length:program->configuration_size atIndex:3];
-            for (stage = 0; stage < program->build_pass_count; ++stage) {
-                build_pass = &program->build_passes[stage];
-                if (build_pass->groups == 0U) continue;
-                if (build_pass->threads == 0U || build_pass->threads >
-                        [builder maxTotalThreadsPerThreadgroup]) {
-                    [compute endEncoding];
-                    goto end;
-                }
-                [compute setBytes:&stage length:sizeof(stage) atIndex:4];
-                [compute dispatchThreadgroups:
-                    MTLSizeMake(build_pass->groups, 1, 1)
-                    threadsPerThreadgroup:
-                        MTLSizeMake(build_pass->threads, 1, 1)];
-            }
-        }
-        [compute endEncoding];
-    }
-    group_width = [pipeline threadExecutionWidth] * 4U;
-    if (tiled && (group_width != 128U ||
-                  [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
-        sixel_helper_set_additional_message(
-            "gpu palette apply: Metal FP32 lso2 tile dispatch unavailable.");
+    if (rebuild && !sixel_lso2_rgbf32_record_build(
+            command, builder, palette, lookup, program, counts))
         goto end;
-    }
-    initial_lanes = count;
+    group_width = [pipeline threadExecutionWidth] * 4U;
+    if (tiled && !sixel_lso2_rgbf32_tile_width(pipeline, group_width))
+        goto end;
+    initial_lanes = sixel_lso2_rgbf32_initial_lanes(params, count, tiled);
     positions = tiled || cell ? g_lso2_rgbf32_tile_positions
-                      : g_lso2_rgbf32_positions;
-    if (tiled && params->colors > 32U) {
-        initial_lanes = ((params->width + 7U) / 8U) *
-            (NSUInteger)((params->height + 3U) / 4U) * 32U;
-    }
+                              : g_lso2_rgbf32_positions;
     /* A serial encoder orders the phases and retains invariant bindings.
      * Only the pass parameters change between dispatches. */
     compute = [command computeCommandEncoder];
@@ -907,8 +942,7 @@ sixel_lso2_rgbf32_run(sixel_gpu_lso2_rgbf32_request_t const *r,
         }
     }
     [compute setBuffer:weights offset:0 atIndex:9];
-    if (cell)
-        [compute setBuffer:pixels offset:0 atIndex:14];
+    [compute setBuffer:pixels offset:0 atIndex:14];
     sixel_lso2_rgbf32_record_phases(compute, params, initial_lanes,
         group_width);
     [compute endEncoding];

@@ -38,6 +38,7 @@
 #include "threading.h"
 #include "timer.h"
 #include "loader-common.h"
+#include "lookup-policy-fhedt-metal-float32.h"
 
 /* Serialize staging and readback within the FP32 Metal context. */
 static pthread_mutex_t g_retained_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -335,7 +336,10 @@ sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
             lookup == SIXEL_LUT_POLICY_EYTZINGER ||
             lookup == SIXEL_LUT_POLICY_RBC ||
             lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
-            lookup == SIXEL_LUT_POLICY_DELAUNAY;
+            lookup == SIXEL_LUT_POLICY_DELAUNAY ||
+            lookup == SIXEL_LUT_POLICY_NONE ||
+            lookup == SIXEL_LUT_POLICY_BLOCKCULL ||
+            lookup == SIXEL_LUT_POLICY_FHEDT;
     }
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
@@ -422,6 +426,31 @@ sixel_metal_retained_map_fhedt(sixel_dither_t *dither,
     return sixel_gpu_palette_apply(&request);
 }
 
+/* Diffusion needs FHEDT inside the phase solver, with the same
+ * configuration checks as ordinary FP32 palette application. */
+static SIXELSTATUS
+sixel_metal_retained_describe_fhedt(sixel_dither_t *dither,
+    float const *palette, int colors, sixel_fhedt_feedback_program_t *feedback,
+    sixel_gpu_lookup_rgbf32_program_view_t *program)
+{
+    sixel_lookup_policy_configuration_t configuration;
+    sixel_gpu_palette_request_t request = {0};
+    SIXELSTATUS status;
+
+    status = sixel_dither_get_lookup_configuration(dither,
+        SIXEL_PIXELFORMAT_RGBFLOAT32, &configuration);
+    if (status != SIXEL_OK) return status;
+    sixel_gpu_palette_set_lookup_configuration(&request, &configuration);
+    if (!sixel_gpu_palette_fhedt_is_supported(&request)) {
+        sixel_helper_set_additional_message(
+            "Metal FP32 FHEDT requires uniform weights and cache=0.");
+        return SIXEL_FEATURE_ERROR;
+    }
+    return sixel_lookup_fhedt_metal_float32_feedback(palette, colors,
+        request.fhedt_resolution, request.fhedt_refine,
+        request.fhedt_use_dist2, feedback, program);
+}
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     sixel_palette_apply_run_request_t const *run, int lookup,
@@ -435,8 +464,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     sixel_retained_gpu_read_view_t gpu_history;
     sixel_retained_read_view_t history;
     sixel_metal_retained_delta_params_t params;
-    sixel_gpu_lookup_rgbf32_program_view_t lookup_program;
+    sixel_gpu_lookup_rgbf32_program_view_t lookup_program = {0};
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
+    sixel_fhedt_feedback_program_t fhedt_feedback;
     sixel_factory_t *factory;
     void *service;
     unsigned char rgb[SIXEL_PALETTE_MAX * 3];
@@ -497,29 +527,29 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         lookup, dither->method_for_diffuse);
     preindexed = lookup == SIXEL_LUT_POLICY_FHEDT || diffuse;
     if (lookup == SIXEL_LUT_POLICY_FHEDT) {
-        status = sixel_metal_retained_map_fhedt(dither, run, &input, &colors,
-            params.colors);
+        status = diffuse ? sixel_metal_retained_describe_fhedt(dither,
+            colors.entries, (int)params.colors, &fhedt_feedback,
+            &lookup_program) : sixel_metal_retained_map_fhedt(dither, run,
+                &input, &colors, params.colors);
         if (status != SIXEL_OK) return status;
     } else if (lookup != SIXEL_LUT_POLICY_NONE) {
         service = NULL;
         status = sixel_components_getservice("services/factory", &service);
         if (status != SIXEL_OK) return status;
         factory = service;
-        memset(&lookup_program, 0, sizeof(lookup_program));
         status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
             frame->allocator, lookup, (int)params.colors, &lookup_program);
         factory->vtbl->unref(factory);
         if (status != SIXEL_OK) return status;
-        if (diffuse) {
-            sixel_dither_policy_capture_options(dither, &dither_options);
-            if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
-                    dither_options.diffusion_perturb > 0.0f) {
-                sixel_helper_set_additional_message(
-                    "gpu palette apply: Metal FP32 FS needs fixed taps.");
-                return SIXEL_FEATURE_ERROR;
-            }
-        } else {
-            program = &lookup_program;
+        if (!diffuse) program = &lookup_program;
+    }
+    if (diffuse) {
+        sixel_dither_policy_capture_options(dither, &dither_options);
+        if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+                dither_options.diffusion_perturb > 0.0f) {
+            sixel_helper_set_additional_message(
+                "gpu palette apply: Metal FP32 FS needs fixed taps.");
+            return SIXEL_FEATURE_ERROR;
         }
     }
     params.width = (uint32_t)desc->width;
@@ -677,7 +707,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 diffusion = (sixel_metal_float32_diffusion_record_t){
                     command, pixels, table, indexes, failure, queries,
                     params.width, params.height, params.colors,
-                    dither->method_for_scan, dither_options, &lookup_program
+                    dither->method_for_scan, dither_options,
+                    lookup_program.logical_name != NULL ? &lookup_program
+                                                        : NULL
                 };
                 switch (dither->method_for_diffuse) {
                 case SIXEL_DIFFUSE_ATKINSON:
@@ -921,8 +953,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             diffuse ? component->label : preindexed ? "fhedt" :
                 program != NULL ? "lookup" : "none",
             SIXEL_PRINTF_SIZE(frame->pixels), SIXEL_PRINTF_SIZE(rechecks),
-            diffuse ? lookup_program.logical_name : preindexed ? "fhedt" :
-                program != NULL ? program->logical_name : "none",
+            lookup_program.logical_name != NULL ? lookup_program.logical_name
+                : preindexed && !diffuse ? "fhedt" : "none",
             component->label != NULL ? component->label : "none", native);
         if (trace_wait)
             sixel_trace_topic_message("gpu_wait",
