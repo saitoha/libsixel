@@ -117,7 +117,6 @@ sixel_gpu_palette_rgbf32_jajuni(
     constant JajuniFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     JAJUNI_FP32_LOOKUP_BUFFER
-    device packed_float3 *queries [[buffer(14)]],
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     uint lane [[thread_position_in_grid]],
     uint group [[simdgroup_index_in_threadgroup]],
@@ -183,7 +182,10 @@ sixel_gpu_palette_rgbf32_jajuni(
                 uint sender = pos - uint(offset.y) * p.width - uint(dx);
                 uint version = cycle ^ ((earlier >> i) & 1u);
                 device const packed_float3 *state = version == 0u ? a : b;
-                incoming += float3(state[sender]) * jajuni_float32_weights[i];
+                float3 residual = float3(state[sender]);
+                if (version == 0u && cycle != 0u && p.capture_query)
+                    residual -= float3(palette[indexes[sender]]);
+                incoming += residual * jajuni_float32_weights[i];
             }
         } else
 #endif
@@ -197,7 +199,10 @@ sixel_gpu_palette_rgbf32_jajuni(
                 uint sender = uint(sy) * p.width + uint(sx);
                 uint version = cycle ^ ((earlier >> i) & 1u);
                 device const packed_float3 *state = version == 0u ? a : b;
-                incoming += float3(state[sender]) * jajuni_float32_weights[i];
+                float3 residual = float3(state[sender]);
+                if (version == 0u && cycle != 0u && p.capture_query)
+                    residual -= float3(palette[indexes[sender]]);
+                incoming += residual * jajuni_float32_weights[i];
             }
         }
     }
@@ -228,11 +233,11 @@ sixel_gpu_palette_rgbf32_jajuni(
     if (cycle == 0u) {
         b[pos] = query - float3(palette[index]);
     } else {
-        if (p.capture_query)
-            queries[pos] = query;
 #if defined(JAJUNI_FP32_CELL_LOOKUP)
-        // No phase reads residuals produced by the final dispatch.
-        if (p.step != 7u)
+        // Earlier phases recover the carry from the stored query and index.
+        if (p.capture_query)
+            a[pos] = packed_float3(query);
+        else if (p.step != 7u)
 #endif
         {
             a[pos] = query - float3(palette[index]);

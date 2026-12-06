@@ -500,7 +500,10 @@ sixel_jajuni_metal_float32_record_retained(
     pixels = (size_t)r->width * r->height;
     bytes = pixels * 3U * sizeof(float);
     cache = bytes <= 32U * 1024U * 1024U;
-    a = sixel_jajuni_rgbf32_residual(cache ? &scratch->a : NULL, bytes);
+    /* The plane handed to retention can hold the initial residuals until
+     * the second cycle replaces them with the final corrected samples. */
+    a = r->queries != nil ? [r->queries retain] :
+        sixel_jajuni_rgbf32_residual(cache ? &scratch->a : NULL, bytes);
     b = sixel_jajuni_rgbf32_residual(cache ? &scratch->b : NULL, bytes);
     lookup = sixel_jajuni_rgbf32_residual(&scratch->workspace,
         program->workspace_size);
@@ -544,8 +547,6 @@ sixel_jajuni_metal_float32_record_retained(
     [compute setBuffer:lookup offset:0 atIndex:10];
     [compute setBuffer:r->pixels offset:0 atIndex:11];
     [compute setBuffer:r->indexes offset:0 atIndex:12];
-    [compute setBuffer:r->queries != nil ? r->queries : r->pixels
-                  offset:0 atIndex:14];
     sixel_jajuni_rgbf32_record_phases(compute, &params, pixels,
         pipeline.threadExecutionWidth * 4U);
     [compute endEncoding];
@@ -742,7 +743,6 @@ sixel_jajuni_rgbf32_run(sixel_gpu_jajuni_rgbf32_request_t const *r,
                 offset:0 atIndex:4];
     [compute setBuffer:positions offset:0 atIndex:6];
     [compute setBuffer:invalid offset:0 atIndex:8];
-    [compute setBuffer:pixels offset:0 atIndex:14];
     if (tiled) {
         [compute setBuffer:upload == nil ? pixels : upload
                     offset:0 atIndex:10];
