@@ -46,6 +46,7 @@ static float g_fs_rgbf32_cells_key_palette[3 * SIXEL_PALETTE_MAX];
 static id<MTLDevice> g_fs_rgbf32_device;
 static id<MTLCommandQueue> g_fs_rgbf32_queue;
 static id<MTLComputePipelineState> g_fs_rgbf32_pipeline;
+static id<MTLComputePipelineState> g_fs_rgbf32_packed_pipeline;
 static id<MTLComputePipelineState> g_fs_rgbf32_lookup_pipeline;
 static id<MTLComputePipelineState> g_fs_rgbf32_lookup_builder;
 static id<MTLComputePipelineState> g_fs_rgbf32_tile_pipeline;
@@ -176,7 +177,7 @@ sixel_fs_rgbf32_prepare(
     MTLCompileOptions *options;
     id<MTLLibrary> library;
     id<MTLFunction> function;
-    id<MTLComputePipelineState> compiled, build;
+    id<MTLComputePipelineState> compiled, build, *exhaustive;
     NSError *error;
     char const *detail;
     size_t i;
@@ -188,8 +189,9 @@ sixel_fs_rgbf32_prepare(
     if (!sixel_fs_rgbf32_prepare_device()) goto end;
     if ((cell || (program != NULL && program->tile_edge != 0)) &&
             !sixel_fs_rgbf32_prepare_tile_positions()) goto end;
-    if (program == NULL && g_fs_rgbf32_pipeline != nil) {
-        *pipeline = [g_fs_rgbf32_pipeline retain];
+    exhaustive = cell ? &g_fs_rgbf32_packed_pipeline : &g_fs_rgbf32_pipeline;
+    if (program == NULL && *exhaustive != nil) {
+        *pipeline = [*exhaustive retain];
         goto end;
     }
     if (program != NULL && program->tile_edge != 0 &&
@@ -259,7 +261,7 @@ sixel_fs_rgbf32_prepare(
         goto end;
     }
     if (program == NULL) {
-        g_fs_rgbf32_pipeline = compiled;
+        *exhaustive = compiled;
     } else if (program->tile_edge != 0) {
         [g_fs_rgbf32_tile_pipeline release];
         g_fs_rgbf32_tile_chunks = program->chunks;
@@ -419,6 +421,54 @@ sixel_fs_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
     }
 }
 
+/* The standalone and retained paths use the same palette builder stages. */
+static int
+sixel_fs_rgbf32_record_build(id<MTLCommandBuffer> command,
+    id<MTLComputePipelineState> builder, id<MTLBuffer> palette,
+    id<MTLBuffer> workspace, sixel_gpu_lookup_rgbf32_program_view_t const *program,
+    uint32_t const counts[2])
+{
+    id<MTLComputeCommandEncoder> compute;
+    sixel_gpu_lookup_rgbf32_build_pass_t const *pass;
+    uint32_t stage;
+    NSUInteger limit;
+
+    limit = builder.maxTotalThreadsPerThreadgroup;
+    if (program->build_passes == NULL) {
+        if (program->build_threads == 0 || program->build_threads > limit)
+            return 0;
+    } else {
+        for (stage = 0; stage < program->build_pass_count; ++stage) {
+            pass = &program->build_passes[stage];
+            if (pass->groups != 0 &&
+                    (pass->threads == 0 || pass->threads > limit))
+                return 0;
+        }
+    }
+    compute = [command computeCommandEncoder];
+    if (compute == nil) return 0;
+    [compute setComputePipelineState:builder];
+    [compute setBuffer:palette offset:0 atIndex:0];
+    [compute setBytes:counts length:2U * sizeof(*counts) atIndex:1];
+    [compute setBuffer:workspace offset:0 atIndex:2];
+    if (program->build_passes == NULL) {
+        [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
+    } else {
+        [compute setBytes:program->configuration
+                   length:program->configuration_size atIndex:3];
+        for (stage = 0; stage < program->build_pass_count; ++stage) {
+            pass = &program->build_passes[stage];
+            if (pass->groups == 0) continue;
+            [compute setBytes:&stage length:sizeof(stage) atIndex:4];
+            [compute dispatchThreadgroups:MTLSizeMake(pass->groups, 1, 1)
+                threadsPerThreadgroup:MTLSizeMake(pass->threads, 1, 1)];
+        }
+    }
+    [compute endEncoding];
+    return 1;
+}
+
 SIXELSTATUS
 sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     id<MTLBuffer> pixels, id<MTLBuffer> palette, id<MTLBuffer> count,
@@ -521,22 +571,11 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     }
 
     if (builder != nil) {
-        if (program->build_passes != NULL ||
-            program->build_threads > builder.maxTotalThreadsPerThreadgroup)
-            goto end;
-        compute = [command computeCommandEncoder];
-        if (compute == nil)
-            goto end;
-        [compute setComputePipelineState:builder];
-        [compute setBuffer:palette offset:0 atIndex:0];
         counts[0] = (uint32_t)pixels_count;
         counts[1] = options->color_limit;
-        [compute setBytes:counts length:sizeof(counts) atIndex:1];
-        [compute setBuffer:workspace offset:0 atIndex:2];
-        [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
-                 threadsPerThreadgroup:MTLSizeMake(program->build_threads,
-                                                  1, 1)];
-        [compute endEncoding];
+        if (!sixel_fs_rgbf32_record_build(command, builder, palette, workspace,
+                                         program, counts))
+            goto end;
     }
 
     group_width = pipeline.threadExecutionWidth * 4U;
@@ -571,6 +610,10 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
         if (cell) {
             [compute setBuffer:pixels offset:0 atIndex:10];
             [compute setBuffer:indexes offset:0 atIndex:11];
+            if (program->configuration != NULL) {
+                [compute setBytes:program->configuration
+                           length:program->configuration_size atIndex:12];
+            }
         }
     }
     sixel_fs_rgbf32_record_phases(compute, &params, params_buffer,
@@ -602,8 +645,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
     id<MTLBuffer> a, b, invalid, workspace, positions;
     id<MTLComputePipelineState> pipeline, builder;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
-    sixel_gpu_lookup_rgbf32_build_pass_t const *build_pass;
-    uint32_t counts[2], stage;
+    uint32_t counts[2];
     size_t shape[3];
     uint64_t submitted;
     id<MTLCommandBuffer> command;
@@ -709,43 +751,9 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
     *(uint32_t *)[invalid contents] = 0;
     status = SIXEL_FEATURE_ERROR;
     command = [g_fs_rgbf32_queue commandBuffer];
-    if (rebuild) {
-        compute = [command computeCommandEncoder];
-        if (compute == nil) goto end;
-        [compute setComputePipelineState:builder];
-        [compute setBuffer:palette offset:0 atIndex:0];
-        [compute setBytes:counts length:sizeof(counts) atIndex:1];
-        [compute setBuffer:workspace offset:0 atIndex:2];
-        if (program->build_passes == NULL) {
-            if (program->build_threads >
-                    [builder maxTotalThreadsPerThreadgroup]) {
-                [compute endEncoding];
-                goto end;
-            }
-            [compute dispatchThreadgroups:
-                MTLSizeMake(program->build_groups, 1, 1)
-                threadsPerThreadgroup:
-                    MTLSizeMake(program->build_threads, 1, 1)];
-        } else {
-            [compute setBytes:program->configuration
-                       length:program->configuration_size atIndex:3];
-            for (stage = 0; stage < program->build_pass_count; ++stage) {
-                build_pass = &program->build_passes[stage];
-                if (build_pass->groups == 0U) continue;
-                if (build_pass->threads == 0U || build_pass->threads >
-                        [builder maxTotalThreadsPerThreadgroup]) {
-                    [compute endEncoding];
-                    goto end;
-                }
-                [compute setBytes:&stage length:sizeof(stage) atIndex:4];
-                [compute dispatchThreadgroups:
-                    MTLSizeMake(build_pass->groups, 1, 1)
-                    threadsPerThreadgroup:
-                        MTLSizeMake(build_pass->threads, 1, 1)];
-            }
-        }
-        [compute endEncoding];
-    }
+    if (rebuild && !sixel_fs_rgbf32_record_build(command, builder, palette,
+                                                workspace, program, counts))
+        goto end;
     group_width = [pipeline threadExecutionWidth] * 4U;
     if (tiled && (group_width != 128U ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
