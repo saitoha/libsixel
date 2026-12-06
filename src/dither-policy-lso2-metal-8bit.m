@@ -705,7 +705,9 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
     if (commands == nil) { status = SIXEL_BAD_ALLOCATION; goto end; }
     if (mode != 2) {
         borrowed = 0U;
-        if (params.opaque) {
+        /* The deferred solve only reads source pixels in this command.
+         * Resolve consumes the solved state without accessing the source. */
+        if (transparency.transparent_mask == NULL) {
             prefix = sixel_frame_get_metal_input(request->source,
                                                   source.pixels);
             if (prefix != nil && [prefix device] == [commands device] &&

@@ -62,6 +62,7 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
         case SIXEL_DIFFUSE_SIERRA1:
         case SIXEL_DIFFUSE_SIERRA2:
         case SIXEL_DIFFUSE_SIERRA3:
+        case SIXEL_DIFFUSE_LSO2:
             return sixel_gpu_retained_metal_float32_run_diffusion(dither,
                 graph->run);
         case SIXEL_DIFFUSE_A_DITHER:
@@ -784,7 +785,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         (rgbf32 && dither->method_for_diffuse == SIXEL_DIFFUSE_NONE)
         ? SIXEL_GPU_POLICY_OFF : saved_gpu_policy;
 #if defined(HAVE_METAL)
-    /* FS delta resolves shared indexed planes before body generation. A
+    /* Diffusion delta resolves shared indexes before body generation. A
      * CPU writer avoids two more Metal submissions on these lookup routes. */
     if (dither->pipeline_6delta_enabled &&
             sixel_gpu_retained_metal_float32_supports_diffusion(
