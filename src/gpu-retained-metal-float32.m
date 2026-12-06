@@ -325,13 +325,20 @@ sixel_gpu_retained_metal_float32_prepare(
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 {
+    if (method == SIXEL_DIFFUSE_LSO2) {
+        return lookup == SIXEL_LUT_POLICY_ORDERED ||
+            lookup == SIXEL_LUT_POLICY_VPTREE ||
+            lookup == SIXEL_LUT_POLICY_5BIT ||
+            lookup == SIXEL_LUT_POLICY_6BIT ||
+            lookup == SIXEL_LUT_POLICY_GRIDLUT ||
+            lookup == SIXEL_LUT_POLICY_CERTLUT;
+    }
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
         (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_ATKINSON ||
          method == SIXEL_DIFFUSE_JAJUNI || method == SIXEL_DIFFUSE_STUCKI ||
          method == SIXEL_DIFFUSE_BURKES || method == SIXEL_DIFFUSE_SIERRA1 ||
-         method == SIXEL_DIFFUSE_SIERRA2 || method == SIXEL_DIFFUSE_SIERRA3 ||
-         method == SIXEL_DIFFUSE_LSO2);
+         method == SIXEL_DIFFUSE_SIERRA2 || method == SIXEL_DIFFUSE_SIERRA3);
 }
 
 SIXEL_INTERNAL_API int

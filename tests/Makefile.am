@@ -10172,7 +10172,11 @@ EXTRA_DIST += delta/refresh/0130_float32_metal_spatial.t \
     delta/refresh/0142_float32_metal_vptree_sierra2_refresh.t \
     delta/refresh/0143_float32_metal_ordered_sierra3_refresh.t \
     delta/refresh/0144_float32_metal_ordered_lso2_refresh.t \
-    delta/refresh/0145_float32_metal_vptree_lso2_refresh.t
+    delta/refresh/0145_float32_metal_vptree_lso2_refresh.t \
+    delta/refresh/0146_float32_metal_5bit_lso2_refresh.t \
+    delta/refresh/0147_float32_metal_6bit_lso2_refresh.t \
+    delta/refresh/0148_float32_metal_gridlut_lso2_refresh.t \
+    delta/refresh/0149_float32_metal_certlut_lso2_refresh.t
 EXTRA_DIST += delta/refresh/0129_float32_oklab_fs_refresh.t
 EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
     lookup/blockcull/0062_metal_rgbf32_indexes.t \
