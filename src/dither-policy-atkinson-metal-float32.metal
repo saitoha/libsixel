@@ -6,7 +6,7 @@ struct AtkinsonFloat32Params {
     uint width, height, colors, serpentine;
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
-    uint index_tail;
+    uint index_tail, capture_query;
 };
 
 constant int2 atkinson_float32_offsets[] = {
@@ -113,7 +113,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     device packed_float3 *b [[buffer(3)]],
     device uchar *indexes [[buffer(4)]],
     constant uchar *phase [[buffer(5)]],
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_CELL_LOOKUP)
     constant uint2 *positions [[buffer(6)]],
 #else
     constant uint *positions [[buffer(6)]],
@@ -121,6 +121,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     constant AtkinsonFloat32Params &p [[buffer(7)]],
     device atomic_uint *invalid [[buffer(8)]],
     ATKINSON_FP32_LOOKUP_BUFFER
+    device packed_float3 *queries [[buffer(14)]],
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
     uint lane [[thread_position_in_grid]],
     uint group [[simdgroup_index_in_threadgroup]],
@@ -135,7 +136,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     bool initialize = p.step == 8u;
     uint x;
     uint y;
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_CELL_LOOKUP)
     uint earlier = 0u;
 #endif
     if (initialize) {
@@ -155,7 +156,7 @@ sixel_gpu_palette_rgbf32_atkinson(
     } else {
         uint tile = lane / 1024u;
         uint entry = (p.step % 4u) * 1024u + lane % 1024u;
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_CELL_LOOKUP)
         uint packed = p.serpentine != 0u ? positions[entry].y
                                          : positions[entry].x;
         uint position = packed & 4095u;
@@ -183,7 +184,7 @@ sixel_gpu_palette_rgbf32_atkinson(
             int sx = int(x) - direction * atkinson_float32_offsets[i].x;
             if (sy < 0 || sx < 0 || sx >= int(p.width)) continue;
             uint sender = uint(sy) * p.width + uint(sx);
-#if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
+#if defined(SIXEL_RGBF32_LOOKUP_CONFIG) || defined(ATKINSON_FP32_CELL_LOOKUP)
             uint version = cycle ^ ((earlier >> i) & 1u);
 #else
             uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
@@ -221,6 +222,8 @@ sixel_gpu_palette_rgbf32_atkinson(
     if (cycle == 0u) {
         b[pos] = query - float3(palette[index]);
     } else {
+        if (p.capture_query)
+            queries[pos] = query;
 #if defined(ATKINSON_FP32_CELL_LOOKUP)
         // No phase reads residuals produced by the final dispatch.
         if (p.step != 7u)

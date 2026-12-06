@@ -24,6 +24,9 @@ typedef struct sixel_gpu_retained_metal_float32_query {
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports(int, int);
 
+SIXEL_INTERNAL_API int
+sixel_gpu_retained_metal_float32_supports_diffusion(int, int);
+
 SIXEL_INTERNAL_API void
 sixel_gpu_retained_metal_float32_prepare(
     sixel_gpu_retained_metal_float32_query_t const *);
@@ -34,7 +37,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *,
     sixel_gpu_retained_metal_float32_query_t const *);
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_gpu_retained_metal_float32_run_fs(sixel_dither_t *,
+sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *,
     sixel_palette_apply_run_request_t const *);
 
 #endif

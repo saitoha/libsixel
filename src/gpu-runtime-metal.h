@@ -39,6 +39,20 @@ sixel_gpu_metal_record_rgb8_point(id<MTLCommandBuffer> command,
     unsigned int width, unsigned int height, int lookup_policy,
     int color_limit, struct sixel_gpu_palette_request const *position);
 
+/* Fixed-palette diffusion records into caller-owned shared output planes. */
+typedef struct sixel_metal_float32_diffusion_record {
+    id<MTLCommandBuffer> command;
+    id<MTLBuffer> pixels, palette, indexes, failure, queries;
+    unsigned int width, height, colors;
+    int scan;
+    sixel_dither_policy_options_t options;
+    sixel_gpu_lookup_rgbf32_program_view_t const *lookup;
+} sixel_metal_float32_diffusion_record_t;
+
+typedef struct sixel_metal_float32_diffusion_scratch {
+    id<MTLBuffer> a, b, workspace;
+} sixel_metal_float32_diffusion_scratch_t;
+
 /* Host ticks and Metal's GPU timestamps use the same uptime clock. */
 uint64_t
 sixel_gpu_metal_host_tick(void);
