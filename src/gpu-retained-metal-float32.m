@@ -167,7 +167,9 @@ sixel_gpu_retained_metal_float32_fs_free(
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_fs_supports(int lookup)
 {
-    return lookup == SIXEL_LUT_POLICY_5BIT ||
+    return lookup == SIXEL_LUT_POLICY_ORDERED ||
+        lookup == SIXEL_LUT_POLICY_VPTREE ||
+        lookup == SIXEL_LUT_POLICY_5BIT ||
         lookup == SIXEL_LUT_POLICY_6BIT ||
         lookup == SIXEL_LUT_POLICY_GRIDLUT ||
         lookup == SIXEL_LUT_POLICY_CERTLUT;
