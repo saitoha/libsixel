@@ -29,7 +29,7 @@ typedef struct spatial_method {
 } spatial_method_t;
 
 /* Only the immediate right tap contributes on a two-pixel row. LSO2's
- * 1/8 error selects coefficient row 32: right 794, denominator 3004.
+ * 1/8 error selects coefficient row 32: right 728, denominator 3549.
  * Stucki and Two-row Sierra use canonical first taps (8/42 and 4/16).
  * These literals are the expected contracts, not imported kernel tables. */
 static spatial_method_t const spatial_methods[] = {
@@ -40,7 +40,7 @@ static spatial_method_t const spatial_methods[] = {
     { "sierra1", sixel_dither_policy_sierra1_float32_new, 2.0 / 4.0 },
     { "sierra2", sixel_dither_policy_sierra2_float32_new, 4.0 / 16.0 },
     { "sierra3", sixel_dither_policy_sierra3_float32_new, 5.0 / 32.0 },
-    { "lso2", sixel_dither_policy_lso2_float32_new, 794.0 / 3004.0 },
+    { "lso2", sixel_dither_policy_lso2_float32_new, 728.0 / 3549.0 },
     { "fs", sixel_dither_policy_fs_float32_new, 7.0 / 16.0 },
     { "auto", NULL, 0.0 }
 };
