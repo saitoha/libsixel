@@ -141,6 +141,7 @@ static id<MTLBuffer> g_diffusion_solve_palette, g_diffusion_solve_status;
 static sixel_fs_metal_float32_scratch_t g_fs_solve_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_atkinson_solve_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_jajuni_solve_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_stucki_solve_scratch;
 
 static SIXELSTATUS
 sixel_metal_retained_describe_fhedt(sixel_dither_t *, float const *, int,
@@ -213,6 +214,9 @@ sixel_gpu_retained_metal_float32_supports_solve(int lookup, int method)
 {
     if (method == SIXEL_DIFFUSE_FS)
         return sixel_gpu_retained_metal_float32_fs_supports(lookup);
+    if (method == SIXEL_DIFFUSE_STUCKI)
+        return lookup == SIXEL_LUT_POLICY_ORDERED ||
+            lookup == SIXEL_LUT_POLICY_VPTREE;
     if (method == SIXEL_DIFFUSE_JAJUNI)
         return lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE ||
@@ -354,10 +358,14 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                 label = "atkinson";
                 status = sixel_atkinson_metal_float32_record_retained(
                     &diffusion, &g_atkinson_solve_scratch);
-            } else {
+            } else if (dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI) {
                 label = "jajuni";
                 status = sixel_jajuni_metal_float32_record_retained(
                     &diffusion, &g_jajuni_solve_scratch);
+            } else {
+                label = "stucki";
+                status = sixel_stucki_metal_float32_record_retained(
+                    &diffusion, &g_stucki_solve_scratch);
             }
         }
         if (status != SIXEL_OK) goto done;
@@ -615,8 +623,7 @@ sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
         return 1;
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
-        (method == SIXEL_DIFFUSE_STUCKI ||
-         method == SIXEL_DIFFUSE_BURKES || method == SIXEL_DIFFUSE_SIERRA1 ||
+        (method == SIXEL_DIFFUSE_BURKES || method == SIXEL_DIFFUSE_SIERRA1 ||
          method == SIXEL_DIFFUSE_SIERRA2 || method == SIXEL_DIFFUSE_SIERRA3);
 }
 
@@ -1145,7 +1152,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         if (diffuse &&
                 (dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
                  dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI) &&
+                 dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+                 dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI) &&
                 lanes * 4U <= pipeline.maxTotalThreadsPerThreadgroup)
             lanes *= 4U;
         groups = (frame->pixels - 1) / lanes + 1;

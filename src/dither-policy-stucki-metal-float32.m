@@ -457,8 +457,8 @@ sixel_stucki_rgbf32_record_phases(id<MTLComputeCommandEncoder> compute,
     }
 }
 
-/* The retained owner serializes this scratch until the command completes.
- * It supplies shared output planes and appends the comparison dispatch. */
+/* The caller keeps the scratch until this command completes. The captured
+ * samples serve the retained comparison in this command or a later one. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_stucki_metal_float32_record_retained(
     sixel_metal_float32_diffusion_record_t const *r,
@@ -466,7 +466,7 @@ sixel_stucki_metal_float32_record_retained(
 {
     id<MTLComputePipelineState> pipeline, builder;
     id<MTLComputeCommandEncoder> compute;
-    id<MTLBuffer> a, lookup;
+    id<MTLBuffer> residuals, lookup;
     sixel_stucki_rgbf32_params_t params;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
     uint32_t counts[2];
@@ -487,14 +487,16 @@ sixel_stucki_metal_float32_record_retained(
         [pipeline release];
         return SIXEL_BAD_ARGUMENT;
     }
-    second_plane = (bytes + 15U) & ~(size_t)15U;
+    /* With capture, the query plane holds A's initial residuals until the
+     * second cycle replaces them with corrected samples. */
+    second_plane = r->queries == nil ? (bytes + 15U) & ~(size_t)15U : 0U;
     cache = bytes <= 32U * 1024U * 1024U;
-    a = sixel_stucki_rgbf32_residual(cache ? &scratch->a : NULL,
+    residuals = sixel_stucki_rgbf32_residual(cache ? &scratch->a : NULL,
         bytes + second_plane);
     lookup = sixel_stucki_rgbf32_residual(&scratch->workspace,
         program->workspace_size);
     status = SIXEL_BAD_ALLOCATION;
-    if (a == nil || lookup == nil)
+    if (residuals == nil || lookup == nil)
         goto end;
     status = SIXEL_FEATURE_ERROR;
     if (r->command.device != g_stucki_rgbf32_device || builder == nil ||
@@ -525,8 +527,9 @@ sixel_stucki_metal_float32_record_retained(
     [compute setComputePipelineState:pipeline];
     [compute setBuffer:r->pixels offset:0 atIndex:0];
     [compute setBuffer:r->palette offset:0 atIndex:1];
-    [compute setBuffer:a offset:0 atIndex:2];
-    [compute setBuffer:a offset:second_plane atIndex:3];
+    [compute setBuffer:r->queries != nil ? r->queries : residuals
+                  offset:0 atIndex:2];
+    [compute setBuffer:residuals offset:second_plane atIndex:3];
     [compute setBuffer:r->indexes offset:0 atIndex:4];
     [compute setBuffer:g_stucki_rgbf32_phase offset:0 atIndex:5];
     [compute setBuffer:g_stucki_rgbf32_tile_positions offset:0 atIndex:6];
@@ -534,8 +537,6 @@ sixel_stucki_metal_float32_record_retained(
     [compute setBuffer:lookup offset:0 atIndex:10];
     [compute setBuffer:r->pixels offset:0 atIndex:11];
     [compute setBuffer:r->indexes offset:0 atIndex:12];
-    [compute setBuffer:r->queries != nil ? r->queries : r->pixels
-                  offset:0 atIndex:14];
     sixel_stucki_rgbf32_record_phases(compute, &params, pixels,
         pipeline.threadExecutionWidth * 4U);
     [compute endEncoding];
@@ -545,7 +546,7 @@ sixel_stucki_metal_float32_record_retained(
     status = SIXEL_OK;
 end:
     [lookup release];
-    [a release];
+    [residuals release];
     [builder release];
     [pipeline release];
     return status;
@@ -737,7 +738,6 @@ sixel_stucki_rgbf32_run(sixel_gpu_stucki_rgbf32_request_t const *r,
     [compute setBuffer:g_stucki_rgbf32_phase offset:0 atIndex:5];
     [compute setBuffer:positions offset:0 atIndex:6];
     [compute setBuffer:invalid offset:0 atIndex:8];
-    [compute setBuffer:pixels offset:0 atIndex:14];
     if (tiled) {
         [compute setBuffer:upload == nil ? pixels : upload
                     offset:0 atIndex:10];
