@@ -6763,8 +6763,11 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_width(context->frame),
                 sixel_frame_get_height(context->frame), workspace_bound);
     }
+    /* Overlap first-use Atkinson carry residency with palette construction. */
     if (!context->atkinson_byte_residual_lease &&
-            context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            (context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT ||
+             (context->encoder->sixdelta_enabled &&
+              context->encoder->lut_policy == SIXEL_LUT_POLICY_5BIT)) &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
         context->atkinson_byte_residual_lease =

@@ -189,14 +189,25 @@ sixel_gpu_retained_metal_float32_fs_supports(int lookup)
         lookup == SIXEL_LUT_POLICY_FHEDT;
 }
 
+/* Atkinson's retained recorder uses the cell lookup's single build pass. */
+static int
+sixel_gpu_retained_metal_float32_atkinson_supports(int lookup)
+{
+    return lookup == SIXEL_LUT_POLICY_ORDERED ||
+        lookup == SIXEL_LUT_POLICY_VPTREE ||
+        lookup == SIXEL_LUT_POLICY_5BIT ||
+        lookup == SIXEL_LUT_POLICY_6BIT ||
+        lookup == SIXEL_LUT_POLICY_GRIDLUT ||
+        lookup == SIXEL_LUT_POLICY_CERTLUT;
+}
+
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_solve(int lookup, int method)
 {
     if (method == SIXEL_DIFFUSE_FS)
         return sixel_gpu_retained_metal_float32_fs_supports(lookup);
     return method == SIXEL_DIFFUSE_ATKINSON &&
-        (lookup == SIXEL_LUT_POLICY_ORDERED ||
-         lookup == SIXEL_LUT_POLICY_VPTREE);
+        sixel_gpu_retained_metal_float32_atkinson_supports(lookup);
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
@@ -570,10 +581,11 @@ sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 {
     if (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_LSO2)
         return sixel_gpu_retained_metal_float32_fs_supports(lookup);
+    if (method == SIXEL_DIFFUSE_ATKINSON)
+        return sixel_gpu_retained_metal_float32_atkinson_supports(lookup);
     return (lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE) &&
-        (method == SIXEL_DIFFUSE_ATKINSON ||
-         method == SIXEL_DIFFUSE_JAJUNI || method == SIXEL_DIFFUSE_STUCKI ||
+        (method == SIXEL_DIFFUSE_JAJUNI || method == SIXEL_DIFFUSE_STUCKI ||
          method == SIXEL_DIFFUSE_BURKES || method == SIXEL_DIFFUSE_SIERRA1 ||
          method == SIXEL_DIFFUSE_SIERRA2 || method == SIXEL_DIFFUSE_SIERRA3);
 }
@@ -713,8 +725,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     uint32_t thresholds[1024], counts[2], no_activity;
     sixel_delta_mask_t spatial;
     double recheck_query[3];
-    uint32_t word, code, cell;
-    float const *query, *comparison;
+    uint32_t word, code, cell, x, y;
+    float const *query, *comparison, *corrected;
     float adjusted[3];
     int repair_order[SIXEL_PALETTE_MAX];
     size_t bytes, palette_bytes, flag_bytes, i, offset, total, rechecks;
@@ -1100,7 +1112,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                       atIndex:16];
         }
         lanes = pipeline.threadExecutionWidth;
-        if (diffuse && dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+        if (diffuse &&
+                (dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+                 dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) &&
                 lanes * 4U <= pipeline.maxTotalThreadsPerThreadgroup)
             lanes *= 4U;
         groups = (frame->pixels - 1) / lanes + 1;
@@ -1140,20 +1154,22 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         /* Shared index/skip planes are already ready for retain. Repair
          * only flagged pixels and never copy the planes back to the CPU. */
         flags = [uncertain contents];
+        corrected = [queries contents];
         repair_ready = 0;
         for (i = 0; i < flag_bytes / sizeof(*flags); ++i) {
             for (word = flags[i]; word != 0; word &= word - 1) {
                 total = i * 32 +
                     (unsigned int)sixel_bit_scan_forward64(word);
+                y = (uint32_t)total / params.width;
+                x = (uint32_t)total - y * params.width;
                 query = input.pixels_float32 + total * 3;
-                comparison = queries != nil
-                    ? (float const *)[queries contents] + total * 3 : query;
+                comparison = corrected != NULL ? corrected + total * 3
+                                               : query;
                 recheck_index = frame->skip[total] == 254;
                 if (component->exact != NULL &&
                         (recheck_index || params.compare_query)) {
-                    component->exact(component->context, query,
-                        (unsigned int)(total % params.width),
-                        (unsigned int)(total / params.width), adjusted);
+                    component->exact(component->context, query, x, y,
+                        adjusted);
                     if (params.compare_query) comparison = adjusted;
                 }
                 index = frame->indexes[total];
@@ -1179,20 +1195,17 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                     if (index < 0) goto end;
                     frame->indexes[total] = (sixel_index_t)index;
                 }
-                offset = params.origin + (total / params.width) *
-                    params.stride + total % params.width;
+                offset = params.origin + y * params.stride + x;
                 code = params.threshold;
                 if (params.tiled >= 2 && history.valid[offset]) {
                     recheck_query[0] = comparison[0];
                     recheck_query[1] = comparison[1];
                     recheck_query[2] = comparison[2];
                     code = sixel_delta_mask_threshold_float32(&spatial,
-                        (int)(total % params.width),
-                        (int)(total / params.width), params.threshold,
+                        (int)x, (int)y, params.threshold,
                         recheck_query, history.rgb + offset * 3);
                 } else if (params.tiled == 1) {
-                    cell = ((total / params.width) & 63U) * 64U +
-                        ((total % params.width) & 63U);
+                    cell = (y & 63U) * 64U + (x & 63U);
                     code = (thresholds[cell / 4] >> ((cell % 4) * 8)) & 255U;
                 }
                 threshold = code / 255.0;
