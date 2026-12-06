@@ -141,10 +141,14 @@ static rgbf32_delta_sample rgbf32_delta_prepare(uint gid,
                 uint flags = code & 192u;
                 code &= 63u;
                 if (flags) {
-                    uint row = uint(((ulong(y) + 1) * 64 - 1) /
-                        params.height);
-                    uint col = uint(((ulong(x) + 1) * 64 - 1) /
-                        params.width);
+                    // A display-sized axis fits the scaled cell coordinate
+                    // in uint. Keep the wide calculation for larger canvases.
+                    uint row = params.height <= 0x03ffffffu
+                        ? ((y + 1u) * 64u - 1u) / params.height
+                        : uint(((ulong(y) + 1) * 64 - 1) / params.height);
+                    uint col = params.width <= 0x03ffffffu
+                        ? ((x + 1u) * 64u - 1u) / params.width
+                        : uint(((ulong(x) + 1) * 64 - 1) / params.width);
                     uint cell = row * 64u + col;
                     if (activity[cell / 32] & (1u << (cell & 31u))) {
                         if (flags & 128u) code = 8u;

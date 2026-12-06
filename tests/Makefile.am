@@ -10183,7 +10183,11 @@ EXTRA_DIST += delta/refresh/0130_float32_metal_spatial.t \
     delta/refresh/0153_float32_metal_delaunay_lso2_refresh.t \
     delta/refresh/0154_float32_metal_none_lso2_refresh.t \
     delta/refresh/0155_float32_metal_blockcull_lso2_refresh.t \
-    delta/refresh/0156_float32_metal_fhedt_lso2_refresh.t
+    delta/refresh/0156_float32_metal_fhedt_lso2_refresh.t \
+    delta/refresh/0157_float32_metal_5bit_fs_refresh.t \
+    delta/refresh/0158_float32_metal_6bit_fs_refresh.t \
+    delta/refresh/0159_float32_metal_gridlut_fs_refresh.t \
+    delta/refresh/0160_float32_metal_certlut_fs_refresh.t
 EXTRA_DIST += delta/refresh/0129_float32_oklab_fs_refresh.t
 EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
     lookup/blockcull/0062_metal_rgbf32_indexes.t \
