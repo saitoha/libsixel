@@ -146,6 +146,7 @@ static sixel_metal_float32_diffusion_scratch_t g_burkes_solve_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_sierra1_solve_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_sierra2_solve_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_sierra3_solve_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_lso2_solve_scratch;
 
 static SIXELSTATUS
 sixel_metal_retained_describe_fhedt(sixel_dither_t *, float const *, int,
@@ -159,6 +160,7 @@ struct sixel_gpu_retained_metal_float32_solution {
     char const *lookup_prefix;
     uint32_t lookup_dist2;
     int width, height, lookup, method, scan, clamp;
+    int lso2_gain;
     double threshold, deadzone;
     uint32_t colors;
 };
@@ -216,7 +218,8 @@ sixel_gpu_retained_metal_float32_atkinson_supports(int lookup)
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_solve(int lookup, int method)
 {
-    if (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_SIERRA2 ||
+    if (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_LSO2 ||
+            method == SIXEL_DIFFUSE_SIERRA2 ||
             method == SIXEL_DIFFUSE_SIERRA3)
         return sixel_gpu_retained_metal_float32_explicit_lookup(lookup);
     if (method == SIXEL_DIFFUSE_SIERRA1)
@@ -415,6 +418,10 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                 label = "sierra3";
                 status = sixel_sierra3_metal_float32_record_retained(
                     &diffusion, &g_sierra3_solve_scratch);
+            } else if (dither->method_for_diffuse == SIXEL_DIFFUSE_LSO2) {
+                label = "lso2";
+                status = sixel_lso2_metal_float32_record_retained(
+                    &diffusion, &g_lso2_solve_scratch);
             } else {
                 label = "stucki";
                 status = sixel_stucki_metal_float32_record_retained(
@@ -449,6 +456,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         solved->method = dither->method_for_diffuse;
         solved->scan = dither->method_for_scan;
         solved->clamp = dither->clamp_policy;
+        solved->lso2_gain = dither->lso2_gain;
         solved->threshold = dither->clamp_threshold;
         solved->deadzone = dither->diffusion_deadzone;
         solved->colors = (uint32_t)colors;
@@ -670,8 +678,6 @@ sixel_gpu_retained_metal_float32_prepare(
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 {
-    if (method == SIXEL_DIFFUSE_LSO2)
-        return sixel_gpu_retained_metal_float32_explicit_lookup(lookup);
     return sixel_gpu_retained_metal_float32_supports_solve(lookup, method);
 }
 
@@ -974,6 +980,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
              solved->lookup_dist2 != fhedt_feedback.configuration.dist2) ||
             solved->scan != dither->method_for_scan ||
             solved->clamp != dither_options.clamp_policy ||
+            (solved->method == SIXEL_DIFFUSE_LSO2 &&
+             solved->lso2_gain != (int)dither_options.lso2_gain) ||
             solved->threshold != dither_options.clamp_threshold ||
             solved->deadzone != dither_options.diffusion_deadzone ||
             [solved->indexes device] !=
