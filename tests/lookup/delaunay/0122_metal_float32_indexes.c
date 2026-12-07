@@ -139,7 +139,8 @@ test_delaunay_metal_float32_indexes(int argc, char **argv)
             }
             for (repeat = 0; repeat < 2; ++repeat) {
                 if (sixel_gpu_palette_apply(&request) != SIXEL_OK) {
-                    fprintf(stderr, "%s\n",
+                    fprintf(stderr, "Delaunay FP32 method %d pass %d "
+                            "repeat %d: %s\n", methods[method], pass, repeat,
                             sixel_helper_get_additional_message());
                     goto end;
                 }

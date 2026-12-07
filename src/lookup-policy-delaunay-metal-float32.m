@@ -78,6 +78,8 @@ delaunay_f32_prepare(int report)
     id<MTLLibrary> library;
     NSError *error;
     size_t i;
+    NSUInteger bounds_width, sort_limit, seed_limit;
+    char geometry[192];
 
     if (delaunay_f32_pipeline != nil) return 1;
     if (delaunay_f32_device == nil)
@@ -112,21 +114,33 @@ delaunay_f32_prepare(int report)
     delaunay_f32_seeds = delaunay_f32_load(library,
         @"delaunay_f32_build_seeds", &error);
     [library release];
-    if (delaunay_f32_pipeline == nil ||
-            [delaunay_f32_bounds threadExecutionWidth] != 32U ||
-            [delaunay_f32_sort maxTotalThreadsPerThreadgroup] < 256U ||
-            [delaunay_f32_seeds maxTotalThreadsPerThreadgroup] < 128U) {
+    bounds_width = [delaunay_f32_bounds threadExecutionWidth];
+    sort_limit = [delaunay_f32_sort maxTotalThreadsPerThreadgroup];
+    seed_limit = [delaunay_f32_seeds maxTotalThreadsPerThreadgroup];
+    if (delaunay_f32_pipeline == nil || bounds_width == 0U ||
+            bounds_width >
+                [delaunay_f32_bounds maxTotalThreadsPerThreadgroup] ||
+            sort_limit < 256U || seed_limit < 128U) {
         [delaunay_f32_pipeline release];
         [delaunay_f32_bounds release];
         [delaunay_f32_sort release];
         [delaunay_f32_seeds release];
         delaunay_f32_pipeline = delaunay_f32_bounds = nil;
         delaunay_f32_sort = delaunay_f32_seeds = nil;
+        if (report) {
+            if (error != nil) {
+                sixel_helper_set_additional_message(
+                    [[error localizedDescription] UTF8String]);
+            } else {
+                (void)snprintf(geometry, sizeof(geometry),
+                    "Metal FP32 Delaunay pipeline unavailable "
+                    "(bounds SIMD: %lu, sort limit: %lu, seed limit: %lu).",
+                    (unsigned long)bounds_width, (unsigned long)sort_limit,
+                    (unsigned long)seed_limit);
+                sixel_helper_set_additional_message(geometry);
+            }
+        }
     }
-    if (delaunay_f32_pipeline == nil && report)
-        sixel_helper_set_additional_message(error == nil
-            ? "GPU palette apply: Metal FP32 Delaunay unavailable."
-            : [[error localizedDescription] UTF8String]);
     return delaunay_f32_pipeline != nil;
 }
 
@@ -314,8 +328,10 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             [compute setBytes:&p.colors length:sizeof(p.colors) atIndex:1];
             [compute setBuffer:delaunay_f32_workspace offset:0 atIndex:2];
             [compute setComputePipelineState:delaunay_f32_bounds];
+            /* A single native SIMD group reduces all constraints per site. */
             [compute dispatchThreadgroups:MTLSizeMake((NSUInteger)colors,
-                1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+                1, 1) threadsPerThreadgroup:MTLSizeMake(
+                    [delaunay_f32_bounds threadExecutionWidth], 1, 1)];
             [compute setComputePipelineState:delaunay_f32_sort];
             [compute dispatchThreadgroups:MTLSizeMake((NSUInteger)colors,
                 1, 1) threadsPerThreadgroup:MTLSizeMake(sort_width, 1, 1)];

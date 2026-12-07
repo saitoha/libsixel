@@ -12,7 +12,7 @@ test "$status" -ne 77 || {
     exit 0
 }
 test "$status" -eq 0 || {
-    printf '\n%s\n' 'not ok 1 - Metal FP32 Delaunay indexes differ'
+    printf '\n%s\n' 'not ok 1 - Metal FP32 Delaunay execution or index check failed'
     exit 0
 }
 printf '\n%s\n' 'ok 1 - Metal FP32 Delaunay indexes match CPU'

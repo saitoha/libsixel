@@ -31,11 +31,13 @@ kernel void delaunay_f32_build_bounds(
     constant uint &colors [[buffer(1)]],
     device DelaunayFloat32Table &table [[buffer(2)]],
     uint row [[threadgroup_position_in_grid]],
-    uint lane [[thread_index_in_threadgroup]])
+    uint lane [[thread_index_in_threadgroup]],
+    uint threads [[threads_per_threadgroup]])
 {
     float3 site = float3(palette[row]);
     float3 lo(0.0f), hi(1.0f);
-    for (uint i = lane; i < colors; i += 32u) {
+    // The host dispatches one SIMD group per site.
+    for (uint i = lane; i < colors; i += threads) {
         float3 gap = float3(palette[i]) - site;
         float3 normal = 2.0f * gap;
         float radius = delaunay_f32_norm(gap) + delaunay_f32_slack;
