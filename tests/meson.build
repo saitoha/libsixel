@@ -553,21 +553,19 @@ if tests.contains('build/install/0001_pkgconfig_headers.py') and python_for_test
     is_parallel: false)
 endif
 
-if have_child_time_executor and python_for_tests.found()
-  # These supervisor tests use only the Python standard library, independently
-  # of optional language bindings and their package environments. Keep each
-  # native registration in the same partition as its discovered path.
-  if tests.contains('tools/child-time/0001_marker_backpressure.py')
+if have_child_time_executor
+  # The legacy backpressure probe uses the Python standard library.
+  if tests.contains('tools/child-time/0001_marker_backpressure.py') and python_for_tests.found()
     test('tools/child-time/0001_marker_backpressure.py', python_for_tests,
       args: [files('tools/child-time/0001_marker_backpressure.py'),
              child_time_executor.full_path()],
       depends: child_time_executor,
       protocol: 'tap', timeout: 15, suite: ['tap', 'child-time'])
   endif
-  if tests.contains('tools/child-time/0002_binding_run_identity.py')
-    test('tools/child-time/0002_binding_run_identity.py', python_for_tests,
-      args: [files('tools/child-time/0002_binding_run_identity.py'),
-             child_time_executor.full_path()],
+  if tests.contains('tools/child-time/0002_binding_run_identity.t')
+    test('tools/child-time/0002_binding_run_identity.t', sh,
+      args: [files('tools/child-time/0002_binding_run_identity.t')],
+      env: {'SIXEL_TEST_CHILD_TIME': child_time_executor.full_path()},
       depends: child_time_executor,
       protocol: 'tap', timeout: 15, suite: ['tap', 'child-time'])
   endif
@@ -972,6 +970,11 @@ staticcheck_cases = [
     [meson.current_source_dir() / '_static/sh/staticcheck-codespell.sh',
       meson.project_source_root(),
       codespell_prog.found() ? codespell_prog.full_path() : ''],
+  ],
+  [
+    'staticcheck-no-test-python',
+    [meson.current_source_dir() / '_static/sh/staticcheck-no-test-python.sh',
+      meson.project_source_root()],
   ],
   [
     'staticcheck-python-compileall',

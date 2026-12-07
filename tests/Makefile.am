@@ -7585,6 +7585,7 @@ AM_LOG_FLAGS =
 	staticcheck-actionlint \
 	staticcheck-shellcheck \
 	staticcheck-codespell \
+	staticcheck-no-test-python \
 	staticcheck-python-compileall \
 	staticcheck-png-color-oracles \
 	staticcheck-tiff-uint16-oracles \
@@ -7674,6 +7675,7 @@ staticcheck-shellcheck-cache-controls \
 staticcheck-actionlint \
 staticcheck-shellcheck \
 staticcheck-codespell \
+staticcheck-no-test-python \
 staticcheck-python-compileall \
 staticcheck-private-includes \
 staticcheck-loader-cms-boundary \
@@ -7894,6 +7896,16 @@ staticcheck-codespell:
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
 		"$(top_srcdir)/tests/_static/sh/staticcheck-codespell.sh" \
 		"$(abs_top_srcdir)" "$(CODESPELL)"
+
+staticcheck-no-test-python:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-no-test-python" \
+		--log-file staticcheck-no-test-python.log \
+		--trs-file staticcheck-no-test-python.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-no-test-python.sh" \
+		"$(abs_top_srcdir)"
 
 staticcheck-python-compileall:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
@@ -9528,6 +9540,9 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/sh/run-shellcheck-batch.sh \
     _static/sh/staticcheck-shellcheck-cache-controls.sh \
     _static/sh/staticcheck-codespell.sh \
+    _static/sh/staticcheck-no-test-python.sh \
+    _static/awk/no-test-python.awk \
+    _static/data/legacy-test-python.txt \
     _static/sh/staticcheck-python-compileall.sh \
     _static/sh/staticcheck-c-ast.sh \
     _static/python/staticcheck_c_ast.py \
@@ -9779,8 +9794,7 @@ EXTRA_DIST += test-time-allowlist.tsv
 # These native Python cases use the ordinary discovered TAP/log path.
 # Their interpreter does not depend on optional Python bindings.
 EXTRA_DIST += build/install/0001_pkgconfig_headers.py
-EXTRA_DIST += tools/child-time/0001_marker_backpressure.py \
-    tools/child-time/0002_binding_run_identity.py
+EXTRA_DIST += tools/child-time/0001_marker_backpressure.py
 
 if BUILD_LSO_TIMEOUT
 # Preserve direct `make -C tests check` use before tools have been built.
