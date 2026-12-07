@@ -207,18 +207,85 @@ sixel_lookup_policy_ordered_sort(uint32_t *keys, int count)
     }
 }
 
-/* Construct a distance-sorted row for the CPU byte lookup. */
 void
-sixel_lookup_ordered_row(unsigned char const *palette, int ncolors,
-    int row, uint32_t *keys)
+sixel_lookup_ordered_pack_palette(unsigned char const *palette, int ncolors,
+    uint32_t *packed)
 {
     int i;
 
     for (i = 0; i < ncolors; ++i) {
+        packed[i] = (uint32_t)palette[i * 3]
+            | ((uint32_t)palette[i * 3 + 1] << 8)
+            | ((uint32_t)palette[i * 3 + 2] << 16);
+    }
+}
+
+#if SIXEL_SIMD_NEON_DOTPROD
+/* Accel: LOOKUP-ORDERED neon */
+/* Accel: LOOKUP-VPTREE neon */
+SIXEL_TARGET_NEON_DOTPROD
+static void
+sixel_lookup_ordered_distance_dotprod(uint32_t const *packed, int count,
+    uint32_t center, uint32_t *keys)
+{
+    static uint32_t const first[4] = {0, 1, 2, 3};
+    uint8x16_t query, colors, delta;
+    uint32x4_t indices, distance;
+    int i;
+
+    query = vreinterpretq_u8_u32(vdupq_n_u32(center));
+    indices = vld1q_u32(first);
+    /* Each fourth byte is zero. Store original indexes in ascending order
+     * so the stable radix passes retain the lowest-index tie rule. */
+    for (i = 0; i < count; i += 4) {
+        colors = vreinterpretq_u8_u32(vld1q_u32(packed + i));
+        delta = vabdq_u8(query, colors);
+        distance = vdotq_u32(vdupq_n_u32(0), delta, delta);
+        vst1q_u32(keys + i, vsliq_n_u32(indices, distance, 8));
+        indices = vaddq_u32(indices, vdupq_n_u32(4));
+    }
+}
+#endif
+
+static void
+sixel_lookup_ordered_fill_keys(unsigned char const *palette, int ncolors,
+    int row, uint32_t *keys, uint32_t const *packed)
+{
+    int i;
+
+    i = 0;
+#if SIXEL_SIMD_NEON_DOTPROD
+    if (packed != NULL && ncolors >= 4) {
+        i = ncolors & ~3;
+        sixel_lookup_ordered_distance_dotprod(packed, i, packed[row], keys);
+    }
+#else
+    (void)packed;
+#endif
+    for (; i < ncolors; ++i) {
         keys[i] = (sixel_lookup_policy_ordered_distance(
             palette + row * 3, palette + i * 3) << 8) | (uint32_t)i;
     }
+}
+
+/* Construct a distance-sorted row for the CPU byte lookup. */
+void
+sixel_lookup_ordered_row(unsigned char const *palette, int ncolors,
+    int row, uint32_t *keys, uint32_t const *packed)
+{
+    sixel_lookup_ordered_fill_keys(palette, ncolors, row, keys, packed);
     sixel_lookup_policy_ordered_sort(keys, ncolors);
+    if (row == 0) {
+#if SIXEL_SIMD_NEON_DOTPROD
+        if (packed != NULL && ncolors >= 4) {
+            sixel_trace_topic_message("lookup_prepare",
+                "distance-row kernel=dotprod");
+            return;
+        }
+#endif
+        sixel_trace_topic_message("lookup_prepare",
+            "distance-row kernel=scalar");
+    }
 }
 
 void
@@ -258,6 +325,10 @@ sixel_lookup_policy_ordered_prepare_8bit(
     SIXELSTATUS status;
     uint32_t keys[SIXEL_PALETTE_MAX];
     uint32_t key, packed;
+    uint32_t const *row_palette;
+#if SIXEL_SIMD_NEON_DOTPROD
+    uint32_t packed_palette[SIXEL_PALETTE_MAX];
+#endif
     int row, i, index, count;
 
     if (policy == NULL) {
@@ -286,8 +357,17 @@ sixel_lookup_policy_ordered_prepare_8bit(
     memcpy(object->palette, request->palette,
            (size_t)request->reqcolor * 3U);
     object->ncolors = request->reqcolor;
+    row_palette = NULL;
+#if SIXEL_SIMD_NEON_DOTPROD
+    if (object->dotprod && object->ncolors >= 4) {
+        sixel_lookup_ordered_pack_palette(object->palette, object->ncolors,
+                                          packed_palette);
+        row_palette = packed_palette;
+    }
+#endif
     for (row = 0; row < object->ncolors; ++row) {
-        sixel_lookup_ordered_row(object->palette, object->ncolors, row, keys);
+        sixel_lookup_ordered_row(object->palette, object->ncolors, row, keys,
+                                 row_palette);
         count = 0;
         for (i = 0; i < object->ncolors; ++i) {
             key = keys[i];

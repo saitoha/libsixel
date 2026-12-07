@@ -32,10 +32,15 @@ extern "C" {
 #endif
 
 
+/* The packed palette is optional and can be reused for every row. */
+SIXEL_INTERNAL_API void
+sixel_lookup_ordered_pack_palette(unsigned char const *palette, int ncolors,
+    uint32_t *packed);
+
 /* Sorted squared-distance keys for one row and 8 x 8 x 8 grid seeds. */
 SIXEL_INTERNAL_API void
 sixel_lookup_ordered_row(unsigned char const *palette, int ncolors,
-    int row, uint32_t *keys);
+    int row, uint32_t *keys, uint32_t const *packed);
 
 SIXEL_INTERNAL_API void
 sixel_lookup_ordered_seeds(unsigned char const *palette, int ncolors,

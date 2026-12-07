@@ -25,6 +25,7 @@
 
 #include "src/cpu.h"
 #include "src/factory.h"
+#include "src/lookup-policy-ordered.h"
 
 enum {
     ORDERED_EXACT_QUERIES = 8193
@@ -411,6 +412,76 @@ end:
 #endif
 }
 
+static int
+ordered_exact_key_compare(void const *left, void const *right)
+{
+    uint32_t a, b;
+
+    a = *(uint32_t const *)left;
+    b = *(uint32_t const *)right;
+    return (a > b) - (a < b);
+}
+
+static int
+ordered_exact_distance_rows(void)
+{
+    static int const sizes[] = {1, 3, 4, 5, 6, 7, 63, 64, 65, 255, 256};
+    unsigned char palette[SIXEL_PALETTE_MAX * 3];
+    uint32_t packed[SIXEL_PALETTE_MAX];
+    uint32_t expected[SIXEL_PALETTE_MAX];
+    uint32_t actual[SIXEL_PALETTE_MAX + 2];
+    size_t size;
+    int ncolors, row, index, mode, dotprod, r, g, b;
+
+    dotprod = 0;
+#if SIXEL_SIMD_NEON_DOTPROD
+    dotprod = sixel_cpu_neon_dotprod_available();
+#endif
+    fprintf(stderr, "distance-row dotprod-available=%d\n", dotprod);
+    for (size = 0; size < sizeof(sizes) / sizeof(sizes[0]); ++size) {
+        ncolors = sizes[size];
+        ordered_exact_palette(palette, ncolors, 19);
+        /* Include maximum distance, tied keys, and a duplicate at the tail. */
+        memset(palette, 0, 3);
+        if (ncolors >= 3) {
+            memset(palette + 3, 255, 3);
+            memset(palette + 3 * (ncolors - 1), 0, 3);
+        }
+        sixel_lookup_ordered_pack_palette(palette, ncolors, packed);
+        for (row = 0; row < ncolors; ++row) {
+            for (index = 0; index < ncolors; ++index) {
+                r = (int)palette[3 * row] - palette[3 * index];
+                g = (int)palette[3 * row + 1] - palette[3 * index + 1];
+                b = (int)palette[3 * row + 2] - palette[3 * index + 2];
+                expected[index] = ((uint32_t)(r * r + g * g + b * b) << 8)
+                    | (uint32_t)index;
+            }
+            qsort(expected, (size_t)ncolors, sizeof(expected[0]),
+                  ordered_exact_key_compare);
+            for (mode = 0; mode <= dotprod; ++mode) {
+                /* Poison every slot with an impossible distance in radix
+                 * bin three, so missing writes cannot reuse prior keys. */
+                for (index = 0; index < ncolors; ++index) {
+                    actual[index + 1] = 0x03000000U;
+                }
+                actual[0] = 0xdeadbeefU;
+                actual[ncolors + 1] = 0xdeadbeefU;
+                sixel_lookup_ordered_row(palette, ncolors, row, actual + 1,
+                                         mode ? packed : NULL);
+                if (actual[0] != 0xdeadbeefU
+                        || actual[ncolors + 1] != 0xdeadbeefU
+                        || memcmp(actual + 1, expected,
+                                  (size_t)ncolors * sizeof(expected[0])) != 0) {
+                    fprintf(stderr, "distance row colors=%d row=%d mode=%d\n",
+                            ncolors, row, mode);
+                    return EXIT_FAILURE;
+                }
+            }
+        }
+    }
+    return EXIT_SUCCESS;
+}
+
 int
 test_lookup_0039_ordered_exact(int argc, char **argv)
 {
@@ -421,6 +492,9 @@ test_lookup_0039_ordered_exact(int argc, char **argv)
     size_t i;
     int ok;
 
+    if (argc > 1 && strcmp(argv[1], "distance-rows") == 0) {
+        return ordered_exact_distance_rows();
+    }
     if (argc > 1 && strcmp(argv[1], "vptree-dotprod-hint") == 0) {
         return vptree_dotprod_hint_exact();
     }
