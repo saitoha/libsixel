@@ -197,32 +197,6 @@ kernel void seed(device const packed_float3 *pts ARG(0),
         centers[c] = floor(mean + 0.5f);
     }
 }
-// A single restart with no merge has no consumer for an SSE ranking.
-// Compute the final objective anyway so the measured path includes rescoring.
-/* Accel: KMEANS-RESIDENT-OBJECTIVE metal */
-kernel void score(device const packed_float3 *pts ARG(0),
-                  device const packed_float3 *centers ARG(2),
-                  device const float *w ARG(1), device float *dist ARG(4),
-                  constant Params &p ARG(9), GID)
-{
-    if (i >= p.points)
-        return;
-    float best = INFINITY;
-    for (uint c = 0; c < p.centers; ++c) {
-        float3 delta = float3(pts[i]) - float3(centers[c]);
-        best = min(best, dot(delta, delta));
-    }
-    dist[i] = best * w[i];
-}
-/* Accel: KMEANS-RESIDENT-OBJECTIVE metal */
-kernel void objective(device const float *dist ARG(4),
-                      device float *sse ARG(20), constant Params &p ARG(9), GID)
-{
-    float sum = 0;
-    for (uint j = 0; j < p.points; ++j)
-        sum += dist[j];
-    *sse = sum;
-}
 /* Accel: KMEANS-RESIDENT-PACK metal */
 kernel void pack(device const packed_float3 *centers ARG(2),
                  device packed_uchar3 *pal ARG(21), constant Params &p ARG(9),

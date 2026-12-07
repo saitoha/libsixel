@@ -528,11 +528,26 @@ sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
 }
 
 int
+sixel_encoding_planner_metal_kmeans_point(int lookup, int diffuse)
+{
+    return (lookup == SIXEL_LUT_POLICY_NONE ||
+            lookup == SIXEL_LUT_POLICY_5BIT ||
+            lookup == SIXEL_LUT_POLICY_6BIT ||
+            lookup == SIXEL_LUT_POLICY_GRIDLUT ||
+            lookup == SIXEL_LUT_POLICY_DELAUNAY) &&
+        (diffuse == SIXEL_DIFFUSE_NONE || diffuse == SIXEL_DIFFUSE_A_DITHER ||
+         diffuse == SIXEL_DIFFUSE_X_DITHER ||
+         diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER);
+}
+
+int
 sixel_encoding_planner_select_metal_float32_palette(
     sixel_encoding_planner_t *planner, sixel_encoder_t const *encoder)
 {
-    int kmeans;
+    int kmeans, diffuse, lookup;
 
+    diffuse = encoder->method_for_diffuse;
+    lookup = encoder->lut_policy;
     kmeans = encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS;
     if (planner == NULL || planner->clip_active || planner->scale_active ||
             planner->working_pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
@@ -540,11 +555,12 @@ sixel_encoding_planner_select_metal_float32_palette(
             encoder->gpu_policy != SIXEL_GPU_POLICY_FORCE ||
             (!kmeans &&
              encoder->quantize_model != SIXEL_QUANTIZE_MODEL_MEDIANCUT) ||
-            (encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
-             (kmeans || encoder->method_for_diffuse != SIXEL_DIFFUSE_FS)) ||
-            (encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
-             encoder->lut_policy != SIXEL_LUT_POLICY_NONE &&
-             encoder->lut_policy != SIXEL_LUT_POLICY_6BIT))
+            (kmeans && !sixel_encoding_planner_metal_kmeans_point(
+                lookup, diffuse)) ||
+            (!kmeans && diffuse != SIXEL_DIFFUSE_FS &&
+             (diffuse != SIXEL_DIFFUSE_NONE ||
+              (lookup != SIXEL_LUT_POLICY_NONE &&
+               lookup != SIXEL_LUT_POLICY_6BIT))))
         return 0;
     sixel_encoding_planner_record_metal_palette(planner,
         kmeans ? SIXEL_PLANNER_PALETTE_METAL_KMEANS_FLOAT32 :

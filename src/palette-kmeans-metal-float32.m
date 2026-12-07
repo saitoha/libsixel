@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bluenoise_64x64.h"
+#include "colorspace.h"
 #include "compat_stub.h"
 #include "filter-colors-metal-float32.h"
 #include "gpu-palette.h"
@@ -33,15 +35,16 @@ enum {
     KF_STATE, KF_MAXIMA, KF_PARAMS, KF_INPUT, KF_BINS, KF_OFFSETS,
     KF_INDIRECT, KF_MOMENT, KF_VECTOR, KF_KEY_B, KF_KEY_A, KF_MASK,
     KF_TABLE, KF_EXACT, KF_INDEX, KF_GEOMETRY, KF_DECODE, KF_RUN,
-    KF_REPAIR, KF_BUFFER_COUNT
+    KF_REPAIR, KF_SHIFTS, KF_RECHECKS, KF_BUFFER_COUNT
 };
-enum { KF_MAX_POINTS = 32768, KF_MAX_COLORS = 32, KF_PART_GROUPS = 64 };
-enum { KF_REPAIR_SLOTS = 64, KF_SRGB_MISS = 2 };
+enum { KF_MAX_POINTS = 32768, KF_MAX_COLORS = 256, KF_PART_GROUPS = 64 };
+enum { KF_REPAIR_SLOTS = 64, KF_SRGB_MISS = 2, KF_RECHECK_LIMIT = 4096 };
 
 typedef struct kf_geometry {
     uint32_t width, stride, columns, pixels, samples, colors, minimum;
     float threshold;
     uint32_t byte_input, linear, first, entries;
+    uint32_t build_groups, small_build_groups;
 } kf_geometry_t;
 
 static pthread_mutex_t kf_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -49,11 +52,22 @@ static id<MTLDevice> kf_device;
 static id<MTLCommandQueue> kf_queue;
 static id<MTLComputePipelineState> kf_stages[KF_STAGES];
 static id<MTLComputePipelineState> kf_apply[SIXEL_FP32_APPLY_GRID_PASSES];
+/* Keep one compiled consumer per lookup; mutable tables belong to a slot. */
+typedef struct kf_point_program {
+    id<MTLComputePipelineState> passes[SIXEL_FP32_APPLY_GRID_PASSES];
+} kf_point_program_t;
+
+static kf_point_program_t kf_point_programs[4];
+
 /* Pipelines are immutable after initialization. A playback record owns all
  * writable state until the command completes and its result is collected. */
 struct sixel_metal_float32_kmeans_slot {
     id<MTLBuffer> buffers[KF_BUFFER_COUNT];
-    id<MTLBuffer> upload, input, table;
+    id<MTLBuffer> upload, input, table, workspace;
+    kf_point_program_t *point;
+    unsigned int builder_lanes, diffuse, phase_x, phase_y, channel_rgb;
+    float strength;
+    char const *lookup, *dither;
     id<MTLCommandBuffer> command;
     sixel_metal_srgb_transfer_t transfer;
     kf_geometry_t geometry;
@@ -136,6 +150,101 @@ failed:
     return 0;
 }
 
+static kf_point_program_t *
+kf_prepare_point(int lookup, sixel_gpu_lookup_rgbf32_program_view_t const *p)
+{
+    kf_point_program_t *point;
+    NSMutableString *source;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    MTLCompileOptions *options;
+    NSError *error;
+    size_t i;
+    unsigned int index;
+
+    if (p == NULL || p->build_entry == NULL || p->tile_edge ||
+            p->build_passes != NULL || p->configuration != NULL)
+        return NULL;
+    switch (lookup) {
+    case SIXEL_LUT_POLICY_5BIT: index = 0; break;
+    case SIXEL_LUT_POLICY_6BIT: index = 1; break;
+    case SIXEL_LUT_POLICY_GRIDLUT: index = 2; break;
+    case SIXEL_LUT_POLICY_DELAUNAY: index = 3; break;
+    default: return NULL;
+    }
+    point = &kf_point_programs[index];
+    if (point->passes[1] != nil)
+        return point;
+    source = [NSMutableString stringWithString:
+        @"#define KF_LOOKUP_PROGRAM 1\n"
+         "#define LIBSIXEL_SRGB_TRANSFER_ONLY 1\n"];
+    sixel_filter_colors_metal_float32_append_shader((__bridge void *)source);
+    for (i = 0; i < p->chunk_count; ++i)
+        [source appendString:@(p->chunks[i])];
+    sixel_palette_apply_metal_float32_append_grid(source);
+    options = [MTLCompileOptions new];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    options.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+    error = nil;
+    library = [kf_device newLibraryWithSource:source options:options
+                                        error:&error];
+    [options release];
+    if (library == nil) {
+        sixel_trace_topic_message("palette_resident", "Metal K-means %s: %s",
+            p->logical_name, [[error localizedDescription] UTF8String]);
+        return NULL;
+    }
+    function = [library newFunctionWithName:@(p->build_entry)];
+    if (function != nil) {
+        point->passes[0] = [kf_device
+            newComputePipelineStateWithFunction:function error:&error];
+        [function release];
+    }
+    function = [library newFunctionWithName:@"kf_apply"];
+    if (function != nil && point->passes[0] != nil) {
+        point->passes[1] = [kf_device
+            newComputePipelineStateWithFunction:function error:&error];
+    }
+    [function release];
+    [library release];
+    if (point->passes[1] == nil) {
+        [point->passes[0] release];
+        point->passes[0] = nil;
+        return NULL;
+    }
+    return point;
+}
+
+static void
+kf_prepare_shifts(float *shifts, unsigned int diffuse, float strength)
+{
+    unsigned int phase, channel, next;
+    float noise, tap0, tap1;
+
+    if (diffuse == 1U) {
+        for (phase = 0; phase < 256U; ++phase) {
+            for (channel = 0; channel < 3U; ++channel) {
+                noise = (float)((phase + 37U * channel) & 255U) /
+                    128.0f - 1.0f;
+                noise *= strength;
+                shifts[phase * 3U + channel] = noise * (32.0f / 255.0f);
+            }
+        }
+    } else if (diffuse == 3U) {
+        for (phase = 0; phase < SIXEL_BN_W * SIXEL_BN_H; ++phase) {
+            next = ((phase / SIXEL_BN_W + 29U) % SIXEL_BN_H) * SIXEL_BN_W +
+                   (phase % SIXEL_BN_W + 13U) % SIXEL_BN_W;
+            tap0 = (float)sixel_bn64[phase] / 127.5f - 1.0f;
+            tap1 = (float)sixel_bn64[next] / 127.5f - 1.0f;
+            noise = (tap0 + 1.0f) * 0.5f + (tap1 + 1.0f) * 0.5f - 1.0f;
+            noise *= strength;
+            shifts[phase] = noise * (32.0f / 255.0f);
+        }
+    }
+}
+
 static int
 kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot)
 {
@@ -144,9 +253,11 @@ kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot)
         4 * KF_MAX_POINTS, 4 * KF_MAX_POINTS,
         16 * KF_PART_GROUPS * KF_MAX_COLORS, 16 * KF_MAX_COLORS, 20,
         4 * 17 * KF_PART_GROUPS, 24, 0, 28 * KF_MAX_POINTS, 256 * 4,
-        6 * 4, 48 * (KF_MAX_POINTS / 64), 16, 8 * KF_MAX_POINTS,
-        8 * KF_MAX_POINTS, 4096 * 4, 0, 0, 0, 0, 256 * sizeof(float),
-        0, (KF_REPAIR_SLOTS + 1) * sizeof(uint32_t)
+        9 * 4, 48 * (KF_MAX_POINTS / 64), 16, 8 * KF_MAX_POINTS,
+        8 * KF_MAX_POINTS, 0, 0, 0, 0, 0, 256 * sizeof(float),
+        0, (KF_REPAIR_SLOTS + 1) * sizeof(uint32_t),
+        SIXEL_BN_W * SIXEL_BN_H * sizeof(float),
+        (KF_RECHECK_LIMIT + 1) * sizeof(uint32_t)
     };
     MTLResourceOptions storage;
     unsigned int i, channel;
@@ -155,7 +266,9 @@ kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot)
         if (sizes[i] == 0 || slot->buffers[i] != nil)
             continue;
         storage = i == KF_COLORS || i == KF_STATE || i == KF_PARAMS ||
-            i == KF_DECODE || i == KF_REPAIR ? MTLResourceStorageModeShared :
+            i == KF_DECODE || i == KF_REPAIR || i == KF_SHIFTS ||
+            i == KF_RECHECKS ?
+            MTLResourceStorageModeShared :
             MTLResourceStorageModePrivate;
         slot->buffers[i] = [kf_device newBufferWithLength:sizes[i]
                                                  options:storage];
@@ -215,6 +328,8 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
     if (g.linear)
         [blit fillBuffer:slot->buffers[KF_REPAIR]
             range:NSMakeRange(0, [slot->buffers[KF_REPAIR] length]) value:0];
+    [blit fillBuffer:slot->buffers[KF_RECHECKS]
+        range:NSMakeRange(0, sizeof(uint32_t)) value:0];
     [blit endEncoding];
     encoder = [command computeCommandEncoder];
     if (encoder == nil)
@@ -248,20 +363,35 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
     for (i = 0; i < slot->iterations; ++i) {
         kf_pass(encoder, KF_ASSIGN, 0, 128, 1, dispatch);
         kf_pass(encoder, KF_PARTIAL, 0, 32, 2, dispatch);
-        kf_pass(encoder, KF_REDUCE, 32, 32, 0, dispatch);
+        kf_pass(encoder, KF_REDUCE, g.colors, 32, 0, dispatch);
         kf_pass(encoder, KF_UPDATE, 1, 1, 0, dispatch);
+    }
+    if (slot->point != NULL) {
+        // Read the device-written center count and dispatch the matching
+        // lookup layout before applying the palette on this command.
+        [encoder setComputePipelineState:slot->point->passes[0]];
+        [encoder setBuffer:slot->buffers[KF_COLORS] offset:0 atIndex:0];
+        [encoder setBuffer:slot->buffers[KF_PARAMS] offset:0 atIndex:1];
+        [encoder setBuffer:slot->workspace offset:0 atIndex:2];
+        [encoder dispatchThreadgroupsWithIndirectBuffer:dispatch
+            indirectBufferOffset:6U * sizeof(uint32_t)
+            threadsPerThreadgroup:MTLSizeMake(slot->builder_lanes, 1, 1)];
+        [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
     }
     apply = (sixel_palette_apply_metal_float32_grid_t){
         slot->input, slot->buffers[KF_COLORS], slot->buffers[KF_PARAMS],
-        slot->buffers[KF_STATE], slot->buffers[KF_MASK],
-        slot->buffers[KF_INDEX],
+        slot->buffers[KF_STATE], slot->workspace, slot->buffers[KF_INDEX],
         slot->buffers[KF_DECODE], slot->table, slot->buffers[KF_REPAIR],
+        slot->buffers[KF_SHIFTS], slot->buffers[KF_RECHECKS],
         slot->transfer.exact,
         sizeof(uint32_t), 2u * sizeof(uint32_t),
-        g.pixels, g.byte_input, g.linear, g.first, g.entries
+        g.pixels, g.byte_input, g.linear, g.first, g.entries, g.width,
+        slot->diffuse, slot->phase_x, slot->phase_y, slot->channel_rgb,
+        KF_RECHECK_LIMIT, slot->strength
     };
-    sixel_palette_apply_metal_float32_record_grid(encoder, kf_apply,
-                                                  &apply);
+    sixel_palette_apply_metal_float32_record_grid(encoder,
+        slot->point != NULL ? slot->point->passes : kf_apply, &apply,
+        slot->point == NULL);
     [encoder endEncoding];
     slot->command = [command retain];
     if (slot->trace)
@@ -306,6 +436,7 @@ sixel_palette_kmeans_metal_float32_slot_free(
     for (i = 0; i < KF_BUFFER_COUNT; ++i)
         [slot->buffers[i] release];
     [slot->upload release];
+    [slot->workspace release];
     free(slot);
 }
 
@@ -320,7 +451,7 @@ sixel_palette_kmeans_metal_float32_submit(
     kf_geometry_t g;
     id<MTLDevice> device;
     id<MTLBuffer> input;
-    size_t bytes;
+    size_t bytes, workspace;
     int ready;
     SIXELSTATUS status;
 
@@ -335,7 +466,7 @@ sixel_palette_kmeans_metal_float32_submit(
             grid->count != (size_t)grid->columns * grid->rows ||
             !request->colors || request->colors > KF_MAX_COLORS ||
             (!isfinite(request->threshold) || request->threshold < 0.0f) ||
-            !request->iterations || request->iterations > 16U)
+            !request->iterations || request->iterations > 116U)
         return SIXEL_FALSE;
     memset(&g, 0, sizeof(g));
     g.width = grid->width;
@@ -353,7 +484,43 @@ sixel_palette_kmeans_metal_float32_submit(
             (g.linear && g.byte_input))
         return SIXEL_FALSE;
     bytes = (size_t)g.pixels * (g.byte_input ? 3U : 12U);
-
+    switch (request->diffuse) {
+    case SIXEL_DIFFUSE_NONE:
+        slot->diffuse = 0;
+        slot->dither = "none";
+        break;
+    case SIXEL_DIFFUSE_A_DITHER:
+        slot->diffuse = 1;
+        slot->dither = "a_dither";
+        break;
+    case SIXEL_DIFFUSE_X_DITHER:
+        slot->diffuse = 2;
+        slot->dither = "x_dither";
+        break;
+    case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+        slot->diffuse = 3;
+        slot->dither = "bluenoise";
+        break;
+    default:
+        return SIXEL_FALSE;
+    }
+    if (slot->diffuse && g.samples <= g.colors)
+        return SIXEL_FALSE;
+    slot->phase_x = request->phase_x;
+    slot->phase_y = request->phase_y;
+    slot->channel_rgb = request->channel_rgb;
+    slot->strength = request->strength;
+    slot->lookup = request->program != NULL ?
+        request->program->logical_name : "none";
+    slot->point = NULL;
+    slot->builder_lanes = 0;
+    workspace = 4096U * ((g.colors + 31U) / 32U) * sizeof(uint32_t);
+    if (request->program != NULL) {
+        workspace = request->program->workspace_size;
+        g.build_groups = request->program->build_groups;
+        g.small_build_groups = request->small_build_groups;
+        slot->builder_lanes = request->program->build_threads;
+    }
 
     @autoreleasepool {
         if (sixel_gpu_device_acquire(&runtime) != SIXEL_OK)
@@ -361,10 +528,25 @@ sixel_palette_kmeans_metal_float32_submit(
         device = sixel_gpu_metal_device(runtime);
         pthread_mutex_lock(&kf_lock);
         ready = device != nil && kf_prepare(device);
+        if (ready && request->program != NULL) {
+            slot->point = kf_prepare_point(request->lookup, request->program);
+            ready = slot->point != NULL && slot->builder_lanes > 0 &&
+                slot->builder_lanes <=
+                    slot->point->passes[0].maxTotalThreadsPerThreadgroup;
+        }
         pthread_mutex_unlock(&kf_lock);
         if (!ready || !kf_prepare_slot(slot))
             return SIXEL_FALSE;
 
+        if ([slot->workspace length] < workspace) {
+            [slot->workspace release];
+            slot->workspace = [device newBufferWithLength:workspace
+                options:MTLResourceStorageModePrivate];
+        }
+        if (slot->workspace == nil)
+            return SIXEL_FALSE;
+        kf_prepare_shifts([slot->buffers[KF_SHIFTS] contents], slot->diffuse,
+                          slot->strength);
         input = (__bridge id<MTLBuffer>)metal_input;
         slot->uploaded = 0;
         if ([input device] != device || [input contents] != pixels ||
@@ -412,14 +594,81 @@ sixel_palette_kmeans_metal_float32_submit(
     }
 }
 
+/* Repair only uncertain final winners after the command. The original
+ * source is still retained, including linear input when no raster exists
+ * in working sRGB. No palette is read between construction and apply. */
+static void
+kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
+    uint32_t const *positions, unsigned int count, unsigned int colors)
+{
+    float const *source, *palette, *decode, *shifts;
+    unsigned char const *bytes;
+    unsigned char *indexes;
+    float query[3], shift, noise;
+    double gap, distance, minimum;
+    uint32_t pixel, phase, x, y, bx, by, channel_offset;
+    unsigned int entry, channel, color, best;
+    size_t offset;
+
+    palette = [slot->buffers[KF_COLORS] contents];
+    decode = [slot->buffers[KF_DECODE] contents];
+    shifts = [slot->buffers[KF_SHIFTS] contents];
+    indexes = [slot->buffers[KF_INDEX] contents];
+    bytes = [slot->input contents];
+    source = (float const *)(void const *)bytes;
+    for (entry = 0; entry < count; ++entry) {
+        pixel = positions[entry];
+        offset = (size_t)pixel * 3U;
+        x = pixel % slot->geometry.width;
+        y = pixel / slot->geometry.width;
+        for (channel = 0; channel < 3; ++channel) {
+            query[channel] = slot->geometry.byte_input ?
+                decode[bytes[offset + channel]] : source[offset + channel];
+            if (slot->geometry.linear)
+                query[channel] = (float)sixel_color_encode_srgb(query[channel]);
+            shift = 0.0f;
+            if (slot->diffuse == 1U) {
+                phase = ((x + 236U * y) * 119U) & 255U;
+                shift = shifts[phase * 3U + channel];
+            } else if (slot->diffuse == 2U) {
+                phase = (((x & 511U) + channel * 29U) ^
+                    ((y & 511U) * 149U)) * 1234U;
+                noise = ((float)(phase & 511U) / 256.0f - 1.0f) *
+                    slot->strength;
+                shift = noise * (32.0f / 255.0f);
+            } else if (slot->diffuse == 3U) {
+                channel_offset = slot->channel_rgb * (channel + 1U);
+                bx = (x + slot->phase_x + 17U * channel_offset) & 63U;
+                by = (y + slot->phase_y + 31U * channel_offset) & 63U;
+                shift = shifts[by * 64U + bx];
+            }
+            query[channel] += shift;
+        }
+        minimum = INFINITY;
+        best = 0;
+        for (color = 0; color < colors; ++color) {
+            distance = 0.0;
+            for (channel = 0; channel < 3; ++channel) {
+                gap = (double)query[channel] - palette[color * 3U + channel];
+                distance += gap * gap;
+            }
+            if (distance < minimum) {
+                minimum = distance;
+                best = color;
+            }
+        }
+        indexes[pixel] = (unsigned char)best;
+    }
+}
+
 SIXELSTATUS
 sixel_palette_kmeans_metal_float32_collect(
     sixel_metal_float32_kmeans_slot_t *slot, unsigned char *indexes,
     float *palette, unsigned int *colors, int *retry_srgb)
 {
     id<MTLCommandBuffer> command;
-    uint32_t const *result, *params, *repair;
-    unsigned int repaired;
+    uint32_t const *result, *params, *repair, *rechecks;
+    unsigned int repaired, publish;
     uint64_t returned;
     SIXELSTATUS status;
 
@@ -438,14 +687,22 @@ sixel_palette_kmeans_metal_float32_collect(
             sixel_gpu_statistics_record_metal(command);
             result = [slot->buffers[KF_STATE] contents];
             params = [slot->buffers[KF_PARAMS] contents];
+            rechecks = [slot->buffers[KF_RECHECKS] contents];
+            /* Positional strength was resolved for the requested count. */
+            publish = !result[2] && params[1] &&
+                params[1] <= slot->geometry.colors &&
+                (!slot->diffuse || params[1] == slot->geometry.colors) &&
+                rechecks[0] <= KF_RECHECK_LIMIT;
             sixel_trace_topic_message("palette_resident",
                 "LSXKMF32RES1|pixels=%u|samples=%u|bins=%u|iterations=%u|"
                 "uploaded=%" SIXEL_PRI_SIZE "|linear=%u|status=%u|"
-                "submissions=%u|waits=%u|intermediate_readbacks=%u|gpu_ms=%.3f",
+                "submissions=%u|waits=%u|intermediate_readbacks=%u|gpu_ms=%.3f"
+                "|lookup=%s|dither=%s|colors=%u|rechecks=%u|published=%u",
                 slot->geometry.pixels, slot->geometry.samples, params[0],
                 result[1], slot->uploaded, slot->geometry.linear, result[2],
                 slot->retries + 1, slot->retries + 1, slot->retries,
-                ([command GPUEndTime] - [command GPUStartTime]) * 1000);
+                ([command GPUEndTime] - [command GPUStartTime]) * 1000,
+                slot->lookup, slot->dither, params[1], rechecks[0], publish);
             if (slot->trace)
                 sixel_trace_topic_message("playback_pipeline",
                     "LSXKMF32COLLECT1|slot=%p|submitted=%.9f|returned=%.9f|"
@@ -454,9 +711,9 @@ sixel_palette_kmeans_metal_float32_collect(
                     sixel_gpu_metal_host_seconds(slot->submitted),
                     sixel_gpu_metal_host_seconds(returned),
                     [command GPUStartTime], [command GPUEndTime]);
-            /* The apply masks contain only the device-produced center
-             * range. Require that same nonempty count for publication. */
-            if (!result[2] && params[1] && params[1] <= slot->geometry.colors) {
+            if (publish) {
+                if (rechecks[0])
+                    kf_recheck(slot, rechecks + 1, rechecks[0], params[1]);
                 *colors = params[1];
                 memcpy(palette, [slot->buffers[KF_COLORS] contents],
                        3U * *colors * sizeof(float));

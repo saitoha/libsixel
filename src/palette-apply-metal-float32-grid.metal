@@ -42,8 +42,36 @@ static float3 resident_grid_color(device const uchar *rgb, uint i,
 // The producer supplies the device-written palette count and failure word.
 struct ApplyGrid {
     uint count, byte_input, linear, first, entries;
+    uint width, diffuse, phase_x, phase_y, channel_rgb, recheck_limit;
+    float strength;
 };
 
+// A and blue noise store the rounded per-phase offset on the host.
+static float3 kf_positional_shift(uint i, constant ApplyGrid &g,
+    device const float *shifts)
+{
+    if (!g.diffuse)
+        return float3(0);
+    uint x = i % g.width, y = i / g.width;
+    if (g.diffuse == 1u) {
+        uint phase = ((x + 236u * y) * 119u) & 255u;
+        return float3(((device const packed_float3 *)shifts)[phase]);
+    }
+    if (g.diffuse == 2u) {
+        uint3 phase = (((x & 511u) + uint3(0u, 29u, 58u)) ^
+                       (149u * (y & 511u))) * 1234u;
+        float3 noise =
+            (float3(phase & 511u) / 256.0f - 1.0f) * g.strength;
+        return noise * (32.0f / 255.0f);
+    }
+    uint3 channels = g.channel_rgb * uint3(1u, 2u, 3u);
+    uint3 bx = (x + g.phase_x + 17u * channels) & 63u;
+    uint3 by = (y + g.phase_y + 31u * channels) & 63u;
+    uint3 offsets = by * 64u + bx;
+    return float3(shifts[offsets.x], shifts[offsets.y], shifts[offsets.z]);
+}
+
+#if !defined(KF_LOOKUP_PROGRAM)
 static float kf_distance(float3 delta)
 {
     return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
@@ -57,7 +85,14 @@ kernel void kf_lut(device const packed_float3 *centers PA_BUF(2),
 {
     if (!count)
         return;
-    float3 q = (float3(i >> 8, (i >> 4) & 15u, i & 15u) + 0.5f) / 16.0f;
+    uint3 b = uint3(i >> 8, (i >> 4) & 15u, i & 15u);
+    float3 low = float3(b) / 16.0f;
+    float3 high = low + (1.0f / 16.0f);
+    // Edge cells cover admitted positional offsets outside the unit cube.
+    low = select(low, float3(-0.126f), b == 0u);
+    high = select(high, float3(1.126f), b == 15u);
+    float3 q = (low + high) * 0.5f;
+    float3 span = high - low + 0x1p-16f;
     float best = INFINITY;
     uint seed = 0;
     for (uint c = 0; c < count; ++c) {
@@ -67,29 +102,71 @@ kernel void kf_lut(device const packed_float3 *centers PA_BUF(2),
             seed = c;
         }
     }
-    uint mask = 1u << seed;
+    uint masks_per_cell = (count + 31u) / 32u;
+    uint mask[8] = {};
+    mask[seed / 32u] = 1u << (seed % 32u);
     for (uint c = 0; c < count; ++c) {
         float3 center = float3(centers[c]);
         float d = kf_distance(q - center);
-        float3 gap = abs(center - float3(centers[seed]));
-        float bound = (gap.x + gap.y + gap.z) / 16.0f +
+        float3 gap = abs(center - float3(centers[seed])) * span;
+        float bound = gap.x + gap.y + gap.z +
             max(d, best) * 0x1p-15f + 0x1p-112f;
         if (d - best <= bound)
-            mask |= 1u << c;
+            mask[c / 32u] |= 1u << (c % 32u);
     }
-    masks[i] = mask;
+    for (uint word = 0; word < masks_per_cell; ++word)
+        masks[i * masks_per_cell + word] = mask[word];
 }
+
+static uint kf_grid_lookup(float3 q, constant packed_float3 *centers,
+    uint count, device const uint *masks, float error)
+{
+    uint3 b = min(uint3(clamp(q, 0.0f, 1.0f) * 16.0f), uint3(15));
+    uint words = (count + 31u) / 32u;
+    uint cell = ((b.x << 8) | (b.y << 4) | b.z) * words;
+    bool bounded = all(q >= -0.126f) && all(q <= 1.126f) &&
+                   error <= 0x1p-17f;
+    float best = INFINITY, second = INFINITY;
+    uint owner = 0;
+    for (uint word = 0; word < words; ++word) {
+        uint mask = bounded ? masks[cell + word] : ~0u;
+        if (!bounded && word == words - 1u && (count & 31u))
+            mask = (1u << (count & 31u)) - 1u;
+        while (mask) {
+            uint c = word * 32u + ctz(mask);
+            mask &= mask - 1;
+            float d = kf_distance(q - float3(centers[c]));
+            if (d < best) {
+                second = best;
+                best = d;
+                owner = c;
+            } else if (any(float3(centers[c]) != float3(centers[owner]))) {
+                second = min(second, d);
+            }
+        }
+    }
+    if (isfinite(second)) {
+        float clear = second - best - second * 0x1p-19f - 0x1p-118f;
+        if (!(clear > 0.0f) ||
+            (error > 0.0f && clear * clear <= 64.0f * error * error * second))
+            return count;
+    }
+    return owner;
+}
+#endif
 
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_apply(device const uchar *rgb PA_BUF(10),
-    device const packed_float3 *centers PA_BUF(2),
+    constant packed_float3 *centers PA_BUF(2),
     constant uint &count PA_BUF(9),
     device const uint *masks PA_BUF(18), device uchar *indexes PA_BUF(21),
     constant ApplyGrid &g PA_BUF(22), constant float *decode PA_BUF(23),
     device const float4 *table PA_BUF(19),
     constant srgb_repair_entry *exact PA_BUF(20),
     device atomic_uint &failed PA_BUF(7),
-    device atomic_uint *repair PA_BUF(25), PA_GID)
+    device atomic_uint *repair PA_BUF(25),
+    device const float *shifts PA_BUF(26),
+    device uint *rechecks PA_BUF(27), PA_GID)
 {
     if (i >= g.count || (!count && !g.linear))
         return;
@@ -106,25 +183,33 @@ kernel void kf_apply(device const uchar *rgb PA_BUF(10),
     }
     if (!count)
         return;
-    uint3 b = min(uint3(q * 16.0f), uint3(15));
-    uint mask = masks[(b.x << 8) | (b.y << 4) | b.z];
-    float best = INFINITY, second = INFINITY;
-    uint owner = 0;
-    while (mask) {
-        uint c = ctz(mask);
-        mask &= mask - 1;
-        float d = kf_distance(q - float3(centers[c]));
-        if (d < best) {
-            second = best;
-            best = d;
-            owner = c;
-        } else if (any(float3(centers[c]) != float3(centers[owner]))) {
-            second = min(second, d);
-        }
+    float3 shift = kf_positional_shift(i, g, shifts);
+    float error = g.diffuse ?
+        max(max(abs(q.x) + abs(shift.x), abs(q.y) + abs(shift.y)),
+            abs(q.z) + abs(shift.z)) * 0x1p-21f + 0x1p-116f : 0.0f;
+    q += shift;
+    if (!all(isfinite(q))) {
+        atomic_fetch_or_explicit(&failed, 1u, memory_order_relaxed);
+        return;
     }
-    if (isfinite(second) &&
-            second - best <= second * 0x1p-19f + 0x1p-118f)
-        atomic_fetch_or_explicit(&failed, 4u, memory_order_relaxed);
+#if defined(KF_LOOKUP_PROGRAM)
+    uint owner = lookup_rgbf32_certified(q, centers, count,
+        (device const uchar *)masks, error);
+#else
+    uint owner = kf_grid_lookup(q, centers, count, masks, error);
+#endif
+    if (owner >= count) {
+        // Publish only after the host has resolved this bounded list.
+        device atomic_uint *size = (device atomic_uint *)rechecks;
+        if (atomic_load_explicit(size, memory_order_relaxed) <=
+                g.recheck_limit) {
+            uint entry = atomic_fetch_add_explicit(size, 1u,
+                                                    memory_order_relaxed);
+            if (entry < g.recheck_limit)
+                rechecks[1u + entry] = i;
+        }
+        owner = 0;
+    }
     indexes[i] = uchar(owner);
 }
 

@@ -5,12 +5,16 @@
 #include <sixel.h>
 
 #include "filter-sample.h"
+#include <6cells.h>
 
 typedef struct sixel_kmeans_metal_float32_request {
     sixel_filter_sample_grid_t const *grid;
     unsigned int colors, iterations, minimum_iterations;
     float threshold;
-    int pixelformat, linear;
+    int pixelformat, linear, lookup, diffuse;
+    float strength;
+    unsigned int phase_x, phase_y, channel_rgb, small_build_groups;
+    sixel_gpu_lookup_rgbf32_program_view_t const *program;
 } sixel_kmeans_metal_float32_request_t;
 
 typedef struct sixel_metal_float32_kmeans_slot

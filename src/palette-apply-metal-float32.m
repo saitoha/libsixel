@@ -69,21 +69,25 @@ sixel_palette_apply_metal_float32_prepare(id<MTLLibrary> library,
 void
 sixel_palette_apply_metal_float32_record_grid(
     id<MTLComputeCommandEncoder> encoder, id<MTLComputePipelineState> *passes,
-    sixel_palette_apply_metal_float32_grid_t const *input)
+    sixel_palette_apply_metal_float32_grid_t const *input, int build_masks)
 {
-    uint32_t params[5];
+    struct {
+        uint32_t count, byte_input, linear, first, entries;
+        uint32_t width, diffuse, phase_x, phase_y, channel_rgb, recheck_limit;
+        float strength;
+    } params = {
+        input->count, input->byte_input, input->linear,
+        input->transfer_first, input->transfer_entries,
+        input->width, input->diffuse, input->phase_x, input->phase_y,
+        input->channel_rgb, input->recheck_limit, input->strength
+    };
 
-    params[0] = input->count;
-    params[1] = input->byte_input;
-    params[2] = input->linear;
-    params[3] = input->transfer_first;
-    params[4] = input->transfer_entries;
     [encoder setBuffer:input->status offset:input->status_offset atIndex:7];
     [encoder setBuffer:input->pixels offset:0 atIndex:10];
     [encoder setBuffer:input->transfer offset:0 atIndex:19];
     [encoder setBytes:input->exact length:256u * 2u * sizeof(uint32_t)
               atIndex:20];
-    [encoder setBytes:params length:sizeof(params) atIndex:22];
+    [encoder setBytes:&params length:sizeof(params) atIndex:22];
     [encoder setBuffer:input->decode offset:0 atIndex:23];
     [encoder setBuffer:input->repair offset:0 atIndex:25];
     [encoder setBuffer:input->palette offset:0 atIndex:2];
@@ -91,11 +95,15 @@ sixel_palette_apply_metal_float32_record_grid(
                 atIndex:9];
     [encoder setBuffer:input->masks offset:0 atIndex:18];
     [encoder setBuffer:input->indexes offset:0 atIndex:21];
+    [encoder setBuffer:input->shifts offset:0 atIndex:26];
+    [encoder setBuffer:input->rechecks offset:0 atIndex:27];
 
-    [encoder setComputePipelineState:passes[0]];
-    [encoder dispatchThreadgroups:MTLSizeMake(4096u / 128u, 1, 1)
-             threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
-    [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    if (build_masks) {
+        [encoder setComputePipelineState:passes[0]];
+        [encoder dispatchThreadgroups:MTLSizeMake(4096u / 128u, 1, 1)
+                 threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+        [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    }
     [encoder setComputePipelineState:passes[1]];
     [encoder dispatchThreadgroups:
         MTLSizeMake((input->count + 127u) / 128u, 1, 1)
