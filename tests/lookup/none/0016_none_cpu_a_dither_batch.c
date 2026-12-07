@@ -21,14 +21,16 @@ enum {
 };
 
 static int
-none_positional_indexes(sixel_allocator_t *allocator, int method, int scan,
-                        unsigned char *palette, unsigned char *pixels,
+none_cpu_dither_indexes(sixel_allocator_t *allocator, int method, int scan,
+                        unsigned char *palette,
+                        unsigned char const *pixels,
                         unsigned char const *mask,
                         sixel_index_t *indexes)
 {
     sixel_dither_t *dither;
     sixel_index_t *result;
     unsigned char *gradient;
+    unsigned char working[NONE_POSITIONAL_PIXELS * 3];
     size_t i;
     int ok;
 
@@ -69,7 +71,9 @@ none_positional_indexes(sixel_allocator_t *allocator, int method, int scan,
         }
     }
 
-    result = sixel_dither_apply_palette(dither, pixels, NONE_POSITIONAL_WIDTH,
+    /* Error diffusion may update its working RGB buffer in place. */
+    memcpy(working, pixels, sizeof(working));
+    result = sixel_dither_apply_palette(dither, working, NONE_POSITIONAL_WIDTH,
                                         NONE_POSITIONAL_HEIGHT);
     ok = result != NULL;
     if (ok) {
@@ -81,7 +85,7 @@ none_positional_indexes(sixel_allocator_t *allocator, int method, int scan,
 }
 
 int
-test_lookup_none_positional_batch(int argc, char **argv)
+test_lookup_none_cpu_dither_exact(int argc, char **argv)
 {
     static char const *const caps[] = {"scalar", "dotprod", "i8mm"};
     static int const scans[] = {SIXEL_SCAN_RASTER, SIXEL_SCAN_SERPENTINE};
@@ -95,7 +99,7 @@ test_lookup_none_positional_batch(int argc, char **argv)
     int fence;
     unsigned int seed;
     int enabled[3] = {1, 0, 0};
-    int method, ok;
+    int method, ok, point_case;
 
     if (argc != 2) {
         return EXIT_FAILURE;
@@ -106,20 +110,27 @@ test_lookup_none_positional_batch(int argc, char **argv)
         method = SIXEL_DIFFUSE_X_DITHER;
     } else if (strcmp(argv[1], "bluenoise") == 0) {
         method = SIXEL_DIFFUSE_BLUENOISE_DITHER;
+    } else if (strcmp(argv[1], "fs") == 0) {
+        method = SIXEL_DIFFUSE_FS;
+    } else if (strcmp(argv[1], "lso2") == 0) {
+        method = SIXEL_DIFFUSE_LSO2;
     } else {
         return EXIT_FAILURE;
     }
+    point_case = method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_LSO2;
 #if SIXEL_SIMD_NEON_DOTPROD
     enabled[1] = sixel_cpu_neon_dotprod_available();
 #endif
 #if SIXEL_SIMD_NEON_I8MM
-    enabled[2] = sixel_cpu_neon_i8mm_available();
+    enabled[2] = !point_case && sixel_cpu_neon_i8mm_available();
 #endif
-    if (!enabled[1] && !enabled[2]) {
+    if ((!enabled[1] && !enabled[2]) || (point_case && !enabled[1])) {
         return 77;
     }
-    fprintf(stderr, "positional-simd=%s\n", enabled[1] && enabled[2]
-            ? "both" : enabled[1] ? "dotprod" : "i8mm");
+    if (!point_case) {
+        fprintf(stderr, "positional-simd=%s\n", enabled[1] && enabled[2]
+                ? "both" : enabled[1] ? "dotprod" : "i8mm");
+    }
 
     seed = 39U;
     for (i = 0; i < sizeof(palette); ++i) {
@@ -150,8 +161,12 @@ test_lookup_none_positional_batch(int argc, char **argv)
                     caps[mode], SIXEL_OPTION_SCOPE_ENCODER, NULL, 0))) {
                 goto end;
             }
+            if (point_case) {
+                fprintf(stderr, "point-%s cap=%s\n",
+                        fence ? "masked" : "opaque", caps[mode]);
+            }
             for (scan = 0; scan < sizeof(scans) / sizeof(scans[0]); ++scan) {
-                if (!none_positional_indexes(allocator, method, scans[scan],
+                if (!none_cpu_dither_indexes(allocator, method, scans[scan],
                                              palette, pixels,
                                              fence ? mask : NULL, actual)
                         || (fence && actual[NONE_POSITIONAL_WIDTH + 1] != 0)) {

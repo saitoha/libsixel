@@ -320,7 +320,7 @@ lookup_rgb8_exact_tail(char const *class_name, char const *kernel)
     sixel_lookup_policy_interface_t *policy;
     sixel_lookup_policy_prepare_request_t request;
     size_t i, count;
-    int expected, ok, available, smallest_palette;
+    int expected, ok, available, smallest_palette, check_point;
 
     available = strcmp(kernel, "scalar") == 0;
 #if SIXEL_SIMD_NEON_DOTPROD
@@ -360,7 +360,8 @@ lookup_rgb8_exact_tail(char const *class_name, char const *kernel)
     request.allocator = allocator;
 
     ok = 0;
-    smallest_palette = strcmp(class_name, "lookup/none.8bit") == 0 ? 255 : 256;
+    check_point = strcmp(class_name, "lookup/none.8bit") == 0;
+    smallest_palette = check_point ? 255 : 256;
     for (request.reqcolor = 256; request.reqcolor >= smallest_palette;
             --request.reqcolor) {
         /* On the exhaustive scan an odd palette ends at index 254.
@@ -378,6 +379,16 @@ lookup_rgb8_exact_tail(char const *class_name, char const *kernel)
             for (i = 0; i < count; ++i) {
                 expected = blockcull_exact_byte_oracle(
                     palette, request.reqcolor, pixels + 3 * i);
+                if (check_point
+                        && (policy->vtbl->map_pixel(
+                                policy, pixels + 3 * i) != expected
+                            || policy->vtbl->map_pixel_hint(
+                                policy, pixels + 3 * i,
+                                request.reqcolor - 1) != expected)) {
+                    fprintf(stderr, "point index mismatch for %d colors\n",
+                            request.reqcolor);
+                    goto end;
+                }
                 if (actual[i + 1] != expected) {
                     fprintf(stderr,
                         "%s %s n=%d pixel=%d index=%d expected=%d\n",
