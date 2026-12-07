@@ -80,9 +80,13 @@ esac
             ./bindings/php/[0-9][0-9][0-9][0-9]_*.php \
             ./bindings/python/[0-9][0-9][0-9][0-9]_*.py \
             ./bindings/ruby/[0-9][0-9][0-9][0-9]_*.rb \
-            ./bindings/perl/[0-9][0-9][0-9][0-9]_*.pl \
-            ./build/install/[0-9][0-9][0-9][0-9]_*.py \
-            ./tools/child-time/[0-9][0-9][0-9][0-9]_*.py
+            ./bindings/perl/[0-9][0-9][0-9][0-9]_*.pl || exit 1
+        # Keep the legacy native Python cases explicit. New cases use TAP.
+        for legacy in ./build/install/0001_pkgconfig_headers.py \
+            ./tools/child-time/0001_marker_backpressure.py; do
+            test -f "$legacy" || continue
+            printf '%s\n' "$legacy" || exit 1
+        done
     ) || printf '%s\n' __SIXEL_TEST_DISCOVERY_FAILED__
 } |
 {
