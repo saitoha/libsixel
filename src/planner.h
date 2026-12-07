@@ -161,6 +161,9 @@ sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
     size_t pixels, int multiframe, int delay, int allow_body,
     void **metal_input);
 
+SIXEL_INTERNAL_API int
+sixel_encoding_planner_metal_kmeans_point(int lookup, int diffuse);
+
 int
 sixel_encoding_planner_select_metal_float32_palette(
     sixel_encoding_planner_t *planner, struct sixel_encoder const *encoder);

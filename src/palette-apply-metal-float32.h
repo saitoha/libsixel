@@ -11,10 +11,12 @@
 
 typedef struct sixel_palette_apply_metal_float32_grid {
     id<MTLBuffer> pixels, palette, palette_state, status, masks, indexes;
-    id<MTLBuffer> decode, transfer, repair;
+    id<MTLBuffer> decode, transfer, repair, shifts, rechecks;
     uint32_t const *exact;
     NSUInteger count_offset, status_offset;
     uint32_t count, byte_input, linear, transfer_first, transfer_entries;
+    uint32_t width, diffuse, phase_x, phase_y, channel_rgb, recheck_limit;
+    float strength;
 } sixel_palette_apply_metal_float32_grid_t;
 
 typedef struct sixel_palette_apply_metal_float32_cached {
@@ -44,7 +46,7 @@ sixel_palette_apply_metal_float32_prepare(id<MTLLibrary> library,
 SIXEL_INTERNAL_API void
 sixel_palette_apply_metal_float32_record_grid(
     id<MTLComputeCommandEncoder> encoder, id<MTLComputePipelineState> *passes,
-    sixel_palette_apply_metal_float32_grid_t const *input);
+    sixel_palette_apply_metal_float32_grid_t const *input, int build_masks);
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_apply_metal_float32_record_cache(id<MTLCommandBuffer> command,

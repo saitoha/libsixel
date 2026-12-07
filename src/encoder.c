@@ -114,6 +114,8 @@
 #include "options.h"
 #include "options-registry.h"
 #include "dither.h"
+#include "dither-common-pipeline.h"
+#include "dither-policy-private.h"
 #include "palette.h"
 #include "palette-bin-histogram.h"
 #include "palette-heckbert.h"
@@ -5782,6 +5784,65 @@ sixel_encoder_latest_launch(sixel_encode_dag_context_t *context)
 }
 
 #if defined(HAVE_METAL)
+/* Resolve the same positional settings used by staged FP32 palette apply.
+ * Adaptive gradients depend on a separate raster and use the staged path. */
+static int
+sixel_encoder_kmeans_metal_float32_position(sixel_encoder_t const *encoder,
+    sixel_kmeans_metal_float32_request_t *request)
+{
+    sixel_dither_policy_options_t options = {0};
+    sixel_dither_t dither = {0};
+    int method;
+
+    method = request->diffuse;
+    if (method == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
+        dither.ncolors = encoder->reqcolors;
+        dither.bluenoise_strength = encoder->bluenoise_strength;
+        dither.bluenoise_strength_override =
+            encoder->bluenoise_strength_override;
+        dither.bluenoise_gradient_factor = encoder->bluenoise_gradient_factor;
+        dither.bluenoise_gradient_factor_override =
+            encoder->bluenoise_gradient_factor_override;
+        dither.bluenoise_phase_x = encoder->bluenoise_phase_x;
+        dither.bluenoise_phase_y = encoder->bluenoise_phase_y;
+        dither.bluenoise_phase_override = encoder->bluenoise_phase_override;
+        dither.bluenoise_size = encoder->bluenoise_size;
+        dither.bluenoise_size_override = encoder->bluenoise_size_override;
+        dither.bluenoise_seed = encoder->bluenoise_seed;
+        dither.bluenoise_seed_override = encoder->bluenoise_seed_override;
+        dither.bluenoise_channel_rgb = encoder->bluenoise_channel_rgb;
+        dither.bluenoise_channel_override = encoder->bluenoise_channel_override;
+        sixel_bluenoise_prepare_options(&dither, &options);
+        if (options.bluenoise_gradient_factor != 0.0f)
+            return 0;
+        request->strength = options.bluenoise_strength;
+        request->phase_x = (unsigned int)options.bluenoise_phase_x & 63U;
+        request->phase_y = (unsigned int)options.bluenoise_phase_y & 63U;
+        request->channel_rgb = options.bluenoise_channel_rgb != 0;
+    } else if (method == SIXEL_DIFFUSE_A_DITHER) {
+        request->strength = encoder->a_dither_strength;
+        if (!encoder->a_dither_strength_override) {
+            request->strength = sixel_dither_positional_auto_strength(method,
+                encoder->reqcolors);
+            (void)sixel_option_resolve_registered_float_binding(
+                SIXEL_OPTION_SCHEMA_DIFFUSION, "a_dither",
+                SIXEL_SUBOPTION_BINDING_ID_2(a_dither_strength,
+                    a_dither_strength_override), &request->strength);
+        }
+    } else if (method == SIXEL_DIFFUSE_X_DITHER) {
+        request->strength = encoder->x_dither_strength;
+        if (!encoder->x_dither_strength_override) {
+            request->strength = sixel_dither_positional_auto_strength(method,
+                encoder->reqcolors);
+            (void)sixel_option_resolve_registered_float_binding(
+                SIXEL_OPTION_SCHEMA_DIFFUSION, "x_dither",
+                SIXEL_SUBOPTION_BINDING_ID_2(x_dither_strength,
+                    x_dither_strength_override), &request->strength);
+        }
+    }
+    return isfinite(request->strength);
+}
+
 /* Restrict native K-means to the same explicit uniform PCA model as the
  * byte resident component. Other K-means requests keep the staged solver. */
 static int
@@ -5842,7 +5903,10 @@ sixel_encoder_kmeans_metal_float32_request(
         sixel_palette_kmeans_threshold();
     request->threshold = (float)(threshold / (255.0 * 255.0));
     sixel_encoder_quantize_override_lock_release(option_lock);
-    return supported;
+    request->lookup = encoder->lut_policy;
+    request->diffuse = encoder->method_for_diffuse;
+    return supported &&
+        sixel_encoder_kmeans_metal_float32_position(encoder, request);
 }
 
 static SIXELSTATUS
@@ -5880,7 +5944,7 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
     sixel_palette_frame_state_t state;
     sixel_kmeans_metal_float32_request_t kmeans_request;
     sixel_fs_metal_float32_resident_options_t fs;
-    sixel_gpu_lookup_rgbf32_program_view_t lookup;
+    sixel_gpu_lookup_rgbf32_program_view_t lookup, small_lookup;
     sixel_factory_t *factory;
     void *factory_service;
     sixel_fs_metal_float32_resident_options_t const *fs_options;
@@ -5956,9 +6020,34 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
             sixel_encoder_frame_has_transparent_mask(context->frame)) {
         return SIXEL_FALSE;
     }
-    if (kmeans && !sixel_encoder_kmeans_metal_float32_request(
-            context, &kmeans_request))
-        return SIXEL_FALSE;
+    if (kmeans) {
+        if (!sixel_encoding_planner_metal_kmeans_point(encoder->lut_policy,
+                encoder->method_for_diffuse) ||
+                !sixel_encoder_kmeans_metal_float32_request(
+                    context, &kmeans_request))
+            return SIXEL_FALSE;
+        if (encoder->lut_policy != SIXEL_LUT_POLICY_NONE) {
+            status = sixel_factory_get_default(&factory_service);
+            if (status != SIXEL_OK)
+                return SIXEL_FALSE;
+            factory = factory_service;
+            status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
+                encoder->allocator, encoder->lut_policy, encoder->reqcolors,
+                &lookup);
+            if (status == SIXEL_OK && encoder->reqcolors > 32) {
+                status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
+                    encoder->allocator, encoder->lut_policy, 32,
+                    &small_lookup);
+            } else if (status == SIXEL_OK) {
+                small_lookup = lookup;
+            }
+            factory->vtbl->unref(factory);
+            if (status != SIXEL_OK)
+                return SIXEL_FALSE;
+            kmeans_request.program = &lookup;
+            kmeans_request.small_build_groups = small_lookup.build_groups;
+        }
+    }
     sixel_encoder_target_color_axes(encoder, &axes);
     if (axes.aim != SIXEL_TARGET_COLOR_AIM_SOURCE ||
             axes.cluster != SIXEL_TARGET_COLOR_CLUSTER_SOURCE)
@@ -6239,10 +6328,8 @@ sixel_encoder_gpu_resident(sixel_encode_dag_context_t *context)
     merge_mode = sixel_resolve_final_merge_mode(encoder->final_merge_mode);
     diffuse = encoder->method_for_diffuse;
 #if defined(HAVE_METAL)
-    if (diffuse != SIXEL_DIFFUSE_NONE &&
-            diffuse != SIXEL_DIFFUSE_A_DITHER &&
-            diffuse != SIXEL_DIFFUSE_X_DITHER &&
-            diffuse != SIXEL_DIFFUSE_BLUENOISE_DITHER)
+    if (!sixel_encoding_planner_metal_kmeans_point(encoder->lut_policy,
+            diffuse))
         return SIXEL_FALSE;
 #else
     if (diffuse != SIXEL_DIFFUSE_NONE)
@@ -6268,14 +6355,9 @@ sixel_encoder_gpu_resident(sixel_encode_dag_context_t *context)
             encoder->palette_sample_solid || encoder->force_palette ||
             encoder->reserved_palette_count || encoder->palette_output ||
             encoder->color_option != SIXEL_COLOR_OPTION_DEFAULT ||
-            (encoder->lut_policy != SIXEL_LUT_POLICY_6BIT
-#if defined(HAVE_METAL)
-             && encoder->lut_policy != SIXEL_LUT_POLICY_NONE
-             && encoder->lut_policy != SIXEL_LUT_POLICY_5BIT
-             && encoder->lut_policy != SIXEL_LUT_POLICY_GRIDLUT
-             && encoder->lut_policy != SIXEL_LUT_POLICY_DELAUNAY
+#if !defined(HAVE_METAL)
+            encoder->lut_policy != SIXEL_LUT_POLICY_6BIT ||
 #endif
-            ) ||
             encoder->pixelwidth > 0 || encoder->pixelheight > 0 ||
             encoder->percentwidth > 0 || encoder->percentheight > 0 ||
             encoder->sixdelta_enabled || encoder->presentation ||

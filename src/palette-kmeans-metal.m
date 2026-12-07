@@ -738,7 +738,7 @@ static char const *const sixel_ward_resident_sources[] = {
 enum {
     KM_HISTOGRAM, KM_COUNT, KM_PREFIX, KM_COMPACT, KM_MOMENTS, KM_AXIS,
     KM_TILES, KM_MERGE, KM_SEED, KM_ASSIGN, KM_PARTIAL, KM_REDUCE, KM_UPDATE,
-    KM_SCORE, KM_OBJECTIVE, KM_PACK, KM_SNAP, KM_COVER_HIST, KM_COVER_GAPS,
+    KM_PACK, KM_SNAP, KM_COVER_HIST, KM_COVER_GAPS,
     KM_COVER, HB_FIRST,
     HB_ACCUMULATE, HB_PREFIX, HB_COMPACT,
     HB_SOLVE, HB_REP, HB_WARD_SOLVE,
@@ -792,7 +792,7 @@ sixel_km_resident_prepare(int heckbert, int ward)
     static char const *const names[KM_STAGE_COUNT] = {
         "histogram", "count_bins", "prefix", "compact", "moments", "axis",
         "tiles", "merge_keys", "seed", "km_assign", "km_partial", "km_reduce",
-        "km_update", "score", "objective", "pack", "final_snap",
+        "km_update", "pack", "final_snap",
         "cover_histogram", "cover_gaps", "cover_repair",
         "heckbert_histogram_first",
         "heckbert_histogram_accumulate", "heckbert_histogram_prefix",
@@ -1317,8 +1317,8 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
                 RUN(WD_KM_COLLECT, 0, 128, 0, 0, 0);
                 RUN(WD_KM_CLUSTERS, geometry.colors, 128, -1, 0, 0);
             } else {
-                RUN(KM_SCORE, 0, 128, 0, 0, 0);
-                RUN(KM_OBJECTIVE, 1, 1, -1, 0, 0);
+                /* Resident K-means has one restart. Nothing consumes a
+                 * final SSE score before packing the selected centers. */
                 RUN(KM_PACK, request->colors, 128, -1, 0, 0);
             }
         }

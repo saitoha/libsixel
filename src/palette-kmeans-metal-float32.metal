@@ -5,7 +5,7 @@
 struct KFGeometry {
     uint width, stride, columns, pixels, samples, colors, minimum;
     float threshold;
-    uint byte_input, linear, first, entries;
+    uint byte_input, linear, first, entries, build_groups, small_build_groups;
 };
 
 struct KFCell {
@@ -80,6 +80,10 @@ kernel void kf_prefix(device uint *offset KF(12), device Params &p KF(9),
     dispatch[0] = (n + 127) / 128;
     dispatch[3] = p.groups;
     dispatch[1] = dispatch[2] = dispatch[4] = dispatch[5] = 1;
+    // The actual count can cross the lookup builder's layout boundary.
+    dispatch[6] = !n ? 0 : p.centers <= 32 ? g.small_build_groups :
+                                           g.build_groups;
+    dispatch[7] = dispatch[8] = 1;
 }
 
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
