@@ -14,6 +14,25 @@ static uint delaunay_dither_edge(uint colors)
     return colors <= 32u ? 16u : 32u;
 }
 
+static bool delaunay_dither_all_candidates(
+    constant packed_float3 *palette, uint colors, float3 lo, float3 hi)
+{
+    float3 lower = float3(palette[0]);
+    float3 upper = lower;
+    for (uint i = 1u; i < colors; ++i) {
+        float3 site = float3(palette[i]);
+        lower = min(lower, site);
+        upper = max(upper, site);
+        // A span this wide already exceeds the margin budget when squared.
+        if (any(upper - lower > 0x1p-8f)) return false;
+    }
+    // For either reference site, span bounds |delta| and reach bounds
+    // |corner - site|. Leave headroom for FP32 rounding in both tests.
+    float3 span = upper - lower;
+    float3 reach = max(abs(lo - upper), abs(hi - lower));
+    return dot(span, span + 2.0f * reach) <= 0x1.fp-18f;
+}
+
 /* Accel: LOOKUP-DELAUNAY metal-fp32 */
 kernel void delaunay_f32_build_voxels(
     constant packed_float3 *palette [[buffer(0)]],
@@ -38,6 +57,14 @@ kernel void delaunay_f32_build_voxels(
             bounded &= all(site >= 0.0f) && all(site <= 1.0f);
         }
         voxels[cells] = uint2(uint(bounded), 0u);
+    }
+
+    // Skip construction only when both relaxed bisectors retain every site.
+    // This keeps the bulk builder bounded for near-duplicate palettes.
+    if (colors > 33u && delaunay_dither_all_candidates(palette, colors,
+                                                     lo, hi)) {
+        voxels[cell] = uint2(colors << 8u, 0u);
+        return;
     }
 
     float3 center = (lo + hi) * 0.5f;
@@ -79,12 +106,6 @@ kernel void delaunay_f32_build_voxels(
         corner = select(lo, hi, delta > 0.0f);
         margin = dot(delta, delta) - 2.0f * dot(delta, corner - other);
         if (margin > 0x1p-17f) continue;
-        // Dense cells get little pruning. Stop building their bitsets and
-        // use a full scan so near-duplicate palettes bound the builder work.
-        if (count == 32u) {
-            voxels[cell] = uint2(seed | (colors << 8u), 0u);
-            return;
-        }
         masks[i >> 5u] |= 1u << (i & 31u);
         if (count < 8u)
             packed[count >> 2u] |= i << ((count & 3u) * 8u);
