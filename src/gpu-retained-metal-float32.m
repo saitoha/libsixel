@@ -219,16 +219,10 @@ SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_solve(int lookup, int method)
 {
     if (method == SIXEL_DIFFUSE_FS || method == SIXEL_DIFFUSE_LSO2 ||
+            method == SIXEL_DIFFUSE_SIERRA1 ||
             method == SIXEL_DIFFUSE_SIERRA2 ||
             method == SIXEL_DIFFUSE_SIERRA3)
         return sixel_gpu_retained_metal_float32_explicit_lookup(lookup);
-    if (method == SIXEL_DIFFUSE_SIERRA1)
-        return lookup == SIXEL_LUT_POLICY_ORDERED ||
-            lookup == SIXEL_LUT_POLICY_VPTREE ||
-            lookup == SIXEL_LUT_POLICY_5BIT ||
-            lookup == SIXEL_LUT_POLICY_6BIT ||
-            lookup == SIXEL_LUT_POLICY_GRIDLUT ||
-            lookup == SIXEL_LUT_POLICY_CERTLUT;
     if (method == SIXEL_DIFFUSE_BURKES)
         return lookup == SIXEL_LUT_POLICY_ORDERED ||
             lookup == SIXEL_LUT_POLICY_VPTREE ||
