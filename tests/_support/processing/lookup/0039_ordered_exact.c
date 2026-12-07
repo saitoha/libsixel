@@ -413,6 +413,98 @@ end:
 }
 
 static int
+vptree_cold8_available(int i8mm)
+{
+    if (i8mm) {
+#if SIXEL_SIMD_NEON_I8MM
+        return sixel_cpu_neon_i8mm_available();
+#else
+        return 0;
+#endif
+    }
+#if SIXEL_SIMD_NEON_DOTPROD
+    return sixel_cpu_neon_dotprod_available();
+#else
+    return 0;
+#endif
+}
+
+static int
+vptree_cold8_exact(int i8mm)
+{
+    static unsigned char const queries[][3] = {
+        {0, 0, 0}, {4, 0, 0}, {255, 255, 255}, {8, 0, 0},
+        {17, 240, 1}, {201, 23, 71}, {123, 129, 128}, {219, 230, 216},
+        {253, 255, 255}
+    };
+    sixel_allocator_t *allocator;
+    sixel_lookup_policy_interface_t *policy;
+    sixel_lookup_policy_prepare_request_t request;
+    unsigned char palette[256][3];
+    sixel_index_t indexes[sizeof(queries) / sizeof(queries[0])];
+    size_t i, count;
+    int ncolors, pass, expected, result;
+
+    if (!vptree_cold8_available(i8mm)) {
+        return 77;
+    }
+    if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL,
+                                         NULL))) {
+        return EXIT_FAILURE;
+    }
+    policy = ordered_exact_create("lookup/vptree.8bit", allocator);
+    if (policy == NULL) {
+        sixel_allocator_unref(allocator);
+        return EXIT_FAILURE;
+    }
+    memset(&request, 0, sizeof(request));
+    request.palette = palette[0];
+    request.depth = 3;
+    request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
+    request.allocator = allocator;
+    result = EXIT_FAILURE;
+    for (ncolors = 255; ncolors <= 256; ++ncolors) {
+        /* Query 1 ties colors 3 and 6 in different palette pairs. White
+         * uniquely selects the odd last entry or index 255, respectively. */
+        memset(palette, 128, sizeof(palette));
+        memset(palette[3], 0, 3);
+        memset(palette[6], 0, 3);
+        palette[6][0] = 8;
+        /* Distinct colors in both pair lanes catch channel and lane swaps. */
+        memcpy(palette[17], queries[4], 3);
+        memcpy(palette[54], queries[5], 3);
+        memset(palette[ncolors - 1], 255, 3);
+        request.reqcolor = ncolors;
+        if (SIXEL_FAILED(policy->vtbl->prepare(policy, &request))) {
+            goto end;
+        }
+        count = sizeof(queries) / sizeof(queries[0]);
+        /* The first pass has eight distinct cold keys followed by a tail.
+         * On replay, even the uncacheable white index cannot fill a batch. */
+        for (pass = 0; pass < 2; ++pass) {
+            fprintf(stderr, "vptree-cold8-case=%d/%d\n", ncolors, pass);
+            memset(indexes, 7, sizeof(indexes));
+            policy->vtbl->map_pixels(policy, queries[0], count, 3,
+                                     indexes, 1, NULL);
+            for (i = 0; i < count; ++i) {
+                expected = ordered_exact_byte_oracle(palette[0], ncolors,
+                                                     queries[i]);
+                if (indexes[i] != expected) {
+                    fprintf(stderr, "vptree cold8 query %d: %d != %d\n",
+                            (int)i, (int)indexes[i], expected);
+                    goto end;
+                }
+            }
+        }
+    }
+    result = EXIT_SUCCESS;
+end:
+    policy->vtbl->unref(policy);
+    sixel_allocator_unref(allocator);
+    return result;
+}
+
+static int
 ordered_exact_key_compare(void const *left, void const *right)
 {
     uint32_t a, b;
@@ -497,6 +589,9 @@ test_lookup_0039_ordered_exact(int argc, char **argv)
     }
     if (argc > 1 && strcmp(argv[1], "vptree-dotprod-hint") == 0) {
         return vptree_dotprod_hint_exact();
+    }
+    if (argc > 2 && strcmp(argv[1], "vptree-cold8") == 0) {
+        return vptree_cold8_exact(strcmp(argv[2], "i8mm") == 0);
     }
     allocator = NULL;
     is_float = argc > 1 && strcmp(argv[1], "float") == 0;

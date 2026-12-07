@@ -55,6 +55,7 @@
 #include "lookup-vptree-8bit.h"
 #include "sixel_atomic.h"
 #include "status.h"
+#include "threading.h"
 
 typedef struct sixel_lookup_vptree_8bit_node {
     int pivot;
@@ -90,9 +91,16 @@ struct sixel_lookup_vptree_8bit {
 #if defined(SIXEL_VPTREE_USE_NEON) || defined(SIXEL_VPTREE_USE_SSE2)
     int simd_batch;
 #endif
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
+    uint32_t rgb_words[SIXEL_PALETTE_MAX];
+#endif
 #if SIXEL_SIMD_NEON_DOTPROD
-    uint32_t rgb_words[256];
     int dotprod;
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+    uint64_t i8mm_colors[SIXEL_PALETTE_MAX];
+    uint64_t i8mm_bias[SIXEL_PALETTE_MAX / 2];
+    int i8mm;
 #endif
 };
 
@@ -788,6 +796,42 @@ sixel_lookup_vptree_8bit_unref(sixel_lookup_vptree_8bit_t *tree)
     sixel_allocator_free(tree->allocator, tree);
 }
 
+#if SIXEL_SIMD_NEON_I8MM
+static uint32_t
+sixel_lookup_vptree_8bit_i8mm_key(uint32_t rgb, int index)
+{
+    uint32_t r, g, b;
+
+    r = rgb >> 16;
+    g = (rgb >> 8) & 255U;
+    b = rgb & 255U;
+    /* The query norm is constant across colors. The offset keeps the
+     * unsigned score nonnegative, with the palette index in its low byte. */
+    return ((3U * 255U * 255U + r * r + g * g + b * b) << 8)
+        | (uint32_t)index;
+}
+
+static void
+sixel_lookup_vptree_8bit_prepare_i8mm(sixel_lookup_vptree_8bit_t *tree)
+{
+    uint32_t left, right;
+    int i, partner;
+
+    for (i = 0; i < tree->ncolors; i += 2) {
+        /* UMMLA scores colors in pairs. Repeat the final palette entry
+         * for odd sizes, retaining its original index in both lanes. */
+        partner = i + 1 < tree->ncolors ? i + 1 : i;
+        left = tree->rgb_words[i];
+        right = tree->rgb_words[partner];
+        tree->i8mm_colors[i] = left;
+        tree->i8mm_colors[i + 1] = right;
+        tree->i8mm_bias[i / 2] = sixel_lookup_vptree_8bit_i8mm_key(left, i)
+            | ((uint64_t)sixel_lookup_vptree_8bit_i8mm_key(right, partner)
+                << 32);
+    }
+}
+#endif
+
 SIXELSTATUS
 sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
                                    unsigned char const *palette,
@@ -799,7 +843,7 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
     int index;
     int packed_rows;
     int byte_palette;
-#if SIXEL_SIMD_NEON_DOTPROD
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
     unsigned char const *rgb;
 #endif
 
@@ -828,6 +872,15 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
     packed_rows = tree->dotprod;
 #else
     packed_rows = 0;
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+    /* On M3 Max the two-color matrix scan did not consistently beat
+     * DotProd. Prefer DotProd unless I8MM is explicitly selected. */
+    tree->i8mm = byte_palette && ncolors >= 4
+        && (!packed_rows
+            || sixel_runtime_policy_simd_level(SIXEL_SIMD_LEVEL_NEON)
+                == SIXEL_SIMD_LEVEL_I8MM)
+        && sixel_cpu_neon_i8mm_available();
 #endif
 
     tree->nodes = (sixel_lookup_vptree_8bit_node_t *)sixel_allocator_malloc(
@@ -935,13 +988,18 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
             sixel_atomic_init_i32(&tree->memo[index],
                                   SIXEL_LOOKUP_VPTREE_8BIT_MEMO_EMPTY);
         }
-#if SIXEL_SIMD_NEON_DOTPROD
+#if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
         /* Match the cache key layout so each query is already packed.
          * The fourth byte is zero for both queries and palette colors. */
         for (index = 0; index < ncolors; ++index) {
             rgb = palette + 3 * index;
             tree->rgb_words[index] = ((uint32_t)rgb[0] << 16)
                 | ((uint32_t)rgb[1] << 8) | rgb[2];
+        }
+#endif
+#if SIXEL_SIMD_NEON_I8MM
+        if (tree->i8mm) {
+            sixel_lookup_vptree_8bit_prepare_i8mm(tree);
         }
 #endif
     }
@@ -1009,6 +1067,50 @@ sixel_lookup_vptree_8bit_map(sixel_lookup_vptree_8bit_t const *tree,
     return best_index;
 }
 
+#if SIXEL_SIMD_NEON_I8MM
+/* Accel: LOOKUP-VPTREE neon */
+SIXEL_TARGET_NEON_I8MM
+static void
+sixel_lookup_vptree_8bit_map_cold8_i8mm(
+    sixel_lookup_vptree_8bit_t const *tree,
+    unsigned int const *keys, int *indexes)
+{
+    uint8x16_t q0, q1, q2, q3, colors;
+    uint32x4_t packed, offset, zero, index_mask;
+    uint32x4_t best0, best1, best2, best3, d0, d1, d2, d3;
+    int pair, pairs;
+
+    packed = vld1q_u32(keys);
+    q0 = vreinterpretq_u8_u64(vmovl_u32(vget_low_u32(packed)));
+    q1 = vreinterpretq_u8_u64(vmovl_high_u32(packed));
+    packed = vld1q_u32(keys + 4);
+    q2 = vreinterpretq_u8_u64(vmovl_u32(vget_low_u32(packed)));
+    q3 = vreinterpretq_u8_u64(vmovl_high_u32(packed));
+    best0 = best1 = best2 = best3 = vdupq_n_u32(UINT32_MAX);
+    zero = vdupq_n_u32(0);
+    pairs = (tree->ncolors + 1) / 2;
+    for (pair = 0; pair < pairs; ++pair) {
+        /* Reuse the same two colors and packed biases across all eight
+         * independent memo misses before moving to the next palette pair. */
+        colors = vreinterpretq_u8_u64(vld1q_u64(tree->i8mm_colors + 2 * pair));
+        offset = vreinterpretq_u32_u64(vld1q_dup_u64(tree->i8mm_bias + pair));
+        d0 = vmmlaq_u32(zero, q0, colors);
+        d1 = vmmlaq_u32(zero, q1, colors);
+        d2 = vmmlaq_u32(zero, q2, colors);
+        d3 = vmmlaq_u32(zero, q3, colors);
+        best0 = vminq_u32(best0, vsubq_u32(offset, vshlq_n_u32(d0, 9)));
+        best1 = vminq_u32(best1, vsubq_u32(offset, vshlq_n_u32(d1, 9)));
+        best2 = vminq_u32(best2, vsubq_u32(offset, vshlq_n_u32(d2, 9)));
+        best3 = vminq_u32(best3, vsubq_u32(offset, vshlq_n_u32(d3, 9)));
+    }
+    index_mask = vdupq_n_u32(255U);
+    vst1q_s32(indexes, vreinterpretq_s32_u32(
+        vandq_u32(vpminq_u32(best0, best1), index_mask)));
+    vst1q_s32(indexes + 4, vreinterpretq_s32_u32(
+        vandq_u32(vpminq_u32(best2, best3), index_mask)));
+}
+#endif
+
 #if SIXEL_SIMD_NEON_DOTPROD
 /* Accel: LOOKUP-VPTREE neon */
 SIXEL_TARGET_NEON_DOTPROD
@@ -1069,6 +1171,16 @@ sixel_lookup_vptree_8bit_map_cold8(
     __m128i lo, hi, best_lo, best_hi, idx_lo, idx_hi, index, mask, v;
 #endif
 
+#if SIXEL_SIMD_NEON_I8MM
+    if (tree->i8mm) {
+        if (tree->trace_lookup) {
+            sixel_trace_topic_message("lookup_cpu",
+                "policy=vptree kernel=i8mm-cold8");
+        }
+        sixel_lookup_vptree_8bit_map_cold8_i8mm(tree, keys, indexes);
+        return;
+    }
+#endif
 #if SIXEL_SIMD_NEON_DOTPROD
     if (tree->dotprod) {
         if (tree->trace_lookup) {
