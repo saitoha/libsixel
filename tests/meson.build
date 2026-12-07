@@ -567,7 +567,8 @@ if have_child_time_executor
       args: [files('tools/child-time/0002_binding_run_identity.t')],
       env: {'SIXEL_TEST_CHILD_TIME': child_time_executor.full_path()},
       depends: child_time_executor,
-      protocol: 'tap', timeout: 15, suite: ['tap', 'child-time'])
+      # Three probes may each run twice with a five-second deadline.
+      protocol: 'tap', timeout: 40, suite: ['tap', 'child-time'])
   endif
 endif
 
