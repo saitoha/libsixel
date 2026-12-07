@@ -10,6 +10,7 @@
 typedef struct sixel_kmeans_metal_float32_request {
     sixel_filter_sample_grid_t const *grid;
     unsigned int colors, iterations, minimum_iterations;
+    unsigned int ward_colors, ward_iterations;
     float threshold;
     int pixelformat, linear, lookup, diffuse;
     float strength;

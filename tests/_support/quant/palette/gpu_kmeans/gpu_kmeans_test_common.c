@@ -311,7 +311,7 @@ inflight_done(sixel_playback_result_t const *result, void *context)
 }
 
 static int
-test_kmgpu_inflight_playback(void)
+test_kmgpu_inflight_playback(int ward)
 {
     enum { WIDTH = 128, HEIGHT = 96, FRAMES = 8 };
     static struct {
@@ -386,6 +386,14 @@ test_kmgpu_inflight_playback(void)
         for (i = 0; i < sizeof(options) / sizeof(options[0]); ++i)
             INFLIGHT_CHECK(sixel_encoder_setopt(encoder, options[i].option,
                                                options[i].value));
+        if (ward) {
+            INFLIGHT_CHECK(sixel_encoder_setopt(encoder,
+                SIXEL_OPTFLAG_MERGE_POLICY, "ward:O2:L2"));
+            INFLIGHT_CHECK(sixel_encoder_setopt(encoder,
+                SIXEL_OPTFLAG_LUT_POLICY, "gridlut"));
+            INFLIGHT_CHECK(sixel_encoder_setopt(encoder,
+                SIXEL_OPTFLAG_DIFFUSION, "bluenoise"));
+        }
         INFLIGHT_CHECK(sixel_output_new(&output, resident_write, &sinks[mode],
                                        NULL));
         INFLIGHT_CHECK(sixel_playback_config_init(&config, sizeof(config)));
@@ -429,9 +437,11 @@ end:
 int
 test_kmgpu_resident_playback(int argc, char **argv)
 {
-    if (argc > 1 && strcmp(argv[1], "inflight") == 0) {
+    if (argc > 1 && (strcmp(argv[1], "inflight") == 0 ||
+            strcmp(argv[1], "inflight-ward") == 0)) {
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
-        return test_kmgpu_inflight_playback();
+        return test_kmgpu_inflight_playback(strcmp(argv[1],
+                                                  "inflight-ward") == 0);
 #else
         return 77;
 #endif

@@ -5851,7 +5851,7 @@ sixel_encoder_kmeans_metal_float32_request(
     sixel_kmeans_metal_float32_request_t *request)
 {
     sixel_encoder_t const *encoder;
-    int option_lock, prune, supported;
+    int option_lock, prune, supported, merge_mode;
     double threshold;
 
     encoder = context->encoder;
@@ -5902,6 +5902,21 @@ sixel_encoder_kmeans_metal_float32_request(
         encoder->quantize_model_kmeans_threshold :
         sixel_palette_kmeans_threshold();
     request->threshold = (float)(threshold / (255.0 * 255.0));
+    merge_mode = sixel_resolve_final_merge_mode(encoder->final_merge_mode);
+    if (merge_mode == SIXEL_FINAL_MERGE_WARD &&
+            request->colors > 0U && request->colors <= SIXEL_PALETTE_MAX) {
+        sixel_set_final_merge_target_factor_override(
+            encoder->merge_policy_oversplit_override,
+            encoder->merge_policy_oversplit);
+        sixel_set_final_merge_lloyd_iterations_override(
+            encoder->merge_policy_lloyd_override, encoder->merge_policy_lloyd);
+        request->ward_colors = sixel_final_merge_target(request->colors,
+                                                       merge_mode);
+        request->ward_iterations =
+            sixel_final_merge_lloyd_iterations(merge_mode);
+        sixel_set_final_merge_target_factor_override(0, 0.0);
+        sixel_set_final_merge_lloyd_iterations_override(0, 0U);
+    }
     sixel_encoder_quantize_override_lock_release(option_lock);
     request->lookup = encoder->lut_policy;
     request->diffuse = encoder->method_for_diffuse;
@@ -5967,10 +5982,11 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
     unsigned int i;
     int width, height;
     int retry_conversion;
-    int kmeans, average_colors;
+    int kmeans, average_colors, merge_mode;
     SIXELSTATUS status;
 
     encoder = context->encoder;
+    merge_mode = sixel_resolve_final_merge_mode(encoder->final_merge_mode);
     kmeans = encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS;
     if ((!kmeans && ((encoder->heckbert_cut_override &&
                       !encoder->heckbert_cut) ||
@@ -5982,8 +5998,8 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
              encoder->method_for_rep != SIXEL_REP_AVERAGE_PIXELS &&
              (encoder->method_for_rep != SIXEL_REP_AVERAGE_COLORS ||
               encoder->method_for_diffuse != SIXEL_DIFFUSE_FS)))) ||
-            sixel_resolve_final_merge_mode(encoder->final_merge_mode) !=
-                SIXEL_FINAL_MERGE_NONE ||
+            (merge_mode != SIXEL_FINAL_MERGE_NONE &&
+             (!kmeans || merge_mode != SIXEL_FINAL_MERGE_WARD)) ||
             context->latest || context->palette_source != NULL ||
             context->palette.sampling.phase != SIXEL_PALETTE_POLICY_RESOLVED ||
             context->palette.sampling.effective !=

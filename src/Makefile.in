@@ -2001,6 +2001,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-heckbert-gpu.metal \
     $(srcdir)/palette-ward.metal \
     $(srcdir)/palette-ward-resident.metal \
+    $(srcdir)/palette-ward-metal-float32-resident.metal \
     $(srcdir)/palette-kmeans-metal-8bit-resident.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-types.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-query.metal \

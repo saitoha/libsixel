@@ -51,6 +51,7 @@ metal_sources = files(
   '../palette-heckbert-gpu.metal',
   '../palette-ward.metal',
   '../palette-ward-resident.metal',
+  '../palette-ward-metal-float32-resident.metal',
   '../gpu-palette-metal-8bit-legacy-types.metal',
   '../gpu-palette-metal-8bit-legacy-query.metal',
   '../lookup-policy-gridlut-metal-8bit.metal',
