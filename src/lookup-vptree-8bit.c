@@ -87,7 +87,9 @@ struct sixel_lookup_vptree_8bit {
     sixel_lookup_vptree_8bit_neighbor_t *neighbors;
     uint32_t *rgb_neighbors;
     sixel_atomic_i32_t *memo;
+    sixel_atomic_i32_t *cell_seeds;
     int trace_lookup;
+    int trace_seed;
 #if defined(SIXEL_VPTREE_USE_NEON) || defined(SIXEL_VPTREE_USE_SSE2)
     int simd_batch;
 #endif
@@ -115,6 +117,7 @@ struct sixel_lookup_vptree_8bit {
  */
 #define SIXEL_LOOKUP_VPTREE_8BIT_MEMO_BITS 18
 #define SIXEL_LOOKUP_VPTREE_8BIT_MEMO_EMPTY (-1)
+#define SIXEL_LOOKUP_VPTREE_8BIT_SEED_CELLS 4096
 
 /*
  * VP-tree lookup flow summary:
@@ -134,7 +137,8 @@ struct sixel_lookup_vptree_8bit {
  * the lowest index, whatever the start: the hint therefore changes speed
  * but never the answer, which keeps serial and parallel dithering
  * identical.  The VP-tree supplies the start when the caller has no hint.
- * The tree keeps no scan history, so concurrent queries are safe.
+ * Misses can also start from a closer color learned in the same RGB
+ * cell. Both caches use relaxed atomic words and preserve exact results.
  *
  * The safe distance for each palette entry is computed once as:
  *
@@ -164,6 +168,10 @@ sixel_lookup_vptree_8bit_release(sixel_lookup_vptree_8bit_t *tree)
     if (tree->memo != NULL) {
         sixel_allocator_free(tree->allocator, tree->memo);
         tree->memo = NULL;
+    }
+    if (tree->cell_seeds != NULL) {
+        sixel_allocator_free(tree->allocator, tree->cell_seeds);
+        tree->cell_seeds = NULL;
     }
     tree->node_count = 0;
     tree->root = -1;
@@ -396,7 +404,7 @@ sixel_lookup_vptree_8bit_prepare_neighbors(sixel_lookup_vptree_8bit_t *tree)
 static int
 sixel_lookup_vptree_8bit_refine(sixel_lookup_vptree_8bit_t const *tree,
                                 unsigned char const *pixel,
-                                int start)
+                                int start, int seed)
 {
     sixel_lookup_vptree_8bit_neighbor_t const *list;
     int center;
@@ -413,6 +421,17 @@ sixel_lookup_vptree_8bit_refine(sixel_lookup_vptree_8bit_t const *tree,
     center_distance = sixel_lookup_vptree_8bit_pixel_distance(tree,
                                                               pixel,
                                                               center);
+    if (seed >= 0 && seed != start) {
+        distance = sixel_lookup_vptree_8bit_pixel_distance(tree, pixel, seed);
+        if (distance < center_distance) {
+            center = seed;
+            center_distance = distance;
+            if (tree->trace_seed) {
+                sixel_trace_topic_message("lookup_seed",
+                    "policy=vptree source=rgb-cell");
+            }
+        }
+    }
     best_index = center;
     best_distance = center_distance;
     for (;;) {
@@ -498,7 +517,8 @@ sixel_lookup_vptree_8bit_refine_dotprod(
 /* Accel: LOOKUP-VPTREE scalar */
 static int
 sixel_lookup_vptree_8bit_refine_rgb(
-    sixel_lookup_vptree_8bit_t const *tree, uint32_t key, int start)
+    sixel_lookup_vptree_8bit_t const *tree, uint32_t key, int start,
+    int seed)
 {
     uint32_t const *bounds, *colors;
     unsigned char const *rgb;
@@ -513,6 +533,20 @@ sixel_lookup_vptree_8bit_refine_rgb(
     dg = g - rgb[1];
     db = b - rgb[2];
     best = ((uint32_t)(dr * dr + dg * dg + db * db) << 8) | (uint32_t)start;
+    if (seed >= 0 && seed != start) {
+        rgb = tree->palette + 3 * seed;
+        dr = r - rgb[0];
+        dg = g - rgb[1];
+        db = b - rgb[2];
+        distance = (uint32_t)(dr * dr + dg * dg + db * db);
+        if (distance < (best >> 8)) {
+            best = (distance << 8) | (uint32_t)seed;
+            if (tree->trace_seed) {
+                sixel_trace_topic_message("lookup_seed",
+                    "policy=vptree source=rgb-cell");
+            }
+        }
+    }
     count = tree->ncolors - 1;
     for (;;) {
         center = best & 255U;
@@ -860,6 +894,7 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
     tree->depth = depth;
     byte_palette = depth == 3 && ncolors <= SIXEL_PALETTE_MAX;
     tree->trace_lookup = sixel_trace_topic_is_enabled("lookup_cpu");
+    tree->trace_seed = sixel_trace_topic_is_enabled("lookup_seed");
 #if defined(SIXEL_VPTREE_USE_NEON)
     tree->simd_batch = sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_NEON;
 #elif defined(SIXEL_VPTREE_USE_SSE2)
@@ -968,6 +1003,19 @@ sixel_lookup_vptree_8bit_configure(sixel_lookup_vptree_8bit_t *tree,
     /* The memo packs a byte index, so it serves RGB palettes of up to 256
      * colors; other shapes search every time. */
     if (byte_palette) {
+        /* Small palettes already have short neighbor rows. Larger ones
+         * learn one starting color per occupied 16x16x16 RGB cell. */
+        if (ncolors >= 32) {
+            tree->cell_seeds = (sixel_atomic_i32_t *)sixel_allocator_malloc(
+                tree->allocator, SIXEL_LOOKUP_VPTREE_8BIT_SEED_CELLS
+                    * sizeof(*tree->cell_seeds));
+            if (tree->cell_seeds != NULL) {
+                for (index = 0; index < SIXEL_LOOKUP_VPTREE_8BIT_SEED_CELLS;
+                        ++index) {
+                    sixel_atomic_init_i32(&tree->cell_seeds[index], -1);
+                }
+            }
+        }
         tree->memo = (sixel_atomic_i32_t *)sixel_allocator_malloc(
             tree->allocator,
             ((size_t)1 << SIXEL_LOOKUP_VPTREE_8BIT_MEMO_BITS)
@@ -1014,9 +1062,11 @@ sixel_lookup_vptree_8bit_map(sixel_lookup_vptree_8bit_t const *tree,
 {
     int best_index;
     int best_distance;
+    int seed;
     unsigned int key;
     unsigned int slot;
     unsigned int entry;
+    sixel_atomic_i32_t *cell;
 
     if (tree == NULL || pixel == NULL || tree->root < 0) {
         return 0;
@@ -1038,6 +1088,13 @@ sixel_lookup_vptree_8bit_map(sixel_lookup_vptree_8bit_t const *tree,
     }
 
     best_index = hint;
+    seed = -1;
+    cell = NULL;
+    if (tree->cell_seeds != NULL) {
+        cell = &tree->cell_seeds[((key >> 12) & 0xf00U)
+            | ((key >> 8) & 0xf0U) | ((key >> 4) & 0xfU)];
+        seed = sixel_atomic_load_relaxed_i32(cell);
+    }
     if (best_index < 0 || best_index >= tree->ncolors) {
         best_index = 0;
         best_distance = INT_MAX;
@@ -1049,13 +1106,20 @@ sixel_lookup_vptree_8bit_map(sixel_lookup_vptree_8bit_t const *tree,
     }
 
     if (tree->rgb_neighbors != NULL) {
-        best_index = sixel_lookup_vptree_8bit_refine_rgb(tree, key, best_index);
+        best_index = sixel_lookup_vptree_8bit_refine_rgb(tree, key, best_index,
+                                                       seed);
     } else {
         if (tree->trace_lookup) {
             sixel_trace_topic_message("lookup_cpu",
                 "policy=vptree kernel=scalar");
         }
-        best_index = sixel_lookup_vptree_8bit_refine(tree, pixel, best_index);
+        best_index = sixel_lookup_vptree_8bit_refine(tree, pixel, best_index,
+                                                   seed);
+    }
+    if (cell != NULL && seed < 0) {
+        /* Concurrent misses may learn different seeds for this cell.
+         * Either index is safe because it only starts exact refinement. */
+        sixel_atomic_store_relaxed_i32(cell, best_index);
     }
     if (tree->memo != NULL) {
         entry = (key << 8) | (unsigned int)best_index;
@@ -1275,8 +1339,8 @@ sixel_lookup_vptree_8bit_map_cold8(
 }
 #endif
 
-/* Map an ordered row with caller-local continuity. The shared exact-key memo
- * remains the sole persistent cache; no scan state escapes this call. */
+/* Map an ordered row with caller-local continuity. Full batches share the
+ * exact-key memo. The ordinary point search handles the remaining misses. */
 void
 sixel_lookup_vptree_8bit_map_pixels(
     sixel_lookup_vptree_8bit_t const *tree,
