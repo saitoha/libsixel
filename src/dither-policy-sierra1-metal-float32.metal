@@ -71,11 +71,20 @@ sierra1_float32_candidate(float3 source, float3 incoming,
                      constant Sierra1Float32Params &p)
 {
 #if defined(SIXEL_RGBF32_LOOKUP_CONFIG)
-    // Match the CPU reference's rounded sum at the deadzone boundary.
+    // Driver lowering can still contract or reassociate the norm. Only
+    // materialize each rounded operation if it can affect the deadzone.
 #pragma clang fp contract(off)
 #pragma METAL fp contract(off)
     float squared = (incoming.x * incoming.x + incoming.y * incoming.y)
                   + incoming.z * incoming.z;
+    if (p.deadzone_squared > 0.0f &&
+            abs(squared - p.deadzone_squared) <= p.deadzone_squared * 0x1p-20f) {
+        volatile float x2 = incoming.x * incoming.x;
+        volatile float y2 = incoming.y * incoming.y;
+        volatile float z2 = incoming.z * incoming.z;
+        volatile float xy = x2 + y2;
+        squared = xy + z2;
+    }
 #else
     float squared = dot(incoming, incoming);
 #endif
