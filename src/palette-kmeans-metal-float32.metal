@@ -6,6 +6,7 @@ struct KFGeometry {
     uint width, stride, columns, pixels, samples, colors, minimum;
     float threshold;
     uint byte_input, linear, first, entries, build_groups, small_build_groups;
+    uint oversplit;
 };
 
 struct KFCell {
@@ -76,7 +77,8 @@ kernel void kf_prefix(device uint *offset KF(12), device Params &p KF(9),
         n = 0;
         state.done = 1;
     }
-    p = {n, min(n, g.colors), (n + 511) / 512, g.minimum, 0u, g.threshold};
+    p = {n, min(n, max(g.colors, g.oversplit)), (n + 511) / 512,
+         g.minimum, 0u, g.threshold};
     dispatch[0] = (n + 127) / 128;
     dispatch[3] = p.groups;
     dispatch[1] = dispatch[2] = dispatch[4] = dispatch[5] = 1;

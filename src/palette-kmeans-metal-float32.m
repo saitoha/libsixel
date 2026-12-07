@@ -19,11 +19,22 @@
 #include "gpu-runtime-metal.h"
 #include "loader-common.h"
 #include "palette-apply-metal-float32.h"
+#include "palette-common-merge.h"
 #include "palette-kmeans-metal-float32.h"
 #include "pixelformat.h"
 
 static char const *const kf_source[] = {
 #include "generated-metal/palette-kmeans-metal-float32-shader.inc.h"
+};
+
+static char const *const kf_ward_source[] = {
+#include <generated-metal/palette-ward-shader.inc.h>
+#include <generated-metal/palette-ward-metal-float32-resident-shader.inc.h>
+};
+
+enum {
+    KF_WARD_REFRESH, KF_WARD_SEED, KF_WARD_ROWS, KF_WARD_MERGE,
+    KF_WARD_REPLAY, KF_WARD_STAGES
 };
 
 enum {
@@ -44,13 +55,19 @@ typedef struct kf_geometry {
     uint32_t width, stride, columns, pixels, samples, colors, minimum;
     float threshold;
     uint32_t byte_input, linear, first, entries;
-    uint32_t build_groups, small_build_groups;
+    uint32_t build_groups, small_build_groups, oversplit;
 } kf_geometry_t;
+
+typedef struct kf_ward_scratch {
+    id<MTLBuffer> state, means, moments, rows, pairs;
+    unsigned int lane_count, iterations;
+} kf_ward_scratch_t;
 
 static pthread_mutex_t kf_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLDevice> kf_device;
 static id<MTLCommandQueue> kf_queue;
 static id<MTLComputePipelineState> kf_stages[KF_STAGES];
+static id<MTLComputePipelineState> kf_ward_stages[KF_WARD_STAGES];
 static id<MTLComputePipelineState> kf_apply[SIXEL_FP32_APPLY_GRID_PASSES];
 /* Keep one compiled consumer per lookup; mutable tables belong to a slot. */
 typedef struct kf_point_program {
@@ -71,6 +88,7 @@ struct sixel_metal_float32_kmeans_slot {
     id<MTLCommandBuffer> command;
     sixel_metal_srgb_transfer_t transfer;
     kf_geometry_t geometry;
+    kf_ward_scratch_t ward;
     size_t uploaded;
     unsigned int iterations, retries;
     uint64_t submitted;
@@ -148,6 +166,97 @@ failed:
     }
     [library release];
     return 0;
+}
+
+/* Build the Ward pipelines only for requests that oversplit. Metal's
+ * row search and merge ordering operate on float4 means at both precisions. */
+static int
+kf_prepare_ward(void)
+{
+    static NSString *const names[KF_WARD_STAGES] = {
+        @"ward_float32_refresh", @"ward_float32_seed", @"ward_rows",
+        @"ward_merge", @"ward_float32_replay"
+    };
+    NSMutableString *source;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    MTLCompileOptions *options;
+    NSError *error;
+    unsigned int i;
+
+    if (kf_ward_stages[KF_WARD_REPLAY] != nil)
+        return 1;
+    source = [NSMutableString string];
+    sixel_kmeans_metal_append_lloyd_shader((__bridge void *)source);
+    for (i = 0; i < sizeof(kf_ward_source) / sizeof(*kf_ward_source); ++i)
+        [source appendString:@(kf_ward_source[i])];
+    options = [MTLCompileOptions new];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    options.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+    error = nil;
+    library = [kf_device newLibraryWithSource:source options:options
+                                         error:&error];
+    [options release];
+    if (library != nil) {
+        for (i = 0; i < KF_WARD_STAGES; ++i) {
+            function = [library newFunctionWithName:names[i]];
+            if (function == nil)
+                break;
+            kf_ward_stages[i] = [kf_device
+                newComputePipelineStateWithFunction:function error:&error];
+            [function release];
+            if (kf_ward_stages[i] == nil)
+                break;
+        }
+        [library release];
+        if (i == KF_WARD_STAGES)
+            return 1;
+    }
+    sixel_trace_topic_message("palette_resident", "Metal FP32 Ward: %s",
+        error != nil ? [[error localizedDescription] UTF8String] :
+            "pipeline unavailable");
+    for (i = 0; i < KF_WARD_STAGES; ++i) {
+        [kf_ward_stages[i] release];
+        kf_ward_stages[i] = nil;
+    }
+    return 0;
+}
+
+static int
+kf_reserve(id<MTLBuffer> *slot, size_t bytes, MTLResourceOptions storage)
+{
+    id<MTLBuffer> buffer;
+
+    if ([*slot length] >= bytes)
+        return 1;
+    buffer = [kf_device newBufferWithLength:bytes options:storage];
+    if (buffer == nil)
+        return 0;
+    [*slot release];
+    *slot = buffer;
+    return 1;
+}
+
+static int
+kf_prepare_ward_slot(kf_ward_scratch_t *ward, unsigned int colors)
+{
+    id<MTLComputePipelineState> merge;
+
+    merge = kf_ward_stages[KF_WARD_MERGE];
+    ward->lane_count = sixel_ward_metal_merge_lanes(colors,
+        (unsigned int)merge.threadExecutionWidth,
+        (unsigned int)merge.maxTotalThreadsPerThreadgroup);
+    return ward->lane_count != 0 &&
+        kf_reserve(&ward->state, 5U * sizeof(uint32_t),
+                   MTLResourceStorageModeShared) &&
+        kf_reserve(&ward->means, 16U * colors, MTLResourceStorageModePrivate) &&
+        kf_reserve(&ward->moments, 16U * colors,
+                   MTLResourceStorageModePrivate) &&
+        kf_reserve(&ward->rows, 8U * colors, MTLResourceStorageModePrivate) &&
+        kf_reserve(&ward->pairs, sizeof(sixel_ward_pair_t) * colors,
+                   MTLResourceStorageModePrivate);
 }
 
 static kf_point_program_t *
@@ -246,12 +355,12 @@ kf_prepare_shifts(float *shifts, unsigned int diffuse, float strength)
 }
 
 static int
-kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot)
+kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot, unsigned int colors)
 {
     static size_t const sizes[KF_BUFFER_COUNT] = {
-        12 * KF_MAX_POINTS, 4 * KF_MAX_POINTS, 12 * KF_MAX_COLORS,
+        12 * KF_MAX_POINTS, 4 * KF_MAX_POINTS, 0,
         4 * KF_MAX_POINTS, 4 * KF_MAX_POINTS,
-        16 * KF_PART_GROUPS * KF_MAX_COLORS, 16 * KF_MAX_COLORS, 20,
+        0, 0, 20,
         4 * 17 * KF_PART_GROUPS, 24, 0, 28 * KF_MAX_POINTS, 256 * 4,
         9 * 4, 48 * (KF_MAX_POINTS / 64), 16, 8 * KF_MAX_POINTS,
         8 * KF_MAX_POINTS, 0, 0, 0, 0, 0, 256 * sizeof(float),
@@ -282,7 +391,12 @@ kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot)
                         (unsigned char)channel);
         }
     }
-    return 1;
+    return kf_reserve(&slot->buffers[KF_COLORS], colors * 12U,
+                      MTLResourceStorageModeShared) &&
+        kf_reserve(&slot->buffers[KF_PARTS], 16U * KF_PART_GROUPS * colors,
+                   MTLResourceStorageModePrivate) &&
+        kf_reserve(&slot->buffers[KF_SUMS], 16U * colors,
+                   MTLResourceStorageModePrivate);
 }
 
 static void
@@ -301,6 +415,83 @@ kf_pass(id<MTLComputeCommandEncoder> encoder, unsigned int stage,
     }
     // Later passes consume device writes, including the indirect counts.
     [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+}
+
+static void
+kf_iterate(id<MTLComputeCommandEncoder> encoder, id<MTLBuffer> dispatch,
+    unsigned int colors, unsigned int iterations)
+{
+    unsigned int i;
+
+    for (i = 0; i < iterations; ++i) {
+        kf_pass(encoder, KF_ASSIGN, 0, 128, 1, dispatch);
+        kf_pass(encoder, KF_PARTIAL, 0, 32, 2, dispatch);
+        kf_pass(encoder, KF_REDUCE, colors, 32, 0, dispatch);
+        kf_pass(encoder, KF_UPDATE, 1, 1, 0, dispatch);
+    }
+}
+
+static void
+kf_record_ward(id<MTLComputeCommandEncoder> encoder,
+    sixel_metal_float32_kmeans_slot_t *slot, id<MTLBuffer> dispatch)
+{
+    kf_ward_scratch_t const *ward;
+    kf_geometry_t const *g;
+    uint32_t limits[4];
+    NSUInteger row_width;
+
+    ward = &slot->ward;
+    g = &slot->geometry;
+    limits[0] = g->colors;
+    limits[1] = g->oversplit;
+    limits[2] = g->build_groups;
+    limits[3] = g->small_build_groups;
+    [encoder setBytes:limits length:sizeof(limits) atIndex:10];
+    [encoder setBuffer:ward->state offset:0 atIndex:11];
+    [encoder setComputePipelineState:kf_ward_stages[KF_WARD_REFRESH]];
+    [encoder dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+    [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    kf_pass(encoder, KF_ASSIGN, 0, 128, 1, dispatch);
+    kf_pass(encoder, KF_PARTIAL, 0, 32, 2, dispatch);
+    kf_pass(encoder, KF_REDUCE, g->oversplit, 32, 0, dispatch);
+
+    [encoder setBuffer:ward->means offset:0 atIndex:12];
+    [encoder setBuffer:ward->moments offset:0 atIndex:13];
+    [encoder setComputePipelineState:kf_ward_stages[KF_WARD_SEED]];
+    [encoder dispatchThreadgroups:MTLSizeMake((g->oversplit + 31U) / 32U, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+    [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+
+    row_width = kf_ward_stages[KF_WARD_ROWS].threadExecutionWidth;
+    [encoder setBuffer:ward->means offset:0 atIndex:0];
+    [encoder setBuffer:ward->rows offset:0 atIndex:1];
+    [encoder setBuffer:ward->state offset:0 atIndex:2];
+    [encoder setBuffer:ward->pairs offset:0 atIndex:3];
+    [encoder setComputePipelineState:kf_ward_stages[KF_WARD_ROWS]];
+    [encoder dispatchThreadgroups:MTLSizeMake(g->oversplit, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(row_width, 1, 1)];
+    [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    [encoder setComputePipelineState:kf_ward_stages[KF_WARD_MERGE]];
+    [encoder dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(ward->lane_count, 1, 1)];
+    [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+
+    [encoder setBuffer:slot->buffers[KF_COLORS] offset:0 atIndex:2];
+    [encoder setBuffer:dispatch offset:0 atIndex:8];
+    [encoder setBuffer:ward->pairs offset:0 atIndex:14];
+    [encoder setComputePipelineState:kf_ward_stages[KF_WARD_REPLAY]];
+    [encoder dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+    [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+
+    if (ward->iterations) {
+        [encoder setBuffer:slot->buffers[KF_POINTS] offset:0 atIndex:0];
+        [encoder setBuffer:slot->buffers[KF_WEIGHTS] offset:0 atIndex:1];
+        [encoder setBuffer:slot->buffers[KF_MEMBERS] offset:0 atIndex:3];
+        [encoder setBuffer:slot->buffers[KF_MAXIMA] offset:0 atIndex:8];
+        kf_iterate(encoder, dispatch, g->colors, ward->iterations);
+    }
 }
 
 static SIXELSTATUS
@@ -360,12 +551,10 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
         [encoder setBuffer:slot->buffers[KF_KEY_B] offset:0 atIndex:KF_KEY_B];
     }
     kf_pass(encoder, KF_SEED, 1, 1, 0, dispatch);
-    for (i = 0; i < slot->iterations; ++i) {
-        kf_pass(encoder, KF_ASSIGN, 0, 128, 1, dispatch);
-        kf_pass(encoder, KF_PARTIAL, 0, 32, 2, dispatch);
-        kf_pass(encoder, KF_REDUCE, g.colors, 32, 0, dispatch);
-        kf_pass(encoder, KF_UPDATE, 1, 1, 0, dispatch);
-    }
+    kf_iterate(encoder, dispatch, g.oversplit ? g.oversplit : g.colors,
+               slot->iterations);
+    if (g.oversplit)
+        kf_record_ward(encoder, slot, dispatch);
     if (slot->point != NULL) {
         // Read the device-written center count and dispatch the matching
         // lookup layout before applying the palette on this command.
@@ -437,6 +626,11 @@ sixel_palette_kmeans_metal_float32_slot_free(
         [slot->buffers[i] release];
     [slot->upload release];
     [slot->workspace release];
+    [slot->ward.state release];
+    [slot->ward.means release];
+    [slot->ward.moments release];
+    [slot->ward.rows release];
+    [slot->ward.pairs release];
     free(slot);
 }
 
@@ -466,7 +660,10 @@ sixel_palette_kmeans_metal_float32_submit(
             grid->count != (size_t)grid->columns * grid->rows ||
             !request->colors || request->colors > KF_MAX_COLORS ||
             (!isfinite(request->threshold) || request->threshold < 0.0f) ||
-            !request->iterations || request->iterations > 116U)
+            !request->iterations || request->iterations > 116U ||
+            (request->ward_colors && (request->ward_colors <= request->colors ||
+             request->ward_colors > SIXEL_WARD_MAX_CLUSTERS ||
+             request->ward_iterations > 30U)))
         return SIXEL_FALSE;
     memset(&g, 0, sizeof(g));
     g.width = grid->width;
@@ -475,6 +672,8 @@ sixel_palette_kmeans_metal_float32_submit(
     g.pixels = grid->width * grid->height;
     g.samples = (uint32_t)grid->count;
     g.colors = request->colors;
+    g.oversplit = request->ward_colors;
+    slot->ward.iterations = request->ward_iterations;
     g.minimum = request->minimum_iterations;
     g.threshold = request->threshold;
     g.byte_input = request->pixelformat == SIXEL_PIXELFORMAT_RGB888;
@@ -534,8 +733,13 @@ sixel_palette_kmeans_metal_float32_submit(
                 slot->builder_lanes <=
                     slot->point->passes[0].maxTotalThreadsPerThreadgroup;
         }
+        if (ready && g.oversplit)
+            ready = kf_prepare_ward();
         pthread_mutex_unlock(&kf_lock);
-        if (!ready || !kf_prepare_slot(slot))
+        if (!ready || !kf_prepare_slot(slot, g.oversplit > g.colors ?
+                g.oversplit : g.colors) ||
+                (g.oversplit && !kf_prepare_ward_slot(&slot->ward,
+                                                     g.oversplit)))
             return SIXEL_FALSE;
 
         if ([slot->workspace length] < workspace) {
@@ -667,8 +871,8 @@ sixel_palette_kmeans_metal_float32_collect(
     float *palette, unsigned int *colors, int *retry_srgb)
 {
     id<MTLCommandBuffer> command;
-    uint32_t const *result, *params, *repair, *rechecks;
-    unsigned int repaired, publish;
+    uint32_t const *result, *params, *repair, *rechecks, *ward;
+    unsigned int repaired, publish, primary_iterations;
     uint64_t returned;
     SIXELSTATUS status;
 
@@ -688,6 +892,9 @@ sixel_palette_kmeans_metal_float32_collect(
             result = [slot->buffers[KF_STATE] contents];
             params = [slot->buffers[KF_PARAMS] contents];
             rechecks = [slot->buffers[KF_RECHECKS] contents];
+            ward = slot->geometry.oversplit ? [slot->ward.state contents] :
+                NULL;
+            primary_iterations = ward != NULL ? ward[4] : result[1];
             /* Positional strength was resolved for the requested count. */
             publish = !result[2] && params[1] &&
                 params[1] <= slot->geometry.colors &&
@@ -699,10 +906,18 @@ sixel_palette_kmeans_metal_float32_collect(
                 "submissions=%u|waits=%u|intermediate_readbacks=%u|gpu_ms=%.3f"
                 "|lookup=%s|dither=%s|colors=%u|rechecks=%u|published=%u",
                 slot->geometry.pixels, slot->geometry.samples, params[0],
-                result[1], slot->uploaded, slot->geometry.linear, result[2],
+                primary_iterations, slot->uploaded, slot->geometry.linear,
+                result[2],
                 slot->retries + 1, slot->retries + 1, slot->retries,
                 ([command GPUEndTime] - [command GPUStartTime]) * 1000,
                 slot->lookup, slot->dither, params[1], rechecks[0], publish);
+            if (ward != NULL) {
+                sixel_trace_topic_message("palette_resident",
+                    "LSXKMF32WARD1|oversplit=%u|initial=%u|merges=%u|"
+                    "target=%u|primary_iterations=%u|refine_iterations=%u",
+                    slot->geometry.oversplit, ward[2], ward[1],
+                    slot->geometry.colors, ward[4], ward[2] ? result[1] : 0U);
+            }
             if (slot->trace)
                 sixel_trace_topic_message("playback_pipeline",
                     "LSXKMF32COLLECT1|slot=%p|submitted=%.9f|returned=%.9f|"

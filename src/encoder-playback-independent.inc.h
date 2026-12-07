@@ -702,8 +702,9 @@ sixel_encoder_frame_pipeline_run_deferred(
     diffusion_ahead = encoder->sixdelta_enabled &&
         sixel_gpu_retained_metal_float32_supports_solve(encoder->lut_policy,
             encoder->method_for_diffuse);
-    /* S can publish a history-free diffusion result. R
-     * advances the retained plane before E serializes its RGB101 image. */
+    /* S can publish a history-free diffusion result or collect a resident
+     * K-means command, including Ward, from its per-frame Metal slot. R
+     * advances any retained plane before E serializes the RGB101 image. */
     float32 = encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
@@ -711,7 +712,12 @@ sixel_encoder_frame_pipeline_run_deferred(
         encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
         ((encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
           encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
-         diffusion_ahead) &&
+         diffusion_ahead ||
+         (!encoder->sixdelta_enabled &&
+          encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE &&
+          encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+          sixel_encoding_planner_metal_kmeans_point(encoder->lut_policy,
+              encoder->method_for_diffuse))) &&
         encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
         encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
         encoder->presentation == NULL && encoder->progressive_context == NULL &&
