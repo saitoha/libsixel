@@ -79,6 +79,12 @@ kernel void delaunay_f32_build_voxels(
         corner = select(lo, hi, delta > 0.0f);
         margin = dot(delta, delta) - 2.0f * dot(delta, corner - other);
         if (margin > 0x1p-17f) continue;
+        // Dense cells get little pruning. Stop building their bitsets and
+        // use a full scan so near-duplicate palettes bound the builder work.
+        if (count == 32u) {
+            voxels[cell] = uint2(seed | (colors << 8u), 0u);
+            return;
+        }
         masks[i >> 5u] |= 1u << (i & 31u);
         if (count < 8u)
             packed[count >> 2u] |= i << ((count & 3u) * 8u);
@@ -129,6 +135,7 @@ static uint delaunay_dither_find(float3 q, constant packed_float3 *palette,
     uint edge = delaunay_dither_edge(colors);
     uint cells = edge * edge * edge;
     bool bounded = voxels[cells].x != 0u;
+    bool scan = true;
     uint winner = colors;
     float best = INFINITY, next = INFINITY;
     if (bounded && all(q >= -delaunay_dither_border) &&
@@ -142,8 +149,10 @@ static uint delaunay_dither_find(float3 q, constant packed_float3 *palette,
         winner = header & 255u;
         uint count = header >> 8u;
         if (count == 0u) return winner;
-        best = delaunay_dither_score(q - float3(palette[winner]));
-        if (count <= 8u) {
+        scan = count == colors;
+        if (!scan)
+            best = delaunay_dither_score(q - float3(palette[winner]));
+        if (!scan && count <= 8u) {
             uint ids = voxel.y;
             for (uint i = 0u; i < min(count, 4u); ++i) {
                 delaunay_dither_compare(q, palette, ids & 255u,
@@ -158,7 +167,7 @@ static uint delaunay_dither_find(float3 q, constant packed_float3 *palette,
                     ids >>= 8u;
                 }
             }
-        } else {
+        } else if (!scan) {
             for (uint word = 0u; word < (colors + 31u) / 32u; ++word) {
                 uint mask = row[word];
                 while (mask != 0u) {
@@ -168,7 +177,8 @@ static uint delaunay_dither_find(float3 q, constant packed_float3 *palette,
                 }
             }
         }
-    } else {
+    }
+    if (scan) {
 #if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
         if (!bounded || !all(isfinite(q)) || any(abs(q) > 0x1p60f))
             return colors;
