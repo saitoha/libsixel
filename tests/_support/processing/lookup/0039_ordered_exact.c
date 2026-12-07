@@ -505,6 +505,61 @@ end:
 }
 
 static int
+vptree_cell_seed_exact(void)
+{
+    static unsigned char const queries[][3] = {
+        {8, 0, 0}, {4, 0, 0}, {1, 0, 0}, {4, 0, 0}
+    };
+    sixel_lookup_policy_prepare_request_t request;
+    sixel_lookup_policy_interface_t *policy;
+    sixel_allocator_t *allocator;
+    unsigned char palette[64][3];
+    size_t i;
+    int expected, actual, result;
+
+    if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL,
+                                         NULL))) {
+        return EXIT_FAILURE;
+    }
+    policy = ordered_exact_create("lookup/vptree.8bit", allocator);
+    if (policy == NULL) {
+        sixel_allocator_unref(allocator);
+        return EXIT_FAILURE;
+    }
+    memset(palette, 128, sizeof(palette));
+    memset(palette[5], 0, 3);
+    memset(palette[10], 0, 3);
+    palette[10][0] = 8;
+    memset(&request, 0, sizeof(request));
+    request.palette = palette[0];
+    request.depth = 3;
+    request.reqcolor = 64;
+    request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
+    request.allocator = allocator;
+    result = EXIT_FAILURE;
+    if (SIXEL_FAILED(policy->vtbl->prepare(policy, &request))) {
+        goto end;
+    }
+
+    /* The first miss teaches index 10. The next miss has a distant
+     * caller hint and must still find the lower-index tie at index 5.
+     * The last query is an exact memo hit and skips the cell entirely. */
+    for (i = 0; i < sizeof(queries) / sizeof(queries[0]); ++i) {
+        fprintf(stderr, "vptree-cell-case=%d\n", (int)i);
+        actual = policy->vtbl->map_pixel_hint(policy, queries[i], 63);
+        expected = ordered_exact_byte_oracle(palette[0], 64, queries[i]);
+        if (actual != expected) {
+            goto end;
+        }
+    }
+    result = EXIT_SUCCESS;
+end:
+    policy->vtbl->unref(policy);
+    sixel_allocator_unref(allocator);
+    return result;
+}
+
+static int
 ordered_exact_key_compare(void const *left, void const *right)
 {
     uint32_t a, b;
@@ -589,6 +644,9 @@ test_lookup_0039_ordered_exact(int argc, char **argv)
     }
     if (argc > 1 && strcmp(argv[1], "vptree-dotprod-hint") == 0) {
         return vptree_dotprod_hint_exact();
+    }
+    if (argc > 1 && strcmp(argv[1], "vptree-cell-seed") == 0) {
+        return vptree_cell_seed_exact();
     }
     if (argc > 2 && strcmp(argv[1], "vptree-cold8") == 0) {
         return vptree_cold8_exact(strcmp(argv[2], "i8mm") == 0);
