@@ -2538,7 +2538,7 @@ int test_lookup_0014_hint_contract(int argc, char **argv);
 int test_lookup_0015_batch_contract(int argc, char **argv);
 int test_lookup_0016_auto_dither(int argc, char **argv);
 int test_lookup_0017_none_batch_fences(int argc, char **argv);
-int test_lookup_none_positional_batch(int argc, char **argv);
+int test_lookup_none_cpu_dither_exact(int argc, char **argv);
 int test_lookup_0018_float_batch_exact(int argc, char **argv);
 int test_lookup_0019_float_simd_distance(int argc, char **argv);
 int test_lookup_0020_float_workspace_failure(int argc, char **argv);
@@ -11217,7 +11217,7 @@ static test_entry_t const test_entries[] = {
     { "lookup/0017_none_batch_fences",
       test_lookup_0017_none_batch_fences },
     { "lookup/none/0016_positional_batch",
-      test_lookup_none_positional_batch },
+      test_lookup_none_cpu_dither_exact },
     { "lookup/0018_float_batch_exact",
       test_lookup_0018_float_batch_exact },
     { "lookup/0019_float_simd_distance",

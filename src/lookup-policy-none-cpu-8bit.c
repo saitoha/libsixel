@@ -53,19 +53,19 @@ typedef struct sixel_lookup_policy_none_8bit_object {
     int depth;
     int reqcolor;
     int trace_lookup;
+    int trace_point;
 #if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
     int kernel;
-    union {
+#endif
 #if SIXEL_SIMD_NEON_DOTPROD
-        uint32_t dotprod[SIXEL_PALETTE_MAX];
+    int point_dotprod;
+    uint32_t dotprod[SIXEL_PALETTE_MAX];
 #endif
 #if SIXEL_SIMD_NEON_I8MM
-        struct {
-            uint64_t colors[SIXEL_PALETTE_MAX];
-            uint64_t bias[SIXEL_PALETTE_MAX / 2];
-        } i8mm;
-#endif
-    } packed;
+    struct {
+        uint64_t colors[SIXEL_PALETTE_MAX];
+        uint64_t bias[SIXEL_PALETTE_MAX / 2];
+    } i8mm;
 #endif
 } sixel_lookup_policy_none_8bit_object_t;
 
@@ -180,12 +180,32 @@ sixel_lookup_policy_none_8bit_prepare(
     object->depth = request->depth;
     object->reqcolor = request->reqcolor;
     object->trace_lookup = sixel_trace_topic_is_enabled("lookup_cpu");
+    object->trace_point = sixel_trace_topic_is_enabled("lookup_cpu_point");
+#if SIXEL_SIMD_NEON_DOTPROD
+    object->point_dotprod = 0;
+#endif
 
 #if SIXEL_SIMD_NEON_DOTPROD || SIXEL_SIMD_NEON_I8MM
     object->kernel = SIXEL_LOOKUP_NONE_SCALAR;
     if (request->pixelformat != SIXEL_PIXELFORMAT_RGB888 || object->depth != 3
             || object->reqcolor < 4 || object->reqcolor > SIXEL_PALETTE_MAX) {
         return SIXEL_OK;
+    }
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD
+    if (sixel_cpu_neon_dotprod_available()) {
+        object->kernel = SIXEL_LOOKUP_NONE_DOTPROD;
+        object->point_dotprod = 1;
+        for (i = 0; i < object->reqcolor; ++i) {
+            left = object->palette + 3 * i;
+            object->dotprod[i] =
+                sixel_lookup_rgb8_pack(left) | ((uint32_t)i << 24);
+        }
+        /* Pad the last point-search group with the final valid candidate.
+         * Its original index remains intact, including palette index 255. */
+        for (; (i & 3) != 0; ++i) {
+            object->dotprod[i] = object->dotprod[object->reqcolor - 1];
+        }
     }
 #endif
 #if SIXEL_SIMD_NEON_I8MM
@@ -197,28 +217,45 @@ sixel_lookup_policy_none_8bit_prepare(
             partner = i + 1 < object->reqcolor ? i + 1 : i;
             left = object->palette + 3 * i;
             right = object->palette + 3 * partner;
-            object->packed.i8mm.colors[i] = sixel_lookup_rgb8_pack(left);
-            object->packed.i8mm.colors[i + 1] = sixel_lookup_rgb8_pack(right);
-            object->packed.i8mm.bias[i / 2] = sixel_lookup_rgb8_pair(
+            object->i8mm.colors[i] = sixel_lookup_rgb8_pack(left);
+            object->i8mm.colors[i + 1] = sixel_lookup_rgb8_pack(right);
+            object->i8mm.bias[i / 2] = sixel_lookup_rgb8_pair(
                 sixel_lookup_rgb8_bias(left) | (uint32_t)i,
                 sixel_lookup_rgb8_bias(right) | (uint32_t)partner);
-        }
-        return SIXEL_OK;
-    }
-#endif
-#if SIXEL_SIMD_NEON_DOTPROD
-    if (sixel_cpu_neon_dotprod_available()) {
-        object->kernel = SIXEL_LOOKUP_NONE_DOTPROD;
-        for (i = 0; i < object->reqcolor; ++i) {
-            left = object->palette + 3 * i;
-            object->packed.dotprod[i] =
-                sixel_lookup_rgb8_pack(left) | ((uint32_t)i << 24);
         }
     }
 #endif
 
     return SIXEL_OK;
 }
+
+#if SIXEL_SIMD_NEON_DOTPROD
+/* Accel: LOOKUP-NONE neon */
+SIXEL_TARGET_NEON_DOTPROD
+static int
+sixel_lookup_policy_none_point_dotprod(unsigned char const *pixel,
+    uint32_t const *palette, int ncolors)
+{
+    uint8x16_t query, delta;
+    uint32x4_t colors, distance, keys, minimum;
+    int i;
+
+    query = vreinterpretq_u8_u32(vdupq_n_u32(sixel_lookup_rgb8_pack(pixel)));
+    minimum = vdupq_n_u32(UINT32_MAX);
+    for (i = 0; i < ncolors; i += 4) {
+        colors = vld1q_u32(palette + i);
+        delta = vabdq_u8(query, vreinterpretq_u8_u32(colors));
+        /* Clear the index byte before squaring. Put it in the final key
+         * so the vector reduction preserves the first palette index at ties. */
+        delta = vreinterpretq_u8_u32(vandq_u32(
+            vreinterpretq_u32_u8(delta), vdupq_n_u32(0xffffffU)));
+        distance = vdotq_u32(vdupq_n_u32(0), delta, delta);
+        keys = vsliq_n_u32(vshrq_n_u32(colors, 24), distance, 8);
+        minimum = vminq_u32(minimum, keys);
+    }
+    return (int)(vminvq_u32(minimum) & 255U);
+}
+#endif
 
 static int
 sixel_lookup_policy_none_map_pixel_8bit(
@@ -238,6 +275,20 @@ sixel_lookup_policy_none_map_pixel_8bit(
         return 0;
     }
 
+#if SIXEL_SIMD_NEON_DOTPROD
+    if (object->point_dotprod) {
+        if (object->trace_point) {
+            sixel_trace_topic_message("lookup_cpu_point",
+                "policy=none point=dotprod");
+        }
+        return sixel_lookup_policy_none_point_dotprod(
+            pixel, object->dotprod, object->reqcolor);
+    }
+#endif
+    if (object->trace_point) {
+        sixel_trace_topic_message("lookup_cpu_point",
+            "policy=none point=scalar");
+    }
     return sixel_lookup_policy_none_map_core(pixel,
                                              object->depth,
                                              object->palette,
@@ -255,8 +306,7 @@ sixel_lookup_policy_none_map_pixel_hint_8bit(
     return sixel_lookup_policy_none_map_pixel_8bit(policy, pixel);
 }
 
-/* Only the bulk interface amortizes the packed palette search. Point and
- * hinted queries retain the generic exhaustive distance calculation. */
+/* The bulk interface evaluates several independent queries per group. */
 static void
 sixel_lookup_policy_none_map_pixels_8bit(
     sixel_lookup_policy_interface_t const *policy,
@@ -285,7 +335,7 @@ sixel_lookup_policy_none_map_pixels_8bit(
                         (int)n, object->reqcolor);
                 }
                 sixel_lookup_rgb8_i8mm(pixels, n, pixel_stride,
-                    object->packed.i8mm.colors, object->packed.i8mm.bias,
+                    object->i8mm.colors, object->i8mm.bias,
                     (object->reqcolor + 1) / 2, result, result_stride);
             } else
 #endif
@@ -297,7 +347,7 @@ sixel_lookup_policy_none_map_pixels_8bit(
                         (int)n, object->reqcolor);
                 }
                 sixel_lookup_rgb8_dotprod(pixels, n, pixel_stride,
-                    object->packed.dotprod, object->reqcolor, result,
+                    object->dotprod, object->reqcolor, result,
                     result_stride);
 #endif
             }
