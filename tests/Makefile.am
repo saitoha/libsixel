@@ -3826,6 +3826,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0012_LOOKUP_BATCH_CONTRACT \
     -DBUILD_TEST_0013_LOOKUP_AUTO_DITHER \
     -DBUILD_TEST_0003_LOOKUP_NONE_BATCH_FENCES \
+    -DBUILD_TEST_0016_NONE_CPU_A_DITHER_BATCH \
     -DBUILD_TEST_0014_LOOKUP_FLOAT_BATCH_EXACT \
     -DBUILD_TEST_0015_LOOKUP_FLOAT_SIMD_DISTANCE \
     -DBUILD_TEST_0016_LOOKUP_FLOAT_WORKSPACE_FAILURE \
@@ -6990,6 +6991,7 @@ test_runner_SOURCES = \
     lookup/dispatch/0012_lookup_batch_contract.c \
     lookup/dispatch/0013_lookup_auto_dither.c \
     lookup/none/0003_lookup_none_batch_fences.c \
+    lookup/none/0016_none_cpu_a_dither_batch.c \
     lookup/dispatch/0016_lookup_float_workspace_failure.c \
     _support/processing/lookup/0021_delaunay_byte_exact.c \
     lookup/delaunay/0014_delaunay_byte_bulk.c \

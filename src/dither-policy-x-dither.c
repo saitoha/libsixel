@@ -176,6 +176,9 @@ sixel_dither_apply_x_dither_8bit(sixel_dither_t *dither,
                                  )
 {
     int lookup_hint;
+    int use_batch, batch_start;
+    size_t batch_count;
+    unsigned char batch[SIXEL_DITHER_POSITIONAL_BATCH_RGB8 * 3];
     int serpentine;
     int y;
     int absolute_y;
@@ -254,7 +257,12 @@ sixel_dither_apply_x_dither_8bit(sixel_dither_t *dither,
         use_transparent_fence = 1;
     }
 
-
+    use_batch = sixel_dither_positional_can_batch_rgb8(
+        dither, context->lookup_policy, context->pixelformat, context->depth,
+        context->width, context->band_origin, context->output_start,
+        use_transparent_fence);
+    batch_count = 0;
+    batch_start = 0;
     lookup_hint = -1;
     for (y = 0; y < context->height; ++y) {
         absolute_y = context->band_origin + y;
@@ -293,7 +301,7 @@ sixel_dither_apply_x_dither_8bit(sixel_dither_t *dither,
             record_result =
                 absolute_y >= context->output_start ? 1 : 0;
             is_6delta_keep = 0;
-            if (!compare_query && absolute_y >= 0) {
+            if (!use_batch && !compare_query && absolute_y >= 0) {
                 is_6delta_keep =
                     sixel_dither_pipeline_6delta_try_keep_rgb888(
                         dither,
@@ -320,6 +328,24 @@ sixel_dither_apply_x_dither_8bit(sixel_dither_t *dither,
                         x, absolute_y, d, strength) * 32.0f);
                 quantized[d] = (unsigned char)(
                     val < 0 ? 0 : val > 255 ? 255 : val);
+            }
+
+            if (use_batch) {
+                /* Keep the original noise coordinates and scan order.
+                 * Publish every batch before notifying row completion. */
+                if (batch_count == 0) {
+                    batch_start = pos;
+                }
+                memcpy(batch + 3 * batch_count, quantized, 3);
+                ++batch_count;
+                if (batch_count == SIXEL_DITHER_POSITIONAL_BATCH_RGB8
+                        || x + step == end) {
+                    context->lookup_policy->vtbl->map_pixels(
+                        context->lookup_policy, batch, batch_count, 3,
+                        context->result + batch_start, step, NULL);
+                    batch_count = 0;
+                }
+                continue;
             }
 
             /* Query mode applies the same perturbed sample at both gates.
