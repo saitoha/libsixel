@@ -294,13 +294,26 @@ sixel_lookup_vptree_8bit_prepare_rgb_neighbors(sixel_lookup_vptree_8bit_t *tree)
 {
     sixel_lookup_vptree_8bit_neighbor_t *list;
     uint32_t keys[SIXEL_PALETTE_MAX];
+    uint32_t const *row_palette;
+#if SIXEL_SIMD_NEON_DOTPROD
+    uint32_t packed_palette[SIXEL_PALETTE_MAX];
+#endif
     uint32_t *bounds, *colors;
     uint32_t key;
     unsigned char const *rgb;
     int index, other, candidate, packed_position, nearest_pos;
 
+    row_palette = NULL;
+#if SIXEL_SIMD_NEON_DOTPROD
+    if (tree->dotprod && tree->ncolors >= 4) {
+        sixel_lookup_ordered_pack_palette(tree->palette, tree->ncolors,
+                                          packed_palette);
+        row_palette = packed_palette;
+    }
+#endif
     for (index = 0; index < tree->ncolors; ++index) {
-        sixel_lookup_ordered_row(tree->palette, tree->ncolors, index, keys);
+        sixel_lookup_ordered_row(tree->palette, tree->ncolors, index, keys,
+                                 row_palette);
         /* A duplicate can precede the center at distance zero. The first
          * key other than the center supplies the same radius as a scan. */
         nearest_pos = (keys[0] & 255U) == (uint32_t)index;
