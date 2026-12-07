@@ -727,6 +727,8 @@ runs:
     - name: Build and test (Autotools, msys2)
       if: ${{ fromJSON(inputs.matrix_json).buildtool == 'autotools' && fromJSON(inputs.matrix_json).exec_type == 'msys2' }}
       shell: msys2 {0}
+      env:
+        CI_MATRIX_LABEL: ${{ fromJSON(inputs.matrix_json).label || '' }}
       run: |
         set -exv
         MSVC_BIN_PATH="$(cygpath -u -p "$MSVC_PATH")"
@@ -736,9 +738,15 @@ runs:
         if test "${{ fromJSON(inputs.matrix_json).skip_initial_build || 'false' }}" != true; then
           ${{ fromJSON(inputs.matrix_json).make || 'make' }} -j"${{ steps.autotools_jobs.outputs.count }}" V=1
         fi
+        test_jobs="${{ steps.autotools_jobs.outputs.count }}"
+        case "$MSYSTEM:$CI_MATRIX_LABEL" in
+          # Separate shards keep coverage parallel without concurrent tests
+          # writing the same libgcov profile within a build.
+          MSYS:Autotools-msys2-msys-gcc-coverage-*) test_jobs=1 ;;
+        esac
         # The extracted distcheck tree must configure with the selected tools.
         ${{ fromJSON(inputs.matrix_json).setup_prefix || '' }} \
-        ${{ fromJSON(inputs.matrix_json).make || 'make' }} -j"${{ steps.autotools_jobs.outputs.count }}" \
+        ${{ fromJSON(inputs.matrix_json).make || 'make' }} -j"$test_jobs" \
           SIXEL_TEST_SHARD=${{ fromJSON(inputs.matrix_json).test_shard || '' }} \
           ${{ fromJSON(inputs.matrix_json).check_target || 'check' }}
 
