@@ -26,8 +26,56 @@
 #include "config.h"
 #endif
 
+#include "simd-config.h"
+
+#include "cpu.h"
 #include "dither-common-pipeline.h"
 #include "timeline-logger.h"
+
+int
+sixel_dither_positional_can_batch_rgb8(
+    sixel_dither_t const *dither, sixel_lookup_policy_interface_t const *lookup,
+    int pixelformat, int depth, int width, int band_origin, int output_start,
+    int transparent)
+{
+#if SIXEL_SIMD_NEON_I8MM || SIXEL_SIMD_NEON_DOTPROD
+    int colors;
+
+    /* Point traversal owns clipped, transparent and retained-plane rows.
+     * Only the exhaustive byte lookup can ignore previous-color hints. */
+    if (transparent || dither->pipeline_6delta_enabled || band_origin < 0
+            || band_origin < output_start || width < 4 || depth != 3
+            || pixelformat != SIXEL_PIXELFORMAT_RGB888
+            || lookup->vtbl->get_kind == NULL
+            || lookup->vtbl->map_pixels == NULL
+            || lookup->vtbl->get_kind(lookup) != SIXEL_LUT_POLICY_NONE) {
+        return 0;
+    }
+    colors = sixel_dither_lookup_ncolors(dither);
+    if (colors < 4 || colors > SIXEL_PALETTE_MAX) {
+        return 0;
+    }
+#if SIXEL_SIMD_NEON_I8MM
+    if (sixel_cpu_neon_i8mm_available()) {
+        return 1;
+    }
+#endif
+#if SIXEL_SIMD_NEON_DOTPROD
+    return sixel_cpu_neon_dotprod_available();
+#endif
+#else
+    (void)dither;
+    (void)lookup;
+    (void)pixelformat;
+    (void)depth;
+    (void)width;
+    (void)band_origin;
+    (void)output_start;
+    (void)transparent;
+#endif
+    return 0;
+}
+
 
 static void
 sixel_dither_pipeline_apply_keycolor_row(sixel_dither_t *dither, int row_index)

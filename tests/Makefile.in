@@ -1115,6 +1115,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	lookup/dispatch/0012_lookup_batch_contract.c \
 	lookup/dispatch/0013_lookup_auto_dither.c \
 	lookup/none/0003_lookup_none_batch_fences.c \
+	lookup/none/0016_none_cpu_a_dither_batch.c \
 	lookup/dispatch/0016_lookup_float_workspace_failure.c \
 	_support/processing/lookup/0021_delaunay_byte_exact.c \
 	lookup/delaunay/0014_delaunay_byte_bulk.c \
@@ -2541,6 +2542,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/dispatch/test_runner-0012_lookup_batch_contract.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/dispatch/test_runner-0013_lookup_auto_dither.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/none/test_runner-0003_lookup_none_batch_fences.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/none/test_runner-0016_none_cpu_a_dither_batch.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/dispatch/test_runner-0016_lookup_float_workspace_failure.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/processing/lookup/test_runner-0021_delaunay_byte_exact.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/delaunay/test_runner-0014_delaunay_byte_bulk.$(OBJEXT) \
@@ -5430,6 +5432,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	lookup/none/$(DEPDIR)/test_runner-0006_gpu_none_fractional_cache.Po \
 	lookup/none/$(DEPDIR)/test_runner-0010_metal_rgbf32_indexes.Po \
 	lookup/none/$(DEPDIR)/test_runner-0011_metal_rgbf32_playback_delta.Po \
+	lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Po \
 	lookup/ordered/$(DEPDIR)/test_runner-0001_ordered_exact.Po \
 	lookup/ordered/$(DEPDIR)/test_runner-0002_ordered_cache_transitions.Po \
 	lookup/ordered/$(DEPDIR)/test_runner-0003_ordered_parallel_cache.Po \
@@ -9811,6 +9814,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0012_LOOKUP_BATCH_CONTRACT \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0013_LOOKUP_AUTO_DITHER \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0003_LOOKUP_NONE_BATCH_FENCES \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0016_NONE_CPU_A_DITHER_BATCH \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0014_LOOKUP_FLOAT_BATCH_EXACT \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0015_LOOKUP_FLOAT_SIMD_DISTANCE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0016_LOOKUP_FLOAT_WORKSPACE_FAILURE \
@@ -13003,6 +13007,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/dispatch/0012_lookup_batch_contract.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/dispatch/0013_lookup_auto_dither.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/none/0003_lookup_none_batch_fences.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/none/0016_none_cpu_a_dither_batch.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/dispatch/0016_lookup_float_workspace_failure.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/processing/lookup/0021_delaunay_byte_exact.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/delaunay/0014_delaunay_byte_bulk.c \
@@ -23701,6 +23706,9 @@ lookup/dispatch/test_runner-0013_lookup_auto_dither.$(OBJEXT):  \
 lookup/none/test_runner-0003_lookup_none_batch_fences.$(OBJEXT):  \
 	lookup/none/$(am__dirstamp) \
 	lookup/none/$(DEPDIR)/$(am__dirstamp)
+lookup/none/test_runner-0016_none_cpu_a_dither_batch.$(OBJEXT):  \
+	lookup/none/$(am__dirstamp) \
+	lookup/none/$(DEPDIR)/$(am__dirstamp)
 lookup/dispatch/test_runner-0016_lookup_float_workspace_failure.$(OBJEXT):  \
 	lookup/dispatch/$(am__dirstamp) \
 	lookup/dispatch/$(DEPDIR)/$(am__dirstamp)
@@ -29143,6 +29151,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0006_gpu_none_fractional_cache.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0010_metal_rgbf32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0011_metal_rgbf32_playback_delta.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/ordered/$(DEPDIR)/test_runner-0001_ordered_exact.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/ordered/$(DEPDIR)/test_runner-0002_ordered_cache_transitions.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/ordered/$(DEPDIR)/test_runner-0003_ordered_parallel_cache.Po@am__quote@ # am--include-marker
@@ -42127,6 +42136,20 @@ lookup/none/test_runner-0003_lookup_none_batch_fences.obj: lookup/none/0003_look
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/none/0003_lookup_none_batch_fences.c' object='lookup/none/test_runner-0003_lookup_none_batch_fences.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/none/test_runner-0003_lookup_none_batch_fences.obj `if test -f 'lookup/none/0003_lookup_none_batch_fences.c'; then $(CYGPATH_W) 'lookup/none/0003_lookup_none_batch_fences.c'; else $(CYGPATH_W) '$(srcdir)/lookup/none/0003_lookup_none_batch_fences.c'; fi`
+
+lookup/none/test_runner-0016_none_cpu_a_dither_batch.o: lookup/none/0016_none_cpu_a_dither_batch.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/none/test_runner-0016_none_cpu_a_dither_batch.o -MD -MP -MF lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Tpo -c -o lookup/none/test_runner-0016_none_cpu_a_dither_batch.o `test -f 'lookup/none/0016_none_cpu_a_dither_batch.c' || echo '$(srcdir)/'`lookup/none/0016_none_cpu_a_dither_batch.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Tpo lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/none/0016_none_cpu_a_dither_batch.c' object='lookup/none/test_runner-0016_none_cpu_a_dither_batch.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/none/test_runner-0016_none_cpu_a_dither_batch.o `test -f 'lookup/none/0016_none_cpu_a_dither_batch.c' || echo '$(srcdir)/'`lookup/none/0016_none_cpu_a_dither_batch.c
+
+lookup/none/test_runner-0016_none_cpu_a_dither_batch.obj: lookup/none/0016_none_cpu_a_dither_batch.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/none/test_runner-0016_none_cpu_a_dither_batch.obj -MD -MP -MF lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Tpo -c -o lookup/none/test_runner-0016_none_cpu_a_dither_batch.obj `if test -f 'lookup/none/0016_none_cpu_a_dither_batch.c'; then $(CYGPATH_W) 'lookup/none/0016_none_cpu_a_dither_batch.c'; else $(CYGPATH_W) '$(srcdir)/lookup/none/0016_none_cpu_a_dither_batch.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Tpo lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/none/0016_none_cpu_a_dither_batch.c' object='lookup/none/test_runner-0016_none_cpu_a_dither_batch.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/none/test_runner-0016_none_cpu_a_dither_batch.obj `if test -f 'lookup/none/0016_none_cpu_a_dither_batch.c'; then $(CYGPATH_W) 'lookup/none/0016_none_cpu_a_dither_batch.c'; else $(CYGPATH_W) '$(srcdir)/lookup/none/0016_none_cpu_a_dither_batch.c'; fi`
 
 lookup/dispatch/test_runner-0016_lookup_float_workspace_failure.o: lookup/dispatch/0016_lookup_float_workspace_failure.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/dispatch/test_runner-0016_lookup_float_workspace_failure.o -MD -MP -MF lookup/dispatch/$(DEPDIR)/test_runner-0016_lookup_float_workspace_failure.Tpo -c -o lookup/dispatch/test_runner-0016_lookup_float_workspace_failure.o `test -f 'lookup/dispatch/0016_lookup_float_workspace_failure.c' || echo '$(srcdir)/'`lookup/dispatch/0016_lookup_float_workspace_failure.c

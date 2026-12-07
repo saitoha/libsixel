@@ -33,6 +33,14 @@
 extern "C" {
 #endif
 
+enum { SIXEL_DITHER_POSITIONAL_BATCH_RGB8 = 32 };
+
+int
+sixel_dither_positional_can_batch_rgb8(
+    sixel_dither_t const *dither, sixel_lookup_policy_interface_t const *lookup,
+    int pixelformat, int depth, int width, int band_origin, int output_start,
+    int transparent);
+
 /* Resolve only the automatic amplitude. Numeric CLI/environment overrides
  * remain absolute amplitudes and are applied by the consuming policy.
  * Preserve the 256-color defaults and increase smoothly as paintable colors
