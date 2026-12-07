@@ -15,6 +15,7 @@
 #include "dither-policy-sierra2-metal-8bit.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
+#include "compat_stub.h"
 #include "palette.h"
 #include "sixel_atomic.h"
 #include "delta-residual.h"
@@ -34,7 +35,8 @@ typedef struct sierra2_gpu_params {
     uint32_t batch_stage;
     uint32_t serpentine, clamp_hard;
     float deadzone, clamp_lower, clamp_upper;
-    uint32_t variable, fused_output, opaque;
+    uint32_t variable, fused_output, opaque, source_split;
+    uint32_t retained_stride, retained_x, retained_y;
 } sierra2_gpu_params_t;
 
 typedef struct sierra2_gpu_plan {
@@ -540,19 +542,21 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
     sixel_frame_pixels_view_t source;
     sixel_frame_transparency_t transparency;
     sixel_retained_read_view_t baseline;
+    sixel_retained_gpu_read_view_t retained;
     sixel_gpu_lookup_binding_interface_t *binding;
     sixel_gpu_lookup_binding_view_t binding_view;
     sixel_gpu_lookup_build_pass_t const *pass;
-    id<MTLBuffer> workspace, input;
+    id<MTLBuffer> workspace, prefix, retained_rgb, retained_valid;
     id<MTLBuffer> frame_indexes, frame_skip;
     id<MTLCommandBuffer> commands;
     id<MTLComputeCommandEncoder> encoder;
     id<MTLComputePipelineState> pipeline;
     sierra2_gpu_params_t params;
     size_t pixels, i, y, offset, count, threads, stage, stages;
+    size_t borrowed, input_bytes;
     uint32_t ncolors, zero;
     uint64_t submitted;
-    int direct, trace_wait;
+    int direct, trace_wait, in_place;
     char const *wait_path;
     SIXELSTATUS status, finish;
 
@@ -566,7 +570,8 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
     }
     if (request->cancel != NULL && request->cancel(request->cancel_context))
         return SIXEL_INTERRUPTED;
-    /* Ordinary output writes its final planes in the second cycle. */
+    /* Deferred resolution and delta output still consume the solved planes.
+     * Ordinary output can be written as each pixel finishes its last cycle. */
     params.fused_output = mode == 0 && !params.delta;
     /* Only finish and resolve read the threshold tile. Both complete
      * before this plan's scratch storage can be reused. */
@@ -575,7 +580,6 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
             request->delta.selection.cell_thresholds,
             (size_t)params.columns * params.rows);
     pixels = (size_t)params.width * params.height;
-    input = plan->buffers[0];
     if (mode != 2) {
         status = sixel_frame_get_work_pixels(request->source, &source);
         if (status != SIXEL_OK)
@@ -596,17 +600,6 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
         /* Retained passes still use the materialized transparency plane. */
         params.opaque = params.fused_output &&
             transparency.transparent_mask == NULL;
-        if (params.opaque) {
-            input = sixel_frame_get_metal_input(request->source,
-                                                 source.pixels);
-            if (input == nil ||
-                    [input device] != sixel_gpu_metal_device(plan->device) ||
-                    [input length] < pixels * 3U) {
-                input = plan->buffers[0];
-            }
-        }
-        if (input == plan->buffers[0])
-            memcpy([input contents], source.pixels, pixels * 3U);
         if (transparency.transparent_mask != NULL) {
             memcpy([plan->buffers[8] contents], transparency.transparent_mask,
                    pixels);
@@ -614,7 +607,33 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
             memset([plan->buffers[8] contents], 0, pixels);
         }
     }
+    retained_rgb = plan->buffers[9];
+    retained_valid = plan->buffers[10];
+    params.retained_stride = params.width;
+    params.retained_x = params.retained_y = 0U;
+    in_place = 0;
     if (params.delta) {
+        status = sixel_retained_read_get_gpu_view(request->baseline,
+            plan->device, &retained);
+        if (status == SIXEL_OK &&
+                (uint64_t)retained.valid_stride * retained.description.height
+                    <= UINT32_MAX / 3U &&
+                retained.rgb_stride == retained.valid_stride * 3U) {
+            /* Resolve holds a read lease on the full Metal history canvas. */
+            retained_rgb = sixel_gpu_metal_buffer(plan->device, retained.rgb);
+            retained_valid = sixel_gpu_metal_buffer(plan->device,
+                retained.valid);
+            if (retained_rgb == nil || retained_valid == nil)
+                return SIXEL_RUNTIME_ERROR;
+            params.retained_stride = (uint32_t)retained.valid_stride;
+            params.retained_x = (uint32_t)plan->output.origin_x;
+            params.retained_y = (uint32_t)plan->output.origin_y;
+            in_place = 1;
+        } else if (status != SIXEL_OK && status != SIXEL_FEATURE_ERROR) {
+            return status;
+        }
+    }
+    if (params.delta && !in_place) {
         status = sixel_retained_read_get_view(request->baseline, &baseline);
         if (status != SIXEL_OK)
             return status;
@@ -637,6 +656,8 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
     binding = NULL;
     commands = nil;
     workspace = nil;
+    prefix = nil;
+    input_bytes = 0U;
     memset(&binding_view, 0, sizeof(binding_view));
     if (mode != 2) {
         status = plan->lookup->vtbl->begin(plan->lookup, &binding);
@@ -655,11 +676,11 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
             goto end;
         }
     }
-    /* The second cycle writes both planes before ordinary publication.
-     * Retained passes need private indexes from solve through resolve. */
+    /* Resolve reads the private solution and can publish directly into the
+     * frame's shared output planes. */
     frame_indexes = nil;
     frame_skip = nil;
-    if (params.fused_output) {
+    if (params.fused_output || mode == 2) {
         frame_indexes = sixel_gpu_metal_buffer(plan->device,
             request->result->gpu_indexes);
         frame_skip = sixel_gpu_metal_buffer(plan->device,
@@ -671,6 +692,24 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
     if (commands == nil) {
         status = SIXEL_BAD_ALLOCATION;
         goto end;
+    }
+    if (mode != 2) {
+        borrowed = 0U;
+        prefix = sixel_frame_get_metal_input(request->source, source.pixels);
+        if (prefix != nil && [prefix device] == [commands device] &&
+                [prefix length] >= pixels * 3U) {
+            [prefix retain];
+            borrowed = pixels * 3U;
+        } else {
+            /* Keep the mask independent and stage only partial RGB pages. */
+            prefix = sixel_gpu_metal_borrow_pages([commands device],
+                source.pixels, pixels * 3U, 3U, &borrowed);
+        }
+        params.source_split = (uint32_t)(borrowed / 3U);
+        input_bytes = pixels * 3U - borrowed;
+        if (input_bytes != 0U)
+            memcpy([plan->buffers[0] contents], source.pixels + borrowed,
+                   input_bytes);
     }
     ncolors = params.ncolors;
     if (binding_view.needs_build && plan->view.build_pass_count != 0U) {
@@ -721,16 +760,25 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
                     if ((y == 11 || y == 15) && direct) {
                         [encoder setBuffer:y == 11 ? frame_indexes : frame_skip
                                      offset:0 atIndex:y];
-                    } else if (y == 0 ||
-                            (y == 8 && params.opaque &&
-                             params.fused_output)) {
-                        /* Opaque point kernels never read the mask. */
-                        [encoder setBuffer:input offset:0 atIndex:y];
+                    } else if ((y == 0 || (y == 8 && params.opaque && i < 9))
+                            && prefix != nil) {
+                        [encoder setBuffer:prefix offset:0 atIndex:y];
+                    } else if (y == 9 || y == 10) {
+                        [encoder setBuffer:y == 9
+                            ? retained_rgb : retained_valid offset:0 atIndex:y];
                     } else if (y == 13) {
                         [encoder setBuffer:workspace offset:0 atIndex:y];
                     } else {
                         [encoder setBuffer:plan->buffers[y] offset:0 atIndex:y];
                     }
+                }
+                if (mode == 2) {
+                    [encoder setBuffer:plan->buffers[11] offset:0 atIndex:20];
+                    [encoder setBuffer:plan->buffers[15] offset:0 atIndex:21];
+                }
+                if (i < 9U) {
+                    [encoder setBuffer:input_bytes == 0U && prefix != nil
+                        ? prefix : plan->buffers[0] offset:0 atIndex:19];
                 }
             }
             [encoder setComputePipelineState:pipeline];
@@ -776,7 +824,9 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
         }
         sixel_gpu_metal_trace_wait(commands, wait_path, submitted,
                                    sixel_gpu_metal_host_tick());
-        fprintf(stderr, "LSXGPU3|dither=sierra2|direct_output=%d\n", direct);
+        fprintf(stderr, "LSXGPU3|dither=sierra2|input_copy_bytes=%"
+            SIXEL_PRI_SIZE "|direct_output=%d|direct_history=%d\n",
+            SIXEL_PRINTF_SIZE(input_bytes), direct, in_place);
     }
     sixel_gpu_statistics_record_metal(commands);
     status = [commands status] == MTLCommandBufferStatusCompleted
@@ -792,6 +842,7 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
         memcpy(request->result->skip, [plan->buffers[15] contents], pixels);
     }
 end:
+    [prefix release];
     /* Uncommitted command buffers have no GPU work to drain. Submitted work
      * is always drained above before releasing the exclusive lookup lease. */
     finish = SIXEL_OK;
