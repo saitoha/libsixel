@@ -3686,6 +3686,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0113_METAL_FLOAT32_GRID \
     -DBUILD_TEST_0114_METAL_FLOAT32_SOLID \
     -DBUILD_TEST_0158_METAL_FLOAT32_SRGB \
+    -DBUILD_TEST_0165_METAL_FLOAT32_OKLAB \
     -DBUILD_TEST_0128_COUNT_TABLE \
     -DBUILD_TEST_0018_PERTURB_KEEP_LOOKUP \
     -DBUILD_TEST_0017_PERTURB_KEEP_EARLY \
@@ -6694,6 +6695,7 @@ test_runner_SOURCES = \
     palette/sampling/0113_metal_float32_grid.c \
     palette/sampling/0114_metal_float32_solid.c \
     frame/storage/0158_metal_float32_srgb.c \
+    frame/storage/0165_metal_float32_oklab.c \
     palette/heckbert/0158_gpu_solver_partition.c \
     palette/heckbert/0160_gpu_force_declined.c \
     encoder/pipeline/0128_count_table.c \
@@ -10306,7 +10308,8 @@ EXTRA_DIST += frame/storage/0161_ycbcr_sdr_rgb8_metal.t
 EXTRA_DIST += frame/storage/0162_ycbcr_sdr_rgb8_vulkan.t
 
 EXTRA_DIST += frame/storage/0163_ycbcr_fixed_rgb8_metal.t \
-    frame/storage/0164_ycbcr_fixed_rgb8_vulkan.t
+    frame/storage/0164_ycbcr_fixed_rgb8_vulkan.t \
+    frame/storage/0165_metal_float32_oklab.t
 
 EXTRA_DIST += palette/kmeans/0130_metal_float32_resident_snap.t \
     palette/kmeans/0131_metal_float32_resident_fractional_snap.t \

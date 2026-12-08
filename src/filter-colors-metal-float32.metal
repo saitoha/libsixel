@@ -2,6 +2,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
+#ifndef LIBSIXEL_OKLAB_INPUT_ONLY
 struct srgb_params {
     uint count, first, entries;
 };
@@ -89,5 +90,97 @@ kernel void colors_srgb_float32(device const float *source [[buffer(0)]],
     }
     const uint mask = simd_sum(uncertain ? 1u << lane : 0u);
     if (lane == 0u) repair[id >> 5u] = mask;
+}
+#endif
+#endif
+
+#if defined(LIBSIXEL_OKLAB_INPUT_ONLY)
+struct oklab_input_tables {
+    float2 primary[3][256][3];
+    packed_float3 neutral[256];
+    float2 lms_to_oklab[9];
+};
+
+// Preserve the residual around the CPU float32 rounding boundary.
+static float2 oklab_input_sum(float2 a, float2 b)
+{
+    float leading = a.x + b.x;
+    float term = leading - a.x;
+    float error = ((a.x - (leading - term)) + (b.x - term)) + (a.y + b.y);
+    float rounded = leading + error;
+    return float2(rounded, (leading - rounded) + error);
+}
+
+static float2 oklab_input_product(float2 a, float2 b)
+{
+    float leading = a.x * b.x;
+    float error = (fma(a.x, b.x, -leading) + a.x * b.y) + a.y * b.x;
+    float rounded = leading + error;
+    return float2(rounded, (leading - rounded) + error);
+}
+
+static float2 oklab_input_root(float2 value)
+{
+    float2 root(powr(value.x, 1.0f / 3.0f), 0.0f);
+    float inverse_slope = 1.0f / (3.0f * root.x * root.x);
+    // The initial FP32 power is only an estimate. Two residual updates
+    // preserve accuracy through the subtractive chroma rows.
+    for (uint i = 0; i < 2; ++i) {
+        float2 cube = oklab_input_product(oklab_input_product(root, root),
+            root);
+        float2 error = oklab_input_sum(value, -cube);
+        root = oklab_input_sum(root, float2(error.x * inverse_slope, 0.0f));
+    }
+    return root;
+}
+
+static bool oklab_input_near_midpoint(float2 value)
+{
+    if (value.x == 0.0f) return true;
+    float adjacent = nextafter(value.x, copysign(INFINITY, value.y));
+    float midpoint = 0.5f * abs(adjacent - value.x);
+    // Cover residual matrix and cube-root error, including cancellation.
+    return abs(abs(value.y) - midpoint) <= 0x1p-44f;
+}
+
+/* Accel: COLORSPACE-OKLAB-FLOAT32 metal-fp32 */
+kernel void colors_oklab_float32(
+    device const packed_uchar3 *source [[buffer(0)]],
+    device packed_float3 *destination [[buffer(1)]],
+    device const oklab_input_tables &tables [[buffer(2)]],
+    device atomic_uint *repair [[buffer(3)]],
+    constant uint2 &params [[buffer(4)]],
+    uint id [[thread_position_in_grid]])
+{
+    if (id >= params.x) return;
+    uchar3 rgb = uchar3(source[id]);
+    if (rgb.x == rgb.y && rgb.x == rgb.z) {
+        destination[id] = tables.neutral[rgb.x];
+        return;
+    }
+    float2 roots[3];
+    for (uint i = 0; i < 3; ++i) {
+        float2 lms = oklab_input_sum(oklab_input_sum(
+            tables.primary[0][rgb.x][i], tables.primary[1][rgb.y][i]),
+            tables.primary[2][rgb.z][i]);
+        roots[i] = oklab_input_root(lms);
+    }
+    float3 output;
+    bool uncertain = false;
+    for (uint i = 0; i < 3; ++i) {
+        device const float2 *row = tables.lms_to_oklab + 3 * i;
+        float2 channel = oklab_input_sum(oklab_input_sum(
+            oklab_input_product(roots[0], row[0]),
+            oklab_input_product(roots[1], row[1])),
+            oklab_input_product(roots[2], row[2]));
+        output[i] = channel.x;
+        uncertain |= oklab_input_near_midpoint(channel);
+    }
+    destination[id] = packed_float3(output);
+    if (uncertain) {
+        uint slot = atomic_fetch_add_explicit(repair, 1u, memory_order_relaxed);
+        if (slot < params.y)
+            atomic_store_explicit(repair + 1 + slot, id, memory_order_relaxed);
+    }
 }
 #endif

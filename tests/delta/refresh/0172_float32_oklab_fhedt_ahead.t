@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check OKLab FHEDT application and retention through Metal ahead playback.
+# Check resident OKLab conversion, FHEDT application and shared retention.
 set -eux
 echo '1..1'
 set -v
@@ -18,12 +18,16 @@ test "$status" -eq 0 || {
 }
 a='cpu_rechecks=0|lookup=fhedt|dither=a_dither|'
 plain='cpu_rechecks=0|lookup=fhedt|dither=none|'
+colors='consumer=colors|backend=metal|source=rgb888|target=oklab-float32|'
+native='native=1|'
 space='|workspace=oklab'
 retain='consumer=retain|backend=metal|shared=1'
 case "$trace" in
-    *"$a"*"$space"*"$retain"*"$plain"*"$space"*"$retain"*"$a"*"$space"*"$retain"*) ;;
+    *"$colors"*"$a"*"$native"*"$space"*"$retain"*\
+"$colors"*"$plain"*"$native"*"$space"*"$retain"*\
+"$colors"*"$a"*"$native"*"$space"*"$retain"*) ;;
     *)
-        printf '\n%s\n' "$trace" 'not ok 1 - Metal apply and shared retain were not used'
+        printf '\n%s\n' "$trace" 'not ok 1 - Resident OKLab Metal path was not used'
         exit 0
         ;;
 esac

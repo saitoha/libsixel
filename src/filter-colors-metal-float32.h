@@ -8,6 +8,10 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_filter_colors_metal_float32(void *source, float const *linear,
     size_t count, void *destination, float *gamma);
 
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_filter_colors_metal_oklab(void *source, unsigned char const *rgb,
+    size_t count, void *destination, float *oklab);
+
 /* Immutable coefficients and a command-local snapshot of exact repairs.
  * Opaque Metal handles keep this interface available from C sources. */
 typedef struct sixel_metal_srgb_transfer {
