@@ -214,6 +214,8 @@ typedef struct sixel_parallel_band_buffer {
     int ready;
     int dispatched;
     int job_bands;
+    int first_palette;
+    int last_palette;
     double job_seconds;
 } sixel_parallel_band_buffer_t;
 
@@ -340,7 +342,8 @@ static SIXELSTATUS sixel_band_emit(sixel_encode_work_t *work,
                                    sixel_output_t *output,
                                    int ncolors,
                                    int keycolor,
-                                   int last_row_index);
+                                   int last_row_index,
+                                   int *first_palette);
 static SIXELSTATUS sixel_put_flash(sixel_output_t *const output);
 static void sixel_advance(sixel_output_t *output, int nwrite);
 static int sixel_encode_body_ormode_nplanes(int ncolors);
@@ -1487,7 +1490,8 @@ sixel_parallel_palette_row_ready(void *priv, int row_index)
 }
 
 static SIXELSTATUS
-sixel_parallel_flush_band(sixel_parallel_context_t *ctx, int band_index)
+sixel_parallel_flush_band(sixel_parallel_context_t *ctx, int band_index,
+    int *active_palette)
 {
     sixel_parallel_band_buffer_t *band;
     size_t offset;
@@ -1502,6 +1506,19 @@ sixel_parallel_flush_band(sixel_parallel_context_t *ctx, int band_index)
                           band_index);
     }
     offset = 0;
+    /* Workers spell each band independently. The ordered writer can
+     * omit the opening selector if DECGNL left that color active. */
+    if (band->first_palette >= 0 && band->first_palette == *active_palette &&
+            band->used > 2 && band->data[0] == '-' && band->data[1] == '#') {
+        ctx->output->buffer[ctx->output->pos] = '-';
+        sixel_advance(ctx->output, 1);
+        offset = 2;
+        while (offset < band->used && band->data[offset] >= '0' &&
+                band->data[offset] <= '9')
+            ++offset;
+    }
+    if (band->last_palette >= 0)
+        *active_palette = band->last_palette;
     while (offset < band->used) {
         chunk = band->used - offset;
         if (chunk > (size_t)(SIXEL_OUTPUT_PACKET_SIZE - ctx->output->pos)) {
@@ -1634,6 +1651,8 @@ sixel_parallel_worker_one(sixel_thread_pool_job_t job,
      * band only after ready is published below, so no reset (and no lock
      * round trip per band) is needed here. */
     band = &ctx->bands[band_index];
+    band->first_palette = -1;
+    band->last_palette = -1;
 
     sixel_fence_acquire();
 
@@ -1755,7 +1774,8 @@ emit:
                              state->output,
                              ctx->ncolors,
                              ctx->keycolor,
-                             last_row_index);
+                             last_row_index,
+                             &band->first_palette);
     if (SIXEL_FAILED(status)) {
         goto cleanup;
     }
@@ -1770,6 +1790,7 @@ emit:
         goto cleanup;
     }
 
+    band->last_palette = state->output->active_palette;
     sixel_band_finish(&state->work, &state->band, ctx->encoded_width);
 done:
     status = SIXEL_OK;
@@ -1901,11 +1922,13 @@ sixel_parallel_writer_main(void *arg)
     sixel_parallel_band_buffer_t *band;
     SIXELSTATUS status;
     int band_index;
+    int active_palette;
 
     ctx = (sixel_parallel_context_t *)arg;
     if (ctx == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
+    active_palette = -1;
 
     if (ctx->logger != NULL) {
         sixel_timeline_logger_logf(ctx->logger,
@@ -1957,7 +1980,8 @@ sixel_parallel_writer_main(void *arg)
                               band_index);
         }
         if (SIXEL_SUCCEEDED(status)) {
-            status = sixel_parallel_flush_band(ctx, band_index);
+            status = sixel_parallel_flush_band(ctx, band_index,
+                                               &active_palette);
         }
         if (SIXEL_FAILED(status)) {
             sixel_parallel_context_abort_locked(ctx, status);
@@ -4200,7 +4224,8 @@ sixel_band_emit(sixel_encode_work_t *work,
                 sixel_output_t *output,
                 int ncolors,
                 int keycolor,
-                int last_row_index)
+                int last_row_index,
+                int *first_palette)
 {
     SIXELSTATUS status;
     sixel_node_t *node;
@@ -4215,7 +4240,10 @@ sixel_band_emit(sixel_encode_work_t *work,
         sixel_advance(output, 1);
     }
     x = 0;
-    while ((sx = sixel_band_next_start(work, 0, width)) < width) {
+    sx = sixel_band_next_start(work, 0, width);
+    if (first_palette != NULL && sx < width && work->columns[sx] != NULL)
+        *first_palette = work->columns[sx]->pal;
+    while (sx < width) {
         if (x > sx) {
             output->buffer[output->pos] = '$';
             sixel_advance(output, 1);
@@ -4258,6 +4286,7 @@ sixel_band_emit(sixel_encode_work_t *work,
         } while (sx < width);
         /* Size policy underpaints only its first nonoverlapping sweep. */
         state->fillable = 0;
+        sx = sixel_band_next_start(work, 0, width);
     }
     if (state->spans_cleared < 0) {
         state->spans_cleared = 1;
@@ -4440,7 +4469,8 @@ sixel_encode_body(
                                  output,
                                  ncolors,
                                  keycolor,
-                                 last_row_index);
+                                 last_row_index,
+                                 NULL);
         if (SIXEL_FAILED(status)) {
             goto cleanup;
         }
