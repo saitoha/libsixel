@@ -40,7 +40,8 @@ playback_delta_done(sixel_playback_result_t const *result, void *context)
 static SIXELSTATUS
 playback_delta_encode(char const *gpu, char const *lookup,
                       playback_test_buffer_t *wire, int independent,
-                      int refresh, int ahead_stages, int exact_damage)
+                      int refresh, int ahead_stages, int exact_damage,
+                      char const *cluster_icc)
 {
     static struct {
         int flag;
@@ -108,6 +109,14 @@ playback_delta_encode(char const *gpu, char const *lookup,
                                       lookup);
     if (independent && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_COLORS, "16");
+    if (cluster_icc != NULL && status == SIXEL_OK)
+        status = sixel_encoder_setopt(encoder,
+            SIXEL_OPTFLAG_CLUSTERING_COLORSPACE, cluster_icc);
+    if (cluster_icc != NULL && status == SIXEL_OK)
+        status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_DIFFUSION, "fs");
+    if (cluster_icc != NULL && status == SIXEL_OK)
+        status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
+            "delta:T48:L4:J4:G0:Bhorizontal8");
     if (refresh && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
             "delta:threshold=48:error=skip:refresh=2");
@@ -220,8 +229,9 @@ playback_delta_encode(char const *gpu, char const *lookup,
         frame = NULL;
     }
     if (sample.completed != PLAYBACK_DELTA_FRAMES ||
-            memcmp(sample.painted, painted, sizeof(painted)) != 0 ||
-            memcmp(sample.refine, refine, sizeof(refine)) != 0) {
+            (cluster_icc == NULL &&
+             (memcmp(sample.painted, painted, sizeof(painted)) != 0 ||
+              memcmp(sample.refine, refine, sizeof(refine)) != 0))) {
         fprintf(stderr, "%s painted %zu/%zu/%zu pixels\n", gpu,
                 sample.painted[0], sample.painted[1], sample.painted[2]);
         fprintf(stderr, "%s refinement flags %d/%d/%d\n", gpu,
@@ -244,24 +254,27 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
     playback_test_buffer_t cpu, metal;
     SIXELSTATUS status;
-    char const *lookup;
+    char const *lookup, *cluster_icc;
     int failed, independent, refresh, ahead_stages, exact_damage;
 
     ahead_stages = argc > 1 && strcmp(argv[1], "ahead-stages") == 0;
     exact_damage = argc > 1 && (strcmp(argv[1], "ordered") == 0 ||
                                strcmp(argv[1], "vptree") == 0);
     lookup = exact_damage ? argv[1] : "none";
+    cluster_icc = argc > 1 && strncmp(argv[1], "icc:", 4) == 0
+        ? argv[1] : NULL;
     refresh = ahead_stages || (argc > 1 && strcmp(argv[1], "refresh") == 0);
-    independent = refresh ||
+    independent = refresh || cluster_icc != NULL ||
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
-                                   ahead_stages, exact_damage);
+                                   ahead_stages, exact_damage, cluster_icc);
     if (status == SIXEL_OK)
         status = playback_delta_encode("force", lookup, &metal, independent,
-                                       refresh, ahead_stages, exact_damage);
+                                       refresh, ahead_stages, exact_damage,
+                                       cluster_icc);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());
