@@ -141,8 +141,9 @@ image_values_load(image_values_state_t *state, char const *path,
 }
 
 /* Arguments: reference, actual, actual loader order, absolute RGB-byte
- * tolerance, optional zero-based actual frame. The reference must already
- * contain the intended gamma-sRGB samples; its metadata is not reapplied. */
+ * tolerance, optional zero-based actual frame, optional reference loader
+ * order. The default reference loader reads an independent gamma-sRGB
+ * reference with CMS disabled. */
 int
 test_image_values(int argc, char **argv)
 {
@@ -160,7 +161,7 @@ test_image_values(int argc, char **argv)
     size_t peak;
     int ok;
 
-    if (argc != 5 && argc != 6) {
+    if (argc < 5 || argc > 7) {
         return EXIT_FAILURE;
     }
     display = strcmp(argv[0], "loader/image_display_values") == 0;
@@ -171,11 +172,12 @@ test_image_values(int argc, char **argv)
     }
     memset(&reference, 0, sizeof(reference));
     memset(&actual, 0, sizeof(actual));
-    actual.selected = argc == 6 ? atoi(argv[5]) : 0;
+    actual.selected = argc >= 6 ? atoi(argv[5]) : 0;
     actual.background = strcmp(argv[0], "loader/image_black_values") == 0
         ? 1 : strcmp(argv[0], "loader/image_white_values") == 0 ? 2 : 0;
     ok = 0;
-    status = image_values_load(&reference, argv[1], "builtin:Enone!");
+    status = image_values_load(&reference, argv[1],
+        argc == 7 ? argv[6] : "builtin:Enone!");
     if (SIXEL_SUCCEEDED(status)) {
         status = image_values_load(&actual, argv[2], argv[3]);
     }
