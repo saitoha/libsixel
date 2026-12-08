@@ -13,7 +13,8 @@ test_band_nodes_0077(int argc, char **argv)
     (void)argc;
     (void)argv;
     memset(pixels, 0, sizeof(pixels));
+    /* DECGNL advances the row while keeping register zero selected. */
     return test_band_nodes_wire(pixels, 1, 7, 3, 2,
         SIXEL_ENCODEPOLICY_FAST, 0, 0, 2, NULL,
-        "#0~-#0@");
+        "#0~-@");
 }
