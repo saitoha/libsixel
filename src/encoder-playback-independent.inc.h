@@ -706,6 +706,7 @@ sixel_encoder_frame_pipeline_run_deferred(
      * K-means command, including Ward, from its per-frame Metal slot. R
      * advances any retained plane before E serializes the RGB101 image. */
     float32 = encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+        !sixel_encoder_native_delta_cpu_lookup(encoder) &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
         pipeline->policy.options.palette == SIXEL_THREADING_PALETTE_FRAME &&
