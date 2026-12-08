@@ -37,8 +37,7 @@ node_unlink_write(char *data, int size, void *opaque)
 }
 
 int
-test_node_unlink_stream(int policy, unsigned long serial,
-                        unsigned long parallel)
+test_node_unlink_stream(int policy, unsigned long expected)
 {
     static int const tops[] = { 0, 1, 5, 6, 7 };
     sixel_index_t pixels[97 * 73];
@@ -49,7 +48,6 @@ test_node_unlink_stream(int policy, unsigned long serial,
     sixel_output_t *output;
     node_unlink_hash_t hash;
     SIXELSTATUS status;
-    unsigned long expected;
     int saved_threads;
     int threads;
     int max_threads;
@@ -138,10 +136,8 @@ test_node_unlink_stream(int policy, unsigned long serial,
                 }
             }
         }
-        /* Serial output retains the active palette across bands; workers
-         * reset it per band. Compare each route with its own frozen bytes,
-         * not with another path through the implementation under test. */
-        expected = threads == 1 ? serial : parallel;
+        /* Compare both routes with the frozen serial bytes, which retain
+         * the active palette across band boundaries. */
         if (hash.bytes == 0 || (unsigned long)hash.value != expected) {
             fprintf(stderr, "node order policy=%d threads=%d: "
                 "%08lx (%lu bytes), expected %08lx\n", policy, threads,
