@@ -148,6 +148,7 @@ test_progressive_gpu_application_case(int mode)
 {
     sixel_repair_gpu_t *cache;
     sixel_repair_application_t application;
+    sixel_repair_work_t work;
     sixel_palette_emitted_color_t colors[2];
     float source[527 * 3];
     double errors[527];
@@ -159,7 +160,7 @@ test_progressive_gpu_application_case(int mode)
     size_t totals[2][2];
     size_t painted;
     size_t i;
-    int rc;
+    int rc, done;
     SIXELSTATUS status;
 
     cache = NULL;
@@ -216,6 +217,29 @@ test_progressive_gpu_application_case(int mode)
     application.indices = indices[1];
     application.paint = paint[1];
     application.gains = gains[1];
+    if (mode == 174) {
+        /* Start a slice, then resume with enough budget to batch. */
+        APPLY_GPU_REQUIRE(sixel_repair_application_begin(&application)
+            == SIXEL_OK);
+        memset(&work, 0, sizeof(work));
+        work.pixel_limit = 4;
+        work.distance_limit = 1;
+        status = sixel_repair_application_advance(&application, &work, &done);
+        if (status == SIXEL_FEATURE_ERROR) {
+            rc = 77;
+            goto end;
+        }
+        APPLY_GPU_REQUIRE(status == SIXEL_OK && application.started &&
+            application.candidate == 1 && work.distance_evaluations == 1);
+        memset(&work, 0, sizeof(work));
+        work.pixel_limit = work.distance_limit = 100000;
+        APPLY_GPU_REQUIRE(sixel_repair_application_advance(&application,
+            &work, &done) == SIXEL_OK && application.candidate == 2);
+        APPLY_GPU_REQUIRE(sixel_repair_application_advance(&application,
+            &work, &done) == SIXEL_OK && !application.started);
+        APPLY_GPU_REQUIRE(sixel_repair_application_advance(&application,
+            &work, &done) == SIXEL_OK && done);
+    }
     status = apply_gpu_run(&application, mode == 174 ? 1 :
         mode == 181 ? 7 : 100000, totals[1]);
     if (status == SIXEL_FEATURE_ERROR) {

@@ -574,6 +574,7 @@ sixel_repair_audit_position(sixel_repair_context_t *context)
     return position;
 }
 
+#if !defined(HAVE_METAL)
 static SIXELSTATUS
 sixel_repair_retained_prepare(sixel_repair_context_t *context)
 {
@@ -597,6 +598,7 @@ sixel_repair_retained_prepare(sixel_repair_context_t *context)
     context->gpu_retained_disabled = 1;
     return SIXEL_OK;
 }
+#endif
 
 static SIXELSTATUS
 sixel_repair_context_audit_owned(sixel_repair_context_t *context,
@@ -640,8 +642,10 @@ sixel_repair_context_audit_owned(sixel_repair_context_t *context,
     }
     if (!context->audit_started ||
             context->history_revision != encoder->history_revision) {
+#if !defined(HAVE_METAL)
         status = sixel_repair_retained_prepare(context);
         if (status != SIXEL_OK) goto end;
+#endif
         context->audit = *audit;
         sixel_repair_measure_audit_begin(context);
         context->audit_started = 1;
@@ -711,10 +715,12 @@ sixel_repair_context_audit_owned(sixel_repair_context_t *context,
             goto end;
         }
         error = sixel_repair_distance2(source + position * 3, retained);
+#if !defined(HAVE_METAL)
         if (context->gpu_retained != NULL) {
             memcpy(context->gpu_retained + position * 3, retained,
                 sizeof(retained));
         }
+#endif
         if (context->video_active) {
             if (!sixel_repair_video_luma(source + position * 3,
                     context->workspace, &target_luma) ||
@@ -795,7 +801,9 @@ sixel_repair_selection_gpu_setup(sixel_repair_context_t *context)
     SIXELSTATUS status;
 
     selection = context->selection;
+#if !defined(HAVE_METAL)
     if (context->gpu_retained == NULL) return SIXEL_OK;
+#endif
     policy = context->config.gpu_policy < 0 ? context->encoder->gpu_policy
         : context->config.gpu_policy;
     /* Admission is per unresolved population, before bounded scan slices.
@@ -812,6 +820,9 @@ sixel_repair_selection_gpu_setup(sixel_repair_context_t *context)
     }
     selection->gpu = context->gpu;
     selection->gpu_policy = policy;
+#if defined(HAVE_METAL)
+    selection->gpu_canonical_samples = 1;
+#endif
     view = &selection->gpu_view;
     view->source = selection->source;
     view->retained = context->gpu_retained;

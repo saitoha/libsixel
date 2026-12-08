@@ -9,6 +9,14 @@
 #define SIXEL_REPAIR_GPU_BATCH_MAX 262144U
 #define SIXEL_REPAIR_GPU_SAMPLE_MAX 128U
 
+#if defined(HAVE_METAL)
+# define SIXEL_REPAIR_GPU_SCAN_QUANTUM 65536U
+# define SIXEL_REPAIR_GPU_LOOKUP_QUANTUM 65536U
+#else
+# define SIXEL_REPAIR_GPU_SCAN_QUANTUM SIXEL_REPAIR_GPU_SAMPLE_MAX
+# define SIXEL_REPAIR_GPU_LOOKUP_QUANTUM 256U
+#endif
+
 typedef struct sixel_repair_gpu sixel_repair_gpu_t;
 
 /* Immutable, canonical working-space triples, never RGB888 reinterpreted as
@@ -55,7 +63,16 @@ typedef struct sixel_repair_gpu_request {
     uint64_t sample_offset;
     unsigned int sample_total;
     unsigned int sample_first;
+    /* Metal can gather ranks directly from the audited mask. The caller
+     * keeps the original colors and distances while the GPU selects ranks. */
+    int canonical_mask;
 } sixel_repair_gpu_request_t;
+
+/* Number of eligible positions before reaching the first rank that
+ * would overflow the sample buffer. Counts use global sample ranks. */
+size_t
+sixel_repair_gpu_project_capacity(uint64_t population, unsigned int total,
+    uint64_t offset, unsigned int first, unsigned int capacity);
 
 typedef struct sixel_repair_gpu_sample {
     uint64_t position;
@@ -106,6 +123,17 @@ typedef struct sixel_repair_gpu_match {
     uint32_t index;
     float distance;
 } sixel_repair_gpu_match_t;
+
+typedef struct sixel_repair_gpu_lookup_scratch {
+    float queries[3u * SIXEL_REPAIR_GPU_LOOKUP_QUANTUM];
+    size_t positions[SIXEL_REPAIR_GPU_LOOKUP_QUANTUM];
+    sixel_repair_gpu_match_t matches[SIXEL_REPAIR_GPU_LOOKUP_QUANTUM];
+} sixel_repair_gpu_lookup_scratch_t;
+
+/* Optional storage for extended batches. It survives a device eviction
+ * until the owner finishes with the corresponding host batch. */
+sixel_repair_gpu_lookup_scratch_t *
+sixel_repair_gpu_lookup_scratch(sixel_repair_gpu_t *cache);
 
 /* Calls on one cache are serialized by its owner. A scan is synchronous and
  * bounded; cancellation/update checks belong between batches, never between

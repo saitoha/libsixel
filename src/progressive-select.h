@@ -29,6 +29,7 @@ typedef struct sixel_repair_selection {
     size_t count;
     int workspace;
     int palette_type;
+    int direct_rgb_projection;
     double stop_squared;
     double fraction;
     int full;
@@ -60,6 +61,7 @@ typedef struct sixel_repair_selection {
     size_t cursor;
     size_t ordinal;
     size_t sample;
+    size_t cpu_sample_rank, cpu_sample_weight;
     size_t width;
     size_t block;
     size_t left;
@@ -80,6 +82,7 @@ typedef struct sixel_repair_selection {
     sixel_repair_gpu_result_t gpu_result;
     int gpu_policy;
     int gpu_used;
+    int gpu_canonical_samples;
     size_t gpu_end;
     unsigned int gpu_sample;
 } sixel_repair_selection_t;
@@ -93,8 +96,8 @@ sixel_repair_selection_new(sixel_repair_selection_t **selection,
     sixel_allocator_t *allocator);
 SIXEL_INTERNAL_API void
 sixel_repair_selection_free(sixel_repair_selection_t *selection);
-/* A call processes at most 256 visits/evaluations before giving the owner
- * an opportunity to check cancellation and ordinary-operation priority. */
+/* A call processes one bounded Metal batch or up to 256 host work items
+ * before giving the owner a cancellation and priority checkpoint. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_repair_selection_advance(sixel_repair_selection_t *selection,
     sixel_repair_work_t *work, int *done);

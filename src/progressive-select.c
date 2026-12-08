@@ -86,6 +86,10 @@ sixel_repair_selection_new(sixel_repair_selection_t **selection,
     created->transform = transform;
     created->workspace = workspace;
     created->palette_type = palette_type;
+    created->direct_rgb_projection = workspace == SIXEL_COLORSPACE_SRGB &&
+        (palette_type == SIXEL_PALETTETYPE_AUTO ||
+         palette_type == SIXEL_PALETTETYPE_RGB) &&
+        sixel_palette_output_is_gamma(transform);
     created->stop_squared = stop_squared;
     created->fraction = fraction;
     created->full = full;
@@ -221,25 +225,23 @@ sixel_repair_candidate_equal(sixel_palette_emitted_color_t const *a,
         a->fields[1] == b->fields[1] && a->fields[2] == b->fields[2];
 }
 
-/* Selection requests every eligible position in a bounded batch. Projection
- * instead requests the strata of the complete, canonically corrected mask.
- * Thus neither sample provenance nor weight depends on the step budget. */
+/* Selection can use a bounded list of proposals. The canonical audit
+ * supplies every final eligibility decision, even beyond that list.
+ * Projection gathers the strata of the complete canonical mask. */
 static SIXELSTATUS
 sixel_repair_selection_scan(sixel_repair_selection_t *selection,
     sixel_repair_work_t *work)
 {
     sixel_repair_gpu_request_t request;
-    unsigned char filter[SIXEL_REPAIR_GPU_SAMPLE_MAX];
+    unsigned char filter[SIXEL_REPAIR_GPU_SCAN_QUANTUM];
     size_t count;
-    size_t remaining;
+    size_t remaining, capacity, eligible;
     size_t i;
     size_t position;
     SIXELSTATUS status;
 
     count = selection->count - selection->cursor;
-    if (count > SIXEL_REPAIR_GPU_SAMPLE_MAX) {
-        count = SIXEL_REPAIR_GPU_SAMPLE_MAX;
-    }
+    if (count > sizeof(filter)) count = sizeof(filter);
     remaining = work->pixel_limit - work->pixel_visits;
     if (count > remaining) count = remaining;
     remaining = work->distance_limit - work->distance_evaluations;
@@ -248,24 +250,36 @@ sixel_repair_selection_scan(sixel_repair_selection_t *selection,
     request.view = selection->gpu_view;
     request.policy = selection->gpu_policy;
     request.first = selection->cursor;
-    request.count = count;
     request.sample_limit = SIXEL_REPAIR_GPU_SAMPLE_MAX;
     request.stop_squared = selection->stop_squared;
     request.selection_squared = selection->threshold;
     request.filter = filter;
     request.preselected = selection->stage == REPAIR_PROJECT;
+    request.canonical_mask = selection->gpu_canonical_samples;
+    capacity = SIZE_MAX;
+    eligible = 0u;
     if (request.preselected) {
         request.sample_population = selection->selected_count;
         request.sample_offset = selection->ordinal;
         request.sample_total = (unsigned int)selection->sample_count;
         request.sample_first = (unsigned int)selection->sample;
+        capacity = sixel_repair_gpu_project_capacity(
+            request.sample_population, request.sample_total,
+            request.sample_offset, request.sample_first, request.sample_limit);
+    } else if (count > SIXEL_REPAIR_GPU_SAMPLE_MAX) {
+        /* The CPU already has an authoritative residual for this range.
+         * Avoid copying proposals that cannot change the selected mask. */
+        request.sample_limit = 0;
     }
     for (i = 0; i < count; ++i) {
         position = selection->cursor + i;
         filter[i] = request.preselected ? selection->selected[position]
             : selection->priority == NULL ||
                 selection->priority[position] > 0;
+        if (request.preselected && filter[i] && ++eligible > capacity)
+            break;
     }
+    request.count = count = i;
     /* A failed attempt has spent its admitted work too. Do not advance the
      * CPU cursor or reuse that allowance when AUTO retries on the CPU. */
     work->pixel_visits += count;
@@ -292,8 +306,9 @@ sixel_repair_selection_advance(sixel_repair_selection_t *selection,
     sixel_repair_candidate_t *entry;
     sixel_repair_sample_t *sample;
     sixel_repair_gpu_sample_t const *gpu_sample;
+    float const *source;
     size_t start;
-    size_t finish;
+    size_t finish, population;
     size_t position;
     size_t index;
     size_t rank;
@@ -301,7 +316,7 @@ sixel_repair_selection_advance(sixel_repair_selection_t *selection,
     double distance;
     double error;
     int selected;
-    int proposed;
+    int proposed, take_sample, protect;
 
     if (selection == NULL || work == NULL || done == NULL ||
             work->pixel_limit == 0 || work->distance_limit == 0) {
@@ -318,8 +333,9 @@ sixel_repair_selection_advance(sixel_repair_selection_t *selection,
             return SIXEL_OK;
         }
         if (selection->gpu_policy != SIXEL_GPU_POLICY_OFF &&
-                (selection->stage == REPAIR_SELECT ||
-                 selection->stage == REPAIR_PROJECT) &&
+                (selection->stage == REPAIR_PROJECT ||
+                 (selection->stage == REPAIR_SELECT &&
+                  !selection->gpu_canonical_samples)) &&
                 selection->cursor >= selection->gpu_end) {
             /* Return after device completion so cancellation and ordinary
              * work get an admission checkpoint before consuming proposals. */
@@ -380,7 +396,8 @@ sixel_repair_selection_advance(sixel_repair_selection_t *selection,
                 selection->errors[position] >= selection->threshold &&
                 (selection->priority == NULL ||
                  selection->priority[position] > 0);
-            if (selection->gpu_policy != SIXEL_GPU_POLICY_OFF) {
+            if (selection->gpu_policy != SIXEL_GPU_POLICY_OFF &&
+                    !selection->gpu_canonical_samples) {
                 proposed = selection->gpu_sample <
                     selection->gpu_result.summary.sample_count &&
                     selection->gpu_result.samples[
@@ -410,27 +427,7 @@ sixel_repair_selection_advance(sixel_repair_selection_t *selection,
         case REPAIR_PROJECT:
             position = selection->cursor++;
             if (selection->selected[position]) {
-                memset(&candidate, 0, sizeof(candidate));
-                candidate.position = position;
-                candidate.error = selection->errors[position];
-                candidate.nearest = DBL_MAX;
-                if (!sixel_palette_project_output(selection->transform,
-                        selection->source + position * 3,
-                        selection->workspace, selection->palette_type,
-                        &candidate.color)) {
-                    return SIXEL_BAD_INPUT;
-                }
-                distance = sixel_repair_distance2(
-                    selection->source + position * 3,
-                    candidate.color.working);
-                ++work->distance_evaluations;
-                if (sixel_repair_improves(candidate.error, distance) &&
-                        (selection->protected_position == SIZE_MAX ||
-                         candidate.error > selection->protected.error)) {
-                    selection->protected = candidate;
-                    selection->protected_position = position;
-                }
-                start = finish = 0;
+                population = 0u;
                 gpu_sample = NULL;
                 if (selection->gpu_policy != SIXEL_GPU_POLICY_OFF) {
                     if (selection->gpu_sample <
@@ -439,24 +436,65 @@ sixel_repair_selection_advance(sixel_repair_selection_t *selection,
                                 selection->gpu_sample].position == position) {
                         gpu_sample = selection->gpu_result.samples +
                             selection->gpu_sample++;
-                        finish = (size_t)gpu_sample->population;
+                        population = (size_t)gpu_sample->population;
                     }
                 } else if (selection->sample < selection->sample_count) {
-                    start = sixel_repair_stratum_boundary(selection,
-                        selection->sample);
-                    finish = sixel_repair_stratum_boundary(selection,
-                        selection->sample + 1);
+                    if (selection->cpu_sample_weight == 0u) {
+                        start = sixel_repair_stratum_boundary(selection,
+                            selection->sample);
+                        finish = sixel_repair_stratum_boundary(selection,
+                            selection->sample + 1);
+                        selection->cpu_sample_weight = finish - start;
+                        selection->cpu_sample_rank =
+                            start + (finish - start - 1u) / 2u;
+                    }
+                    if (selection->ordinal == selection->cpu_sample_rank) {
+                        population = selection->cpu_sample_weight;
+                        selection->cpu_sample_weight = 0u;
+                    }
                 }
-                if (gpu_sample != NULL || (finish > start &&
-                        selection->ordinal ==
-                            start + (finish - start - 1) / 2)) {
+                take_sample = population != 0u;
+                error = selection->errors[position];
+                protect = selection->protected_position == SIZE_MAX ||
+                    error > selection->protected.error;
+                source = selection->source + position * 3;
+                /* Identity RGB projection cannot fail for a finite source.
+                 * Only a sampled color or a new protected candidate can
+                 * affect the palette. Charge the same logical work even
+                 * when the expensive projection can be skipped. */
+                ++work->distance_evaluations;
+                if (take_sample || protect ||
+                        !selection->direct_rgb_projection) {
+                    memset(&candidate, 0, sizeof(candidate));
+                    candidate.position = position;
+                    candidate.error = error;
+                    candidate.nearest = DBL_MAX;
+                    if (!sixel_palette_project_output(selection->transform,
+                            source, selection->workspace,
+                            selection->palette_type, &candidate.color)) {
+                        return SIXEL_BAD_INPUT;
+                    }
+                    if (protect) {
+                        distance = sixel_repair_distance2(source,
+                            candidate.color.working);
+                        if (sixel_repair_improves(error, distance)) {
+                            selection->protected = candidate;
+                            selection->protected_position = position;
+                        }
+                    }
+                } else if (!isfinite(source[0]) || !isfinite(source[1]) ||
+                           !isfinite(source[2])) {
+                    return SIXEL_BAD_INPUT;
+                }
+                if (take_sample) {
                     sample = selection->samples + selection->sample;
-                    memcpy(sample->source, gpu_sample != NULL
-                        ? gpu_sample->source : selection->source +
-                            position * 3, sizeof(sample->source));
+                    memcpy(sample->source, gpu_sample != NULL &&
+                        !selection->gpu_canonical_samples
+                        ? gpu_sample->source : source,
+                        sizeof(sample->source));
                     sample->position = position;
                     sample->error = candidate.error;
-                    sample->population = finish - start;
+                    sample->population = population;
                     /* Video weights come from spatial luminance error;
                      * canonical retained-aware color costs stay in -W. */
                     if (selection->priority != NULL &&
