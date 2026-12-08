@@ -53,6 +53,7 @@
 #include "options.h"
 #include "scale.h"
 #include "gpu-ycbcr.h"
+#include "scale-ycbcr-metal-float32.h"
 #include "gpu-palette.h"
 #if defined(HAVE_METAL)
 # include "filter-colors-metal-float32.h"
@@ -2150,6 +2151,59 @@ sixel_frame_alloc_rgbf32_metal(sixel_frame_t *frame, int width, int height,
 #endif
 }
 
+#if !defined(HAVE_METAL)
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_metal_new(sixel_ycbcr_rgbf32_metal_t **converter)
+{
+    if (converter == NULL) return SIXEL_BAD_ARGUMENT;
+    *converter = NULL;
+    return SIXEL_NOT_IMPLEMENTED;
+}
+
+SIXELAPI void
+sixel_ycbcr_rgbf32_metal_free(sixel_ycbcr_rgbf32_metal_t *converter)
+{
+    (void)converter;
+}
+
+#endif
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_metal_run(sixel_ycbcr_rgbf32_metal_t *converter,
+    sixel_frame_t const *source, sixel_frame_t **out)
+{
+#if defined(HAVE_METAL)
+    sixel_ycbcr_frame_view_t view = {0};
+    SIXELSTATUS status;
+
+    if (out == NULL) return SIXEL_BAD_ARGUMENT;
+    *out = NULL;
+    if (converter == NULL || source == NULL) return SIXEL_BAD_ARGUMENT;
+    if (source->ycbcr == NULL ||
+            source->format.layout != SIXEL_PIXELFORMAT_YUV420P ||
+            source->transparent_mask != NULL || source->alpha != NULL ||
+            ((source->width | source->height) & 1) ||
+            source->width < 32 || source->height < 32 ||
+            source->width > 8192 || source->height > 8192 ||
+            source->ycbcr->encoding != SIXEL_YCBCR_ENCODING_BT709 ||
+            source->ycbcr->chroma_x_half != 1 ||
+            source->ycbcr->chroma_y_half != 1 ||
+            !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL))
+        return SIXEL_NOT_IMPLEMENTED;
+    view.struct_size = sizeof(view);
+    status = sixel_frame_get_ycbcr(source, &view);
+    if (status != SIXEL_OK) return status;
+    return sixel_scale_ycbcr_metal_float32(converter, &view,
+        source->ycbcr->range == SIXEL_YCBCR_RANGE_FULL, out);
+#else
+    (void)converter;
+    (void)source;
+    if (out == NULL) return SIXEL_BAD_ARGUMENT;
+    *out = NULL;
+    return SIXEL_NOT_IMPLEMENTED;
+#endif
+}
+
 SIXELAPI sixel_ycbcr_def_t *
 sixel_ycbcr_def_new(sixel_ycbcr_def_config_t const *config)
 {
@@ -3286,6 +3340,67 @@ sixel_frame_ycbcr_matrix(sixel_ycbcr_def_t const *definition,
     coefficients[3] = (float)(2.0 * (1.0 - kb) / chroma_divisor);
 }
 
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
+    sixel_frame_t const *source, int width, int height,
+    sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out)
+{
+#if defined(HAVE_METAL)
+    static sixel_ycbcr_sdr_t const bt1886 = {
+        sizeof(sixel_ycbcr_sdr_t), SIXEL_YCBCR_SDR_BT1886, 0.0, 1.0, 0.0
+    };
+    sixel_ycbcr_gpu_params_t params = {0};
+    sixel_ycbcr_frame_view_t view = {0};
+    int nv12;
+    SIXELSTATUS status;
+
+    if (out == NULL) return SIXEL_BAD_ARGUMENT;
+    *out = NULL;
+    if (converter == NULL || source == NULL || width <= 0 || height <= 0 ||
+            (sdr != NULL && !sixel_scale_sdr_valid(sdr))) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    nv12 = source->format.layout == SIXEL_PIXELFORMAT_NV12;
+    if (source->ycbcr == NULL ||
+            (!nv12 && source->format.layout != SIXEL_PIXELFORMAT_YUV420P) ||
+            source->transparent_mask != NULL || source->alpha != NULL ||
+            width > source->width || height > source->height ||
+            source->width > 8192 || source->height > 8192 ||
+            source->width > 8LL * width || source->height > 8LL * height ||
+            !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL))
+        return SIXEL_NOT_IMPLEMENTED;
+    view.struct_size = sizeof(view);
+    status = sixel_frame_get_ycbcr(source, &view);
+    if (status != SIXEL_OK) return status;
+    params.sw = (uint32_t)view.width;
+    params.cw = (params.sw + 1u) / 2u;
+    params.width = (uint32_t)width;
+    params.height = (uint32_t)height;
+    params.cb_offset = params.sw * (uint32_t)view.height;
+    params.cr_offset = params.cb_offset +
+        (nv12 ? 1u : params.cw * (((uint32_t)view.height + 1u) / 2u));
+    params.chroma_step = nv12 ? 2u : 1u;
+    if (sdr == NULL) sdr = &bt1886;
+    params.transfer =
+        (sdr->eotf == SIXEL_YCBCR_SDR_LINEAR ? 1u : 0u) |
+        ((sdr->eotf == SIXEL_YCBCR_SDR_POWER && sdr->exponent < 1.0) ||
+         sdr->tone_gamma > 1.0 ? 2u : 0u);
+    sixel_frame_ycbcr_matrix(source->ycbcr, &params.offset, &params.scale,
+                             params.matrix);
+    return sixel_scale_ycbcr_metal_float32_resize(converter, &view, &params,
+        source->ycbcr->nearest_chroma, sdr, out);
+#else
+    (void)converter;
+    (void)source;
+    (void)width;
+    (void)height;
+    (void)sdr;
+    if (out == NULL) return SIXEL_BAD_ARGUMENT;
+    *out = NULL;
+    return SIXEL_NOT_IMPLEMENTED;
+#endif
+}
+
 #define SIXEL_YCBCR_SRGB_BINS 4096
 
 struct sixel_ycbcr_rgb8 {
@@ -3392,7 +3507,7 @@ sixel_ycbcr_rgb8_pack_srgb(sixel_ycbcr_rgb8_t const *c, float value)
 static SIXELSTATUS
 sixel_ycbcr_rgb8_init(sixel_ycbcr_rgb8_t **converter,
     sixel_frame_t const *source, int width, int height, int order,
-    sixel_allocator_t *allocator)
+    int magnify, sixel_allocator_t *allocator)
 {
     sixel_ycbcr_rgb8_t *c;
 
@@ -3405,7 +3520,9 @@ sixel_ycbcr_rgb8_init(sixel_ycbcr_rgb8_t **converter,
     *converter = NULL;
     if ((source->format.layout != SIXEL_PIXELFORMAT_YUV420P &&
          source->format.layout != SIXEL_PIXELFORMAT_NV12) ||
-        width > source->width || height > source->height ||
+        (!magnify && (width > source->width || height > source->height)) ||
+        width > 8LL * source->width || height > 8LL * source->height ||
+        width > SIXEL_WIDTH_LIMIT || height > SIXEL_HEIGHT_LIMIT ||
         source->width > 8LL * width || source->height > 8LL * height ||
         source->transparent_mask != NULL || source->alpha != NULL) {
         return SIXEL_NOT_IMPLEMENTED;
@@ -3441,7 +3558,7 @@ sixel_ycbcr_rgb8_new(sixel_ycbcr_rgb8_t **converter,
     int i, filters, channels;
 
     status = sixel_ycbcr_rgb8_init(converter, source, width, height,
-                                  order, allocator);
+                                  order, 0, allocator);
     if (SIXEL_FAILED(status)) {
         return status;
     }
@@ -3472,24 +3589,55 @@ sixel_ycbcr_rgb8_new(sixel_ycbcr_rgb8_t **converter,
     return SIXEL_OK;
 }
 
-SIXELAPI SIXELSTATUS
-sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
+/* Store the inverse transfer after the geometry tables. Each row holds
+ * sixteen byte boundaries, and both GPU backends use the same buffer. */
+static void
+sixel_ycbcr_rgb8_sdr_thresholds(sixel_ycbcr_gpu_taps_t *table,
+    sixel_ycbcr_sdr_t const *sdr)
+{
+    double lo, hi, mid, value, target;
+    int code, step, bin;
+
+    lo = 0.0;
+    for (code = 0; code < 255; ++code) {
+        hi = 4.0;
+        target = sixel_color_decode_srgb((code + 0.5) / 255.0);
+        for (step = 0; step < 32; ++step) {
+            mid = (lo + hi) * 0.5;
+            value = sixel_scale_sdr_linear(sdr, mid);
+            if (value < target) lo = mid;
+            else hi = mid;
+        }
+        table[code >> 4].weights[code & 15] = (float)hi;
+    }
+    /* Limit the device binary search to the byte boundaries in one bin. */
+    code = 0;
+    for (bin = 0; bin <= 256; ++bin) {
+        while (code < 255 &&
+                table[code >> 4].weights[code & 15] < bin * (1.0f / 64.0f))
+            ++code;
+        table[16 + (bin >> 4)].weights[bin & 15] = (float)code;
+    }
+}
+
+static SIXELSTATUS
+sixel_ycbcr_rgb8_create_gpu(sixel_ycbcr_rgb8_t **converter,
     sixel_frame_t const *source, int width, int height, int backend,
-    int transfer, sixel_allocator_t *allocator)
+    int transfer, int magnify, sixel_ycbcr_sdr_t const *sdr,
+    sixel_allocator_t *allocator)
 {
     sixel_ycbcr_rgb8_t *c;
     sixel_ycbcr_gpu_ops_t const *ops = NULL;
     sixel_ycbcr_gpu_taps_t *taps;
     SIXELSTATUS status;
+    size_t geometry;
 
     if (converter == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
     *converter = NULL;
-    if ((transfer != SIXEL_YCBCR_GPU_SIGNAL &&
-         transfer != SIXEL_YCBCR_GPU_BT1886) ||
-        (backend != SIXEL_YCBCR_GPU_METAL &&
-         backend != SIXEL_YCBCR_GPU_VULKAN)) {
+    if (backend != SIXEL_YCBCR_GPU_METAL &&
+            backend != SIXEL_YCBCR_GPU_VULKAN) {
         return SIXEL_BAD_ARGUMENT;
     }
 #ifdef HAVE_METAL
@@ -3506,11 +3654,12 @@ sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
         return SIXEL_NOT_IMPLEMENTED;
     }
     status = sixel_ycbcr_rgb8_init(&c, source, width, height,
-                                  SIXEL_YCBCR_RESIZE_SIGNAL, allocator);
+                                  SIXEL_YCBCR_RESIZE_SIGNAL, magnify,
+                                  allocator);
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    if (transfer == SIXEL_YCBCR_GPU_BT1886 &&
+    if (transfer != SIXEL_YCBCR_GPU_SIGNAL &&
         !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL)) {
         sixel_ycbcr_rgb8_free(c);
         return SIXEL_NOT_IMPLEMENTED;
@@ -3533,7 +3682,9 @@ sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
     c->gpu_plan.input_bytes = c->gpu_plan.luma_bytes +
                              2 * c->gpu_plan.chroma_bytes;
     c->gpu_plan.output_bytes = (size_t)width * height * 3u;
-    c->gpu_plan.taps_bytes = ((size_t)width + height) * 2u * sizeof(*taps);
+    geometry = ((size_t)width + height) * 2u;
+    c->gpu_plan.taps_bytes = (geometry + (sdr != NULL ? 33u : 0u)) *
+        sizeof(*taps);
     taps = sixel_allocator_calloc(allocator, 1, c->gpu_plan.taps_bytes);
     status = SIXEL_BAD_ALLOCATION;
     if (taps != NULL) {
@@ -3543,6 +3694,7 @@ sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
         sixel_scale_ycbcr_gpu_axis(taps + 2 * width, c->sh, height, -1, 0);
         sixel_scale_ycbcr_gpu_axis(taps + 2 * width + height,
                                   c->sh, height, c->yphase, c->nearest);
+        if (sdr != NULL) sixel_ycbcr_rgb8_sdr_thresholds(taps + geometry, sdr);
         status = ops->create(&c->device, &c->gpu_plan, taps, allocator);
         sixel_allocator_free(allocator, taps);
     }
@@ -3552,6 +3704,46 @@ sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
     }
     *converter = c;
     return SIXEL_OK;
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
+    sixel_frame_t const *source, int width, int height, int backend,
+    int transfer, sixel_allocator_t *allocator)
+{
+    if (transfer != SIXEL_YCBCR_GPU_SIGNAL &&
+            transfer != SIXEL_YCBCR_GPU_BT1886) {
+        if (converter != NULL) *converter = NULL;
+        return SIXEL_BAD_ARGUMENT;
+    }
+    return sixel_ycbcr_rgb8_create_gpu(converter, source, width, height,
+        backend, transfer, 0, NULL, allocator);
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_new_gpu_sdr(sixel_ycbcr_rgb8_t **converter,
+    sixel_frame_t const *source, int width, int height, int backend,
+    sixel_ycbcr_sdr_t const *sdr, sixel_allocator_t *allocator)
+{
+    int transfer;
+
+    if (sdr != NULL && !sixel_scale_sdr_valid(sdr)) {
+        if (converter != NULL) *converter = NULL;
+        return SIXEL_BAD_ARGUMENT;
+    }
+    transfer = sdr == NULL ? SIXEL_YCBCR_GPU_SIGNAL :
+        SIXEL_YCBCR_GPU_SDR_TABLE;
+    if (sdr != NULL && sdr->tone_gamma == 1.0 && sdr->exposure == 0.0) {
+        if (sdr->eotf == SIXEL_YCBCR_SDR_BT1886) {
+            transfer = SIXEL_YCBCR_GPU_BT1886;
+            sdr = NULL;
+        } else if (sdr->eotf == SIXEL_YCBCR_SDR_SRGB) {
+            transfer = SIXEL_YCBCR_GPU_SIGNAL;
+            sdr = NULL;
+        }
+    }
+    return sixel_ycbcr_rgb8_create_gpu(converter, source, width, height,
+        backend, transfer, 1, sdr, allocator);
 }
 
 void
@@ -3613,8 +3805,8 @@ sixel_ycbcr_rgb8_run_gpu(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    p.bt1886 = c->transfer == SIXEL_YCBCR_GPU_BT1886;
-    if (p.bt1886 && !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL)) {
+    p.transfer = (uint32_t)c->transfer;
+    if (p.transfer && !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL)) {
         return SIXEL_NOT_IMPLEMENTED;
     }
     p.sw = (uint32_t)c->sw;
@@ -3643,11 +3835,33 @@ sixel_ycbcr_rgb8_accepts(sixel_ycbcr_rgb8_t const *c,
         source->transparent_mask == NULL && source->alpha == NULL;
 }
 
+SIXELSTATUS
+sixel_ycbcr_gpu_rgb8_frame_new(sixel_frame_t **out, int width, int height,
+    unsigned char *mapping, sixel_gpu_buffer_interface_t *buffer,
+    sixel_allocator_t *allocator)
+{
+    sixel_frame_t *frame;
+    SIXELSTATUS status;
+
+    status = sixel_frame_new(&frame, allocator);
+    if (SIXEL_FAILED(status))
+        return status;
+    status = sixel_frame_init_borrowed(frame, mapping, width, height,
+                                      SIXEL_PIXELFORMAT_RGB888, NULL, -1);
+    if (SIXEL_FAILED(status)) {
+        sixel_frame_unref(frame);
+        return status;
+    }
+    frame->gpu_pixels = buffer;
+    frame->handoff_shareable = 1;
+    *out = frame;
+    return SIXEL_OK;
+}
+
 SIXELAPI SIXELSTATUS
 sixel_ycbcr_rgb8_run_frame(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
                           sixel_frame_t **out)
 {
-    sixel_frame_t *frame;
     sixel_gpu_buffer_interface_t *buffer;
     unsigned char *mapping;
     SIXELSTATUS status;
@@ -3658,27 +3872,16 @@ sixel_ycbcr_rgb8_run_frame(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
     if (c->gpu == NULL || !sixel_ycbcr_rgb8_accepts(c, source) ||
         !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL))
         return SIXEL_NOT_IMPLEMENTED;
-    status = sixel_frame_new(&frame, c->allocator);
-    if (SIXEL_FAILED(status))
-        return status;
     buffer = NULL;
     mapping = NULL;
     status = sixel_ycbcr_rgb8_run_gpu(c, source, NULL, 0,
         source->format.layout == SIXEL_PIXELFORMAT_NV12, &buffer, &mapping);
-    if (SIXEL_SUCCEEDED(status)) {
-        status = sixel_frame_init_borrowed(frame, mapping, c->width,
-            c->height, SIXEL_PIXELFORMAT_RGB888, NULL, -1);
-    }
-    if (SIXEL_FAILED(status)) {
-        if (buffer != NULL)
-            buffer->vtbl->unref(buffer);
-        sixel_frame_unref(frame);
-        return status;
-    }
-    frame->gpu_pixels = buffer;
-    frame->handoff_shareable = 1;
-    *out = frame;
-    return SIXEL_OK;
+    if (SIXEL_SUCCEEDED(status))
+        status = sixel_ycbcr_gpu_rgb8_frame_new(out, c->width, c->height,
+                                          mapping, buffer, c->allocator);
+    if (SIXEL_FAILED(status) && buffer != NULL)
+        buffer->vtbl->unref(buffer);
+    return status;
 }
 
 static void

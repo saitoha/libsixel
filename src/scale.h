@@ -90,6 +90,12 @@ sixel_scale_ycbcr_axis(int pixel, int phase, int shift, int count, int nearest,
 
 /* Store the resized Y, Cb and Cr in triplets without clipping or rounding
  * to integer codes. The destination can then be converted to RGB in place. */
+int
+sixel_scale_sdr_valid(sixel_ycbcr_sdr_t const *sdr);
+
+double
+sixel_scale_sdr_linear(sixel_ycbcr_sdr_t const *sdr, double signal);
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_scale_bilinear_ycbcr420(float *dst, sixel_ycbcr_frame_view_t const *view,
     int dstw, int dsth, int xphase, int yphase, int nearest,

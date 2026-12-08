@@ -51,6 +51,7 @@ typedef struct sixel_vk_runtime {
     int debug;
     /* Optional for 64-bit progressive canvas positions and strata. */
     int shader_int64;
+    int external_memory_fd;
 } sixel_vk_runtime_t;
 
 /* Storage buffer that grows on demand. mapped is always host-visible

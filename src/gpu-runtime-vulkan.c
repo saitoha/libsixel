@@ -276,6 +276,34 @@ sixel_vk_timestamps_init(sixel_vk_runtime_t *runtime)
 }
 
 static int
+sixel_vk_has_device_extension(VkPhysicalDevice physical, const char *name)
+{
+    VkExtensionProperties *extensions;
+    uint32_t count, i;
+    int found;
+
+    count = 0;
+    if (vkEnumerateDeviceExtensionProperties(physical, NULL, &count, NULL)
+            != VK_SUCCESS || count == 0)
+        return 0;
+    extensions = calloc(count, sizeof(*extensions));
+    if (extensions == NULL)
+        return 0;
+    found = 0;
+    if (vkEnumerateDeviceExtensionProperties(physical, NULL, &count,
+                                             extensions) == VK_SUCCESS) {
+        for (i = 0; i < count; ++i) {
+            if (strcmp(extensions[i].extensionName, name) == 0) {
+                found = 1;
+                break;
+            }
+        }
+    }
+    free(extensions);
+    return found;
+}
+
+static int
 sixel_vk_runtime_init(sixel_vk_runtime_t *runtime)
 {
     VkApplicationInfo application;
@@ -285,12 +313,14 @@ sixel_vk_runtime_init(sixel_vk_runtime_t *runtime)
     VkPhysicalDeviceVulkan12Features features12;
     VkPhysicalDeviceFeatures2 features;
     VkDeviceCreateInfo device_info;
+    const char *fd_extension = VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME;
     float priority[2];
     uint32_t family_count;
     uint32_t family;
     uint32_t compute_index;
     uint32_t queue_info_count;
     uint32_t bits;
+    VkResult result;
     double started;
 
     memset(runtime, 0, sizeof(*runtime));
@@ -376,8 +406,23 @@ sixel_vk_runtime_init(sixel_vk_runtime_t *runtime)
     device_info.pNext = &features;
     device_info.queueCreateInfoCount = queue_info_count;
     device_info.pQueueCreateInfos = queue_info;
-    if (vkCreateDevice(runtime->physical, &device_info, NULL,
-            &runtime->device) != VK_SUCCESS) {
+    runtime->external_memory_fd =
+        sixel_vk_has_device_extension(runtime->physical, fd_extension);
+    if (runtime->external_memory_fd) {
+        device_info.enabledExtensionCount = 1;
+        device_info.ppEnabledExtensionNames = &fd_extension;
+    }
+    result = vkCreateDevice(runtime->physical, &device_info, NULL,
+                            &runtime->device);
+    if (result == VK_ERROR_EXTENSION_NOT_PRESENT &&
+            runtime->external_memory_fd) {
+        runtime->external_memory_fd = 0;
+        device_info.enabledExtensionCount = 0;
+        device_info.ppEnabledExtensionNames = NULL;
+        result = vkCreateDevice(runtime->physical, &device_info, NULL,
+                                &runtime->device);
+    }
+    if (result != VK_SUCCESS) {
         runtime->device = VK_NULL_HANDLE;
         goto fail;
     }

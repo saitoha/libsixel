@@ -6,6 +6,14 @@
 #include <sixel.h>
 #include "6cells.h"
 
+/* On success the frame takes ownership of one GPU buffer reference. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_ycbcr_gpu_rgb8_frame_new(sixel_frame_t **out, int width, int height,
+    unsigned char *mapping, sixel_gpu_buffer_interface_t *buffer,
+    sixel_allocator_t *allocator);
+
+#define SIXEL_YCBCR_GPU_SDR_TABLE 2
+
 /* std430 in GLSL and scalar struct layout in Metal. The host derives taps
  * once, using the CPU's reconstruction, phase, and edge normalization. */
 typedef struct sixel_ycbcr_gpu_taps {
@@ -15,7 +23,7 @@ typedef struct sixel_ycbcr_gpu_taps {
 
 typedef struct sixel_ycbcr_gpu_params {
     uint32_t sw, cw, width, height;
-    uint32_t cb_offset, cr_offset, chroma_step, bt1886;
+    uint32_t cb_offset, cr_offset, chroma_step, transfer;
     float offset, scale, matrix[4];
 } sixel_ycbcr_gpu_params_t;
 

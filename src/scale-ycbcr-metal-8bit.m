@@ -9,7 +9,7 @@
 #include "gpu-runtime-metal.h"
 
 static char const *const ycbcr_metal_source[] = {
-#include "generated-metal/gpu-ycbcr-shader.inc.h"
+#include "generated-metal/scale-ycbcr-metal-8bit-shader.inc.h"
 };
 
 typedef struct sixel_ycbcr_metal_state {

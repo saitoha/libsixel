@@ -2477,6 +2477,49 @@ typedef struct sixel_bilinear_taps {
     double total;
 } sixel_bilinear_taps_t;
 
+int
+sixel_scale_sdr_valid(sixel_ycbcr_sdr_t const *sdr)
+{
+    return sdr != NULL && sdr->struct_size >= sizeof(*sdr) &&
+        sdr->eotf >= SIXEL_YCBCR_SDR_BT1886 &&
+        sdr->eotf <= SIXEL_YCBCR_SDR_POWER &&
+        isfinite(sdr->tone_gamma) && sdr->tone_gamma > 0.0 &&
+        isfinite(1.0 / sdr->tone_gamma) && isfinite(sdr->exposure) &&
+        exp2(sdr->exposure) > 0.0 && isfinite(exp2(sdr->exposure)) &&
+        (sdr->eotf != SIXEL_YCBCR_SDR_POWER ||
+         (isfinite(sdr->exponent) && sdr->exponent > 0.0));
+}
+
+double
+sixel_scale_sdr_linear(sixel_ycbcr_sdr_t const *sdr, double signal)
+{
+    double light;
+
+    if (sdr->eotf == SIXEL_YCBCR_SDR_LINEAR) {
+        light = signal;
+    } else {
+        signal = fmax(signal, 0.0);
+        switch (sdr->eotf) {
+        case SIXEL_YCBCR_SDR_SRGB:
+            light = signal <= 0.04045 ? signal / 12.92 :
+                pow((signal + 0.055) / 1.055, 2.4);
+            break;
+        case SIXEL_YCBCR_SDR_BT709_INVERSE:
+            light = signal < 4.5 * 0.018053968510807 ? signal / 4.5 :
+                pow((signal + 0.099296826809442) / 1.099296826809442,
+                    1.0 / 0.45);
+            break;
+        default:
+            light = pow(signal, sdr->eotf == SIXEL_YCBCR_SDR_POWER ?
+                        sdr->exponent : 2.4);
+            break;
+        }
+    }
+    if (sdr->tone_gamma == 1.0 && sdr->exposure == 0.0) return light;
+    return copysign(pow(fabs(light), 1.0 / sdr->tone_gamma) *
+                    exp2(sdr->exposure), light);
+}
+
 /* Same centers, support and edge normalization as the float RGB scaler.
  * With a shrink factor of at most eight the triangle spans at most 17 taps. */
 static void
@@ -2484,7 +2527,21 @@ sixel_scale_bilinear_taps(sixel_bilinear_taps_t *taps, int pos,
                          int src, int dst)
 {
     int i, last;
+    double position, fraction;
 
+    if (dst > src) {
+        /* Magnification has a two-sample footprint in source coordinates.
+         * Clamp the center before interpolating the outermost samples. */
+        position = ((pos + 0.5) * src) / dst - 0.5;
+        position = fmin(fmax(position, 0.0), src - 1.0);
+        taps->first = (int)position;
+        taps->count = taps->first < src - 1 ? 2 : 1;
+        fraction = position - taps->first;
+        taps->weights[0] = 1.0 - fraction;
+        taps->weights[1] = fraction;
+        taps->total = 1.0;
+        return;
+    }
     taps->first = MAX((int)floor(((pos - 0.5) * src) / dst), 0);
     last = MIN((int)floor(((pos + 1.5) * src) / dst), src - 1);
     taps->count = last - taps->first + 1;

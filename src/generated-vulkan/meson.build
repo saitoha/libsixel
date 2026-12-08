@@ -50,7 +50,8 @@ vulkan_policies = [
 vulkan_stages = [
   '../filter-sample-gpu.glsl',
   '../gpu-dequant-fast4.glsl',
-  '../gpu-ycbcr.glsl',
+  '../scale-ycbcr-vulkan-8bit-fixed.glsl',
+  '../scale-ycbcr-vulkan-8bit.glsl',
   '../decoder-gpu.glsl',
   '../palette-kmeans-gpu.glsl',
   '../palette-ward.glsl',
