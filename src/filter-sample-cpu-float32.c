@@ -101,7 +101,8 @@ sixel_sample_solid_float32_histogram(float const *pixels,
     unsigned char const *mask, int width, int height, int clip_x, int clip_y,
     unsigned int columns, unsigned int rows, uint32_t *cells)
 {
-    uint32_t *cell, q[3], low;
+    uint32_t *cell, q[3];
+    uint64_t sum;
     unsigned int key, row, column;
     float const *center;
     size_t offset;
@@ -133,9 +134,10 @@ sixel_sample_solid_float32_histogram(float const *pixels,
             cell = cells + 7u * key;
             ++cell[0];
             for (c = 0; c < 3; ++c) {
-                low = cell[1 + c];
-                cell[1 + c] += q[c];
-                cell[4 + c] += cell[1 + c] < low;
+                /* Keep the two-word histogram layout shared with Metal. */
+                sum = (uint64_t)cell[1 + c] + q[c];
+                cell[1 + c] = (uint32_t)sum;
+                cell[4 + c] += (uint32_t)(sum >> 32);
             }
         }
     }
