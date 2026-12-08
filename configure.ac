@@ -3772,7 +3772,9 @@ fi
 # Probe the full primitive set; unsupported hosts keep the legacy timeout CLI.
 sixel_child_time_save_LIBS="$LIBS"
 LIBS="$CLOCK_GETTIME_LIBS $LIBS"
-AC_LINK_IFELSE([AC_LANG_SOURCE([[
+AC_CACHE_CHECK([for complete-command POSIX timing primitives],
+  [sixel_cv_lso_child_time], [
+  AC_LINK_IFELSE([AC_LANG_SOURCE([[
 #if defined(__COSMOPOLITAN__) || defined(__EMSCRIPTEN__) || \
     defined(__wasm__) || defined(__CYGWIN__)
 #error The timing supervisor requires a native POSIX process executable.
@@ -3805,9 +3807,15 @@ int main(void) {
   fork();
   return clock_gettime(CLOCK_MONOTONIC, &t);
 }
-]])], [AC_DEFINE([HAVE_LSO_CHILD_TIME], [1],
-  [Define if complete-command POSIX timing primitives are available.])])
+]])], [sixel_cv_lso_child_time=yes], [sixel_cv_lso_child_time=no])
+])
 LIBS="$sixel_child_time_save_LIBS"
+AS_IF([test "x$sixel_cv_lso_child_time" = "xyes"],
+      [AC_DEFINE([HAVE_LSO_CHILD_TIME], [1],
+        [Define if complete-command POSIX timing primitives are available.])])
+AM_CONDITIONAL([HAVE_LSO_CHILD_TIME],
+               [test "x$sixel_cv_lso_child_time" = "xyes" &&
+                test "x$build_lso_timeout" = "xyes"])
 
 AC_CHECK_DECLS([SIGINT, SIGTERM, SIGHUP],,,
                [
