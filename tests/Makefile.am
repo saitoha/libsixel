@@ -10166,13 +10166,13 @@ EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
     lookup/none/0010_metal_rgbf32_indexes.t \
     lookup/none/0011_metal_rgbf32_playback_delta.t \
     lookup/none/0012_metal_rgbf32_independent_delta.t \
-    lookup/none/0013_metal_rgbf32_refresh.t \
-    lookup/none/0014_metal_rgbf32_ahead_stages.t
+    lookup/none/0022_metal_rgbf32_refresh.t \
+    lookup/none/0023_metal_rgbf32_ahead_stages.t
 EXTRA_DIST += lookup/ordered/0090_metal_rgbf32_wire.t \
     lookup/ordered/0091_metal_rgbf32_indexes.t \
-    lookup/ordered/0092_metal_rgbf32_delta_refresh.t \
+    lookup/ordered/0094_metal_rgbf32_delta_refresh.t \
     lookup/ordered/0093_metal_rgbf32_exact_delta.t
-EXTRA_DIST += lookup/vptree/0061_metal_rgbf32_exact_delta.t
+EXTRA_DIST += lookup/vptree/0064_metal_rgbf32_exact_delta.t
 EXTRA_DIST += delta/refresh/0130_float32_metal_spatial.t \
     delta/refresh/0131_float32_metal_positional_spatial.t \
     delta/refresh/0132_float32_metal_positional_horizontal8.t \
