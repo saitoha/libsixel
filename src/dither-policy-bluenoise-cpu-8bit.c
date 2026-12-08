@@ -410,7 +410,9 @@ sixel_dither_apply_bluenoise_8bit(sixel_dither_t *dither,
     int color_index;
     sixel_bluenoise_conf_t bluenoise_conf;
     float gradient_weight;
-    unsigned char quantized[SIXEL_MAX_CHANNELS];
+    /* The batch predicate guarantees depth three, but MSVC cannot see
+     * that across the call when checking the fixed-width copy. */
+    unsigned char quantized[SIXEL_MAX_CHANNELS] = {0};
     unsigned char const *transparent_mask;
     size_t transparent_mask_size;
     int transparent_keycolor;

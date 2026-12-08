@@ -174,7 +174,9 @@ sixel_dither_apply_x_dither_8bit(sixel_dither_t *dither,
     int val;
     int color_index;
     float strength;
-    unsigned char quantized[SIXEL_MAX_CHANNELS];
+    /* The batch predicate guarantees depth three, but MSVC cannot see
+     * that across the call when checking the fixed-width copy. */
+    unsigned char quantized[SIXEL_MAX_CHANNELS] = {0};
     unsigned char const *transparent_mask;
     size_t transparent_mask_size;
     int transparent_keycolor;
