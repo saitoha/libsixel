@@ -331,4 +331,205 @@ end:
     pthread_mutex_unlock(&colors_srgb_lock);
     return status;
 }
+
+enum { OKLAB_REPAIR_LIMIT = 4096 };
+
+typedef struct colors_oklab_tables {
+    float primary[3][256][3][2];
+    float neutral[256][3];
+    float lms_to_oklab[9][2];
+} colors_oklab_tables_t;
+
+static pthread_mutex_t colors_oklab_lock = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLCommandQueue> colors_oklab_queue;
+static id<MTLComputePipelineState> colors_oklab_pipeline;
+static id<MTLBuffer> colors_oklab_tables;
+static id<MTLBuffer> colors_oklab_input;
+static id<MTLBuffer> colors_oklab_repairs;
+
+static void
+colors_oklab_exact(unsigned char const *rgb, float *result)
+{
+    double gamma[3], lab[3];
+    unsigned int c;
+
+    for (c = 0; c < 3; ++c)
+        gamma[c] = (float)rgb[c] / 255.0f;
+    (void)sixel_color_convert(lab, gamma, SIXEL_COLORSPACE_SRGB,
+                              SIXEL_COLORSPACE_OKLAB);
+    for (c = 0; c < 3; ++c)
+        result[c] = (float)lab[c];
+}
+
+static void
+colors_oklab_fill_tables(colors_oklab_tables_t *table)
+{
+    static double const rgb_to_lms[3][3] = {
+        { 0.4122214708, 0.5363325363, 0.0514459929 },
+        { 0.2119034982, 0.6806995451, 0.1073969566 },
+        { 0.0883024619, 0.2817188376, 0.6299787005 }
+    };
+    static double const lms_to_lab[9] = {
+        0.2104542553, 0.7936177850, -0.0040720468,
+        1.9779984951, -2.4285922050, 0.4505937099,
+        0.0259040371, 0.7827717662, -0.8086757660
+    };
+    unsigned char neutral[3];
+    double linear, product;
+    float *pair;
+    unsigned int v, rgb, lms;
+
+    /* RGB888 enters the CPU path through float(byte)/255. Keep that
+     * normalization and precompute each primary's LMS contribution. */
+    for (v = 0; v < 256; ++v) {
+        linear = sixel_color_decode_srgb((float)v / 255.0f);
+        for (rgb = 0; rgb < 3; ++rgb) {
+            for (lms = 0; lms < 3; ++lms) {
+                product = rgb_to_lms[lms][rgb] * linear;
+                pair = table->primary[rgb][v][lms];
+                pair[0] = (float)product;
+                pair[1] = (float)(product - pair[0]);
+            }
+        }
+        neutral[0] = neutral[1] = neutral[2] = (unsigned char)v;
+        colors_oklab_exact(neutral, table->neutral[v]);
+    }
+    for (v = 0; v < 9; ++v) {
+        pair = table->lms_to_oklab[v];
+        pair[0] = (float)lms_to_lab[v];
+        pair[1] = (float)(lms_to_lab[v] - pair[0]);
+    }
+}
+
+static int
+colors_oklab_prepare(id<MTLDevice> device)
+{
+    NSMutableString *source;
+    MTLCompileOptions *options;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+
+    if (colors_oklab_pipeline == nil) {
+        source = [NSMutableString stringWithString:
+            @"#define LIBSIXEL_OKLAB_INPUT_ONLY 1\n"];
+        sixel_filter_colors_metal_float32_append_shader(
+            (__bridge void *)source);
+        options = [MTLCompileOptions new];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        [options setFastMathEnabled:NO];
+#pragma clang diagnostic pop
+        library = [device newLibraryWithSource:source options:options
+            error:NULL];
+        [options release];
+        function = [library newFunctionWithName:@"colors_oklab_float32"];
+        if (function != nil)
+            colors_oklab_pipeline =
+                [device newComputePipelineStateWithFunction:function
+                    error:NULL];
+        [function release];
+        [library release];
+    }
+    if (colors_oklab_pipeline == nil ||
+            [colors_oklab_pipeline device] != device) return 0;
+    if (colors_oklab_tables == nil) {
+        colors_oklab_tables = [device newBufferWithLength:
+            sizeof(colors_oklab_tables_t) options:MTLResourceStorageModeShared];
+        if (colors_oklab_tables == nil) return 0;
+        colors_oklab_fill_tables([colors_oklab_tables contents]);
+    }
+    if (colors_oklab_repairs == nil)
+        colors_oklab_repairs = [device newBufferWithLength:
+            (1u + OKLAB_REPAIR_LIMIT) * sizeof(uint32_t)
+            options:MTLResourceStorageModeShared];
+    if (colors_oklab_queue == nil)
+        colors_oklab_queue = [device newCommandQueue];
+    return colors_oklab_repairs != nil && colors_oklab_queue != nil;
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_filter_colors_metal_oklab(void *source, unsigned char const *rgb,
+    size_t count, void *destination, float *oklab)
+{
+    id<MTLBuffer> input, output;
+    id<MTLDevice> device;
+    id<MTLCommandBuffer> command;
+    id<MTLComputeCommandEncoder> compute;
+    uint32_t *repairs;
+    uint32_t params[2], i, at;
+    size_t bytes, lanes;
+    SIXELSTATUS status;
+    double start, submitted, complete;
+    int trace, native;
+
+    if (count == 0 || count > UINT32_MAX || count > SIZE_MAX / 12u ||
+            rgb == NULL || destination == NULL || oklab == NULL ||
+            pthread_mutex_lock(&colors_oklab_lock) != 0)
+        return SIXEL_FALSE;
+    output = (__bridge id<MTLBuffer>)destination;
+    device = [output device];
+    input = (__bridge id<MTLBuffer>)source;
+    bytes = count * 3u;
+    status = SIXEL_FALSE;
+    trace = sixel_trace_topic_is_enabled("workspace");
+    start = trace ? sixel_timer_monotonic() : 0.0;
+    @autoreleasepool {
+        if ([output length] < bytes * sizeof(float) ||
+                !colors_oklab_prepare(device)) goto end;
+        native = [input device] == device && [input length] >= bytes;
+        if (!native) {
+            if ([colors_oklab_input length] < bytes) {
+                [colors_oklab_input release];
+                colors_oklab_input = [device newBufferWithLength:bytes
+                    options:MTLResourceStorageModeShared];
+            }
+            input = colors_oklab_input;
+            if (input == nil) goto end;
+            memcpy([input contents], rgb, bytes);
+        }
+        repairs = [colors_oklab_repairs contents];
+        repairs[0] = 0;
+        command = [colors_oklab_queue commandBuffer];
+        compute = [command computeCommandEncoder];
+        if (compute == nil) goto end;
+        params[0] = (uint32_t)count;
+        params[1] = OKLAB_REPAIR_LIMIT;
+        [compute setComputePipelineState:colors_oklab_pipeline];
+        [compute setBuffer:input offset:0 atIndex:0];
+        [compute setBuffer:output offset:0 atIndex:1];
+        [compute setBuffer:colors_oklab_tables offset:0 atIndex:2];
+        [compute setBuffer:colors_oklab_repairs offset:0 atIndex:3];
+        [compute setBytes:params length:sizeof(params) atIndex:4];
+        lanes = colors_oklab_pipeline.threadExecutionWidth;
+        [compute dispatchThreadgroups:MTLSizeMake((count - 1) / lanes + 1,
+            1, 1) threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
+        [compute endEncoding];
+        submitted = trace ? sixel_timer_monotonic() : 0.0;
+        [command commit];
+        [command waitUntilCompleted];
+        complete = trace ? sixel_timer_monotonic() : 0.0;
+        sixel_gpu_statistics_record_metal(command);
+        if ([command status] != MTLCommandBufferStatusCompleted) goto end;
+        if (repairs[0] > OKLAB_REPAIR_LIMIT) goto end;
+        for (i = 1; i <= repairs[0]; ++i) {
+            at = repairs[i];
+            colors_oklab_exact(rgb + 3u * (size_t)at, oklab + 3u * (size_t)at);
+        }
+        sixel_trace_topic_message("gpu_contract",
+            "LSXGPU2|consumer=colors|backend=metal|source=rgb888"
+            "|target=oklab-float32|repairs=%u|native=%d", repairs[0], native);
+        if (trace)
+            sixel_trace_topic_message("workspace",
+                "metal-oklab pixels=%u repaired=%u setup_ms=%.3f "
+                "wait_ms=%.3f gpu_ms=%.3f repair_ms=%.3f",
+                params[0], repairs[0], 1000.0 * (submitted - start),
+                1000.0 * (complete - submitted),
+                1000.0 * ([command GPUEndTime] - [command GPUStartTime]),
+                1000.0 * (sixel_timer_monotonic() - complete));
+        status = SIXEL_OK;
+    }
+end:
+    pthread_mutex_unlock(&colors_oklab_lock);
+    return status;
+}
 #endif

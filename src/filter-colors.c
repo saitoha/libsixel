@@ -113,9 +113,11 @@ sixel_filter_colors_convert(const sixel_filter_colors_config_t *config,
     status = SIXEL_FALSE;
     if ((config->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          config->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
-        config->target_layout == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
-        target_colorspace == SIXEL_COLORSPACE_SRGB) {
-        status = sixel_frame_convert_metal_srgb(frame);
+        config->target_layout == SIXEL_PIXELFORMAT_RGBFLOAT32) {
+        if (target_colorspace == SIXEL_COLORSPACE_SRGB)
+            status = sixel_frame_convert_metal_srgb(frame);
+        else if (target_colorspace == SIXEL_COLORSPACE_OKLAB)
+            status = sixel_frame_convert_metal_oklab(frame);
     }
     if (status != SIXEL_OK) {
         status = sixel_frame_convert_pixels(frame, config->target_layout,
