@@ -17,6 +17,7 @@
 
 #include "bit-scan.h"
 #include "compat_stub.h"
+#include "colorspace.h"
 #include "delta-residual.h"
 #include "dither-policy-atkinson-metal-float32.h"
 #include "dither-policy-jajuni-metal-float32.h"
@@ -797,6 +798,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     void *service;
     unsigned char rgb[SIXEL_PALETTE_MAX * 3];
     float levels[256], levels_low[256];
+    float linear[256 * 2];
+    double decoded;
     id<MTLBuffer> pixels, table, indexes, skip, old, valid, uncertain;
     id<MTLBuffer> workspace, noise, gradient, queries, failure;
     sixel_fs_metal_float32_resident_options_t fs_options;
@@ -808,6 +811,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     id<MTLComputeCommandEncoder> compute;
     uint32_t const *flags;
     uint32_t thresholds[1024], counts[2], no_activity;
+    uint32_t oklab_seeds[SIXEL_PALETTE_MAX];
+    sixel_lookup_policy_configuration_t configuration;
     sixel_delta_mask_t spatial;
     double recheck_query[3];
     uint32_t word, code, cell, x, y;
@@ -818,7 +823,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     NSUInteger lanes, tiles_x, groups, rows;
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
-    int trace_wait, preindexed, diffuse;
+    int trace_wait, preindexed, diffuse, oklab;
     SIXELSTATUS status;
 
     frame = run->result;
@@ -832,7 +837,11 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     if (status != SIXEL_OK) return status;
     status = sixel_wire_palette_get_view(desc->palette, &wire);
     if (status != SIXEL_OK) return status;
-    if (input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+    oklab = input.pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
+        lookup == SIXEL_LUT_POLICY_FHEDT &&
+        (dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+         dither->method_for_diffuse == SIXEL_DIFFUSE_NONE);
+    if ((!oklab && input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) ||
             input.pixels_float32 == NULL ||
             input.width != desc->width || input.height != desc->height ||
             colors.entries == NULL ||
@@ -852,8 +861,32 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     program = NULL;
     diffuse = sixel_gpu_retained_metal_float32_supports_diffusion(
         lookup, dither->method_for_diffuse);
-    preindexed = lookup == SIXEL_LUT_POLICY_FHEDT || diffuse;
-    if (lookup == SIXEL_LUT_POLICY_FHEDT) {
+    preindexed = (!oklab && lookup == SIXEL_LUT_POLICY_FHEDT) || diffuse;
+    if (oklab) {
+        status = sixel_dither_get_lookup_configuration(dither,
+            input.pixelformat, &configuration);
+        if (status != SIXEL_OK) return status;
+        if (configuration.fhedt_resolution != 64 ||
+                configuration.fhedt_refine != 1 ||
+                configuration.fhedt_use_dist2 ||
+                configuration.fhedt_use_cache ||
+                configuration.fhedt_weights[0] != 3.0 ||
+                configuration.fhedt_weights[1] != 1.0 ||
+                configuration.fhedt_weights[2] != 1.0 ||
+                run->delta.selection.tiled > 1) {
+            sixel_helper_set_additional_message(
+                "Metal OKLab FHEDT requires default lookup and temporal mask.");
+            return SIXEL_FEATURE_ERROR;
+        }
+        status = sixel_lookup_fhedt_metal_float32_oklab(colors.entries,
+            params.colors, oklab_seeds, &lookup_program);
+        if (status != SIXEL_OK) {
+            sixel_trace_topic_message("gpu_contract",
+                "Metal OKLab FHEDT: palette is outside the indexed bounds");
+            return status;
+        }
+        program = &lookup_program;
+    } else if (lookup == SIXEL_LUT_POLICY_FHEDT) {
         status = diffuse ? sixel_metal_retained_describe_fhedt(dither,
             colors.entries, (int)params.colors, &fhedt_feedback,
             &lookup_program) : sixel_metal_retained_map_fhedt(dither, run,
@@ -959,6 +992,11 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     for (i = 0; i < 256; ++i) {
         levels[i] = (float)(i / 255.0);
         levels_low[i] = (float)(i / 255.0 - (double)levels[i]);
+        if (oklab) {
+            decoded = sixel_color_decode_srgb(levels[i]);
+            linear[2 * i] = (float)decoded;
+            linear[2 * i + 1] = (float)(decoded - linear[2 * i]);
+        }
     }
     bytes = frame->pixels * 3 * sizeof(float);
     palette_bytes = params.colors * 3 * sizeof(float);
@@ -983,7 +1021,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             memcmp(solved->palette, colors.entries, palette_bytes) != 0))
         solved = NULL;
     params.separate_indexes = solved != NULL;
-    flag_bytes = ((frame->pixels - 1) / 32 + 1) * sizeof(*flags);
+    flag_bytes = oklab ? 0 :
+        ((frame->pixels - 1) / 32 + 1) * sizeof(*flags);
     rechecks = 0;
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     status = SIXEL_RUNTIME_ERROR;
@@ -1010,7 +1049,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         table = sixel_metal_retained_reserve(&g_retained_palette,
             palette_bytes);
         uncertain = sixel_metal_retained_reserve(&g_retained_uncertain,
-            flag_bytes);
+            flag_bytes != 0 ? flag_bytes : sizeof(*flags));
         if (indexes == nil || skip == nil || pixels == nil || table == nil ||
                 uncertain == nil ||
                 (params.enabled && (old == nil || valid == nil))) goto end;
@@ -1138,6 +1177,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 [compute setBuffer:table offset:0 atIndex:0];
                 [compute setBytes:counts length:sizeof(counts) atIndex:1];
                 [compute setBuffer:workspace offset:0 atIndex:2];
+                if (oklab)
+                    [compute setBytes:program->configuration
+                               length:program->configuration_size atIndex:3];
                 [compute dispatchThreadgroups:
                     MTLSizeMake(program->build_groups, 1, 1)
                     threadsPerThreadgroup:
@@ -1177,6 +1219,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         [compute setBytes:rgb length:wire.count * 3 atIndex:7];
         [compute setBytes:levels length:sizeof(levels) atIndex:8];
         [compute setBytes:levels_low length:sizeof(levels_low) atIndex:17];
+        if (oklab)
+            [compute setBytes:linear length:sizeof(linear) atIndex:19];
         [compute setBuffer:uncertain offset:0 atIndex:9];
         [compute setBytes:thresholds
                    length:params.tiled ? sizeof(thresholds) : sizeof(uint32_t)
@@ -1246,7 +1290,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         }
         /* Shared index/skip planes are already ready for retain. Repair
          * only flagged pixels and never copy the planes back to the CPU. */
-        flags = [uncertain contents];
+        flags = oklab ? NULL : [uncertain contents];
         corrected = [queries contents];
         repair_ready = 0;
         for (i = 0; i < flag_bytes / sizeof(*flags); ++i) {
@@ -1313,14 +1357,14 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             "LSXGPU2|consumer=palette-apply|"
             "kernel=sixel_gpu_palette_rgbf32_%s_delta|pixels=%"
             SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "|lookup=%s"
-            "|dither=%s|native=%d|ahead=%d",
+            "|dither=%s|native=%d|ahead=%d%s",
             diffuse ? component->label : preindexed ? "fhedt" :
                 program != NULL ? "lookup" : "none",
             SIXEL_PRINTF_SIZE(frame->pixels), SIXEL_PRINTF_SIZE(rechecks),
             lookup_program.logical_name != NULL ? lookup_program.logical_name
                 : preindexed && !diffuse ? "fhedt" : "none",
             component->label != NULL ? component->label : "none", native,
-            solved != NULL);
+            solved != NULL, oklab ? "|workspace=oklab" : "");
         if (trace_wait)
             sixel_trace_topic_message("gpu_wait",
                 "fp32 retained wait_ms=%.3f execution_ms=%.3f repair_ms=%.3f"

@@ -366,7 +366,7 @@ prepare:
         if (SIXEL_FAILED(status)) goto end;
         status = sixel_frame_init_borrowed(source, request->pixels,
             request->width, request->height, rgbf32
-                ? SIXEL_PIXELFORMAT_RGBFLOAT32 : SIXEL_PIXELFORMAT_RGB888,
+                ? dither->pixelformat : SIXEL_PIXELFORMAT_RGB888,
             NULL, -1);
         if (SIXEL_FAILED(status)) goto end;
         if (include_mask) {
@@ -741,7 +741,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     sixel_indexed_subgraph_t graph;
     size_t pixels;
     int threads, clear, capture, include_mask, saved_gpu_policy, rgbf32;
-    int body_gpu_policy;
+    int body_gpu_policy, oklab;
     sixel_output_deferred_t local, *prepared;
     sixel_palette_apply_resolve_request_t resolve;
     double resolve_started, emit_started, history_started;
@@ -754,14 +754,21 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     capture = sixel_output_is_resolve_only(output);
     saved_gpu_policy = dither->gpu_policy;
     rgbf32 = 0;
+    oklab = 0;
     retained_device = NULL;
 #if defined(HAVE_METAL)
+    /* The selected A-dither can become NONE when the palette is exact. */
+    oklab = session != NULL && request->source != NULL &&
+        dither->pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
+        dither->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+        (dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
+         dither->method_for_diffuse == SIXEL_DIFFUSE_NONE);
     /* The FP32 provider consumes gamma queries and emitted RGB101 colors.
      * Full opaque capture has no history or clear-mask work to preserve.
      * Supported lookups also use uniform thresholds without a refresh mask,
      * including the zero threshold used for exact overlay damage. */
     if ((session != NULL || capture) && dither->use_rgb101_palette &&
-            dither->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            (dither->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 || oklab) &&
             output->colorspace == SIXEL_COLORSPACE_SRGB &&
             output->palette_type != SIXEL_PALETTETYPE_HLS &&
             (output->transparent_policy != SIXEL_ALPHA_POLICY_CLEAR ||
@@ -783,7 +790,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
 #endif
     if (rgbf32) clear = 0;
     body_gpu_policy = clear ||
-        (rgbf32 && dither->method_for_diffuse == SIXEL_DIFFUSE_NONE)
+        (rgbf32 && (oklab || dither->method_for_diffuse == SIXEL_DIFFUSE_NONE))
         ? SIXEL_GPU_POLICY_OFF : saved_gpu_policy;
 #if defined(HAVE_METAL)
     /* Diffusion delta resolves shared indexes before body generation. A
@@ -797,7 +804,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
      * interpretation is allowed merely to qualify for this physical plan. */
     if (output->indexed_disabled || dither->target_color != NULL ||
             (!rgbf32 && !sixel_encode_delta_is_legacy(dither, output)) ||
-            output->source_colorspace != SIXEL_COLORSPACE_SRGB ||
+            (output->source_colorspace != SIXEL_COLORSPACE_SRGB &&
+             !(rgbf32 && oklab)) ||
             (clear && (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
                        !capture)) ||
             ((dither->pipeline_accumulation_result_enabled ||

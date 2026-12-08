@@ -1,6 +1,160 @@
 // SPDX-License-Identifier: MIT
 #include <metal_stdlib>
 using namespace metal;
+#if defined(SIXEL_FHEDT_OKLAB_DELTA)
+constant uint oklab_grid_side = 64u;
+constant uint oklab_grid_plane = 4096u;
+constant uint oklab_grid_size = 262144u;
+constant float oklab_chroma_weight = 0x1.c71c72p-4f;
+
+// A cell labels the weighted EDT of the quantized seeds. The squared
+// chroma weight is the CPU's rounded float(1/9), slightly larger than 1/9.
+/* Accel: LOOKUP-FHEDT metal-fp32 */
+kernel void fhedt_oklab_build(constant packed_float3 *palette [[buffer(0)]],
+    constant const uint2 &counts [[buffer(1)]],
+    device uchar *table [[buffer(2)]],
+    constant const uint *seeds [[buffer(3)]],
+    uint at [[thread_position_in_grid]])
+{
+    if (at >= oklab_grid_size) return;
+    int3 site = int3(at & 63u, (at >> 6u) & 63u, at >> 12u);
+    uint best = UINT_MAX, best_ab = UINT_MAX, best_seed = UINT_MAX;
+    uint label = 0;
+    for (uint i = counts.y; i != 0u;) {
+        uint seed = seeds[--i];
+        int3 d = site - int3(seed & 63u, (seed >> 6u) & 63u, seed >> 12u);
+        uint ab = uint(d.y * d.y + d.z * d.z);
+        uint cost = uint(9 * d.x * d.x) + ab;
+        if (cost < best || (cost == best && (ab < best_ab ||
+                (ab == best_ab && seed < best_seed)))) {
+            best = cost;
+            best_ab = ab;
+            best_seed = seed;
+            label = i;
+        }
+    }
+    table[at] = uchar(label);
+    // CPU refinement visits colliding seeds in reverse register order.
+    if (at < counts.y) {
+        uchar next = uchar(at);
+        for (uint i = at; i != 0u;) {
+            if (seeds[--i] == seeds[at]) {
+                next = uchar(i);
+                break;
+            }
+        }
+        table[oklab_grid_size + at] = next;
+    }
+    (void)palette;
+}
+
+static float2 oklab_fhedt_difference(float a, float b)
+{
+    float hi = a - b;
+    float term = hi - a;
+    return float2(hi, (a - (hi - term)) + (-b - term));
+}
+
+static float2 oklab_fhedt_add(float2 a, float2 b)
+{
+    float2 difference = oklab_fhedt_difference(a.x, -b.x);
+    float residual = (difference.y + a.y) + b.y;
+    return oklab_fhedt_difference(difference.x, -residual);
+}
+
+static float2 oklab_fhedt_squared(float2 gap, float weight)
+{
+    float square = gap.x * gap.x;
+    float low = fma(gap.x, gap.x, -square) + 2.0f * gap.x * gap.y;
+    float high = square * weight;
+    return float2(high, fma(square, weight, -high) + low * weight);
+}
+
+static float2 oklab_fhedt_precise_distance(float3 q, float3 p)
+{
+    float2 x = oklab_fhedt_squared(oklab_fhedt_difference(q.x, p.x), 1.0f);
+    float2 y = oklab_fhedt_squared(oklab_fhedt_difference(q.y, p.y),
+        oklab_chroma_weight);
+    float2 z = oklab_fhedt_squared(oklab_fhedt_difference(q.z, p.z),
+        oklab_chroma_weight);
+    return oklab_fhedt_add(oklab_fhedt_add(x, y), z);
+}
+
+static void oklab_fhedt_consider(float3 query, uint index,
+    constant packed_float3 *palette, thread uint &winner, thread float &best)
+{
+    float3 gap = query - float3(palette[index]);
+    float distance = gap.x * gap.x +
+        oklab_chroma_weight * (gap.y * gap.y + gap.z * gap.z);
+    bool closer = distance < best;
+    if (isfinite(best) &&
+            abs(distance - best) <= max(distance, best) * 0x1p-20f) {
+        float2 a = oklab_fhedt_precise_distance(query, float3(palette[index]));
+        float2 b = oklab_fhedt_precise_distance(query, float3(palette[winner]));
+        closer = a.x < b.x || (a.x == b.x && a.y < b.y);
+    }
+    if (closer) {
+        winner = index;
+        best = distance;
+    }
+}
+
+static uint lookup_rgbf32_certified(float3 q,
+    constant packed_float3 *palette, uint colors,
+    device const uchar *table, float uncertainty)
+{
+    uint winner = 0;
+    float best = INFINITY;
+    (void)uncertainty;
+    if (any(q < float3(0.0f, -0.5f, -0.5f)) ||
+            any(q > float3(1.0f, 0.5f, 0.5f))) {
+        for (uint i = 0; i < colors; ++i)
+            oklab_fhedt_consider(q, i, palette, winner, best);
+        return winner;
+    }
+
+    // Preserve the discarded bits of (q - minimum) * (R - 1) at cell edges.
+    float3 minimum(0.0f, -0.5f, -0.5f);
+    float3 norm = q - minimum;
+    float3 term = norm - q;
+    float3 lo = (q - (norm - term)) + (-minimum - term);
+    float3 scaled = norm * 63.0f;
+    float3 error = fma(norm, float3(63.0f), -scaled) + lo * 63.0f;
+    int3 lower = int3(scaled);
+    float3 fraction = scaled - float3(lower);
+    uint3 rounded = uint3(lower + int3((fraction > 0.5f) |
+        ((fraction == 0.5f) & (error >= 0.0f))));
+    lower -= int3((fraction == 0.0f) & (error < 0.0f));
+    uint at = rounded.x + (rounded.y << 6u) + (rounded.z << 12u);
+    uint label = table[at];
+    if (table[oklab_grid_size + label] == label &&
+            (rounded.x == 0u || table[at - 1u] == label) &&
+            (rounded.x == 63u || table[at + 1u] == label) &&
+            (rounded.y == 0u || table[at - 64u] == label) &&
+            (rounded.y == 63u || table[at + 64u] == label) &&
+            (rounded.z == 0u || table[at - 4096u] == label) &&
+            (rounded.z == 63u || table[at + 4096u] == label)) return label;
+
+    uint3 step = uint3(lower < 63) * uint3(1u, 64u, 4096u);
+    uint base = uint(lower.x + (lower.y << 6) + (lower.z << 12));
+    uint prev = colors;
+    for (uint i = 0; i < 8u; ++i) {
+        uint corner = base + (i & 1u) * step.x +
+            ((i >> 1u) & 1u) * step.y + (i >> 2u) * step.z;
+        uint candidate = table[corner];
+        if (candidate == prev) continue;
+        prev = candidate;
+        uint next;
+        do {
+            oklab_fhedt_consider(q, candidate, palette, winner, best);
+            next = table[oklab_grid_size + candidate];
+            if (next == candidate) break;
+            candidate = next;
+        } while (true);
+    }
+    return winner;
+}
+#else
 #ifndef REFINE
 #define REFINE 1
 #endif
@@ -909,3 +1063,5 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     return label;
 }
 #endif
+
+#endif // SIXEL_FHEDT_OKLAB_DELTA
