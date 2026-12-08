@@ -3682,6 +3682,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0109_PALETTE_COLORS_CLONE_ALLOCATION_FAILURE \
     -DBUILD_TEST_0110_SAMPLE_VULKAN_SEPARATE_SOURCE \
     -DBUILD_TEST_0113_METAL_FLOAT32_GRID \
+    -DBUILD_TEST_0114_METAL_FLOAT32_SOLID \
     -DBUILD_TEST_0158_METAL_FLOAT32_SRGB \
     -DBUILD_TEST_0128_COUNT_TABLE \
     -DBUILD_TEST_0018_PERTURB_KEEP_LOOKUP \
@@ -6689,6 +6690,7 @@ test_runner_SOURCES = \
     palette/sampling/0109_palette_colors_clone_allocation_failure.c \
     palette/sampling/0110_sample_vulkan_separate_source.c \
     palette/sampling/0113_metal_float32_grid.c \
+    palette/sampling/0114_metal_float32_solid.c \
     frame/storage/0158_metal_float32_srgb.c \
     palette/heckbert/0158_gpu_solver_partition.c \
     palette/heckbert/0160_gpu_force_declined.c \
@@ -10221,6 +10223,7 @@ EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
 
 EXTRA_DIST += lookup/gridlut/0044_float_policy_identity.t
 EXTRA_DIST += palette/sampling/0113_metal_float32_grid.t
+EXTRA_DIST += palette/sampling/0114_metal_float32_solid.t
 EXTRA_DIST += frame/storage/0158_metal_float32_srgb.t \
     frame/storage/0159_ycbcr_i420_rgbf32_metal.t
 

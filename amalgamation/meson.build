@@ -447,6 +447,8 @@ amalgamation_units = files(
   '../src/filter-palette.c',
   '../src/filter-resize.c',
   '../src/filter-sample.c',
+  '../src/filter-sample-cpu-float32.c',
+  '../src/filter-sample-cpu-float32.h',
   '../src/filter-sample-metal-float32.h',
   '../src/filter-sample-metal-float32.m',
   '../src/palette-heckbert-metal-float32.m',

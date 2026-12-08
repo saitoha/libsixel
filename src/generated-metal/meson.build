@@ -15,7 +15,7 @@ metal_sources = files(
   '../dither-policy-bluenoise-metal-8bit.metal',
   '../dither-policy-bluenoise-metal-8bit-query.metal',
   '../retained-plane-gpu.metal',
-  '../filter-sample-gpu.metal',
+  '../filter-sample-metal-8bit.metal',
   '../filter-sample-metal-float32.metal',
   '../palette-heckbert-metal-float32.metal',
   '../palette-kmeans-metal-float32.metal',

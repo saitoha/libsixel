@@ -5,15 +5,17 @@
 #if defined(HAVE_METAL)
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <mach/mach.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <string.h>
 #include "filter-sample.h"
+#include "gpu-palette.h"
 #include "gpu-program.h"
 #include "gpu-runtime-metal.h"
 
 static char const *const sample_solid_source[] = {
-#include "generated-metal/filter-sample-gpu-shader.inc.h"
+#include "generated-metal/filter-sample-metal-8bit-shader.inc.h"
 };
 
 typedef struct sample_solid_params {
@@ -90,13 +92,14 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
     sample_solid_params_t params;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
+    id<MTLBuffer> input, borrowed;
     id<MTLDevice> native;
     NSUInteger length;
     NSUInteger simd;
     NSUInteger lanes;
+    size_t mapped;
     SIXELSTATUS status;
 
-    (void)share_owner;
     if (pixels == NULL || cells == NULL || width <= 0 || height <= 0
             || clip_width <= 0 || clip_height <= 0
             || (size_t)width * (size_t)height > UINT32_MAX / 3u)
@@ -104,20 +107,32 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
     if (pthread_mutex_trylock(&g_sample_solid_lock) != 0)
         return SIXEL_FEATURE_ERROR;
     status = SIXEL_FEATURE_ERROR;
+    borrowed = nil;
     if (!sample_solid_prepare())
         goto end;
     length = (NSUInteger)width * (NSUInteger)height * 3u;
     @autoreleasepool {
-        if (g_sample_solid_pixels == nil
-                || [g_sample_solid_pixels length] < length) {
-            native = [g_sample_solid_queue device];
-            [g_sample_solid_pixels release];
-            g_sample_solid_pixels = [native newBufferWithLength:length
-                options:MTLResourceStorageModeShared];
-            if (g_sample_solid_pixels == nil)
-                goto end;
+        native = [g_sample_solid_queue device];
+        input = sixel_frame_get_metal_input(
+            sixel_frame_as_interface(share_owner), pixels);
+        if (([input device] != native || [input length] < length) &&
+                length % vm_page_size == 0u) {
+            borrowed = sixel_gpu_metal_borrow_pages(native, pixels, length,
+                1u, &mapped);
+            if (mapped == length)
+                input = borrowed;
         }
-        memcpy([g_sample_solid_pixels contents], pixels, length);
+        if ([input device] != native || [input length] < length) {
+            if ([g_sample_solid_pixels length] < length) {
+                [g_sample_solid_pixels release];
+                g_sample_solid_pixels = [native newBufferWithLength:length
+                    options:MTLResourceStorageModeShared];
+            }
+            input = g_sample_solid_pixels;
+            if (input == nil)
+                goto end;
+            memcpy([input contents], pixels, length);
+        }
         memset([g_sample_solid_cells contents], 0,
                (size_t)SIXEL_SAMPLE_SOLID_CELLS * 5u * sizeof(uint32_t));
         params.width = width;
@@ -138,7 +153,7 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
         if (lanes > simd * 8u)
             lanes = simd * 8u;
         [compute setComputePipelineState:g_sample_solid_pipeline];
-        [compute setBuffer:g_sample_solid_pixels offset:0 atIndex:0];
+        [compute setBuffer:input offset:0 atIndex:0];
         [compute setBuffer:g_sample_solid_cells offset:0 atIndex:1];
         [compute setBytes:&params length:sizeof(params) atIndex:2];
         [compute dispatchThreads:MTLSizeMake(params.points, params.rows, 1)
@@ -154,6 +169,7 @@ sixel_filter_sample_solid_gpu(unsigned char const *pixels,
         status = SIXEL_OK;
     }
 end:
+    [borrowed release];
     pthread_mutex_unlock(&g_sample_solid_lock);
     return status;
 }
