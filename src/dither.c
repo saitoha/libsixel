@@ -2344,6 +2344,8 @@ sixel_dither_new(
     (*ppdither)->pipeline_accumulation_result_rgb = NULL;
     (*ppdither)->pipeline_accumulation_result_rgb_size = 0U;
     (*ppdither)->pipeline_accumulation_result_rgb_capacity = 0U;
+    (*ppdither)->pipeline_accumulation_index_count = 0U;
+    (*ppdither)->pipeline_accumulation_metal = 0;
     (*ppdither)->pipeline_accumulation_result_enabled = 0;
     (*ppdither)->bluenoise_gradient_map = NULL;
     (*ppdither)->bluenoise_gradient_map_size = 0U;
@@ -3622,6 +3624,26 @@ sixel_dither_clear_pipeline_accumulation_result_rgb(
     }
 
     dither->pipeline_accumulation_result_rgb_size = 0U;
+    dither->pipeline_accumulation_index_count = 0U;
+}
+
+SIXEL_INTERNAL_API void
+sixel_dither_expand_pipeline_accumulation_indexes(sixel_dither_t *dither)
+{
+    unsigned char *pixels;
+    size_t index;
+
+    pixels = dither->pipeline_accumulation_result_rgb;
+    index = dither->pipeline_accumulation_index_count;
+    dither->pipeline_accumulation_result_rgb_size = index * 3U;
+    dither->pipeline_accumulation_index_count = 0U;
+    /* Expand backwards in the reserved allocation so the source indexes
+     * survive a failed GPU attempt without another allocation or lookup. */
+    while (index != 0) {
+        --index;
+        memcpy(pixels + index * 3U,
+            dither->pipeline_accumulation_wire + pixels[index] * 3U, 3U);
+    }
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
@@ -3657,6 +3679,19 @@ sixel_dither_set_pipeline_accumulation_result_rgb(
         rgb_size);
     if (SIXEL_FAILED(status)) {
         return status;
+    }
+
+    dither->pipeline_accumulation_index_count = 0U;
+    if (dither->pipeline_accumulation_metal &&
+            palette_count <= SIXEL_PALETTE_MAX) {
+        memcpy(dither->pipeline_accumulation_result_rgb, indexes, index_count);
+        memcpy(dither->pipeline_accumulation_wire, palette, palette_count * 3U);
+        for (index = palette_count; index < SIXEL_PALETTE_MAX; ++index)
+            memcpy(dither->pipeline_accumulation_wire + index * 3U, palette,
+                3U);
+        dither->pipeline_accumulation_result_rgb_size = 0U;
+        dither->pipeline_accumulation_index_count = index_count;
+        return SIXEL_OK;
     }
 
     for (index = 0U; index < index_count; ++index) {

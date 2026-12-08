@@ -285,6 +285,9 @@ struct sixel_dither {
     unsigned char *pipeline_accumulation_result_rgb; /* encoded RGB plane */
     size_t pipeline_accumulation_result_rgb_size; /* encoded RGB byte length */
     size_t pipeline_accumulation_result_rgb_capacity; /* RGB bytes */
+    size_t pipeline_accumulation_index_count; /* deferred RGB expansion */
+    unsigned char pipeline_accumulation_wire[SIXEL_PALETTE_MAX * 3];
+    int pipeline_accumulation_metal; /* defer expansion to retained plane */
     int pipeline_accumulation_result_enabled; /* retain RGB for 6delta */
     unsigned char *bluenoise_gradient_map; /* owned gradient-strength map */
     size_t bluenoise_gradient_map_size; /* gradient map byte length */
@@ -517,6 +520,9 @@ sixel_dither_get_pipeline_accumulation_result_mask(
 SIXEL_INTERNAL_API void
 sixel_dither_clear_pipeline_accumulation_result_rgb(
     sixel_dither_t *dither);
+
+SIXEL_INTERNAL_API void
+sixel_dither_expand_pipeline_accumulation_indexes(sixel_dither_t *dither);
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_dither_set_pipeline_accumulation_result_rgb(
