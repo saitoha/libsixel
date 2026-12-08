@@ -22,7 +22,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-sierra2-metal-8bit.metal \
     $(srcdir)/dither-policy-sierra3-metal-8bit.metal \
     $(srcdir)/retained-plane-gpu.metal \
-    $(srcdir)/filter-sample-gpu.metal \
+    $(srcdir)/filter-sample-metal-8bit.metal \
     $(srcdir)/filter-sample-metal-float32.metal \
     $(srcdir)/palette-heckbert-metal-float32.metal \
     $(srcdir)/palette-kmeans-metal-float32.metal \
@@ -299,7 +299,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-sierra2-metal-8bit.lo \
     libsixel_la-dither-policy-sierra3-metal-8bit.lo \
     libsixel_la-retained-plane-metal.lo \
-    libsixel_la-filter-sample-metal.lo \
+    libsixel_la-filter-sample-metal-8bit.lo \
     libsixel_la-filter-sample-metal-float32.lo \
     libsixel_la-palette-heckbert-metal-float32.lo \
     libsixel_la-palette-kmeans-metal-float32.lo \
@@ -968,6 +968,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/filter-resize.h \
                 $(srcdir)/filter-sample.c \
                 $(srcdir)/filter-sample.h \
+                $(srcdir)/filter-sample-cpu-float32.c \
+                $(srcdir)/filter-sample-cpu-float32.h \
                 $(srcdir)/filter-sample-metal-float32.h \
                 $(srcdir)/palette-heckbert-metal-float32.h \
                 $(srcdir)/palette-kmeans-metal-float32.h \
@@ -1202,7 +1204,7 @@ $(srcdir)/dither-policy-sierra3-metal-float32.m \
 $(srcdir)/dither-policy-lso2-metal-float32.m \
 $(srcdir)/encoder-body-gpu-metal.m \
 $(srcdir)/retained-plane-metal.m \
-$(srcdir)/filter-sample-metal.m \
+$(srcdir)/filter-sample-metal-8bit.m \
 $(srcdir)/filter-sample-metal-float32.m \
 $(srcdir)/palette-heckbert-metal-float32.m \
 $(srcdir)/palette-kmeans-metal-float32.m \

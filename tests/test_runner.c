@@ -2984,6 +2984,7 @@ int test_gpu_headroom(int argc, char **argv);
 int test_gpu_headroom_pin(int argc, char **argv);
 int test_sample_vulkan_separate_source(int argc, char **argv);
 int test_sample_metal_float32_grid(int argc, char **argv);
+int test_sample_metal_float32_solid(int argc, char **argv);
 int test_frame_metal_float32_srgb(int argc, char **argv);
 int test_gpu_solver_partition(int argc, char **argv);
 int test_gpu_force_declined(int argc, char **argv);
@@ -13081,6 +13082,8 @@ static test_entry_t const test_entries[] = {
       test_sample_vulkan_separate_source },
     { "palette/sampling/0113_metal_float32_grid",
       test_sample_metal_float32_grid },
+    { "palette/sampling/0114_metal_float32_solid",
+      test_sample_metal_float32_solid },
     { "frame/storage/0158_metal_float32_srgb",
       test_frame_metal_float32_srgb },
     { "palette/heckbert/0151_score_avx2_edge", test_score_avx2_edge },

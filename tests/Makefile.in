@@ -817,6 +817,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	palette/sampling/0109_palette_colors_clone_allocation_failure.c \
 	palette/sampling/0110_sample_vulkan_separate_source.c \
 	palette/sampling/0113_metal_float32_grid.c \
+	palette/sampling/0114_metal_float32_solid.c \
 	frame/storage/0158_metal_float32_srgb.c \
 	palette/heckbert/0158_gpu_solver_partition.c \
 	palette/heckbert/0160_gpu_force_declined.c \
@@ -2255,6 +2256,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	palette/sampling/test_runner-0109_palette_colors_clone_allocation_failure.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	palette/sampling/test_runner-0110_sample_vulkan_separate_source.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	palette/sampling/test_runner-0113_metal_float32_grid.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	palette/sampling/test_runner-0114_metal_float32_solid.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	frame/storage/test_runner-0158_metal_float32_srgb.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	palette/heckbert/test_runner-0158_gpu_solver_partition.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	palette/heckbert/test_runner-0160_gpu_force_declined.$(OBJEXT) \
@@ -5513,6 +5515,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	palette/sampling/$(DEPDIR)/test_runner-0109_palette_colors_clone_allocation_failure.Po \
 	palette/sampling/$(DEPDIR)/test_runner-0110_sample_vulkan_separate_source.Po \
 	palette/sampling/$(DEPDIR)/test_runner-0113_metal_float32_grid.Po \
+	palette/sampling/$(DEPDIR)/test_runner-0114_metal_float32_solid.Po \
 	palette/sampling/$(DEPDIR)/test_runner-sample_vulkan_exact.Po \
 	palette/snap-policy/$(DEPDIR)/test_runner-0001_snap_output_grid.Po \
 	palette/snap-policy/$(DEPDIR)/test_runner-0003_snap_partial_once.Po \
@@ -9670,6 +9673,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0109_PALETTE_COLORS_CLONE_ALLOCATION_FAILURE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0110_SAMPLE_VULKAN_SEPARATE_SOURCE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0113_METAL_FLOAT32_GRID \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0114_METAL_FLOAT32_SOLID \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0158_METAL_FLOAT32_SRGB \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0128_COUNT_TABLE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0018_PERTURB_KEEP_LOOKUP \
@@ -12705,6 +12709,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    palette/sampling/0109_palette_colors_clone_allocation_failure.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    palette/sampling/0110_sample_vulkan_separate_source.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    palette/sampling/0113_metal_float32_grid.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    palette/sampling/0114_metal_float32_solid.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    frame/storage/0158_metal_float32_srgb.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    palette/heckbert/0158_gpu_solver_partition.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    palette/heckbert/0160_gpu_force_declined.c \
@@ -14126,6 +14131,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	lookup/blockcull/0068_metal_bluenoise_wire.t \
 	lookup/gridlut/0044_float_policy_identity.t \
 	palette/sampling/0113_metal_float32_grid.t \
+	palette/sampling/0114_metal_float32_solid.t \
 	frame/storage/0158_metal_float32_srgb.t \
 	frame/storage/0159_ycbcr_i420_rgbf32_metal.t \
 	tools/tap/0001_awk_skip_reason.t \
@@ -22759,6 +22765,9 @@ palette/sampling/test_runner-0110_sample_vulkan_separate_source.$(OBJEXT):  \
 palette/sampling/test_runner-0113_metal_float32_grid.$(OBJEXT):  \
 	palette/sampling/$(am__dirstamp) \
 	palette/sampling/$(DEPDIR)/$(am__dirstamp)
+palette/sampling/test_runner-0114_metal_float32_solid.$(OBJEXT):  \
+	palette/sampling/$(am__dirstamp) \
+	palette/sampling/$(DEPDIR)/$(am__dirstamp)
 frame/storage/$(am__dirstamp):
 	@$(MKDIR_P) frame/storage
 	@: >>frame/storage/$(am__dirstamp)
@@ -29290,6 +29299,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@palette/sampling/$(DEPDIR)/test_runner-0109_palette_colors_clone_allocation_failure.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@palette/sampling/$(DEPDIR)/test_runner-0110_sample_vulkan_separate_source.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@palette/sampling/$(DEPDIR)/test_runner-0113_metal_float32_grid.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@palette/sampling/$(DEPDIR)/test_runner-0114_metal_float32_solid.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@palette/sampling/$(DEPDIR)/test_runner-sample_vulkan_exact.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@palette/snap-policy/$(DEPDIR)/test_runner-0001_snap_output_grid.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@palette/snap-policy/$(DEPDIR)/test_runner-0003_snap_partial_once.Po@am__quote@ # am--include-marker
@@ -38176,6 +38186,20 @@ palette/sampling/test_runner-0113_metal_float32_grid.obj: palette/sampling/0113_
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette/sampling/0113_metal_float32_grid.c' object='palette/sampling/test_runner-0113_metal_float32_grid.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o palette/sampling/test_runner-0113_metal_float32_grid.obj `if test -f 'palette/sampling/0113_metal_float32_grid.c'; then $(CYGPATH_W) 'palette/sampling/0113_metal_float32_grid.c'; else $(CYGPATH_W) '$(srcdir)/palette/sampling/0113_metal_float32_grid.c'; fi`
+
+palette/sampling/test_runner-0114_metal_float32_solid.o: palette/sampling/0114_metal_float32_solid.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT palette/sampling/test_runner-0114_metal_float32_solid.o -MD -MP -MF palette/sampling/$(DEPDIR)/test_runner-0114_metal_float32_solid.Tpo -c -o palette/sampling/test_runner-0114_metal_float32_solid.o `test -f 'palette/sampling/0114_metal_float32_solid.c' || echo '$(srcdir)/'`palette/sampling/0114_metal_float32_solid.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) palette/sampling/$(DEPDIR)/test_runner-0114_metal_float32_solid.Tpo palette/sampling/$(DEPDIR)/test_runner-0114_metal_float32_solid.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette/sampling/0114_metal_float32_solid.c' object='palette/sampling/test_runner-0114_metal_float32_solid.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o palette/sampling/test_runner-0114_metal_float32_solid.o `test -f 'palette/sampling/0114_metal_float32_solid.c' || echo '$(srcdir)/'`palette/sampling/0114_metal_float32_solid.c
+
+palette/sampling/test_runner-0114_metal_float32_solid.obj: palette/sampling/0114_metal_float32_solid.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT palette/sampling/test_runner-0114_metal_float32_solid.obj -MD -MP -MF palette/sampling/$(DEPDIR)/test_runner-0114_metal_float32_solid.Tpo -c -o palette/sampling/test_runner-0114_metal_float32_solid.obj `if test -f 'palette/sampling/0114_metal_float32_solid.c'; then $(CYGPATH_W) 'palette/sampling/0114_metal_float32_solid.c'; else $(CYGPATH_W) '$(srcdir)/palette/sampling/0114_metal_float32_solid.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) palette/sampling/$(DEPDIR)/test_runner-0114_metal_float32_solid.Tpo palette/sampling/$(DEPDIR)/test_runner-0114_metal_float32_solid.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette/sampling/0114_metal_float32_solid.c' object='palette/sampling/test_runner-0114_metal_float32_solid.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o palette/sampling/test_runner-0114_metal_float32_solid.obj `if test -f 'palette/sampling/0114_metal_float32_solid.c'; then $(CYGPATH_W) 'palette/sampling/0114_metal_float32_solid.c'; else $(CYGPATH_W) '$(srcdir)/palette/sampling/0114_metal_float32_solid.c'; fi`
 
 frame/storage/test_runner-0158_metal_float32_srgb.o: frame/storage/0158_metal_float32_srgb.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT frame/storage/test_runner-0158_metal_float32_srgb.o -MD -MP -MF frame/storage/$(DEPDIR)/test_runner-0158_metal_float32_srgb.Tpo -c -o frame/storage/test_runner-0158_metal_float32_srgb.o `test -f 'frame/storage/0158_metal_float32_srgb.c' || echo '$(srcdir)/'`frame/storage/0158_metal_float32_srgb.c

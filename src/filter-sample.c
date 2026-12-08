@@ -38,6 +38,7 @@
 #include <sixel.h>
 
 #include "filter-sample.h"
+#include "filter-sample-cpu-float32.h"
 #if defined(HAVE_METAL)
 # include "filter-sample-metal-float32.h"
 #endif
@@ -67,6 +68,7 @@
 #endif
 /* Points per chunk: the AVX2 test takes twice the 16 of the others. */
 #define SIXEL_SAMPLE_CHUNK_MAX (SIXEL_SAMPLE_AVX2 ? 32 : 16)
+#include "cms.h"
 #include "compat_stub.h"
 #include "cpu.h"
 #include "filter.h"
@@ -1448,6 +1450,50 @@ sixel_filter_sample_solid_colors(unsigned char const *pixels,
         0, NULL, allocator, NULL);
 }
 
+static unsigned int
+sixel_filter_sample_solid_float32(sixel_frame_interface_t *frame,
+    float const *pixels, unsigned char const *mask, int width, int height,
+    int clip_x, int clip_y, int clip_width, int clip_height, int gpu_policy,
+    float *out, sixel_allocator_t *allocator)
+{
+    uint32_t *cells;
+    unsigned int found, columns, rows;
+    int backend;
+
+    if (clip_x < 0 || clip_y < 0 || clip_x >= width || clip_y >= height ||
+            clip_width > width - clip_x || clip_height > height - clip_y ||
+            (size_t)width * height > UINT32_MAX / 12u)
+        return 0u;
+    cells = sixel_allocator_calloc(allocator, SIXEL_SAMPLE_SOLID_CELLS,
+        7u * sizeof(*cells));
+    if (cells == NULL)
+        return 0u;
+    columns = 1u + (clip_width - 1) / SIXEL_SAMPLE_SOLID_STRIDE;
+    rows = 1u + (clip_height - 1) / SIXEL_SAMPLE_SOLID_STRIDE;
+    backend = 0;
+#if defined(HAVE_METAL)
+    if (mask == NULL && gpu_policy != SIXEL_GPU_POLICY_OFF &&
+            (gpu_policy == SIXEL_GPU_POLICY_OFFLOAD ||
+             (size_t)clip_width * clip_height >=
+                 sixel_runtime_policy_sample_min_pixels(524288u))) {
+        backend = sixel_filter_sample_solid_metal_float32(frame, pixels,
+            width, height, clip_x, clip_y, columns, rows, cells) == SIXEL_OK;
+    }
+#else
+    (void)frame;
+    (void)gpu_policy;
+#endif
+    if (!backend) {
+        sixel_sample_solid_float32_histogram(pixels, mask, width, height,
+            clip_x, clip_y, columns, rows, cells);
+    }
+    found = sixel_sample_solid_float32_select(cells, out, allocator);
+    sixel_trace_topic_message("sampling", "solid backend=%s format=float32 "
+        "anchors=%u", backend ? "metal" : "cpu", found);
+    sixel_allocator_free(allocator, cells);
+    return found;
+}
+
 static SIXELSTATUS
 sixel_filter_sample_copy_frame(
         sixel_filter_sample_config_t const *config,
@@ -1496,6 +1542,8 @@ sixel_filter_sample_copy_frame(
     unsigned char *normalized_src_pixels;
     sixel_frame_t *share_owner;
     unsigned char solid[SIXEL_SAMPLE_SOLID_MAX * 4u];
+    float solid_float32[SIXEL_SAMPLE_SOLID_MAX * 3u];
+    void const *solid_colors;
     unsigned int solid_count;
     unsigned int solid_weight;
     size_t solid_slots;
@@ -1708,7 +1756,24 @@ sixel_filter_sample_copy_frame(
               config->source == SIXEL_PALETTE_SAMPLING_SOURCE_LOADED_FRAME))) {
         share_owner = frame;
     }
-    if (config == NULL || !config->skip_solid) {
+    solid_colors = solid;
+    if ((config == NULL || !config->skip_solid) &&
+            source_view.pixels_float32 != NULL &&
+            (src_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+             src_pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32) &&
+            (source_view.colorspace == SIXEL_COLORSPACE_SRGB ||
+             source_view.colorspace == SIXEL_COLORSPACE_SRGB_LINEAR ||
+             sixel_cdef_matches_srgb(source_view.rgb_definition,
+                                    SIXEL_COLORSPACE_SRGB) ||
+             sixel_cdef_matches_srgb(source_view.rgb_definition,
+                                    SIXEL_COLORSPACE_SRGB_LINEAR))) {
+        solid_count = sixel_filter_sample_solid_float32(frame_if,
+            source_view.pixels_float32, src_mask, src_width, src_height,
+            clip_x, clip_y, width, height,
+            config != NULL ? config->gpu_policy : SIXEL_GPU_POLICY_OFF,
+            solid_float32, allocator);
+        solid_colors = solid_float32;
+    } else if (config == NULL || !config->skip_solid) {
         solid_count = sixel_filter_sample_collect_solid(src_pixels,
                                                        src_width,
                                                        src_height,
@@ -1888,7 +1953,8 @@ sixel_filter_sample_copy_frame(
     /* CPU gathering wins on sparse grids unless the caller explicitly
      * requests offload of optional stages. */
     if (config != NULL && config->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
-            src_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            (src_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+             src_pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32) &&
             src_mask == NULL && clip_x >= 0 && clip_y >= 0 &&
             stride > 1u) {
         used_gpu = sixel_filter_sample_metal_float32(frame_if, src_pixels,
@@ -1921,7 +1987,8 @@ sixel_filter_sample_copy_frame(
              ++slot) {
             which = (unsigned int)(slot % (size_t)solid_count);
             memcpy(dst_pixels + dst_index * (size_t)depth,
-                   solid + (size_t)which * (size_t)depth,
+                   (unsigned char const *)solid_colors +
+                       (size_t)which * (size_t)depth,
                    (size_t)depth);
             if (dst_mask != NULL) {
                 dst_mask[dst_index] = 0;
