@@ -10,6 +10,7 @@
 #include "retained-plane-rows.h"
 #include "retained-plane-workers.h"
 #include "retained-plane-gpu.h"
+#include "gpu-program.h"
 
 typedef struct sixel_retained_plane_storage {
     sixel_retained_plane_interface_t iface;
@@ -773,6 +774,62 @@ sixel_retained_plane_legacy_rebind(sixel_retained_plane_interface_t *self,
     sixel_mutex_unlock(&plane->gate);
     return SIXEL_OK;
 }
+
+#if defined(HAVE_METAL)
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_retained_plane_legacy_metal(sixel_retained_plane_interface_t *self,
+    sixel_indexed_frame_description_t const *description,
+    unsigned char const *indexes, unsigned char const *skip,
+    unsigned char const *wire, sixel_retained_update_stats_t *stats)
+{
+    sixel_retained_plane_storage_t *plane;
+    sixel_gpu_device_interface_t *device;
+    sixel_wire_color_t colors[SIXEL_PALETTE_MAX];
+    sixel_wire_palette_view_t palette;
+    size_t i;
+    SIXELSTATUS status;
+
+    if (self == NULL || description == NULL || indexes == NULL ||
+            wire == NULL || stats == NULL || description->width <= 0 ||
+            description->height <= 0 || description->origin_x < 0 ||
+            description->origin_y < 0) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    plane = (sixel_retained_plane_storage_t *)self;
+    device = NULL;
+    status = sixel_gpu_device_acquire(&device);
+    if (status != SIXEL_OK) return status;
+    status = sixel_retained_plane_set_device(self, device);
+    device->vtbl->unref(device);
+    if (status != SIXEL_OK) return status;
+    sixel_mutex_lock(&plane->gate);
+    status = SIXEL_LOGIC_ERROR;
+    if (plane->readers == 0 && plane->update == NULL &&
+            plane->sequence != UINT64_MAX &&
+            description->origin_x <= plane->description.width -
+                description->width &&
+            description->origin_y <= plane->description.height -
+                description->height) {
+        memset(&palette, 0, sizeof(palette));
+        palette.count = SIXEL_PALETTE_MAX;
+        palette.colors = colors;
+        for (i = 0; i < palette.count; ++i)
+            memcpy(colors[i].emitted_rgb, wire + i * 3U, 3U);
+        status = sixel_retained_gpu_prepare(plane->gpu, description,
+            &palette, 0);
+        if (status == SIXEL_OK)
+            status = sixel_retained_gpu_stage(plane->gpu, indexes, skip,
+                NULL, NULL, NULL, stats, plane->gpu_test_fault);
+        if (status == SIXEL_OK) {
+            sixel_retained_gpu_commit(plane->gpu);
+            sixel_retained_gpu_map(plane->gpu, &plane->rgb, &plane->valid);
+            ++plane->sequence;
+        }
+    }
+    sixel_mutex_unlock(&plane->gate);
+    return status;
+}
+#endif
 
 /* Legacy highcolor/repair adapters borrow an exclusive mutable view. They
  * already hold the encoder operation gate; the plane gate also excludes

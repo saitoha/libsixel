@@ -101,6 +101,15 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_retained_plane_legacy_rebind(sixel_retained_plane_interface_t *self,
     unsigned char **rgb, unsigned char **valid);
 
+#if defined(HAVE_METAL)
+/* Commit a legacy indexed result in the wire plane, after output succeeds. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_retained_plane_legacy_metal(sixel_retained_plane_interface_t *self,
+    sixel_indexed_frame_description_t const *description,
+    unsigned char const *indexes, unsigned char const *skip,
+    unsigned char const *wire, sixel_retained_update_stats_t *stats);
+#endif
+
 /* Only the serialized legacy adapter may use this paired mutable borrow. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_retained_plane_legacy_map(sixel_retained_plane_interface_t *self,

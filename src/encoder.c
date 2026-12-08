@@ -596,7 +596,7 @@ static SIXELSTATUS sixel_encoder_bind_transparent_mask(
 static SIXELSTATUS sixel_encoder_update_accumulation_from_frame(
     sixel_encoder_t *encoder,
     sixel_frame_t const *frame,
-    sixel_dither_t const *dither);
+    sixel_dither_t *dither);
 static SIXELSTATUS sixel_encoder_promote_pal8_transparent_for_geometry(
     sixel_encoder_t *encoder,
     sixel_frame_t *frame);
@@ -1367,15 +1367,23 @@ sixel_encoder_gpu_kmeans(sixel_encoder_t const *encoder)
 }
 
 static int
+sixel_encoder_native_delta_cpu_lookup(sixel_encoder_t const *encoder)
+{
+    return encoder->sixdelta_enabled &&
+        encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+        (encoder->working->space != SIXEL_COLORSPACE_SRGB ||
+         encoder->working_icc != NULL || encoder->output_icc != NULL ||
+         encoder->clustering_icc != NULL);
+}
+
+static int
 sixel_encoder_gpu_apply_policy(sixel_encoder_t const *encoder, int native)
 {
     if (native && sixel_encoder_gpu_kmeans(encoder)) {
         /* FORCE still applies to the requested palette construction. */
         return SIXEL_GPU_POLICY_OFF;
     }
-    if (native && encoder->sixdelta_enabled &&
-            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
-            encoder->working->space != SIXEL_COLORSPACE_SRGB) {
+    if (native && sixel_encoder_native_delta_cpu_lookup(encoder)) {
         /* Retained GPU application expects gamma sRGB coordinates. The
          * native CPU path compares wire colors and restores the retained
          * samples in the requested working space. */
@@ -3531,6 +3539,17 @@ sixel_encoder_bind_transparent_mask(
     sixel_dither_set_pipeline_accumulation_result_enabled(
         dither,
         sixel_encoder_6delta_accumulation_requested(encoder));
+#if defined(HAVE_METAL)
+    /* Resolve keeps in the working space and commit the selected wire
+     * colors on Metal. Profile transforms need no shader representation
+     * for this stage because the palette already carries their result. */
+    dither->pipeline_accumulation_metal =
+        dither->pipeline_accumulation_result_enabled &&
+        dither->use_rgb101_palette && encoder->presentation == NULL &&
+        (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        sixel_encoder_native_delta_cpu_lookup(encoder);
+#endif
 
     /*
      * Reuse frame-owned masks unless accumulation mode needs a combined mask.
@@ -3757,8 +3776,12 @@ static SIXELSTATUS
 sixel_encoder_update_accumulation_from_frame(
     sixel_encoder_t *encoder,
     sixel_frame_t const *frame,
-    sixel_dither_t const *dither)
+    sixel_dither_t *dither)
 {
+#if defined(HAVE_METAL)
+    sixel_indexed_frame_description_t description;
+    sixel_retained_update_stats_t stats;
+#endif
     SIXELSTATUS status;
     unsigned char *current_rgb;
     unsigned char const *encoded_mask;
@@ -3891,7 +3914,8 @@ sixel_encoder_update_accumulation_from_frame(
         dither,
         &encoded_rgb_size);
     encoded_rgb_ready =
-        encoded_rgb != NULL && encoded_rgb_size >= current_size ? 1 : 0;
+        (encoded_rgb != NULL && encoded_rgb_size >= current_size) ||
+        dither->pipeline_accumulation_index_count == pixel_count;
     if (encoded_rgb_ready == 0) {
         /*
          * Without the dither stage's emitted colours there is nothing
@@ -3961,6 +3985,30 @@ sixel_encoder_update_accumulation_from_frame(
     paint_marks = encoder->presentation != NULL &&
         encoder->presentation->video_pair
         ? encoder->presentation->ordinary_paint : NULL;
+#if defined(HAVE_METAL)
+    if (dither->pipeline_accumulation_index_count == pixel_count) {
+        memset(&description, 0, sizeof(description));
+        description.width = view.width;
+        description.height = view.height;
+        description.origin_x = origin_x;
+        description.origin_y = origin_y;
+        if (covered_mask == NULL && !alpha_test && paint_marks == NULL &&
+                sixel_retained_plane_legacy_metal(encoder->retained_plane,
+                    &description, dither->pipeline_accumulation_result_rgb,
+                    keep_mask, dither->pipeline_accumulation_wire,
+                    &stats) == SIXEL_OK) {
+            status = sixel_retained_plane_legacy_rebind(
+                encoder->retained_plane, &encoder->accumulation_pixels,
+                &encoder->accumulation_valid_mask);
+            if (status != SIXEL_OK) goto end;
+            approximate = stats.refinement_needed;
+            painted_pixels = stats.painted_pixels;
+            goto published;
+        }
+        sixel_dither_expand_pipeline_accumulation_indexes(dither);
+        encoded_rgb = dither->pipeline_accumulation_result_rgb;
+    }
+#endif
     status = sixel_retained_plane_legacy_map(encoder->retained_plane,
         &encoder->accumulation_pixels, &encoder->accumulation_valid_mask);
     if (SIXEL_FAILED(status)) goto end;
@@ -3994,6 +4042,9 @@ sixel_encoder_update_accumulation_from_frame(
         }
     }
     sixel_retained_plane_legacy_unmap(encoder->retained_plane);
+#if defined(HAVE_METAL)
+published:
+#endif
     encoder->accumulation_pixelformat = SIXEL_PIXELFORMAT_RGB888;
     encoder->accumulation_color_definition =
         encoder->output_color_definition;
