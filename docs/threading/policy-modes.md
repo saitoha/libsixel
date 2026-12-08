@@ -81,7 +81,7 @@ Each encoder and decoder owns its mode. A work entry resolves a policy snapshot 
 | ID | Observation | Owning test |
 | --- | --- | --- |
 | PM-01 | Mode-only defaults, topology caps, lazy fan-out/parsing, greedy threshold overrides and lazy allocator reservations are checked directly. | [tests/platform/threadpool/0003_thread_policy.t](../../tests/platform/threadpool/0003_thread_policy.t) |
-| PM-02 | Lazy still-image output matches one-thread output while encoding retains multiple slots. | [tests/encoder/planning/0023_pipeline_lazy_still_bits.t](../../tests/encoder/planning/0023_pipeline_lazy_still_bits.t) |
+| PM-02 | Lazy still-image output decodes to the same pixels as one-thread output while encoding retains multiple slots. | [tests/encoder/planning/0023_pipeline_lazy_still_pixels.t](../../tests/encoder/planning/0023_pipeline_lazy_still_pixels.t) |
 | PM-03 | Lazy animated output matches one-thread output. | [tests/encoder/planning/0024_pipeline_lazy_animation_bits.t](../../tests/encoder/planning/0024_pipeline_lazy_animation_bits.t) |
 | PM-04 | Lazy delta output preserves one-thread temporal results. | [tests/encoder/planning/0025_pipeline_lazy_delta_bits.t](../../tests/encoder/planning/0025_pipeline_lazy_delta_bits.t) |
 | PM-05 | Prepare-ahead and serial preparation produce identical full and delta output. | [tests/encoder/planning/0019_pipeline_prepare_ahead_bits.t](../../tests/encoder/planning/0019_pipeline_prepare_ahead_bits.t) |

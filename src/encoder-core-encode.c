@@ -214,7 +214,6 @@ typedef struct sixel_parallel_band_buffer {
     int ready;
     int dispatched;
     int job_bands;
-    int last_palette;
     double job_seconds;
 } sixel_parallel_band_buffer_t;
 
@@ -1487,35 +1486,12 @@ sixel_parallel_palette_row_ready(void *priv, int row_index)
     sixel_parallel_submit_band(ctx, band_index);
 }
 
-/* Band buffers hold only generated selectors, whose registers are bounded. */
-static int
-sixel_parallel_read_register(sixel_parallel_band_buffer_t const *band,
-                             size_t *offset)
-{
-    int number;
-
-    number = 0;
-    ++(*offset);
-    while (*offset < band->used && band->data[*offset] >= '0' &&
-            band->data[*offset] <= '9') {
-        number = number * 10 + band->data[*offset] - '0';
-        ++(*offset);
-    }
-    return number;
-}
-
 static SIXELSTATUS
-sixel_parallel_flush_band(sixel_parallel_context_t *ctx, int band_index,
-    int *active_palette)
+sixel_parallel_flush_band(sixel_parallel_context_t *ctx, int band_index)
 {
     sixel_parallel_band_buffer_t *band;
     size_t offset;
     size_t chunk;
-    size_t selector;
-    size_t first_end;
-    size_t last_start;
-    int first;
-    int last;
 
     band = &ctx->bands[band_index];
     if (ctx->logger != NULL) {
@@ -1526,33 +1502,6 @@ sixel_parallel_flush_band(sixel_parallel_context_t *ctx, int band_index,
                           band_index);
     }
     offset = 0;
-    /* Workers spell each band independently. The ordered writer can
-     * omit the opening selector if DECGNL left that register active.
-     * Empty and selector-free bands preserve the previous register. */
-    selector = band_index > 0 ? 1 : 0;
-    if (selector < band->used && band->data[selector] == '#') {
-        first_end = selector;
-        first = sixel_parallel_read_register(band, &first_end);
-        last = band->last_palette;
-        if (last >= 0 && ctx->output->wire_colors != NULL) {
-            last = (int)ctx->output->wire_colors[last].definition
-                .register_index;
-        } else if (ctx->gpu_result != NULL && ctx->gpu_result->bytes != NULL) {
-            /* Pre-spelled GPU bands supply bytes instead of CPU state.
-             * Only search the tail up to the last emitted selector. */
-            last_start = band->used - 1;
-            while (last_start > selector && band->data[last_start] != '#')
-                --last_start;
-            last = sixel_parallel_read_register(band, &last_start);
-        }
-        if (selector != 0 && band->data[0] == '-' &&
-                first == *active_palette) {
-            ctx->output->buffer[ctx->output->pos] = '-';
-            sixel_advance(ctx->output, 1);
-            offset = first_end;
-        }
-        *active_palette = last;
-    }
     while (offset < band->used) {
         chunk = band->used - offset;
         if (chunk > (size_t)(SIXEL_OUTPUT_PACKET_SIZE - ctx->output->pos)) {
@@ -1685,7 +1634,6 @@ sixel_parallel_worker_one(sixel_thread_pool_job_t job,
      * band only after ready is published below, so no reset (and no lock
      * round trip per band) is needed here. */
     band = &ctx->bands[band_index];
-    band->last_palette = -1;
 
     sixel_fence_acquire();
 
@@ -1822,7 +1770,6 @@ emit:
         goto cleanup;
     }
 
-    band->last_palette = state->output->active_palette;
     sixel_band_finish(&state->work, &state->band, ctx->encoded_width);
 done:
     status = SIXEL_OK;
@@ -1954,13 +1901,11 @@ sixel_parallel_writer_main(void *arg)
     sixel_parallel_band_buffer_t *band;
     SIXELSTATUS status;
     int band_index;
-    int active_palette;
 
     ctx = (sixel_parallel_context_t *)arg;
     if (ctx == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    active_palette = -1;
 
     if (ctx->logger != NULL) {
         sixel_timeline_logger_logf(ctx->logger,
@@ -2012,8 +1957,7 @@ sixel_parallel_writer_main(void *arg)
                               band_index);
         }
         if (SIXEL_SUCCEEDED(status)) {
-            status = sixel_parallel_flush_band(ctx, band_index,
-                                               &active_palette);
+            status = sixel_parallel_flush_band(ctx, band_index);
         }
         if (SIXEL_FAILED(status)) {
             sixel_parallel_context_abort_locked(ctx, status);
