@@ -484,6 +484,19 @@ sixel_encoding_planner_build_dag(sixel_encoding_planner_t *planner,
 }
 
 #if defined(HAVE_METAL)
+int
+sixel_encoding_planner_metal_body_eligible(sixel_encoder_t const *encoder,
+    sixel_frame_t *frame, size_t pixels, int multiframe, int delay)
+{
+    return !multiframe && delay <= 0 && !encoder->penetrate_multiplexer &&
+        encoder->transparent_offset_left == 0 &&
+        encoder->transparent_offset_top == 0 &&
+        encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
+        encoder->encode_policy != SIXEL_ENCODEPOLICY_SIZE &&
+        sixel_frame_get_width(frame) <= 2048 &&
+        sixel_frame_get_height(frame) <= 2048 && pixels <= 1024u * 1024u;
+}
+
 /* Choose the lowest-traffic input edge of the admitted resident interval.
  * Binding the original Metal buffer and copying into shared scratch use
  * the same kernels, one submission and one blocking completion. Spelling
@@ -504,15 +517,8 @@ sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
     upload_bytes = *metal_input != NULL ? 0U : 3U * pixels;
     indexed_bytes = pixels + 3U * (size_t)encoder->reqcolors;
     route = SIXEL_PLANNER_PALETTE_METAL_INDEXED;
-    if (allow_body && !multiframe && delay <= 0 &&
-            !encoder->penetrate_multiplexer &&
-            encoder->transparent_offset_left == 0 &&
-            encoder->transparent_offset_top == 0 &&
-            encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
-            encoder->encode_policy != SIXEL_ENCODEPOLICY_SIZE &&
-            sixel_frame_get_width(frame) <= 2048 &&
-            sixel_frame_get_height(frame) <= 2048 &&
-            pixels <= 1024u * 1024u) {
+    if (allow_body && sixel_encoding_planner_metal_body_eligible(encoder,
+            frame, pixels, multiframe, delay)) {
         route = SIXEL_PLANNER_PALETTE_METAL_BODY;
     }
     sixel_encoding_planner_record_metal_palette(planner, route);
@@ -600,7 +606,9 @@ sixel_encoding_planner_record_metal_palette(sixel_encoding_planner_t *planner,
             break;
         }
     }
-    if (route == SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32) {
+    if (route == SIXEL_PLANNER_PALETTE_METAL_BODY_FLOAT32) {
+        label = "metal-resident-float32-body";
+    } else if (route == SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32) {
         label = "metal-resident-heckbert-float32";
     } else if (route == SIXEL_PLANNER_PALETTE_METAL_KMEANS_FLOAT32) {
         label = "metal-resident-kmeans-float32";

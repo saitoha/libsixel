@@ -16,6 +16,7 @@
 #include "timer.h"
 
 static char const *const sixel_body_gpu_source[] = {
+#include "generated-metal/palette-output-metal-float32-shader.inc.h"
 #include "generated-metal/encoder-body-gpu-shader.inc.h"
 };
 
@@ -389,6 +390,7 @@ sixel_body_gpu_encode_emit(id<MTLComputeCommandEncoder> encoder,
     static int const trim[] = { BODY_BAND_FIRST, BODY_NODES, BODY_ENTRIES };
     id<MTLComputePipelineState> pipeline;
     NSUInteger i;
+    uint32_t float32;
     static int const write[] = {
         BODY_NODES, BODY_MAP, BODY_ENTRIES, BODY_BAND_BYTES, BODY_REGISTERS,
         BODY_BYTES
@@ -428,6 +430,11 @@ sixel_body_gpu_encode_emit(id<MTLComputeCommandEncoder> encoder,
             [encoder setBuffer:context->buffers[trim[i]]
                         offset:0 atIndex:8u + i];
         }
+        [encoder setBuffer:palette->rechecks != nil ? palette->rechecks :
+            palette->state offset:palette->rechecks != nil ? 0 :
+                palette->failure_offset atIndex:11];
+        float32 = palette->float32 != 0;
+        [encoder setBytes:&float32 length:sizeof(float32) atIndex:12];
         [encoder dispatchThreads:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
     } else {
@@ -776,11 +783,13 @@ sixel_body_metal_bind(id<MTLComputeCommandEncoder> encoder,
 }
 
 /* Full-origin, unmasked RGB legacy output. The compact GPU dispatch can
- * use bounded allocations without reading the number of spans first. */
+ * use bounded allocations without reading the number of spans first. The
+ * quantizer supplies an upper bound on the number of live registers. */
 SIXELSTATUS
 sixel_body_metal_record(sixel_body_gpu_t *context, id<MTLCommandBuffer> command,
     id<MTLBuffer> indices, sixel_body_metal_palette_t const *palette,
-    unsigned int width, unsigned int height, int limited)
+    unsigned int width, unsigned int height, unsigned int max_colors,
+    int limited)
 {
     static int const local[] = { BODY_COUNTS, BODY_WIDTHS, BODY_NODE_FIRST,
         BODY_MAP_FIRST, BODY_BAND_FIRST, BODY_MAP_BANDS };
@@ -799,10 +808,11 @@ sixel_body_metal_record(sixel_body_gpu_t *context, id<MTLCommandBuffer> command,
 
     if (!width || !height || width > 2048u || height > 2048u ||
             width * height > 1024u * 1024u ||
+            !max_colors || max_colors > SIXEL_PALETTE_MAX ||
             indices.device != context->device)
         return SIXEL_FALSE;
     p = (sixel_body_gpu_params_t){width, height, width, height, 0, 0,
-        SIXEL_PALETTE_MAX, -1, (width + 31u) / 32u, (height + 5u) / 6u,
+        max_colors, -1, (width + 31u) / 32u, (height + 5u) / 6u,
         0, 0};
     emit = (sixel_body_gpu_emit_params_t){width, p.words, p.ncolors,
         p.bands, 1u, limited != 0, 0u, context->group_limit};

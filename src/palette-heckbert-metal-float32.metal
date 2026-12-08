@@ -7,7 +7,32 @@ constant uint hb_f32_bins = 256u;
 struct hb_f32_params {
     uint width, stride, columns, samples, pixels, limit, byte_input;
     uint split, linear, srgb_first, srgb_entries, publish_count, average_colors;
+    uint target, ward, lloyd, representative;
 };
+
+struct HBWardStats {
+    ulong4 weighted, distinct, low, high, support;
+};
+
+struct HBWardWork {
+    ulong4 points[256];
+    HBWardStats clusters[256];
+};
+
+static HBWardStats hb_ward_empty()
+{
+    return {ulong4(0), ulong4(0), ulong4(~0ul), ulong4(0), ulong4(0)};
+}
+
+static HBWardStats hb_ward_add(HBWardStats a, ulong4 point)
+{
+    a.weighted += ulong4(point.xyz * point.w, point.w);
+    a.distinct += ulong4(point.xyz, 1ul);
+    a.low = min(a.low, point);
+    a.high = max(a.high, point);
+    a.support |= point;
+    return a;
+}
 
 static bool
 hb_f32_less(uint3 a, uint3 b)
@@ -125,7 +150,7 @@ heckbert_f32_palette(device const uchar *source [[buffer(0)]],
     uint tid [[thread_position_in_grid]])
 {
     uint count = atomic_load_explicit(result, memory_order_relaxed);
-    if (tid >= count || count > p.limit ||
+    if (tid >= count || count > (p.ward ? p.target : p.limit) ||
         atomic_load_explicit(result + 1u, memory_order_relaxed) != 0u)
         return;
     uint slot = occupied[tid];
@@ -157,7 +182,8 @@ heckbert_f32_weights(device const uchar *source [[buffer(0)]],
 {
     if (tid >= p.samples || !p.split ||
         atomic_load_explicit(result + 1u, memory_order_relaxed) != 0u ||
-        atomic_load_explicit(result, memory_order_relaxed) <= p.limit)
+        atomic_load_explicit(result, memory_order_relaxed) <=
+            (p.ward ? p.target : p.limit))
         return;
     uint index = p.linear ? tid : hb_f32_sample_pixel(p, tid);
     uint3 key = hb_f32_read(source, decode, p.byte_input, index);
@@ -209,30 +235,43 @@ hb_f32_add(hb_f32_moment m, long3 delta, uint weight)
     return m;
 }
 
+/* Each quotient digit is at most 65535. A binary32 reciprocal
+ * estimates it to within one integer; the residual makes it exact. */
+static uint
+hb_f32_div_digit(uint value, uint weight, float inverse)
+{
+    uint digit = min(uint(float(value) * inverse), 65535u);
+    uint product = digit * weight;
+    if (product > value)
+        return digit - 1u;
+    return digit + uint(value - product >= weight);
+}
+
 /* A child has at most 65536 samples. Carry each remainder into the
  * next 16-bit digit so every intermediate dividend fits in uint. */
 static ulong
-hb_f32_div_small(ulong square, uint weight)
+hb_f32_div_small(ulong square, uint weight, float inverse)
 {
     uint head = uint(square >> 32u);
-    uint qhead = head / weight;
+    uint qhead = hb_f32_div_digit(head, weight, inverse);
     uint middle = ((head - qhead * weight) << 16u) |
         (uint(square) >> 16u);
-    uint qmiddle = middle / weight;
+    uint qmiddle = hb_f32_div_digit(middle, weight, inverse);
     uint tail = ((middle - qmiddle * weight) << 16u) |
         (uint(square) & 0xffffu);
     return (ulong(qhead) << 32u) | (ulong(qmiddle) << 16u) |
-        ulong(tail / weight);
+        ulong(hb_f32_div_digit(tail, weight, inverse));
 }
 
 static ulong
 hb_f32_sse(hb_f32_moment m, bool small_box)
 {
     ulong result = 0u;
+    float inverse = small_box ? 1.0f / float(m.weight) : 0.0f;
     for (uint i = 0u; i < 3u; ++i) {
         ulong a = ulong(abs(m.sum[i]));
         ulong square = hb_f32_square_q32(a);
-        ulong bias = small_box ? hb_f32_div_small(square, m.weight) :
+        ulong bias = small_box ? hb_f32_div_small(square, m.weight, inverse) :
                                  square / m.weight;
         result += m.square[i] - min(m.square[i], bias);
     }
@@ -339,9 +378,8 @@ hb_f32_mean(ulong sum, uint population, bool unweighted)
     ulong quotient = sum / divisor;
     ulong remainder = sum - quotient * divisor;
     ulong twice = remainder * 2ul;
-    // At most 256 unweighted Q40 terms sum exactly in binary64. The
-    // scaled divisor is at most 2^25, so a nonzero remainder gap from
-    // halfway cannot round onto it during the binary64 division.
+    // The caller can prove that binary64 gives the same side of the
+    // binary32 midpoint, including ties.
     if (unweighted) {
         quotient += ulong(twice > divisor ||
                           (twice == divisor && (quotient & 1ul)));
@@ -357,34 +395,44 @@ hb_f32_mean(ulong sum, uint population, bool unweighted)
     return (uint(exponent + 126) << 23u) + uint(quotient);
 }
 
-/* All moment additions are integer, so a parallel prefix preserves
- * their exact order-independent values. Only box admission is serial. */
-/* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
-kernel void
-heckbert_f32_split(device const uchar *source [[buffer(0)]],
-    constant const float *decode [[buffer(1)]],
-    device atomic_uint *slots [[buffer(2)]],
-    device const uint *occupied [[buffer(3)]],
-    device atomic_uint *result [[buffer(4)]],
-    device packed_uint3 *palette [[buffer(5)]],
-    constant hb_f32_params &p [[buffer(7)]],
-    device atomic_uint *weights [[buffer(9)]],
-    uint tid [[thread_index_in_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
+template <uint Capacity>
+struct HBSplitScratch {
+    long3 points[Capacity];
+    uint counts[Capacity], lookup[Capacity], sorted[Capacity];
+    hb_f32_box boxes[Capacity];
+    hb_f32_prefix prefix[Capacity];
+    uint chosen, axis;
+    atomic_uint truncated;
+};
+
+template <uint Capacity>
+static void
+hb_f32_split(device const uchar *source, constant const float *decode,
+    device atomic_uint *slots, device const uint *occupied,
+    device atomic_uint *result, device packed_uint3 *palette,
+    constant hb_f32_params &p, device atomic_uint *weights,
+    device ulong4 *ward_buffer, threadgroup HBSplitScratch<Capacity> &scratch,
+    uint tid, uint simd_width)
 {
     uint count = atomic_load_explicit(result, memory_order_relaxed);
-    if (!p.split || count <= p.limit || count > hb_f32_bins ||
+    if ((Capacity == 32u && count > 32u) ||
+        (Capacity != 32u && p.ward && count <= 32u))
+        return;
+    uint limit = min(count, p.limit);
+    bool all_leaves = p.ward && limit == count;
+    if (!p.split || count <= (p.ward ? p.target : p.limit) ||
+        count > hb_f32_bins ||
         atomic_load_explicit(result + 1u, memory_order_relaxed) != 0u)
         return;
-    threadgroup long3 points[hb_f32_bins];
-    threadgroup uint counts[hb_f32_bins];
-    threadgroup uint lookup[hb_f32_bins];
-    threadgroup uint sorted[hb_f32_bins];
-    threadgroup hb_f32_box boxes[hb_f32_bins];
-    threadgroup hb_f32_prefix prefix[hb_f32_bins];
-    threadgroup uint chosen;
-    threadgroup uint axis;
-    threadgroup atomic_uint truncated;
+    threadgroup long3 *points = scratch.points;
+    threadgroup uint *counts = scratch.counts;
+    threadgroup uint *lookup = scratch.lookup;
+    threadgroup uint *sorted = scratch.sorted;
+    threadgroup hb_f32_box *boxes = scratch.boxes;
+    threadgroup hb_f32_prefix *prefix = scratch.prefix;
+    threadgroup uint &chosen = scratch.chosen;
+    threadgroup uint &axis = scratch.axis;
+    threadgroup atomic_uint &truncated = scratch.truncated;
 
     if (tid == 0u)
         atomic_store_explicit(&truncated, 0u, memory_order_relaxed);
@@ -413,20 +461,28 @@ heckbert_f32_split(device const uchar *source [[buffer(0)]],
     if (atomic_load_explicit(result + 1u, memory_order_relaxed) != 0u)
         return;
 
-    for (uint n = 1u; n < p.limit; ++n) {
+    for (uint n = 1u; n < limit; ++n) {
         if (tid == 0u) {
             chosen = 0xffffffffu;
             for (uint i = 0u; i < n; ++i) {
-                if (boxes[i].size > 1u && (chosen == 0xffffffffu ||
-                        boxes[i].score > boxes[chosen].score))
+                if (boxes[i].size < 2u)
+                    continue;
+                // When all leaves survive, independent boxes can be split in
+                // any order. Their final register order still follows start.
+                if (all_leaves) {
+                    chosen = i;
+                    break;
+                }
+                if (chosen == 0xffffffffu || boxes[i].score > boxes[chosen].score)
                     chosen = i;
             }
             hb_f32_box box = boxes[chosen];
-            for (uint i = 0u; i < n; ++i) {
-                if (i != chosen && boxes[i].size > 1u &&
-                    box.score - boxes[i].score <= box.bound + boxes[i].bound)
-                    atomic_store_explicit(result + 1u, 3u,
-                                          memory_order_relaxed);
+            if (!all_leaves) {
+                for (uint i = 0u; i < n; ++i) {
+                    if (i != chosen && boxes[i].size > 1u &&
+                            box.score - boxes[i].score <= box.bound + boxes[i].bound)
+                        atomic_store_explicit(result + 1u, 3u, memory_order_relaxed);
+                }
             }
             long3 low = points[lookup[box.start]];
             long3 high = low;
@@ -446,6 +502,21 @@ heckbert_f32_split(device const uchar *source [[buffer(0)]],
             return;
 
         hb_f32_box box = boxes[chosen];
+        if (p.ward && box.size == 2u) {
+            // A two-color box has one possible cut. Its singleton children
+            // have exact zero SSE and need neither a scan nor division.
+            if (tid == 0u) {
+                uint left = lookup[box.start], right = lookup[box.start + 1u];
+                if (hb_f32_axis_less(points[right], points[left], axis)) {
+                    lookup[box.start] = right;
+                    lookup[box.start + 1u] = left;
+                }
+                boxes[chosen] = {box.start, 1u, 0ul, 0ul};
+                boxes[n] = {box.start + 1u, 1u, 0ul, 0ul};
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            continue;
+        }
         bool simd_box = box.size <= simd_width && simd_width <= 32u;
         if (tid < box.size) {
             uint index = lookup[box.start + tid];
@@ -571,37 +642,97 @@ heckbert_f32_split(device const uchar *source [[buffer(0)]],
             return;
     }
 
-    if (tid < p.limit) {
+    device HBWardWork *ward = (device HBWardWork *)ward_buffer;
+    if (p.ward && tid < count)
+        ward->points[tid] = ulong4(ulong3(points[tid]), ulong(counts[tid]));
+    if (tid < limit) {
         hb_f32_box box = boxes[tid];
-        uint rank = 0u;
-        for (uint j = 0u; j < p.limit; ++j) {
+        uint rank = all_leaves ? box.start : 0u;
+        for (uint j = 0u; !all_leaves && j < limit; ++j) {
             if (tid == j) continue;
             ulong a = box.score;
             ulong b = boxes[j].score;
+            if (p.ward && box.size == 1u && boxes[j].size == 1u) {
+                rank += boxes[j].start < box.start;
+                continue;
+            }
             if (max(a, b) - min(a, b) <= box.bound + boxes[j].bound) {
                 atomic_store_explicit(result + 1u, 5u, memory_order_relaxed);
                 return;
             }
             rank += b > a;
         }
-        ulong3 sum = ulong3(0);
-        uint weight = 0u;
-        for (uint j = box.start; j < box.start + box.size; ++j) {
-            uint index = lookup[j];
-            // The requested representative changes the mean, not SSE cuts.
-            uint mass = p.average_colors ? 1u : counts[index];
-            sum += ulong3(points[index]) * ulong(mass);
-            weight += mass;
+        if (p.ward) {
+            HBWardStats stats = hb_ward_empty();
+            for (uint j = box.start; j < box.start + box.size; ++j) {
+                uint index = lookup[j];
+                stats = hb_ward_add(stats,
+                                    ulong4(ulong3(points[index]),
+                                           counts[index]));
+            }
+            ward->clusters[rank] = stats;
+        } else {
+            ulong3 sum = ulong3(0);
+            uint weight = 0u;
+            for (uint j = box.start; j < box.start + box.size; ++j) {
+                uint index = lookup[j];
+                // The requested representative only changes the mean.
+                uint mass = p.average_colors ? 1u : counts[index];
+                sum += ulong3(points[index]) * ulong(mass);
+                weight += mass;
+            }
+            uint3 value;
+            for (uint k = 0u; k < 3u; ++k)
+                value[k] = hb_f32_mean(sum[k], weight, p.average_colors != 0u);
+            if (any(value == 0xffffffffu)) {
+                atomic_store_explicit(result + 1u, 6u, memory_order_relaxed);
+                return;
+            }
+            palette[rank] = packed_uint3(value);
         }
-        uint3 value;
-        for (uint k = 0u; k < 3u; ++k)
-            value[k] = hb_f32_mean(sum[k], weight, p.average_colors != 0u);
-        if (any(value == 0xffffffffu)) {
-            atomic_store_explicit(result + 1u, 6u, memory_order_relaxed);
-            return;
-        }
-        palette[rank] = packed_uint3(value);
     }
     if (tid == 0u)
-        atomic_store_explicit(result + 2u, p.limit, memory_order_relaxed);
+        atomic_store_explicit(result + 2u, limit, memory_order_relaxed);
+}
+
+/* All moment additions are integer, so a parallel prefix preserves
+ * their exact order-independent values. Only box admission is serial. */
+/* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
+kernel void
+heckbert_f32_split(device const uchar *source [[buffer(0)]],
+    constant const float *decode [[buffer(1)]],
+    device atomic_uint *slots [[buffer(2)]],
+    device const uint *occupied [[buffer(3)]],
+    device atomic_uint *result [[buffer(4)]],
+    device packed_uint3 *palette [[buffer(5)]],
+    constant hb_f32_params &p [[buffer(7)]],
+    device atomic_uint *weights [[buffer(9)]],
+    device ulong4 *ward_buffer [[buffer(16)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint simd_width [[threads_per_simdgroup]])
+{
+    threadgroup HBSplitScratch<256> scratch;
+    hb_f32_split(source, decode, slots, occupied, result, palette, p, weights,
+                 ward_buffer, scratch, tid, simd_width);
+}
+
+/* All moment additions are integer, so a parallel prefix preserves
+ * their exact order-independent values. Only box admission is serial. */
+/* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
+kernel void
+heckbert_f32_split_ward_small(device const uchar *source [[buffer(0)]],
+    constant const float *decode [[buffer(1)]],
+    device atomic_uint *slots [[buffer(2)]],
+    device const uint *occupied [[buffer(3)]],
+    device atomic_uint *result [[buffer(4)]],
+    device packed_uint3 *palette [[buffer(5)]],
+    constant hb_f32_params &p [[buffer(7)]],
+    device atomic_uint *weights [[buffer(9)]],
+    device ulong4 *ward_buffer [[buffer(16)]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint simd_width [[threads_per_simdgroup]])
+{
+    threadgroup HBSplitScratch<32> scratch;
+    hb_f32_split(source, decode, slots, occupied, result, palette, p, weights,
+                 ward_buffer, scratch, tid, simd_width);
 }

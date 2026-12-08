@@ -244,13 +244,30 @@ kernel void cover_histogram(device const packed_uchar3 *rgb ARG(10),
 }
 
 /* Accel: KMEANS-RESIDENT-COVER metal */
-kernel void cover_gaps(device const uint4 *bins ARG(26),
+kernel void cover_gaps(device uint4 *bins ARG(26),
                        device uint *gaps ARG(27),
                        device const packed_uchar3 *pal ARG(21),
                        constant Params &p ARG(9),
-                       constant uint &samples ARG(19), GID)
+                       constant uint &samples ARG(19),
+                       constant Geometry &geometry ARG(12),
+                       device const uint4 *fine ARG(11), GID)
 {
-    uint4 cell = bins[i];
+    uint4 cell;
+    if (geometry.heckbert != 0u) {
+        cell = bins[i];
+    } else {
+        // The 5-bit byte bins have exact boundaries at multiples of eight.
+        // Their sums and populations fold into the 4-bit cover histogram.
+        uint base = ((i & 0xf00u) << 3u) |
+                    ((i & 0x0f0u) << 2u) | ((i & 0x00fu) << 1u);
+        cell = 0u;
+        for (uint j = 0u; j < 8u; ++j) {
+            uint child = ((j & 4u) << 8u) |
+                         ((j & 2u) << 4u) | (j & 1u);
+            cell += fine[base | child];
+        }
+        bins[i] = cell;
+    }
     uint gap = 0;
     if (cell.w >= max(samples / COVER_SHARE, COVER_MIN)) {
         uint3 c = cover_color(cell);

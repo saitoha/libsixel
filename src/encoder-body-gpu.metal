@@ -469,16 +469,19 @@ kernel void body_resident_offsets(device uint *node_first [[buffer(0)]],
 /* Accel: BODY-RESIDENT metal */
 kernel void body_resident_bases(device const uint *band_size [[buffer(0)]],
     device uint *band_bytes [[buffer(1)]], device uchar *out [[buffer(2)]],
-    device const packed_uchar3 *palette [[buffer(3)]],
+    device const uchar *palette [[buffer(3)]],
     device const uint &colors [[buffer(4)]],
     device const uint &bad [[buffer(5)]],
     device uint &size [[buffer(6)]], constant emit_params &p [[buffer(7)]],
     device const uint *first [[buffer(8)]],
     device const uint4 *nodes [[buffer(9)]],
-    device uint4 *entries [[buffer(10)]])
+    device uint4 *entries [[buffer(10)]],
+    device const uint &rechecks [[buffer(11)]],
+    constant uint &float32 [[buffer(12)]])
 {
+    device const float *native = (device const float *)palette;
     uint total = 0, active = 0xffffffffu;
-    bool valid = !bad && colors > 0 && colors <= p.ncolors;
+    bool valid = !bad && !rechecks && colors > 0 && colors <= p.ncolors;
     if (valid) {
         for (uint i = 0; i < colors; ++i) {
             out[total++] = '#';
@@ -487,7 +490,10 @@ kernel void body_resident_bases(device const uint *band_size [[buffer(0)]],
             out[total++] = '2';
             for (uint c = 0; c < 3; ++c) {
                 out[total++] = ';';
-                uint value = (uint(palette[i][c]) * 100 + 127) / 255;
+                uint offset = 3u * i + c;
+                uint value = float32 ?
+                    palette_rgb101_float32(native[offset]) :
+                    (uint(palette[offset]) * 100u + 127u) / 255u;
                 total = emit_number(out, total, value);
             }
         }

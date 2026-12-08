@@ -2847,7 +2847,7 @@ splitBox(boxVector bv,
          unsigned int pca_workspace_capacity,
          unsigned char *axis_keys,
          sixel_heckbert_options_t const *options,
-         int pixelformat)
+         int pixelformat, int ward)
 {
     SIXELSTATUS status;
     unsigned int boxStart;
@@ -3049,6 +3049,14 @@ splitBox(boxVector bv,
             children[1] = sixel_heckbert_box_sse(colorfreqtable,
                 boxStart + medianIndex, boxSize - medianIndex,
                 depth, weights, NULL, NULL, NULL);
+        }
+        if (ward && colorfreqtable.preserve_extended) {
+            /* A singleton has zero SSE. Avoid sorting Ward inputs by
+             * cancellation residuals left by the prefix/suffix sums. */
+            if (medianIndex == 1U)
+                children[0] = 0.0;
+            if (boxSize - medianIndex == 1U)
+                children[1] = 0.0;
         }
         bv[bi].priority = children[0];
         bv[old_boxes].priority = children[1];
@@ -3367,7 +3375,8 @@ mediancut(tupletable2 const colorfreqtable,
                               methodForLargest,
                               pca_workspace,
                               pca_workspace_capacity, axis_keys, options,
-                              pixelformat);
+                              pixelformat,
+                              apply_merge && working_colors > newcolors);
             if (SIXEL_FAILED(status)) {
                 iteration_wall_stop = sixel_timer_now();
                 if (request->iterate_ms != NULL) {

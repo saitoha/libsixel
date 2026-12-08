@@ -88,10 +88,7 @@ typedef struct sixel_palette_resident_request {
     struct sixel_gpu_palette_request const *position;
 } sixel_palette_resident_request_t;
 
-typedef struct sixel_palette_resident_body {
-    unsigned char *bytes;
-    int size;
-} sixel_palette_resident_body_t;
+struct sixel_palette_resident_body;
 
 /* A single GPU submission owns every intermediate. Caller storage is
  * published only after a successful indexed solve. */
@@ -99,12 +96,12 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
     void *metal_input, unsigned char const *rgb, unsigned char *indices,
     unsigned char *palette, unsigned int *colors,
-    sixel_palette_resident_body_t *body);
+    struct sixel_palette_resident_body *body);
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_vulkan_resident(sixel_palette_resident_request_t const *request,
     unsigned char const *rgb, unsigned char *indices,
     unsigned char *palette, unsigned int *colors,
-    sixel_palette_resident_body_t *body);
+    struct sixel_palette_resident_body *body);
 #endif
 
 #ifdef __cplusplus

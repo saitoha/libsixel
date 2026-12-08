@@ -16,6 +16,7 @@ typedef struct sixel_palette_apply_metal_float32_grid {
     NSUInteger count_offset, status_offset;
     uint32_t count, byte_input, linear, transfer_first, transfer_entries;
     uint32_t width, diffuse, phase_x, phase_y, channel_rgb, recheck_limit;
+    uint32_t dynamic_strength;
     float strength;
 } sixel_palette_apply_metal_float32_grid_t;
 

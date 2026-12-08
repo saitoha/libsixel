@@ -10291,8 +10291,19 @@ EXTRA_DIST += data/color-numeric/output-bpc.icc \
 
 # The released-client checks are run explicitly with two shared libraries.
 EXTRA_DIST += compat/v1.8.7-r2
+
 EXTRA_DIST += frame/storage/0160_ycbcr_sdr_rgbf32_metal.t
+
 EXTRA_DIST += frame/storage/0161_ycbcr_sdr_rgb8_metal.t
+
 EXTRA_DIST += frame/storage/0162_ycbcr_sdr_rgb8_vulkan.t
+
 EXTRA_DIST += frame/storage/0163_ycbcr_fixed_rgb8_metal.t \
     frame/storage/0164_ycbcr_fixed_rgb8_vulkan.t
+
+EXTRA_DIST += palette/kmeans/0130_metal_float32_resident_snap.t \
+    palette/kmeans/0131_metal_float32_resident_fractional_snap.t \
+    palette/heckbert/0162_metal_float32_resident_hard_cover.t \
+    palette/heckbert/0163_metal_float32_resident_hard_cover_grow.t \
+    palette/heckbert/0164_metal_float32_resident_soft_cover_grow.t \
+    palette/heckbert/0165_metal_float32_resident_ward.t

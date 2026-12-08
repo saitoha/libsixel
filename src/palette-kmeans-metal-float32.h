@@ -10,13 +10,17 @@
 typedef struct sixel_kmeans_metal_float32_request {
     sixel_filter_sample_grid_t const *grid;
     unsigned int colors, iterations, minimum_iterations;
-    unsigned int ward_colors, ward_iterations;
+    unsigned int ward_colors, ward_iterations, cover_anchors, cover_capacity;
+    int strength_fixed, cover_grow, cover_soft;
+    double snap_rate;
     float threshold;
-    int pixelformat, linear, lookup, diffuse;
+    int pixelformat, linear, lookup, diffuse, body_gri_limit, snap_policy;
     float strength;
     unsigned int phase_x, phase_y, channel_rgb, small_build_groups;
     sixel_gpu_lookup_rgbf32_program_view_t const *program;
 } sixel_kmeans_metal_float32_request_t;
+
+struct sixel_palette_resident_body;
 
 typedef struct sixel_metal_float32_kmeans_slot
     sixel_metal_float32_kmeans_slot_t;
@@ -35,7 +39,8 @@ sixel_palette_kmeans_metal_float32_submit(
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_kmeans_metal_float32_collect(
     sixel_metal_float32_kmeans_slot_t *slot, unsigned char *indexes,
-    float *palette, unsigned int *colors, int *retry_srgb);
+    float *palette, unsigned int *colors, int *retry_srgb,
+    struct sixel_palette_resident_body *body);
 
 SIXEL_INTERNAL_API void
 sixel_palette_kmeans_metal_float32_discard(
@@ -52,7 +57,8 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_kmeans_metal_float32(
     sixel_kmeans_metal_float32_request_t const *request, void *metal_input,
     void const *pixels, unsigned char *indexes, float *palette,
-    unsigned int *colors, int *retry_srgb);
+    unsigned int *colors, int *retry_srgb,
+    struct sixel_palette_resident_body *body);
 
 /* The primary Lloyd kernels consume weighted float coordinates at both
  * precisions. Native input, binning, seeding and application own separate

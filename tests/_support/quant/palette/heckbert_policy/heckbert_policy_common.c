@@ -283,7 +283,7 @@ heckbert_policy_check(int scenario)
         count = 1;
         status = policy_splitBox(boxes, &count, 0, table, 3,
             scenario % 2 ? SIXEL_LARGE_NORM : SIXEL_LARGE_PCA,
-            NULL, 0, keys, &options, SIXEL_PIXELFORMAT_RGBFLOAT32);
+            NULL, 0, keys, &options, SIXEL_PIXELFORMAT_RGBFLOAT32, 0);
         best = -1.0;
         winner = 0;
         for (k = 1; k < 5; ++k) {

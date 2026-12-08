@@ -14,11 +14,15 @@
 #include "bluenoise_64x64.h"
 #include "colorspace.h"
 #include "compat_stub.h"
+#include "dither-common-pipeline.h"
+#include "encoder-body-gpu-metal.h"
 #include "filter-colors-metal-float32.h"
 #include "gpu-palette.h"
 #include "gpu-runtime-metal.h"
 #include "loader-common.h"
 #include "palette-apply-metal-float32.h"
+#include "palette-cover-metal-float32.h"
+#include "palette-snap-metal-float32.h"
 #include "palette-common-merge.h"
 #include "palette-kmeans-metal-float32.h"
 #include "pixelformat.h"
@@ -90,9 +94,14 @@ struct sixel_metal_float32_kmeans_slot {
     kf_geometry_t geometry;
     kf_ward_scratch_t ward;
     size_t uploaded;
-    unsigned int iterations, retries;
+    unsigned int iterations, retries, cover_anchors, cover_capacity;
+    int dynamic_strength, cover_grow;
+    double snap_rate;
     uint64_t submitted;
-    int trace;
+    id<MTLComputePipelineState> snap;
+    sixel_cover_metal_float32_t cover;
+    int trace, body_gri_limit, body_ready, snap_policy;
+    sixel_body_gpu_t *body;
 };
 
 static pthread_mutex_t kf_sync_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -327,18 +336,28 @@ kf_prepare_point(int lookup, sixel_gpu_lookup_rgbf32_program_view_t const *p)
 }
 
 static void
-kf_prepare_shifts(float *shifts, unsigned int diffuse, float strength)
+kf_prepare_shifts(float *shifts, unsigned int diffuse, float strength,
+                  int dynamic)
 {
     unsigned int phase, channel, next;
+    int method;
     float noise, tap0, tap1;
 
+    if (dynamic) {
+        method = diffuse == 1U ? SIXEL_DIFFUSE_A_DITHER :
+                 diffuse == 2U ? SIXEL_DIFFUSE_X_DITHER :
+                                 SIXEL_DIFFUSE_BLUENOISE_DITHER;
+        for (phase = 0U; phase <= KF_MAX_COLORS; ++phase)
+            shifts[SIXEL_BN_W * SIXEL_BN_H + phase] =
+                sixel_dither_positional_auto_strength(method, (int)phase);
+    }
     if (diffuse == 1U) {
         for (phase = 0; phase < 256U; ++phase) {
             for (channel = 0; channel < 3U; ++channel) {
                 noise = (float)((phase + 37U * channel) & 255U) /
                     128.0f - 1.0f;
-                noise *= strength;
-                shifts[phase * 3U + channel] = noise * (32.0f / 255.0f);
+                shifts[phase * 3U + channel] = dynamic ? noise :
+                    (noise * strength) * (32.0f / 255.0f);
             }
         }
     } else if (diffuse == 3U) {
@@ -348,8 +367,8 @@ kf_prepare_shifts(float *shifts, unsigned int diffuse, float strength)
             tap0 = (float)sixel_bn64[phase] / 127.5f - 1.0f;
             tap1 = (float)sixel_bn64[next] / 127.5f - 1.0f;
             noise = (tap0 + 1.0f) * 0.5f + (tap1 + 1.0f) * 0.5f - 1.0f;
-            noise *= strength;
-            shifts[phase] = noise * (32.0f / 255.0f);
+            shifts[phase] = dynamic ? noise :
+                (noise * strength) * (32.0f / 255.0f);
         }
     }
 }
@@ -365,7 +384,7 @@ kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot, unsigned int colors)
         9 * 4, 48 * (KF_MAX_POINTS / 64), 16, 8 * KF_MAX_POINTS,
         8 * KF_MAX_POINTS, 0, 0, 0, 0, 0, 256 * sizeof(float),
         0, (KF_REPAIR_SLOTS + 1) * sizeof(uint32_t),
-        SIXEL_BN_W * SIXEL_BN_H * sizeof(float),
+        (SIXEL_BN_W * SIXEL_BN_H + KF_MAX_COLORS + 1) * sizeof(float),
         (KF_RECHECK_LIMIT + 1) * sizeof(uint32_t)
     };
     MTLResourceOptions storage;
@@ -498,6 +517,7 @@ static SIXELSTATUS
 kf_record(sixel_metal_float32_kmeans_slot_t *slot)
 {
     sixel_palette_apply_metal_float32_grid_t apply;
+    sixel_body_metal_palette_t body_palette;
     kf_geometry_t g;
     id<MTLBuffer> tmp, dispatch;
     id<MTLCommandBuffer> command;
@@ -555,6 +575,17 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
                slot->iterations);
     if (g.oversplit)
         kf_record_ward(encoder, slot, dispatch);
+    if (slot->snap_policy != 0)
+        sixel_palette_snap_metal_float32_record(encoder, slot->snap,
+            slot->buffers[KF_COLORS], slot->buffers[KF_PARAMS],
+            sizeof(uint32_t), slot->buffers[KF_STATE], 2u * sizeof(uint32_t),
+            g.colors, slot->snap_policy, slot->snap_rate);
+    if (slot->cover_anchors != 0U)
+        sixel_palette_cover_metal_float32_record(encoder, &slot->cover,
+            slot->buffers[KF_COLORS], slot->buffers[KF_PARAMS],
+            sizeof(uint32_t), slot->buffers[KF_STATE], 2u * sizeof(uint32_t),
+            slot->cover_capacity, slot->cover_anchors, slot->cover_grow,
+            dispatch, g.small_build_groups, g.build_groups);
     if (slot->point != NULL) {
         // Read the device-written center count and dispatch the matching
         // lookup layout before applying the palette on this command.
@@ -576,12 +607,26 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
         sizeof(uint32_t), 2u * sizeof(uint32_t),
         g.pixels, g.byte_input, g.linear, g.first, g.entries, g.width,
         slot->diffuse, slot->phase_x, slot->phase_y, slot->channel_rgb,
-        KF_RECHECK_LIMIT, slot->strength
+        KF_RECHECK_LIMIT, slot->dynamic_strength, slot->strength
     };
     sixel_palette_apply_metal_float32_record_grid(encoder,
         slot->point != NULL ? slot->point->passes : kf_apply, &apply,
         slot->point == NULL);
     [encoder endEncoding];
+    slot->body_ready = 0;
+    if (slot->body_gri_limit >= 0 &&
+            (slot->body != NULL ||
+             sixel_body_metal_resident_new(&slot->body) == SIXEL_OK)) {
+        body_palette = (sixel_body_metal_palette_t){
+            slot->buffers[KF_COLORS], slot->buffers[KF_PARAMS],
+            slot->buffers[KF_STATE], sizeof(uint32_t), 2U * sizeof(uint32_t),
+            slot->buffers[KF_RECHECKS], 1
+        };
+        slot->body_ready = sixel_body_metal_record(slot->body, command,
+            slot->buffers[KF_INDEX], &body_palette, g.width,
+            g.pixels / g.width, slot->cover_capacity,
+            slot->body_gri_limit) == SIXEL_OK;
+    }
     slot->command = [command retain];
     if (slot->trace)
         slot->submitted = sixel_gpu_metal_host_tick();
@@ -626,11 +671,13 @@ sixel_palette_kmeans_metal_float32_slot_free(
         [slot->buffers[i] release];
     [slot->upload release];
     [slot->workspace release];
+    [slot->cover.cells release];
     [slot->ward.state release];
     [slot->ward.means release];
     [slot->ward.moments release];
     [slot->ward.rows release];
     [slot->ward.pairs release];
+    sixel_body_gpu_destroy(slot->body);
     free(slot);
 }
 
@@ -703,17 +750,29 @@ sixel_palette_kmeans_metal_float32_submit(
     default:
         return SIXEL_FALSE;
     }
-    if (slot->diffuse && g.samples <= g.colors)
+    if (slot->diffuse && !request->cover_grow && g.samples <= g.colors)
         return SIXEL_FALSE;
     slot->phase_x = request->phase_x;
     slot->phase_y = request->phase_y;
     slot->channel_rgb = request->channel_rgb;
     slot->strength = request->strength;
+    slot->dynamic_strength = request->cover_grow && slot->diffuse &&
+        !request->strength_fixed;
+    slot->snap_policy = request->snap_policy;
+    slot->snap_rate = request->snap_rate;
+    slot->cover_anchors = request->cover_anchors;
+    slot->cover_capacity = request->cover_capacity ?
+        request->cover_capacity : g.colors;
+    slot->cover_grow = request->cover_grow;
+    if (slot->cover_capacity < g.colors ||
+            slot->cover_capacity > KF_MAX_COLORS)
+        return SIXEL_FALSE;
     slot->lookup = request->program != NULL ?
         request->program->logical_name : "none";
     slot->point = NULL;
     slot->builder_lanes = 0;
-    workspace = 4096U * ((g.colors + 31U) / 32U) * sizeof(uint32_t);
+    workspace = 4096U * ((slot->cover_capacity + 31U) / 32U) *
+        sizeof(uint32_t);
     if (request->program != NULL) {
         workspace = request->program->workspace_size;
         g.build_groups = request->program->build_groups;
@@ -736,12 +795,29 @@ sixel_palette_kmeans_metal_float32_submit(
         if (ready && g.oversplit)
             ready = kf_prepare_ward();
         pthread_mutex_unlock(&kf_lock);
-        if (!ready || !kf_prepare_slot(slot, g.oversplit > g.colors ?
-                g.oversplit : g.colors) ||
+        if (ready && slot->snap_policy != 0) {
+            slot->snap = sixel_palette_snap_metal_float32_prepare(device);
+            ready = slot->snap != nil;
+        }
+        if (ready && slot->cover_anchors != 0U) {
+            ready = sixel_palette_cover_metal_float32_prepare(device,
+                &slot->cover, request->cover_soft, 0);
+        }
+        if (!ready || !kf_prepare_slot(slot,
+                g.oversplit > slot->cover_capacity ?
+                    g.oversplit : slot->cover_capacity) ||
                 (g.oversplit && !kf_prepare_ward_slot(&slot->ward,
                                                      g.oversplit)))
             return SIXEL_FALSE;
 
+        if (request->cover_soft) {
+            if (!kf_reserve(&slot->cover.cells,
+                            16U * SIXEL_METAL_FLOAT32_COVER_CELLS,
+                            MTLResourceStorageModePrivate))
+                return SIXEL_FALSE;
+            slot->cover.histogram = slot->buffers[KF_BINS];
+            slot->cover.grid.samples = g.samples;
+        }
         if ([slot->workspace length] < workspace) {
             [slot->workspace release];
             slot->workspace = [device newBufferWithLength:workspace
@@ -750,7 +826,7 @@ sixel_palette_kmeans_metal_float32_submit(
         if (slot->workspace == nil)
             return SIXEL_FALSE;
         kf_prepare_shifts([slot->buffers[KF_SHIFTS] contents], slot->diffuse,
-                          slot->strength);
+                          slot->strength, slot->dynamic_strength);
         input = (__bridge id<MTLBuffer>)metal_input;
         slot->uploaded = 0;
         if ([input device] != device || [input contents] != pixels ||
@@ -787,6 +863,7 @@ sixel_palette_kmeans_metal_float32_submit(
         }
         slot->input = [input retain];
         slot->geometry = g;
+        slot->body_gri_limit = request->body_gri_limit;
         slot->iterations = request->iterations;
         slot->retries = 0;
         slot->trace = slot != &kf_sync_slot &&
@@ -808,7 +885,7 @@ kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
     float const *source, *palette, *decode, *shifts;
     unsigned char const *bytes;
     unsigned char *indexes;
-    float query[3], shift, noise;
+    float query[3], shift, noise, strength;
     double gap, distance, minimum;
     uint32_t pixel, phase, x, y, bx, by, channel_offset;
     unsigned int entry, channel, color, best;
@@ -817,6 +894,8 @@ kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
     palette = [slot->buffers[KF_COLORS] contents];
     decode = [slot->buffers[KF_DECODE] contents];
     shifts = [slot->buffers[KF_SHIFTS] contents];
+    strength = slot->dynamic_strength ?
+        shifts[SIXEL_BN_W * SIXEL_BN_H + colors] : slot->strength;
     indexes = [slot->buffers[KF_INDEX] contents];
     bytes = [slot->input contents];
     source = (float const *)(void const *)bytes;
@@ -838,7 +917,7 @@ kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
                 phase = (((x & 511U) + channel * 29U) ^
                     ((y & 511U) * 149U)) * 1234U;
                 noise = ((float)(phase & 511U) / 256.0f - 1.0f) *
-                    slot->strength;
+                    strength;
                 shift = noise * (32.0f / 255.0f);
             } else if (slot->diffuse == 3U) {
                 channel_offset = slot->channel_rgb * (channel + 1U);
@@ -846,6 +925,8 @@ kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
                 by = (y + slot->phase_y + 31U * channel_offset) & 63U;
                 shift = shifts[by * 64U + bx];
             }
+            if (slot->dynamic_strength && slot->diffuse != 2U)
+                shift = (shift * strength) * (32.0f / 255.0f);
             query[channel] += shift;
         }
         minimum = INFINITY;
@@ -868,7 +949,8 @@ kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
 SIXELSTATUS
 sixel_palette_kmeans_metal_float32_collect(
     sixel_metal_float32_kmeans_slot_t *slot, unsigned char *indexes,
-    float *palette, unsigned int *colors, int *retry_srgb)
+    float *palette, unsigned int *colors, int *retry_srgb,
+    sixel_palette_resident_body_t *body)
 {
     id<MTLCommandBuffer> command;
     uint32_t const *result, *params, *repair, *rechecks, *ward;
@@ -895,22 +977,26 @@ sixel_palette_kmeans_metal_float32_collect(
             ward = slot->geometry.oversplit ? [slot->ward.state contents] :
                 NULL;
             primary_iterations = ward != NULL ? ward[4] : result[1];
-            /* Positional strength was resolved for the requested count. */
+            /* Only growing cover carries an amplitude for each count. */
             publish = !result[2] && params[1] &&
-                params[1] <= slot->geometry.colors &&
-                (!slot->diffuse || params[1] == slot->geometry.colors) &&
+                params[1] <= slot->cover_capacity &&
+                (!slot->diffuse || params[1] == slot->geometry.colors ||
+                 slot->cover_grow) &&
                 rechecks[0] <= KF_RECHECK_LIMIT;
             sixel_trace_topic_message("palette_resident",
                 "LSXKMF32RES1|pixels=%u|samples=%u|bins=%u|iterations=%u|"
                 "uploaded=%" SIXEL_PRI_SIZE "|linear=%u|status=%u|"
                 "submissions=%u|waits=%u|intermediate_readbacks=%u|gpu_ms=%.3f"
-                "|lookup=%s|dither=%s|colors=%u|rechecks=%u|published=%u",
+                "|lookup=%s|dither=%s|colors=%u|rechecks=%u|published=%u"
+                "|snap=%d|cover_anchors=%u|snap_rate=%.9g|cover_soft=%u",
                 slot->geometry.pixels, slot->geometry.samples, params[0],
                 primary_iterations, slot->uploaded, slot->geometry.linear,
                 result[2],
                 slot->retries + 1, slot->retries + 1, slot->retries,
                 ([command GPUEndTime] - [command GPUStartTime]) * 1000,
-                slot->lookup, slot->dither, params[1], rechecks[0], publish);
+                slot->lookup, slot->dither, params[1], rechecks[0], publish,
+                slot->snap_policy, slot->cover_anchors, slot->snap_rate,
+                slot->cover.score != nil);
             if (ward != NULL) {
                 sixel_trace_topic_message("palette_resident",
                     "LSXKMF32WARD1|oversplit=%u|initial=%u|merges=%u|"
@@ -930,10 +1016,14 @@ sixel_palette_kmeans_metal_float32_collect(
                 if (rechecks[0])
                     kf_recheck(slot, rechecks + 1, rechecks[0], params[1]);
                 *colors = params[1];
-                memcpy(palette, [slot->buffers[KF_COLORS] contents],
-                       3U * *colors * sizeof(float));
-                memcpy(indexes, [slot->buffers[KF_INDEX] contents],
-                       slot->geometry.pixels);
+                if (body == NULL || !slot->body_ready || rechecks[0] ||
+                        sixel_body_metal_copy(slot->body, &body->bytes,
+                                              &body->size) != SIXEL_OK) {
+                    memcpy(palette, [slot->buffers[KF_COLORS] contents],
+                           3U * *colors * sizeof(float));
+                    memcpy(indexes, [slot->buffers[KF_INDEX] contents],
+                           slot->geometry.pixels);
+                }
                 status = SIXEL_OK;
                 break;
             }
@@ -964,7 +1054,7 @@ SIXELSTATUS
 sixel_palette_kmeans_metal_float32(
     sixel_kmeans_metal_float32_request_t const *request, void *metal_input,
     void const *pixels, unsigned char *indexes, float *palette,
-    unsigned int *colors, int *retry_srgb)
+    unsigned int *colors, int *retry_srgb, sixel_palette_resident_body_t *body)
 {
     SIXELSTATUS status;
 
@@ -975,7 +1065,7 @@ sixel_palette_kmeans_metal_float32(
         request, metal_input, pixels);
     if (status == SIXEL_OK)
         status = sixel_palette_kmeans_metal_float32_collect(&kf_sync_slot,
-            indexes, palette, colors, retry_srgb);
+            indexes, palette, colors, retry_srgb, body);
     pthread_mutex_unlock(&kf_sync_lock);
     return status;
 }

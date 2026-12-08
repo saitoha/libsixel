@@ -10,11 +10,14 @@
 #include <string.h>
 
 #include "compat_stub.h"
+#include "encoder-body-gpu-metal.h"
 #include "filter-colors-metal-float32.h"
 #include "gpu-palette.h"
 #include "gpu-runtime-metal.h"
 #include "loader-common.h"
 #include "palette-apply-metal-float32.h"
+#include "palette-cover-metal-float32.h"
+#include "palette-snap-metal-float32.h"
 #include "palette-heckbert-metal-float32.h"
 #include "pixelformat.h"
 #include "timer.h"
@@ -23,10 +26,16 @@ static char const *const hb_f32_metal_source[] = {
 #include "generated-metal/palette-heckbert-metal-float32-shader.inc.h"
 };
 
-typedef struct hb_f32_metal_params {
+static char const *const hb_f32_ward_source[] = {
+#include <generated-metal/palette-ward-metal-float32-heckbert-shader.inc.h>
+};
+
+typedef struct hb_f32_metal_params
+ {
     uint32_t width, stride, columns, samples, pixels, limit, byte_input;
     uint32_t split, linear, srgb_first, srgb_entries;
     uint32_t publish_count, average_colors;
+    uint32_t target, ward, lloyd, representative;
 } hb_f32_metal_params_t;
 
 enum {
@@ -48,6 +57,10 @@ enum {
 static pthread_mutex_t hb_f32_metal_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLComputePipelineState> hb_f32_metal_pass[HB_F32_PIPELINES];
 static id<MTLCommandQueue> hb_f32_metal_queue;
+static id<MTLLibrary> hb_f32_metal_library;
+static id<MTLComputePipelineState> hb_f32_metal_ward, hb_f32_ward_small;
+static id<MTLBuffer> hb_f32_metal_ward_work, hb_f32_metal_ward_stats;
+static sixel_body_gpu_t *hb_f32_metal_body;
 static id<MTLBuffer> hb_f32_metal_input, hb_f32_metal_indexes;
 static id<MTLBuffer> hb_f32_metal_slots, hb_f32_metal_occupied;
 static id<MTLBuffer> hb_f32_metal_result, hb_f32_metal_palette;
@@ -83,6 +96,9 @@ hb_f32_metal_prepare(id<MTLDevice> device)
         [source appendString:[NSString stringWithUTF8String:
             hb_f32_metal_source[i]]];
     }
+    for (i = 0; i < sizeof(hb_f32_ward_source) /
+                    sizeof(hb_f32_ward_source[0]); ++i)
+        [source appendString:@(hb_f32_ward_source[i])];
     options = [[MTLCompileOptions alloc] init];
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -105,7 +121,6 @@ hb_f32_metal_prepare(id<MTLDevice> device)
     if (i == HB_F32_CACHE && sixel_palette_apply_metal_float32_prepare(
             library, hb_f32_metal_pass + HB_F32_CACHE, 1))
         i = HB_F32_PASSES;
-    [library release];
     if (i != HB_F32_PASSES ||
             [hb_f32_metal_pass[HB_F32_SPLIT]
                 maxTotalThreadsPerThreadgroup] < 256U)
@@ -133,10 +148,13 @@ hb_f32_metal_prepare(id<MTLDevice> device)
             hb_f32_metal_result && hb_f32_metal_palette &&
             hb_f32_metal_registers && hb_f32_metal_weights) {
         hb_f32_metal_queue = [device newCommandQueue];
-        if (hb_f32_metal_queue != nil)
+        if (hb_f32_metal_queue != nil) {
+            hb_f32_metal_library = library;
             return 1;
+        }
     }
 failure:
+    [library release];
     for (i = 0; i < HB_F32_PIPELINES; ++i) {
         [hb_f32_metal_pass[i] release];
         hb_f32_metal_pass[i] = nil;
@@ -206,7 +224,7 @@ hb_f32_metal_prepare_counters(id<MTLDevice> device)
         descriptor = [MTLCounterSampleBufferDescriptor new];
         descriptor.counterSet = set;
         descriptor.storageMode = MTLStorageModeShared;
-        descriptor.sampleCount = 2U * HB_F32_PASSES;
+        descriptor.sampleCount = 2U * (HB_F32_PASSES + 1U);
         counters = [device newCounterSampleBufferWithDescriptor:descriptor
             error:NULL];
         [descriptor release];
@@ -216,20 +234,22 @@ hb_f32_metal_prepare_counters(id<MTLDevice> device)
 }
 
 static void
-hb_f32_metal_trace_counters(id<MTLCounterSampleBuffer> counters, int linear)
+hb_f32_metal_trace_counters(id<MTLCounterSampleBuffer> counters,
+                           int linear, int ward)
     API_AVAILABLE(macos(11.0))
 {
     NSData *data;
     MTLCounterResultTimestamp const *samples;
-    double elapsed[HB_F32_PASSES];
-    unsigned int i;
+    double elapsed[HB_F32_PASSES + 1U] = {0.0};
+    unsigned int i, count;
     uint64_t started, ended;
 
-    data = [counters resolveCounterRange:NSMakeRange(0, 2U * HB_F32_PASSES)];
-    if ([data length] < sizeof(*samples) * 2U * HB_F32_PASSES)
+    count = HB_F32_PASSES + (ward != 0);
+    data = [counters resolveCounterRange:NSMakeRange(0, 2U * count)];
+    if ([data length] < sizeof(*samples) * 2U * count)
         return;
     samples = [data bytes];
-    for (i = 0U; i < HB_F32_PASSES; ++i) {
+    for (i = 0U; i < count; ++i) {
         elapsed[i] = 0.0;
         if (!linear && (i == HB_F32_SAMPLE_SRGB || i == HB_F32_CACHE_SRGB))
             continue;
@@ -243,21 +263,64 @@ hb_f32_metal_trace_counters(id<MTLCounterSampleBuffer> counters, int linear)
     sixel_trace_topic_message("palette_resident_detail",
         "LSXHBFP32PASS1|collect_ms=%.4f|palette_ms=%.4f|weights_ms=%.4f"
         "|split_ms=%.4f|query_cache_ms=%.4f|apply_ms=%.4f"
-        "|srgb_samples_ms=%.4f|srgb_cache_ms=%.4f",
+        "|srgb_samples_ms=%.4f|srgb_cache_ms=%.4f|ward_ms=%.4f",
         elapsed[HB_F32_COLLECT], elapsed[HB_F32_PALETTE],
         elapsed[HB_F32_WEIGHT], elapsed[HB_F32_SPLIT], elapsed[HB_F32_CACHE],
         elapsed[HB_F32_APPLY], elapsed[HB_F32_SAMPLE_SRGB],
-        elapsed[HB_F32_CACHE_SRGB]);
+        elapsed[HB_F32_CACHE_SRGB], elapsed[HB_F32_PASSES]);
+}
+
+static int
+hb_f32_metal_prepare_ward(id<MTLDevice> device)
+{
+    id<MTLFunction> function;
+
+    if (hb_f32_metal_ward == nil) {
+        function = [hb_f32_metal_library newFunctionWithName:
+            @"resident_heckbert_ward_float32"];
+        if (function != nil)
+            hb_f32_metal_ward =
+                [device newComputePipelineStateWithFunction:function
+                                                      error:NULL];
+        [function release];
+    }
+    if (hb_f32_ward_small == nil) {
+        function = [hb_f32_metal_library newFunctionWithName:
+            @"heckbert_f32_split_ward_small"];
+        if (function != nil)
+            hb_f32_ward_small =
+                [device newComputePipelineStateWithFunction:function
+                                                      error:NULL];
+        [function release];
+    }
+    if (hb_f32_ward_small.maxTotalThreadsPerThreadgroup < 32U ||
+            hb_f32_metal_ward.maxTotalThreadsPerThreadgroup < 256U)
+        return 0;
+    // One ulong4 per tuple plus five ulong4 statistics per box.
+    if (hb_f32_metal_ward_work == nil)
+        hb_f32_metal_ward_work = [device newBufferWithLength:
+            256U * 6U * 4U * sizeof(uint64_t)
+            options:MTLResourceStorageModePrivate];
+    if (hb_f32_metal_ward_stats == nil)
+        hb_f32_metal_ward_stats = [device newBufferWithLength:
+            2U * sizeof(uint32_t) options:MTLResourceStorageModeShared];
+    return hb_f32_metal_ward_work != nil && hb_f32_metal_ward_stats != nil;
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
+sixel_palette_heckbert_metal_float32(
+sixel_filter_sample_grid_t const *grid,
     void *metal_input, void const *pixels, int pixelformat, unsigned int limit,
     unsigned char *indexes, float *palette, unsigned int *colors,
-    int *retry_conversion, int average_colors,
-    sixel_fs_metal_float32_resident_options_t const *fs)
+    int *retry_conversion, int average_colors, int snap_policy, double rate,
+    unsigned int cover_anchors, unsigned int cover_capacity, int cover_grow,
+    int cover_soft, sixel_heckbert_metal_float32_ward_t const *ward,
+    sixel_fs_metal_float32_resident_options_t const *fs, int body_gri_limit,
+    sixel_palette_resident_body_t *body)
 {
     sixel_gpu_device_interface_t *runtime;
+    id<MTLComputePipelineState> snap;
+    static sixel_cover_metal_float32_t cover;
     id<MTLDevice> device;
     id<MTLBuffer> input, source, working;
     id<MTLCommandBuffer> command;
@@ -268,11 +331,12 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
     MTLComputePassSampleBufferAttachmentDescriptor *attachment;
     hb_f32_metal_params_t p;
     sixel_palette_apply_metal_float32_cached_t apply;
+    sixel_body_metal_palette_t body_palette;
     sixel_metal_srgb_transfer_t transfer;
     size_t bytes, uploaded, sample_bytes;
     NSUInteger lanes;
     uint32_t *result;
-    uint32_t const *repair;
+    uint32_t const *repair, *ward_stats;
     uint32_t failure;
     uint32_t work[HB_F32_PASSES];
     unsigned int i, retries, repaired;
@@ -280,7 +344,7 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
     int trace;
     double submitted, completed, gpu_ms, repair_start;
     uint64_t wait_begin, wait_return;
-    int detail;
+    int detail, body_ready;
 
     if (!grid || !pixels || !indexes || !palette || !colors ||
             !grid->width || !grid->height || !grid->stride ||
@@ -302,17 +366,26 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
         if (grid->count > HB_F32_MAX_SRGB_SAMPLES)
             return SIXEL_FALSE;
     }
+    if (cover_soft && grid->count > HB_F32_MAX_SRGB_SAMPLES)
+        return SIXEL_FALSE;
     (void)pthread_mutex_lock(&hb_f32_metal_lock);
     p.width = grid->width;
     p.stride = grid->stride;
     p.columns = grid->columns;
     p.samples = (uint32_t)grid->count;
     p.pixels = grid->width * grid->height;
-    p.limit = limit;
+    p.target = limit;
+    p.ward = ward != NULL && ward->oversplit > limit;
+    p.limit = p.ward ? ward->oversplit : limit;
+    if (p.limit > 256U)
+        p.limit = 256U;
+    p.lloyd = p.ward ? ward->lloyd : 0U;
+    p.representative = p.ward ? ward->representative : 0U;
     p.byte_input = pixelformat == SIXEL_PIXELFORMAT_RGB888;
     p.split = grid->count <= HB_F32_MAX_SRGB_SAMPLES;
     p.linear = retry_conversion != NULL;
-    p.publish_count = fs != NULL;
+    p.publish_count = p.ward || fs != NULL || body != NULL ||
+        snap_policy != 0 || cover_anchors != 0U;
     p.average_colors = average_colors != 0;
     memset(&transfer, 0, sizeof(transfer));
     p.srgb_first = 0U;
@@ -335,8 +408,33 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
         if (sixel_gpu_device_acquire(&runtime) != SIXEL_OK)
             goto end;
         device = sixel_gpu_metal_device(runtime);
-        if (device == nil || !hb_f32_metal_prepare(device))
+        if (device == nil || !hb_f32_metal_prepare(device) ||
+                (p.ward && !hb_f32_metal_prepare_ward(device)))
             goto end;
+        snap = snap_policy != 0 ?
+            sixel_palette_snap_metal_float32_prepare(device) : nil;
+        if ((snap_policy != 0 && snap == nil) ||
+                (cover_anchors != 0U &&
+                 !sixel_palette_cover_metal_float32_prepare(device, &cover,
+                                                            cover_soft, 1)))
+            goto end;
+        if (cover_soft) {
+            if (cover.histogram == nil)
+                cover.histogram = [device newBufferWithLength:
+                    28U * SIXEL_METAL_FLOAT32_COVER_CELLS
+                    options:MTLResourceStorageModePrivate];
+            if (cover.cells == nil)
+                cover.cells = [device newBufferWithLength:
+                    16U * SIXEL_METAL_FLOAT32_COVER_CELLS
+                    options:MTLResourceStorageModePrivate];
+            if (cover.histogram == nil || cover.cells == nil)
+                goto end;
+            cover.grid = (sixel_cover_metal_float32_grid_t){
+                p.width, p.stride, p.columns, p.samples,
+                p.linear ? 0U : p.byte_input, p.linear
+            };
+            cover.decode = hb_f32_metal_decode;
+        }
         input = (__bridge id<MTLBuffer>)metal_input;
         uploaded = 0U;
         if ([input device] != device || [input contents] != pixels ||
@@ -369,6 +467,8 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
             p.srgb_first = transfer.first;
             p.srgb_entries = transfer.entries;
         }
+        if (cover_soft)
+            cover.source = p.linear ? hb_f32_metal_samples : input;
     submit:
         command = [hb_f32_metal_queue commandBuffer];
         blit = [command blitCommandEncoder];
@@ -394,6 +494,12 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
         if (fs != NULL && fs->lookup != NULL)
             [blit fillBuffer:hb_f32_metal_palette
                 range:NSMakeRange(0, [hb_f32_metal_palette length]) value:0];
+        if (cover_soft)
+            [blit fillBuffer:cover.histogram
+                range:NSMakeRange(0, [cover.histogram length]) value:0];
+        if (p.ward)
+            [blit fillBuffer:hb_f32_metal_ward_stats
+                range:NSMakeRange(0, 2U * sizeof(uint32_t)) value:0];
         [blit endEncoding];
 
         counters = nil;
@@ -447,10 +553,66 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
                         offset:0 atIndex:15];
                 }
             }
+            if (i == HB_F32_SPLIT)
+                [compute setBuffer:p.ward ? hb_f32_metal_ward_work :
+                    hb_f32_metal_weights offset:0 atIndex:16];
             lanes = i == HB_F32_SPLIT ? 256U :
                 [hb_f32_metal_pass[i] threadExecutionWidth] * 4U;
             [compute dispatchThreads:MTLSizeMake(work[i], 1, 1)
                 threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
+            if (i == HB_F32_SPLIT && p.ward) {
+                // Both split kernels use the device-written histogram size.
+                [compute memoryBarrierWithScope:MTLBarrierScopeBuffers];
+                [compute setComputePipelineState:hb_f32_ward_small];
+                [compute dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+                    threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+            }
+            [compute endEncoding];
+        }
+        if (p.ward) {
+            compute = nil;
+            if (@available(macOS 11.0, *)) {
+                if (counters != nil) {
+                    pass = [MTLComputePassDescriptor computePassDescriptor];
+                    attachment = pass.sampleBufferAttachments[0];
+                    attachment.sampleBuffer = counters;
+                    attachment.startOfEncoderSampleIndex = 2U * HB_F32_PASSES;
+                    attachment.endOfEncoderSampleIndex =
+                        2U * HB_F32_PASSES + 1U;
+                    compute =
+                        [command computeCommandEncoderWithDescriptor:pass];
+                }
+            }
+            if (compute == nil)
+                compute = [command computeCommandEncoder];
+            if (compute == nil)
+                goto end;
+            [compute setComputePipelineState:hb_f32_metal_ward];
+            [compute setBuffer:hb_f32_metal_result offset:0 atIndex:0];
+            [compute setBuffer:hb_f32_metal_palette offset:0 atIndex:1];
+            [compute setBuffer:hb_f32_metal_ward_work offset:0 atIndex:2];
+            [compute setBytes:&p length:sizeof(p) atIndex:3];
+            [compute setBuffer:hb_f32_metal_ward_stats offset:0 atIndex:4];
+            [compute dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+                threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+            [compute endEncoding];
+        }
+        if (snap_policy != 0 || cover_anchors != 0U) {
+            compute = [command computeCommandEncoder];
+            if (compute == nil)
+                goto end;
+            if (snap_policy != 0)
+                sixel_palette_snap_metal_float32_record(compute,
+                    snap, hb_f32_metal_palette,
+                    hb_f32_metal_result, 2u * sizeof(uint32_t),
+                    hb_f32_metal_result, sizeof(uint32_t), p.target,
+                    snap_policy, rate);
+            if (cover_anchors != 0U)
+                sixel_palette_cover_metal_float32_record(compute,
+                    &cover, hb_f32_metal_palette,
+                    hb_f32_metal_result, 2u * sizeof(uint32_t),
+                    hb_f32_metal_result, sizeof(uint32_t), cover_capacity,
+                    cover_anchors, cover_grow, nil, 0U, 0U);
             [compute endEncoding];
         }
         apply = (sixel_palette_apply_metal_float32_cached_t){
@@ -461,7 +623,7 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
             hb_f32_metal_raw_slots, hb_f32_metal_raw_registers,
             hb_f32_metal_samples, hb_f32_metal_repair, transfer.exact,
             p.width, p.stride, p.columns, p.pixels, p.byte_input, p.linear,
-            p.srgb_first, p.srgb_entries, fs == NULL ? 0U : p.limit
+            p.srgb_first, p.srgb_entries, fs == NULL ? 0U : p.target
         };
         if (sixel_palette_apply_metal_float32_record_cache(command,
                 hb_f32_metal_pass + HB_F32_CACHE, &apply, counters,
@@ -488,8 +650,20 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
                     hb_f32_metal_palette, hb_f32_metal_result,
                     2u * sizeof(uint32_t), hb_f32_metal_indexes,
                     hb_f32_metal_result, sizeof(uint32_t), nil, p.width,
-                    grid->height, p.limit, fs, NULL) != SIXEL_OK)
+                    grid->height, p.target, fs, NULL) != SIXEL_OK)
                 goto end;
+        }
+        body_ready = 0;
+        if (body != NULL && (hb_f32_metal_body != NULL ||
+            sixel_body_metal_resident_new(&hb_f32_metal_body) == SIXEL_OK)) {
+            body_palette = (sixel_body_metal_palette_t){
+                hb_f32_metal_palette, hb_f32_metal_result,
+                hb_f32_metal_result, 2U * sizeof(uint32_t), sizeof(uint32_t),
+                p.linear ? hb_f32_metal_repair : nil, 1
+            };
+            body_ready = sixel_body_metal_record(hb_f32_metal_body, command,
+                hb_f32_metal_indexes, &body_palette, p.width, grid->height,
+                cover_capacity, body_gri_limit) == SIXEL_OK;
         }
         if (trace && retries == 0U)
             submitted = sixel_timer_monotonic();
@@ -508,13 +682,13 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
                 wait_begin, wait_return);
             if (@available(macOS 11.0, *)) {
                 if (counters != nil)
-                    hb_f32_metal_trace_counters(counters, p.linear);
+                    hb_f32_metal_trace_counters(counters, p.linear, p.ward);
             }
         }
         result = [hb_f32_metal_result contents];
         /* Low-color frames use the standalone point policy. Its contract
          * can differ from the selected diffusion query program. */
-        if (fs != NULL && fs->lookup != NULL && result[0] <= p.limit &&
+        if (fs != NULL && fs->lookup != NULL && result[0] <= p.target &&
                 result[HB_F32_RESULT_FAILURE] == 0U)
             goto end;
         failure = result[HB_F32_RESULT_FAILURE];
@@ -540,7 +714,7 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
             }
         }
         *colors = result[2] != 0U ? result[2] : result[0];
-        if (failure != 0U || *colors == 0U || *colors > limit) {
+        if (failure != 0U || *colors == 0U || *colors > cover_capacity) {
             if (trace) {
                 sixel_trace_topic_message("palette_resident",
                     "LSXHBFP32DECLINE1|bins=%u|reason=%u|srgb_fused=%d",
@@ -548,9 +722,19 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
             }
             goto end;
         }
-        memcpy(indexes, [hb_f32_metal_indexes contents], p.pixels);
-        memcpy(palette, [hb_f32_metal_palette contents],
-               3U * sizeof(float) * *colors);
+        if (!body_ready ||
+                sixel_body_metal_copy(hb_f32_metal_body, &body->bytes,
+                                      &body->size) != SIXEL_OK) {
+            memcpy(indexes, [hb_f32_metal_indexes contents], p.pixels);
+            memcpy(palette, [hb_f32_metal_palette contents],
+                   3U * sizeof(float) * *colors);
+        }
+        if (trace && p.ward) {
+            ward_stats = [hb_f32_metal_ward_stats contents];
+            sixel_trace_topic_message("palette_resident",
+                "LSXHBFP32WARD1|oversplit=%u|merges=%u|lloyd=%u|target=%u",
+                p.limit, ward_stats[0], ward_stats[1], p.target);
+        }
         if (trace) {
             sixel_trace_topic_message("palette_resident",
                 "LSXHBFP32RESIDENT1|bins=%u|colors=%u|upload_bytes=%"
@@ -558,13 +742,15 @@ sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
                 "|submit_to_complete_ms=%.4f|gpu_ms=%.4f|submissions=%u"
                 "|completion_waits=%u|intermediate_readbacks=%u|srgb_fused=%d"
                 "|srgb_sample_bytes=%" SIXEL_PRI_SIZE
-                "|srgb_raster_bytes=%" SIXEL_PRI_SIZE,
+                "|srgb_raster_bytes=%" SIXEL_PRI_SIZE
+                "|snap=%d|cover_anchors=%u|snap_rate=%.9g|cover_soft=%u",
                 result[0], *colors, SIXEL_PRINTF_SIZE(uploaded),
                 1000.0 * (completed - submitted), gpu_ms,
                 retries + 1U, retries + 1U, retries, p.linear != 0U,
                 SIXEL_PRINTF_SIZE(sample_bytes),
                 SIXEL_PRINTF_SIZE(fs != NULL && p.linear ?
-                    12U * (size_t)p.pixels : 0U));
+                    12U * (size_t)p.pixels : 0U), snap_policy, cover_anchors,
+                rate, cover_soft != 0);
         }
         status = SIXEL_OK;
 end:

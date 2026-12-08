@@ -74,12 +74,14 @@ sixel_palette_apply_metal_float32_record_grid(
     struct {
         uint32_t count, byte_input, linear, first, entries;
         uint32_t width, diffuse, phase_x, phase_y, channel_rgb, recheck_limit;
+        uint32_t dynamic_strength;
         float strength;
     } params = {
         input->count, input->byte_input, input->linear,
         input->transfer_first, input->transfer_entries,
         input->width, input->diffuse, input->phase_x, input->phase_y,
-        input->channel_rgb, input->recheck_limit, input->strength
+        input->channel_rgb, input->recheck_limit, input->dynamic_strength,
+        input->strength
     };
 
     [encoder setBuffer:input->status offset:input->status_offset atIndex:7];
