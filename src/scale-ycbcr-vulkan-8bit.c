@@ -12,7 +12,7 @@
 #include "loader-common.h"
 
 static char const *const ycbcr_vk_source[] = {
-#include "generated-vulkan/gpu-ycbcr-shader.inc.h"
+#include "generated-vulkan/scale-ycbcr-vulkan-8bit-shader.inc.h"
 };
 
 enum { YCBCR_VK_INPUT, YCBCR_VK_OUTPUT, YCBCR_VK_TAPS, YCBCR_VK_PARAMS,

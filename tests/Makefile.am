@@ -10221,7 +10221,8 @@ EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
 
 EXTRA_DIST += lookup/gridlut/0044_float_policy_identity.t
 EXTRA_DIST += palette/sampling/0113_metal_float32_grid.t
-EXTRA_DIST += frame/storage/0158_metal_float32_srgb.t
+EXTRA_DIST += frame/storage/0158_metal_float32_srgb.t \
+    frame/storage/0159_ycbcr_i420_rgbf32_metal.t
 
 EXTRA_DIST += tools/tap/0001_awk_skip_reason.t \
     tools/tap/0002_awk_todo_reason.t \
@@ -10287,3 +10288,8 @@ EXTRA_DIST += data/color-numeric/output-bpc.icc \
 
 # The released-client checks are run explicitly with two shared libraries.
 EXTRA_DIST += compat/v1.8.7-r2
+EXTRA_DIST += frame/storage/0160_ycbcr_sdr_rgbf32_metal.t
+EXTRA_DIST += frame/storage/0161_ycbcr_sdr_rgb8_metal.t
+EXTRA_DIST += frame/storage/0162_ycbcr_sdr_rgb8_vulkan.t
+EXTRA_DIST += frame/storage/0163_ycbcr_fixed_rgb8_metal.t \
+    frame/storage/0164_ycbcr_fixed_rgb8_vulkan.t

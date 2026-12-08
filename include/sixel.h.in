@@ -1955,6 +1955,105 @@ sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
     sixel_frame_t const *source, int width, int height, int backend,
     int transfer, sixel_allocator_t *allocator);
 
+/* SDR transfer from encoded source signal to linear sRGB. POWER requires
+ * exponent > 0. The tone transform is pow(linear, 1 / tone_gamma) *
+ * exp2(exposure). Use gamma 1 and exposure 0 for neutral tone. */
+#define SIXEL_HAVE_YCBCR_SDR 1
+#define SIXEL_YCBCR_SDR_BT1886        1
+#define SIXEL_YCBCR_SDR_SRGB          2
+#define SIXEL_YCBCR_SDR_BT709_INVERSE 3
+#define SIXEL_YCBCR_SDR_LINEAR        4
+#define SIXEL_YCBCR_SDR_POWER         5
+typedef struct sixel_ycbcr_sdr {
+    size_t struct_size;
+    int eotf;
+    double exponent;
+    double tone_gamma;
+    double exposure;
+} sixel_ycbcr_sdr_t;
+
+/* Filter YCbCr before conversion and SDR transfer. The converter copies the
+ * settings and returns encoded sRGB. A NULL SDR definition writes source
+ * signal RGB. Both axes accept geometry changes by up to 8:1 in either
+ * direction. Use the same serialized run and lifetime rules as RGB8 GPU. */
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_new_gpu_sdr(sixel_ycbcr_rgb8_t **converter,
+    sixel_frame_t const *source, int width, int height, int backend,
+    sixel_ycbcr_sdr_t const *sdr, sixel_allocator_t *allocator);
+
+/* Compatibility scaler for the fixed-point video resampling contract.
+ * Choose SIXEL_YCBCR_GPU_METAL or SIXEL_YCBCR_GPU_VULKAN. Creation returns
+ * NULL if the backend is unavailable. The int functions return 0 on success
+ * and -1 on failure. Serialize all calls on each scaler.
+ * Geometry and transfer tables are cached. A nonzero revision identifies
+ * immutable table contents; prepare copies the tables. The linear table has
+ * linear_steps + 1 entries over [0,linear_limit], with a zero limit meaning 1.
+ * A dense linear table samples at limit * (index / linear_steps)^4. The
+ * encode table has encode_steps + 1 entries over [0,1] in RGB byte units.
+ * Use a NULL transfer for signal RGB.
+ */
+#define SIXEL_HAVE_YCBCR_RGB8_FIXED 1
+typedef struct sixel_ycbcr_rgb8_fixed sixel_ycbcr_rgb8_fixed_t;
+typedef struct sixel_ycbcr_rgb8_fixed_transfer {
+    unsigned int revision;
+    float const *linear, *encode;
+    unsigned int linear_steps, encode_steps;
+    float linear_limit;
+    int linear_dense;
+} sixel_ycbcr_rgb8_fixed_transfer_t;
+
+SIXELAPI sixel_ycbcr_rgb8_fixed_t *
+sixel_ycbcr_rgb8_fixed_new(int backend);
+
+SIXELAPI void
+sixel_ycbcr_rgb8_fixed_free(sixel_ycbcr_rgb8_fixed_t *scaler);
+
+SIXELAPI int
+sixel_ycbcr_rgb8_fixed_prepare(sixel_ycbcr_rgb8_fixed_t *scaler,
+    int sw, int sh, int dw, int dh,
+    sixel_ycbcr_rgb8_fixed_transfer_t const *transfer);
+
+/* Run after a successful prepare. I420 uses three planes, NV12 uses two
+ * and a NULL third plane. Rows may use signed strides; each active row
+ * must be readable. The output must hold dw * dh * 3 bytes. NULL planes
+ * select input memory exported by Vulkan and already written by its caller. */
+SIXELAPI int
+sixel_ycbcr_rgb8_fixed_run(sixel_ycbcr_rgb8_fixed_t *scaler,
+    unsigned char const *const planes[3], int const strides[3], float kr,
+    float kb, int full_range, unsigned char *rgb);
+
+/* Optional packed NV12 input storage. It is owned by the scaler and may
+ * be invalidated by the next geometry or by free. */
+SIXELAPI unsigned char *
+sixel_ycbcr_rgb8_fixed_input(sixel_ycbcr_rgb8_fixed_t *scaler,
+    int sw, int sh, int dw, int dh, unsigned int *generation);
+
+typedef struct sixel_ycbcr_rgb8_fixed_export {
+    int fd;
+    size_t size;
+    int dedicated;
+    unsigned char uuid[16];
+} sixel_ycbcr_rgb8_fixed_export_t;
+
+/* Export the Vulkan input memory. The caller owns the returned FD and
+ * must finish using the allocation before changing geometry or freeing
+ * the scaler. Backends without opaque FD export return -1. */
+SIXELAPI int
+sixel_ycbcr_rgb8_fixed_input_export(sixel_ycbcr_rgb8_fixed_t *scaler,
+    int sw, int sh, int dw, int dh, sixel_ycbcr_rgb8_fixed_export_t *out);
+
+/* Use the encoder's Vulkan device for an opaque-FD NV12 input and an
+ * RGB888 frame on that device. Creation returns NULL when unavailable.
+ * Prepare and export as above. Run after the external writer completes.
+ * The returned frame owns its pixels independently of the scaler. */
+#define SIXEL_HAVE_YCBCR_RGB8_FIXED_FRAME 1
+SIXELAPI sixel_ycbcr_rgb8_fixed_t *
+sixel_ycbcr_rgb8_fixed_new_vulkan_frame(void);
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_fixed_run_frame(sixel_ycbcr_rgb8_fixed_t *scaler,
+    float kr, float kb, int full_range, sixel_frame_t **out);
+
 /* Convert to a read-only RGB888 frame backed by the Vulkan device. The
  * caller owns one reference and may release the converter before the
  * frame. Consumers that accept host RGB may read the coherent mapping.
@@ -1964,6 +2063,36 @@ sixel_ycbcr_rgb8_new_gpu(sixel_ycbcr_rgb8_t **converter,
 SIXELAPI SIXELSTATUS
 sixel_ycbcr_rgb8_run_frame(sixel_ycbcr_rgb8_t *converter,
     sixel_frame_t const *source, sixel_frame_t **out);
+
+/* Convert equal-size, opaque SDR BT.709 I420 with sRGB primaries to
+ * linear sRGB using the neutral BT.1886 transfer. Reconstruct center-sited
+ * chroma with fixed-point bilinear filtering. Full and limited range and
+ * even dimensions from 32 to 8192 are supported.
+ * Run calls on a converter must be serialized. The source must stay valid
+ * until run returns. The completed RGBFLOAT32 frame owns its Metal buffer
+ * and can outlive both the source and the converter. */
+#define SIXEL_HAVE_YCBCR_RGBF32_METAL 1
+typedef struct sixel_ycbcr_rgbf32_metal sixel_ycbcr_rgbf32_metal_t;
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_metal_new(sixel_ycbcr_rgbf32_metal_t **converter);
+
+SIXELAPI void
+sixel_ycbcr_rgbf32_metal_free(sixel_ycbcr_rgbf32_metal_t *converter);
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_metal_run(sixel_ycbcr_rgbf32_metal_t *converter,
+    sixel_frame_t const *source, sixel_frame_t **out);
+
+/* Convert opaque I420 or NV12 with sRGB primaries on Metal. Bilinear filtering
+ * on the YCbCr planes precedes matrix conversion and the SDR transfer to
+ * linear RGBFLOAT32. Each axis may stay equal or shrink by up to 8:1.
+ * A NULL SDR definition selects neutral BT.1886. The result owns its buffer.
+ * Use the same serialization rules as the equal-size converter. */
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
+    sixel_frame_t const *source, int width, int height,
+    sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out);
 
 /* get pixels */
 SIXELAPI unsigned char *

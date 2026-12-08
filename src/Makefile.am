@@ -98,7 +98,9 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-scan.metal \
     $(srcdir)/gpu-dequant-fast4.metal \
-    $(srcdir)/gpu-ycbcr.metal \
+    $(srcdir)/scale-ycbcr-metal-8bit-fixed.metal \
+    $(srcdir)/scale-ycbcr-metal-8bit.metal \
+    $(srcdir)/scale-ycbcr-metal-float32.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-gemm.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit.metal \
     $(srcdir)/lookup-policy-fhedt-metal-8bit.metal \
@@ -151,7 +153,8 @@ SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-vulkan-8bit-prefix.gl
     $(srcdir)/dither-policy-sierra3-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra3-vulkan-8bit.glsl
 SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/gpu-dequant-fast4.glsl \
-    $(srcdir)/gpu-ycbcr.glsl \
+    $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.glsl \
+    $(srcdir)/scale-ycbcr-vulkan-8bit.glsl \
     $(srcdir)/filter-sample-gpu.glsl \
     $(srcdir)/palette-kmeans-gpu.glsl \
     $(srcdir)/palette-ward.glsl \
@@ -235,7 +238,8 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-gpu-palette-vulkan.lo \
     libsixel_la-decoder-gpu-vulkan.lo \
     libsixel_la-gpu-dequant-vulkan.lo \
-    libsixel_la-gpu-ycbcr-vulkan.lo \
+    libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
+    libsixel_la-scale-ycbcr-vulkan-8bit.lo \
     libsixel_la-palette-kmeans-vulkan.lo \
     libsixel_la-palette-ward-vulkan.lo \
     libsixel_la-palette-resident-vulkan.lo \
@@ -302,7 +306,9 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-apply-metal-float32.lo \
     libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
     libsixel_la-filter-colors-metal-float32.lo \
-    libsixel_la-gpu-ycbcr-metal.lo \
+    libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
+    libsixel_la-scale-ycbcr-metal-8bit.lo \
+    libsixel_la-scale-ycbcr-metal-float32.lo \
     libsixel_la-decoder-gpu-metal.lo \
     libsixel_la-encoder-body-gpu-metal.lo \
     libsixel_la-lookup-policy-ordered-metal-8bit.lo \
@@ -912,6 +918,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/colorspace-hls.c \
                 $(srcdir)/colorspace.h \
                 $(srcdir)/frame.c \
+                $(srcdir)/scale-ycbcr-8bit-fixed.c \
+                $(srcdir)/scale-ycbcr-8bit-fixed.h \
                 $(srcdir)/frame.h \
                 $(srcdir)/frame-factory.h \
                 $(srcdir)/frame-private.h \
@@ -971,6 +979,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/scale.c \
                 $(srcdir)/scale.h \
                 $(srcdir)/gpu-ycbcr.h \
+                $(srcdir)/scale-ycbcr-metal-float32.h \
                 $(srcdir)/chunk.c \
                 $(srcdir)/chunk.h \
                 $(srcdir)/chunk-factory.h \
@@ -1131,7 +1140,8 @@ $(srcdir)/gpu-runtime-vulkan.c \
 $(srcdir)/gpu-compute-vulkan.c \
 $(srcdir)/decoder-gpu-vulkan.c \
 $(srcdir)/gpu-dequant-vulkan.c \
-$(srcdir)/gpu-ycbcr-vulkan.c \
+$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
+$(srcdir)/scale-ycbcr-vulkan-8bit.c \
 $(srcdir)/palette-kmeans-vulkan.c \
 $(srcdir)/palette-ward-vulkan.c \
 $(srcdir)/palette-resident-vulkan.c \
@@ -1199,7 +1209,9 @@ $(srcdir)/palette-kmeans-metal-float32.m \
 $(srcdir)/palette-apply-metal-float32.m \
 $(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 $(srcdir)/filter-colors-metal-float32.m \
-$(srcdir)/gpu-ycbcr-metal.m \
+$(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
+$(srcdir)/scale-ycbcr-metal-8bit.m \
+$(srcdir)/scale-ycbcr-metal-float32.m \
 $(srcdir)/decoder-gpu-metal.m \
 $(srcdir)/palette-kmeans-metal.m \
 $(srcdir)/palette-heckbert-gpu-metal.m \

@@ -108,7 +108,8 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-compute-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-gpu-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-dequant-vulkan.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-ycbcr-vulkan.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan.c \
@@ -175,7 +176,9 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-apply-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-colors-metal-float32.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-ycbcr-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-8bit.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-gpu-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-gpu-metal.m \
@@ -671,15 +674,17 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/timeline-logger.h $(srcdir)/timeline-writer.c \
 	$(srcdir)/timeline-writer.h $(srcdir)/colorspace.c \
 	$(srcdir)/colorspace-hls.c $(srcdir)/colorspace.h \
-	$(srcdir)/frame.c $(srcdir)/frame.h $(srcdir)/frame-factory.h \
-	$(srcdir)/frame-private.h $(srcdir)/frame-normalize.h \
-	$(srcdir)/cpu.c $(srcdir)/cpu.h $(srcdir)/pixelformat.c \
-	$(srcdir)/pixelformat.h $(srcdir)/filter-colors.c \
-	$(srcdir)/filter-colors.h $(srcdir)/filter-gamut.c \
-	$(srcdir)/filter-gamut.h $(srcdir)/filter-pipeline.c \
-	$(srcdir)/filter-pipeline.h $(srcdir)/filter-load.c \
-	$(srcdir)/filter-load.h $(srcdir)/filter-factory.c \
-	$(srcdir)/filter-factory.h $(srcdir)/filter-factory-binning.c \
+	$(srcdir)/frame.c $(srcdir)/scale-ycbcr-8bit-fixed.c \
+	$(srcdir)/scale-ycbcr-8bit-fixed.h $(srcdir)/frame.h \
+	$(srcdir)/frame-factory.h $(srcdir)/frame-private.h \
+	$(srcdir)/frame-normalize.h $(srcdir)/cpu.c $(srcdir)/cpu.h \
+	$(srcdir)/pixelformat.c $(srcdir)/pixelformat.h \
+	$(srcdir)/filter-colors.c $(srcdir)/filter-colors.h \
+	$(srcdir)/filter-gamut.c $(srcdir)/filter-gamut.h \
+	$(srcdir)/filter-pipeline.c $(srcdir)/filter-pipeline.h \
+	$(srcdir)/filter-load.c $(srcdir)/filter-load.h \
+	$(srcdir)/filter-factory.c $(srcdir)/filter-factory.h \
+	$(srcdir)/filter-factory-binning.c \
 	$(srcdir)/filter-factory-binning.h \
 	$(srcdir)/filter-final-merge.c $(srcdir)/filter-final-merge.h \
 	$(srcdir)/filter-dither.c $(srcdir)/filter-dither.h \
@@ -703,12 +708,13 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/lookup-policy-6bit-metal-8bit-resident.h \
 	$(srcdir)/filter-colors-metal-float32.h $(srcdir)/filter.c \
 	$(srcdir)/filter.h $(srcdir)/scale.c $(srcdir)/scale.h \
-	$(srcdir)/gpu-ycbcr.h $(srcdir)/chunk.c $(srcdir)/chunk.h \
-	$(srcdir)/chunk-factory.h $(srcdir)/chunk-view.h \
-	$(srcdir)/gamut.c $(srcdir)/gamut.h $(srcdir)/target-color.c \
-	$(srcdir)/target-color.h $(srcdir)/color-option.c \
-	$(srcdir)/color-option.h $(srcdir)/cms.c $(srcdir)/cms-hdr.c \
-	$(srcdir)/cms-hdr.h $(srcdir)/png-chrm-arithmetic.c \
+	$(srcdir)/gpu-ycbcr.h $(srcdir)/scale-ycbcr-metal-float32.h \
+	$(srcdir)/chunk.c $(srcdir)/chunk.h $(srcdir)/chunk-factory.h \
+	$(srcdir)/chunk-view.h $(srcdir)/gamut.c $(srcdir)/gamut.h \
+	$(srcdir)/target-color.c $(srcdir)/target-color.h \
+	$(srcdir)/color-option.c $(srcdir)/color-option.h \
+	$(srcdir)/cms.c $(srcdir)/cms-hdr.c $(srcdir)/cms-hdr.h \
+	$(srcdir)/png-chrm-arithmetic.c \
 	$(srcdir)/png-chrm-arithmetic.h $(srcdir)/cms.h \
 	$(srcdir)/named-color.h $(srcdir)/cms-curv.h \
 	$(srcdir)/icc-parse.c $(srcdir)/icc-parse.h \
@@ -779,7 +785,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/quicklook_thumbnailing.m \
 	$(srcdir)/gpu-runtime-vulkan.c $(srcdir)/gpu-compute-vulkan.c \
 	$(srcdir)/decoder-gpu-vulkan.c $(srcdir)/gpu-dequant-vulkan.c \
-	$(srcdir)/gpu-ycbcr-vulkan.c $(srcdir)/palette-kmeans-vulkan.c \
+	$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
+	$(srcdir)/scale-ycbcr-vulkan-8bit.c \
+	$(srcdir)/palette-kmeans-vulkan.c \
 	$(srcdir)/palette-ward-vulkan.c \
 	$(srcdir)/palette-resident-vulkan.c \
 	$(srcdir)/palette-resident-vulkan.h \
@@ -843,8 +851,10 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-apply-metal-float32.m \
 	$(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 	$(srcdir)/filter-colors-metal-float32.m \
-	$(srcdir)/gpu-ycbcr-metal.m $(srcdir)/decoder-gpu-metal.m \
-	$(srcdir)/palette-kmeans-metal.m \
+	$(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
+	$(srcdir)/scale-ycbcr-metal-8bit.m \
+	$(srcdir)/scale-ycbcr-metal-float32.m \
+	$(srcdir)/decoder-gpu-metal.m $(srcdir)/palette-kmeans-metal.m \
 	$(srcdir)/palette-heckbert-gpu-metal.m \
 	$(srcdir)/palette-ward-metal.m \
 	$(srcdir)/progressive-gpu-metal.m $(srcdir)/clipboard_macos.m \
@@ -858,7 +868,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-compute-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-gpu-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-dequant-vulkan.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-ycbcr-vulkan.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-resident-vulkan.lo \
@@ -922,7 +933,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-apply-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-colors-metal-float32.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-ycbcr-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-8bit.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-gpu-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-gpu-metal.lo \
@@ -1132,6 +1145,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-colorspace.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-colorspace-hls.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-frame.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-8bit-fixed.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-cpu.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-pixelformat.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-colors.lo \
@@ -1441,8 +1455,6 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-gpu-retained-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-gpu-runtime-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-gpu-statistics.Plo \
-	./$(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Plo \
-	./$(DEPDIR)/libsixel_la-gpu-ycbcr-vulkan.Plo \
 	./$(DEPDIR)/libsixel_la-icc-apply.Plo \
 	./$(DEPDIR)/libsixel_la-icc-parse.Plo \
 	./$(DEPDIR)/libsixel_la-loader-builtin.Plo \
@@ -1612,6 +1624,12 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-retained-plane.Plo \
 	./$(DEPDIR)/libsixel_la-sample-statistics.Plo \
 	./$(DEPDIR)/libsixel_la-sample-stream.Plo \
+	./$(DEPDIR)/libsixel_la-scale-ycbcr-8bit-fixed.Plo \
+	./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Plo \
+	./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-float32.Plo \
+	./$(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit-fixed.Plo \
+	./$(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-scale.Plo \
 	./$(DEPDIR)/libsixel_la-sixel-writer.Plo \
 	./$(DEPDIR)/libsixel_la-sixel_atomic_fallback.Plo \
@@ -2050,7 +2068,9 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-scan.metal \
     $(srcdir)/gpu-dequant-fast4.metal \
-    $(srcdir)/gpu-ycbcr.metal \
+    $(srcdir)/scale-ycbcr-metal-8bit-fixed.metal \
+    $(srcdir)/scale-ycbcr-metal-8bit.metal \
+    $(srcdir)/scale-ycbcr-metal-float32.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-gemm.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit.metal \
     $(srcdir)/lookup-policy-fhedt-metal-8bit.metal \
@@ -2106,7 +2126,8 @@ SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-vulkan-8bit-prefix.gl
 
 SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/gpu-dequant-fast4.glsl \
-    $(srcdir)/gpu-ycbcr.glsl \
+    $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.glsl \
+    $(srcdir)/scale-ycbcr-vulkan-8bit.glsl \
     $(srcdir)/filter-sample-gpu.glsl \
     $(srcdir)/palette-kmeans-gpu.glsl \
     $(srcdir)/palette-ward.glsl \
@@ -2176,7 +2197,8 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-gpu-palette-vulkan.lo \
     libsixel_la-decoder-gpu-vulkan.lo \
     libsixel_la-gpu-dequant-vulkan.lo \
-    libsixel_la-gpu-ycbcr-vulkan.lo \
+    libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
+    libsixel_la-scale-ycbcr-vulkan-8bit.lo \
     libsixel_la-palette-kmeans-vulkan.lo \
     libsixel_la-palette-ward-vulkan.lo \
     libsixel_la-palette-resident-vulkan.lo \
@@ -2239,7 +2261,9 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-apply-metal-float32.lo \
     libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
     libsixel_la-filter-colors-metal-float32.lo \
-    libsixel_la-gpu-ycbcr-metal.lo \
+    libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
+    libsixel_la-scale-ycbcr-metal-8bit.lo \
+    libsixel_la-scale-ycbcr-metal-float32.lo \
     libsixel_la-decoder-gpu-metal.lo \
     libsixel_la-encoder-body-gpu-metal.lo \
     libsixel_la-lookup-policy-ordered-metal-8bit.lo \
@@ -2802,6 +2826,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/colorspace-hls.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/colorspace.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/frame.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/scale-ycbcr-8bit-fixed.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/scale-ycbcr-8bit-fixed.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/frame.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/frame-factory.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/frame-private.h \
@@ -2860,6 +2886,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/scale.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/scale.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-ycbcr.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/scale-ycbcr-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/chunk.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/chunk.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/chunk-factory.h \
@@ -3671,8 +3698,6 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-retained-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-runtime-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-statistics.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-gpu-ycbcr-vulkan.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-icc-apply.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-icc-parse.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-loader-builtin.Plo@am__quote@ # am--include-marker
@@ -3842,6 +3867,12 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-sample-statistics.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-sample-stream.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-scale-ycbcr-8bit-fixed.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-float32.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit-fixed.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-scale.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-sixel-writer.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-sixel_atomic_fallback.Plo@am__quote@ # am--include-marker
@@ -5301,6 +5332,13 @@ libsixel_la-frame.lo: frame.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-frame.lo `test -f 'frame.c' || echo '$(srcdir)/'`frame.c
 
+libsixel_la-scale-ycbcr-8bit-fixed.lo: scale-ycbcr-8bit-fixed.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-scale-ycbcr-8bit-fixed.lo -MD -MP -MF $(DEPDIR)/libsixel_la-scale-ycbcr-8bit-fixed.Tpo -c -o libsixel_la-scale-ycbcr-8bit-fixed.lo `test -f 'scale-ycbcr-8bit-fixed.c' || echo '$(srcdir)/'`scale-ycbcr-8bit-fixed.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-scale-ycbcr-8bit-fixed.Tpo $(DEPDIR)/libsixel_la-scale-ycbcr-8bit-fixed.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='scale-ycbcr-8bit-fixed.c' object='libsixel_la-scale-ycbcr-8bit-fixed.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-scale-ycbcr-8bit-fixed.lo `test -f 'scale-ycbcr-8bit-fixed.c' || echo '$(srcdir)/'`scale-ycbcr-8bit-fixed.c
+
 libsixel_la-cpu.lo: cpu.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-cpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-cpu.Tpo -c -o libsixel_la-cpu.lo `test -f 'cpu.c' || echo '$(srcdir)/'`cpu.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-cpu.Tpo $(DEPDIR)/libsixel_la-cpu.Plo
@@ -5945,12 +5983,19 @@ libsixel_la-gpu-dequant-vulkan.lo: gpu-dequant-vulkan.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-gpu-dequant-vulkan.lo `test -f 'gpu-dequant-vulkan.c' || echo '$(srcdir)/'`gpu-dequant-vulkan.c
 
-libsixel_la-gpu-ycbcr-vulkan.lo: gpu-ycbcr-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-gpu-ycbcr-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-gpu-ycbcr-vulkan.Tpo -c -o libsixel_la-gpu-ycbcr-vulkan.lo `test -f 'gpu-ycbcr-vulkan.c' || echo '$(srcdir)/'`gpu-ycbcr-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-gpu-ycbcr-vulkan.Tpo $(DEPDIR)/libsixel_la-gpu-ycbcr-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='gpu-ycbcr-vulkan.c' object='libsixel_la-gpu-ycbcr-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo: scale-ycbcr-vulkan-8bit-fixed.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo -MD -MP -MF $(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit-fixed.Tpo -c -o libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo `test -f 'scale-ycbcr-vulkan-8bit-fixed.c' || echo '$(srcdir)/'`scale-ycbcr-vulkan-8bit-fixed.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit-fixed.Tpo $(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit-fixed.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='scale-ycbcr-vulkan-8bit-fixed.c' object='libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-gpu-ycbcr-vulkan.lo `test -f 'gpu-ycbcr-vulkan.c' || echo '$(srcdir)/'`gpu-ycbcr-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo `test -f 'scale-ycbcr-vulkan-8bit-fixed.c' || echo '$(srcdir)/'`scale-ycbcr-vulkan-8bit-fixed.c
+
+libsixel_la-scale-ycbcr-vulkan-8bit.lo: scale-ycbcr-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-scale-ycbcr-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit.Tpo -c -o libsixel_la-scale-ycbcr-vulkan-8bit.lo `test -f 'scale-ycbcr-vulkan-8bit.c' || echo '$(srcdir)/'`scale-ycbcr-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit.Tpo $(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='scale-ycbcr-vulkan-8bit.c' object='libsixel_la-scale-ycbcr-vulkan-8bit.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-scale-ycbcr-vulkan-8bit.lo `test -f 'scale-ycbcr-vulkan-8bit.c' || echo '$(srcdir)/'`scale-ycbcr-vulkan-8bit.c
 
 libsixel_la-palette-kmeans-vulkan.lo: palette-kmeans-vulkan.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-kmeans-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Tpo -c -o libsixel_la-palette-kmeans-vulkan.lo `test -f 'palette-kmeans-vulkan.c' || echo '$(srcdir)/'`palette-kmeans-vulkan.c
@@ -6466,12 +6511,26 @@ libsixel_la-filter-colors-metal-float32.lo: filter-colors-metal-float32.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-filter-colors-metal-float32.lo `test -f 'filter-colors-metal-float32.m' || echo '$(srcdir)/'`filter-colors-metal-float32.m
 
-libsixel_la-gpu-ycbcr-metal.lo: gpu-ycbcr-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-gpu-ycbcr-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Tpo -c -o libsixel_la-gpu-ycbcr-metal.lo `test -f 'gpu-ycbcr-metal.m' || echo '$(srcdir)/'`gpu-ycbcr-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Tpo $(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='gpu-ycbcr-metal.m' object='libsixel_la-gpu-ycbcr-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-scale-ycbcr-metal-8bit-fixed.lo: scale-ycbcr-metal-8bit-fixed.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-scale-ycbcr-metal-8bit-fixed.lo -MD -MP -MF $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Tpo -c -o libsixel_la-scale-ycbcr-metal-8bit-fixed.lo `test -f 'scale-ycbcr-metal-8bit-fixed.m' || echo '$(srcdir)/'`scale-ycbcr-metal-8bit-fixed.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Tpo $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='scale-ycbcr-metal-8bit-fixed.m' object='libsixel_la-scale-ycbcr-metal-8bit-fixed.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-gpu-ycbcr-metal.lo `test -f 'gpu-ycbcr-metal.m' || echo '$(srcdir)/'`gpu-ycbcr-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-scale-ycbcr-metal-8bit-fixed.lo `test -f 'scale-ycbcr-metal-8bit-fixed.m' || echo '$(srcdir)/'`scale-ycbcr-metal-8bit-fixed.m
+
+libsixel_la-scale-ycbcr-metal-8bit.lo: scale-ycbcr-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-scale-ycbcr-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit.Tpo -c -o libsixel_la-scale-ycbcr-metal-8bit.lo `test -f 'scale-ycbcr-metal-8bit.m' || echo '$(srcdir)/'`scale-ycbcr-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit.Tpo $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='scale-ycbcr-metal-8bit.m' object='libsixel_la-scale-ycbcr-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-scale-ycbcr-metal-8bit.lo `test -f 'scale-ycbcr-metal-8bit.m' || echo '$(srcdir)/'`scale-ycbcr-metal-8bit.m
+
+libsixel_la-scale-ycbcr-metal-float32.lo: scale-ycbcr-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-scale-ycbcr-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-scale-ycbcr-metal-float32.Tpo -c -o libsixel_la-scale-ycbcr-metal-float32.lo `test -f 'scale-ycbcr-metal-float32.m' || echo '$(srcdir)/'`scale-ycbcr-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-scale-ycbcr-metal-float32.Tpo $(DEPDIR)/libsixel_la-scale-ycbcr-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='scale-ycbcr-metal-float32.m' object='libsixel_la-scale-ycbcr-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-scale-ycbcr-metal-float32.lo `test -f 'scale-ycbcr-metal-float32.m' || echo '$(srcdir)/'`scale-ycbcr-metal-float32.m
 
 libsixel_la-decoder-gpu-metal.lo: decoder-gpu-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-decoder-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-decoder-gpu-metal.Tpo -c -o libsixel_la-decoder-gpu-metal.lo `test -f 'decoder-gpu-metal.m' || echo '$(srcdir)/'`decoder-gpu-metal.m
@@ -6890,8 +6949,6 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-retained-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-runtime-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-statistics.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-gpu-ycbcr-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-icc-apply.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-icc-parse.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-loader-builtin.Plo
@@ -7061,6 +7118,12 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sample-statistics.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sample-stream.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-8bit-fixed.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit-fixed.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-scale.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sixel-writer.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sixel_atomic_fallback.Plo
@@ -7307,8 +7370,6 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-retained-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-runtime-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-gpu-statistics.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-gpu-ycbcr-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-gpu-ycbcr-vulkan.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-icc-apply.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-icc-parse.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-loader-builtin.Plo
@@ -7478,6 +7539,12 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sample-statistics.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sample-stream.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-8bit-fixed.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-metal-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit-fixed.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-scale-ycbcr-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-scale.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sixel-writer.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sixel_atomic_fallback.Plo

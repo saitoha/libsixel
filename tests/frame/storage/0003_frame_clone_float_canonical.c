@@ -3267,6 +3267,224 @@ end:
 /* Exercise full NEON blocks, the scalar tail, and the filter's edge taps.
  * The existing float resize provides a separate reference implementation. */
 static int
+test_ycbcr_rgbf32_metal(void)
+{
+    enum { WIDTH = 32, HEIGHT = 34, STRIDE = WIDTH + 5 };
+    unsigned char y[STRIDE * HEIGHT], cb[WIDTH * HEIGHT / 4];
+    unsigned char cr[WIDTH * HEIGHT / 4];
+    sixel_ycbcr_rgbf32_metal_t *converter = NULL;
+    sixel_ycbcr_def_config_t config = {0};
+    sixel_ycbcr_frame_view_t view = {0};
+    sixel_ycbcr_def_t *definition = NULL;
+    sixel_color_def_t *rgb = NULL;
+    sixel_frame_t *source = NULL, *output[2] = {NULL, NULL};
+    float const *pixels;
+    double signal, expected;
+    SIXELSTATUS status;
+    int row, x, i, c, rc;
+
+    status = sixel_ycbcr_rgbf32_metal_new(&converter);
+    if (status == SIXEL_NOT_IMPLEMENTED) return 77;
+    if (status != SIXEL_OK) return 1;
+    rc = 1;
+    if (sixel_frame_new(&source, NULL) != SIXEL_OK) goto end;
+    memset(y, 0, sizeof(y));
+    memset(cb, 128, sizeof(cb));
+    memset(cr, 128, sizeof(cr));
+    for (row = 0; row < HEIGHT; ++row) {
+        for (x = 0; x < WIDTH; ++x) {
+            y[(HEIGHT - 1 - row) * STRIDE + x] =
+                (unsigned char)(16 + 5 * row + x);
+        }
+    }
+    view.struct_size = sizeof(view);
+    view.pixelformat = SIXEL_PIXELFORMAT_YUV420P;
+    view.width = WIDTH;
+    view.height = HEIGHT;
+    view.plane_count = 3;
+    view.planes[0] = (sixel_frame_plane_view_t){
+        y, sizeof(y), (HEIGHT - 1) * STRIDE, -STRIDE};
+    view.planes[1] = (sixel_frame_plane_view_t){cb, sizeof(cb), 0, WIDTH / 2};
+    view.planes[2] = (sixel_frame_plane_view_t){cr, sizeof(cr), 0, WIDTH / 2};
+    rgb = sixel_color_def_new_named("srgb");
+    if (rgb == NULL) goto end;
+    config.struct_size = sizeof(config);
+    config.rgb = rgb;
+    config.encoding = SIXEL_YCBCR_ENCODING_BT709;
+    config.chroma_x_half = config.chroma_y_half = 1;
+    for (i = 0; i < 2; ++i) {
+        config.range = i ? SIXEL_YCBCR_RANGE_FULL : SIXEL_YCBCR_RANGE_LIMITED;
+        definition = sixel_ycbcr_def_new(&config);
+        if (definition == NULL) goto end;
+        view.definition = definition;
+        status = sixel_frame_init_ycbcr_borrowed(source, &view);
+        if (status != SIXEL_OK) goto end;
+        sixel_ycbcr_def_free(definition);
+        definition = NULL;
+        status = sixel_ycbcr_rgbf32_metal_run(converter, source, &output[i]);
+        if (status != SIXEL_OK) goto end;
+    }
+    sixel_ycbcr_rgbf32_metal_free(converter);
+    converter = NULL;
+    for (i = 0; i < 2; ++i) {
+        if (sixel_frame_get_pixelformat(output[i]) !=
+                SIXEL_PIXELFORMAT_RGBFLOAT32) goto end;
+        pixels = (float const *)sixel_frame_get_pixels(output[i]);
+        for (row = 0; row < HEIGHT; ++row) {
+            for (x = 0; x < WIDTH; ++x) {
+                signal = i ? (16 + 5 * row + x) * (256.0 / 65535.0)
+                    : (5 * row + x) / 219.0;
+                expected = pow(signal, 2.4);
+                for (c = 0; c < 3; ++c) {
+                    if (!(fabs(*pixels++ - expected) <= 0.000001)) goto end;
+                }
+            }
+        }
+    }
+    rc = 0;
+end:
+    sixel_color_def_free(rgb);
+    sixel_ycbcr_def_free(definition);
+    sixel_ycbcr_rgbf32_metal_free(converter);
+    if (source != NULL) sixel_frame_unref(source);
+    if (output[0] != NULL) sixel_frame_unref(output[0]);
+    if (output[1] != NULL) sixel_frame_unref(output[1]);
+    return rc;
+}
+
+/* Use an affine luma ramp and neutral chroma. A 2:1 triangle preserves
+ * interior ramp centers, and magnification clamps at the source edges. */
+static int
+test_ycbcr_rgb8_fixed(int backend)
+{
+    unsigned char y[36 * 53], uv[18 * 53], rgb[27 * 23 * 3];
+    unsigned char const *planes[3] = {y + 35 * 53, uv + 17 * 53, NULL};
+    int const strides[3] = {-53, -53, 0};
+    sixel_ycbcr_rgb8_fixed_t *scale;
+    uint32_t state = 591, digest = 2166136261u;
+    int row, col, status;
+    size_t i;
+
+    /* Capture the legacy NV12 result with padded bottom-up rows and
+     * odd downscaled output dimensions. */
+    for (row = 0; row < 36; ++row) {
+        for (col = 0; col < 40; ++col) {
+            state = state * 1664525u + 1013904223u;
+            y[(35 - row) * 53 + col] =
+                (state >> 24) ^ ((col * 3 + row * 5) & 255);
+        }
+    }
+    for (row = 0; row < 18; ++row) {
+        for (col = 0; col < 40; ++col) {
+            state = state * 1664525u + 1013904223u;
+            uv[(17 - row) * 53 + col] =
+                (state >> 24) ^ ((col * 3 + row * 5 + 67) & 255);
+        }
+    }
+    scale = sixel_ycbcr_rgb8_fixed_new(backend);
+    if (scale == NULL) return 77;
+    status = sixel_ycbcr_rgb8_fixed_prepare(scale, 40, 36, 27, 23, NULL);
+    if (status == 0) {
+        status = sixel_ycbcr_rgb8_fixed_run(scale, planes, strides,
+                                           0.2126f, 0.0722f, 0, rgb);
+    }
+    sixel_ycbcr_rgb8_fixed_free(scale);
+    if (status != 0) return 1;
+    for (i = 0; i < sizeof(rgb); ++i) {
+        digest = (digest ^ rgb[i]) * 16777619u;
+    }
+    return digest != 0x52585eeeu;
+}
+
+static int
+test_ycbcr_sdr_resize(int backend)
+{
+    enum { W = 32, H = 32, DW = 64, DH = 64 };
+    unsigned char y[W * H], uv[W * H / 2], rgb[DW * DH * 3];
+    sixel_ycbcr_def_config_t config = {0};
+    sixel_ycbcr_frame_view_t view = {0};
+    sixel_ycbcr_sdr_t sdr = {
+        sizeof(sixel_ycbcr_sdr_t), SIXEL_YCBCR_SDR_POWER, 2.0, 2.0, -1.0
+    };
+    sixel_color_def_t *definition = NULL;
+    sixel_ycbcr_def_t *yuv = NULL;
+    sixel_frame_t *source = NULL, *linear = NULL;
+    sixel_ycbcr_rgb8_t *byte = NULL;
+    sixel_ycbcr_rgbf32_metal_t *metal = NULL;
+    float const *pixels;
+    double center, expected;
+    SIXELSTATUS status;
+    int i, x, row, rc;
+
+    rc = 1;
+    definition = sixel_color_def_new_named("srgb");
+    if (definition == NULL) goto end;
+    config.struct_size = sizeof(config);
+    config.encoding = SIXEL_YCBCR_ENCODING_BT709;
+    config.range = SIXEL_YCBCR_RANGE_LIMITED;
+    config.chroma_x_half = config.chroma_y_half = 1;
+    config.rgb = definition;
+    yuv = sixel_ycbcr_def_new(&config);
+    if (yuv == NULL || sixel_frame_new(&source, NULL) != SIXEL_OK) goto end;
+    for (i = 0; i < W * H; ++i) y[i] = (unsigned char)(16 + 6 * (i % W));
+    memset(uv, 128, sizeof(uv));
+    view.struct_size = sizeof(view);
+    view.pixelformat = SIXEL_PIXELFORMAT_NV12;
+    view.width = W;
+    view.height = H;
+    view.plane_count = 2;
+    view.planes[0] = (sixel_frame_plane_view_t){y, sizeof(y), 0, W};
+    view.planes[1] = (sixel_frame_plane_view_t){uv, sizeof(uv), 0, W};
+    view.definition = yuv;
+    if (sixel_frame_init_ycbcr_borrowed(source, &view) != SIXEL_OK) goto end;
+    if (backend != 0) {
+        status = sixel_ycbcr_rgb8_new_gpu_sdr(&byte, source, DW, DH, backend,
+                                             &sdr, NULL);
+        if (status == SIXEL_NOT_IMPLEMENTED) { rc = 77; goto end; }
+        if (status != SIXEL_OK) goto end;
+        if (sixel_ycbcr_rgb8_run(byte, source, rgb, sizeof(rgb), DW * 3,
+                                NULL, NULL) != SIXEL_OK) goto end;
+        for (row = 0; row < DH; ++row) {
+            for (x = 0; x < DW; ++x) {
+                center = fmin(fmax(x * 0.5 - 0.25, 0.0), W - 1.0);
+                expected = sixel_color_encode_srgb(center * 3.0 / 219.0);
+                for (i = 0; i < 3; ++i) {
+                    if (rgb[(row * DW + x) * 3 + i] !=
+                        (unsigned char)(expected * 255.0 + 0.5)) goto end;
+                }
+            }
+        }
+    } else {
+        status = sixel_ycbcr_rgbf32_metal_new(&metal);
+        if (status == SIXEL_NOT_IMPLEMENTED) { rc = 77; goto end; }
+        if (status != SIXEL_OK) goto end;
+        if (sixel_ycbcr_rgbf32_metal_run_scaled(metal, source, W / 2, H / 2,
+                &sdr, &linear) != SIXEL_OK) goto end;
+        if (sixel_frame_get_pixelformat(linear) != SIXEL_PIXELFORMAT_RGBFLOAT32)
+            goto end;
+        pixels = (float const *)sixel_frame_get_pixels(linear);
+        for (row = 0; row < H / 2; ++row) {
+            for (x = 1; x < W / 2 - 1; ++x) {
+                expected = (2.0 * x + 0.5) * 3.0 / 219.0;
+                for (i = 0; i < 3; ++i) {
+                    if (!(fabs(pixels[(row * (W / 2) + x) * 3 + i] -
+                               expected) <= 0.000001)) goto end;
+                }
+            }
+        }
+    }
+    rc = 0;
+end:
+    if (linear != NULL) sixel_frame_unref(linear);
+    sixel_ycbcr_rgbf32_metal_free(metal);
+    sixel_ycbcr_rgb8_free(byte);
+    if (source != NULL) sixel_frame_unref(source);
+    sixel_ycbcr_def_free(yuv);
+    sixel_color_def_free(definition);
+    return rc;
+}
+
+static int
 test_ycbcr_rgb8_host_fast(void)
 {
     enum { SW = 60, SH = 6, CW = SW / 2 };
@@ -6010,6 +6228,24 @@ test_frame_0014_clone_float(int argc, char **argv)
             c = SIXEL_PIXELFORMAT_NV21;
         } else if (strcmp(argv[2], "yv12") == 0) {
             c = SIXEL_PIXELFORMAT_YV12;
+        }
+        if (strcmp(argv[3], "sdr-rgbf32-metal") == 0) {
+            return test_ycbcr_sdr_resize(0);
+        }
+        if (strcmp(argv[3], "fixed-rgb8-metal") == 0) {
+            return test_ycbcr_rgb8_fixed(SIXEL_YCBCR_GPU_METAL);
+        }
+        if (strcmp(argv[3], "fixed-rgb8-vulkan") == 0) {
+            return test_ycbcr_rgb8_fixed(SIXEL_YCBCR_GPU_VULKAN);
+        }
+        if (strcmp(argv[3], "sdr-rgb8-metal") == 0) {
+            return test_ycbcr_sdr_resize(SIXEL_YCBCR_GPU_METAL);
+        }
+        if (strcmp(argv[3], "sdr-rgb8-vulkan") == 0) {
+            return test_ycbcr_sdr_resize(SIXEL_YCBCR_GPU_VULKAN);
+        }
+        if (strcmp(argv[3], "rgbf32-metal") == 0) {
+            return test_ycbcr_rgbf32_metal();
         }
         if (strcmp(argv[3], "rgb8-metal") == 0) {
             return test_ycbcr_rgb8_gpu(SIXEL_YCBCR_GPU_METAL);
