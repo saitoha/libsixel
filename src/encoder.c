@@ -1369,10 +1369,19 @@ sixel_encoder_gpu_kmeans(sixel_encoder_t const *encoder)
 static int
 sixel_encoder_gpu_apply_policy(sixel_encoder_t const *encoder, int native)
 {
-    /* Native output owns CPU float lookup. FORCE still applies to the
-     * requested construction, while byte application keeps its own rules. */
-    return native && sixel_encoder_gpu_kmeans(encoder)
-        ? SIXEL_GPU_POLICY_OFF : encoder->gpu_policy;
+    if (native && sixel_encoder_gpu_kmeans(encoder)) {
+        /* FORCE still applies to the requested palette construction. */
+        return SIXEL_GPU_POLICY_OFF;
+    }
+    if (native && encoder->sixdelta_enabled &&
+            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+            encoder->working->space != SIXEL_COLORSPACE_SRGB) {
+        /* Retained GPU application expects gamma sRGB coordinates. The
+         * native CPU path compares wire colors and restores the retained
+         * samples in the requested working space. */
+        return SIXEL_GPU_POLICY_OFF;
+    }
+    return encoder->gpu_policy;
 }
 
 SIXEL_INTERNAL_API int
@@ -10143,8 +10152,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
             return "native palette does not support this snap combination.";
         }
     }
-    gpu_blocks_native_palette = encoder->gpu_policy != SIXEL_GPU_POLICY_OFF &&
-        !sixel_encoder_gpu_kmeans(encoder);
+    gpu_blocks_native_palette = sixel_encoder_gpu_apply_policy(encoder, 1) !=
+        SIXEL_GPU_POLICY_OFF;
 #if defined(HAVE_METAL)
     /* Native palette construction and RGB101 output remain on the CPU.
      * Metal can produce indexes for supported RGBFLOAT32 lookups and
