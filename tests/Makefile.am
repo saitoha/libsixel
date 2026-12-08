@@ -108,7 +108,9 @@ AM_TESTS_ENVIRONMENT += CROSS_COMPILING='@cross_compiling@'; \
 AM_TESTS_ENVIRONMENT += SIXEL_TEST_NATIVE_PYTHON='$(PYTHON_STATICCHECK)'; export SIXEL_TEST_NATIVE_PYTHON;
 AM_TESTS_ENVIRONMENT += SIXEL_TEST_CC='$(CC)'; export SIXEL_TEST_CC;
 AM_TESTS_ENVIRONMENT += SIXEL_TEST_MAKE='$(MAKE)'; export SIXEL_TEST_MAKE;
-if BUILD_LSO_TIMEOUT
+# The generic timeout tool can build without the POSIX timing supervisor.
+# Expose it to child-time tests only when configure validated that capability.
+if HAVE_LSO_CHILD_TIME
 AM_TESTS_ENVIRONMENT += SIXEL_TEST_CHILD_TIME='$(abs_top_builddir)/tools/lso-timeout$(EXEEXT)'; export SIXEL_TEST_CHILD_TIME;
 endif
 AM_TESTS_ENVIRONMENT += SIXEL_INSTALLCHECK='$(SIXEL_INSTALLCHECK)'; \

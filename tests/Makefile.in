@@ -93,7 +93,9 @@ TESTS =
 check_PROGRAMS = test_runner$(EXEEXT)
 @HAVE_APPLE_QUICKLOOK_EXTENSION_TRUE@am__append_1 = HAVE_QUICKLOOK_EXTENSION=1; export HAVE_QUICKLOOK_EXTENSION;
 @HAVE_APPLE_QUICKLOOK_EXTENSION_FALSE@am__append_2 = HAVE_QUICKLOOK_EXTENSION=0; export HAVE_QUICKLOOK_EXTENSION;
-@BUILD_LSO_TIMEOUT_TRUE@am__append_3 = SIXEL_TEST_CHILD_TIME='$(abs_top_builddir)/tools/lso-timeout$(EXEEXT)'; export SIXEL_TEST_CHILD_TIME;
+# The generic timeout tool can build without the POSIX timing supervisor.
+# Expose it to child-time tests only when configure validated that capability.
+@HAVE_LSO_CHILD_TIME_TRUE@am__append_3 = SIXEL_TEST_CHILD_TIME='$(abs_top_builddir)/tools/lso-timeout$(EXEEXT)'; export SIXEL_TEST_CHILD_TIME;
 @AMALGAMATION_NEEDS_OBJC_TRUE@am__append_4 = -x objective-c
 subdir = tests
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4

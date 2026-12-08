@@ -868,6 +868,8 @@ GDK_PIXBUF_BINARY_VERSION
 GDK_PIXBUF_LIBS
 GDK_PIXBUF_CFLAGS
 ABORTTRACE_LIBS
+HAVE_LSO_CHILD_TIME_FALSE
+HAVE_LSO_CHILD_TIME_TRUE
 CP_CMD
 FILE_CMD
 CLOCK_GETTIME_LIBS
@@ -24158,7 +24160,14 @@ fi
 # Probe the full primitive set; unsupported hosts keep the legacy timeout CLI.
 sixel_child_time_save_LIBS="$LIBS"
 LIBS="$CLOCK_GETTIME_LIBS $LIBS"
-cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for complete-command POSIX timing primitives" >&5
+printf %s "checking for complete-command POSIX timing primitives... " >&6; }
+if test ${sixel_cv_lso_child_time+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e)
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
 /* end confdefs.h.  */
 
 #if defined(__COSMOPOLITAN__) || defined(__EMSCRIPTEN__) || \
@@ -24197,13 +24206,34 @@ int main(void) {
 _ACEOF
 if ac_fn_c_try_link "$LINENO"
 then :
+  sixel_cv_lso_child_time=yes
+else case e in #(
+  e) sixel_cv_lso_child_time=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+ ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $sixel_cv_lso_child_time" >&5
+printf "%s\n" "$sixel_cv_lso_child_time" >&6; }
+LIBS="$sixel_child_time_save_LIBS"
+if test "x$sixel_cv_lso_child_time" = "xyes"
+then :
 
 printf "%s\n" "#define HAVE_LSO_CHILD_TIME 1" >>confdefs.h
 
 fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam \
-    conftest$ac_exeext conftest.$ac_ext
-LIBS="$sixel_child_time_save_LIBS"
+ if test "x$sixel_cv_lso_child_time" = "xyes" &&
+                test "x$build_lso_timeout" = "xyes"; then
+  HAVE_LSO_CHILD_TIME_TRUE=
+  HAVE_LSO_CHILD_TIME_FALSE='#'
+else
+  HAVE_LSO_CHILD_TIME_TRUE='#'
+  HAVE_LSO_CHILD_TIME_FALSE=
+fi
+
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $CC options needed to detect all undeclared functions" >&5
 printf %s "checking for $CC options needed to detect all undeclared functions... " >&6; }
@@ -36928,6 +36958,10 @@ if test -z "${COND_FUZZ_TRUE}" && test -z "${COND_FUZZ_FALSE}"; then
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 
+if test -z "${HAVE_LSO_CHILD_TIME_TRUE}" && test -z "${HAVE_LSO_CHILD_TIME_FALSE}"; then
+  as_fn_error $? "conditional \"HAVE_LSO_CHILD_TIME\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
 if test -z "${ENABLE_GDK_PIXBUF_LOADER_TRUE}" && test -z "${ENABLE_GDK_PIXBUF_LOADER_FALSE}"; then
   as_fn_error $? "conditional \"ENABLE_GDK_PIXBUF_LOADER\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
