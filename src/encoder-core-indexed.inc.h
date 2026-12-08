@@ -559,8 +559,7 @@ sixel_indexed_core_consume(sixel_encoder_core_t *self, int published_rows)
                 core->allocator);
             if (SIXEL_SUCCEEDED(status)) {
                 status = sixel_band_emit(&core->work, &band, core->body,
-                    (int)palette.count, desc->keycolor, start + height - 1,
-                    NULL);
+                    (int)palette.count, desc->keycolor, start + height - 1);
             }
             sixel_band_finish(&core->work, &band, desc->encoded_width);
         }
