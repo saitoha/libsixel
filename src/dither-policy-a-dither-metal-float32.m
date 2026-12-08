@@ -785,7 +785,9 @@ sixel_dither_a_dither_metal_float32_run(sixel_dither_t *dither,
         for (channel = 0; channel < 3U; ++channel) {
             value = (float)((phase + 37U * channel) & 255U) / 128.0f - 1.0f;
             value *= options.a_dither_strength;
-            shifts[phase * 3 + channel] = value * (32.0f / 255.0f);
+            shifts[phase * 3 + channel] =
+                dither->pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32
+                    ? value : value * (32.0f / 255.0f);
         }
     }
     component.noise = shifts;

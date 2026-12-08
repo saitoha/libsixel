@@ -231,7 +231,12 @@ static float3 rgbf32_retained_query(float3 sample, uint x, uint y,
 {
     uint phase = ((x + 236u * y) * 119u) & 255u;
     float3 shift = float3(((device const packed_float3 *)noise)[phase]);
+#if defined(SIXEL_FHEDT_OKLAB_DELTA)
+    error = float3(0.0f);
+    return fma(shift, float3(32.0f / 255.0f), sample);
+#else
     error = (abs(sample) + abs(shift)) * 0x1p-21f + 0x1p-116f;
     return sample + shift;
+#endif
 }
 #endif

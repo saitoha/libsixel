@@ -51,6 +51,41 @@ static char const *const fhedt_f32_source[] = {
     NULL
 };
 
+SIXELSTATUS
+sixel_lookup_fhedt_metal_float32_oklab(float const *palette,
+    unsigned int colors, uint32_t *seeds,
+    sixel_gpu_lookup_rgbf32_program_view_t *view)
+{
+    static char const *const source[] = {
+        "#define SIXEL_FHEDT_OKLAB_DELTA 1\n",
+#include <generated-metal/lookup-policy-fhedt-metal-float32-shader.inc.h>
+    };
+    double minimum, value;
+    unsigned int i, channel;
+
+    for (i = 0; i < colors; ++i) {
+        seeds[i] = 0;
+        for (channel = 0; channel < 3; ++channel) {
+            minimum = channel == 0 ? 0.0 : -0.5;
+            value = palette[3U * i + channel] - minimum;
+            if (!(value >= 0.0 && value <= 1.0))
+                return SIXEL_FEATURE_ERROR;
+            seeds[i] |= (uint32_t)(value * 63.0 + 0.5) << (6U * channel);
+        }
+    }
+    memset(view, 0, sizeof(*view));
+    view->logical_name = "fhedt";
+    view->chunks = source;
+    view->chunk_count = sizeof(source) / sizeof(*source);
+    view->workspace_size = 64U * 64U * 64U + SIXEL_PALETTE_MAX;
+    view->build_entry = "fhedt_oklab_build";
+    view->build_threads = 128U;
+    view->build_groups = 64U * 64U * 64U / 128U;
+    view->configuration = seeds;
+    view->configuration_size = colors * sizeof(*seeds);
+    return SIXEL_OK;
+}
+
 /* Pointer identity distinguishes compiled grid geometry in the solver. */
 #define FHEDT_FEEDBACK_CHUNKS(r, f, s) \
     "#define FHEDT_FEEDBACK 1\n#define R " #r "\n#define REFINE " #f "\n" \

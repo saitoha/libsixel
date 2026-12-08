@@ -1367,10 +1367,59 @@ sixel_encoder_gpu_kmeans(sixel_encoder_t const *encoder)
 }
 
 static int
+sixel_encoder_oklab_metal_delta(sixel_encoder_t const *encoder)
+{
+#if defined(HAVE_METAL)
+    sixel_lookup_policy_prepare_request_t request;
+    sixel_lookup_policy_configuration_t config;
+
+    if (!encoder->playback_attached || !encoder->sixdelta_enabled ||
+            encoder->precision_requested !=
+            SIXEL_OPTION_PRECISION_FLOAT32 ||
+            encoder->working->space != SIXEL_COLORSPACE_OKLAB ||
+            encoder->working_icc != NULL || encoder->clustering_icc != NULL ||
+            encoder->output_icc != NULL || encoder->refresh_spatial ||
+            encoder->residual_enabled || encoder->gamut_mapper != NULL ||
+            encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
+            encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
+            encoder->palette_type == SIXEL_PALETTETYPE_HLS ||
+            encoder->lut_policy != SIXEL_LUT_POLICY_FHEDT ||
+            encoder->method_for_diffuse != SIXEL_DIFFUSE_A_DITHER) {
+        return 0;
+    }
+    memset(&request, 0, sizeof(request));
+    request.pixelformat = SIXEL_PIXELFORMAT_OKLABFLOAT32;
+    request.fhedt_resolution = encoder->lut_policy_fhedt_resolution;
+    request.fhedt_resolution_override =
+        encoder->lut_policy_fhedt_resolution_override;
+    request.fhedt_refine = encoder->lut_policy_fhedt_refine;
+    request.fhedt_refine_override = encoder->lut_policy_fhedt_refine_override;
+    request.fhedt_use_dist2 = encoder->lut_policy_fhedt_use_dist2;
+    request.fhedt_use_dist2_override =
+        encoder->lut_policy_fhedt_use_dist2_override;
+    request.fhedt_use_cache = encoder->lut_policy_fhedt_use_cache;
+    request.fhedt_use_cache_override =
+        encoder->lut_policy_fhedt_use_cache_override;
+    memcpy(request.fhedt_weights, encoder->lut_policy_fhedt_weights,
+        sizeof(request.fhedt_weights));
+    request.fhedt_weights_override = encoder->lut_policy_fhedt_weights_override;
+    return sixel_lookup_policy_fhedt_resolve_configuration(&request, &config)
+        == SIXEL_OK && config.fhedt_resolution == 64 &&
+        config.fhedt_refine == 1 && !config.fhedt_use_cache &&
+        !config.fhedt_use_dist2 && config.fhedt_weights[0] == 3.0 &&
+        config.fhedt_weights[1] == 1.0 && config.fhedt_weights[2] == 1.0;
+#else
+    (void)encoder;
+    return 0;
+#endif
+}
+
+static int
 sixel_encoder_native_delta_cpu_lookup(sixel_encoder_t const *encoder)
 {
     return encoder->sixdelta_enabled &&
         encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+        !sixel_encoder_oklab_metal_delta(encoder) &&
         (encoder->working->space != SIXEL_COLORSPACE_SRGB ||
          encoder->working_icc != NULL || encoder->output_icc != NULL ||
          encoder->clustering_icc != NULL);
@@ -10212,7 +10261,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
     if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
             encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
-            encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+            (encoder->working->space == SIXEL_COLORSPACE_SRGB ||
+             sixel_encoder_oklab_metal_delta(encoder)) &&
             encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
             encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
             sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
@@ -10491,7 +10541,9 @@ sixel_encoder_validate_output_definition_frame(sixel_encoder_t const *encoder,
     pixelformat = sixel_frame_get_pixelformat(frame);
     /* A predictable forced-application error belongs before DCS creation.
      * Already indexed input and native GPU K-means keep their own paths. */
-    if (sixel_encoder_gpu_apply_policy(encoder, 1) == SIXEL_GPU_POLICY_FORCE &&
+    if (!sixel_encoder_oklab_metal_delta(encoder) &&
+            sixel_encoder_gpu_apply_policy(encoder, 1) ==
+                SIXEL_GPU_POLICY_FORCE &&
             encoder->color_option != SIXEL_COLOR_OPTION_HIGHCOLOR &&
             (pixelformat & (SIXEL_FORMATTYPE_PALETTE |
                             SIXEL_FORMATTYPE_GRAYSCALE)) == 0) {
@@ -13112,7 +13164,7 @@ sixel_encoder_output_without_macro(
     int output_colorspace;
     sixel_encode_session_t session;
     SIXELSTATUS binding_status;
-    int borrowed, published, gpu_source, metal_input;
+    int borrowed, published, gpu_source, metal_input, oklab_input;
 
     status = sixel_output_publish_prepared(output, &published);
     if (published)
@@ -13148,6 +13200,12 @@ sixel_encoder_output_without_macro(
 
     pixelformat = sixel_frame_format(frame);
     frame_colorspace = sixel_frame_get_colorspace(frame);
+    oklab_input = pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
+        (dither->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         dither->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        sixel_encoder_oklab_metal_delta(encoder) &&
+        !sixel_encoder_frame_has_transparent_mask(frame);
+    borrowed |= oklab_input;
     metal_input = sixel_encoder_metal_float_pixels(encoder) &&
         pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
         (dither->lut_policy == SIXEL_LUT_POLICY_5BIT ||
@@ -13349,7 +13407,7 @@ sixel_encoder_output_without_macro(
     if (encoder->residual_enabled || sixel_encoder_refresh_enabled(encoder)) {
         dither->pipeline_residual_mask = encoder->residual_state.mask;
     }
-    status = gpu_source ?
+    status = (gpu_source || oklab_input) ?
         sixel_encode_with_frame(p, width, height, depth, dither, output,
                                 frame) :
         sixel_encoder_encode_pixels(encoder, p, width, height, depth,
