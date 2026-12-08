@@ -3366,17 +3366,18 @@ test_ycbcr_rgb8_fixed(int backend)
     size_t i;
 
     /* Capture the legacy NV12 result with padded bottom-up rows and
-     * odd downscaled output dimensions. */
+     * odd downscaled output dimensions. Reduce the widened generator
+     * arithmetic modulo 2^32 to retain the original fixture bytes. */
     for (row = 0; row < 36; ++row) {
         for (col = 0; col < 40; ++col) {
-            state = state * 1664525u + 1013904223u;
+            state = (uint32_t)((uint64_t)state * 1664525u + 1013904223u);
             y[(35 - row) * 53 + col] =
                 (state >> 24) ^ ((col * 3 + row * 5) & 255);
         }
     }
     for (row = 0; row < 18; ++row) {
         for (col = 0; col < 40; ++col) {
-            state = state * 1664525u + 1013904223u;
+            state = (uint32_t)((uint64_t)state * 1664525u + 1013904223u);
             uv[(17 - row) * 53 + col] =
                 (state >> 24) ^ ((col * 3 + row * 5 + 67) & 255);
         }
@@ -3391,7 +3392,7 @@ test_ycbcr_rgb8_fixed(int backend)
     sixel_ycbcr_rgb8_fixed_free(scale);
     if (status != 0) return 1;
     for (i = 0; i < sizeof(rgb); ++i) {
-        digest = (digest ^ rgb[i]) * 16777619u;
+        digest = (uint32_t)((uint64_t)(digest ^ rgb[i]) * 16777619u);
     }
     return digest != 0x52585eeeu;
 }
