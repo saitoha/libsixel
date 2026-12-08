@@ -40,7 +40,7 @@ test_progressive_gpu_strata_case(int mode)
     size_t mass;
     size_t i;
     size_t j;
-    int ok;
+    int ok, paths, path;
     SIXELSTATUS status;
 
     gpu = NULL;
@@ -51,7 +51,7 @@ test_progressive_gpu_strata_case(int mode)
     for (i = 0; i < SELECT_GPU_COUNT; ++i) {
         source[i * 3] = source[i * 3 + 1] = source[i * 3 + 2] = .5f;
         domain[i] = i % 7 != 0;
-        filter[i] = i % 5 != 0;
+        filter[i] = domain[i] && i % 5 != 0;
         if (domain[i] && filter[i]) positions[population++] = i;
     }
     request.view.source = source;
@@ -81,7 +81,7 @@ test_progressive_gpu_strata_case(int mode)
             if (i == 3) invalid.sample_population = SELECT_GPU_COUNT + 1;
             if (i == 4) invalid.sample_offset = population + 1;
             if (i == 5) invalid.sample_first = request.sample_total + 1;
-            if (i == 6) invalid.sample_limit = 72;
+            if (i == 6) invalid.sample_limit = 1;
             memset(&result, 0x5a, sizeof(result));
             SELECT_GPU_REQUIRE(sixel_repair_gpu_scan(gpu, &invalid,
                 &result) == SIXEL_BAD_ARGUMENT);
@@ -90,39 +90,59 @@ test_progressive_gpu_strata_case(int mode)
         ok = 1;
         goto end;
     }
-    for (first = 0; first < SELECT_GPU_COUNT; first += request.count) {
-        request.first = first;
-        request.count = SELECT_GPU_COUNT - first;
-        if (request.count > 73) request.count = 73;
-        request.filter = filter + first;
-        request.sample_offset = consumed;
-        request.sample_first = (unsigned int)sample;
-        status = sixel_repair_gpu_scan(gpu, &request, &result);
-        if (status == SIXEL_FEATURE_ERROR) {
-            ok = 77;
-            goto end;
+    paths = 1;
+#if defined(HAVE_METAL)
+    paths = 2;
+#endif
+    for (path = 0; path < paths; ++path) {
+        request.canonical_mask = path;
+        request.view.retained = path ? NULL : retained;
+        consumed = sample = mass = 0;
+        for (first = 0; first < SELECT_GPU_COUNT; first += request.count) {
+            request.first = first;
+            request.count = SELECT_GPU_COUNT - first;
+            request.filter = filter + first;
+            request.sample_offset = consumed;
+            request.sample_first = (unsigned int)sample;
+            /* Exercise several scan groups under one completion. The complete
+             * input range can exceed the output capacity in rank space,
+             * because the supplied eligibility mask excludes enough pixels. */
+            if (request.count > 470) request.count = 470;
+            status = sixel_repair_gpu_scan(gpu, &request, &result);
+            if (status == SIXEL_FEATURE_ERROR) {
+                ok = 77;
+                goto end;
+            }
+            SELECT_GPU_REQUIRE(status == SIXEL_OK);
+            if (request.canonical_mask) {
+                SELECT_GPU_REQUIRE(result.uploaded_bytes == request.count);
+            }
+            for (j = 0; j < result.summary.sample_count; ++j, ++sample) {
+                /* Literal whole-population strata, not the GPU implementation's
+                 * batch reductions, are the provenance and mass oracle. */
+                begin = sample * population / request.sample_total;
+                finish = (sample + 1) * population / request.sample_total;
+                i = positions[begin + (finish - begin - 1) / 2];
+                SELECT_GPU_REQUIRE(result.samples[j].position == i &&
+                    result.samples[j].plane_position == i +
+                        SELECT_GPU_COUNT + 5 &&
+                    result.samples[j].population == finish - begin);
+                if (request.canonical_mask) {
+                    SELECT_GPU_REQUIRE(result.samples[j].error == 0.0f);
+                } else {
+                    SELECT_GPU_REQUIRE(result.samples[j].error == .75f &&
+                        memcmp(result.samples[j].source, source + i * 3,
+                            3 * sizeof(float)) == 0);
+                }
+                mass += result.samples[j].population;
+            }
+            for (i = first; i < first + request.count; ++i) {
+                consumed += domain[i] && filter[i];
+            }
         }
-        SELECT_GPU_REQUIRE(status == SIXEL_OK);
-        for (j = 0; j < result.summary.sample_count; ++j, ++sample) {
-            /* Literal whole-population strata, not the GPU implementation's
-             * batch reductions, are the provenance and mass oracle. */
-            begin = sample * population / request.sample_total;
-            finish = (sample + 1) * population / request.sample_total;
-            i = positions[begin + (finish - begin - 1) / 2];
-            SELECT_GPU_REQUIRE(result.samples[j].position == i &&
-                result.samples[j].plane_position == i +
-                    SELECT_GPU_COUNT + 5 &&
-                result.samples[j].population == finish - begin &&
-                result.samples[j].error == .75f &&
-                memcmp(result.samples[j].source, source + i * 3,
-                    3 * sizeof(float)) == 0);
-            mass += result.samples[j].population;
-        }
-        for (i = first; i < first + request.count; ++i) {
-            consumed += domain[i] && filter[i];
-        }
+        SELECT_GPU_REQUIRE(sample == request.sample_total &&
+            mass == population);
     }
-    SELECT_GPU_REQUIRE(sample == request.sample_total && mass == population);
     ok = 1;
 end:
     sixel_repair_gpu_free(gpu);

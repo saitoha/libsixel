@@ -10,6 +10,7 @@
 struct sixel_repair_gpu {
     sixel_allocator_t *allocator;
     void *backend;
+    sixel_repair_gpu_lookup_scratch_t *lookup_scratch;
 };
 
 #if defined(HAVE_METAL)
@@ -79,21 +80,56 @@ sixel_repair_gpu_free(sixel_repair_gpu_t *cache)
     if (cache == NULL) return;
     allocator = cache->allocator;
     sixel_repair_gpu_evict(cache);
+    sixel_allocator_free(allocator, cache->lookup_scratch);
     sixel_allocator_free(allocator, cache);
     sixel_allocator_unref(allocator);
+}
+
+sixel_repair_gpu_lookup_scratch_t *
+sixel_repair_gpu_lookup_scratch(sixel_repair_gpu_t *cache)
+{
+    if (cache->lookup_scratch == NULL) {
+        cache->lookup_scratch = sixel_allocator_malloc(cache->allocator,
+            sizeof(*cache->lookup_scratch));
+    }
+    return cache->lookup_scratch;
+}
+
+size_t
+sixel_repair_gpu_project_capacity(uint64_t population, unsigned int total,
+    uint64_t offset, unsigned int first, unsigned int capacity)
+{
+    uint64_t begin, end, rank, step, remainder;
+    unsigned int ordinal;
+
+    if (!total || first > total || population < total ||
+            population > SIZE_MAX || offset > population)
+        return 0u;
+    if (capacity >= total - first)
+        return SIZE_MAX;
+    /* Find the first omitted rank. The shader uses this same quotient and
+     * remainder form to stay within range even for large populations. */
+    ordinal = first + capacity;
+    step = population / total;
+    remainder = population % total;
+    begin = ordinal * step + ordinal * remainder / total;
+    end = (ordinal + 1u) * step + (ordinal + 1u) * remainder / total;
+    rank = begin + (end - begin - 1u) / 2u;
+    return rank > offset ? (size_t)(rank - offset) : 0u;
 }
 
 static int
 sixel_repair_gpu_request_valid(sixel_repair_gpu_request_t const *request)
 {
     sixel_repair_gpu_view_t const *view;
-    size_t i;
+    size_t i, capacity, eligible;
 
     if (request == NULL) return 0;
     view = &request->view;
     if (request->policy < SIXEL_GPU_POLICY_OFF ||
             request->policy > SIXEL_GPU_POLICY_OFFLOAD ||
-            view->source == NULL || view->retained == NULL ||
+            view->source == NULL ||
+            (!request->canonical_mask && view->retained == NULL) ||
             view->domain == NULL || view->valid == NULL ||
             view->width <= 0 || view->height <= 0 ||
             view->plane_width <= 0 || view->plane_height <= 0 ||
@@ -112,25 +148,47 @@ sixel_repair_gpu_request_valid(sixel_repair_gpu_request_t const *request)
             !isfinite(request->selection_squared) ||
             request->selection_squared < 0 ||
             (request->preselected != 0 && request->preselected != 1) ||
-            (request->preselected && request->filter == NULL)) {
+            (request->preselected && request->filter == NULL) ||
+            (request->canonical_mask && (!request->preselected ||
+                request->sample_total == 0))) {
         return 0;
     }
-    if (request->sample_total != 0 &&
-            (!request->preselected || request->sample_total > 65536 ||
-             request->sample_total > request->sample_population ||
-             request->sample_population > view->count ||
-             request->sample_offset > request->sample_population ||
-             request->sample_first > request->sample_total ||
-             request->count > request->sample_limit)) return 0;
+#if !defined(HAVE_METAL)
+    if (request->canonical_mask) return 0;
+#endif
     if (request->positions == NULL) {
-        return request->first <= view->count &&
-            request->count <= view->count - request->first;
-    }
-    if (request->first != 0) return 0;
-    for (i = 0; i < request->count; ++i) {
-        if (request->positions[i] >= view->count ||
-                (i && request->positions[i] <= request->positions[i - 1])) {
+        if (request->first > view->count ||
+                request->count > view->count - request->first)
             return 0;
+    } else {
+        if (request->first != 0 || request->count > view->count)
+            return 0;
+        for (i = 0; i < request->count; ++i) {
+            if (request->positions[i] >= view->count ||
+                    (i && request->positions[i] <= request->positions[i - 1]))
+                return 0;
+        }
+    }
+    if (request->sample_total != 0) {
+        if (!request->preselected || request->sample_total > 65536 ||
+                request->sample_total > request->sample_population ||
+                request->sample_population > view->count ||
+                request->sample_offset > request->sample_population ||
+                request->sample_first > request->sample_total ||
+                request->sample_limit == 0)
+            return 0;
+        capacity = sixel_repair_gpu_project_capacity(
+            request->sample_population, request->sample_total,
+            request->sample_offset, request->sample_first,
+            request->sample_limit);
+        if (request->count > capacity) {
+            /* The supplied mask bounds the eligible count even when the
+             * view's domain or valid plane removes additional positions. */
+            eligible = 0u;
+            for (i = 0; i < request->count; ++i) {
+                if (request->filter[i] && ++eligible > capacity)
+                    return 0;
+            }
         }
     }
     return 1;

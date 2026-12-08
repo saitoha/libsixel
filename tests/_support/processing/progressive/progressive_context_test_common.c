@@ -1450,6 +1450,8 @@ test_progressive_gpu_context_case(int mode)
     sixel_progressive_stats_t stats;
     context_step_sink_t sink;
     float query[3] = { 0 };
+    float black_float32[5 * 4 * 3] = { 0 };
+    float target_float32[6];
     unsigned char targets[2][6] = {
         { 255, 0, 0, 0, 255, 0 }, { 0, 0, 255, 255, 255, 255 }
     };
@@ -1466,6 +1468,7 @@ test_progressive_gpu_context_case(int mode)
     int cancel;
     int interrupted;
     int expected_backend;
+    int float32;
     int ok;
     SIXELSTATUS status;
 
@@ -1499,8 +1502,9 @@ test_progressive_gpu_context_case(int mode)
     config.noise_strength = 0;
     config.selection_fraction = 1;
     config.max_colors = 2;
-    if (mode == 190) {
+    if (mode == 176 || mode == 190)
         config.gpu_policy = SIXEL_GPU_POLICY_FORCE;
+    if (mode == 190) {
         update = context_test_frame(black, 5, 4, SIXEL_PIXELFORMAT_RGB888);
         CONTEXT_REQUIRE(update != NULL && sixel_output_new(&ordinary,
             context_test_write, NULL, NULL) == SIXEL_OK);
@@ -1514,19 +1518,42 @@ test_progressive_gpu_context_case(int mode)
     budget.max_packet_bytes = 4096;
     memset(&stats, 0, sizeof(stats));
     stats.struct_size = sizeof(stats);
-    for (pass = 0; pass < ((mode == 177 || mode == 178 || mode == 190)
-            ? 2u : 1u); ++pass) {
+    for (pass = 0; pass < ((mode == 176 || mode == 177 || mode == 178 ||
+            mode == 190) ? 2u : 1u); ++pass) {
         memset(&sink, 0, sizeof(sink));
         sink.mode = mode == 179 ? 82 : 0;
-        CONTEXT_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_GPU_POLICY,
-            mode == 190 ? "off" :
-            mode == 178 ? (pass ? "auto:P2" : "auto:P3") :
-            pass && mode != 190 ? "off" : "force") == SIXEL_OK);
-        CONTEXT_REQUIRE(sixel_encoder_set_accumulation_buffer(encoder, black,
-            5, 4, SIXEL_PIXELFORMAT_RGB888) == SIXEL_OK);
+        float32 = mode == 176 && pass != 0;
+        if (float32) {
+            /* Exercise a native FP32 ordinary frame before forcing repair.
+             * GPU admission for the baseline is a separate contract. */
+            CONTEXT_REQUIRE(sixel_encoder_setopt(encoder,
+                SIXEL_OPTFLAG_PRECISION_POLICY, "float32") == SIXEL_OK);
+            CONTEXT_REQUIRE(sixel_encoder_setopt(encoder,
+                SIXEL_OPTFLAG_GPU_POLICY, "off") == SIXEL_OK);
+            update = context_test_frame(black_float32, 5, 4,
+                                        SIXEL_PIXELFORMAT_RGBFLOAT32);
+            CONTEXT_REQUIRE(update != NULL && sixel_output_new(&ordinary,
+                context_test_write, NULL, NULL) == SIXEL_OK);
+            CONTEXT_REQUIRE(sixel_encoder_encode_frame(encoder,
+                update, ordinary) == SIXEL_OK);
+        } else {
+            CONTEXT_REQUIRE(sixel_encoder_setopt(encoder,
+                SIXEL_OPTFLAG_GPU_POLICY, mode == 190 ? "off" :
+                mode == 178 ? (pass ? "auto:P2" : "auto:P3") :
+                mode == 177 && pass ? "off" : "force") == SIXEL_OK);
+            CONTEXT_REQUIRE(sixel_encoder_set_accumulation_buffer(encoder,
+                black, 5, 4, SIXEL_PIXELFORMAT_RGB888) == SIXEL_OK);
+        }
         sixel_frame_unref(source);
-        source = context_test_frame(targets[pass], 2, 1,
-            SIXEL_PIXELFORMAT_RGB888);
+        if (float32) {
+            for (i = 0; i < 6; ++i)
+                target_float32[i] = targets[pass][i] / 255.0f;
+            source = context_test_frame(target_float32, 2, 1,
+                SIXEL_PIXELFORMAT_RGBFLOAT32);
+        } else {
+            source = context_test_frame(targets[pass], 2, 1,
+                SIXEL_PIXELFORMAT_RGB888);
+        }
         CONTEXT_REQUIRE(source != NULL);
         CONTEXT_REQUIRE(sixel_progressive_bind_frame(context, source, 1, 1,
             pass + 1) == SIXEL_OK && context->gpu == NULL);

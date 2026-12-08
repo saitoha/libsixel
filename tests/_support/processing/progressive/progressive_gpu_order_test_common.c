@@ -152,7 +152,12 @@ gpu_order_register(gpu_order_probe_t *probe)
     probe->emitting = probe->encoder->operation_emitting;
     probe->registered = 1;
     probe->binding_alive = cache != NULL && source != NULL &&
-        retained != NULL && probe->context->gpu == cache &&
+#if defined(HAVE_METAL)
+        retained == NULL &&
+#else
+        retained != NULL &&
+#endif
+        probe->context->gpu == cache &&
         probe->context->source == source &&
         probe->context->gpu_retained == retained &&
         probe->encoder->progressive_context == probe->context;

@@ -10,9 +10,8 @@
 #include "progressive-apply.h"
 #include "dither-policy-bluenoise-cpu-8bit.h"
 
-/* Keep packing, device work and acceptance bounded so the owner can check
- * cancellation, deadlines and ordinary-operation priority between batches. */
-#define REPAIR_APPLICATION_BATCH 256
+#define REPAIR_LOOKUP_LOCAL 256U
+#define REPAIR_LOOKUP_DISTANCE_QUANTUM 1048576U
 
 static SIXELSTATUS
 sixel_repair_application_query(sixel_repair_application_t const *application,
@@ -29,7 +28,8 @@ sixel_repair_application_query(sixel_repair_application_t const *application,
     y = (int)(position / application->width) + application->origin_y;
     for (channel = 0; channel < 3; ++channel) {
         value = source[channel];
-        if (position != application->protected_position) {
+        if (application->strength != 0.0 &&
+                position != application->protected_position) {
             value += application->strength * (32.0 / 255.0) *
                 sixel_bluenoise_sample(x, y, application->phase_x,
                     application->phase_y, application->channel_rgb, channel);
@@ -92,42 +92,76 @@ sixel_repair_application_lookup(sixel_repair_application_t *application,
     return status;
 }
 
+/* Keep packing, device work and acceptance bounded so the owner can
+ * check cancellation, deadlines and ordinary-operation priority. */
 static SIXELSTATUS
 sixel_repair_application_batch(sixel_repair_application_t *application,
     sixel_repair_work_t *work)
 {
-    float queries[REPAIR_APPLICATION_BATCH * 3];
-    size_t positions[REPAIR_APPLICATION_BATCH];
-    sixel_repair_gpu_match_t matches[REPAIR_APPLICATION_BATCH];
+    float local_queries[REPAIR_LOOKUP_LOCAL * 3], *queries;
+    size_t local_positions[REPAIR_LOOKUP_LOCAL], *positions;
+    sixel_repair_gpu_match_t local_matches[REPAIR_LOOKUP_LOCAL], *matches;
+    sixel_repair_gpu_lookup_scratch_t *scratch;
+    float const *query_source;
     size_t count;
     size_t end;
     size_t visits;
-    size_t limit;
+    size_t limit, capacity, distances_per_pixel, consecutive;
     size_t i;
     SIXELSTATUS status;
 
     count = 0;
     end = application->position;
     visits = work->pixel_limit - work->pixel_visits;
-    if (visits > REPAIR_APPLICATION_BATCH) visits = REPAIR_APPLICATION_BATCH;
+    distances_per_pixel = application->color_count + 1u;
     limit = (work->distance_limit - work->distance_evaluations) /
-        (application->color_count + 1);
+        distances_per_pixel;
     if (limit == 0) return SIXEL_FALSE;
-    while (end < application->count &&
-            end - application->position < visits && count < limit) {
-        if (application->selected[end]) {
-            status = sixel_repair_application_query(application, end,
-                queries + count * 3);
-            if (status != SIXEL_OK) return status;
-            positions[count++] = end;
+    capacity = REPAIR_LOOKUP_DISTANCE_QUANTUM / distances_per_pixel;
+    if (capacity > SIXEL_REPAIR_GPU_LOOKUP_QUANTUM)
+        capacity = SIXEL_REPAIR_GPU_LOOKUP_QUANTUM;
+    queries = local_queries;
+    positions = local_positions;
+    matches = local_matches;
+    scratch = NULL;
+    if (visits > REPAIR_LOOKUP_LOCAL && limit > REPAIR_LOOKUP_LOCAL &&
+            capacity > REPAIR_LOOKUP_LOCAL)
+        scratch = sixel_repair_gpu_lookup_scratch(application->gpu);
+    if (scratch != NULL) {
+        queries = scratch->queries;
+        positions = scratch->positions;
+        matches = scratch->matches;
+    } else {
+        capacity = REPAIR_LOOKUP_LOCAL;
+    }
+    if (visits > capacity) visits = capacity;
+    if (visits > application->count - end)
+        visits = application->count - end;
+    consecutive = visits < limit ? visits : limit;
+    query_source = queries;
+    if (application->strength == 0.0 && consecutive > 0 &&
+            memchr(application->selected + end, 0, consecutive) == NULL) {
+        /* Selected, unperturbed pixels already form a packed query range. */
+        query_source = application->source + end * 3;
+        positions = NULL;
+        count = consecutive;
+        end += count;
+    } else {
+        while (end - application->position < visits && count < limit) {
+            if (application->selected[end]) {
+                status = sixel_repair_application_query(application, end,
+                    queries + count * 3);
+                if (status != SIXEL_OK) return status;
+                positions[count++] = end;
+            }
+            ++end;
         }
-        ++end;
     }
     visits = end - application->position;
     work->pixel_visits += visits;
     work->distance_evaluations += count * application->color_count;
     if (count != 0) {
-        status = sixel_repair_application_lookup(application, queries,
+        status = sixel_repair_application_lookup(application, query_source,
             count, 0, application->color_count, matches);
         if (status != SIXEL_OK) {
             /* Charge an attempted batch conservatively even if the device
@@ -142,7 +176,8 @@ sixel_repair_application_batch(sixel_repair_application_t *application,
     memset(application->gains + application->position, 0,
         visits * sizeof(*application->gains));
     for (i = 0; i < count; ++i) {
-        status = sixel_repair_application_accept(application, positions[i],
+        status = sixel_repair_application_accept(application,
+            positions != NULL ? positions[i] : application->position + i,
             matches[i].index, work);
         if (status != SIXEL_OK) return status;
     }
@@ -285,6 +320,11 @@ sixel_repair_application_advance(sixel_repair_application_t *application,
         if (status != SIXEL_OK) return status;
         ++application->position;
         application->started = 0;
+        /* A sliced GPU lookup can finish in a later work quantum. Return
+         * to batch admission before starting another per-pixel search. */
+        if (application->gpu != NULL &&
+                application->gpu_policy != SIXEL_GPU_POLICY_OFF)
+            break;
     }
     *done = application->position == application->count;
     return SIXEL_OK;

@@ -58,14 +58,14 @@ typedef struct sixel_repair_metal_params {
     uint32_t sample_total;
     uint32_t sample_first;
     uint32_t preselected;
-    uint32_t reserved;
+    uint32_t canonical_mask;
 } sixel_repair_metal_params_t;
 
 /* The shared structs contain only explicitly sized scalars. packed_float3
  * reads the CPU's contiguous three-float representation without a 16-byte
  * float3 stride. Disable fast math when compiling these proposal kernels. */
-/* Accel: PROGRESSIVE-REPAIR-LOOKUP metal */
-/* Accel: PROGRESSIVE-REPAIR-SCAN metal */
+/* Accel: PROGRESSIVE-REPAIR-LOOKUP metal metal-fp32 */
+/* Accel: PROGRESSIVE-REPAIR-SCAN metal metal-fp32 */
 static char const * const sixel_repair_metal_source[] = {
 "#include <metal_stdlib>\n"
 "using namespace metal;\n"
@@ -73,7 +73,7 @@ static char const * const sixel_repair_metal_source[] = {
 " ulong first; uint count, sparse, width, plane_width, origin_x, origin_y;\n"
 " float stop, threshold; uint sample_limit, filtered;\n"
 " ulong sample_population, sample_offset;\n"
-" uint sample_total, sample_first, preselected, reserved;\n"
+" uint sample_total, sample_first, preselected, canonical_mask;\n"
 "};\n"
 "struct Summary {\n"
 " uint domain_count, valid_count, invalid_count, eligible_count, nonfinite;\n"
@@ -108,9 +108,25 @@ static char const * const sixel_repair_metal_source[] = {
 " constant Params &p [[buffer(11)]],\n"
 " uint gid [[thread_position_in_grid]],\n"
 " uint tid [[thread_index_in_threadgroup]],\n"
-" uint group [[threadgroup_position_in_grid]]) {\n"
+" uint group [[threadgroup_position_in_grid]],\n"
+" uint simd_width [[threads_per_simdgroup]]) {\n"
 " threadgroup float local_errors[256];\n"
 " threadgroup uint local_flags[256];\n"
+/* The canonical mask already encodes every eligible position. Count it
+ * by SIMD group and let sampling read it directly, bypassing score scratch. */
+" if (p.canonical_mask) {\n"
+"  uint count = simd_sum(uint(gid < p.count && filter[gid]));\n"
+"  if (simd_is_first()) local_flags[tid] = count;\n"
+"  threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+"  if (tid == 0) {\n"
+"   Summary s = {};\n"
+"   for (uint i = 0; i < 256; i += simd_width) {\n"
+"    s.eligible_count += local_flags[i];\n"
+"   }\n"
+"   groups[group] = s;\n"
+"  }\n"
+"  return;\n"
+" }\n"
 " float error = 0; uint flag = 0;\n"
 " if (gid < p.count) {\n"
 "  ulong position = position_at(p, positions, gid);\n"
@@ -190,6 +206,7 @@ static char const * const sixel_repair_metal_source[] = {
 " device const Summary *groups [[buffer(7)]],\n"
 " device const Summary *result [[buffer(8)]],\n"
 " device Sample *samples [[buffer(9)]],\n"
+" device const uchar *filter [[buffer(10)]],\n"
 " constant Params &p [[buffer(11)]], uint gid [[thread_position_in_grid]]) {\n"
 " uint n = result[0].sample_count;\n"
 " if (gid >= n || result[0].nonfinite) return;\n"
@@ -208,14 +225,16 @@ static char const * const sixel_repair_metal_source[] = {
 "  ordinal -= groups[group].eligible_count; ++group;\n"
 " }\n"
 " for (uint i = group * 256; i < min(p.count, (group + 1) * 256); ++i) {\n"
-"  if (!(flags[i] & 4)) continue;\n"
+"  if (!(p.canonical_mask ? filter[i] : (flags[i] & 4))) continue;\n"
 "  if (ordinal) { --ordinal; continue; }\n"
 "  ulong position = position_at(p, positions, i);\n"
-"  float3 color = float3(source[position]);\n"
+"  float3 color = 0;\n"
+"  if (!p.canonical_mask) color = float3(source[position]);\n"
 "  Sample s; s.position = position;\n"
 "  s.plane_position = (ulong(p.origin_y) + position / p.width) *\n"
 "      p.plane_width + p.origin_x + position % p.width;\n"
-"  s.x = color.x; s.y = color.y; s.z = color.z; s.error = errors[i];\n"
+"  s.x = color.x; s.y = color.y; s.z = color.z;\n"
+"  s.error = p.canonical_mask ? 0 : errors[i];\n"
 "  s.population = weight; samples[gid] = s;\n"
 "  break;\n"
 " }\n"
@@ -394,12 +413,17 @@ sixel_repair_gpu_metal_scan(void **backend,
         view = &request->view;
         old = &cache->view;
         groups = (request->count + 255) / 256;
+        /* Canonical rank gathering needs only the mask and geometry. Keep
+         * placeholder bindings for the diagnostic residual scan's inputs. */
         sizes[REPAIR_GPU_SOURCE] = sizes[REPAIR_GPU_HISTORY] =
-            view->count * 3 * sizeof(float);
-        sizes[REPAIR_GPU_DOMAIN] = sizes[REPAIR_GPU_VALID] = view->count;
+            request->canonical_mask ? 4u : view->count * 3 * sizeof(float);
+        sizes[REPAIR_GPU_DOMAIN] = sizes[REPAIR_GPU_VALID] =
+            request->canonical_mask ? 4u : view->count;
         sizes[REPAIR_GPU_POSITIONS] = request->count * sizeof(uint64_t);
-        sizes[REPAIR_GPU_ERRORS] = request->count * sizeof(float);
-        sizes[REPAIR_GPU_FLAGS] = request->count * sizeof(uint32_t);
+        sizes[REPAIR_GPU_ERRORS] = request->canonical_mask ? 4u :
+            request->count * sizeof(float);
+        sizes[REPAIR_GPU_FLAGS] = request->canonical_mask ? 4u :
+            request->count * sizeof(uint32_t);
         sizes[REPAIR_GPU_GROUPS] = groups *
             sizeof(sixel_repair_gpu_summary_t);
         sizes[REPAIR_GPU_SUMMARY] = sizeof(sixel_repair_gpu_summary_t);
@@ -425,15 +449,18 @@ sixel_repair_gpu_metal_scan(void **backend,
             old->origin_y != view->origin_y ||
             old->workspace != view->workspace ||
             old->configuration_revision != view->configuration_revision;
-        if (changed || old->source_generation != view->source_generation ||
-                old->source != view->source || old->domain != view->domain) {
+        if (!request->canonical_mask && (changed ||
+                old->source_generation != view->source_generation ||
+                old->source != view->source || old->domain != view->domain)) {
             sixel_repair_metal_upload(cache, REPAIR_GPU_SOURCE, view->source,
                 sizes[REPAIR_GPU_SOURCE], result);
             sixel_repair_metal_upload(cache, REPAIR_GPU_DOMAIN, view->domain,
                 sizes[REPAIR_GPU_DOMAIN], result);
         }
-        if (changed || old->history_revision != view->history_revision ||
-                old->retained != view->retained || old->valid != view->valid) {
+        if (!request->canonical_mask && (changed ||
+                old->history_revision != view->history_revision ||
+                old->retained != view->retained ||
+                old->valid != view->valid)) {
             sixel_repair_metal_upload(cache, REPAIR_GPU_HISTORY,
                 view->retained, sizes[REPAIR_GPU_HISTORY], result);
             sixel_repair_metal_upload(cache, REPAIR_GPU_VALID, view->valid,
@@ -462,6 +489,7 @@ sixel_repair_gpu_metal_scan(void **backend,
         params.sample_limit = request->sample_limit;
         params.filtered = request->filter != NULL;
         params.preselected = request->preselected;
+        params.canonical_mask = request->canonical_mask;
         params.sample_population = request->sample_population;
         params.sample_offset = request->sample_offset;
         params.sample_total = request->sample_total;
@@ -508,8 +536,10 @@ sixel_repair_gpu_metal_scan(void **backend,
             result->summary.sample_count * sizeof(result->samples[0]));
         result->downloaded_bytes = sizeof(result->summary) +
             result->summary.sample_count * sizeof(result->samples[0]);
-        cache->view = *view;
-        cache->bound = 1;
+        if (!request->canonical_mask) {
+            cache->view = *view;
+            cache->bound = 1;
+        }
         status = SIXEL_OK;
     }
     return status;
