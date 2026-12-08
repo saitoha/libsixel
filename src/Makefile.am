@@ -28,10 +28,13 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-kmeans-metal-float32.metal \
     $(srcdir)/palette-apply-metal-float32-grid.metal \
     $(srcdir)/palette-apply-metal-float32-cache.metal \
+    $(srcdir)/palette-snap-metal-float32.metal \
+    $(srcdir)/palette-cover-metal-float32.metal \
     $(srcdir)/lookup-policy-6bit-metal-8bit-resident.metal \
     $(srcdir)/filter-colors-metal-float32.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
+    $(srcdir)/palette-output-metal-float32.metal \
     $(srcdir)/lookup-policy-ordered-metal-8bit.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-fractional.metal \
     $(srcdir)/lookup-policy-eytzinger-metal-8bit-fractional.metal \
@@ -49,6 +52,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-heckbert-gpu.metal \
     $(srcdir)/palette-ward.metal \
     $(srcdir)/palette-ward-resident.metal \
+    $(srcdir)/palette-ward-metal-float32-heckbert.metal \
     $(srcdir)/palette-ward-metal-float32-resident.metal \
     $(srcdir)/palette-kmeans-metal-8bit-resident.metal \
     $(srcdir)/gpu-palette-metal-8bit-legacy-types.metal \
@@ -304,6 +308,8 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-heckbert-metal-float32.lo \
     libsixel_la-palette-kmeans-metal-float32.lo \
     libsixel_la-palette-apply-metal-float32.lo \
+    libsixel_la-palette-cover-metal-float32.lo \
+    libsixel_la-palette-snap-metal-float32.lo \
     libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
     libsixel_la-filter-colors-metal-float32.lo \
     libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
@@ -974,6 +980,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/palette-heckbert-metal-float32.h \
                 $(srcdir)/palette-kmeans-metal-float32.h \
                 $(srcdir)/palette-apply-metal-float32.h \
+                $(srcdir)/palette-cover-metal-float32.h \
+                $(srcdir)/palette-snap-metal-float32.h \
                 $(srcdir)/lookup-policy-6bit-metal-8bit-resident.h \
                 $(srcdir)/filter-colors-metal-float32.h \
                 $(srcdir)/filter.c \
@@ -1209,6 +1217,8 @@ $(srcdir)/filter-sample-metal-float32.m \
 $(srcdir)/palette-heckbert-metal-float32.m \
 $(srcdir)/palette-kmeans-metal-float32.m \
 $(srcdir)/palette-apply-metal-float32.m \
+$(srcdir)/palette-cover-metal-float32.m \
+$(srcdir)/palette-snap-metal-float32.m \
 $(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 $(srcdir)/filter-colors-metal-float32.m \
 $(srcdir)/scale-ycbcr-metal-8bit-fixed.m \

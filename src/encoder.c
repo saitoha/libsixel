@@ -123,6 +123,7 @@
 #include "palette-kmeans-metal-float32.h"
 #include "palette-kcenter.h"
 #include "palette-kmeans.h"
+#include "encoder-body-gpu.h"
 #include "palette-kmeans-gpu.h"
 #include "palette-kmedoids.h"
 #include "palette-plan.h"
@@ -5816,28 +5817,37 @@ sixel_encoder_kmeans_metal_float32_position(sixel_encoder_t const *encoder,
         if (options.bluenoise_gradient_factor != 0.0f)
             return 0;
         request->strength = options.bluenoise_strength;
+        request->strength_fixed = encoder->bluenoise_strength_override ||
+            sixel_option_resolve_registered_float_binding(
+                SIXEL_OPTION_SCHEMA_DIFFUSION, "bluenoise",
+                SIXEL_SUBOPTION_BINDING_ID_2(bluenoise_strength,
+                    bluenoise_strength_override), &request->strength);
         request->phase_x = (unsigned int)options.bluenoise_phase_x & 63U;
         request->phase_y = (unsigned int)options.bluenoise_phase_y & 63U;
         request->channel_rgb = options.bluenoise_channel_rgb != 0;
     } else if (method == SIXEL_DIFFUSE_A_DITHER) {
         request->strength = encoder->a_dither_strength;
+        request->strength_fixed = encoder->a_dither_strength_override;
         if (!encoder->a_dither_strength_override) {
             request->strength = sixel_dither_positional_auto_strength(method,
                 encoder->reqcolors);
-            (void)sixel_option_resolve_registered_float_binding(
-                SIXEL_OPTION_SCHEMA_DIFFUSION, "a_dither",
-                SIXEL_SUBOPTION_BINDING_ID_2(a_dither_strength,
-                    a_dither_strength_override), &request->strength);
+            request->strength_fixed =
+                sixel_option_resolve_registered_float_binding(
+                    SIXEL_OPTION_SCHEMA_DIFFUSION, "a_dither",
+                    SIXEL_SUBOPTION_BINDING_ID_2(a_dither_strength,
+                        a_dither_strength_override), &request->strength);
         }
     } else if (method == SIXEL_DIFFUSE_X_DITHER) {
         request->strength = encoder->x_dither_strength;
+        request->strength_fixed = encoder->x_dither_strength_override;
         if (!encoder->x_dither_strength_override) {
             request->strength = sixel_dither_positional_auto_strength(method,
                 encoder->reqcolors);
-            (void)sixel_option_resolve_registered_float_binding(
-                SIXEL_OPTION_SCHEMA_DIFFUSION, "x_dither",
-                SIXEL_SUBOPTION_BINDING_ID_2(x_dither_strength,
-                    x_dither_strength_override), &request->strength);
+            request->strength_fixed =
+                sixel_option_resolve_registered_float_binding(
+                    SIXEL_OPTION_SCHEMA_DIFFUSION, "x_dither",
+                    SIXEL_SUBOPTION_BINDING_ID_2(x_dither_strength,
+                        x_dither_strength_override), &request->strength);
         }
     }
     return isfinite(request->strength);
@@ -5924,12 +5934,92 @@ sixel_encoder_kmeans_metal_float32_request(
         sixel_encoder_kmeans_metal_float32_position(encoder, request);
 }
 
+/* Final-only sRGB snap can run before lookup without narrowing the
+ * palette. Earlier snap hooks still use the staged path. */
+static int
+sixel_encoder_resident_float32_snap(sixel_encoder_t const *encoder,
+                                    double *rate)
+{
+    sixel_palette_snap_options_t snap;
+    int option_lock, policy, supported;
+
+    memset(&snap, 0, sizeof(snap));
+    snap.policy_override = encoder->snap_policy_override;
+    snap.policy = encoder->snap_policy;
+    snap.timing_override = encoder->snap_policy_timing_override;
+    snap.timing = encoder->snap_policy_timing;
+    snap.approach_rate_override = encoder->snap_policy_approach_rate_override;
+    snap.approach_rate = encoder->snap_policy_approach_rate;
+    option_lock = sixel_encoder_quantize_override_lock_acquire();
+    sixel_set_palette_snap_override(&snap);
+    policy = snap.policy;
+    if (!snap.policy_override) {
+        policy = SIXEL_PALETTE_SNAP_POLICY_NONE;
+        (void)sixel_option_resolve_registered_base_environment(
+            SIXEL_OPTION_SCHEMA_SNAP_POLICY, SIXEL_OPTION_SCOPE_ENCODER,
+            &policy);
+    }
+    if (!sixel_palette_snap_is_enabled())
+        policy = SIXEL_PALETTE_SNAP_POLICY_NONE;
+    *rate = 1.0;
+    if (snap.approach_rate_override)
+        *rate = snap.approach_rate;
+    else
+        (void)sixel_option_resolve_registered_double_binding(
+            SIXEL_OPTION_SCHEMA_SNAP_POLICY, NULL,
+            SIXEL_SUBOPTION_BINDING_ID_2(snap_policy_approach_rate,
+                                        snap_policy_approach_rate_override),
+            rate);
+    supported = policy == SIXEL_PALETTE_SNAP_POLICY_NONE ||
+        (*rate > 0.0 && *rate <= 1.0 &&
+         sixel_palette_should_snap(SIXEL_PALETTE_SNAP_STAGE_FINAL_OUTPUT) &&
+         !sixel_palette_should_snap(SIXEL_PALETTE_SNAP_STAGE_SAMPLE) &&
+         !sixel_palette_should_snap(SIXEL_PALETTE_SNAP_STAGE_INITIAL_SEED) &&
+         !sixel_palette_should_snap(SIXEL_PALETTE_SNAP_STAGE_QUANTIZER_ITER) &&
+         !sixel_palette_should_snap(SIXEL_PALETTE_SNAP_STAGE_FINAL_MERGE_PRE) &&
+         !sixel_palette_should_snap(SIXEL_PALETTE_SNAP_STAGE_FINAL_MERGE_ITER));
+    sixel_set_palette_snap_override(NULL);
+    sixel_encoder_quantize_override_lock_release(option_lock);
+    return supported ? policy : -1;
+}
+
+static int
+sixel_encoder_resident_float32_cover(sixel_encoder_t const *encoder,
+                                     int *grow, int *soft)
+{
+    sixel_palette_cover_options_t cover;
+    int option_lock;
+    unsigned int anchors;
+
+    cover.policy_override = encoder->cover_policy_override;
+    cover.policy = encoder->cover_policy;
+    cover.grow_override = encoder->cover_policy_grow_override;
+    cover.grow = encoder->cover_policy_grow;
+    cover.mode_override = encoder->cover_policy_mode_override;
+    cover.mode = encoder->cover_policy_mode;
+    option_lock = sixel_encoder_quantize_override_lock_acquire();
+    sixel_set_palette_cover_override(1, &cover);
+    anchors = sixel_palette_cover_float_budget(sixel_palette_cover_policy(),
+                                                encoder->reqcolors);
+    *soft = anchors != 0U &&
+        sixel_palette_cover_mode() == SIXEL_PALETTE_COVER_MODE_SOFT;
+    *grow = anchors != 0U && sixel_palette_cover_grow_enabled();
+    sixel_set_palette_cover_override(0, NULL);
+    sixel_encoder_quantize_override_lock_release(option_lock);
+    return (int)anchors;
+}
+
 static SIXELSTATUS
 sixel_encoder_run_palette_metal_float32(sixel_frame_t *source,
     sixel_filter_sample_grid_t const *grid,
     sixel_kmeans_metal_float32_request_t *kmeans, unsigned int limit,
     unsigned char *indexes, float *palette, unsigned int *colors, int *retry,
-    int average_colors, sixel_fs_metal_float32_resident_options_t const *fs)
+    int average_colors, int snap_policy, double snap_rate,
+    unsigned int cover_anchors,
+    unsigned int cover_capacity, int cover_grow, int cover_soft,
+    sixel_heckbert_metal_float32_ward_t const *ward,
+    sixel_fs_metal_float32_resident_options_t const *fs,
+    int body_gri_limit, sixel_palette_resident_body_t *body)
 {
     unsigned char *pixels;
     void *metal_input;
@@ -5942,14 +6032,16 @@ sixel_encoder_run_palette_metal_float32(sixel_frame_t *source,
         kmeans->pixelformat = format;
         kmeans->linear = retry != NULL;
         return sixel_palette_kmeans_metal_float32(kmeans, metal_input, pixels,
-            indexes, palette, colors, retry);
+            indexes, palette, colors, retry, body);
     }
     return sixel_palette_heckbert_metal_float32(grid, metal_input, pixels,
-        format, limit, indexes, palette, colors, retry, average_colors, fs);
+        format, limit, indexes, palette, colors, retry, average_colors,
+        snap_policy, snap_rate, cover_anchors, cover_capacity, cover_grow,
+        cover_soft, ward, fs, body_gri_limit, body);
 }
 
-/* Both resident quantizers publish through the same native indexed frame.
- * Keep the original frame available until the device accepts the result. */
+/* Prefer the spelled body when the device can publish it. Keep the
+ * original frame for a staged retry or publication through the indexed path. */
 static SIXELSTATUS
 sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
 {
@@ -5957,7 +6049,10 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
     sixel_filter_sample_config_t sampling;
     sixel_filter_sample_grid_t grid;
     sixel_palette_frame_state_t state;
+    sixel_palette_resident_body_t body, *body_result;
     sixel_kmeans_metal_float32_request_t kmeans_request;
+    sixel_heckbert_metal_float32_ward_t ward;
+    int option_lock;
     sixel_fs_metal_float32_resident_options_t fs;
     sixel_gpu_lookup_rgbf32_program_view_t lookup, small_lookup;
     sixel_factory_t *factory;
@@ -5982,7 +6077,10 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
     unsigned int i;
     int width, height;
     int retry_conversion;
-    int kmeans, average_colors, merge_mode;
+    int kmeans, average_colors, merge_mode, body_gri_limit, snap_policy;
+    int cover_anchors, cover_grow, cover_soft;
+    double snap_rate;
+    unsigned int cover_capacity;
     SIXELSTATUS status;
 
     encoder = context->encoder;
@@ -5994,12 +6092,16 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
             encoder->heckbert_weights_override ||
             (encoder->method_for_largest != SIXEL_LARGE_AUTO &&
              encoder->method_for_largest != SIXEL_LARGE_NORM) ||
-            (encoder->method_for_rep != SIXEL_REP_AUTO &&
+            (merge_mode != SIXEL_FINAL_MERGE_WARD &&
+             encoder->method_for_rep != SIXEL_REP_AUTO &&
              encoder->method_for_rep != SIXEL_REP_AVERAGE_PIXELS &&
              (encoder->method_for_rep != SIXEL_REP_AVERAGE_COLORS ||
               encoder->method_for_diffuse != SIXEL_DIFFUSE_FS)))) ||
             (merge_mode != SIXEL_FINAL_MERGE_NONE &&
-             (!kmeans || merge_mode != SIXEL_FINAL_MERGE_WARD)) ||
+             merge_mode != SIXEL_FINAL_MERGE_WARD) ||
+            (!kmeans && merge_mode == SIXEL_FINAL_MERGE_WARD &&
+             encoder->quantize_model_heckbert_profile ==
+                SIXEL_HECKBERT_PROFILE_QUALITY) ||
             context->latest || context->palette_source != NULL ||
             context->palette.sampling.phase != SIXEL_PALETTE_POLICY_RESOLVED ||
             context->palette.sampling.effective !=
@@ -6024,10 +6126,6 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
             encoder->progressive_context || encoder->fdrcs ||
             encoder->fuse_macro || encoder->macro_number >= 0 ||
             encoder->ormode || encoder->output_is_png ||
-            encoder->cover_policy != SIXEL_PALETTE_COVER_OFF ||
-            !encoder->cover_policy_override ||
-            encoder->snap_policy != SIXEL_PALETTE_SNAP_POLICY_NONE ||
-            !encoder->snap_policy_override ||
             (!kmeans && context->palette.binning.policy.requested !=
                 SIXEL_PALETTE_BINNING_AUTO &&
              context->palette.binning.policy.requested !=
@@ -6035,6 +6133,19 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
             sixel_frame_get_transparent(context->frame) >= 0 ||
             sixel_encoder_frame_has_transparent_mask(context->frame)) {
         return SIXEL_FALSE;
+    }
+    snap_policy = sixel_encoder_resident_float32_snap(encoder, &snap_rate);
+    cover_anchors = sixel_encoder_resident_float32_cover(encoder, &cover_grow,
+                                                        &cover_soft);
+    if (snap_policy < 0)
+        return SIXEL_FALSE;
+    cover_capacity = (unsigned int)encoder->reqcolors;
+    if (cover_grow) {
+        cover_capacity += (unsigned int)cover_anchors;
+        if (cover_capacity > SIXEL_PALETTE_MAX)
+            cover_capacity = SIXEL_PALETTE_MAX;
+        if (!kmeans && encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE)
+            return SIXEL_FALSE;
     }
     if (kmeans) {
         if (!sixel_encoding_planner_metal_kmeans_point(encoder->lut_policy,
@@ -6048,9 +6159,9 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
                 return SIXEL_FALSE;
             factory = factory_service;
             status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
-                encoder->allocator, encoder->lut_policy, encoder->reqcolors,
+                encoder->allocator, encoder->lut_policy, cover_capacity,
                 &lookup);
-            if (status == SIXEL_OK && encoder->reqcolors > 32) {
+            if (status == SIXEL_OK && cover_capacity > 32) {
                 status = sixel_gpu_palette_describe_rgbf32_lookup(factory,
                     encoder->allocator, encoder->lut_policy, 32,
                     &small_lookup);
@@ -6123,6 +6234,46 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
                 context->planner, encoder))
         return SIXEL_FALSE;
 
+    memset(&ward, 0, sizeof(ward));
+    if (!kmeans && merge_mode == SIXEL_FINAL_MERGE_WARD) {
+        option_lock = sixel_encoder_quantize_override_lock_acquire();
+        sixel_set_final_merge_target_factor_override(
+            encoder->merge_policy_oversplit_override,
+            encoder->merge_policy_oversplit);
+        sixel_set_final_merge_lloyd_iterations_override(
+            encoder->merge_policy_lloyd_override, encoder->merge_policy_lloyd);
+        ward.oversplit = sixel_final_merge_target(
+            (unsigned int)encoder->reqcolors, merge_mode);
+        ward.lloyd = sixel_final_merge_lloyd_iterations(merge_mode);
+        sixel_set_final_merge_target_factor_override(0, 0.0);
+        sixel_set_final_merge_lloyd_iterations_override(0, 0U);
+        sixel_encoder_quantize_override_lock_release(option_lock);
+        ward.representative = encoder->method_for_rep;
+        if (ward.representative == SIXEL_REP_AUTO) {
+            ward.representative =
+                encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE ?
+                    SIXEL_REP_AVERAGE_PIXELS : SIXEL_REP_AVERAGE_COLORS;
+        }
+        if (ward.oversplit <= (unsigned int)encoder->reqcolors &&
+                ward.representative == SIXEL_REP_CENTER_BOX)
+            return SIXEL_FALSE;
+    }
+
+    memset(&body, 0, sizeof(body));
+    body_result = NULL;
+    body_gri_limit = -1;
+    if (encoder->lut_policy == SIXEL_LUT_POLICY_6BIT &&
+            encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+            sixel_encoding_planner_metal_body_eligible(encoder, context->frame,
+                (size_t)width * (size_t)height, context->multiframe,
+                context->delay)) {
+        body_result = &body;
+        body_gri_limit = encoder->has_gri_arg_limit;
+        if (!context->metal_pending)
+            sixel_encoding_planner_record_metal_palette(context->planner,
+                SIXEL_PLANNER_PALETTE_METAL_BODY_FLOAT32);
+    }
+
     memset(&sampling, 0, sizeof(sampling));
     sampling.reqcolors = encoder->reqcolors;
     sampling.quality_mode = encoder->quality_mode;
@@ -6130,8 +6281,16 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
     sampling.palette_sample_target = encoder->palette_sample_target;
     sixel_filter_sample_plan_grid(&sampling, width, height, &grid);
 
-    if (kmeans)
+    if (kmeans) {
         kmeans_request.grid = &grid;
+        kmeans_request.body_gri_limit = body_gri_limit;
+        kmeans_request.snap_policy = snap_policy;
+        kmeans_request.snap_rate = snap_rate;
+        kmeans_request.cover_anchors = (unsigned int)cover_anchors;
+        kmeans_request.cover_capacity = cover_capacity;
+        kmeans_request.cover_grow = cover_grow;
+        kmeans_request.cover_soft = cover_soft;
+    }
     if (kmeans && context->metal_slot != NULL && !context->metal_pending) {
         source = context->frame;
         kmeans_request.pixelformat = sixel_frame_format(source);
@@ -6169,14 +6328,17 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
         status = sixel_palette_kmeans_metal_float32_collect(
             context->metal_slot, indexes, palette, &colors,
             context->current_colorspace == SIXEL_COLORSPACE_SRGB ? NULL :
-                &retry_conversion);
+                &retry_conversion, body_result);
         context->metal_pending = 0;
     } else {
         status = sixel_encoder_run_palette_metal_float32(source, &grid,
             kmeans ? &kmeans_request : NULL, (unsigned int)encoder->reqcolors,
             indexes, palette, &colors,
             context->current_colorspace == SIXEL_COLORSPACE_SRGB ? NULL :
-                &retry_conversion, average_colors, fs_options);
+                &retry_conversion, average_colors, snap_policy, snap_rate,
+            (unsigned int)cover_anchors, cover_capacity, cover_grow,
+            cover_soft, &ward, fs_options,
+            body_gri_limit, body_result);
     }
     if (status == SIXEL_FALSE && retry_conversion) {
         /* The original linear frame is intact. The staged converter can
@@ -6194,7 +6356,10 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
             goto end;
         status = sixel_encoder_run_palette_metal_float32(gamma, &grid,
             kmeans ? &kmeans_request : NULL, (unsigned int)encoder->reqcolors,
-            indexes, palette, &colors, NULL, average_colors, fs_options);
+            indexes, palette, &colors, NULL, average_colors, snap_policy,
+            snap_rate, (unsigned int)cover_anchors, cover_capacity,
+            cover_grow, cover_soft, &ward, fs_options,
+            body_gri_limit, body_result);
     }
     if (status != SIXEL_OK)
         goto end;
@@ -6227,6 +6392,26 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
         status = sixel_palette_policy_mark_executed(&state.binning.policy);
     if (status != SIXEL_OK)
         goto end;
+
+    if (body.bytes != NULL) {
+        context->resident_body.serialized = body.bytes;
+        context->resident_body.serialized_size = body.size;
+        context->resident_body.header.width = width;
+        context->resident_body.header.height = height;
+        context->resident_body.header.use_raster_attributes = 1;
+        context->deferred.ready = &context->resident_body;
+        context->palette = state;
+        context->resident_indexed = 1;
+        body.bytes = NULL;
+        sixel_trace_topic_message("palette_contract",
+            "LSXBODYRESIDENT1|backend=metal|bytes=%d|precision=float32",
+            body.size);
+        goto end;
+    }
+    if (body_result != NULL)
+        sixel_encoding_planner_record_metal_palette(context->planner,
+            kmeans ? SIXEL_PLANNER_PALETTE_METAL_KMEANS_FLOAT32 :
+                SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32);
 
     for (i = 0; i < 3U * colors; ++i) {
         bytes[i] = sixel_pixelformat_float_channel_to_byte(
@@ -6292,6 +6477,7 @@ end:
     if (status == SIXEL_FALSE)
         sixel_encoding_planner_record_metal_palette(context->planner,
             SIXEL_PLANNER_PALETTE_STAGED);
+    free(body.bytes);
     sixel_allocator_free(encoder->allocator, indexes);
     sixel_allocator_free(encoder->allocator, bytes);
     sixel_frame_unref(indexed);

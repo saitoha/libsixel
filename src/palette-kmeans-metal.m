@@ -1246,7 +1246,7 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
         }
         [blit fillBuffer:buffers[SIXEL_KM_STATE]
                    range:NSMakeRange(0,20) value:0];
-        if (request->cover && request->soft)
+        if (request->cover && request->soft && heckbert)
             [blit fillBuffer:buffers[KM_COVER_BINS]
                        range:NSMakeRange(0,16*4096) value:0];
         [blit endEncoding];
@@ -1339,7 +1339,9 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
             RUN(KM_SNAP, request->colors, 128, -1, 0, 0);
         }
         if (request->cover && request->soft) {
-            RUN(KM_COVER_HIST, samples, 128, -1, 0, 0);
+            if (heckbert) {
+                RUN(KM_COVER_HIST, samples, 128, -1, 0, 0);
+            }
             RUN(KM_COVER_GAPS, 4096, 128, -1, samples, 0);
         }
         if (request->cover) {
@@ -1372,11 +1374,12 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
                 buffers[KM_PALETTE], buffers[KM_PARAMS],
                 buffers[SIXEL_KM_STATE],
                 offsetof(sixel_km_metal_params_t, centers),
-                offsetof(sixel_km_metal_state_t, failed)
+                offsetof(sixel_km_metal_state_t, failed), nil, 0
             };
             status = sixel_body_metal_record(sixel_km_resident_body,
                 command, buffers[KM_INDICES], &body_palette, grid->width,
-                grid->height, request->body_gri_limit);
+                grid->height, request->cover ? SIXEL_PALETTE_MAX :
+                    request->colors, request->body_gri_limit);
             if (status != SIXEL_OK)
                 goto end;
             status = SIXEL_RUNTIME_ERROR;

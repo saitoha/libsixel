@@ -10,11 +10,20 @@
 /* A non-null retry_conversion requests linear sRGB conversion before
  * sampling. It reports whether the caller should try staged conversion.
  * An unsupported population returns SIXEL_FALSE before publication. */
+struct sixel_palette_resident_body;
+
+typedef struct sixel_heckbert_metal_float32_ward {
+    unsigned int oversplit, lloyd, representative;
+} sixel_heckbert_metal_float32_ward_t;
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,
     void *metal_input, void const *pixels, int pixelformat, unsigned int limit,
     unsigned char *indexes, float *palette, unsigned int *colors,
-    int *retry_conversion, int average_colors,
-    sixel_fs_metal_float32_resident_options_t const *fs);
+    int *retry_conversion, int average_colors, int snap_policy, double rate,
+    unsigned int cover_anchors, unsigned int cover_capacity, int cover_grow,
+    int cover_soft, sixel_heckbert_metal_float32_ward_t const *ward,
+    sixel_fs_metal_float32_resident_options_t const *fs, int body_gri_limit,
+    struct sixel_palette_resident_body *body);
 
 #endif

@@ -57,6 +57,12 @@ typedef struct sixel_body_gpu_request {
     int gpu_policy;
 } sixel_body_gpu_request_t;
 
+/* An owned copy of the spelled palette definitions and raster body. */
+typedef struct sixel_palette_resident_body {
+    unsigned char *bytes;
+    int size;
+} sixel_palette_resident_body_t;
+
 /* Borrowed views into the context's buffers, valid until the next run or
  * destroy.  Band b owns nodes[band_first[b] .. band_first[b + 1]). */
 typedef struct sixel_body_gpu_result {

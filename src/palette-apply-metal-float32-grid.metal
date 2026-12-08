@@ -43,32 +43,38 @@ static float3 resident_grid_color(device const uchar *rgb, uint i,
 struct ApplyGrid {
     uint count, byte_input, linear, first, entries;
     uint width, diffuse, phase_x, phase_y, channel_rgb, recheck_limit;
+    uint dynamic_strength;
     float strength;
 };
 
-// A and blue noise store the rounded per-phase offset on the host.
+// For palette growth, the final count selects the automatic amplitude.
 static float3 kf_positional_shift(uint i, constant ApplyGrid &g,
-    device const float *shifts)
+    device const float *shifts, uint colors)
 {
     if (!g.diffuse)
         return float3(0);
+    float strength = g.dynamic_strength ? shifts[4096u + colors] : g.strength;
     uint x = i % g.width, y = i / g.width;
     if (g.diffuse == 1u) {
         uint phase = ((x + 236u * y) * 119u) & 255u;
-        return float3(((device const packed_float3 *)shifts)[phase]);
+        float3 noise = ((device const packed_float3 *)shifts)[phase];
+        return g.dynamic_strength ? (noise * strength) * (32.0f / 255.0f)
+                                  : noise;
     }
     if (g.diffuse == 2u) {
         uint3 phase = (((x & 511u) + uint3(0u, 29u, 58u)) ^
                        (149u * (y & 511u))) * 1234u;
         float3 noise =
-            (float3(phase & 511u) / 256.0f - 1.0f) * g.strength;
+            (float3(phase & 511u) / 256.0f - 1.0f) * strength;
         return noise * (32.0f / 255.0f);
     }
     uint3 channels = g.channel_rgb * uint3(1u, 2u, 3u);
     uint3 bx = (x + g.phase_x + 17u * channels) & 63u;
     uint3 by = (y + g.phase_y + 31u * channels) & 63u;
     uint3 offsets = by * 64u + bx;
-    return float3(shifts[offsets.x], shifts[offsets.y], shifts[offsets.z]);
+    float3 noise = float3(shifts[offsets.x], shifts[offsets.y],
+                          shifts[offsets.z]);
+    return g.dynamic_strength ? (noise * strength) * (32.0f / 255.0f) : noise;
 }
 
 #if !defined(KF_LOOKUP_PROGRAM)
@@ -168,6 +174,7 @@ kernel void kf_apply(device const uchar *rgb PA_BUF(10),
     device const float *shifts PA_BUF(26),
     device uint *rechecks PA_BUF(27), PA_GID)
 {
+#pragma clang fp contract(off)
     if (i >= g.count || (!count && !g.linear))
         return;
     // Even after a sampled transfer miss, discover the remaining keys
@@ -183,7 +190,7 @@ kernel void kf_apply(device const uchar *rgb PA_BUF(10),
     }
     if (!count)
         return;
-    float3 shift = kf_positional_shift(i, g, shifts);
+    float3 shift = kf_positional_shift(i, g, shifts, count);
     float error = g.diffuse ?
         max(max(abs(q.x) + abs(shift.x), abs(q.y) + abs(shift.y)),
             abs(q.z) + abs(shift.z)) * 0x1p-21f + 0x1p-116f : 0.0f;
