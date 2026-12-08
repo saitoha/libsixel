@@ -164,8 +164,11 @@ sixel_ycbcr_fixed_axis(sixel_ycbcr_fixed_axis_t *out, int src, int dst,
                 break;
         }
         out[x].pos = first + from;
-        memmove(row, row + from, (size_t)(count - from) * sizeof(*row));
-        memset(row + count - from, 0, (size_t)from * sizeof(*row));
+        /* Compact toward zero while retaining the full extent of the row. */
+        for (i = from; i < count; ++i)
+            row[i - from] = row[i];
+        for (i = count - from; i < count; ++i)
+            row[i] = 0;
         cutoff = 0;
         used = count;
         while (used > 1) {
@@ -177,6 +180,10 @@ sixel_ycbcr_fixed_axis(sixel_ycbcr_fixed_axis_t *out, int src, int dst,
     }
     if (longest == 1 && alignment == 2) alignment = 1;
     used = (longest + alignment - 1) & ~(alignment - 1);
+    if (used < 1 || used > 16) {
+        free(rows);
+        return -1;
+    }
 
     for (x = 0; x < dst; ++x) {
         first = out[x].pos;

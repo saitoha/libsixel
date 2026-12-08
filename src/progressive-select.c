@@ -302,7 +302,7 @@ SIXELSTATUS
 sixel_repair_selection_advance(sixel_repair_selection_t *selection,
     sixel_repair_work_t *work, int *done)
 {
-    sixel_repair_candidate_t candidate;
+    sixel_repair_candidate_t candidate = {0};
     sixel_repair_candidate_t *entry;
     sixel_repair_sample_t *sample;
     sixel_repair_gpu_sample_t const *gpu_sample;

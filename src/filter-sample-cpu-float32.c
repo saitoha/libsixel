@@ -19,8 +19,10 @@ sixel_sample_solid_float32_line(float const *pixels, int width, int height,
     if (x - 2 * dx < 0 || x + 2 * dx >= width ||
             y - 2 * dy < 0 || y + 2 * dy >= height)
         return 0;
+    /* Apply the signed tap offsets before forming the unsigned index. */
     for (i = -2; i <= 2; ++i) {
-        point = pixels + 3u * ((size_t)(y + i * dy) * width + x + i * dx);
+        point = pixels + 3u * ((size_t)(y + i * dy) * (size_t)width +
+                               (size_t)(x + i * dx));
         for (c = 0; c < 3; ++c) {
             difference = point[c] - center[c];
             if (!(difference >= -tolerance && difference <= tolerance))
