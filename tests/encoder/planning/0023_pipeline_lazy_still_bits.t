@@ -18,13 +18,14 @@ test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}"
 
 serial_output="${ARTIFACT_LOCAL_DIR}/0023-lazy-still-serial-$$.six"
 lazy_output="${ARTIFACT_LOCAL_DIR}/0023-lazy-still-lazy-$$.six"
-${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -d fs  \
+# Keep the decoder fixed so the same colors meet at the band boundaries.
+${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -Lbuiltin! -d fs \
     -=balanced:B1 -o "${serial_output}" \
     "${TOP_SRCDIR}/images/snake.png" || {
     printf '\n%s\n' "not ok 1 - serial reference failed"
     exit 0
 }
-trace=$(set +xv; ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -v -d fs  \
+trace=$(set +xv; ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -Lbuiltin! -v -d fs \
     -=lazy:B8 -o "${lazy_output}" \
     "${TOP_SRCDIR}/images/snake.png" 2>&1 >/dev/null) || {
     printf '\n%s\n' "not ok 1 - lazy conversion failed"
