@@ -3,10 +3,13 @@
 #include "config.h"
 #endif
 
+#include <float.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "src/colorspace.h"
 #include "src/dither.h"
 #include "src/gpu-palette.h"
 #include "src/palette-heckbert-metal-float32.h"
@@ -25,21 +28,45 @@ typedef struct playback_delta_result {
     unsigned int completed;
 } playback_delta_result_t;
 
+/* Compare the palette objective independent of palette slot order. */
+static double
+playback_oklab_error(const float *input, unsigned int count,
+                     const float *palette, unsigned int colors)
+{
+    double total, best, error, delta;
+    unsigned int i, j, c;
+
+    total = 0.0;
+    for (i = 0; i < count; ++i) {
+        best = DBL_MAX;
+        for (j = 0; j < colors; ++j) {
+            error = 0.0;
+            for (c = 0; c < 3; ++c) {
+                delta = (double)input[3u * i + c] - palette[3u * j + c];
+                error += delta * delta;
+            }
+            if (error < best) best = error;
+        }
+        total += best;
+    }
+    return total;
+}
+
 static int
 playback_delta_oklab_heckbert(unsigned int count, unsigned int limit)
 {
     float input[8192 * 3], *output, spacing;
-    unsigned int i, channel, colors, distinct, code_count, certified;
+    unsigned int i, channel, colors, distinct, certified, code;
     uint32_t random;
     void *storage;
-    unsigned char const *codes;
+    double coordinates[3], rgb[3], error;
     sixel_heckbert_oklab_rgb101_t const *gpu_codes;
     sixel_dither_t *cpu;
     sixel_palette_float32_entries_view_t view;
     SIXELSTATUS status;
     int ok;
 
-    /* Keep native, signed coordinates and make every tuple distinct. */
+    /* The small fixture has overlapping box priorities near singleton SSE. */
     random = 5u;
     spacing = count == 8192u ? 0x1p-16f : 0x1p-12f;
     for (i = 0; i < count; ++i) {
@@ -56,27 +83,37 @@ playback_delta_oklab_heckbert(unsigned int count, unsigned int limit)
         SIXEL_REP_AVERAGE_COLORS, SIXEL_QUALITY_FULL);
     if (status == SIXEL_OK)
         status = cpu->palette->vtbl->get_entries_float32(cpu->palette, &view);
-    if (status == SIXEL_OK)
-        status = sixel_palette_get_rgb101(cpu->palette, &codes, &code_count);
     storage = NULL;
     if (status == SIXEL_OK)
         status = sixel_palette_heckbert_metal_oklab(NULL, input, NULL,
-            count, limit, 1, &storage, &output, &colors, &distinct, NULL);
+            count, limit, 1, &storage, &output, &colors, &distinct);
     ok = status == SIXEL_OK && colors == limit && distinct == count &&
-        view.entry_count == limit && code_count == limit &&
-        memcmp(view.entries, output, limit * 3u * sizeof(*output)) == 0;
+        view.entry_count == limit;
     certified = 0;
     if (ok) {
+        error = playback_oklab_error(input, count, view.entries, limit);
+        ok = playback_oklab_error(input, count, output, limit) <= 1.001 * error;
         gpu_codes = (void const *)(output + SIXEL_PALETTE_MAX * 3u);
         for (i = 0; i < limit; ++i) {
-            if ((gpu_codes[i].code & 0x80000000u) == 0u ||
-                    memcmp(gpu_codes[i].coordinates, output + 3u * i,
-                           3u * sizeof(*output)) != 0)
+            for (channel = 0; channel < 3; ++channel) {
+                coordinates[channel] = output[3u * i + channel];
+                ok &= isfinite(coordinates[channel]);
+            }
+            if ((gpu_codes[i].code & 0x80000000u) == 0u)
                 continue;
             ++certified;
+            ok &= memcmp(gpu_codes[i].coordinates, output + 3u * i,
+                         sizeof(gpu_codes[i].coordinates)) == 0;
+            if (!sixel_color_convert_output(rgb, coordinates,
+                    SIXEL_COLORSPACE_OKLAB, SIXEL_COLORSPACE_SRGB)) {
+                ok = 0;
+                continue;
+            }
             for (channel = 0; channel < 3; ++channel) {
-                ok &= codes[3u * i + channel] == (unsigned char)(
-                    gpu_codes[i].code >> (8u * channel));
+                code = (unsigned int)(fmin(1.0, fmax(0.0, rgb[channel])) *
+                                      100.0 + 0.5);
+                ok &= code == (unsigned char)(gpu_codes[i].code >>
+                      (8u * channel));
             }
         }
     }
@@ -384,7 +421,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     if (argc > 1 && strcmp(argv[1], "oklab-heckbert") == 0)
         return playback_delta_oklab_heckbert(8192, 32);
-    if (argc > 1 && strcmp(argv[1], "oklab-heckbert-rank") == 0)
+    if (argc > 1 && strcmp(argv[1], "oklab-heckbert-close-ranks") == 0)
         return playback_delta_oklab_heckbert(24, 16);
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
