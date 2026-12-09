@@ -2,22 +2,30 @@
 #include <metal_stdlib>
 using namespace metal;
 
-#if defined(SIXEL_HECKBERT_OKLAB)
+#if defined(SIXEL_HECKBERT_NATIVE)
 struct HBOklabParams {
     uint count, slots, limit, average_colors, width, columns, step, grid_count;
+    float max_abs, chroma_weight;
+    uint oklab;
 };
 
-static float3 hb_oklab_sample(device const packed_float3 *input,
+static float3 hb_native_sample(device const packed_float3 *input,
     device const packed_float3 *extra, HBOklabParams p, uint i)
 {
-    if (i >= p.grid_count) return float3(extra[i - p.grid_count]);
-    uint at = p.width == 0 ? i :
-        ((i / p.columns) * p.width + i % p.columns) * p.step;
-    return float3(input[at]);
+    float3 value;
+    if (i >= p.grid_count) {
+        value = float3(extra[i - p.grid_count]);
+    } else {
+        uint at = p.width == 0 ? i :
+            ((i / p.columns) * p.width + i % p.columns) * p.step;
+        value = float3(input[at]);
+    }
+    // Give both signed zeros one histogram key.
+    return select(value, float3(0.0f), value == 0.0f);
 }
 
 /* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
-kernel void heckbert_oklab_histogram(device const packed_float3 *input [[buffer(0)]],
+kernel void heckbert_native_histogram(device const packed_float3 *input [[buffer(0)]],
     device atomic_uint *slots [[buffer(1)]],
     device atomic_uint *weights [[buffer(2)]],
     device atomic_uint *result [[buffer(3)]],
@@ -26,9 +34,8 @@ kernel void heckbert_oklab_histogram(device const packed_float3 *input [[buffer(
     uint i [[thread_position_in_grid]])
 {
     if (i >= p.count) return;
-    float3 value = hb_oklab_sample(input, extra, p, i);
-    if (!all(isfinite(value)) || any(abs(value) > 1.0f) ||
-            any(as_type<uint3>(value) == 0x80000000u)) {
+    float3 value = hb_native_sample(input, extra, p, i);
+    if (!all(isfinite(value)) || any(abs(value) > p.max_abs)) {
         atomic_fetch_or_explicit(result + 1, 1u, memory_order_relaxed);
         return;
     }
@@ -48,7 +55,7 @@ kernel void heckbert_oklab_histogram(device const packed_float3 *input [[buffer(
             }
             if (seen == 0u) continue;
         }
-        if (all(bits == as_type<uint3>(hb_oklab_sample(input, extra, p, seen - 1)))) {
+        if (all(bits == as_type<uint3>(hb_native_sample(input, extra, p, seen - 1)))) {
             atomic_fetch_add_explicit(weights + slot, 1u, memory_order_relaxed);
             return;
         }
@@ -58,7 +65,7 @@ kernel void heckbert_oklab_histogram(device const packed_float3 *input [[buffer(
 }
 
 /* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
-kernel void heckbert_oklab_compact(device const packed_float3 *input [[buffer(0)]],
+kernel void heckbert_native_compact(device const packed_float3 *input [[buffer(0)]],
     device atomic_uint *slots [[buffer(1)]],
     device atomic_uint *weights [[buffer(2)]],
     device atomic_uint *result [[buffer(3)]],
@@ -71,22 +78,22 @@ kernel void heckbert_oklab_compact(device const packed_float3 *input [[buffer(0)
     uint seen = atomic_load_explicit(slots + i, memory_order_relaxed);
     if (seen == 0u) return;
     uint pos = atomic_fetch_add_explicit(result, 1u, memory_order_relaxed);
-    points[pos] = float4(hb_oklab_sample(input, extra, p, seen - 1),
+    points[pos] = float4(hb_native_sample(input, extra, p, seen - 1),
         float(atomic_load_explicit(weights + i, memory_order_relaxed)));
 }
 
-constant uint hb_oklab_lanes = 128;
-struct HBOKBox {
+constant uint hb_native_lanes = 128;
+struct HBNativeBox {
     uint start, size;
     float score;
 };
-struct HBOKMoments {
+struct HBNativeMoments {
     long4 sums;
     long4 squares;
 };
-struct HBOKPair { float3 hi, lo; };
+struct HBNativePair { float3 hi, lo; };
 
-static HBOKPair hb_oklab_add(HBOKPair a, HBOKPair b)
+static HBNativePair hb_native_add(HBNativePair a, HBNativePair b)
 {
     float3 h = a.hi + b.hi;
     float3 t = h - a.hi;
@@ -95,7 +102,7 @@ static HBOKPair hb_oklab_add(HBOKPair a, HBOKPair b)
     return {r, (h - r) + e};
 }
 
-static HBOKPair hb_oklab_mul(HBOKPair a, HBOKPair b)
+static HBNativePair hb_native_mul(HBNativePair a, HBNativePair b)
 {
     float3 h = a.hi * b.hi;
     float3 e = (fma(a.hi, b.hi, -h) + a.hi * b.lo) + a.lo * b.hi;
@@ -103,7 +110,7 @@ static HBOKPair hb_oklab_mul(HBOKPair a, HBOKPair b)
     return {r, (h - r) + e};
 }
 
-static HBOKPair hb_oklab_div(HBOKPair a, float divisor)
+static HBNativePair hb_native_div(HBNativePair a, float divisor)
 {
     float3 h = a.hi / divisor;
     float3 e = (fma(-h, float3(divisor), a.hi) + a.lo) / divisor;
@@ -111,13 +118,13 @@ static HBOKPair hb_oklab_div(HBOKPair a, float divisor)
     return {r, (h - r) + e};
 }
 
-static HBOKPair hb_oklab_pair(long3 q)
+static HBNativePair hb_native_pair(long3 q)
 {
     float3 hi = float3(q);
     return {hi * 0x1p-46f, float3(q - long3(hi)) * 0x1p-46f};
 }
 
-static HBOKMoments hb_oklab_moments(float4 p)
+static HBNativeMoments hb_native_moments(float4 p)
 {
     float3 sq = p.xyz * p.xyz;
     float3 low = fma(p.xyz, p.xyz, -sq);
@@ -126,15 +133,15 @@ static HBOKMoments hb_oklab_moments(float4 p)
         long4((long3(sq * 0x1p46f) + long3(low * 0x1p46f)) * weight, 0l)};
 }
 
-static HBOKMoments hb_oklab_sum(HBOKMoments a, HBOKMoments b)
+static HBNativeMoments hb_native_sum(HBNativeMoments a, HBNativeMoments b)
 {
     return {a.sums + b.sums, a.squares + b.squares};
 }
 
-// The OKLab moments cover at most 65,536 samples with magnitudes <= 1.
+// Q46 moments cover 32,768 samples of magnitude at most 1.5.
 // Summing two 16-bit words separately leaves headroom for the SIMD
 // prefix. The signed high word holds the remaining bits of the Q46 sum.
-static long4 hb_oklab_simd_scan(long4 value)
+static long4 hb_native_simd_scan(long4 value)
 {
     uint4 lo = simd_prefix_inclusive_sum(uint4(value) & 0xffffu);
     uint4 mid = simd_prefix_inclusive_sum(uint4(value >> 16u) & 0xffffu);
@@ -143,23 +150,23 @@ static long4 hb_oklab_simd_scan(long4 value)
         (as_type<ulong4>(long4(hi)) << 32u));
 }
 
-static HBOKMoments hb_oklab_difference(HBOKMoments a, HBOKMoments b)
+static HBNativeMoments hb_native_difference(HBNativeMoments a, HBNativeMoments b)
 {
     return {a.sums - b.sums, a.squares - b.squares};
 }
 
-static float hb_oklab_score(HBOKMoments a)
+static float hb_native_score(HBNativeMoments a, float chroma_squared)
 {
-    HBOKPair sum = hb_oklab_pair(a.sums.xyz);
-    HBOKPair sq = hb_oklab_pair(a.squares.xyz);
-    HBOKPair correction = hb_oklab_div(hb_oklab_mul(sum, sum),
+    HBNativePair sum = hb_native_pair(a.sums.xyz);
+    HBNativePair sq = hb_native_pair(a.squares.xyz);
+    HBNativePair correction = hb_native_div(hb_native_mul(sum, sum),
         float(a.sums.w));
-    HBOKPair diff = hb_oklab_add(sq, {-correction.hi, -correction.lo});
+    HBNativePair diff = hb_native_add(sq, {-correction.hi, -correction.lo});
     float3 score = max(diff.hi, 0.0f);
-    return (score.x + score.y) + score.z;
+    return (score.x + score.y * chroma_squared) + score.z * chroma_squared;
 }
 
-static bool hb_oklab_less(float4 a, float4 b, uint axis)
+static bool hb_native_less(float4 a, float4 b, uint axis)
 {
     if (a[axis] != b[axis]) return a[axis] < b[axis];
     if (a.x != b.x) return a.x < b.x;
@@ -167,28 +174,28 @@ static bool hb_oklab_less(float4 a, float4 b, uint axis)
     return a.z < b.z;
 }
 
-static bool hb_oklab_box_before(HBOKBox a, HBOKBox b)
+static bool hb_native_box_before(HBNativeBox a, HBNativeBox b)
 {
     return a.score > b.score || (a.score == b.score && a.start < b.start);
 }
 
 template<typename Scratch>
-static void hb_oklab_sort(Scratch scratch, uint size, uint axis, uint lane,
+static void hb_native_sort(Scratch scratch, uint size, uint axis, uint lane,
     mem_flags memory)
 {
     uint n = size < 2 ? 1 : (1u << (32 - clz(size - 1)));
-    for (uint i = size + lane; i < n; i += hb_oklab_lanes)
+    for (uint i = size + lane; i < n; i += hb_native_lanes)
         scratch[i] = float4(INFINITY);
     threadgroup_barrier(memory);
     for (uint width = 2; width <= n; width *= 2) {
         for (uint gap = width / 2; gap > 0; gap /= 2) {
-            for (uint i = lane; i < n / 2; i += hb_oklab_lanes) {
+            for (uint i = lane; i < n / 2; i += hb_native_lanes) {
                 // Each power-of-two gap inserts a zero bit in the address.
                 uint left = i + (i & ~(gap - 1u));
                 uint right = left + gap;
                 float4 a = scratch[left], b = scratch[right];
                 bool swap = (left & width) != 0 ?
-                    hb_oklab_less(a, b, axis) : hb_oklab_less(b, a, axis);
+                    hb_native_less(a, b, axis) : hb_native_less(b, a, axis);
                 if (swap) {
                     scratch[left] = b;
                     scratch[right] = a;
@@ -199,28 +206,28 @@ static void hb_oklab_sort(Scratch scratch, uint size, uint axis, uint lane,
     }
 }
 
-struct HBOKNode {
-    HBOKBox box;
+struct HBNativeNode {
+    HBNativeBox box;
     uint child;
 };
 
-constant uint hb_oklab_levels = 15;
-constant uint hb_oklab_rank_bins = 2048;
+constant uint hb_native_levels = 15;
+constant uint hb_native_rank_bins = 2048;
 
-static uint hb_oklab_rank(float score)
+static uint hb_native_rank(float score)
 {
     return as_type<uint>(score) >> 20;
 }
 
 /* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
-kernel void heckbert_oklab_prune(constant HBOklabParams &p [[buffer(4)]],
+kernel void heckbert_native_prune(constant HBOklabParams &p [[buffer(4)]],
     device atomic_uint *levels [[buffer(11)]],
     device atomic_uint *ranks [[buffer(13)]],
     uint lane [[thread_index_in_simdgroup]],
     uint simd_width [[threads_per_simdgroup]])
 {
-    uint stride = hb_oklab_rank_bins / simd_width;
-    uint top = hb_oklab_rank_bins - lane * stride;
+    uint stride = hb_native_rank_bins / simd_width;
+    uint top = hb_native_rank_bins - lane * stride;
     uint bottom = top - stride;
     uint total = 0;
     for (uint i = bottom; i < top; ++i)
@@ -231,7 +238,7 @@ kernel void heckbert_oklab_prune(constant HBOklabParams &p [[buffer(4)]],
         --i;
         found += atomic_load_explicit(ranks + i, memory_order_relaxed);
         if (found >= p.limit) {
-            atomic_store_explicit(levels + hb_oklab_levels * 4u, i,
+            atomic_store_explicit(levels + hb_native_levels * 4u, i,
                 memory_order_relaxed);
             return;
         }
@@ -239,11 +246,11 @@ kernel void heckbert_oklab_prune(constant HBOklabParams &p [[buffer(4)]],
 }
 
 /* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
-kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
+kernel void heckbert_native_split(device atomic_uint *result [[buffer(3)]],
     constant HBOklabParams &p [[buffer(4)]],
     device float4 *points [[buffer(5)]],
     device float4 *work [[buffer(6)]],
-    device HBOKNode *nodes [[buffer(9)]],
+    device HBNativeNode *nodes [[buffer(9)]],
     device uint *frontier [[buffer(10)]],
     device atomic_uint *levels [[buffer(11)]],
     constant uint &level [[buffer(12)]],
@@ -258,17 +265,17 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
     if (count <= p.limit ||
             atomic_load_explicit(result + 1, memory_order_relaxed))
         return;
-    threadgroup HBOKMoments prefix[hb_oklab_lanes];
+    threadgroup HBNativeMoments prefix[hb_native_lanes];
     threadgroup float4 small[256];
-    threadgroup float3 lows[hb_oklab_lanes], highs[hb_oklab_lanes];
-    threadgroup float scores[hb_oklab_lanes];
-    threadgroup uint cuts[hb_oklab_lanes], axis;
-    threadgroup float2 children[hb_oklab_lanes];
+    threadgroup float3 lows[hb_native_lanes], highs[hb_native_lanes];
+    threadgroup float scores[hb_native_lanes];
+    threadgroup uint cuts[hb_native_lanes], axis;
+    threadgroup float2 children[hb_native_lanes];
     uint current = level == 0 ? 0u : frontier[(level & 1u) * p.count + group];
-    HBOKBox box = level == 0 ? HBOKBox{0u, count, 0.0f}
+    HBNativeBox box = level == 0 ? HBNativeBox{0u, count, 0.0f}
                             : nodes[current].box;
-    if (level != 0 && hb_oklab_rank(box.score) <
-            atomic_load_explicit(levels + hb_oklab_levels * 4u,
+    if (level != 0 && hb_native_rank(box.score) <
+            atomic_load_explicit(levels + hb_native_levels * 4u,
                 memory_order_relaxed))
         return;
     device float4 *scratch = work + 2u * box.start;
@@ -280,7 +287,7 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
         }
     }
     float3 lo(INFINITY), hi(-INFINITY);
-    for (uint i = lane; i < box.size; i += hb_oklab_lanes) {
+    for (uint i = lane; i < box.size; i += hb_native_lanes) {
         float4 point = points[box.start + i];
         if (local) small[i] = point;
         else scratch[i] = point;
@@ -295,49 +302,53 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
     }
     threadgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
     if (lane == 0) {
-        for (uint i = 1; i < hb_oklab_lanes / simd_width; ++i) {
+        for (uint i = 1; i < hb_native_lanes / simd_width; ++i) {
             lo = min(lo, lows[i]);
             hi = max(hi, highs[i]);
         }
-        float3 widths = hi - lo;
+        // CPU normalization divides by the channel range, then cancels
+        // that range in the default SSE and widest-axis weights.
+        float3 widths = (hi - lo) *
+            float3(1.0f, p.chroma_weight, p.chroma_weight);
         axis = widths.y > widths.x ? 1 : 0;
         if (widths.z > widths[axis]) axis = 2;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (local) hb_oklab_sort(small, box.size, axis, lane,
+    if (local) hb_native_sort(small, box.size, axis, lane,
         mem_flags::mem_threadgroup);
-    else hb_oklab_sort(scratch, box.size, axis, lane, mem_flags::mem_device);
-    uint span = (box.size + hb_oklab_lanes - 1) / hb_oklab_lanes;
+    else hb_native_sort(scratch, box.size, axis, lane, mem_flags::mem_device);
+    uint span = (box.size + hb_native_lanes - 1) / hb_native_lanes;
     uint begin = min(lane * span, box.size);
     uint end = min(begin + span, box.size);
-    HBOKMoments accum = {long4(0), long4(0)};
+    HBNativeMoments accum = {long4(0), long4(0)};
     for (uint i = begin; i < end; ++i) {
         float4 point = local ? small[i] : scratch[i];
         points[box.start + i] = point;
-        accum = hb_oklab_sum(accum, hb_oklab_moments(point));
+        accum = hb_native_sum(accum, hb_native_moments(point));
     }
     // Each SIMD group builds an exact local prefix. Only group totals
     // cross the threadgroup, so small boxes need no shared prefix scan.
-    HBOKMoments inclusive = {
-        hb_oklab_simd_scan(accum.sums), hb_oklab_simd_scan(accum.squares)
+    HBNativeMoments inclusive = {
+        hb_native_simd_scan(accum.sums), hb_native_simd_scan(accum.squares)
     };
     if (simd_lane + 1u == simd_width) prefix[simd_group] = inclusive;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    HBOKMoments total = {long4(0), long4(0)};
-    HBOKMoments left = hb_oklab_difference(inclusive, accum);
+    HBNativeMoments total = {long4(0), long4(0)};
+    HBNativeMoments left = hb_native_difference(inclusive, accum);
     uint groups = (box.size + span * simd_width - 1u) / (span * simd_width);
     for (uint i = 0; i < groups; ++i) {
-        total = hb_oklab_sum(total, prefix[i]);
-        if (i < simd_group) left = hb_oklab_sum(left, prefix[i]);
+        total = hb_native_sum(total, prefix[i]);
+        if (i < simd_group) left = hb_native_sum(left, prefix[i]);
     }
+    float chroma_squared = p.chroma_weight * p.chroma_weight;
     float best = INFINITY;
     uint cut = 0;
     float2 best_sse(0);
     for (uint i = begin; i < end && i + 1 < box.size; ++i) {
-        left = hb_oklab_sum(left, hb_oklab_moments(local ? small[i] : scratch[i]));
-        float a = i == 0 ? 0.0f : hb_oklab_score(left);
+        left = hb_native_sum(left, hb_native_moments(local ? small[i] : scratch[i]));
+        float a = i == 0 ? 0.0f : hb_native_score(left, chroma_squared);
         float b = i + 2 == box.size ? 0.0f :
-            hb_oklab_score(hb_oklab_difference(total, left));
+            hb_native_score(hb_native_difference(total, left), chroma_squared);
         float score = a + b;
         if (score < best) {
             best = score;
@@ -355,7 +366,7 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (lane == 0) {
         uint winner = 0;
-        for (uint i = 1; i < hb_oklab_lanes / simd_width; ++i)
+        for (uint i = 1; i < hb_native_lanes / simd_width; ++i)
             if (scores[i] < scores[winner]) winner = i;
         // Keep the earliest minimum in the GPU score order.
         uint lower = cuts[winner];
@@ -365,24 +376,24 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
             return;
         }
         float2 errors = children[winner];
-        HBOKBox a = {box.start, lower, errors.x};
-        HBOKBox b = {box.start + lower, box.size - lower, errors.y};
+        HBNativeBox a = {box.start, lower, errors.x};
+        HBNativeBox b = {box.start + lower, box.size - lower, errors.y};
         uint index = atomic_fetch_add_explicit(result + 2, 2u,
             memory_order_relaxed);
         nodes[current].child = index;
         nodes[index] = {a, 0u};
         nodes[index + 1u] = {b, 0u};
-        if (level + 1u < hb_oklab_levels) {
+        if (level + 1u < hb_native_levels) {
             uint next = ((level + 1u) & 1u) * p.count;
             if (a.size > 1) {
-                atomic_fetch_add_explicit(ranks + hb_oklab_rank(a.score),
+                atomic_fetch_add_explicit(ranks + hb_native_rank(a.score),
                     1u, memory_order_relaxed);
                 uint slot = atomic_fetch_add_explicit(
                     levels + (level + 1u) * 4u, 1u, memory_order_relaxed);
                 frontier[next + slot] = index;
             }
             if (b.size > 1) {
-                atomic_fetch_add_explicit(ranks + hb_oklab_rank(b.score),
+                atomic_fetch_add_explicit(ranks + hb_native_rank(b.score),
                     1u, memory_order_relaxed);
                 uint slot = atomic_fetch_add_explicit(
                     levels + (level + 1u) * 4u, 1u, memory_order_relaxed);
@@ -417,7 +428,7 @@ static uint oklab_rgb101_channel(float value, constant const float *edges,
 
 // Publish the original coordinates alongside the certified codes. If the
 // host corrects a representative, its stale codes cannot escape validation.
-static void hb_oklab_output(float3 p,
+static void hb_native_output(float3 p,
     device oklab_rgb101_entry &entry, constant const float *edges)
 {
     entry.code = 0;
@@ -443,12 +454,12 @@ static void hb_oklab_output(float3 p,
 }
 
 /* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
-kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
+kernel void heckbert_native_select(device atomic_uint *result [[buffer(3)]],
     constant HBOklabParams &p [[buffer(4)]],
     device float4 *points [[buffer(5)]],
     device float4 *scratch [[buffer(6)]],
     device packed_float3 *palette [[buffer(7)]],
-    device const HBOKNode *nodes [[buffer(9)]],
+    device const HBNativeNode *nodes [[buffer(9)]],
     device oklab_rgb101_entry *output [[buffer(15)]],
     constant const float *edges [[buffer(16)]],
     uint lane [[thread_index_in_threadgroup]],
@@ -459,21 +470,22 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
         return;
     uint limit = min(count, p.limit);
     // The omitted register and any later added entries have no GPU codes.
-    for (uint i = limit + lane; i < 256; i += hb_oklab_lanes)
+    for (uint i = limit + lane; i < 256; i += hb_native_lanes)
         output[i].code = 0;
     if (count <= limit) {
-        for (uint i = lane; i < count; i += hb_oklab_lanes) scratch[i] = points[i];
-        hb_oklab_sort(scratch, count, 0, lane, mem_flags::mem_device);
-        for (uint i = lane; i < count; i += hb_oklab_lanes) {
+        for (uint i = lane; i < count; i += hb_native_lanes) scratch[i] = points[i];
+        hb_native_sort(scratch, count, 0, lane, mem_flags::mem_device);
+        for (uint i = lane; i < count; i += hb_native_lanes) {
             float3 color = scratch[i].xyz;
             palette[i] = packed_float3(color);
-            hb_oklab_output(color, output[i], edges);
+            if (p.oklab) hb_native_output(color, output[i], edges);
+            else output[i].code = 0;
         }
         return;
     }
 
-    threadgroup HBOKNode open[256];
-    threadgroup uint candidates[hb_oklab_lanes], fail;
+    threadgroup HBNativeNode open[256];
+    threadgroup uint candidates[hb_native_lanes], fail;
     if (lane == 0) {
         open[0] = nodes[0];
         fail = 0;
@@ -482,10 +494,10 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
     for (uint size = 1; size < limit; ++size) {
         uint best = ~0u;
         float score = -INFINITY;
-        for (uint i = lane; i < size; i += hb_oklab_lanes) {
-            HBOKBox box = open[i].box;
+        for (uint i = lane; i < size; i += hb_native_lanes) {
+            HBNativeBox box = open[i].box;
             if (box.size > 1 && (best == ~0u ||
-                    hb_oklab_box_before(box, open[best].box))) {
+                    hb_native_box_before(box, open[best].box))) {
                 best = i;
                 score = box.score;
             }
@@ -500,10 +512,10 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
         threadgroup_barrier(mem_flags::mem_threadgroup);
         if (lane == 0) {
             uint ready = ~0u;
-            for (uint g = 0; g < hb_oklab_lanes / simd_width; ++g) {
+            for (uint g = 0; g < hb_native_lanes / simd_width; ++g) {
                 uint i = candidates[g];
                 if (i != ~0u && (ready == ~0u ||
-                        hb_oklab_box_before(open[i].box, open[ready].box))) {
+                        hb_native_box_before(open[i].box, open[ready].box))) {
                     ready = i;
                 }
             }
@@ -522,12 +534,12 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
             return;
         }
     }
-    for (uint index = lane; index < limit; index += hb_oklab_lanes) {
-        HBOKNode node = open[index];
-        HBOKBox b = node.box;
+    for (uint index = lane; index < limit; index += hb_native_lanes) {
+        HBNativeNode node = open[index];
+        HBNativeBox b = node.box;
         uint i = 0;
         for (uint j = 0; j < limit; ++j)
-            i += hb_oklab_box_before(open[j].box, b);
+            i += hb_native_box_before(open[j].box, b);
         long3 sum(0);
         uint mass = 0;
         for (uint j = 0; j < b.size; ++j) {
@@ -536,9 +548,10 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
             sum += long3(point.xyz * 0x1p46f) * long(w);
             mass += w;
         }
-        HBOKPair mean = hb_oklab_div(hb_oklab_pair(sum), float(mass));
+        HBNativePair mean = hb_native_div(hb_native_pair(sum), float(mass));
         palette[i] = packed_float3(mean.hi);
-        hb_oklab_output(mean.hi, output[i], edges);
+        if (p.oklab) hb_native_output(mean.hi, output[i], edges);
+        else output[i].code = 0;
     }
 }
 #else

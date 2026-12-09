@@ -339,8 +339,9 @@ sixel_palette_build_kmedoids_float32_dispatch(
 }
 
 static SIXELSTATUS
-sixel_palette_replace_heckbert_oklab(sixel_palette_t *palette,
-    void const *data, unsigned int length, sixel_allocator_t *allocator)
+sixel_palette_replace_heckbert_native(sixel_palette_t *palette,
+    void const *data, unsigned int length, int pixelformat,
+    sixel_allocator_t *allocator)
 {
 #if defined(HAVE_METAL)
     sixel_palette_storage_t *storage;
@@ -355,8 +356,8 @@ sixel_palette_replace_heckbert_oklab(sixel_palette_t *palette,
     context = SIXEL_PALETTE_CONTEXT(palette);
     attempt = context->attempt;
     if (attempt == NULL ||
-            (attempt->metal_oklab_input == NULL &&
-             !attempt->metal_oklab_samples) ||
+            (attempt->metal_heckbert_input == NULL &&
+             !attempt->metal_heckbert_samples) ||
             context->force_palette || context->use_reversible ||
             context->method_for_largest != SIXEL_LARGE_NORM ||
             (context->method_for_rep != SIXEL_REP_AUTO &&
@@ -367,9 +368,9 @@ sixel_palette_replace_heckbert_oklab(sixel_palette_t *palette,
             !attempt->heckbert.cut_sse || !attempt->heckbert.order_sse ||
             attempt->heckbert.weights[0] != 0.0)
         return SIXEL_FALSE;
-    status = sixel_palette_heckbert_metal_oklab(attempt->metal_oklab_input,
-        data, attempt->metal_oklab_grid,
-        length / (3u * sizeof(float)), storage->requested_colors,
+    status = sixel_palette_heckbert_metal_native(attempt->metal_heckbert_input,
+        data, attempt->metal_heckbert_grid,
+        length / (3u * sizeof(float)), pixelformat, storage->requested_colors,
         context->method_for_rep != SIXEL_REP_AVERAGE_PIXELS,
         &metal, &entries, &colors, &distinct);
     if (status != SIXEL_OK) return status;
@@ -387,12 +388,13 @@ sixel_palette_replace_heckbert_oklab(sixel_palette_t *palette,
     storage->original_colors = distinct;
     for (i = 0; i < colors * 3u; ++i)
         storage->entries[i] = sixel_pixelformat_float_channel_to_byte(
-            SIXEL_PIXELFORMAT_OKLABFLOAT32, (int)(i % 3u), entries[i]);
+            pixelformat, (int)(i % 3u), entries[i]);
     return SIXEL_OK;
 #else
     (void)palette;
     (void)data;
     (void)length;
+    (void)pixelformat;
     (void)allocator;
     return SIXEL_FALSE;
 #endif
@@ -437,9 +439,12 @@ sixel_palette_build_heckbert_dispatch(sixel_palette_t *palette,
     }
 
     context = SIXEL_PALETTE_CONTEXT(palette);
-    if (pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32) {
-        status = sixel_palette_replace_heckbert_oklab(palette, data, length,
-                                                     work_allocator);
+    if (pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 ||
+            pixelformat == SIXEL_PIXELFORMAT_CIELABFLOAT32 ||
+            pixelformat == SIXEL_PIXELFORMAT_DIN99DFLOAT32 ||
+            pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32) {
+        status = sixel_palette_replace_heckbert_native(palette, data, length,
+            pixelformat, work_allocator);
         if (status != SIXEL_FALSE) return status;
     }
     request.data = data;

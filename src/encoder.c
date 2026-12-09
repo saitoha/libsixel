@@ -708,9 +708,9 @@ struct sixel_palette_build_request {
     int gpu_policy;
     int gpu_apply_policy;
 #if defined(HAVE_METAL)
-    void *metal_oklab_input;
-    sixel_filter_sample_grid_t metal_oklab_grid;
-    int metal_oklab_samples;
+    void *metal_heckbert_input;
+    sixel_filter_sample_grid_t metal_heckbert_grid;
+    int metal_heckbert_samples;
 #endif
     int heckbert_cut;
     int heckbert_cut_override;
@@ -8978,15 +8978,6 @@ sixel_encoder_palette_job_launch(sixel_palette_async_job_t *job,
         job->failure_stage = SIXEL_PALETTE_JOB_FAILURE_INIT;
         return status;
     }
-#if defined(HAVE_METAL)
-    /* The worker runs before the converted application frame is ready.
-     * Its compact samples carry the exact clustering coordinates. */
-    job->request->metal_oklab_samples =
-        sixel_encoder_oklab_metal_delta(encoder) &&
-        job->request->clustering->space == SIXEL_COLORSPACE_OKLAB &&
-        (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
-         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
-#endif
     sixel_encoder_clear_dither_cache(encoder);
 
     /*
@@ -10824,6 +10815,17 @@ sixel_palette_build_request_new(sixel_palette_build_request_t **out,
     request->force_palette = encoder->force_palette;
     request->gpu_palette_threshold = encoder->gpu_palette_threshold;
     request->gpu_policy = encoder->gpu_policy;
+#if defined(HAVE_METAL)
+    /* Compact clustering samples do not depend on the apply provider.
+     * The sRGB resident planner owns its own sampling and solver. */
+    request->metal_heckbert_samples = encoder->playback_attached &&
+        !request->from_map_image && !request->source_alpha_key &&
+        encoder->prefer_float32 && request->clustering->space !=
+            SIXEL_COLORSPACE_SRGB &&
+        encoder->working_icc == NULL && request->clustering_icc == NULL &&
+        (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
+#endif
     request->gpu_apply_policy = sixel_encoder_gpu_apply_policy(encoder,
         request->native_palette);
     request->heckbert_cut = encoder->heckbert_cut;
@@ -11930,10 +11932,10 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
     /* The Metal histogram observes the converted frame before any
      * sample-only adjustment to the clustering coordinates. */
     if (!cluster_target && !colors_config.copy_payload) {
-        build_attempt.metal_oklab_input = request->metal_oklab_input;
-        if (request->metal_oklab_input != NULL)
-            build_attempt.metal_oklab_grid = &request->metal_oklab_grid;
-        build_attempt.metal_oklab_samples = request->metal_oklab_samples;
+        build_attempt.metal_heckbert_input = request->metal_heckbert_input;
+        if (request->metal_heckbert_input != NULL)
+            build_attempt.metal_heckbert_grid = &request->metal_heckbert_grid;
+        build_attempt.metal_heckbert_samples = request->metal_heckbert_samples;
     }
 #endif
     status = sixel_dither_initialize_with_palette_attempt(
@@ -12453,7 +12455,7 @@ sixel_encoder_prepare_palette(
             sampling.quality_mode = encoder->quality_mode;
             sampling.palette_sample_override = encoder->palette_sample_override;
             sampling.palette_sample_target = encoder->palette_sample_target;
-            grid = &request->metal_oklab_grid;
+            grid = &request->metal_heckbert_grid;
             sixel_filter_sample_plan_grid(&sampling,
                 sixel_frame_get_width(oklab_work),
                 sixel_frame_get_height(oklab_work), grid);
@@ -12462,7 +12464,7 @@ sixel_encoder_prepare_palette(
             if (grid->columns == (unsigned)sixel_frame_get_width(frame) &&
                     grid->rows <= (unsigned)sixel_frame_get_height(frame)) {
                 pixels = sixel_frame_get_pixels(oklab_work);
-                request->metal_oklab_input =
+                request->metal_heckbert_input =
                     sixel_frame_metal_pixels(oklab_work, pixels);
             }
         }
