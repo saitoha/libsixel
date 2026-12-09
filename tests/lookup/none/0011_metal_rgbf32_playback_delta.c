@@ -30,8 +30,9 @@ typedef struct playback_delta_result {
 
 /* Compare the palette objective independent of palette slot order. */
 static double
-playback_oklab_error(const float *input, unsigned int count,
-                     const float *palette, unsigned int colors)
+playback_heckbert_error(const float *input, unsigned int count,
+                     const float *palette, unsigned int colors,
+                     double chroma_squared)
 {
     double total, best, error, delta;
     unsigned int i, j, c;
@@ -43,7 +44,7 @@ playback_oklab_error(const float *input, unsigned int count,
             error = 0.0;
             for (c = 0; c < 3; ++c) {
                 delta = (double)input[3u * i + c] - palette[3u * j + c];
-                error += delta * delta;
+                error += delta * delta * (c == 0 ? 1.0 : chroma_squared);
             }
             if (error < best) best = error;
         }
@@ -53,46 +54,56 @@ playback_oklab_error(const float *input, unsigned int count,
 }
 
 static int
-playback_delta_oklab_heckbert(unsigned int count, unsigned int limit)
+playback_delta_native_heckbert(unsigned int count, unsigned int limit,
+                               int pixelformat)
 {
-    float input[8192 * 3], *output, spacing;
+    float input[8192 * 3], *output, spacing, chroma;
     unsigned int i, channel, colors, distinct, certified, code;
     uint32_t random;
     void *storage;
-    double coordinates[3], rgb[3], error;
+    double coordinates[3], rgb[3], error, chroma_squared;
     sixel_heckbert_oklab_rgb101_t const *gpu_codes;
     sixel_dither_t *cpu;
     sixel_palette_float32_entries_view_t view;
     SIXELSTATUS status;
-    int ok;
+    int ok, oklab;
 
-    /* The small fixture has overlapping box priorities near singleton SSE. */
+    /* Exercise close priorities and the native signed coordinate ranges. */
     random = 5u;
+    oklab = pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32;
     spacing = count == 8192u ? 0x1p-16f : 0x1p-12f;
+    chroma = pixelformat == SIXEL_PIXELFORMAT_CIELABFLOAT32 ? 6.0f :
+        pixelformat == SIXEL_PIXELFORMAT_DIN99DFLOAT32 ? 4.0f : 1.0f;
+    chroma_squared = oklab ? 1.0 : 0.25;
     for (i = 0; i < count; ++i) {
         random = 1664525u * random + 1013904223u;
         input[3u * i] = 0.375f + (float)i * spacing;
-        input[3u * i + 1u] = (float)(random >> 8u) * 0x1p-25f - 0.25f;
+        input[3u * i + 1u] = ((float)(random >> 8u) * 0x1p-25f - 0.25f) *
+            chroma;
         random = 1664525u * random + 1013904223u;
-        input[3u * i + 2u] = (float)(random >> 8u) * 0x1p-25f - 0.25f;
+        input[3u * i + 2u] = ((float)(random >> 8u) * 0x1p-25f - 0.25f) *
+            chroma;
     }
     status = sixel_dither_new(&cpu, limit, NULL);
     if (status != SIXEL_OK) return 1;
     status = sixel_dither_initialize(cpu, (unsigned char *)input, count, 1,
-        SIXEL_PIXELFORMAT_OKLABFLOAT32, SIXEL_LARGE_NORM,
+        pixelformat, SIXEL_LARGE_NORM,
         SIXEL_REP_AVERAGE_COLORS, SIXEL_QUALITY_FULL);
     if (status == SIXEL_OK)
         status = cpu->palette->vtbl->get_entries_float32(cpu->palette, &view);
     storage = NULL;
     if (status == SIXEL_OK)
-        status = sixel_palette_heckbert_metal_oklab(NULL, input, NULL,
-            count, limit, 1, &storage, &output, &colors, &distinct);
+        status = sixel_palette_heckbert_metal_native(NULL, input, NULL,
+            count, pixelformat, limit, 1, &storage, &output, &colors,
+            &distinct);
     ok = status == SIXEL_OK && colors == limit && distinct == count &&
         view.entry_count == limit;
     certified = 0;
     if (ok) {
-        error = playback_oklab_error(input, count, view.entries, limit);
-        ok = playback_oklab_error(input, count, output, limit) <= 1.001 * error;
+        error = playback_heckbert_error(input, count, view.entries, limit,
+            chroma_squared);
+        ok = playback_heckbert_error(input, count, output, limit,
+            chroma_squared) <= 1.001 * error;
         gpu_codes = (void const *)(output + SIXEL_PALETTE_MAX * 3u);
         for (i = 0; i < limit; ++i) {
             for (channel = 0; channel < 3; ++channel) {
@@ -119,7 +130,7 @@ playback_delta_oklab_heckbert(unsigned int count, unsigned int limit)
     }
     if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
     sixel_dither_unref(cpu);
-    return ok && certified != 0 ? 0 : 1;
+    return ok && (oklab ? certified != 0 : certified == 0) ? 0 : 1;
 }
 
 static void
@@ -420,9 +431,17 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     if (argc > 1 && strcmp(argv[1], "oklab-heckbert") == 0)
-        return playback_delta_oklab_heckbert(8192, 32);
+        return playback_delta_native_heckbert(8192, 32,
+            SIXEL_PIXELFORMAT_OKLABFLOAT32);
     if (argc > 1 && strcmp(argv[1], "oklab-heckbert-close-ranks") == 0)
-        return playback_delta_oklab_heckbert(24, 16);
+        return playback_delta_native_heckbert(24, 16,
+            SIXEL_PIXELFORMAT_OKLABFLOAT32);
+    if (argc > 1 && strcmp(argv[1], "lab-heckbert") == 0)
+        return playback_delta_native_heckbert(8192, 32,
+            SIXEL_PIXELFORMAT_CIELABFLOAT32);
+    if (argc > 1 && strcmp(argv[1], "din99d-heckbert") == 0)
+        return playback_delta_native_heckbert(8192, 32,
+            SIXEL_PIXELFORMAT_DIN99DFLOAT32);
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,

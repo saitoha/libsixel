@@ -10319,4 +10319,6 @@ EXTRA_DIST += palette/kmeans/0130_metal_float32_resident_snap.t \
     palette/heckbert/0164_metal_float32_resident_soft_cover_grow.t \
     palette/heckbert/0165_metal_float32_resident_ward.t \
     palette/heckbert/0166_metal_float32_oklab_sse.t \
-    palette/heckbert/0167_metal_float32_oklab_close_ranks.t
+    palette/heckbert/0167_metal_float32_oklab_close_ranks.t \
+    palette/heckbert/0168_metal_float32_cielab_sse.t \
+    palette/heckbert/0169_metal_float32_din99d_sse.t
