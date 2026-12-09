@@ -2644,6 +2644,41 @@ sixel_heckbert_box_sse(tupletable2 table, unsigned int start,
     return sixel_heckbert_sse(sums, squares, population, depth);
 }
 
+#if defined(HAVE_METAL)
+int
+sixel_palette_heckbert_oklab_reference_cut(float const *points,
+    unsigned int size, unsigned int expected, double children[2])
+{
+    union {
+        sixel_heckbert_tuple_t tuple;
+        struct {
+            unsigned int value;
+            double components[3];
+        } storage;
+    } entries[SIXEL_HECKBERT_OKLAB_REPAIR_LIMIT];
+    sixel_heckbert_tuple_t *table[SIXEL_HECKBERT_OKLAB_REPAIR_LIMIT];
+    tupletable2 box;
+    double weights[4];
+    unsigned int i, c, cut, population;
+
+    if (size < 2u || size > SIXEL_HECKBERT_OKLAB_REPAIR_LIMIT ||
+            expected == 0u || expected >= size)
+        return 0;
+    sixel_heckbert_axis_weights(SIXEL_PIXELFORMAT_OKLABFLOAT32,
+        SIXEL_LARGE_NORM, NULL, weights);
+    for (i = 0; i < size; ++i) {
+        entries[i].storage.value = (unsigned int)points[4u * i + 3u];
+        for (c = 0; c < 3u; ++c)
+            entries[i].storage.components[c] = (double)points[4u*i+c] * 255.0;
+        table[i] = &entries[i].tuple;
+    }
+    box = (tupletable2){size, table, 1};
+    (void)sixel_heckbert_box_sse(box, 0, size, 3, weights, &cut,
+        &population, children);
+    return cut == expected;
+}
+#endif
+
 /*
  * Detect partitions that would produce an empty or nearly-empty child box.
  * splitBox retries with fallback axes when this returns true.

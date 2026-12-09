@@ -2,6 +2,10 @@
 /* Test variable prefix: policy_ */
 /* Private algorithm contracts use an isolated copy of the production code.
  * Symbol isolation also supports the amalgamated test runner. */
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#endif
+
 #include "src/filter-factory-binning.h"
 #include "src/palette-heckbert.h"
 #include "src/pixelformat.h"
@@ -50,6 +54,8 @@
 #define sixel_heckbert_sse policy_sixel_heckbert_sse
 #define sixel_heckbert_box_sse policy_sixel_heckbert_box_sse
 #define sixel_heckbert_box_sse_neon3 policy_sixel_heckbert_box_sse_neon3
+#define sixel_palette_heckbert_oklab_reference_cut \
+    policy_sixel_palette_heckbert_oklab_reference_cut
 #define sixel_palette_heckbert_split_is_degenerate \
     policy_sixel_palette_heckbert_split_is_degenerate
 #define sixel_palette_heckbert_split_attempt \
@@ -80,6 +86,7 @@
 #define findBoxBoundariesAndWeightAvx2 \
     policy_findBoxBoundariesAndWeightAvx2
 #include "src/palette-heckbert.c"
+#undef sixel_palette_heckbert_oklab_reference_cut
 #undef sixel_heckbert_box_sse_avx2
 #undef sixel_heckbert_error_avx2
 #undef findBoxBoundariesAndWeightAvx2

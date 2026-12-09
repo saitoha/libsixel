@@ -76,6 +76,7 @@ kernel void heckbert_oklab_compact(device const packed_float3 *input [[buffer(0)
 }
 
 constant uint hb_oklab_lanes = 128;
+constant uint hb_oklab_cut_checks = 8;
 struct HBOKBox {
     uint start, size;
     float score, guard;
@@ -201,7 +202,7 @@ static void hb_oklab_sort(Scratch scratch, uint size, uint axis, uint lane,
 
 struct HBOKNode {
     HBOKBox box;
-    uint child, flags, parent_axis, pad;
+    uint child, flags, parent_axis, parent;
 };
 
 constant uint hb_oklab_levels = 15;
@@ -390,8 +391,8 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
             memory_order_relaxed);
         nodes[current].child = index;
         nodes[current].flags = flags;
-        nodes[index] = {a, 0u, 0u, axis, 0u};
-        nodes[index + 1u] = {b, 0u, 0u, axis, 0u};
+        nodes[index] = {a, 0u, 0u, axis, current};
+        nodes[index + 1u] = {b, 0u, 0u, axis, current};
         if (level + 1u < hb_oklab_levels) {
             uint next = ((level + 1u) & 1u) * p.count;
             if (a.size > 1) {
@@ -470,6 +471,7 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
     device packed_float3 *palette [[buffer(7)]],
     device uint4 *ranges [[buffer(8)]],
     device const HBOKNode *nodes [[buffer(9)]],
+    device atomic_uint *levels [[buffer(11)]],
     device oklab_rgb101_entry *output [[buffer(15)]],
     constant const float *edges [[buffer(16)]],
     uint lane [[thread_index_in_threadgroup]],
@@ -494,11 +496,16 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
     }
 
     threadgroup HBOKNode open[256];
-    threadgroup uint candidates[hb_oklab_lanes], fail;
+    threadgroup uint candidates[hb_oklab_lanes], fail, order_overlap;
+    threadgroup uint cut_checks;
+    threadgroup float split_floor;
     threadgroup float upper_best[hb_oklab_lanes], upper_other[hb_oklab_lanes];
     if (lane == 0) {
         open[0] = nodes[0];
         fail = 0;
+        order_overlap = 0;
+        cut_checks = 0;
+        split_floor = INFINITY;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     for (uint size = 1; size < limit; ++size) {
@@ -548,16 +555,35 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
             }
             HBOKNode node = open[ready];
             float lower = node.box.score - node.box.guard;
+            // The root is mandatory and has no scored parent.
+            if (size > 1u) split_floor = min(split_floor, lower);
             for (uint g = 0; g < hb_oklab_lanes / simd_width; ++g) {
                 if (upper_other[g] >= lower ||
                         (g != chosen_group && upper_best[g] >= lower))
-                    fail |= 8u;
+                    order_overlap = 1u;
             }
-            fail |= node.flags;
+            fail |= node.flags & ~4u;
             if (node.child == 0) {
                 fail |= 32u;
             } else {
-                open[ready] = nodes[node.child];
+                HBOKNode left = nodes[node.child];
+                if ((node.flags & 4u) != 0u) {
+                    if (cut_checks >= hb_oklab_cut_checks) {
+                        fail |= 4u;
+                    } else {
+                        // The CPU only verifies this small, sorted box.
+                        // No indirect dispatches use the level buffer
+                        // after selection begins. Reuse it for repairs.
+                        uint at = 2u + cut_checks++ * 2u;
+                        atomic_store_explicit(levels + at,
+                            node.box.start | (node.box.size << 16u),
+                            memory_order_relaxed);
+                        atomic_store_explicit(levels + at + 1u,
+                            left.box.size | (left.parent_axis << 16u),
+                            memory_order_relaxed);
+                    }
+                }
+                open[ready] = left;
                 open[size] = nodes[node.child + 1];
             }
         }
@@ -568,6 +594,26 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
             return;
         }
     }
+    // Split order can differ across disjoint boxes. Certify that the
+    // chosen splits as a set precede every still-open splittable box.
+    if (order_overlap && lane == 0) {
+        for (uint i = 0; i < limit; ++i) {
+            HBOKBox box = open[i].box;
+            if (box.size > 1u && box.score + box.guard >= split_floor) {
+                fail = 8u;
+                break;
+            }
+        }
+        if (fail != 0u)
+            atomic_store_explicit(result + 1, fail, memory_order_relaxed);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (fail != 0u) return;
+
+    if (lane == 0) {
+        atomic_store_explicit(levels, cut_checks, memory_order_relaxed);
+        atomic_store_explicit(levels + 1, order_overlap, memory_order_relaxed);
+    }
     for (uint index = lane; index < limit; index += hb_oklab_lanes) {
         HBOKNode node = open[index];
         HBOKBox b = node.box;
@@ -577,7 +623,7 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
             if (j == index) continue;
             HBOKBox other = open[j].box;
             if (abs(other.score - b.score) <= other.guard + b.guard)
-                reject = 8u;
+                reject = 64u;
             i += hb_oklab_box_before(other, b);
         }
         if (reject != 0)
@@ -596,7 +642,12 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
             <= 0x1p-42f);
         palette[i] = packed_float3(mean.hi);
         hb_oklab_output(mean.hi, output[i], edges);
-        ranges[i] = uint4(b.start, b.size, repair, node.parent_axis);
+        // Reuse the four representative-repair words for final rank
+        // repair. The parent range and axis identify the CPU prefix.
+        HBOKBox parent = nodes[node.parent].box;
+        ranges[i] = uint4(b.start | (parent.start << 16u),
+            b.size | (parent.size << 16u),
+            uint(repair) | reject, node.parent_axis);
     }
 }
 #else

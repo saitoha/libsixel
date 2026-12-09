@@ -26,10 +26,9 @@ typedef struct playback_delta_result {
 } playback_delta_result_t;
 
 static int
-playback_delta_oklab_heckbert(void)
+playback_delta_oklab_heckbert(unsigned int count, unsigned int limit)
 {
-    enum { count = 8192, limit = 32 };
-    float input[count * 3], *output;
+    float input[8192 * 3], *output, spacing;
     unsigned int i, channel, colors, distinct, code_count, certified;
     uint32_t random;
     void *storage;
@@ -42,9 +41,10 @@ playback_delta_oklab_heckbert(void)
 
     /* Keep native, signed coordinates and make every tuple distinct. */
     random = 5u;
+    spacing = count == 8192u ? 0x1p-16f : 0x1p-12f;
     for (i = 0; i < count; ++i) {
         random = 1664525u * random + 1013904223u;
-        input[3u * i] = 0.375f + (float)i * 0x1p-16f;
+        input[3u * i] = 0.375f + (float)i * spacing;
         input[3u * i + 1u] = (float)(random >> 8u) * 0x1p-25f - 0.25f;
         random = 1664525u * random + 1013904223u;
         input[3u * i + 2u] = (float)(random >> 8u) * 0x1p-25f - 0.25f;
@@ -383,7 +383,9 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     if (argc > 1 && strcmp(argv[1], "oklab-heckbert") == 0)
-        return playback_delta_oklab_heckbert();
+        return playback_delta_oklab_heckbert(8192, 32);
+    if (argc > 1 && strcmp(argv[1], "oklab-heckbert-rank") == 0)
+        return playback_delta_oklab_heckbert(24, 16);
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,

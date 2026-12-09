@@ -22,6 +22,7 @@
 #include "palette-cover-metal-float32.h"
 #include "palette-snap-metal-float32.h"
 #include "palette-heckbert-metal-float32.h"
+#include "palette-heckbert.h"
 #include "pixelformat.h"
 #include "timer.h"
 
@@ -762,7 +763,12 @@ end:
     return status;
 }
 
-enum { HB_OKLAB_MAX = 32768, HB_OKLAB_THREADS = 128, HB_OKLAB_LEVELS = 15 };
+enum {
+    HB_OKLAB_MAX = 32768,
+    HB_OKLAB_THREADS = 128,
+    HB_OKLAB_LEVELS = 15,
+    HB_OKLAB_CUT_CHECKS = 8
+};
 
 typedef struct hb_oklab_params {
     uint32_t count, slots, limit, average_colors, width, columns, step;
@@ -889,6 +895,104 @@ hb_oklab_compare_b(const void *a, const void *b)
     return hb_oklab_compare(a, b, 2);
 }
 
+typedef struct hb_oklab_rank_entry {
+    double score;
+    unsigned int slot, start;
+} hb_oklab_rank_entry_t;
+
+static int
+hb_oklab_rank_compare(const void *a, const void *b)
+{
+    hb_oklab_rank_entry_t const *x;
+    hb_oklab_rank_entry_t const *y;
+
+    x = a;
+    y = b;
+    if (x->score != y->score) return x->score > y->score ? -1 : 1;
+    return (x->start > y->start) - (x->start < y->start);
+}
+
+/* The frame and histogram buffers already share host-visible storage.
+ * Bound the access to the parents that require exact CPU evaluation. */
+static int
+hb_oklab_check_parent(const float *points, unsigned int distinct,
+    unsigned int start, unsigned int size, unsigned int cut, unsigned int axis,
+    unsigned int *samples, double children[2])
+{
+    static int (*const compare[])(const void *, const void *) = {
+        hb_oklab_compare_l, hb_oklab_compare_a, hb_oklab_compare_b
+    };
+    float sorted[4u * SIXEL_HECKBERT_OKLAB_REPAIR_LIMIT];
+
+    if (axis > 2u || size > SIXEL_HECKBERT_OKLAB_REPAIR_LIMIT ||
+            start + size > distinct || cut >= size ||
+            size > distinct - *samples)
+        return 0;
+    memcpy(sorted, points + 4u * start, size * 4u * sizeof(float));
+    qsort(sorted, size, 4u * sizeof(float), compare[axis]);
+    *samples += size;
+    return sixel_palette_heckbert_oklab_reference_cut(sorted, size,
+        cut, children);
+}
+
+/* Only overlapping final priority intervals need the CPU reference.
+ * Read those parent slices from the existing mapped histogram and use
+ * the original sort axis and child cut. The certified splits and unrelated
+ * palette slots are left in place. */
+static int
+hb_oklab_repair_rank(float *palette, sixel_heckbert_oklab_rgb101_t *codes,
+    const float *points, const uint32_t *ranges, unsigned int count,
+    unsigned int distinct, unsigned int *repairs, unsigned int *samples)
+{
+    hb_oklab_rank_entry_t ranked[SIXEL_PALETTE_MAX];
+    double scores[SIXEL_PALETTE_MAX], children[2];
+    unsigned int slots[SIXEL_PALETTE_MAX];
+    unsigned char scored[SIXEL_PALETTE_MAX] = {0};
+    float colors[3u * SIXEL_PALETTE_MAX];
+    sixel_heckbert_oklab_rgb101_t wire[SIXEL_PALETTE_MAX];
+    unsigned int i, j, n, start, parent, size, cut, axis, next;
+
+    n = 0;
+    for (i = 0; i < count; ++i) {
+        if ((ranges[4u * i + 2u] & 64u) == 0u) continue;
+        start = ranges[4u * i] & 0xffffu;
+        if (!scored[i]) {
+            parent = ranges[4u * i] >> 16u;
+            size = ranges[4u * i + 1u] >> 16u;
+            axis = ranges[4u * i + 3u];
+            cut = start == parent ? ranges[4u * i + 1u] & 0xffffu
+                                  : start - parent;
+            if (!hb_oklab_check_parent(points, distinct, parent, size, cut,
+                    axis, samples, children))
+                return 0;
+            for (j = i; j < count; ++j) {
+                if ((ranges[4u * j + 2u] & 64u) != 0u &&
+                        (ranges[4u * j] >> 16u) == parent &&
+                        (ranges[4u * j + 1u] >> 16u) == size) {
+                    scored[j] = 1;
+                    scores[j] = children[(ranges[4u * j] & 0xffffu) !=
+                        parent];
+                }
+            }
+        }
+        slots[n] = i;
+        ranked[n++] = (hb_oklab_rank_entry_t){scores[i], i, start};
+    }
+    qsort(ranked, n, sizeof(*ranked), hb_oklab_rank_compare);
+    for (i = 0; i < n; ++i) {
+        memcpy(colors + 3u * i, palette + 3u * ranked[i].slot,
+            3u * sizeof(float));
+        wire[i] = codes[ranked[i].slot];
+    }
+    for (i = 0; i < n; ++i) {
+        next = slots[i];
+        memcpy(palette + 3u * next, colors + 3u * i, 3u * sizeof(float));
+        codes[next] = wire[i];
+    }
+    *repairs = n;
+    return 1;
+}
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
     sixel_filter_sample_grid_t const *grid, size_t count, unsigned int limit,
@@ -909,11 +1013,13 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
     size_t input_bytes, extra_bytes, palette_bytes, capacity, i, j, c;
     void *storage;
     float *mapped;
-    unsigned int repairs, weight, mass;
+    unsigned int repairs, weight, mass, rank_repairs, rank_samples;
+    unsigned int cut_checks, cut_samples;
+    size_t start, size;
     uint32_t const *result, *ranges;
     uint32_t level, *levels;
     float *points;
-    double sum[3];
+    double sum[3], exact_children[2];
     int native;
 
     if (uncertain != NULL) *uncertain = 0;
@@ -1053,7 +1159,7 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
         sixel_gpu_statistics_record_metal(command);
         if ([command status] != MTLCommandBufferStatusCompleted) goto end;
         result = [hb_oklab_result contents];
-        if (result[0] == 0 || result[1] != 0) {
+        if (result[0] == 0 || (result[1] & ~64u) != 0u) {
             /* Widest-axis, cut and box-priority certification flags. */
             if (uncertain != NULL) *uncertain = (result[1] & 14u) != 0;
             sixel_trace_topic_message("palette_resident",
@@ -1062,18 +1168,36 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
                 1000.0 * (command.GPUEndTime - command.GPUStartTime));
             goto end;
         }
-        repairs = 0;
+        repairs = rank_repairs = rank_samples = cut_samples = 0;
+        cut_checks = result[0] > limit ? levels[0] : 0u;
+        if (cut_checks > HB_OKLAB_CUT_CHECKS) goto end;
+        points = [hb_oklab_points contents];
+        for (i = 0; i < cut_checks; ++i) {
+            start = levels[2u + 2u * i];
+            size = levels[3u + 2u * i];
+            if (!hb_oklab_check_parent(points, result[0], start & 0xffffu,
+                    start >> 16u, size & 0xffffu, size >> 16u,
+                    &cut_samples, exact_children)) {
+                if (uncertain != NULL) *uncertain = 1;
+                sixel_trace_topic_message("palette_resident",
+                    "OKLab cut verification declined distinct=%u"
+                    " check=%u/%u", result[0], (unsigned int)i + 1u,
+                    cut_checks);
+                goto end;
+            }
+        }
         if (result[0] > limit) {
             points = [hb_oklab_points contents];
             ranges = [hb_oklab_ranges contents];
             for (i = 0; i < limit; ++i) {
-                if (!ranges[4u * i + 2u]) continue;
-                qsort(points + 4u * ranges[4u * i], ranges[4u * i + 1u],
+                if ((ranges[4u * i + 2u] & 1u) == 0u) continue;
+                start = ranges[4u * i] & 0xffffu;
+                size = ranges[4u * i + 1u] & 0xffffu;
+                qsort(points + 4u * start, size,
                     4u * sizeof(float), compare[ranges[4u * i + 3u]]);
                 memset(sum, 0, sizeof(sum));
                 mass = 0;
-                for (j = ranges[4u * i]; j < ranges[4u * i] +
-                        ranges[4u * i + 1u]; ++j) {
+                for (j = start; j < start + size; ++j) {
                     weight = average_colors ? 1u : (unsigned)points[4*j+3];
                     for (c = 0; c < 3; ++c)
                         sum[c] += (double)points[4*j+c] * 255.0 * weight;
@@ -1084,6 +1208,20 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
                 ++repairs;
             }
         }
+        rank_samples = cut_samples;
+        if (result[1] == 64u && !hb_oklab_repair_rank(mapped,
+                (void *)(mapped + 3u * SIXEL_PALETTE_MAX),
+                [hb_oklab_points contents], [hb_oklab_ranges contents],
+                limit, result[0], &rank_repairs, &rank_samples)) {
+            if (uncertain != NULL) *uncertain = 1;
+            sixel_trace_topic_message("palette_resident",
+                "OKLab final rank repair declined distinct=%u", result[0]);
+            goto end;
+        }
+        /* Repair still spends part of the CPU budget. Keep the existing
+         * probe cadence for streams that repeatedly need host checks. */
+        if (uncertain != NULL)
+            *uncertain = cut_checks != 0u || rank_repairs != 0u;
         *palette_storage = storage;
         storage = NULL;
         *palette = mapped;
@@ -1091,8 +1229,12 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
         *colors = result[0] < limit ? result[0] : limit;
         sixel_trace_topic_message("palette_resident",
             "LSXHBOK1|distinct=%u|colors=%u|native=%d|repairs=%u|"
-            "extra=%u|gpu_ms=%.3f",
+            "extra=%u|cut_checks=%u|cut_samples=%u|cutoff_checked=%u|"
+            "rank_repairs=%u|rank_samples=%u|gpu_ms=%.3f",
             *distinct, *colors, native, repairs, p.count - p.grid_count,
+            cut_checks, cut_samples, result[0] > limit ? levels[1] : 0u,
+            rank_repairs,
+            rank_samples - cut_samples,
             1000.0 * (command.GPUEndTime - command.GPUStartTime));
         status = SIXEL_OK;
     }
