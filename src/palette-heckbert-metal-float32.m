@@ -11,6 +11,8 @@
 #include <string.h>
 
 #include "compat_stub.h"
+#include "colorspace.h"
+#include "threading.h"
 #include "encoder-body-gpu-metal.h"
 #include "filter-colors-metal-float32.h"
 #include "gpu-palette.h"
@@ -772,7 +774,8 @@ static id<MTLCommandQueue> hb_oklab_queue;
 static id<MTLComputePipelineState> hb_oklab_histogram, hb_oklab_compact;
 static id<MTLComputePipelineState> hb_oklab_split;
 static id<MTLComputePipelineState> hb_oklab_select;
-static id<MTLComputePipelineState> hb_oklab_prune;
+static id<MTLComputePipelineState> hb_oklab_prune, hb_oklab_rgb101;
+static float hb_oklab_rgb101_edges[100];
 static id<MTLBuffer> hb_oklab_input, hb_oklab_extra;
 static id<MTLBuffer> hb_oklab_slots, hb_oklab_weights;
 static id<MTLBuffer> hb_oklab_points, hb_oklab_work, hb_oklab_result;
@@ -786,9 +789,9 @@ hb_oklab_prepare(id<MTLDevice> device)
     static NSString *const names[] = {
         @"heckbert_oklab_histogram", @"heckbert_oklab_compact",
         @"heckbert_oklab_split", @"heckbert_oklab_select",
-        @"heckbert_oklab_prune"
+        @"heckbert_oklab_prune", @"heckbert_oklab_rgb101"
     };
-    id<MTLComputePipelineState> *stages[5];
+    id<MTLComputePipelineState> *stages[6];
     NSMutableString *source;
     MTLCompileOptions *options;
     id<MTLLibrary> library;
@@ -821,7 +824,8 @@ hb_oklab_prepare(id<MTLDevice> device)
     stages[2] = &hb_oklab_split;
     stages[3] = &hb_oklab_select;
     stages[4] = &hb_oklab_prune;
-    for (i = 0; i < 5; ++i) {
+    stages[5] = &hb_oklab_rgb101;
+    for (i = 0; i < 6; ++i) {
         if (*stages[i] != nil) continue;
         function = [library newFunctionWithName:names[i]];
         if (function != nil)
@@ -836,9 +840,12 @@ hb_oklab_prepare(id<MTLDevice> device)
         }
     }
     [library release];
-    if (i != 5 || hb_oklab_split.maxTotalThreadsPerThreadgroup <
+    if (i != 6 || hb_oklab_split.maxTotalThreadsPerThreadgroup <
             HB_OKLAB_THREADS)
         return 0;
+    for (i = 0; i < 100; ++i)
+        hb_oklab_rgb101_edges[i] =
+            (float)sixel_color_decode_srgb(((double)i + 0.5) / 100.0);
     hb_oklab_queue = [device newCommandQueue];
     return hb_oklab_queue != nil;
 }
@@ -900,7 +907,7 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
     id<MTLComputeCommandEncoder> compute;
     hb_oklab_params_t p;
     SIXELSTATUS status;
-    size_t input_bytes, extra_bytes, capacity, i, j, c;
+    size_t input_bytes, extra_bytes, palette_bytes, capacity, i, j, c;
     void *storage;
     float *mapped;
     unsigned int repairs, weight, mass;
@@ -927,6 +934,8 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
     extra_bytes = (count - p.grid_count) * 3u * sizeof(*pixels);
     status = SIXEL_FALSE;
     storage = NULL;
+    runtime = NULL;
+    palette_bytes = SIXEL_PALETTE_MAX * 3u * sizeof(float);
     (void)pthread_mutex_lock(&hb_oklab_lock);
     @autoreleasepool {
         if (sixel_gpu_device_acquire(&runtime) != SIXEL_OK) goto end;
@@ -973,7 +982,8 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
             goto end;
         /* Allow a retained frame to reserve the last palette slot in place. */
         mapped = sixel_gpu_metal_allocate_frame_pixels(
-            SIXEL_PALETTE_MAX * 3u * sizeof(float), &storage, 0);
+            palette_bytes + SIXEL_PALETTE_MAX *
+                sizeof(sixel_heckbert_oklab_rgb101_t), &storage, 0);
         if (mapped == NULL) goto end;
         output = sixel_gpu_metal_frame_input(storage);
         if ([output device] != device) goto end;
@@ -1033,8 +1043,23 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
         [compute dispatchThreadgroups:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(HB_OKLAB_THREADS, 1, 1)];
         [compute endEncoding];
+        compute = [command computeCommandEncoder];
+        if (compute == nil) goto end;
+        [compute setComputePipelineState:hb_oklab_rgb101];
+        [compute setBuffer:hb_oklab_result offset:0 atIndex:3];
+        [compute setBytes:&p.limit length:sizeof(p.limit) atIndex:4];
+        [compute setBuffer:output offset:0 atIndex:7];
+        [compute setBuffer:output offset:palette_bytes atIndex:8];
+        [compute setBytes:hb_oklab_rgb101_edges
+            length:sizeof(hb_oklab_rgb101_edges) atIndex:9];
+        [compute dispatchThreads:MTLSizeMake(SIXEL_PALETTE_MAX, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(
+                hb_oklab_rgb101.threadExecutionWidth, 1, 1)];
+        [compute endEncoding];
         [command commit];
+        sixel_thread_work_end();
         [command waitUntilCompleted];
+        sixel_thread_work_begin();
         sixel_gpu_statistics_record_metal(command);
         if ([command status] != MTLCommandBufferStatusCompleted) goto end;
         result = [hb_oklab_result contents];
@@ -1081,6 +1106,7 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
     }
 end:
     if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
+    if (runtime != NULL) runtime->vtbl->unref(runtime);
     pthread_mutex_unlock(&hb_oklab_lock);
     return status;
 }

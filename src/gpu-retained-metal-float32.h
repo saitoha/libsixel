@@ -33,6 +33,7 @@ typedef struct sixel_gpu_retained_metal_float32_query {
     float const *weights;
     size_t weights_size;
     void const *context;
+    sixel_retained_update_t *retained_update;
     sixel_gpu_retained_metal_float32_solution_t const *solved_diffusion;
 } sixel_gpu_retained_metal_float32_query_t;
 

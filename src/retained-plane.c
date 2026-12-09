@@ -560,6 +560,52 @@ sixel_retained_plane_test_gpu_fault(sixel_retained_plane_interface_t *self,
     return SIXEL_OK;
 }
 
+#if defined(HAVE_METAL)
+/* The same ordered update owns both encoders. Commit still happens through
+ * advance/advance_resolved after the index plane has been published. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_retained_update_metal_encode(sixel_retained_update_t *update,
+    sixel_indexed_frame_t *image, void *command, void *indexes, void *skip)
+{
+    sixel_retained_plane_storage_t *plane;
+    SIXELSTATUS status;
+
+    if (update == NULL) return SIXEL_FALSE;
+    plane = update->plane;
+    sixel_mutex_lock(&plane->gate);
+    if (plane->update != update || update->image != image ||
+            plane->gpu == NULL || plane->gpu_test_fault ||
+            update->staging || update->staged) {
+        sixel_mutex_unlock(&plane->gate);
+        return SIXEL_FALSE;
+    }
+    update->staging = 1;
+    sixel_indexed_frame_acquire_user(image);
+    sixel_mutex_unlock(&plane->gate);
+    status = sixel_retained_metal_encode(plane->gpu, command, indexes, skip);
+    if (status != SIXEL_OK) sixel_retained_update_metal_finish(update, 0);
+    return status;
+}
+
+SIXEL_INTERNAL_API void
+sixel_retained_update_metal_finish(sixel_retained_update_t *update,
+    int completed)
+{
+    sixel_retained_plane_storage_t *plane;
+
+    plane = update->plane;
+    if (completed) {
+        sixel_retained_metal_finish(plane->gpu, update->paint,
+            &update->gpu_stats, 1);
+    }
+    sixel_mutex_lock(&plane->gate);
+    update->staged = completed;
+    update->staging = 0;
+    sixel_mutex_unlock(&plane->gate);
+    sixel_indexed_frame_release_user(update->image);
+}
+#endif
+
 static SIXELSTATUS
 sixel_retained_plane_stage(sixel_retained_plane_interface_t *self,
     sixel_retained_update_t *update)

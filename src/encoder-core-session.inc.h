@@ -68,7 +68,7 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
                     ? graph->prepared->metal_diffusion : NULL);
         case SIXEL_DIFFUSE_A_DITHER:
             return sixel_dither_a_dither_metal_float32_run(dither, graph->run,
-                dither->lut_policy);
+                dither->lut_policy, graph->update);
         case SIXEL_DIFFUSE_X_DITHER:
             return sixel_dither_x_dither_metal_float32_run(dither, graph->run,
                 dither->lut_policy);
@@ -77,7 +77,7 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
                 dither->lut_policy);
         default:
             return sixel_dither_none_metal_float32_run(dither,
-                graph->run, dither->lut_policy);
+                graph->run, dither->lut_policy, graph->update);
         }
     }
 #endif
@@ -979,6 +979,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     graph.rgbf32_dither = rgbf32 ? dither : NULL;
     graph.run = &run;
     graph.prepared = prepared;
+    graph.update = update;
     if (!rgbf32 && prepared->capture == NULL && prepared->solution == NULL &&
             allocation.mode == SIXEL_DITHER_ENCODE_PIPELINE) {
         run.rows_ready = sixel_session_rows;
@@ -1067,7 +1068,6 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     graph.writer = output->writer;
     graph.header = header;
     graph.session = session;
-    graph.update = update;
     (void)sixel_filter_init(&graph.apply_filter, "palette-apply",
         SIXEL_FILTER_KIND_PALETTE_APPLY, sixel_indexed_apply_filter,
         NULL, &graph);

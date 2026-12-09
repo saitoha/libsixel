@@ -186,7 +186,7 @@ sixel_palette_get_hls_rgb101(sixel_palette_t const *palette,
 /* Borrow destination RGB before wire rounding, for the HLS serializer.
  * This is an output copy, not a new working-space palette or public API. */
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_palette_get_output_rgb(sixel_palette_t const *palette,
+sixel_palette_get_output_rgb(sixel_palette_t *palette,
                              float const **entries, unsigned int *count);
 
 /* Cached output interpretation, independent of working coordinates. */

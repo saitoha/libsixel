@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check resident OKLab conversion, FHEDT application and shared retention.
+# Check resident OKLab conversion, FHEDT application and fused retention.
 set -eux
 echo '1..1'
 set -v
@@ -21,7 +21,7 @@ plain='cpu_rechecks=0|lookup=fhedt|dither=none|'
 colors='consumer=colors|backend=metal|source=rgb888|target=oklab-float32|'
 grid='grid backend=metal format=3'
 native='native=1|'
-space='|workspace=oklab'
+space='|workspace=oklab|retain_fused=1'
 retain='consumer=retain|backend=metal|shared=1'
 case "$trace" in
     *"$grid"*"$colors"*"$a"*"$native"*"$space"*"$retain"*\

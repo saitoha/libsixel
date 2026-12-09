@@ -6,6 +6,14 @@
 typedef struct sixel_retained_gpu sixel_retained_gpu_t;
 #if defined(HAVE_METAL)
 SIXEL_INTERNAL_API void sixel_retained_metal_prepare_async(void);
+SIXEL_INTERNAL_API SIXELSTATUS sixel_retained_metal_encode(
+    sixel_retained_gpu_t *, void *, void *, void *);
+SIXEL_INTERNAL_API void sixel_retained_metal_finish(sixel_retained_gpu_t *,
+    unsigned char *, sixel_retained_update_stats_t *, int);
+SIXEL_INTERNAL_API SIXELSTATUS sixel_retained_update_metal_encode(
+    sixel_retained_update_t *, sixel_indexed_frame_t *, void *, void *, void *);
+SIXEL_INTERNAL_API void sixel_retained_update_metal_finish(
+    sixel_retained_update_t *, int);
 #endif
 
 /* Private RetainedPlane execution backend. It owns two canvas allocations,

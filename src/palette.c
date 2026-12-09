@@ -86,6 +86,7 @@
 #include "status.h"
 #include "compat_stub.h"
 #include "timeline-logger.h"
+#include "loader-common.h"
 #include "cms.h"
 #include "colorspace.h"
 #include "pixelformat.h"
@@ -822,6 +823,7 @@ sixel_palette_clear_output(sixel_palette_storage_t *storage)
     storage->output_transform.builtin_space = SIXEL_COLORSPACE_SRGB;
     storage->output_rgb101_count = 0U;
     storage->output_hls_ready = 0;
+    storage->output_oklab_rgb_pending = 0;
 }
 
 static void
@@ -1016,6 +1018,7 @@ sixel_palette_factory_new(sixel_allocator_t *allocator, void **object)
     storage->output_transform.builtin_space = SIXEL_COLORSPACE_SRGB;
     storage->output_rgb101_count = 0U;
     storage->output_hls_ready = 0;
+    storage->output_oklab_rgb_pending = 0;
     storage->output_icc_source = NULL;
     sixel_allocator_ref(allocator);
 
@@ -2070,6 +2073,10 @@ sixel_palette_prepare_output_definition(sixel_palette_t *palette,
     unsigned int index;
     unsigned int channel;
     unsigned int offset;
+#if defined(HAVE_METAL)
+    sixel_heckbert_oklab_rgb101_t const *gpu;
+    unsigned int repaired;
+#endif
 
     if (palette == NULL ||
             (output_colorspace != SIXEL_COLORSPACE_SRGB &&
@@ -2102,6 +2109,45 @@ sixel_palette_prepare_output_definition(sixel_palette_t *palette,
     transform.srgb = NULL;
     transform.device = NULL;
     transform.builtin_space = output_colorspace;
+#if defined(HAVE_METAL)
+    if (storage->metal_entries_float32 != NULL &&
+            source_colorspace == SIXEL_COLORSPACE_OKLAB &&
+            output_colorspace == SIXEL_COLORSPACE_SRGB &&
+            output_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
+            definition == NULL) {
+        gpu = (void const *)(storage->entries_float32 +
+            SIXEL_PALETTE_MAX * 3u);
+        repaired = 0;
+        for (index = 0; index < storage->entry_count; ++index) {
+            offset = index * 3u;
+            if ((gpu[index].code & 0x80000000u) != 0u &&
+                    memcmp(gpu[index].coordinates,
+                           storage->entries_float32 + offset,
+                           sizeof(gpu[index].coordinates)) == 0) {
+                for (channel = 0; channel < 3; ++channel)
+                    codes[offset + channel] =
+                        (unsigned char)(gpu[index].code >> (8u * channel));
+                continue;
+            }
+            for (channel = 0; channel < 3; ++channel)
+                source[channel] = storage->entries_float32[offset + channel];
+            if (!sixel_color_convert_output(output, source,
+                    source_colorspace, output_colorspace))
+                return SIXEL_BAD_INPUT;
+            sixel_palette_output_channels(output, codes + offset,
+                                          output_rgb + offset);
+            ++repaired;
+        }
+        sixel_palette_clear_output(storage);
+        memcpy(storage->output_rgb101, codes, storage->entry_count * 3u);
+        storage->output_rgb101_count = storage->entry_count;
+        storage->output_oklab_rgb_pending = 1;
+        sixel_trace_topic_message("palette_resident",
+            "LSXHBOKRGB1|colors=%u|cpu_rechecks=%u", storage->entry_count,
+            repaired);
+        return SIXEL_OK;
+    }
+#endif
     if (output_definition != SIXEL_PALETTE_OUTPUT_LEGACY) {
         transform.srgb = sixel_cdef_name("srgb");
         transform.device = definition != NULL ? sixel_cdef_clone(definition)
@@ -2416,6 +2462,29 @@ sixel_palette_get_rgb101(sixel_palette_t const *palette,
     return SIXEL_OK;
 }
 
+/* HLS alone needs the unrounded destination RGB. Prepare that view
+ * before handing it to a consumer if the GPU supplied only RGB101. */
+static SIXELSTATUS
+sixel_palette_materialize_output_rgb(sixel_palette_storage_t *storage)
+{
+    double source[3], output[3];
+    unsigned int index, channel;
+    unsigned char codes[3];
+
+    if (!storage->output_oklab_rgb_pending) return SIXEL_OK;
+    for (index = 0; index < storage->output_rgb101_count; ++index) {
+        for (channel = 0; channel < 3; ++channel)
+            source[channel] = storage->entries_float32[3u * index + channel];
+        if (!sixel_color_convert_output(output, source,
+                SIXEL_COLORSPACE_OKLAB, SIXEL_COLORSPACE_SRGB))
+            return SIXEL_BAD_INPUT;
+        sixel_palette_output_channels(output, codes,
+            storage->output_rgb_float + 3u * index);
+    }
+    storage->output_oklab_rgb_pending = 0;
+    return SIXEL_OK;
+}
+
 SIXELSTATUS
 sixel_palette_prepare_hls(sixel_palette_t *palette)
 {
@@ -2434,6 +2503,8 @@ sixel_palette_prepare_hls(sixel_palette_t *palette)
     }
     storage = SIXEL_PALETTE_STORAGE(palette);
     if (!storage->output_hls_ready) {
+        status = sixel_palette_materialize_output_rgb(storage);
+        if (status != SIXEL_OK) return status;
         for (i = 0U; i < count; ++i) {
             for (n = 0; n < 3; ++n) {
                 rgb[n] = storage->output_rgb_float[i * 3U + n];
@@ -2471,7 +2542,7 @@ sixel_palette_get_hls_rgb101(sixel_palette_t const *palette,
 /* HLS consumes destination RGB before percentage rounding. Its lifetime
  * and invalidation match RGB101, while neither view modifies working RGB. */
 SIXELSTATUS
-sixel_palette_get_output_rgb(sixel_palette_t const *palette,
+sixel_palette_get_output_rgb(sixel_palette_t *palette,
                              float const **entries, unsigned int *count)
 {
     unsigned char const *codes;
@@ -2482,9 +2553,11 @@ sixel_palette_get_output_rgb(sixel_palette_t const *palette,
     }
     *entries = NULL;
     status = sixel_palette_get_rgb101(palette, &codes, count);
-    if (SIXEL_SUCCEEDED(status)) {
+    if (status == SIXEL_OK)
+        status = sixel_palette_materialize_output_rgb(
+            SIXEL_PALETTE_STORAGE(palette));
+    if (status == SIXEL_OK)
         *entries = SIXEL_PALETTE_STORAGE_CONST(palette)->output_rgb_float;
-    }
     return status;
 }
 

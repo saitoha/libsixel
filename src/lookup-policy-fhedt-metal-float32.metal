@@ -7,6 +7,39 @@ constant uint oklab_grid_plane = 4096u;
 constant uint oklab_grid_size = 262144u;
 constant float oklab_chroma_weight = 0x1.c71c72p-4f;
 
+// Half-up seed rounding uses the unrounded multiply-add at a bin edge.
+// For chroma, values at or above the binary64 midpoint just below zero
+// round to 0.5 in the CPU's initial translation by +0.5.
+static uint oklab_seed_axis(float v, bool chroma)
+{
+    float bias = chroma ? 32.0f : 0.5f;
+    uint bin = uint(fma(v, 63.0f, bias));
+    if (fma(v, 63.0f, bias - float(bin)) < 0.0f &&
+            !(chroma && bin == 32u && v >= -0x1p-55f))
+        --bin;
+    return bin;
+}
+
+/* Accel: LOOKUP-FHEDT metal-fp32 */
+kernel void fhedt_oklab_seeds(constant packed_float3 *palette [[buffer(0)]],
+    constant const uint2 &counts [[buffer(1)]],
+    device uint *seeds [[buffer(3)]],
+    device atomic_uint *invalid [[buffer(9)]],
+    uint at [[thread_position_in_grid]])
+{
+    if (at >= counts.y) return;
+    float3 value(palette[at]);
+    if (!(value.x >= 0.0f && value.x <= 1.0f &&
+            abs(value.y) <= 0.5f && abs(value.z) <= 0.5f)) {
+        atomic_store_explicit(invalid, 1u, memory_order_relaxed);
+        seeds[at] = 0u;
+        return;
+    }
+    seeds[at] = oklab_seed_axis(value.x, false) |
+        (oklab_seed_axis(value.y, true) << 6u) |
+        (oklab_seed_axis(value.z, true) << 12u);
+}
+
 // A cell labels the weighted EDT of the quantized seeds. The squared
 // chroma weight is the CPU's rounded float(1/9), slightly larger than 1/9.
 /* Accel: LOOKUP-FHEDT metal-fp32 */

@@ -3,6 +3,7 @@
 #define LIBSIXEL_PALETTE_HECKBERT_METAL_FLOAT32_H
 
 #include <sixel.h>
+#include <stdint.h>
 
 #include "filter-sample.h"
 #include "dither-policy-fs-metal-float32.h"
@@ -11,6 +12,13 @@
  * sampling. It reports whether the caller should try staged conversion.
  * An unsupported population returns SIXEL_FALSE before publication. */
 struct sixel_palette_resident_body;
+
+/* One entry per register follows the fixed-size packed float palette.
+ * Coordinates certify the result against late repairs or palette edits. */
+typedef struct sixel_heckbert_oklab_rgb101 {
+    float coordinates[3];
+    uint32_t code;
+} sixel_heckbert_oklab_rgb101_t;
 
 /* On success the caller owns the shared Metal palette allocation. */
 SIXEL_INTERNAL_API SIXELSTATUS

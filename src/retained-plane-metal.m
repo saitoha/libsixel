@@ -308,6 +308,119 @@ sixel_retained_gpu_prepare(sixel_retained_gpu_t *gpu,
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
+sixel_retained_metal_encode(sixel_retained_gpu_t *gpu, void *native_command,
+    void *indexes, void *skip)
+{
+    id<MTLCommandBuffer> command;
+    id<MTLComputeCommandEncoder> encoder;
+    id<MTLBlitCommandEncoder> blit;
+    id<MTLBuffer> bound_indexes, bound_skip;
+    NSUInteger offset, length, aligned, bytes;
+    uint32_t right, bottom;
+    int current, covered;
+
+    command = (__bridge id<MTLCommandBuffer>)native_command;
+    bound_indexes = (__bridge id<MTLBuffer>)indexes;
+    bound_skip = (__bridge id<MTLBuffer>)skip;
+    current = gpu->committed;
+    covered = gpu->params.x <= gpu->dirty_x &&
+        gpu->params.y <= gpu->dirty_y &&
+        gpu->params.x + gpu->params.width >=
+            gpu->dirty_x + gpu->dirty_width &&
+        gpu->params.y + gpu->params.height >=
+            gpu->dirty_y + gpu->dirty_height;
+    if (gpu->dirty_height != 0 && !covered) {
+        /* Synchronize only the stale span in the inactive allocation.
+         * Inter-row gaps are safe to copy too: all are committed bytes.
+         * Full-frame kernels cover every stale pixel and skip this copy. */
+        offset = (NSUInteger)gpu->dirty_y * gpu->description.width +
+            gpu->dirty_x;
+        length = (NSUInteger)(gpu->dirty_height - 1) *
+            gpu->description.width + gpu->dirty_width;
+        blit = [command blitCommandEncoder];
+        if (blit == nil) return SIXEL_RUNTIME_ERROR;
+        /* macOS buffer blits require four-byte offsets and sizes. Owned
+         * allocations include three spare bytes for this rounding. */
+        aligned = (offset * 3) & ~(NSUInteger)3;
+        bytes = ((offset + length) * 3 + 3) & ~(NSUInteger)3;
+        [blit copyFromBuffer:sixel_gpu_metal_buffer(gpu->device,
+            gpu->rgb[current]) sourceOffset:aligned
+            toBuffer:sixel_gpu_metal_buffer(gpu->device,
+                gpu->rgb[1-current]) destinationOffset:aligned
+            size:bytes - aligned];
+        aligned = offset & ~(NSUInteger)3;
+        bytes = (offset + length + 3) & ~(NSUInteger)3;
+        [blit copyFromBuffer:sixel_gpu_metal_buffer(gpu->device,
+            gpu->valid[current]) sourceOffset:aligned
+            toBuffer:sixel_gpu_metal_buffer(gpu->device,
+                gpu->valid[1-current]) destinationOffset:aligned
+            size:bytes - aligned];
+        [blit endEncoding];
+    }
+    encoder = [command computeCommandEncoder];
+    if (command == nil || encoder == nil) return SIXEL_RUNTIME_ERROR;
+    [encoder setComputePipelineState:gpu->pipeline];
+    [encoder setBuffer:sixel_gpu_metal_buffer(gpu->device,
+        gpu->rgb[current]) offset:0 atIndex:0];
+    [encoder setBuffer:sixel_gpu_metal_buffer(gpu->device,
+        gpu->valid[current]) offset:0 atIndex:1];
+    [encoder setBuffer:sixel_gpu_metal_buffer(gpu->device,
+        gpu->rgb[1-current]) offset:0 atIndex:2];
+    [encoder setBuffer:sixel_gpu_metal_buffer(gpu->device,
+        gpu->valid[1-current]) offset:0 atIndex:3];
+    [encoder setBuffer:bound_indexes offset:0 atIndex:4];
+    [encoder setBuffer:bound_skip offset:0 atIndex:5];
+    [encoder setBuffer:gpu->paint offset:0 atIndex:6];
+    [encoder setBuffer:gpu->stats offset:0 atIndex:7];
+    [encoder setBytes:&gpu->params length:sizeof(gpu->params) atIndex:8];
+    [encoder dispatchThreadgroups:MTLSizeMake(gpu->groups, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(gpu->threads, 1, 1)];
+    [encoder endEncoding];
+    /* A failed command may have touched any encoded range. Keep the union
+     * dirty until successful completion narrows it to this rectangle. */
+    right = gpu->params.x + gpu->params.width;
+    bottom = gpu->params.y + gpu->params.height;
+    if (gpu->dirty_height == 0) {
+        gpu->dirty_x = gpu->params.x;
+        gpu->dirty_y = gpu->params.y;
+    } else {
+        if (right < gpu->dirty_x + gpu->dirty_width)
+            right = gpu->dirty_x + gpu->dirty_width;
+        if (bottom < gpu->dirty_y + gpu->dirty_height)
+            bottom = gpu->dirty_y + gpu->dirty_height;
+        if (gpu->dirty_x > gpu->params.x) gpu->dirty_x = gpu->params.x;
+        if (gpu->dirty_y > gpu->params.y) gpu->dirty_y = gpu->params.y;
+    }
+    gpu->dirty_width = right - gpu->dirty_x;
+    gpu->dirty_height = bottom - gpu->dirty_y;
+    return SIXEL_OK;
+}
+
+SIXEL_INTERNAL_API void
+sixel_retained_metal_finish(sixel_retained_gpu_t *gpu, unsigned char *paint,
+    sixel_retained_update_stats_t *stats, int shared)
+{
+    uint32_t const *counts;
+    size_t i, pixels;
+
+    pixels = (size_t)gpu->params.width * gpu->params.height;
+    gpu->dirty_x = gpu->params.x;
+    gpu->dirty_y = gpu->params.y;
+    gpu->dirty_width = gpu->params.width;
+    gpu->dirty_height = gpu->params.height;
+    memset(stats, 0, sizeof(*stats));
+    counts = [gpu->stats contents];
+    for (i = 0; i < gpu->groups; ++i) {
+        stats->painted_pixels += counts[i * 2];
+        stats->refinement_needed |= counts[i * 2 + 1] != 0;
+    }
+    if (paint != NULL) memcpy(paint, [gpu->paint contents], pixels);
+    sixel_trace_topic_message("gpu_contract",
+        "LSXGPU2|consumer=retain|backend=metal|shared=%d", shared);
+
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
 sixel_retained_gpu_stage(sixel_retained_gpu_t *gpu,
     unsigned char const *indexes, unsigned char const *skip,
     sixel_gpu_buffer_interface_t *indexes_buffer,
@@ -315,25 +428,13 @@ sixel_retained_gpu_stage(sixel_retained_gpu_t *gpu,
     unsigned char *paint, sixel_retained_update_stats_t *stats, int fault)
 {
     id<MTLCommandBuffer> command;
-    id<MTLComputeCommandEncoder> encoder;
-    id<MTLBlitCommandEncoder> blit;
     id<MTLBuffer> bound_indexes;
     id<MTLBuffer> bound_skip;
-    NSUInteger offset;
-    NSUInteger length;
-    NSUInteger aligned;
-    NSUInteger bytes;
-    uint32_t right;
-    uint32_t bottom;
-    int covered;
-    uint32_t const *counts;
     size_t pixels;
-    size_t i;
-    int current, shared;
+    int shared;
     SIXELSTATUS status;
 
     if (fault == 1) return SIXEL_RUNTIME_ERROR;
-    current = gpu->committed;
     pixels = (size_t)gpu->params.width * gpu->params.height;
     /* Frame planes already in shared storage of this device are bound in
      * place; other frames are staged into the owned buffers. */
@@ -373,96 +474,17 @@ sixel_retained_gpu_stage(sixel_retained_gpu_t *gpu,
     @autoreleasepool {
         command = [gpu->queue commandBuffer];
         if (command == nil) return status;
-        covered = gpu->params.x <= gpu->dirty_x &&
-            gpu->params.y <= gpu->dirty_y &&
-            gpu->params.x + gpu->params.width >=
-                gpu->dirty_x + gpu->dirty_width &&
-            gpu->params.y + gpu->params.height >=
-                gpu->dirty_y + gpu->dirty_height;
-        if (gpu->dirty_height != 0 && !covered) {
-            /* Synchronize only the stale span in the inactive allocation.
-             * Inter-row gaps are safe to copy too: all are committed bytes.
-             * Full-frame kernels cover every stale pixel and skip this copy. */
-            offset = (NSUInteger)gpu->dirty_y * gpu->description.width +
-                gpu->dirty_x;
-            length = (NSUInteger)(gpu->dirty_height - 1) *
-                gpu->description.width + gpu->dirty_width;
-            blit = [command blitCommandEncoder];
-            if (blit == nil) return status;
-            /* macOS buffer blits require four-byte offsets and sizes. Owned
-             * allocations include three spare bytes for this rounding. */
-            aligned = (offset * 3) & ~(NSUInteger)3;
-            bytes = ((offset + length) * 3 + 3) & ~(NSUInteger)3;
-            [blit copyFromBuffer:sixel_gpu_metal_buffer(gpu->device,
-                gpu->rgb[current]) sourceOffset:aligned
-                toBuffer:sixel_gpu_metal_buffer(gpu->device,
-                    gpu->rgb[1-current]) destinationOffset:aligned
-                size:bytes - aligned];
-            aligned = offset & ~(NSUInteger)3;
-            bytes = (offset + length + 3) & ~(NSUInteger)3;
-            [blit copyFromBuffer:sixel_gpu_metal_buffer(gpu->device,
-                gpu->valid[current]) sourceOffset:aligned
-                toBuffer:sixel_gpu_metal_buffer(gpu->device,
-                    gpu->valid[1-current]) destinationOffset:aligned
-                size:bytes - aligned];
-            [blit endEncoding];
-        }
-        encoder = [command computeCommandEncoder];
-        if (command == nil || encoder == nil) return status;
-        [encoder setComputePipelineState:gpu->pipeline];
-        [encoder setBuffer:sixel_gpu_metal_buffer(gpu->device,
-            gpu->rgb[current]) offset:0 atIndex:0];
-        [encoder setBuffer:sixel_gpu_metal_buffer(gpu->device,
-            gpu->valid[current]) offset:0 atIndex:1];
-        [encoder setBuffer:sixel_gpu_metal_buffer(gpu->device,
-            gpu->rgb[1-current]) offset:0 atIndex:2];
-        [encoder setBuffer:sixel_gpu_metal_buffer(gpu->device,
-            gpu->valid[1-current]) offset:0 atIndex:3];
-        [encoder setBuffer:bound_indexes offset:0 atIndex:4];
-        [encoder setBuffer:bound_skip offset:0 atIndex:5];
-        [encoder setBuffer:gpu->paint offset:0 atIndex:6];
-        [encoder setBuffer:gpu->stats offset:0 atIndex:7];
-        [encoder setBytes:&gpu->params length:sizeof(gpu->params) atIndex:8];
-        [encoder dispatchThreadgroups:MTLSizeMake(gpu->groups, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(gpu->threads, 1, 1)];
-        [encoder endEncoding];
-        /* A failed command may have touched any encoded range. Keep the union
-         * dirty until successful completion narrows it to this rectangle. */
-        right = gpu->params.x + gpu->params.width;
-        bottom = gpu->params.y + gpu->params.height;
-        if (gpu->dirty_height == 0) {
-            gpu->dirty_x = gpu->params.x;
-            gpu->dirty_y = gpu->params.y;
-        } else {
-            if (right < gpu->dirty_x + gpu->dirty_width)
-                right = gpu->dirty_x + gpu->dirty_width;
-            if (bottom < gpu->dirty_y + gpu->dirty_height)
-                bottom = gpu->dirty_y + gpu->dirty_height;
-            if (gpu->dirty_x > gpu->params.x) gpu->dirty_x = gpu->params.x;
-            if (gpu->dirty_y > gpu->params.y) gpu->dirty_y = gpu->params.y;
-        }
-        gpu->dirty_width = right - gpu->dirty_x;
-        gpu->dirty_height = bottom - gpu->dirty_y;
+        status = sixel_retained_metal_encode(gpu, (__bridge void *)command,
+            (__bridge void *)bound_indexes, (__bridge void *)bound_skip);
+        if (status != SIXEL_OK) return status;
         [command commit];
         sixel_thread_work_end();
         [command waitUntilCompleted];
         sixel_gpu_statistics_record_metal(command);
         sixel_thread_work_begin();
         if ([command status] != MTLCommandBufferStatusCompleted || fault == 2)
-            return status;
-        gpu->dirty_x = gpu->params.x;
-        gpu->dirty_y = gpu->params.y;
-        gpu->dirty_width = gpu->params.width;
-        gpu->dirty_height = gpu->params.height;
-        memset(stats, 0, sizeof(*stats));
-        counts = [gpu->stats contents];
-        for (i = 0; i < gpu->groups; ++i) {
-            stats->painted_pixels += counts[i * 2];
-            stats->refinement_needed |= counts[i * 2 + 1] != 0;
-        }
-        if (paint != NULL) memcpy(paint, [gpu->paint contents], pixels);
-        sixel_trace_topic_message("gpu_contract",
-            "LSXGPU2|consumer=retain|backend=metal|shared=%d", shared);
+            return SIXEL_RUNTIME_ERROR;
+        sixel_retained_metal_finish(gpu, paint, stats, shared);
         return SIXEL_OK;
     }
 }
