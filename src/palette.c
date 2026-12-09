@@ -354,7 +354,9 @@ sixel_palette_replace_heckbert_oklab(sixel_palette_t *palette,
     storage = SIXEL_PALETTE_STORAGE(palette);
     context = SIXEL_PALETTE_CONTEXT(palette);
     attempt = context->attempt;
-    if (attempt == NULL || attempt->metal_oklab_input == NULL ||
+    if (attempt == NULL ||
+            (attempt->metal_oklab_input == NULL &&
+             !attempt->metal_oklab_samples) ||
             context->force_palette || context->use_reversible ||
             context->method_for_largest != SIXEL_LARGE_NORM ||
             (context->method_for_rep != SIXEL_REP_AUTO &&

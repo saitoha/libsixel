@@ -710,6 +710,7 @@ struct sixel_palette_build_request {
 #if defined(HAVE_METAL)
     void *metal_oklab_input;
     sixel_filter_sample_grid_t metal_oklab_grid;
+    int metal_oklab_samples;
 #endif
     int heckbert_cut;
     int heckbert_cut_override;
@@ -1378,9 +1379,10 @@ sixel_encoder_oklab_metal_delta(sixel_encoder_t const *encoder)
     sixel_lookup_policy_prepare_request_t request;
     sixel_lookup_policy_configuration_t config;
 
+    /* An explicit OKLab working space already promotes AUTO to FP32. */
     if (!encoder->playback_attached || !encoder->sixdelta_enabled ||
-            encoder->precision_requested !=
-            SIXEL_OPTION_PRECISION_FLOAT32 ||
+            encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
+            !encoder->prefer_float32 ||
             encoder->working->space != SIXEL_COLORSPACE_OKLAB ||
             encoder->working_icc != NULL || encoder->clustering_icc != NULL ||
             encoder->output_icc != NULL || encoder->refresh_spatial ||
@@ -1389,7 +1391,8 @@ sixel_encoder_oklab_metal_delta(sixel_encoder_t const *encoder)
             encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
             encoder->palette_type == SIXEL_PALETTETYPE_HLS ||
             encoder->lut_policy != SIXEL_LUT_POLICY_FHEDT ||
-            encoder->method_for_diffuse != SIXEL_DIFFUSE_A_DITHER) {
+            (encoder->method_for_diffuse != SIXEL_DIFFUSE_A_DITHER &&
+             encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE)) {
         return 0;
     }
     memset(&request, 0, sizeof(request));
@@ -8975,6 +8978,15 @@ sixel_encoder_palette_job_launch(sixel_palette_async_job_t *job,
         job->failure_stage = SIXEL_PALETTE_JOB_FAILURE_INIT;
         return status;
     }
+#if defined(HAVE_METAL)
+    /* The worker runs before the converted application frame is ready.
+     * Its compact samples carry the exact clustering coordinates. */
+    job->request->metal_oklab_samples =
+        sixel_encoder_oklab_metal_delta(encoder) &&
+        job->request->clustering->space == SIXEL_COLORSPACE_OKLAB &&
+        (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
+#endif
     sixel_encoder_clear_dither_cache(encoder);
 
     /*
@@ -10271,8 +10283,8 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
      * dithers. */
     if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
-            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
-            (encoder->working->space == SIXEL_COLORSPACE_SRGB ||
+            ((encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
+              && encoder->working->space == SIXEL_COLORSPACE_SRGB) ||
              sixel_encoder_oklab_metal_delta(encoder)) &&
             encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
             encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
@@ -11919,7 +11931,9 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
      * sample-only adjustment to the clustering coordinates. */
     if (!cluster_target && !colors_config.copy_payload) {
         build_attempt.metal_oklab_input = request->metal_oklab_input;
-        build_attempt.metal_oklab_grid = &request->metal_oklab_grid;
+        if (request->metal_oklab_input != NULL)
+            build_attempt.metal_oklab_grid = &request->metal_oklab_grid;
+        build_attempt.metal_oklab_samples = request->metal_oklab_samples;
     }
 #endif
     status = sixel_dither_initialize_with_palette_attempt(
