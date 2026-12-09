@@ -2,6 +2,7 @@
 #ifndef LIBSIXEL_GPU_RETAINED_METAL_FLOAT32_H
 #define LIBSIXEL_GPU_RETAINED_METAL_FLOAT32_H
 #include <6cells.h>
+#include "encoder-body-gpu.h"
 
 typedef struct sixel_gpu_retained_metal_float32_solution
     sixel_gpu_retained_metal_float32_solution_t;
@@ -34,6 +35,8 @@ typedef struct sixel_gpu_retained_metal_float32_query {
     size_t weights_size;
     void const *context;
     sixel_retained_update_t *retained_update;
+    sixel_palette_resident_body_t *body;
+    int body_limited, body_independent_bands;
     sixel_gpu_retained_metal_float32_solution_t const *solved_diffusion;
 } sixel_gpu_retained_metal_float32_query_t;
 

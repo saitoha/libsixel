@@ -1,6 +1,11 @@
 /* SPDX-License-Identifier: MIT */
 #include <metal_stdlib>
 using namespace metal;
+
+/* Wire encoding flags shared with the Metal recorder. */
+#define SIXEL_BODY_WIRE_FLOAT32 1u
+#define SIXEL_BODY_WIRE_RGB101 2u
+#define SIXEL_BODY_WIRE_BAND_RESET 4u
 struct body_params {
   uint width; uint height; uint encoded_width; uint encoded_height;
   uint offset_left; uint offset_top; uint ncolors; int keycolor;
@@ -477,7 +482,7 @@ kernel void body_resident_bases(device const uint *band_size [[buffer(0)]],
     device const uint4 *nodes [[buffer(9)]],
     device uint4 *entries [[buffer(10)]],
     device const uint &rechecks [[buffer(11)]],
-    constant uint &float32 [[buffer(12)]])
+    constant uint &palette_mode [[buffer(12)]])
 {
     device const float *native = (device const float *)palette;
     uint total = 0, active = 0xffffffffu;
@@ -491,7 +496,9 @@ kernel void body_resident_bases(device const uint *band_size [[buffer(0)]],
             for (uint c = 0; c < 3; ++c) {
                 out[total++] = ';';
                 uint offset = 3u * i + c;
-                uint value = float32 ?
+                uint value = (palette_mode & SIXEL_BODY_WIRE_RGB101) ?
+                    palette[offset] :
+                    (palette_mode & SIXEL_BODY_WIRE_FLOAT32) ?
                     palette_rgb101_float32(native[offset]) :
                     (uint(palette[offset]) * 100u + 127u) / 255u;
                 total = emit_number(out, total, value);
@@ -502,7 +509,8 @@ kernel void body_resident_bases(device const uint *band_size [[buffer(0)]],
         uint start = first[b], end = first[b + 1u], trim = 0u;
         if (start < end) {
             uint reg = nodes[entries[start].x].x;
-            if (reg == active) {
+            if ((palette_mode & SIXEL_BODY_WIRE_BAND_RESET) == 0 &&
+                    reg == active) {
                 // The serial writer keeps its active register across '-'.
                 // Move the band base back, preserving its leading separator
                 // and the first span's start but shifting subsequent spans.

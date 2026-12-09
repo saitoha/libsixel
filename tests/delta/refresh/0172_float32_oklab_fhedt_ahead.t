@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check resident OKLab conversion, FHEDT application and fused retention.
+# Check resident OKLab conversion, FHEDT application and fused retention and body generation.
 set -eux
 echo '1..1'
 set -v
@@ -23,14 +23,15 @@ grid='grid backend=metal format=3'
 native='native=1|'
 space='|workspace=oklab|retain_fused=1'
 retain='consumer=retain|backend=metal|shared=1'
+body='consumer=body|backend=metal|retain_fused=1|bytes='
 case "$trace" in
-    *"$grid"*"$colors"*"$a"*"$native"*"$space"*"$retain"*\
+    *"$grid"*"$colors"*"$body"*"$a"*"$native"*"$space"*"$retain"*\
 "$grid"*"$colors"*"$plain"*"$native"*"$space"*"$retain"*\
-"$grid"*"$colors"*"$a"*"$native"*"$space"*"$retain"*) ;;
+"$grid"*"$colors"*"$body"*"$a"*"$native"*"$space"*"$retain"*) ;;
     *)
         printf '\n%s\n' "$trace" 'not ok 1 - Resident OKLab Metal path was not used'
         exit 0
         ;;
 esac
-printf '\n%s\n' 'ok 1 - Metal OKLab FHEDT playback matches CPU through shared retain'
+printf '\n%s\n' 'ok 1 - Metal OKLab FHEDT playback matches CPU with fused retain and body'
 exit 0

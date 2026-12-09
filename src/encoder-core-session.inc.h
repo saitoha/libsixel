@@ -12,6 +12,26 @@ sixel_session_write(char const *bytes, size_t size, void *context)
     return writer->vtbl->write(writer, bytes, (int)size);
 }
 
+/* Preserve the writer's packet bound for a pre-spelled raster. */
+static SIXELSTATUS
+sixel_session_write_serialized(sixel_writer_t *writer,
+    unsigned char const *bytes, int size)
+{
+    int offset, length;
+    SIXELSTATUS status;
+
+    for (offset = 0; offset < size; offset += length) {
+        length = size - offset;
+        if (length > SIXEL_OUTPUT_PACKET_SIZE)
+            length = SIXEL_OUTPUT_PACKET_SIZE;
+        status = sixel_session_write((char const *)bytes + offset,
+            (size_t)length, writer);
+        if (status != SIXEL_OK)
+            return status;
+    }
+    return SIXEL_OK;
+}
+
 static SIXELSTATUS
 sixel_session_rows(sixel_indexed_frame_t *image, int rows, void *context)
 {
@@ -39,6 +59,9 @@ typedef struct sixel_indexed_subgraph {
     sixel_encode_session_t *session;
     sixel_retained_update_t *update;
     sixel_output_deferred_t *prepared;
+    sixel_palette_resident_body_t *body;
+    sixel_encoder_core_prepare_request_t const *body_request;
+    int body_limited, body_independent_bands;
     int opened;
     int consumed;
     int applied;
@@ -68,7 +91,8 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
                     ? graph->prepared->metal_diffusion : NULL);
         case SIXEL_DIFFUSE_A_DITHER:
             return sixel_dither_a_dither_metal_float32_run(dither, graph->run,
-                dither->lut_policy, graph->update);
+                dither->lut_policy, graph->update, graph->body,
+                graph->body_limited, graph->body_independent_bands);
         case SIXEL_DIFFUSE_X_DITHER:
             return sixel_dither_x_dither_metal_float32_run(dither, graph->run,
                 dither->lut_policy);
@@ -137,8 +161,20 @@ sixel_indexed_stream_filter(sixel_filter_t *filter,
         sixel_timeline_logger_logf(logger, "controller", "encode",
             "body_start", -1);
         body_started = 1;
-        status = graph->core->vtbl->consume(graph->core,
-            image->description.height);
+        if (graph->body != NULL && graph->body->bytes != NULL) {
+            status = sixel_session_write_serialized(graph->writer,
+                graph->body->bytes, graph->body->size);
+        } else {
+            /* A declined resident body still uses the ordinary band writer. */
+            if (!graph->consumed) {
+                status = graph->core->vtbl->prepare(graph->core,
+                    graph->body_request);
+                if (status != SIXEL_OK) goto end;
+                graph->consumed = 1;
+            }
+            status = graph->core->vtbl->consume(graph->core,
+                image->description.height);
+        }
         if (status != SIXEL_OK) goto end;
     }
     if (graph->session != NULL) {
@@ -153,9 +189,11 @@ sixel_indexed_stream_filter(sixel_filter_t *filter,
             "finish", -1);
         if (status != SIXEL_OK) goto end;
     }
-    status = graph->core->vtbl->finish(graph->core);
-    if (status != SIXEL_OK) goto end;
-    graph->consumed = 0;
+    if (graph->consumed) {
+        status = graph->core->vtbl->finish(graph->core);
+        if (status != SIXEL_OK) goto end;
+        graph->consumed = 0;
+    }
     status = graph->writer->vtbl->end_image(graph->writer,
         filter->output.receipt);
     if (status == SIXEL_OK) graph->opened = 0;
@@ -535,7 +573,6 @@ static SIXELSTATUS
 sixel_output_write_body(sixel_output_t *output,
     sixel_output_resolved_t const *resolved)
 {
-    int offset, length;
     SIXELSTATUS status;
 
     if (resolved->image != NULL) {
@@ -545,19 +582,8 @@ sixel_output_write_body(sixel_output_t *output,
             ? output->core->vtbl->finish(output->core) : status;
     }
 
-    /* A body already serialized by a component uses the same writer and
-     * packet-size bound as bytes spelled during core consumption. */
-    for (offset = 0; offset < resolved->serialized_size; offset += length) {
-        length = resolved->serialized_size - offset;
-        if (length > SIXEL_OUTPUT_PACKET_SIZE)
-            length = SIXEL_OUTPUT_PACKET_SIZE;
-        status = sixel_session_write(
-            (char const *)resolved->serialized + offset, (size_t)length,
-            output->writer);
-        if (status != SIXEL_OK)
-            return status;
-    }
-    return SIXEL_OK;
+    return sixel_session_write_serialized(output->writer,
+        resolved->serialized, resolved->serialized_size);
 }
 
 /* A completed indexed image or pre-spelled body has the same ownership,
@@ -739,6 +765,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     sixel_dither_execution_t execution;
     sixel_dither_encode_allocation_t allocation;
     sixel_indexed_subgraph_t graph;
+    sixel_palette_resident_body_t resident_body;
     size_t pixels;
     int threads, clear, capture, include_mask, saved_gpu_policy, rgbf32;
     int body_gpu_policy, oklab;
@@ -831,6 +858,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     receipt = NULL;
     apply = NULL;
     memset(&graph, 0, sizeof(graph));
+    memset(&resident_body, 0, sizeof(resident_body));
     saved_logger = dither->pipeline_logger;
     logger = saved_logger;
     if (logger == NULL) {
@@ -950,7 +978,24 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     body.logger = logger;
     body.sink.write = sixel_session_write;
     body.sink.context = output->writer;
-    if (prepared->capture == NULL) {
+    /* Full-origin RGB101 can spell from the same index and skip planes.
+     * Keep the indexed consumer as a fallback before history publication. */
+    if (rgbf32 && oklab && update != NULL && prepared->capture == NULL &&
+            dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER &&
+            dither->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            output->encode_policy != SIXEL_ENCODEPOLICY_SIZE &&
+            pixels <= SIXEL_BODY_METAL_MASKED_MAX_PIXELS &&
+            request->width <= (int)SIXEL_BODY_METAL_MAX_DIMENSION &&
+            request->height <= (int)SIXEL_BODY_METAL_MAX_DIMENSION &&
+            description.encoded_x == 0 && description.encoded_y == 0 &&
+            description.width == description.encoded_width &&
+            description.height == description.encoded_height) {
+        graph.body = &resident_body;
+        graph.body_limited = body.options.has_gri_arg_limit;
+        graph.body_independent_bands = body.threads > 1;
+    }
+    graph.body_request = &body;
+    if (prepared->capture == NULL && graph.body == NULL) {
         status = output->core->vtbl->prepare(output->core, &body);
         if (SIXEL_FAILED(status)) goto end;
         graph.consumed = 1;
@@ -1113,6 +1158,7 @@ end:
     sixel_retained_read_unref(read);
     sixel_retained_update_unref(update);
     sixel_stream_receipt_unref(receipt);
+    free(resident_body.bytes);
     sixel_indexed_frame_unref(image);
     if (emit_started > 0 && status == SIXEL_OK) {
         prepared->stages.emit_seconds = sixel_timer_monotonic() - emit_started;

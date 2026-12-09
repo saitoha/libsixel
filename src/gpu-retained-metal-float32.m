@@ -36,6 +36,7 @@
 #include "gpu-runtime-metal.h"
 #include "gpu-statistics.h"
 #include "encode-result.h"
+#include "encoder-body-gpu-metal.h"
 #include "retained-plane-gpu.h"
 #include "frame.h"
 #include "threading.h"
@@ -44,6 +45,7 @@
 #include "lookup-policy-fhedt-metal-float32.h"
 
 /* Serialize staging and readback within the FP32 Metal context. */
+static sixel_body_gpu_t *g_retained_body;
 static pthread_mutex_t g_retained_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLDevice> g_retained_device = nil;
 static id<MTLCommandQueue> g_retained_queue = nil;
@@ -838,9 +840,11 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
     int trace_wait, preindexed, diffuse, oklab, native_palette, fused;
+    int body_ready;
     SIXELSTATUS status;
 
     fused = 0;
+    body_ready = 0;
     frame = run->result;
     desc = &frame->description;
     if (run->cancel != NULL && run->cancel(run->cancel_context))
@@ -1296,6 +1300,14 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             fused = status == SIXEL_OK;
             status = SIXEL_RUNTIME_ERROR;
         }
+        if (fused && component->body != NULL &&
+                (g_retained_body != NULL ||
+                 sixel_body_metal_resident_new(&g_retained_body) == SIXEL_OK)) {
+            body_ready = sixel_body_metal_record_delta(g_retained_body,
+                command, indexes, skip, uncertain, &wire, params.width,
+                params.height, params.colors, component->body_limited,
+                component->body_independent_bands) == SIXEL_OK;
+        }
         submitted = trace_wait ? sixel_timer_monotonic() : 0.0;
         [command commit];
         sixel_thread_work_end();
@@ -1320,6 +1332,11 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 "Metal OKLab FHEDT: palette is outside the indexed bounds.");
             goto end;
         }
+        if (body_ready && sixel_body_metal_copy(g_retained_body,
+                &component->body->bytes, &component->body->size) == SIXEL_OK)
+            sixel_trace_topic_message("gpu_contract",
+                "LSXGPU2|consumer=body|backend=metal|retain_fused=1|bytes=%d",
+                component->body->size);
         if (build) {
             memcpy(g_retained_lookup_colors, colors.entries, palette_bytes);
             g_retained_lookup_count = params.colors;

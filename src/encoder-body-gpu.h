@@ -22,6 +22,10 @@
  * load a short span as whole vectors. */
 #define SIXEL_BODY_MAP_TAIL 32
 
+/* Bound the scratch reserved for an in-command masked Metal body. */
+#define SIXEL_BODY_METAL_MASKED_MAX_PIXELS (1920u * 1080u)
+#define SIXEL_BODY_METAL_MAX_DIMENSION 2048u
+
 /* One span: register, first column, one past the last column, and the
  * offset of its first column value in sixel_body_gpu_result_t.map. */
 typedef struct sixel_body_gpu_node {
