@@ -32,6 +32,7 @@
 #include "gpu-palette.h"
 #include "gpu-program.h"
 #include "palette-apply-metal-float32.h"
+#include "palette.h"
 #include "gpu-runtime-metal.h"
 #include "gpu-statistics.h"
 #include "encode-result.h"
@@ -823,7 +824,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     NSUInteger lanes, tiles_x, groups, rows;
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
-    int trace_wait, preindexed, diffuse, oklab;
+    int trace_wait, preindexed, diffuse, oklab, native_palette;
     SIXELSTATUS status;
 
     frame = run->result;
@@ -1046,8 +1047,13 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             [pixels length] >= bytes;
         if (!native)
             pixels = sixel_metal_retained_reserve(&g_retained_pixels, bytes);
-        table = sixel_metal_retained_reserve(&g_retained_palette,
-            palette_bytes);
+        table = oklab ? sixel_palette_metal_float32(dither->palette,
+            colors.entries) : nil;
+        native_palette = table != nil && [table device] == [indexes device] &&
+            [table length] >= palette_bytes;
+        if (!native_palette)
+            table = sixel_metal_retained_reserve(&g_retained_palette,
+                palette_bytes);
         uncertain = sixel_metal_retained_reserve(&g_retained_uncertain,
             flag_bytes != 0 ? flag_bytes : sizeof(*flags));
         if (indexes == nil || skip == nil || pixels == nil || table == nil ||
@@ -1055,7 +1061,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 (params.enabled && (old == nil || valid == nil))) goto end;
 
         if (!native) memcpy([pixels contents], input.pixels_float32, bytes);
-        memcpy([table contents], colors.entries, palette_bytes);
+        if (!native_palette)
+            memcpy([table contents], colors.entries, palette_bytes);
         memset([uncertain contents], 0, flag_bytes);
         command = [g_retained_queue commandBuffer];
         pipeline = g_retained_delta_pipeline;
@@ -1357,14 +1364,14 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             "LSXGPU2|consumer=palette-apply|"
             "kernel=sixel_gpu_palette_rgbf32_%s_delta|pixels=%"
             SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "|lookup=%s"
-            "|dither=%s|native=%d|ahead=%d%s",
+            "|dither=%s|native=%d|ahead=%d|native_palette=%d%s",
             diffuse ? component->label : preindexed ? "fhedt" :
                 program != NULL ? "lookup" : "none",
             SIXEL_PRINTF_SIZE(frame->pixels), SIXEL_PRINTF_SIZE(rechecks),
             lookup_program.logical_name != NULL ? lookup_program.logical_name
                 : preindexed && !diffuse ? "fhedt" : "none",
             component->label != NULL ? component->label : "none", native,
-            solved != NULL, oklab ? "|workspace=oklab" : "");
+            solved != NULL, native_palette, oklab ? "|workspace=oklab" : "");
         if (trace_wait)
             sixel_trace_topic_message("gpu_wait",
                 "fp32 retained wait_ms=%.3f execution_ms=%.3f repair_ms=%.3f"

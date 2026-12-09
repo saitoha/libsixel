@@ -149,6 +149,12 @@ typedef struct sixel_palette_build_attempt {
     void const *statistics_data;
     size_t statistics_length;
     int statistics_pixelformat;
+#if defined(HAVE_METAL)
+    /* Native working frame and the original palette grid, borrowed for
+     * the duration of the synchronous quantizer attempt. */
+    void *metal_oklab_input;
+    struct sixel_filter_sample_grid const *metal_oklab_grid;
+#endif
 
     sixel_palette_binning_state_t binning;
     sixel_heckbert_options_t heckbert;

@@ -68,6 +68,10 @@
 #include "palette-common-merge.h"
 #include "palette-common-snap.h"
 #include "palette-heckbert.h"
+#if defined(HAVE_METAL)
+#include "palette-heckbert-metal-float32.h"
+#include "gpu-palette.h"
+#endif
 #include "filter-factory-binning.h"
 #include "palette-sample.h"
 #include "timer.h"
@@ -334,6 +338,64 @@ sixel_palette_build_kmedoids_float32_dispatch(
 }
 
 static SIXELSTATUS
+sixel_palette_replace_heckbert_oklab(sixel_palette_t *palette,
+    void const *data, unsigned int length, sixel_allocator_t *allocator)
+{
+#if defined(HAVE_METAL)
+    sixel_palette_storage_t *storage;
+    sixel_palette_build_context_t const *context;
+    sixel_palette_build_attempt_t const *attempt;
+    unsigned int colors, distinct, i;
+    void *metal;
+    float *entries;
+    SIXELSTATUS status;
+
+    storage = SIXEL_PALETTE_STORAGE(palette);
+    context = SIXEL_PALETTE_CONTEXT(palette);
+    attempt = context->attempt;
+    if (attempt == NULL || attempt->metal_oklab_input == NULL ||
+            context->force_palette || context->use_reversible ||
+            context->method_for_largest != SIXEL_LARGE_NORM ||
+            (context->method_for_rep != SIXEL_REP_AUTO &&
+             context->method_for_rep != SIXEL_REP_AVERAGE_COLORS &&
+             context->method_for_rep != SIXEL_REP_AVERAGE_PIXELS) ||
+            sixel_resolve_final_merge_mode(context->final_merge_mode) !=
+                SIXEL_FINAL_MERGE_NONE ||
+            !attempt->heckbert.cut_sse || !attempt->heckbert.order_sse ||
+            attempt->heckbert.weights[0] != 0.0)
+        return SIXEL_FALSE;
+    status = sixel_palette_heckbert_metal_oklab(attempt->metal_oklab_input,
+        data, attempt->metal_oklab_grid,
+        length / (3u * sizeof(float)), storage->requested_colors,
+        context->method_for_rep != SIXEL_REP_AVERAGE_PIXELS,
+        &metal, &entries, &colors, &distinct);
+    if (status != SIXEL_OK) return status;
+    status = sixel_palette_set_entries_float32(palette, NULL, 0, 0, allocator);
+    if (status == SIXEL_OK)
+        status = sixel_palette_resize(palette, colors, 3, allocator);
+    if (status != SIXEL_OK) {
+        sixel_gpu_metal_release_frame_pixels(metal);
+        return status;
+    }
+    storage->entries_float32 = entries;
+    storage->entries_float32_size = colors * 3u * sizeof(float);
+    storage->metal_entries_float32 = metal;
+    storage->float_depth = 3 * sizeof(float);
+    storage->original_colors = distinct;
+    for (i = 0; i < colors * 3u; ++i)
+        storage->entries[i] = sixel_pixelformat_float_channel_to_byte(
+            SIXEL_PIXELFORMAT_OKLABFLOAT32, (int)(i % 3u), entries[i]);
+    return SIXEL_OK;
+#else
+    (void)palette;
+    (void)data;
+    (void)length;
+    (void)allocator;
+    return SIXEL_FALSE;
+#endif
+}
+
+static SIXELSTATUS
 sixel_palette_build_heckbert_dispatch(sixel_palette_t *palette,
                                       void const *data,
                                       unsigned int length,
@@ -372,6 +434,11 @@ sixel_palette_build_heckbert_dispatch(sixel_palette_t *palette,
     }
 
     context = SIXEL_PALETTE_CONTEXT(palette);
+    if (pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32) {
+        status = sixel_palette_replace_heckbert_oklab(palette, data, length,
+                                                     work_allocator);
+        if (status != SIXEL_FALSE) return status;
+    }
     request.data = data;
     request.length = length;
     request.pixel_stride = (unsigned int)pixel_stride;
@@ -703,6 +770,41 @@ sixel_palette_resize_entries_float32(sixel_palette_t *palette,
                                      unsigned int depth,
                                      sixel_allocator_t *allocator);
 
+static void
+sixel_palette_release_float32(sixel_palette_storage_t *storage,
+    sixel_allocator_t *allocator)
+{
+#if defined(HAVE_METAL)
+    if (storage->metal_entries_float32 != NULL) {
+        sixel_gpu_metal_release_frame_pixels(storage->metal_entries_float32);
+        storage->metal_entries_float32 = NULL;
+    } else
+#endif
+    if (storage->entries_float32 != NULL)
+        sixel_allocator_free(allocator, storage->entries_float32);
+    storage->entries_float32 = NULL;
+    storage->entries_float32_size = 0u;
+}
+
+SIXEL_INTERNAL_API void *
+sixel_palette_metal_float32(sixel_palette_t const *palette,
+    float const *entries)
+{
+#if defined(HAVE_METAL)
+    sixel_palette_storage_t const *storage;
+
+    if (palette != NULL && palette->vtbl == &g_sixel_palette_vtbl) {
+        storage = SIXEL_PALETTE_STORAGE_CONST(palette);
+        if (storage->entries_float32 == entries)
+            return sixel_gpu_metal_frame_input(storage->metal_entries_float32);
+    }
+#else
+    (void)palette;
+    (void)entries;
+#endif
+    return NULL;
+}
+
 /* Invalidating working entries also invalidates their output interpretation.
  * Workers only borrow a completed cache; preparation and disposal are owned
  * by the palette's caller outside the parallel application interval. */
@@ -737,10 +839,7 @@ sixel_palette_dispose(sixel_palette_storage_t *storage)
         sixel_allocator_free(allocator, storage->entries);
         storage->entries = NULL;
     }
-    if (storage->entries_float32 != NULL) {
-        sixel_allocator_free(allocator, storage->entries_float32);
-        storage->entries_float32 = NULL;
-    }
+    sixel_palette_release_float32(storage, allocator);
 }
 
 static void
@@ -901,6 +1000,9 @@ sixel_palette_factory_new(sixel_allocator_t *allocator, void **object)
     storage->entries_size = 0U;
     storage->entries_float32 = NULL;
     storage->entries_float32_size = 0U;
+#if defined(HAVE_METAL)
+    storage->metal_entries_float32 = NULL;
+#endif
     storage->entry_count = 0U;
     storage->requested_colors = 0U;
     storage->original_colors = 0U;
@@ -1045,11 +1147,7 @@ sixel_palette_resize_entries_float32(sixel_palette_t *palette,
     storage = SIXEL_PALETTE_STORAGE(palette);
 
     if (colors == 0U || depth == 0U) {
-        if (storage->entries_float32 != NULL) {
-            sixel_allocator_free(allocator, storage->entries_float32);
-            storage->entries_float32 = NULL;
-        }
-        storage->entries_float32_size = 0U;
+        sixel_palette_release_float32(storage, allocator);
         return SIXEL_OK;
     }
 
@@ -1061,6 +1159,25 @@ sixel_palette_resize_entries_float32(sixel_palette_t *palette,
             && storage->entries_float32_size >= required_bytes) {
         return SIXEL_OK;
     }
+
+#if defined(HAVE_METAL)
+    if (storage->metal_entries_float32 != NULL) {
+        old_bytes = storage->entries_float32_size;
+        if (required_bytes <= SIXEL_PALETTE_MAX * 3u * sizeof(float)) {
+            memset((unsigned char *)storage->entries_float32 + old_bytes, 0,
+                required_bytes - old_bytes);
+            storage->entries_float32_size = required_bytes;
+            return SIXEL_OK;
+        }
+        resized = sixel_allocator_calloc(allocator, required_bytes, 1);
+        if (resized == NULL) return SIXEL_BAD_ALLOCATION;
+        memcpy(resized, storage->entries_float32, old_bytes);
+        sixel_palette_release_float32(storage, allocator);
+        storage->entries_float32 = resized;
+        storage->entries_float32_size = required_bytes;
+        return SIXEL_OK;
+    }
+#endif
 
     old_bytes = storage->entries_float32_size;
     if (storage->entries_float32 == NULL) {
@@ -1197,12 +1314,7 @@ sixel_palette_set_entries_float32(sixel_palette_t *palette,
 
     if (colors == 0U || depth == 0 || entries == NULL) {
         sixel_palette_clear_output(storage);
-        if (storage->entries_float32 != NULL) {
-            sixel_allocator_free(work_allocator,
-                                 storage->entries_float32);
-            storage->entries_float32 = NULL;
-        }
-        storage->entries_float32_size = 0U;
+        sixel_palette_release_float32(storage, work_allocator);
         storage->float_depth = 0;
         return SIXEL_OK;
     }
@@ -1875,9 +1987,7 @@ sixel_palette_round_to_bytes(sixel_palette_t *palette, int pixelformat)
             pixelformat, (int)(index % 3U), storage->entries_float32[index]);
     }
     sixel_palette_clear_output(storage);
-    sixel_allocator_free(storage->allocator, storage->entries_float32);
-    storage->entries_float32 = NULL;
-    storage->entries_float32_size = 0U;
+    sixel_palette_release_float32(storage, storage->allocator);
     storage->float_depth = 0;
     return SIXEL_OK;
 }
