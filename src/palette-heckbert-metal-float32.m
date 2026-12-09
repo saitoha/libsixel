@@ -893,7 +893,7 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
     sixel_filter_sample_grid_t const *grid, size_t count, unsigned int limit,
     int average_colors, void **palette_storage, float **palette,
-    unsigned int *colors, unsigned int *distinct)
+    unsigned int *colors, unsigned int *distinct, int *uncertain)
 {
     static int (*const compare[])(const void *, const void *) = {
         hb_oklab_compare_l, hb_oklab_compare_a, hb_oklab_compare_b
@@ -916,6 +916,7 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
     double sum[3];
     int native;
 
+    if (uncertain != NULL) *uncertain = 0;
     if (count == 0 || count > HB_OKLAB_MAX || limit == 0 ||
             limit > SIXEL_PALETTE_MAX || pixels == NULL ||
             (grid != NULL && (grid->count > count || source == NULL ||
@@ -1053,6 +1054,8 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
         if ([command status] != MTLCommandBufferStatusCompleted) goto end;
         result = [hb_oklab_result contents];
         if (result[0] == 0 || result[1] != 0) {
+            /* Widest-axis, cut and box-priority certification flags. */
+            if (uncertain != NULL) *uncertain = (result[1] & 14u) != 0;
             sixel_trace_topic_message("palette_resident",
                 "OKLab solve declined distinct=%u flags=%u gpu_ms=%.3f",
                 result[0], result[1],

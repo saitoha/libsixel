@@ -371,7 +371,7 @@ sixel_palette_replace_heckbert_oklab(sixel_palette_t *palette,
         data, attempt->metal_oklab_grid,
         length / (3u * sizeof(float)), storage->requested_colors,
         context->method_for_rep != SIXEL_REP_AVERAGE_PIXELS,
-        &metal, &entries, &colors, &distinct);
+        &metal, &entries, &colors, &distinct, attempt->metal_oklab_uncertain);
     if (status != SIXEL_OK) return status;
     status = sixel_palette_set_entries_float32(palette, NULL, 0, 0, allocator);
     if (status == SIXEL_OK)

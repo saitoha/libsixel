@@ -711,6 +711,7 @@ struct sixel_palette_build_request {
     void *metal_oklab_input;
     sixel_filter_sample_grid_t metal_oklab_grid;
     int metal_oklab_samples;
+    int *metal_oklab_uncertain;
 #endif
     int heckbert_cut;
     int heckbert_cut_override;
@@ -917,6 +918,9 @@ typedef struct sixel_palette_async_job {
     int measure_completion;
     double completed_at;
     double build_seconds;
+#if defined(HAVE_METAL)
+    int metal_oklab_uncertain;
+#endif
 } sixel_palette_async_job_t;
 
 /* Return the palette reservation only after its child pools and native
@@ -1226,6 +1230,12 @@ typedef struct sixel_encoder_frame_pipeline {
     struct sixel_playback_independent *queue_controller;
     sixel_palette_scheduler_t palette_scheduler;
     sixel_planner_palette_t palette_auto;
+#if defined(HAVE_METAL)
+    /* Owned by the independent preparation worker, after joining its job. */
+    uint64_t oklab_palette_revision;
+    int oklab_palette_width, oklab_palette_height;
+    unsigned int oklab_palette_declines, oklab_palette_skip;
+#endif
     double auto_completed_at;
     double auto_emit_end;
     uint64_t next_sequence;
@@ -2309,6 +2319,7 @@ static SIXELSTATUS sixel_encoder_apply_palette_filter(
 static void sixel_encoder_palette_job_dispose(sixel_palette_async_job_t *job);
 static SIXELSTATUS sixel_encoder_palette_job_launch(
     sixel_palette_async_job_t *job,
+    sixel_encoder_frame_pipeline_t *pipeline,
     sixel_frame_t *frame,
     sixel_encoder_t *encoder,
     sixel_palette_frame_state_t *palette_state,
@@ -7432,6 +7443,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
         context->palette_job.threads = context->planner != NULL
             ? context->planner->palette_threads : 1;
         status = sixel_encoder_palette_job_launch(&context->palette_job,
+                                                  context->pipeline,
                                                   context->frame,
                                                   context->encoder,
                                                   &context->palette,
@@ -7915,6 +7927,20 @@ sixel_encode_dag_node_palette_collect(sixel_encode_dag_context_t *context)
         }
     }
     if (context->palette_job_initialized != 0) {
+#if defined(HAVE_METAL)
+        if (context->palette_job.request != NULL &&
+                context->palette_job.request->metal_oklab_uncertain != NULL) {
+            if (!context->palette_job.metal_oklab_uncertain) {
+                context->pipeline->oklab_palette_declines = 0;
+            } else if (++context->pipeline->oklab_palette_declines >= 2u) {
+                /* Keep probing a changing stream. Two failed certificates
+                 * route the next seven frames straight to the exact CPU
+                 * solver that would have handled a declined Metal result. */
+                context->pipeline->oklab_palette_declines = 1;
+                context->pipeline->oklab_palette_skip = 7;
+            }
+        }
+#endif
         context->own_palette_seconds += context->palette_job.build_seconds;
         sixel_encoder_palette_job_dispose(&context->palette_job);
         context->palette_job_initialized = 0;
@@ -8890,6 +8916,9 @@ sixel_encoder_palette_job_init(sixel_palette_async_job_t *job,
     job->started = 0;
     job->finished = 0;
     job->build_seconds = 0;
+#if defined(HAVE_METAL)
+    job->metal_oklab_uncertain = 0;
+#endif
 
     result = sixel_mutex_init(&job->mutex);
     if (result != 0) {
@@ -8927,8 +8956,43 @@ sixel_encoder_palette_job_dispose(sixel_palette_async_job_t *job)
 }
 
 
+#if defined(HAVE_METAL)
+static void
+sixel_encoder_schedule_oklab_palette(sixel_encoder_frame_pipeline_t *pipeline,
+    sixel_palette_async_job_t *job, sixel_frame_t *frame)
+{
+    sixel_palette_build_request_t *request;
+    int width, height;
+
+    request = job->request;
+    if (!request->metal_oklab_samples || pipeline == NULL ||
+            !pipeline->independent)
+        return;
+    width = sixel_frame_get_width(frame);
+    height = sixel_frame_get_height(frame);
+    if (pipeline->oklab_palette_revision != request->configuration_revision ||
+            pipeline->oklab_palette_width != width ||
+            pipeline->oklab_palette_height != height) {
+        pipeline->oklab_palette_revision = request->configuration_revision;
+        pipeline->oklab_palette_width = width;
+        pipeline->oklab_palette_height = height;
+        pipeline->oklab_palette_declines = 0;
+        pipeline->oklab_palette_skip = 0;
+    }
+    if (pipeline->oklab_palette_skip != 0) {
+        --pipeline->oklab_palette_skip;
+        request->metal_oklab_samples = 0;
+        sixel_trace_topic_message("palette_resident",
+            "LSXHBOK2|backend=cpu|reason=uncertain-sse");
+    } else {
+        request->metal_oklab_uncertain = &job->metal_oklab_uncertain;
+    }
+}
+#endif
+
 static SIXELSTATUS
 sixel_encoder_palette_job_launch(sixel_palette_async_job_t *job,
+                                 sixel_encoder_frame_pipeline_t *pipeline,
                                  sixel_frame_t *frame,
     sixel_encoder_t *encoder,
     sixel_palette_frame_state_t *palette_state,
@@ -8986,6 +9050,9 @@ sixel_encoder_palette_job_launch(sixel_palette_async_job_t *job,
         job->request->clustering->space == SIXEL_COLORSPACE_OKLAB &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
+    sixel_encoder_schedule_oklab_palette(pipeline, job, frame);
+#else
+    (void)pipeline;
 #endif
     sixel_encoder_clear_dither_cache(encoder);
 
@@ -11934,6 +12001,7 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
         if (request->metal_oklab_input != NULL)
             build_attempt.metal_oklab_grid = &request->metal_oklab_grid;
         build_attempt.metal_oklab_samples = request->metal_oklab_samples;
+        build_attempt.metal_oklab_uncertain = request->metal_oklab_uncertain;
     }
 #endif
     status = sixel_dither_initialize_with_palette_attempt(
@@ -20604,6 +20672,11 @@ sixel_encoder_frame_pipeline_init(sixel_encoder_frame_pipeline_t *pipeline,
     pipeline->next_sequence = 0;
     pipeline->palette_store = NULL;
     pipeline->independent = 0;
+#if defined(HAVE_METAL)
+    pipeline->oklab_palette_revision = 0;
+    pipeline->oklab_palette_width = pipeline->oklab_palette_height = 0;
+    pipeline->oklab_palette_declines = pipeline->oklab_palette_skip = 0;
+#endif
     pipeline->queue_controller = NULL;
     sixel_planner_feedback_palette_init(&pipeline->palette_auto);
     pipeline->auto_completed_at = 0.0;

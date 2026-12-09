@@ -149,14 +149,14 @@ typedef struct sixel_palette_build_attempt {
     void const *statistics_data;
     size_t statistics_length;
     int statistics_pixelformat;
-#if defined(HAVE_METAL)
-    /* Native working frame and the original palette grid, borrowed for
-     * the duration of the synchronous quantizer attempt. */
+    /* Metal fields are usually empty. Keep the layout identical for
+     * callers that do not include config.h, including native tests.
+     * The working frame and original grid are synchronous borrows. */
     void *metal_oklab_input;
     struct sixel_filter_sample_grid const *metal_oklab_grid;
     /* The early worker can submit the compact converted sample stream. */
     int metal_oklab_samples;
-#endif
+    int *metal_oklab_uncertain; /* Borrowed result of the exact SSE check. */
 
     sixel_palette_binning_state_t binning;
     sixel_heckbert_options_t heckbert;
