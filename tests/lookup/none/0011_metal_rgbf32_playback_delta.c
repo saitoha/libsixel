@@ -61,7 +61,7 @@ playback_delta_oklab_heckbert(void)
     storage = NULL;
     if (status == SIXEL_OK)
         status = sixel_palette_heckbert_metal_oklab(NULL, input, NULL,
-            count, limit, 1, &storage, &output, &colors, &distinct);
+            count, limit, 1, &storage, &output, &colors, &distinct, NULL);
     ok = status == SIXEL_OK && colors == limit && distinct == count &&
         view.entry_count == limit && code_count == limit &&
         memcmp(view.entries, output, limit * 3u * sizeof(*output)) == 0;
