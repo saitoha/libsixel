@@ -78,6 +78,8 @@ typedef struct sixel_filter_sample_config {
     int gpu_policy;
     /* Stage a loaded RGB frame for reuse if the pre-plan leaves it intact. */
     int share_gpu_input;
+    /* Gather the RGB888 palette grid together with the Metal solid scan. */
+    int metal_rgb_grid;
     /* Set for a deferred grid edge. The filter borrows this configuration
      * and publishes geometry without allocating or reading sample pixels. */
     sixel_filter_sample_grid_t *grid_output;
@@ -145,6 +147,15 @@ sixel_filter_sample_solid_gpu(
     int                 /* in */   clip_height,
     sixel_frame_t       /* in */  *share_owner,
     unsigned int        /* out */ *cells);
+
+#if defined(HAVE_METAL)
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_filter_sample_grid_and_solid_metal_8bit(
+    unsigned char const *pixels, int width, int height,
+    int clip_x, int clip_y, int clip_width, int clip_height,
+    sixel_filter_sample_grid_t const *grid, unsigned char *samples,
+    unsigned int *cells);
+#endif
 
 #if defined(HAVE_VULKAN)
 SIXEL_INTERNAL_API int

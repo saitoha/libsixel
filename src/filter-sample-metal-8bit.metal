@@ -5,7 +5,24 @@ using namespace metal;
 struct SampleSolidParams {
     int width, height, clip_x, clip_y;
     uint points, rows, tolerance;
+    uint grid_step, grid_columns;
 };
+
+struct SampleGridParams {
+    uint width, origin, stride, columns, count;
+};
+
+/* Accel: SAMPLE-GRID-GATHER metal */
+kernel void sample_rgb888_grid(
+    device const packed_uchar3 *pixels [[buffer(0)]],
+    device packed_uchar3 *samples [[buffer(1)]],
+    constant SampleGridParams &p [[buffer(2)]],
+    uint i [[thread_position_in_grid]])
+{
+    if (i >= p.count) return;
+    uint offset = (i / p.columns) * p.width + i % p.columns;
+    samples[i] = pixels[p.origin + offset * p.stride];
+}
 
 /* Largest channel difference from the centre along one five-pixel line;
  * 255 when the line leaves the image, as the CPU line spread decides. */
@@ -41,6 +58,7 @@ kernel void sample_solid(
     device const uchar *pixels [[buffer(0)]],
     device atomic_uint *cells [[buffer(1)]],
     constant SampleSolidParams &p [[buffer(2)]],
+    device packed_uchar3 *samples [[buffer(3)]],
     uint2 gid [[thread_position_in_grid]])
 {
     int x;
@@ -58,6 +76,13 @@ kernel void sample_solid(
 
     x = p.clip_x + 3 * (int)gid.x;
     y = p.clip_y + 3 * (int)gid.y;
+    // Read the palette grid from the same source and clip as the solid
+    // scan when their strides align. Other grids use sample_rgb888_grid.
+    if (p.grid_step != 0u && gid.x < p.points && gid.y < p.rows &&
+            gid.x % p.grid_step == 0u && gid.y % p.grid_step == 0u) {
+        samples[(gid.y / p.grid_step) * p.grid_columns + gid.x / p.grid_step]
+            = ((device const packed_uchar3 *)pixels)[y * p.width + x];
+    }
     pending = false;
     key = 0xffffffffu;
     rgb = uint3(0);

@@ -8454,6 +8454,9 @@ sixel_encoder_sample_frame(
     config.palette_sample_target = encoder->palette_sample_target;
     config.skip_solid = encoder->palette_sample_solid == 0;
     config.gpu_policy = encoder->gpu_policy;
+    config.metal_rgb_grid = sixel_encoder_oklab_metal_delta(encoder) &&
+        (config.gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         config.gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
     config.share_gpu_input = palette_source == NULL && source ==
         SIXEL_PALETTE_SAMPLING_SOURCE_LOADED_FRAME &&
         encoder->method_for_diffuse == SIXEL_DIFFUSE_LSO2 &&
