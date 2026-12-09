@@ -85,6 +85,14 @@ typedef struct sixel_body_gpu_result {
 
 typedef struct sixel_body_gpu sixel_body_gpu_t;
 
+#if defined(HAVE_METAL)
+/* The mapped bytes remain valid until the context is used again. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_body_metal_encode_delta(sixel_body_gpu_t **context,
+    sixel_indexed_frame_t *image, int limited, int independent_bands,
+    unsigned char const **bytes, int *size);
+#endif
+
 #if defined(HAVE_WEBGPU) && !SIXEL_ENABLE_THREADS
 /* The serial WebGPU consumer owns the returned, fully spelled body. */
 SIXEL_INTERNAL_API unsigned char *

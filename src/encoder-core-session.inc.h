@@ -569,23 +569,6 @@ sixel_output_is_resolve_only(sixel_output_t const *output)
         output->deferred->capture != NULL;
 }
 
-static SIXELSTATUS
-sixel_output_write_body(sixel_output_t *output,
-    sixel_output_resolved_t const *resolved)
-{
-    SIXELSTATUS status;
-
-    if (resolved->image != NULL) {
-        status = output->core->vtbl->consume(output->core,
-            resolved->image->description.height);
-        return status == SIXEL_OK
-            ? output->core->vtbl->finish(output->core) : status;
-    }
-
-    return sixel_session_write_serialized(output->writer,
-        resolved->serialized, resolved->serialized_size);
-}
-
 /* A completed indexed image or pre-spelled body has the same ownership,
  * terminal framing and failure handling at both output entry points. */
 SIXELSTATUS
@@ -593,15 +576,28 @@ sixel_output_encode_resolved(sixel_output_t *output,
     sixel_output_resolved_t const *resolved)
 {
     sixel_encoder_core_prepare_request_t body;
+    unsigned char const *bytes;
     SIXELSTATUS status;
-    int opened;
+    int opened, size;
 
     if (output == NULL || resolved == NULL)
         return SIXEL_BAD_ARGUMENT;
-    if (resolved->image == NULL) {
-        if (resolved->serialized == NULL || resolved->serialized_size <= 0)
-            return SIXEL_BAD_ARGUMENT;
-    } else {
+    bytes = resolved->serialized;
+    size = resolved->serialized_size;
+#if defined(HAVE_METAL)
+    if (resolved->metal_delta_body && resolved->image != NULL &&
+            sixel_indexed_frame_get_state(resolved->image) ==
+                SIXEL_INDEXED_COMPLETE) {
+        /* R has published immutable planes. E only waits on its own queue.
+         * Before opening the writer, the CPU can still spell on decline. */
+        status = sixel_body_metal_encode_delta(&output->metal_delta_body,
+            resolved->image, resolved->options.has_gri_arg_limit,
+            resolved->threads > 1, &bytes, &size);
+        if (status != SIXEL_OK) bytes = NULL;
+    }
+#endif
+    if (bytes == NULL) {
+        if (resolved->image == NULL) return SIXEL_BAD_ARGUMENT;
         if (sixel_indexed_frame_get_state(resolved->image) !=
                 SIXEL_INDEXED_COMPLETE)
             return SIXEL_BAD_ARGUMENT;
@@ -626,14 +622,21 @@ sixel_output_encode_resolved(sixel_output_t *output,
         if (status != SIXEL_OK)
             return status;
     }
+    if (bytes != NULL && size <= 0) return SIXEL_BAD_ARGUMENT;
     status = output->writer->vtbl->begin_image(output->writer,
         &resolved->header, NULL);
     opened = status == SIXEL_OK;
-    if (opened)
-        status = sixel_output_write_body(output, resolved);
+    if (opened && bytes != NULL) {
+        status = sixel_session_write_serialized(output->writer, bytes, size);
+    } else if (opened) {
+        status = output->core->vtbl->consume(output->core,
+            resolved->image->description.height);
+        if (status == SIXEL_OK)
+            status = output->core->vtbl->finish(output->core);
+    }
     if (status == SIXEL_OK)
         return output->writer->vtbl->end_image(output->writer, NULL);
-    if (resolved->image != NULL)
+    if (bytes == NULL)
         (void)output->core->vtbl->abort(output->core);
     if (opened)
         (void)output->writer->vtbl->abort_image(output->writer);
@@ -768,7 +771,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     sixel_palette_resident_body_t resident_body;
     size_t pixels;
     int threads, clear, capture, include_mask, saved_gpu_policy, rgbf32;
-    int body_gpu_policy, oklab;
+    int body_gpu_policy, oklab, metal_body;
     sixel_output_deferred_t local, *prepared;
     sixel_palette_apply_resolve_request_t resolve;
     double resolve_started, emit_started, history_started;
@@ -980,7 +983,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     body.sink.context = output->writer;
     /* Full-origin RGB101 can spell from the same index and skip planes.
      * Keep the indexed consumer as a fallback before history publication. */
-    if (rgbf32 && oklab && update != NULL && prepared->capture == NULL &&
+    metal_body = rgbf32 && oklab && update != NULL &&
             dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER &&
             dither->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             output->encode_policy != SIXEL_ENCODEPOLICY_SIZE &&
@@ -989,7 +992,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             request->height <= (int)SIXEL_BODY_METAL_MAX_DIMENSION &&
             description.encoded_x == 0 && description.encoded_y == 0 &&
             description.width == description.encoded_width &&
-            description.height == description.encoded_height) {
+            description.height == description.encoded_height;
+    if (metal_body && prepared->capture == NULL) {
         graph.body = &resident_body;
         graph.body_limited = body.options.has_gri_arg_limit;
         graph.body_independent_bands = body.threads > 1;
@@ -1101,6 +1105,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         prepared->capture->header = header;
         prepared->capture->threads = body.threads;
         prepared->capture->gpu_body = body_gpu_policy;
+        prepared->capture->metal_delta_body = metal_body;
         image = NULL;
         emit_started = 0;
         ++dither->apply_count;

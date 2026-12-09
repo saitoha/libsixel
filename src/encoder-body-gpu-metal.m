@@ -11,6 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "encoder-body-gpu-metal.h"
+#include "encode-result.h"
+#include "gpu-statistics.h"
+#include "threading.h"
 #include "gpu-runtime-metal.h"
 #include "loader-common.h"
 #include "timer.h"
@@ -918,8 +921,8 @@ sixel_body_metal_record(sixel_body_gpu_t *context, id<MTLCommandBuffer> command,
         palette, width, height, max_colors, limited, 0);
 }
 
-/* Only the exact RGB101 definitions cross to the recorder. The skip
- * plane and the failure word are produced by the preceding apply pass. */
+/* Bind exact RGB101 definitions beside the shared skip plane. When the
+ * apply command also spells the body, it supplies its GPU failure word. */
 SIXELSTATUS
 sixel_body_metal_record_delta(sixel_body_gpu_t *context,
     id<MTLCommandBuffer> command, id<MTLBuffer> indexes, id<MTLBuffer> skip,
@@ -931,6 +934,7 @@ sixel_body_metal_record_delta(sixel_body_gpu_t *context,
     id<MTLBuffer> rgb, count;
     unsigned char fields[3 * SIXEL_PALETTE_MAX];
     unsigned int i, c;
+    uint32_t words[2];
 
     if (colors == 0 || colors > SIXEL_PALETTE_MAX || colors > wire->count)
         return SIXEL_FALSE;
@@ -943,11 +947,14 @@ sixel_body_metal_record_delta(sixel_body_gpu_t *context,
     }
     rgb = [[context->device newBufferWithBytes:fields length:3 * colors
         options:MTLResourceStorageModeShared] autorelease];
-    count = [[context->device newBufferWithBytes:&colors length:sizeof(colors)
+    words[0] = colors;
+    words[1] = 0;
+    count = [[context->device newBufferWithBytes:words length:sizeof(words)
         options:MTLResourceStorageModeShared] autorelease];
     if (rgb == nil || count == nil) return SIXEL_BAD_ALLOCATION;
     palette = (sixel_body_metal_palette_t){
-        rgb, count, failure, 0, 0, nil, 0
+        rgb, count, failure != nil ? failure : count, 0,
+        failure != nil ? 0 : sizeof(words[0]), nil, 0
     };
     return sixel_body_metal_record_full(context, command, indexes, skip,
         &palette, width, height, colors, limited,
@@ -955,8 +962,8 @@ sixel_body_metal_record_delta(sixel_body_gpu_t *context,
             (independent_bands ? SIXEL_BODY_WIRE_BAND_RESET : 0u));
 }
 
-SIXELSTATUS
-sixel_body_metal_copy(sixel_body_gpu_t *context, unsigned char **bytes,
+static SIXELSTATUS
+sixel_body_metal_view(sixel_body_gpu_t *context, unsigned char const **bytes,
                       int *size)
 {
     uint32_t count;
@@ -966,12 +973,74 @@ sixel_body_metal_copy(sixel_body_gpu_t *context, unsigned char **bytes,
     data = context->buffers[BODY_BYTES];
     if (count == 0 || count > INT_MAX || count > data.length)
         return SIXEL_FALSE;
-    *bytes = malloc(count);
-    if (*bytes == NULL)
-        return SIXEL_BAD_ALLOCATION;
-    memcpy(*bytes, data.contents, count);
+    *bytes = data.contents;
     *size = (int)count;
     return SIXEL_OK;
+}
+
+SIXELSTATUS
+sixel_body_metal_copy(sixel_body_gpu_t *context, unsigned char **bytes,
+                      int *size)
+{
+    unsigned char const *view;
+    int length;
+    SIXELSTATUS status;
+
+    status = sixel_body_metal_view(context, &view, &length);
+    if (status != SIXEL_OK) return status;
+    *bytes = malloc((size_t)length);
+    if (*bytes == NULL) return SIXEL_BAD_ALLOCATION;
+    memcpy(*bytes, view, (size_t)length);
+    *size = length;
+    return SIXEL_OK;
+}
+
+SIXELSTATUS
+sixel_body_metal_encode_delta(sixel_body_gpu_t **context,
+    sixel_indexed_frame_t *image, int limited, int independent_bands,
+    unsigned char const **bytes, int *size)
+{
+    sixel_indexed_frame_description_t const *desc;
+    sixel_wire_palette_view_t wire;
+    id<MTLBuffer> indexes, skip;
+    id<MTLCommandBuffer> command;
+    unsigned int colors;
+    SIXELSTATUS status;
+
+    desc = &image->description;
+    status = sixel_wire_palette_get_view(desc->palette, &wire);
+    if (status != SIXEL_OK) return status;
+    colors = (unsigned int)wire.count - (desc->keycolor_reserved != 0);
+    indexes = sixel_gpu_metal_buffer(image->gpu_device, image->gpu_indexes);
+    skip = sixel_gpu_metal_buffer(image->gpu_device, image->gpu_skip);
+    if (indexes == nil || skip == nil) return SIXEL_FALSE;
+    @autoreleasepool {
+        if (*context == NULL) {
+            status = sixel_body_metal_resident_new(context);
+            if (status != SIXEL_OK) return status;
+        }
+        command = [(*context)->queue commandBuffer];
+        if (command == nil) return SIXEL_RUNTIME_ERROR;
+        status = sixel_body_metal_record_delta(*context, command, indexes,
+            skip, nil, &wire, desc->width, desc->height, colors, limited,
+            independent_bands);
+        if (status != SIXEL_OK) return status;
+        [command commit];
+        sixel_thread_work_end();
+        [command waitUntilCompleted];
+        sixel_thread_work_begin();
+        sixel_gpu_statistics_record_metal(command);
+        if (command.status != MTLCommandBufferStatusCompleted)
+            return SIXEL_RUNTIME_ERROR;
+        status = sixel_body_metal_view(*context, bytes, size);
+        if (status == SIXEL_OK) {
+            sixel_trace_topic_message("gpu_contract",
+                "LSXGPU2|consumer=body|backend=metal|queue=independent"
+                "|bytes=%d|gpu_start=%.6f|gpu_end=%.6f",
+                *size, command.GPUStartTime, command.GPUEndTime);
+        }
+    }
+    return status;
 }
 
 #endif /* HAVE_METAL */
