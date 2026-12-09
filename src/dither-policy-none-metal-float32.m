@@ -295,10 +295,15 @@ sixel_dither_none_metal_float32_prepare_delta_async(void)
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_dither_none_metal_float32_run(sixel_dither_t *dither,
-    sixel_palette_apply_run_request_t const *run, int lookup)
+    sixel_palette_apply_run_request_t const *run, int lookup,
+    sixel_retained_update_t *retained_update)
 {
+    sixel_gpu_retained_metal_float32_query_t component;
+
+    component = rgbf32_none_query;
+    component.retained_update = retained_update;
     return sixel_gpu_retained_metal_float32_run(dither, run, lookup,
-        &rgbf32_none_query);
+        &component);
 }
 
 /* The single Metal FP32 interface borrows each call's buffers and keeps

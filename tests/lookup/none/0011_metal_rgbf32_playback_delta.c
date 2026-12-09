@@ -30,9 +30,11 @@ playback_delta_oklab_heckbert(void)
 {
     enum { count = 8192, limit = 32 };
     float input[count * 3], *output;
-    unsigned int i, colors, distinct;
+    unsigned int i, channel, colors, distinct, code_count, certified;
     uint32_t random;
     void *storage;
+    unsigned char const *codes;
+    sixel_heckbert_oklab_rgb101_t const *gpu_codes;
     sixel_dither_t *cpu;
     sixel_palette_float32_entries_view_t view;
     SIXELSTATUS status;
@@ -54,16 +56,33 @@ playback_delta_oklab_heckbert(void)
         SIXEL_REP_AVERAGE_COLORS, SIXEL_QUALITY_FULL);
     if (status == SIXEL_OK)
         status = cpu->palette->vtbl->get_entries_float32(cpu->palette, &view);
+    if (status == SIXEL_OK)
+        status = sixel_palette_get_rgb101(cpu->palette, &codes, &code_count);
     storage = NULL;
     if (status == SIXEL_OK)
         status = sixel_palette_heckbert_metal_oklab(NULL, input, NULL,
             count, limit, 1, &storage, &output, &colors, &distinct);
     ok = status == SIXEL_OK && colors == limit && distinct == count &&
-        view.entry_count == limit &&
+        view.entry_count == limit && code_count == limit &&
         memcmp(view.entries, output, limit * 3u * sizeof(*output)) == 0;
+    certified = 0;
+    if (ok) {
+        gpu_codes = (void const *)(output + SIXEL_PALETTE_MAX * 3u);
+        for (i = 0; i < limit; ++i) {
+            if ((gpu_codes[i].code & 0x80000000u) == 0u ||
+                    memcmp(gpu_codes[i].coordinates, output + 3u * i,
+                           3u * sizeof(*output)) != 0)
+                continue;
+            ++certified;
+            for (channel = 0; channel < 3; ++channel) {
+                ok &= codes[3u * i + channel] == (unsigned char)(
+                    gpu_codes[i].code >> (8u * channel));
+            }
+        }
+    }
     if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
     sixel_dither_unref(cpu);
-    return ok ? 0 : 1;
+    return ok && certified != 0 ? 0 : 1;
 }
 
 static void

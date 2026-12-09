@@ -36,6 +36,7 @@
 #include "gpu-runtime-metal.h"
 #include "gpu-statistics.h"
 #include "encode-result.h"
+#include "retained-plane-gpu.h"
 #include "frame.h"
 #include "threading.h"
 #include "timer.h"
@@ -49,6 +50,7 @@ static id<MTLCommandQueue> g_retained_queue = nil;
 static id<MTLComputePipelineState> g_retained_delta_pipeline = nil;
 static id<MTLComputePipelineState> g_retained_lookup_delta_pipeline;
 static id<MTLComputePipelineState> g_retained_lookup_builder;
+static id<MTLComputePipelineState> g_retained_oklab_seeds;
 static id<MTLBuffer> g_retained_lookup_workspace;
 static float g_retained_lookup_colors[3 * SIXEL_PALETTE_MAX];
 static uint32_t g_retained_lookup_count;
@@ -513,7 +515,10 @@ sixel_metal_retained_prepare_pipeline(
     id<MTLFunction> function;
     NSError *error;
     id<MTLComputePipelineState> *pipeline;
+    int oklab;
 
+    oklab = program != NULL && program->build_entry != NULL &&
+        strcmp(program->build_entry, "fhedt_oklab_build") == 0;
     pipeline = program != NULL ? &g_retained_lookup_delta_pipeline :
         &g_retained_delta_pipeline;
     if (*pipeline != nil && (program == NULL
@@ -562,6 +567,8 @@ sixel_metal_retained_prepare_pipeline(
     if (program != NULL) {
         [g_retained_lookup_builder release];
         g_retained_lookup_builder = nil;
+        [g_retained_oklab_seeds release];
+        g_retained_oklab_seeds = nil;
         g_retained_lookup_count = 0;
         if (program->tile_edge == 0) {
             function = [library newFunctionWithName:
@@ -573,6 +580,13 @@ sixel_metal_retained_prepare_pipeline(
             [function release];
         }
     }
+    if (oklab) {
+        function = [library newFunctionWithName:@"fhedt_oklab_seeds"];
+        if (function != nil)
+            g_retained_oklab_seeds = [g_retained_device
+                newComputePipelineStateWithFunction:function error:&error];
+        [function release];
+    }
     function = [library newFunctionWithName:preindexed
         ? @"sixel_gpu_palette_rgbf32_fhedt_delta" : program != NULL
         ? @"sixel_gpu_palette_rgbf32_lookup_delta"
@@ -583,7 +597,7 @@ sixel_metal_retained_prepare_pipeline(
     }
     [function release];
     [library release];
-    if (*pipeline == nil ||
+    if (*pipeline == nil || (oklab && g_retained_oklab_seeds == nil) ||
             (program != NULL && program->tile_edge == 0 &&
              g_retained_lookup_builder == nil)) {
         [*pipeline release];
@@ -812,7 +826,6 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     id<MTLComputeCommandEncoder> compute;
     uint32_t const *flags;
     uint32_t thresholds[1024], counts[2], no_activity;
-    uint32_t oklab_seeds[SIXEL_PALETTE_MAX];
     sixel_lookup_policy_configuration_t configuration;
     sixel_delta_mask_t spatial;
     double recheck_query[3];
@@ -824,9 +837,10 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     NSUInteger lanes, tiles_x, groups, rows;
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
-    int trace_wait, preindexed, diffuse, oklab, native_palette;
+    int trace_wait, preindexed, diffuse, oklab, native_palette, fused;
     SIXELSTATUS status;
 
+    fused = 0;
     frame = run->result;
     desc = &frame->description;
     if (run->cancel != NULL && run->cancel(run->cancel_context))
@@ -879,13 +893,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 "Metal OKLab FHEDT requires default lookup and temporal mask.");
             return SIXEL_FEATURE_ERROR;
         }
-        status = sixel_lookup_fhedt_metal_float32_oklab(colors.entries,
-            params.colors, oklab_seeds, &lookup_program);
-        if (status != SIXEL_OK) {
-            sixel_trace_topic_message("gpu_contract",
-                "Metal OKLab FHEDT: palette is outside the indexed bounds");
-            return status;
-        }
+        sixel_lookup_fhedt_metal_float32_oklab(&lookup_program);
         program = &lookup_program;
     } else if (lookup == SIXEL_LUT_POLICY_FHEDT) {
         status = diffuse ? sixel_metal_retained_describe_fhedt(dither,
@@ -1063,7 +1071,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         if (!native) memcpy([pixels contents], input.pixels_float32, bytes);
         if (!native_palette)
             memcpy([table contents], colors.entries, palette_bytes);
-        memset([uncertain contents], 0, flag_bytes);
+        memset([uncertain contents], 0, oklab ? sizeof(*flags) : flag_bytes);
         command = [g_retained_queue commandBuffer];
         pipeline = g_retained_delta_pipeline;
         workspace = nil;
@@ -1180,13 +1188,20 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 counts[1] = params.colors;
                 compute = [command computeCommandEncoder];
                 if (compute == nil) goto end;
-                [compute setComputePipelineState:g_retained_lookup_builder];
                 [compute setBuffer:table offset:0 atIndex:0];
                 [compute setBytes:counts length:sizeof(counts) atIndex:1];
                 [compute setBuffer:workspace offset:0 atIndex:2];
-                if (oklab)
-                    [compute setBytes:program->configuration
-                               length:program->configuration_size atIndex:3];
+                if (oklab) {
+                    [compute setBuffer:workspace offset:program->workspace_size
+                        - SIXEL_PALETTE_MAX * sizeof(uint32_t) atIndex:3];
+                    [compute setBuffer:uncertain offset:0 atIndex:9];
+                    [compute setComputePipelineState:g_retained_oklab_seeds];
+                    [compute dispatchThreads:MTLSizeMake(params.colors, 1, 1)
+                        threadsPerThreadgroup:MTLSizeMake(
+                            g_retained_oklab_seeds.threadExecutionWidth, 1, 1)];
+                    [compute memoryBarrierWithScope:MTLBarrierScopeBuffers];
+                }
+                [compute setComputePipelineState:g_retained_lookup_builder];
                 [compute dispatchThreadgroups:
                     MTLSizeMake(program->build_groups, 1, 1)
                     threadsPerThreadgroup:
@@ -1273,6 +1288,14 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         [compute dispatchThreadgroups:MTLSizeMake(groups, rows, 1)
                  threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
         [compute endEncoding];
+        if (oklab && component->retained_update != NULL) {
+            status = sixel_retained_update_metal_encode(
+                component->retained_update, frame, (__bridge void *)command,
+                (__bridge void *)indexes, (__bridge void *)skip);
+            if (status != SIXEL_OK && status != SIXEL_FALSE) goto end;
+            fused = status == SIXEL_OK;
+            status = SIXEL_RUNTIME_ERROR;
+        }
         submitted = trace_wait ? sixel_timer_monotonic() : 0.0;
         [command commit];
         sixel_thread_work_end();
@@ -1289,6 +1312,12 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         if (failure != nil && *(uint32_t *)[failure contents] != 0) {
             status = SIXEL_BAD_INPUT;
             sixel_helper_set_additional_message("Diffusion: nonfinite sample.");
+            goto end;
+        }
+        if (oklab && *(uint32_t const *)[uncertain contents] != 0u) {
+            status = SIXEL_FEATURE_ERROR;
+            sixel_helper_set_additional_message(
+                "Metal OKLab FHEDT: palette is outside the indexed bounds.");
             goto end;
         }
         if (build) {
@@ -1364,14 +1393,15 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             "LSXGPU2|consumer=palette-apply|"
             "kernel=sixel_gpu_palette_rgbf32_%s_delta|pixels=%"
             SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "|lookup=%s"
-            "|dither=%s|native=%d|ahead=%d|native_palette=%d%s",
+            "|dither=%s|native=%d|ahead=%d|native_palette=%d%s|retain_fused=%d",
             diffuse ? component->label : preindexed ? "fhedt" :
                 program != NULL ? "lookup" : "none",
             SIXEL_PRINTF_SIZE(frame->pixels), SIXEL_PRINTF_SIZE(rechecks),
             lookup_program.logical_name != NULL ? lookup_program.logical_name
                 : preindexed && !diffuse ? "fhedt" : "none",
             component->label != NULL ? component->label : "none", native,
-            solved != NULL, native_palette, oklab ? "|workspace=oklab" : "");
+            solved != NULL, native_palette, oklab ? "|workspace=oklab" : "",
+            fused);
         if (trace_wait)
             sixel_trace_topic_message("gpu_wait",
                 "fp32 retained wait_ms=%.3f execution_ms=%.3f repair_ms=%.3f"
@@ -1385,6 +1415,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 command.GPUStartTime, command.GPUEndTime);
         status = SIXEL_OK;
     end:
+        if (fused)
+            sixel_retained_update_metal_finish(component->retained_update,
+                status == SIXEL_OK);
         (void)pthread_mutex_unlock(&g_retained_lock);
     }
     if (status == SIXEL_OK && run->cancel != NULL &&

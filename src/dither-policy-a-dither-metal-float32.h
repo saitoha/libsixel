@@ -8,5 +8,6 @@ SIXELSTATUS sixel_dither_policy_a_dither_metal_float32_new(
     sixel_allocator_t *, void **);
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_dither_a_dither_metal_float32_run(sixel_dither_t *,
-    sixel_palette_apply_run_request_t const *, int);
+    sixel_palette_apply_run_request_t const *, int,
+    sixel_retained_update_t *);
 #endif

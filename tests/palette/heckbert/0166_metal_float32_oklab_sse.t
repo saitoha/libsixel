@@ -1,5 +1,5 @@
 #!/bin/sh
-# Match the CPU Heckbert palette for 8,192 signed OKLab tuples.
+# Match the CPU Heckbert palette and RGB101 for 8,192 signed OKLab tuples.
 set -eux
 echo '1..1'
 set -v

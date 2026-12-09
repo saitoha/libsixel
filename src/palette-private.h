@@ -89,6 +89,7 @@ typedef struct sixel_palette_storage {
     /* Derived only for native HLS delta, before workers borrow the palette. */
     unsigned char output_hls_rgb101[SIXEL_PALETTE_MAX * 3];
     int output_hls_ready;
+    int output_oklab_rgb_pending;
     /* The interchange export still uses the palette before wire rounding. */
     sixel_palette_icc_source_t *output_icc_source;
     /* Shared read-only by palette-application workers. */
