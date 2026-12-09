@@ -196,6 +196,11 @@ sixel_palette_output_is_p3(sixel_palette_t const *palette);
 SIXEL_INTERNAL_API int
 sixel_palette_output_is_gamma(sixel_palette_t const *palette);
 
+/* Borrow the Metal allocation for the canonical shared FP32 entries. */
+SIXEL_INTERNAL_API void *
+sixel_palette_metal_float32(sixel_palette_t const *palette,
+    float const *entries);
+
 /* Extended triplet conversions for native delta. Require a prepared output
  * cache; return 0 without changing out on failure. Exact aliasing is valid.
  * The inverse supports gamma/linear sRGB, SMPTE-C and Display P3. */

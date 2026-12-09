@@ -707,6 +707,10 @@ struct sixel_palette_build_request {
     size_t gpu_palette_threshold;
     int gpu_policy;
     int gpu_apply_policy;
+#if defined(HAVE_METAL)
+    void *metal_oklab_input;
+    sixel_filter_sample_grid_t metal_oklab_grid;
+#endif
     int heckbert_cut;
     int heckbert_cut_override;
     int heckbert_order;
@@ -1183,6 +1187,7 @@ sixel_encoder_trace_palette_plan(
 typedef struct sixel_palette_builder_context {
     sixel_encoder_t *encoder;
     sixel_palette_frame_state_t *palette_state;
+    sixel_frame_t *oklab_work;
     int allow_cache;
 } sixel_palette_builder_context_t;
 
@@ -2296,7 +2301,8 @@ static SIXELSTATUS sixel_encoder_apply_palette_filter(
     sixel_palette_frame_state_t *palette_state,
     int allow_cache,
     sixel_dither_t **dither_out,
-    sixel_palette_job_failure_stage_t *failure_stage);
+    sixel_palette_job_failure_stage_t *failure_stage,
+    sixel_frame_t *oklab_work);
 static void sixel_encoder_palette_job_dispose(sixel_palette_async_job_t *job);
 static SIXELSTATUS sixel_encoder_palette_job_launch(
     sixel_palette_async_job_t *job,
@@ -5374,7 +5380,8 @@ typedef struct sixel_callback_context_for_mapfile {
 static SIXELSTATUS
 sixel_encoder_prepare_palette(sixel_encoder_t *encoder, sixel_frame_t *frame,
     sixel_dither_t **dither, sixel_palette_frame_state_t *palette_state,
-    int allow_cache, sixel_timeline_logger_t *logger, int from_map_image);
+    int allow_cache, sixel_timeline_logger_t *logger, int from_map_image,
+    sixel_frame_t *oklab_work);
 
 /* Copy the registry-owned lookup request without re-reading its environment. */
 static void
@@ -5556,7 +5563,7 @@ load_image_callback_for_palette(
         }
         sixel_palette_binning_state_init(&state.binning, binning, origin);
         return sixel_encoder_prepare_palette(callback_context->encoder,
-            frame, &callback_context->dither, &state, 0, NULL, 1);
+            frame, &callback_context->dither, &state, 0, NULL, 1, NULL);
     }
 
     /* Normalization above guarantees RGB888 or a typed float format here.
@@ -7868,7 +7875,8 @@ sixel_encode_dag_node_palette_collect(sixel_encode_dag_context_t *context)
                 &context->palette,
                 1,
                 &context->dither,
-                NULL);
+                NULL, context->clip_active || (context->planner != NULL &&
+                    context->planner->scale_active) ? NULL : context->frame);
             if (started > 0) context->own_palette_seconds +=
                 sixel_timer_monotonic() - started;
         }
@@ -11906,6 +11914,14 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
     build_attempt.statistics_length = source_point_count *
         (size_t)sixel_helper_compute_depth(palette_pixelformat);
     build_attempt.statistics_pixelformat = palette_pixelformat;
+#if defined(HAVE_METAL)
+    /* The Metal histogram observes the converted frame before any
+     * sample-only adjustment to the clustering coordinates. */
+    if (!cluster_target && !colors_config.copy_payload) {
+        build_attempt.metal_oklab_input = request->metal_oklab_input;
+        build_attempt.metal_oklab_grid = &request->metal_oklab_grid;
+    }
+#endif
     status = sixel_dither_initialize_with_palette_attempt(
         *dither,
         palette_pixels,
@@ -12189,7 +12205,8 @@ sixel_encoder_prepare_palette(
     sixel_palette_frame_state_t *palette_state,
     int allow_cache,
     sixel_timeline_logger_t *logger,
-    int from_map_image)
+    int from_map_image,
+    sixel_frame_t *oklab_work)
 {
     SIXELSTATUS status = SIXEL_FALSE;
     sixel_timeline_logger_t *target_logger;
@@ -12202,6 +12219,13 @@ sixel_encoder_prepare_palette(
     int fixed_native;
     sixel_target_color_t *aim_target;
     sixel_target_color_axes_t aim_axes;
+#if defined(HAVE_METAL)
+    sixel_filter_sample_config_t sampling;
+    sixel_filter_sample_grid_t *grid;
+    unsigned char *pixels;
+#else
+    (void)oklab_work;
+#endif
 
     target_logger = logger;
     request = NULL;
@@ -12399,6 +12423,36 @@ sixel_encoder_prepare_palette(
             SIXEL_WORKFORMAT_IS_FLOAT32(
                 encoder->planner.working_pixelformat)));
     if (SIXEL_SUCCEEDED(status)) {
+#if defined(HAVE_METAL)
+        if (oklab_work != NULL && !from_map_image &&
+                sixel_encoder_oklab_metal_delta(encoder) &&
+                (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+                 encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+                request->clustering->space == SIXEL_COLORSPACE_OKLAB &&
+                palette_state->sampling_source ==
+                    SIXEL_PALETTE_SAMPLING_SOURCE_LOADED_FRAME &&
+                sixel_frame_format(frame) == SIXEL_PIXELFORMAT_RGB888 &&
+                sixel_frame_format(oklab_work) ==
+                    SIXEL_PIXELFORMAT_OKLABFLOAT32) {
+            memset(&sampling, 0, sizeof(sampling));
+            sampling.reqcolors = encoder->reqcolors;
+            sampling.quality_mode = encoder->quality_mode;
+            sampling.palette_sample_override = encoder->palette_sample_override;
+            sampling.palette_sample_target = encoder->palette_sample_target;
+            grid = &request->metal_oklab_grid;
+            sixel_filter_sample_plan_grid(&sampling,
+                sixel_frame_get_width(oklab_work),
+                sixel_frame_get_height(oklab_work), grid);
+            /* Extra rows contain the solid anchors. The solver can gather
+             * the original grid and bind those rows separately. */
+            if (grid->columns == (unsigned)sixel_frame_get_width(frame) &&
+                    grid->rows <= (unsigned)sixel_frame_get_height(frame)) {
+                pixels = sixel_frame_get_pixels(oklab_work);
+                request->metal_oklab_input =
+                    sixel_frame_metal_pixels(oklab_work, pixels);
+            }
+        }
+#endif
         status = sixel_palette_request_build(request, frame, dither,
                                               palette_state, target_logger);
     }
@@ -12522,7 +12576,7 @@ sixel_encoder_palette_builder(void *userdata,
                                          dither_out,
                                          context->palette_state,
                                          context->allow_cache,
-                                         logger, 0);
+                                         logger, 0, context->oklab_work);
 }
 
 static SIXELSTATUS
@@ -12531,7 +12585,8 @@ sixel_encoder_apply_palette_filter(sixel_encoder_t *encoder,
                                    sixel_palette_frame_state_t *palette_state,
                                    int allow_cache,
                                    sixel_dither_t **dither_out,
-    sixel_palette_job_failure_stage_t *failure_stage)
+    sixel_palette_job_failure_stage_t *failure_stage,
+    sixel_frame_t *oklab_work)
 {
     SIXELSTATUS status;
     sixel_palette_builder_context_t builder_context;
@@ -12555,6 +12610,7 @@ sixel_encoder_apply_palette_filter(sixel_encoder_t *encoder,
     builder_context.encoder = encoder;
     builder_context.palette_state = palette_state;
     builder_context.allow_cache = allow_cache;
+    builder_context.oklab_work = oklab_work;
     palette_config.builder = sixel_encoder_palette_builder;
     palette_config.builder_userdata = &builder_context;
     palette_config.dither_out = dither_out;

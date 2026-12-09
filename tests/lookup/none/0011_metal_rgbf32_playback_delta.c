@@ -7,7 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "src/dither.h"
 #include "src/gpu-palette.h"
+#include "src/palette-heckbert-metal-float32.h"
 #include "../../_support/planner/pipeline/playback_test_common.h"
 
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
@@ -22,6 +24,47 @@ typedef struct playback_delta_result {
     int refine[PLAYBACK_DELTA_FRAMES];
     unsigned int completed;
 } playback_delta_result_t;
+
+static int
+playback_delta_oklab_heckbert(void)
+{
+    enum { count = 8192, limit = 32 };
+    float input[count * 3], *output;
+    unsigned int i, colors, distinct;
+    uint32_t random;
+    void *storage;
+    sixel_dither_t *cpu;
+    sixel_palette_float32_entries_view_t view;
+    SIXELSTATUS status;
+    int ok;
+
+    /* Keep native, signed coordinates and make every tuple distinct. */
+    random = 5u;
+    for (i = 0; i < count; ++i) {
+        random = 1664525u * random + 1013904223u;
+        input[3u * i] = 0.375f + (float)i * 0x1p-16f;
+        input[3u * i + 1u] = (float)(random >> 8u) * 0x1p-25f - 0.25f;
+        random = 1664525u * random + 1013904223u;
+        input[3u * i + 2u] = (float)(random >> 8u) * 0x1p-25f - 0.25f;
+    }
+    status = sixel_dither_new(&cpu, limit, NULL);
+    if (status != SIXEL_OK) return 1;
+    status = sixel_dither_initialize(cpu, (unsigned char *)input, count, 1,
+        SIXEL_PIXELFORMAT_OKLABFLOAT32, SIXEL_LARGE_NORM,
+        SIXEL_REP_AVERAGE_COLORS, SIXEL_QUALITY_FULL);
+    if (status == SIXEL_OK)
+        status = cpu->palette->vtbl->get_entries_float32(cpu->palette, &view);
+    storage = NULL;
+    if (status == SIXEL_OK)
+        status = sixel_palette_heckbert_metal_oklab(NULL, input, NULL,
+            count, limit, 1, &storage, &output, &colors, &distinct);
+    ok = status == SIXEL_OK && colors == limit && distinct == count &&
+        view.entry_count == limit &&
+        memcmp(view.entries, output, limit * 3u * sizeof(*output)) == 0;
+    if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
+    sixel_dither_unref(cpu);
+    return ok ? 0 : 1;
+}
 
 static void
 playback_delta_done(sixel_playback_result_t const *result, void *context)
@@ -296,6 +339,8 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     independent = refresh || cluster_icc != NULL ||
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+    if (argc > 1 && strcmp(argv[1], "oklab-heckbert") == 0)
+        return playback_delta_oklab_heckbert();
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,

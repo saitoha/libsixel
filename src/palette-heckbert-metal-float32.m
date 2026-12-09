@@ -7,6 +7,7 @@
 #import <Metal/Metal.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "compat_stub.h"
@@ -758,4 +759,330 @@ end:
     }
     return status;
 }
+
+enum { HB_OKLAB_MAX = 32768, HB_OKLAB_THREADS = 128, HB_OKLAB_LEVELS = 15 };
+
+typedef struct hb_oklab_params {
+    uint32_t count, slots, limit, average_colors, width, columns, step;
+    uint32_t grid_count;
+} hb_oklab_params_t;
+
+static pthread_mutex_t hb_oklab_lock = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLCommandQueue> hb_oklab_queue;
+static id<MTLComputePipelineState> hb_oklab_histogram, hb_oklab_compact;
+static id<MTLComputePipelineState> hb_oklab_split;
+static id<MTLComputePipelineState> hb_oklab_select;
+static id<MTLComputePipelineState> hb_oklab_prune;
+static id<MTLBuffer> hb_oklab_input, hb_oklab_extra;
+static id<MTLBuffer> hb_oklab_slots, hb_oklab_weights;
+static id<MTLBuffer> hb_oklab_points, hb_oklab_work, hb_oklab_result;
+static id<MTLBuffer> hb_oklab_ranges;
+static id<MTLBuffer> hb_oklab_nodes, hb_oklab_frontier, hb_oklab_levels;
+static id<MTLBuffer> hb_oklab_ranks;
+
+static int
+hb_oklab_prepare(id<MTLDevice> device)
+{
+    static NSString *const names[] = {
+        @"heckbert_oklab_histogram", @"heckbert_oklab_compact",
+        @"heckbert_oklab_split", @"heckbert_oklab_select",
+        @"heckbert_oklab_prune"
+    };
+    id<MTLComputePipelineState> *stages[5];
+    NSMutableString *source;
+    MTLCompileOptions *options;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    NSUInteger i;
+    NSError *error;
+
+    if (hb_oklab_queue != nil)
+        return [hb_oklab_queue device] == device;
+    source = [NSMutableString stringWithString:
+        @"#define SIXEL_HECKBERT_OKLAB\n"];
+    for (i = 0; i < sizeof(hb_f32_metal_source) /
+            sizeof(hb_f32_metal_source[0]); ++i)
+        [source appendString:@(hb_f32_metal_source[i])];
+    options = [MTLCompileOptions new];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    options.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+    error = nil;
+    library = [device newLibraryWithSource:source options:options error:&error];
+    [options release];
+    if (library == nil) {
+        sixel_trace_topic_message("palette_resident", "OKLab compiler: %s",
+            error == nil ? "unavailable" : [[error description] UTF8String]);
+        return 0;
+    }
+    stages[0] = &hb_oklab_histogram;
+    stages[1] = &hb_oklab_compact;
+    stages[2] = &hb_oklab_split;
+    stages[3] = &hb_oklab_select;
+    stages[4] = &hb_oklab_prune;
+    for (i = 0; i < 5; ++i) {
+        if (*stages[i] != nil) continue;
+        function = [library newFunctionWithName:names[i]];
+        if (function != nil)
+            *stages[i] = [device newComputePipelineStateWithFunction:function
+                error:&error];
+        [function release];
+        if (*stages[i] == nil) {
+            sixel_trace_topic_message("palette_resident", "OKLab pipeline: %s",
+                error == nil ? "unavailable" :
+                    [[error description] UTF8String]);
+            break;
+        }
+    }
+    [library release];
+    if (i != 5 || hb_oklab_split.maxTotalThreadsPerThreadgroup <
+            HB_OKLAB_THREADS)
+        return 0;
+    hb_oklab_queue = [device newCommandQueue];
+    return hb_oklab_queue != nil;
+}
+
+static int
+hb_oklab_reserve(id<MTLDevice> device, id<MTLBuffer> *buffer, size_t length,
+    MTLResourceOptions options)
+{
+    if ([*buffer length] < length) {
+        [*buffer release];
+        *buffer = [device newBufferWithLength:length options:options];
+    }
+    return *buffer != nil;
+}
+
+static int
+hb_oklab_compare(const float *a, const float *b, unsigned int axis)
+{
+    unsigned int c;
+
+    if (a[axis] != b[axis]) return a[axis] < b[axis] ? -1 : 1;
+    for (c = 0; c < 3; ++c)
+        if (a[c] != b[c]) return a[c] < b[c] ? -1 : 1;
+    return 0;
+}
+
+static int
+hb_oklab_compare_l(const void *a, const void *b)
+{
+    return hb_oklab_compare(a, b, 0);
+}
+
+static int
+hb_oklab_compare_a(const void *a, const void *b)
+{
+    return hb_oklab_compare(a, b, 1);
+}
+
+static int
+hb_oklab_compare_b(const void *a, const void *b)
+{
+    return hb_oklab_compare(a, b, 2);
+}
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
+    sixel_filter_sample_grid_t const *grid, size_t count, unsigned int limit,
+    int average_colors, void **palette_storage, float **palette,
+    unsigned int *colors, unsigned int *distinct)
+{
+    static int (*const compare[])(const void *, const void *) = {
+        hb_oklab_compare_l, hb_oklab_compare_a, hb_oklab_compare_b
+    };
+    sixel_gpu_device_interface_t *runtime;
+    id<MTLDevice> device;
+    id<MTLBuffer> input, output, extra;
+    id<MTLCommandBuffer> command;
+    id<MTLBlitCommandEncoder> blit;
+    id<MTLComputeCommandEncoder> compute;
+    hb_oklab_params_t p;
+    SIXELSTATUS status;
+    size_t input_bytes, extra_bytes, capacity, i, j, c;
+    void *storage;
+    float *mapped;
+    unsigned int repairs, weight, mass;
+    uint32_t const *result, *ranges;
+    uint32_t level, *levels;
+    float *points;
+    double sum[3];
+    int native;
+
+    if (count == 0 || count > HB_OKLAB_MAX || limit == 0 ||
+            limit > SIXEL_PALETTE_MAX || pixels == NULL ||
+            (grid != NULL && (grid->count > count || source == NULL ||
+                grid->columns == 0 || grid->stride == 0 ||
+                grid->height == 0 || grid->width == 0 ||
+                grid->width > UINT32_MAX / grid->height)))
+        return SIXEL_FALSE;
+    input_bytes = (grid == NULL ? count : (size_t)grid->width * grid->height)
+        * 3u * sizeof(*pixels);
+    for (capacity = 1; capacity < count; capacity *= 2u) {}
+    p = (hb_oklab_params_t){ (uint32_t)count, (uint32_t)(capacity * 2u),
+        limit, (uint32_t)(average_colors != 0), grid != NULL ? grid->width : 0,
+        grid != NULL ? grid->columns : 0, grid != NULL ? grid->stride : 0,
+        grid != NULL ? (uint32_t)grid->count : (uint32_t)count };
+    extra_bytes = (count - p.grid_count) * 3u * sizeof(*pixels);
+    status = SIXEL_FALSE;
+    storage = NULL;
+    (void)pthread_mutex_lock(&hb_oklab_lock);
+    @autoreleasepool {
+        if (sixel_gpu_device_acquire(&runtime) != SIXEL_OK) goto end;
+        device = sixel_gpu_metal_device(runtime);
+        if (device == nil || !hb_oklab_prepare(device)) goto end;
+        input = (__bridge id<MTLBuffer>)source;
+        native = [input device] == device && [input length] >= input_bytes;
+        if (!native) {
+            if (grid != NULL || !hb_oklab_reserve(device, &hb_oklab_input,
+                    input_bytes, MTLResourceStorageModeShared))
+                goto end;
+            input = hb_oklab_input;
+            memcpy([input contents], pixels, input_bytes);
+        }
+        extra = input;
+        if (extra_bytes != 0u) {
+            if (!hb_oklab_reserve(device, &hb_oklab_extra, extra_bytes,
+                    MTLResourceStorageModeShared))
+                goto end;
+            memcpy([hb_oklab_extra contents], pixels + 3u * p.grid_count,
+                extra_bytes);
+            extra = hb_oklab_extra;
+        }
+        if (!hb_oklab_reserve(device, &hb_oklab_slots, p.slots * 4u,
+                MTLResourceStorageModePrivate) ||
+            !hb_oklab_reserve(device, &hb_oklab_weights, p.slots * 4u,
+                MTLResourceStorageModePrivate) ||
+            !hb_oklab_reserve(device, &hb_oklab_points, capacity * 16u,
+                MTLResourceStorageModeShared) ||
+            !hb_oklab_reserve(device, &hb_oklab_work, capacity * 32u,
+                MTLResourceStorageModePrivate) ||
+            !hb_oklab_reserve(device, &hb_oklab_result, 12u,
+                MTLResourceStorageModeShared) ||
+            !hb_oklab_reserve(device, &hb_oklab_ranges, limit * 16u,
+                MTLResourceStorageModeShared) ||
+            !hb_oklab_reserve(device, &hb_oklab_nodes, capacity * 64u,
+                MTLResourceStorageModePrivate) ||
+            !hb_oklab_reserve(device, &hb_oklab_frontier, count * 8u,
+                MTLResourceStorageModePrivate) ||
+            !hb_oklab_reserve(device, &hb_oklab_levels,
+                (HB_OKLAB_LEVELS + 1u) * 16u, MTLResourceStorageModeShared) ||
+            !hb_oklab_reserve(device, &hb_oklab_ranks, 2048u * 4u,
+                MTLResourceStorageModePrivate))
+            goto end;
+        /* Allow a retained frame to reserve the last palette slot in place. */
+        mapped = sixel_gpu_metal_allocate_frame_pixels(
+            SIXEL_PALETTE_MAX * 3u * sizeof(float), &storage, 0);
+        if (mapped == NULL) goto end;
+        output = sixel_gpu_metal_frame_input(storage);
+        if ([output device] != device) goto end;
+        command = [hb_oklab_queue commandBuffer];
+        blit = [command blitCommandEncoder];
+        if (blit == nil) goto end;
+        [blit fillBuffer:hb_oklab_slots range:NSMakeRange(0, p.slots * 4u)
+                   value:0];
+        [blit fillBuffer:hb_oklab_weights range:NSMakeRange(0, p.slots * 4u)
+                   value:0];
+        [blit fillBuffer:hb_oklab_result range:NSMakeRange(0, 12u) value:0];
+        [blit fillBuffer:hb_oklab_ranks range:NSMakeRange(0, 8192u) value:0];
+        [blit endEncoding];
+        levels = [hb_oklab_levels contents];
+        for (level = 0; level < HB_OKLAB_LEVELS; ++level) {
+            levels[level * 4u] = level == 0;
+            levels[level * 4u + 1u] = 1u;
+            levels[level * 4u + 2u] = 1u;
+        }
+        levels[HB_OKLAB_LEVELS * 4u] = 0;
+        compute = [command computeCommandEncoder];
+        if (compute == nil) goto end;
+        [compute setBuffer:input offset:0 atIndex:0];
+        [compute setBuffer:hb_oklab_slots offset:0 atIndex:1];
+        [compute setBuffer:hb_oklab_weights offset:0 atIndex:2];
+        [compute setBuffer:hb_oklab_result offset:0 atIndex:3];
+        [compute setBytes:&p length:sizeof(p) atIndex:4];
+        [compute setBuffer:hb_oklab_points offset:0 atIndex:5];
+        [compute setBuffer:hb_oklab_work offset:0 atIndex:6];
+        [compute setBuffer:output offset:0 atIndex:7];
+        [compute setBuffer:hb_oklab_ranges offset:0 atIndex:8];
+        [compute setBuffer:hb_oklab_nodes offset:0 atIndex:9];
+        [compute setBuffer:hb_oklab_frontier offset:0 atIndex:10];
+        [compute setBuffer:hb_oklab_levels offset:0 atIndex:11];
+        [compute setBuffer:hb_oklab_ranks offset:0 atIndex:13];
+        [compute setBuffer:extra offset:0 atIndex:14];
+        [compute setComputePipelineState:hb_oklab_histogram];
+        [compute dispatchThreads:MTLSizeMake(count, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(HB_OKLAB_THREADS, 1, 1)];
+        [compute setComputePipelineState:hb_oklab_compact];
+        [compute dispatchThreads:MTLSizeMake(p.slots, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(HB_OKLAB_THREADS, 1, 1)];
+        for (level = 0; level < HB_OKLAB_LEVELS; ++level) {
+            [compute setComputePipelineState:hb_oklab_split];
+            [compute setBytes:&level length:sizeof(level) atIndex:12];
+            [compute dispatchThreadgroupsWithIndirectBuffer:hb_oklab_levels
+                indirectBufferOffset:level * 16u
+                threadsPerThreadgroup:MTLSizeMake(HB_OKLAB_THREADS, 1, 1)];
+            if (level >= 6 && level + 1 < HB_OKLAB_LEVELS) {
+                [compute setComputePipelineState:hb_oklab_prune];
+                [compute dispatchThreads:MTLSizeMake(1, 1, 1)
+                    threadsPerThreadgroup:MTLSizeMake(
+                        hb_oklab_prune.threadExecutionWidth, 1, 1)];
+            }
+        }
+        [compute setComputePipelineState:hb_oklab_select];
+        [compute dispatchThreadgroups:MTLSizeMake(1, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(HB_OKLAB_THREADS, 1, 1)];
+        [compute endEncoding];
+        [command commit];
+        [command waitUntilCompleted];
+        sixel_gpu_statistics_record_metal(command);
+        if ([command status] != MTLCommandBufferStatusCompleted) goto end;
+        result = [hb_oklab_result contents];
+        if (result[0] == 0 || result[1] != 0) {
+            sixel_trace_topic_message("palette_resident",
+                "OKLab solve declined distinct=%u flags=%u gpu_ms=%.3f",
+                result[0], result[1],
+                1000.0 * (command.GPUEndTime - command.GPUStartTime));
+            goto end;
+        }
+        repairs = 0;
+        if (result[0] > limit) {
+            points = [hb_oklab_points contents];
+            ranges = [hb_oklab_ranges contents];
+            for (i = 0; i < limit; ++i) {
+                if (!ranges[4u * i + 2u]) continue;
+                qsort(points + 4u * ranges[4u * i], ranges[4u * i + 1u],
+                    4u * sizeof(float), compare[ranges[4u * i + 3u]]);
+                memset(sum, 0, sizeof(sum));
+                mass = 0;
+                for (j = ranges[4u * i]; j < ranges[4u * i] +
+                        ranges[4u * i + 1u]; ++j) {
+                    weight = average_colors ? 1u : (unsigned)points[4*j+3];
+                    for (c = 0; c < 3; ++c)
+                        sum[c] += (double)points[4*j+c] * 255.0 * weight;
+                    mass += weight;
+                }
+                for (c = 0; c < 3; ++c)
+                    mapped[3*i+c] = (float)(sum[c] / mass / 255.0);
+                ++repairs;
+            }
+        }
+        *palette_storage = storage;
+        storage = NULL;
+        *palette = mapped;
+        *distinct = result[0];
+        *colors = result[0] < limit ? result[0] : limit;
+        sixel_trace_topic_message("palette_resident",
+            "LSXHBOK1|distinct=%u|colors=%u|native=%d|repairs=%u|"
+            "extra=%u|gpu_ms=%.3f",
+            *distinct, *colors, native, repairs, p.count - p.grid_count,
+            1000.0 * (command.GPUEndTime - command.GPUStartTime));
+        status = SIXEL_OK;
+    }
+end:
+    if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
+    pthread_mutex_unlock(&hb_oklab_lock);
+    return status;
+}
+
 #endif

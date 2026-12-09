@@ -12,6 +12,13 @@
  * An unsupported population returns SIXEL_FALSE before publication. */
 struct sixel_palette_resident_body;
 
+/* On success the caller owns the shared Metal palette allocation. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
+    sixel_filter_sample_grid_t const *grid, size_t count, unsigned int limit,
+    int average_colors, void **palette_storage, float **palette,
+    unsigned int *colors, unsigned int *distinct);
+
 typedef struct sixel_heckbert_metal_float32_ward {
     unsigned int oversplit, lloyd, representative;
 } sixel_heckbert_metal_float32_ward_t;
