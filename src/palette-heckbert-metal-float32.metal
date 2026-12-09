@@ -160,8 +160,6 @@ static bool hb_oklab_box_before(HBOKBox a, HBOKBox b)
     return a.score > b.score || (a.score == b.score && a.start < b.start);
 }
 
-#define HBOK_SYNC threadgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup)
-
 template<typename Scratch>
 static void hb_oklab_sort(Scratch scratch, uint size, uint axis, uint lane,
     mem_flags memory)
@@ -173,7 +171,8 @@ static void hb_oklab_sort(Scratch scratch, uint size, uint axis, uint lane,
     for (uint width = 2; width <= n; width *= 2) {
         for (uint gap = width / 2; gap > 0; gap /= 2) {
             for (uint i = lane; i < n / 2; i += hb_oklab_lanes) {
-                uint left = (i / gap) * gap * 2 + i % gap;
+                // Each power-of-two gap inserts a zero bit in the address.
+                uint left = i + (i & ~(gap - 1u));
                 uint right = left + gap;
                 float4 a = scratch[left], b = scratch[right];
                 bool swap = (left & width) != 0 ?
@@ -283,7 +282,7 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
         lows[simd_group] = lo;
         highs[simd_group] = hi;
     }
-    HBOK_SYNC;
+    threadgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
     if (lane == 0) {
         for (uint i = 1; i < hb_oklab_lanes / simd_width; ++i) {
             lo = min(lo, lows[i]);
@@ -300,7 +299,7 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
                 flags |= 2u;
         }
     }
-    HBOK_SYNC;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     if (local) hb_oklab_sort(small, box.size, axis, lane,
         mem_flags::mem_threadgroup);
     else hb_oklab_sort(scratch, box.size, axis, lane, mem_flags::mem_device);
@@ -314,15 +313,15 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
         accum = hb_oklab_sum(accum, hb_oklab_moments(point));
     }
     prefix[lane] = accum;
-    HBOK_SYNC;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     uint chunks = (box.size + span - 1u) / span;
     for (uint k = 1; k < chunks; k *= 2) {
         HBOKMoments other = {long4(0), long4(0)};
         if (lane >= k) other = prefix[lane - k];
-        HBOK_SYNC;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
         accum = hb_oklab_sum(accum, other);
         prefix[lane] = accum;
-        HBOK_SYNC;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
     }
     HBOKMoments total = prefix[chunks - 1];
     HBOKMoments left = {long4(0), long4(0)};
@@ -355,7 +354,7 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
         cuts[simd_group] = cut;
         children[simd_group] = best_sse;
     }
-    HBOK_SYNC;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     if (lane == 0) {
         uint winner = 0;
         for (uint i = 1; i < hb_oklab_lanes / simd_width; ++i)
@@ -401,6 +400,56 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
     }
 }
 
+struct oklab_rgb101_entry {
+    packed_float3 coordinates;
+    uint code;
+};
+
+// Thresholds are decoded from the CPU's RGB101 bin boundaries. Within
+// the OKLab working cube, 2^-15 bounds FP32 matrix, cube, and threshold
+// rounding error, including cancellation. The host handles that margin.
+static uint oklab_rgb101_channel(float value, constant const float *edges,
+    thread bool &certain)
+{
+    uint lo = 0, hi = 100;
+    while (lo < hi) {
+        uint middle = (lo + hi) / 2;
+        if (value < edges[middle]) hi = middle;
+        else lo = middle + 1;
+    }
+    if ((lo > 0 && value - edges[lo - 1] <= 0x1p-15f) ||
+            (lo < 100 && edges[lo] - value <= 0x1p-15f))
+        certain = false;
+    return lo;
+}
+
+// Publish the original coordinates alongside the certified codes. If the
+// host corrects a representative, its stale codes cannot escape validation.
+static void hb_oklab_output(float3 p,
+    device oklab_rgb101_entry &entry, constant const float *edges)
+{
+    entry.code = 0;
+    if (!(p.x >= 0.0f && p.x <= 1.0f &&
+            abs(p.y) <= 0.5f && abs(p.z) <= 0.5f))
+        return;
+    float3 lms = float3(
+        fma(0.2158037573f, p.z, fma(0.3963377774f, p.y, p.x)),
+        fma(-0.0638541728f, p.z, fma(-0.1055613458f, p.y, p.x)),
+        fma(-1.2914855480f, p.z, fma(-0.0894841775f, p.y, p.x)));
+    lms = (lms * lms) * lms;
+    float3 linear = float3(
+        dot(float3(4.0767416621f, -3.3077115913f, 0.2309699292f), lms),
+        dot(float3(-1.2684380046f, 2.6097574011f, -0.3413193965f), lms),
+        dot(float3(-0.0041960863f, -0.7034186147f, 1.7076147010f), lms));
+    bool certain = true;
+    uint r = oklab_rgb101_channel(linear.x, edges, certain);
+    uint g = oklab_rgb101_channel(linear.y, edges, certain);
+    uint b = oklab_rgb101_channel(linear.z, edges, certain);
+    entry.coordinates = packed_float3(p);
+    entry.code = certain ? (0x80000000u | r | (g << 8u) |
+        (b << 16u)) : 0;
+}
+
 /* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
 kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
     constant HBOklabParams &p [[buffer(4)]],
@@ -409,6 +458,8 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
     device packed_float3 *palette [[buffer(7)]],
     device uint4 *ranges [[buffer(8)]],
     device const HBOKNode *nodes [[buffer(9)]],
+    device oklab_rgb101_entry *output [[buffer(15)]],
+    constant const float *edges [[buffer(16)]],
     uint lane [[thread_index_in_threadgroup]],
     uint simd_width [[threads_per_simdgroup]])
 {
@@ -416,11 +467,17 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
     if (count == 0 || atomic_load_explicit(result + 1, memory_order_relaxed))
         return;
     uint limit = min(count, p.limit);
+    // The omitted register and any later added entries have no GPU codes.
+    for (uint i = limit + lane; i < 256; i += hb_oklab_lanes)
+        output[i].code = 0;
     if (count <= limit) {
         for (uint i = lane; i < count; i += hb_oklab_lanes) scratch[i] = points[i];
         hb_oklab_sort(scratch, count, 0, lane, mem_flags::mem_device);
-        for (uint i = lane; i < count; i += hb_oklab_lanes)
-            palette[i] = packed_float3(scratch[i].xyz);
+        for (uint i = lane; i < count; i += hb_oklab_lanes) {
+            float3 color = scratch[i].xyz;
+            palette[i] = packed_float3(color);
+            hb_oklab_output(color, output[i], edges);
+        }
         return;
     }
 
@@ -431,7 +488,7 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
         open[0] = nodes[0];
         fail = 0;
     }
-    HBOK_SYNC;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     for (uint size = 1; size < limit; ++size) {
         uint best = ~0u;
         float score = -INFINITY;
@@ -462,7 +519,7 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
                 open[winner].box.score + open[winner].box.guard;
             upper_other[group] = upper;
         }
-        HBOK_SYNC;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
         if (lane == 0) {
             uint ready = ~0u, chosen_group = 0;
             for (uint g = 0; g < hb_oklab_lanes / simd_width; ++g) {
@@ -492,7 +549,7 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
                 open[size] = nodes[node.child + 1];
             }
         }
-        HBOK_SYNC;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
         if (fail != 0) {
             if (lane == 0)
                 atomic_store_explicit(result + 1, fail, memory_order_relaxed);
@@ -526,68 +583,9 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
         bool repair = any(abs(abs(mean.lo) - abs(next - mean.hi) / 2.0f)
             <= 0x1p-42f);
         palette[i] = packed_float3(mean.hi);
+        hb_oklab_output(mean.hi, output[i], edges);
         ranges[i] = uint4(b.start, b.size, repair, node.parent_axis);
     }
-}
-#undef HBOK_SYNC
-
-struct oklab_rgb101_entry {
-    packed_float3 coordinates;
-    uint code;
-};
-
-// Thresholds are decoded from the CPU's RGB101 bin boundaries. Within
-// the OKLab working cube, 2^-15 bounds FP32 matrix, cube, and threshold
-// rounding error, including cancellation. The host handles that margin.
-static uint oklab_rgb101_channel(float value, constant const float *edges,
-    thread bool &certain)
-{
-    uint lo = 0, hi = 100;
-    while (lo < hi) {
-        uint middle = (lo + hi) / 2;
-        if (value < edges[middle]) hi = middle;
-        else lo = middle + 1;
-    }
-    if ((lo > 0 && value - edges[lo - 1] <= 0x1p-15f) ||
-            (lo < 100 && edges[lo] - value <= 0x1p-15f))
-        certain = false;
-    return lo;
-}
-
-/* Accel: HECKBERT-RESIDENT-FLOAT32 metal-fp32 */
-kernel void heckbert_oklab_rgb101(
-    device atomic_uint *result [[buffer(3)]],
-    constant const uint &limit [[buffer(4)]],
-    device const packed_float3 *palette [[buffer(7)]],
-    device oklab_rgb101_entry *entries [[buffer(8)]],
-    constant const float *edges [[buffer(9)]],
-    uint slot [[thread_position_in_grid]])
-{
-    entries[slot].code = 0;
-    uint colors = atomic_load_explicit(result, memory_order_relaxed);
-    if (slot >= min(colors, limit) ||
-            atomic_load_explicit(result + 1, memory_order_relaxed))
-        return;
-    float3 p(palette[slot]);
-    if (!(p.x >= 0.0f && p.x <= 1.0f &&
-            abs(p.y) <= 0.5f && abs(p.z) <= 0.5f))
-        return;
-    float3 lms = float3(
-        fma(0.2158037573f, p.z, fma(0.3963377774f, p.y, p.x)),
-        fma(-0.0638541728f, p.z, fma(-0.1055613458f, p.y, p.x)),
-        fma(-1.2914855480f, p.z, fma(-0.0894841775f, p.y, p.x)));
-    lms = (lms * lms) * lms;
-    float3 linear = float3(
-        dot(float3(4.0767416621f, -3.3077115913f, 0.2309699292f), lms),
-        dot(float3(-1.2684380046f, 2.6097574011f, -0.3413193965f), lms),
-        dot(float3(-0.0041960863f, -0.7034186147f, 1.7076147010f), lms));
-    bool certain = true;
-    uint r = oklab_rgb101_channel(linear.x, edges, certain);
-    uint g = oklab_rgb101_channel(linear.y, edges, certain);
-    uint b = oklab_rgb101_channel(linear.z, edges, certain);
-    entries[slot].coordinates = palette[slot];
-    entries[slot].code = certain ? (0x80000000u | r | (g << 8u) |
-        (b << 16u)) : 0;
 }
 #else
 

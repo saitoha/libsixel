@@ -774,7 +774,7 @@ static id<MTLCommandQueue> hb_oklab_queue;
 static id<MTLComputePipelineState> hb_oklab_histogram, hb_oklab_compact;
 static id<MTLComputePipelineState> hb_oklab_split;
 static id<MTLComputePipelineState> hb_oklab_select;
-static id<MTLComputePipelineState> hb_oklab_prune, hb_oklab_rgb101;
+static id<MTLComputePipelineState> hb_oklab_prune;
 static float hb_oklab_rgb101_edges[100];
 static id<MTLBuffer> hb_oklab_input, hb_oklab_extra;
 static id<MTLBuffer> hb_oklab_slots, hb_oklab_weights;
@@ -789,9 +789,9 @@ hb_oklab_prepare(id<MTLDevice> device)
     static NSString *const names[] = {
         @"heckbert_oklab_histogram", @"heckbert_oklab_compact",
         @"heckbert_oklab_split", @"heckbert_oklab_select",
-        @"heckbert_oklab_prune", @"heckbert_oklab_rgb101"
+        @"heckbert_oklab_prune"
     };
-    id<MTLComputePipelineState> *stages[6];
+    id<MTLComputePipelineState> *stages[5];
     NSMutableString *source;
     MTLCompileOptions *options;
     id<MTLLibrary> library;
@@ -824,8 +824,7 @@ hb_oklab_prepare(id<MTLDevice> device)
     stages[2] = &hb_oklab_split;
     stages[3] = &hb_oklab_select;
     stages[4] = &hb_oklab_prune;
-    stages[5] = &hb_oklab_rgb101;
-    for (i = 0; i < 6; ++i) {
+    for (i = 0; i < 5; ++i) {
         if (*stages[i] != nil) continue;
         function = [library newFunctionWithName:names[i]];
         if (function != nil)
@@ -840,7 +839,7 @@ hb_oklab_prepare(id<MTLDevice> device)
         }
     }
     [library release];
-    if (i != 6 || hb_oklab_split.maxTotalThreadsPerThreadgroup <
+    if (i != 5 || hb_oklab_split.maxTotalThreadsPerThreadgroup <
             HB_OKLAB_THREADS)
         return 0;
     for (i = 0; i < 100; ++i)
@@ -1039,22 +1038,12 @@ sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
                         hb_oklab_prune.threadExecutionWidth, 1, 1)];
             }
         }
+        [compute setBuffer:output offset:palette_bytes atIndex:15];
+        [compute setBytes:hb_oklab_rgb101_edges
+            length:sizeof(hb_oklab_rgb101_edges) atIndex:16];
         [compute setComputePipelineState:hb_oklab_select];
         [compute dispatchThreadgroups:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(HB_OKLAB_THREADS, 1, 1)];
-        [compute endEncoding];
-        compute = [command computeCommandEncoder];
-        if (compute == nil) goto end;
-        [compute setComputePipelineState:hb_oklab_rgb101];
-        [compute setBuffer:hb_oklab_result offset:0 atIndex:3];
-        [compute setBytes:&p.limit length:sizeof(p.limit) atIndex:4];
-        [compute setBuffer:output offset:0 atIndex:7];
-        [compute setBuffer:output offset:palette_bytes atIndex:8];
-        [compute setBytes:hb_oklab_rgb101_edges
-            length:sizeof(hb_oklab_rgb101_edges) atIndex:9];
-        [compute dispatchThreads:MTLSizeMake(SIXEL_PALETTE_MAX, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(
-                hb_oklab_rgb101.threadExecutionWidth, 1, 1)];
         [compute endEncoding];
         [command commit];
         sixel_thread_work_end();
