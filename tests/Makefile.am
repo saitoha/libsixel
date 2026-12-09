@@ -10219,7 +10219,8 @@ EXTRA_DIST += delta/refresh/0130_float32_metal_spatial.t \
     delta/refresh/0169_float32_icc_work_metal_retain.t \
     delta/refresh/0170_float32_icc_output_lut_metal_retain.t \
     delta/refresh/0171_float32_icc_cluster_fs_ahead.t \
-    delta/refresh/0172_float32_oklab_fhedt_ahead.t
+    delta/refresh/0172_float32_oklab_fhedt_ahead.t \
+    delta/refresh/0173_float32_oklab_fhedt_independent_body.t
 EXTRA_DIST += delta/refresh/0129_float32_oklab_fs_refresh.t
 EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
     lookup/blockcull/0062_metal_rgbf32_indexes.t \

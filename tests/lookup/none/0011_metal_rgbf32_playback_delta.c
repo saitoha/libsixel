@@ -103,7 +103,7 @@ static SIXELSTATUS
 playback_delta_encode(char const *gpu, char const *lookup,
                       playback_test_buffer_t *wire, int independent,
                       int refresh, int ahead_stages, int exact_damage,
-                      char const *cluster_icc, int oklab)
+                      char const *cluster_icc, int oklab, int oklab_independent)
 {
     static struct {
         int flag;
@@ -130,9 +130,11 @@ playback_delta_encode(char const *gpu, char const *lookup,
     sixel_playback_config_t config;
     sixel_playback_options_t submit;
     sixel_playback_stage_sample_t stages;
+    sixel_playback_pipeline_sample_t pipeline_sample;
     playback_delta_result_t sample;
     float pixels[PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT * 3];
-    unsigned char rgb[PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT * 3];
+    unsigned char rgb[PLAYBACK_DELTA_FRAMES]
+                     [PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT * 3];
     size_t i;
     float gray;
     int n, x, y, channel, width, height;
@@ -168,7 +170,8 @@ playback_delta_encode(char const *gpu, char const *lookup,
         if (oklab && options[i].flag == SIXEL_OPTFLAG_CLUSTERING_COLORSPACE)
             continue;
         status = sixel_encoder_setopt(encoder, options[i].flag,
-            oklab && options[i].flag == SIXEL_OPTFLAG_PRECISION_POLICY
+            oklab && !oklab_independent &&
+                options[i].flag == SIXEL_OPTFLAG_PRECISION_POLICY
                 ? "auto" : options[i].value);
     }
     if (status == SIXEL_OK)
@@ -212,7 +215,7 @@ playback_delta_encode(char const *gpu, char const *lookup,
     config.capacity = 2;
     /* AUTO can use the ordinary prepare worker and current-frame palette
      * rather than the independent GPU controller. */
-    config.palette_mode = (ahead_stages || exact_damage)
+    config.palette_mode = !oklab_independent && (ahead_stages || exact_damage)
         ? SIXEL_PLAYBACK_PALETTE_AUTO : SIXEL_PLAYBACK_PALETTE_PER_FRAME;
     config.done = playback_delta_done;
     config.done_context = &sample;
@@ -272,8 +275,8 @@ playback_delta_encode(char const *gpu, char const *lookup,
         if (status != SIXEL_OK) goto end;
         if (oklab) {
             for (i = 0; i < (size_t)width * height * 3; ++i)
-                rgb[i] = (unsigned char)(pixels[i] * 255.0f);
-            status = sixel_frame_init_borrowed(frame, rgb, width, height,
+                rgb[n][i] = (unsigned char)(pixels[i] * 255.0f);
+            status = sixel_frame_init_borrowed(frame, rgb[n], width, height,
                 SIXEL_PIXELFORMAT_RGB888, NULL, -1);
         } else if (independent && strcmp(gpu, "force") == 0) {
             status = sixel_frame_alloc_rgbf32_metal(frame,
@@ -297,8 +300,25 @@ playback_delta_encode(char const *gpu, char const *lookup,
         status = sixel_playback_submit(playback, frame, SIXEL_PLAYBACK_WAIT,
                                        -1, &submit);
         if (status != SIXEL_OK) goto end;
+        if (oklab_independent && n == 0) {
+            sixel_frame_unref(frame);
+            frame = NULL;
+            continue;
+        }
         status = sixel_playback_drain(playback, -1);
         if (status != SIXEL_OK) goto end;
+        if (oklab_independent && strcmp(gpu, "force") == 0) {
+            memset(&pipeline_sample, 0, sizeof(pipeline_sample));
+            pipeline_sample.struct_size = sizeof(pipeline_sample);
+            status = sixel_playback_get_pipeline_sample(playback, n + 1,
+                &pipeline_sample);
+            if (status != SIXEL_OK) goto end;
+            if (!(pipeline_sample.valid &
+                    SIXEL_PLAYBACK_PIPELINE_INDEPENDENT)) {
+                status = SIXEL_LOGIC_ERROR;
+                goto end;
+            }
+        }
         if (ahead_stages && n > 0) {
             memset(&stages, 0, sizeof(stages));
             stages.struct_size = sizeof(stages);
@@ -346,12 +366,15 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     SIXELSTATUS status;
     char const *lookup, *cluster_icc;
     int failed, independent, refresh, ahead_stages, exact_damage, oklab;
+    int oklab_independent;
 
     ahead_stages = argc > 1 && strcmp(argv[1], "ahead-stages") == 0;
-    exact_damage = argc > 1 && (strcmp(argv[1], "ordered") == 0 ||
-                               strcmp(argv[1], "vptree") == 0 ||
-                               strcmp(argv[1], "oklab-fhedt") == 0);
-    oklab = argc > 1 && strcmp(argv[1], "oklab-fhedt") == 0;
+    oklab_independent = argc > 1 &&
+        strcmp(argv[1], "oklab-fhedt-independent") == 0;
+    oklab = oklab_independent ||
+        (argc > 1 && strcmp(argv[1], "oklab-fhedt") == 0);
+    exact_damage = oklab || (argc > 1 && (strcmp(argv[1], "ordered") == 0 ||
+                                         strcmp(argv[1], "vptree") == 0));
     lookup = oklab ? "fhedt" : exact_damage ? argv[1] : "none";
     cluster_icc = argc > 1 && strncmp(argv[1], "icc:", 4) == 0
         ? argv[1] : NULL;
@@ -365,11 +388,11 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     memset(&metal, 0, sizeof(metal));
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
                                    ahead_stages, exact_damage, cluster_icc,
-                                   oklab);
+                                   oklab, oklab_independent);
     if (status == SIXEL_OK)
         status = playback_delta_encode("force", lookup, &metal, independent,
                                        refresh, ahead_stages, exact_damage,
-                                       cluster_icc, oklab);
+                                       cluster_icc, oklab, oklab_independent);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());

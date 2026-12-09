@@ -48,6 +48,7 @@
 #include <sixel.h>
 #include "output.h"
 #include "encoder-core-private.h"
+#include "encoder-body-gpu.h"
 #include "timer.h"
 
 #define SIXEL_ENCODER_CORE_USEC_PER_SECOND 1000000ULL
@@ -100,6 +101,9 @@ sixel_encoder_core_init_defaults(sixel_output_t *output,
     output->core = NULL;
     output->session = NULL;
     output->deferred = NULL;
+#if defined(HAVE_METAL)
+    output->metal_delta_body = NULL;
+#endif
     output->indexed_disabled = 0;
     output->indexed_count = 0;
     output->body_status = SIXEL_OK;
@@ -474,6 +478,9 @@ sixel_encoder_core_destroy(sixel_output_t *output)
 
     if (output) {
         allocator = output->allocator;
+#if defined(HAVE_METAL)
+        sixel_body_gpu_destroy(output->metal_delta_body);
+#endif
         if (output->core != NULL) {
             output->core->vtbl->unref(output->core);
         }

@@ -73,6 +73,7 @@ typedef struct sixel_output_resolved {
     sixel_writer_image_header_t header;
     int threads;
     int gpu_body;  /* SIXEL_GPU_POLICY_* for body composition. */
+    int metal_delta_body; /* Spell the published index and skip planes. */
 } sixel_output_resolved_t;
 
 /* Playback owns this history-free preparation and transfers its solution.

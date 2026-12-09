@@ -52,6 +52,9 @@ struct sixel_output {
     sixel_encoder_core_t *core;
     sixel_encode_session_t *session;
     sixel_output_deferred_t *deferred;
+#if defined(HAVE_METAL)
+    struct sixel_body_gpu *metal_delta_body;
+#endif
     /* Private validation switch and successful native-path observation. */
     int indexed_disabled;
     unsigned long indexed_count;
