@@ -1203,6 +1203,12 @@ sixel_filter_sample_threads(int width, int height, int rows)
     return threads > 0 ? threads : 1;
 }
 
+typedef struct sixel_filter_sample_rgb_grid {
+    sixel_filter_sample_grid_t const *plan;
+    unsigned char *bytes;
+    int ready;
+} sixel_filter_sample_rgb_grid_t;
+
 static unsigned int
 sixel_filter_sample_collect_solid(unsigned char const *pixels,
                                  int width,
@@ -1216,6 +1222,7 @@ sixel_filter_sample_collect_solid(unsigned char const *pixels,
                                  unsigned char *out,
                                  unsigned int out_max,
                                  int gpu,  /* SIXEL_GPU_POLICY_* */
+                                 sixel_filter_sample_rgb_grid_t *grid,
                                  sixel_frame_t *share_owner,
                                  sixel_allocator_t *allocator,
                                  sixel_timeline_logger_t *logger)
@@ -1267,6 +1274,17 @@ sixel_filter_sample_collect_solid(unsigned char const *pixels,
     if (cells == NULL) {
         return 0u;
     }
+#if defined(HAVE_METAL)
+    if (grid != NULL && grid->bytes != NULL &&
+            sixel_filter_sample_grid_and_solid_metal_8bit(pixels,
+                width, height, clip_x, clip_y, clip_width, clip_height,
+                grid->plan, grid->bytes, &cells[0].count) == SIXEL_OK) {
+        grid->ready = 1;
+        goto select;
+    }
+#else
+    (void)grid;
+#endif
 #if defined(HAVE_METAL) || defined(HAVE_VULKAN) || defined(HAVE_WEBGPU)
     /* The device scan covers the common unmasked RGB frame. Vulkan keeps
      * the upload for dither when possible; a separate palette source uses
@@ -1447,7 +1465,7 @@ sixel_filter_sample_solid_colors(unsigned char const *pixels,
 {
     return sixel_filter_sample_collect_solid(pixels, width, height, depth,
         mask, clip_x, clip_y, clip_width, clip_height, out, out_max,
-        0, NULL, allocator, NULL);
+        0, NULL, NULL, allocator, NULL);
 }
 
 static unsigned int
@@ -1520,6 +1538,7 @@ sixel_filter_sample_copy_frame(
     unsigned char const *src_mask;
     unsigned char *dst_mask;
     sixel_filter_sample_grid_t grid;
+    sixel_filter_sample_rgb_grid_t metal_grid;
     size_t stride;
     size_t src_pixel_count;
     int clip_x;
@@ -1567,6 +1586,7 @@ sixel_filter_sample_copy_frame(
     sample_vtbl = NULL;
     memset(&pixels_request, 0, sizeof(pixels_request));
     memset(&timeline, 0, sizeof(timeline));
+    memset(&metal_grid, 0, sizeof(metal_grid));
     memset(&src_transparency, 0, sizeof(src_transparency));
     memset(&dst_transparency, 0, sizeof(dst_transparency));
     src_pixels = NULL;
@@ -1756,6 +1776,16 @@ sixel_filter_sample_copy_frame(
               config->source == SIXEL_PALETTE_SAMPLING_SOURCE_LOADED_FRAME))) {
         share_owner = frame;
     }
+#if defined(HAVE_METAL)
+    if (config != NULL && config->metal_rgb_grid && depth == 3 &&
+            src_pixelformat == SIXEL_PIXELFORMAT_RGB888 && src_mask == NULL &&
+            src_transparency.transparent < 0 && grid.count <= SIZE_MAX / 3u) {
+        metal_grid.plan = &grid;
+        if (!config->skip_solid)
+            metal_grid.bytes = sixel_allocator_malloc(allocator,
+                                                      grid.count * 3u);
+    }
+#endif
     solid_colors = solid;
     if ((config == NULL || !config->skip_solid) &&
             source_view.pixels_float32 != NULL &&
@@ -1788,6 +1818,7 @@ sixel_filter_sample_copy_frame(
                                                        config != NULL
                                                        ? config->gpu_policy
                                                        : SIXEL_GPU_POLICY_OFF,
+                                                       &metal_grid,
                                                        share_owner,
                                                        allocator, logger);
     }
@@ -1821,22 +1852,26 @@ sixel_filter_sample_copy_frame(
     sample_count = (size_t)sample_width * (size_t)sample_height;
     if (sample_count != 0u
             && sample_count / (size_t)sample_height != (size_t)sample_width) {
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         return SIXEL_RUNTIME_ERROR;
     }
 
     payload_size = sample_count * (size_t)depth;
     if (sample_count != 0u && payload_size / sample_count != (size_t)depth) {
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         return SIXEL_RUNTIME_ERROR;
     }
 
     status = sixel_filter_sample_create_frame(allocator, &sample_if);
     if (SIXEL_FAILED(status)) {
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         return status;
     }
     if (sample_if == NULL || sample_if->vtbl == NULL) {
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         return SIXEL_BAD_ARGUMENT;
     }
@@ -1847,6 +1882,7 @@ sixel_filter_sample_copy_frame(
         sample_vtbl->set_timeline == NULL ||
         sample_vtbl->set_transparency == NULL ||
         sample_vtbl->unref == NULL) {
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         if (sample_vtbl->unref != NULL) {
             sample_vtbl->unref(sample_if);
@@ -1858,6 +1894,7 @@ sixel_filter_sample_copy_frame(
                                                          payload_size);
     if (dst_pixels == NULL) {
         sample_vtbl->unref(sample_if);
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         return SIXEL_BAD_ALLOCATION;
     }
@@ -1879,6 +1916,7 @@ sixel_filter_sample_copy_frame(
     if (SIXEL_FAILED(status)) {
         sixel_allocator_free(allocator, dst_pixels);
         sample_vtbl->unref(sample_if);
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         return status;
     }
@@ -1888,6 +1926,7 @@ sixel_filter_sample_copy_frame(
                                                  source_view.rgb_definition);
         if (SIXEL_FAILED(status)) {
             sample_vtbl->unref(sample_if);
+            sixel_allocator_free(allocator, metal_grid.bytes);
             sixel_allocator_free(allocator, normalized_src_pixels);
             return status;
         }
@@ -1898,6 +1937,7 @@ sixel_filter_sample_copy_frame(
     status = sample_vtbl->set_timeline(sample_if, &timeline);
     if (SIXEL_FAILED(status)) {
         sample_vtbl->unref(sample_if);
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         return status;
     }
@@ -1918,6 +1958,7 @@ sixel_filter_sample_copy_frame(
                                                            mask_size);
         if (dst_mask == NULL) {
             sample_vtbl->unref(sample_if);
+            sixel_allocator_free(allocator, metal_grid.bytes);
             sixel_allocator_free(allocator, normalized_src_pixels);
             return SIXEL_BAD_ALLOCATION;
         }
@@ -1928,6 +1969,7 @@ sixel_filter_sample_copy_frame(
     if (SIXEL_FAILED(status)) {
         sixel_allocator_free(allocator, dst_mask);
         sample_vtbl->unref(sample_if);
+        sixel_allocator_free(allocator, metal_grid.bytes);
         sixel_allocator_free(allocator, normalized_src_pixels);
         return status;
     }
@@ -1948,11 +1990,20 @@ sixel_filter_sample_copy_frame(
     ctx.jobs = sixel_filter_sample_threads(width, height, ctx.rows);
     ctx.logger = logger;
     gather_started = trace ? sixel_timer_monotonic() : 0.0;
-    used_gpu = 0;
+    used_gpu = metal_grid.ready;
+    if (used_gpu)
+        memcpy(dst_pixels, metal_grid.bytes, grid.count * 3u);
 #if defined(HAVE_METAL)
+    /* With solid anchors disabled the palette grid is the whole sample. */
+    if (!used_gpu && metal_grid.plan != NULL && config->skip_solid) {
+        used_gpu = sixel_filter_sample_grid_and_solid_metal_8bit(src_pixels,
+            src_width, src_height, clip_x, clip_y, width, height, &grid,
+            dst_pixels, NULL) == SIXEL_OK;
+    }
     /* CPU gathering wins on sparse grids unless the caller explicitly
      * requests offload of optional stages. */
-    if (config != NULL && config->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
+    if (!used_gpu && config != NULL &&
+            config->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
             (src_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 ||
              src_pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32) &&
             src_mask == NULL && clip_x >= 0 && clip_y >= 0 &&
@@ -1998,6 +2049,7 @@ sixel_filter_sample_copy_frame(
     }
 
     *sample_out = sample;
+    sixel_allocator_free(allocator, metal_grid.bytes);
     sixel_allocator_free(allocator, normalized_src_pixels);
     if (trace) {
         sixel_trace_topic_message("sampling",

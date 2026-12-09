@@ -5,7 +5,7 @@ echo '1..1'
 set -v
 
 status=0
-trace=$(SIXEL_TRACE_TOPIC=gpu_contract \
+trace=$(SIXEL_TRACE_TOPIC=gpu_contract,sampling \
     ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" none/metal_rgbf32_playback_delta \
     oklab-fhedt 2>&1) || status=$?
 test "$status" -ne 77 || {
@@ -19,13 +19,14 @@ test "$status" -eq 0 || {
 a='cpu_rechecks=0|lookup=fhedt|dither=a_dither|'
 plain='cpu_rechecks=0|lookup=fhedt|dither=none|'
 colors='consumer=colors|backend=metal|source=rgb888|target=oklab-float32|'
+grid='grid backend=metal format=3'
 native='native=1|'
 space='|workspace=oklab'
 retain='consumer=retain|backend=metal|shared=1'
 case "$trace" in
-    *"$colors"*"$a"*"$native"*"$space"*"$retain"*\
-"$colors"*"$plain"*"$native"*"$space"*"$retain"*\
-"$colors"*"$a"*"$native"*"$space"*"$retain"*) ;;
+    *"$grid"*"$colors"*"$a"*"$native"*"$space"*"$retain"*\
+"$grid"*"$colors"*"$plain"*"$native"*"$space"*"$retain"*\
+"$grid"*"$colors"*"$a"*"$native"*"$space"*"$retain"*) ;;
     *)
         printf '\n%s\n' "$trace" 'not ok 1 - Resident OKLab Metal path was not used'
         exit 0
