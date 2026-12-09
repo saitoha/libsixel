@@ -21,7 +21,7 @@ typedef struct sixel_heckbert_oklab_rgb101 {
 } sixel_heckbert_oklab_rgb101_t;
 
 /* On success the caller owns the shared Metal palette allocation. The
- * optional uncertainty flag reports a numerical certification failure. */
+ * optional uncertainty flag reports a declined certificate or host repair. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_heckbert_metal_oklab(void *source, const float *pixels,
     sixel_filter_sample_grid_t const *grid, size_t count, unsigned int limit,

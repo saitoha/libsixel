@@ -7933,9 +7933,9 @@ sixel_encode_dag_node_palette_collect(sixel_encode_dag_context_t *context)
             if (!context->palette_job.metal_oklab_uncertain) {
                 context->pipeline->oklab_palette_declines = 0;
             } else if (++context->pipeline->oklab_palette_declines >= 2u) {
-                /* Keep probing a changing stream. Two failed certificates
-                 * route the next seven frames straight to the exact CPU
-                 * solver that would have handled a declined Metal result. */
+                /* Keep probing a changing stream. Two probes needing
+                 * exact host checks route the next seven frames straight
+                 * to the CPU solver. */
                 context->pipeline->oklab_palette_declines = 1;
                 context->pipeline->oklab_palette_skip = 7;
             }
