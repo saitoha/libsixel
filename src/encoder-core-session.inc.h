@@ -95,10 +95,12 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
                 graph->body_limited, graph->body_independent_bands);
         case SIXEL_DIFFUSE_X_DITHER:
             return sixel_dither_x_dither_metal_float32_run(dither, graph->run,
-                dither->lut_policy);
+                dither->lut_policy, graph->update, graph->body,
+                graph->body_limited, graph->body_independent_bands);
         case SIXEL_DIFFUSE_BLUENOISE_DITHER:
             return sixel_dither_bluenoise_metal_float32_run(dither, graph->run,
-                dither->lut_policy);
+                dither->lut_policy, graph->update, graph->body,
+                graph->body_limited, graph->body_independent_bands);
         default:
             return sixel_dither_none_metal_float32_run(dither,
                 graph->run, dither->lut_policy, graph->update);
@@ -787,12 +789,11 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     oklab = 0;
     retained_device = NULL;
 #if defined(HAVE_METAL)
-    /* The selected A-dither can become NONE when the palette is exact. */
+    /* Exact palettes can resolve a positional dither to NONE. */
     oklab = session != NULL && request->source != NULL &&
         dither->pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
-        dither->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
-        (dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-         dither->method_for_diffuse == SIXEL_DIFFUSE_NONE);
+        sixel_gpu_retained_metal_float32_supports_oklab(dither->lut_policy,
+            dither->method_for_diffuse);
     /* The FP32 provider consumes gamma queries and emitted RGB101 colors.
      * Full opaque capture has no history or clear-mask work to preserve.
      * Supported lookups also use uniform thresholds without a refresh mask,
@@ -984,8 +985,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     /* Full-origin RGB101 can spell from the same index and skip planes.
      * Keep the indexed consumer as a fallback before history publication. */
     metal_body = rgbf32 && oklab && update != NULL &&
-            dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER &&
-            dither->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            dither->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
             output->encode_policy != SIXEL_ENCODEPOLICY_SIZE &&
             pixels <= SIXEL_BODY_METAL_MASKED_MAX_PIXELS &&
             request->width <= (int)SIXEL_BODY_METAL_MAX_DIMENSION &&

@@ -1390,9 +1390,8 @@ sixel_encoder_oklab_metal_delta(sixel_encoder_t const *encoder)
             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
             encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
             encoder->palette_type == SIXEL_PALETTETYPE_HLS ||
-            encoder->lut_policy != SIXEL_LUT_POLICY_FHEDT ||
-            (encoder->method_for_diffuse != SIXEL_DIFFUSE_A_DITHER &&
-             encoder->method_for_diffuse != SIXEL_DIFFUSE_NONE)) {
+            !sixel_gpu_retained_metal_float32_supports_oklab(
+                encoder->lut_policy, encoder->method_for_diffuse)) {
         return 0;
     }
     memset(&request, 0, sizeof(request));

@@ -151,7 +151,8 @@ static SIXELSTATUS
 playback_delta_encode(char const *gpu, char const *lookup,
                       playback_test_buffer_t *wire, int independent,
                       int refresh, int ahead_stages, int exact_damage,
-                      char const *cluster_icc, int oklab, int oklab_independent)
+                      char const *cluster_icc, char const *oklab_dither,
+                      int oklab, int oklab_independent)
 {
     static struct {
         int flag;
@@ -232,7 +233,7 @@ playback_delta_encode(char const *gpu, char const *lookup,
                                       "oklab");
     if (oklab && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_DIFFUSION,
-                                      "a_dither");
+                                      oklab_dither);
     if (oklab && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_ALPHA_POLICY,
                                       "keep");
@@ -412,7 +413,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
     playback_test_buffer_t cpu, metal;
     SIXELSTATUS status;
-    char const *lookup, *cluster_icc;
+    char const *lookup, *cluster_icc, *oklab_dither;
     int failed, independent, refresh, ahead_stages, exact_damage, oklab;
     int oklab_independent;
 
@@ -424,6 +425,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     exact_damage = oklab || (argc > 1 && (strcmp(argv[1], "ordered") == 0 ||
                                          strcmp(argv[1], "vptree") == 0));
     lookup = oklab ? "fhedt" : exact_damage ? argv[1] : "none";
+    oklab_dither = oklab && argc > 2 ? argv[2] : "a_dither";
     cluster_icc = argc > 1 && strncmp(argv[1], "icc:", 4) == 0
         ? argv[1] : NULL;
     refresh = ahead_stages || (argc > 1 && strcmp(argv[1], "refresh") == 0);
@@ -446,11 +448,12 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     memset(&metal, 0, sizeof(metal));
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
                                    ahead_stages, exact_damage, cluster_icc,
-                                   oklab, oklab_independent);
+                                   oklab_dither, oklab, oklab_independent);
     if (status == SIXEL_OK)
         status = playback_delta_encode("force", lookup, &metal, independent,
                                        refresh, ahead_stages, exact_damage,
-                                       cluster_icc, oklab, oklab_independent);
+                                       cluster_icc, oklab_dither, oklab,
+                                       oklab_independent);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());
