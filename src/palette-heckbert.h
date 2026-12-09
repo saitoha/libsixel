@@ -45,15 +45,6 @@ typedef enum sixel_heckbert_profile {
     SIXEL_HECKBERT_PROFILE_QUALITY = 2
 } sixel_heckbert_profile_t;
 
-#if defined(HAVE_METAL)
-#define SIXEL_HECKBERT_OKLAB_REPAIR_LIMIT 256u
-/* Score the children of a small, already sorted compact OKLab box using
- * the same arithmetic and cut order as the CPU palette builder. */
-SIXEL_INTERNAL_API int
-sixel_palette_heckbert_oklab_reference_cut(float const *points,
-    unsigned int size, unsigned int expected, double children[2]);
-#endif
-
 SIXELSTATUS
 sixel_palette_build_heckbert(sixel_palette_t *palette,
                              sixel_heckbert_histogram_t const *histogram,

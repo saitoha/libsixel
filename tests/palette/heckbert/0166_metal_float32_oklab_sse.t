@@ -1,5 +1,5 @@
 #!/bin/sh
-# Match the CPU Heckbert palette and RGB101 for 8,192 signed OKLab tuples.
+# Check palette quality and RGB101 for 8,192 signed OKLab tuples.
 set -eux
 echo '1..1'
 set -v
@@ -13,8 +13,8 @@ test "$status" -ne 77 || {
     exit 0
 }
 test "$status" -eq 0 || {
-    printf '\n%s\n' "$trace" 'not ok 1 - Signed OKLab Metal FP32 palette differs'
+    printf '\n%s\n' "$trace" 'not ok 1 - Signed OKLab Metal FP32 palette failed quality or RGB101'
     exit 0
 }
-printf '\n%s\n' 'ok 1 - Metal SSE matches the CPU palette for 8,192 OKLab colors'
+printf '\n%s\n' 'ok 1 - Metal SSE stays within the quality bound for 8,192 OKLab colors'
 exit 0

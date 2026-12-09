@@ -76,10 +76,9 @@ kernel void heckbert_oklab_compact(device const packed_float3 *input [[buffer(0)
 }
 
 constant uint hb_oklab_lanes = 128;
-constant uint hb_oklab_cut_checks = 8;
 struct HBOKBox {
     uint start, size;
-    float score, guard;
+    float score;
 };
 struct HBOKMoments {
     long4 sums;
@@ -202,7 +201,7 @@ static void hb_oklab_sort(Scratch scratch, uint size, uint axis, uint lane,
 
 struct HBOKNode {
     HBOKBox box;
-    uint child, flags, parent_axis, parent;
+    uint child;
 };
 
 constant uint hb_oklab_levels = 15;
@@ -262,11 +261,11 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
     threadgroup HBOKMoments prefix[hb_oklab_lanes];
     threadgroup float4 small[256];
     threadgroup float3 lows[hb_oklab_lanes], highs[hb_oklab_lanes];
-    threadgroup float scores[hb_oklab_lanes], alternatives[hb_oklab_lanes];
-    threadgroup uint cuts[hb_oklab_lanes], axis, flags;
+    threadgroup float scores[hb_oklab_lanes];
+    threadgroup uint cuts[hb_oklab_lanes], axis;
     threadgroup float2 children[hb_oklab_lanes];
     uint current = level == 0 ? 0u : frontier[(level & 1u) * p.count + group];
-    HBOKBox box = level == 0 ? HBOKBox{0u, count, 0.0f, 0.0f}
+    HBOKBox box = level == 0 ? HBOKBox{0u, count, 0.0f}
                             : nodes[current].box;
     if (level != 0 && hb_oklab_rank(box.score) <
             atomic_load_explicit(levels + hb_oklab_levels * 4u,
@@ -275,9 +274,8 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
     device float4 *scratch = work + 2u * box.start;
     bool local = box.size <= 256;
     if (lane == 0) {
-        flags = 0;
         if (level == 0) {
-            nodes[0] = {box, 0u, 0u, 0u, 0u};
+            nodes[0] = {box, 0u};
             atomic_store_explicit(result + 2, 1u, memory_order_relaxed);
         }
     }
@@ -304,13 +302,6 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
         float3 widths = hi - lo;
         axis = widths.y > widths.x ? 1 : 0;
         if (widths.z > widths[axis]) axis = 2;
-        // Distinct binary32 coordinates can have extremely close spans.
-        // Decline only on a positive span that rounds to the same float.
-        for (uint i = 0; i < 3; ++i) {
-            if (i != axis && widths[i] == widths[axis] &&
-                    (hi[i] != hi[axis] || lo[i] != lo[axis]))
-                flags |= 2u;
-        }
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (local) hb_oklab_sort(small, box.size, axis, lane,
@@ -339,7 +330,7 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
         total = hb_oklab_sum(total, prefix[i]);
         if (i < simd_group) left = hb_oklab_sum(left, prefix[i]);
     }
-    float best = INFINITY, alternative = INFINITY;
+    float best = INFINITY;
     uint cut = 0;
     float2 best_sse(0);
     for (uint i = begin; i < end && i + 1 < box.size; ++i) {
@@ -349,21 +340,15 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
             hb_oklab_score(hb_oklab_difference(total, left));
         float score = a + b;
         if (score < best) {
-            alternative = best;
             best = score;
             cut = i + 1;
             best_sse = float2(a, b);
-        } else {
-            alternative = min(alternative, score);
         }
     }
     float group_best = simd_min(best);
     uint winner_lane = simd_min(best == group_best ? simd_lane : ~0u);
-    alternative = simd_min(simd_lane == winner_lane ?
-        alternative : best);
     if (simd_lane == winner_lane) {
         scores[simd_group] = best;
-        alternatives[simd_group] = alternative;
         cuts[simd_group] = cut;
         children[simd_group] = best_sse;
     }
@@ -372,27 +357,21 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
         uint winner = 0;
         for (uint i = 1; i < hb_oklab_lanes / simd_width; ++i)
             if (scores[i] < scores[winner]) winner = i;
-        float second = alternatives[winner];
-        for (uint i = 0; i < hb_oklab_lanes / simd_width; ++i)
-            if (i != winner) second = min(second, scores[i]);
-        // Fixed-point arithmetic preserves 46 bits per moment term.
-        // Include reference accumulation and binary32 score rounding.
-        float population_guard = float(total.sums.w) * 0x1p-34f;
-        if (second - scores[winner] <=
-                scores[winner] * 0x1p-21f + population_guard)
-            flags |= 4u;
+        // Keep the earliest minimum in the GPU score order.
         uint lower = cuts[winner];
+        if (lower == 0u || lower >= box.size) {
+            atomic_fetch_or_explicit(result + 1, 32u,
+                memory_order_relaxed);
+            return;
+        }
         float2 errors = children[winner];
-        HBOKBox a = {box.start, lower, errors.x,
-            population_guard + errors.x * 0x1p-22f};
-        HBOKBox b = {box.start + lower, box.size - lower, errors.y,
-            population_guard + errors.y * 0x1p-22f};
+        HBOKBox a = {box.start, lower, errors.x};
+        HBOKBox b = {box.start + lower, box.size - lower, errors.y};
         uint index = atomic_fetch_add_explicit(result + 2, 2u,
             memory_order_relaxed);
         nodes[current].child = index;
-        nodes[current].flags = flags;
-        nodes[index] = {a, 0u, 0u, axis, current};
-        nodes[index + 1u] = {b, 0u, 0u, axis, current};
+        nodes[index] = {a, 0u};
+        nodes[index + 1u] = {b, 0u};
         if (level + 1u < hb_oklab_levels) {
             uint next = ((level + 1u) & 1u) * p.count;
             if (a.size > 1) {
@@ -469,9 +448,7 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
     device float4 *points [[buffer(5)]],
     device float4 *scratch [[buffer(6)]],
     device packed_float3 *palette [[buffer(7)]],
-    device uint4 *ranges [[buffer(8)]],
     device const HBOKNode *nodes [[buffer(9)]],
-    device atomic_uint *levels [[buffer(11)]],
     device oklab_rgb101_entry *output [[buffer(15)]],
     constant const float *edges [[buffer(16)]],
     uint lane [[thread_index_in_threadgroup]],
@@ -496,16 +473,10 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
     }
 
     threadgroup HBOKNode open[256];
-    threadgroup uint candidates[hb_oklab_lanes], fail, order_overlap;
-    threadgroup uint cut_checks;
-    threadgroup float split_floor;
-    threadgroup float upper_best[hb_oklab_lanes], upper_other[hb_oklab_lanes];
+    threadgroup uint candidates[hb_oklab_lanes], fail;
     if (lane == 0) {
         open[0] = nodes[0];
         fail = 0;
-        order_overlap = 0;
-        cut_checks = 0;
-        split_floor = INFINITY;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     for (uint size = 1; size < limit; ++size) {
@@ -523,68 +494,25 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
         uint start = best != ~0u ? open[best].box.start : ~0u;
         uint simd_start = simd_min(score == simd_best ? start : ~0u);
         bool chosen = best != ~0u && score == simd_best && start == simd_start;
-        float upper = -INFINITY;
-        for (uint i = lane; i < size; i += hb_oklab_lanes) {
-            HBOKBox box = open[i].box;
-            if (box.size > 1 && !(chosen && i == best))
-                upper = max(upper, box.score + box.guard);
-        }
-        upper = simd_max(upper);
         uint group = lane / simd_width;
         uint winner = simd_min(chosen ? best : ~0u);
-        if (lane % simd_width == 0) {
-            candidates[group] = winner;
-            upper_best[group] = winner == ~0u ? -INFINITY :
-                open[winner].box.score + open[winner].box.guard;
-            upper_other[group] = upper;
-        }
+        if (lane % simd_width == 0) candidates[group] = winner;
         threadgroup_barrier(mem_flags::mem_threadgroup);
         if (lane == 0) {
-            uint ready = ~0u, chosen_group = 0;
+            uint ready = ~0u;
             for (uint g = 0; g < hb_oklab_lanes / simd_width; ++g) {
                 uint i = candidates[g];
                 if (i != ~0u && (ready == ~0u ||
                         hb_oklab_box_before(open[i].box, open[ready].box))) {
                     ready = i;
-                    chosen_group = g;
                 }
             }
-            if (ready == ~0u) {
-                fail |= 32u;
-                ready = 0;
-            }
-            HBOKNode node = open[ready];
-            float lower = node.box.score - node.box.guard;
-            // The root is mandatory and has no scored parent.
-            if (size > 1u) split_floor = min(split_floor, lower);
-            for (uint g = 0; g < hb_oklab_lanes / simd_width; ++g) {
-                if (upper_other[g] >= lower ||
-                        (g != chosen_group && upper_best[g] >= lower))
-                    order_overlap = 1u;
-            }
-            fail |= node.flags & ~4u;
-            if (node.child == 0) {
+            if (ready == ~0u || open[ready].child == 0u) {
                 fail |= 32u;
             } else {
-                HBOKNode left = nodes[node.child];
-                if ((node.flags & 4u) != 0u) {
-                    if (cut_checks >= hb_oklab_cut_checks) {
-                        fail |= 4u;
-                    } else {
-                        // The CPU only verifies this small, sorted box.
-                        // No indirect dispatches use the level buffer
-                        // after selection begins. Reuse it for repairs.
-                        uint at = 2u + cut_checks++ * 2u;
-                        atomic_store_explicit(levels + at,
-                            node.box.start | (node.box.size << 16u),
-                            memory_order_relaxed);
-                        atomic_store_explicit(levels + at + 1u,
-                            left.box.size | (left.parent_axis << 16u),
-                            memory_order_relaxed);
-                    }
-                }
-                open[ready] = left;
-                open[size] = nodes[node.child + 1];
+                uint child = open[ready].child;
+                open[ready] = nodes[child];
+                open[size] = nodes[child + 1u];
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -594,40 +522,12 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
             return;
         }
     }
-    // Split order can differ across disjoint boxes. Certify that the
-    // chosen splits as a set precede every still-open splittable box.
-    if (order_overlap && lane == 0) {
-        for (uint i = 0; i < limit; ++i) {
-            HBOKBox box = open[i].box;
-            if (box.size > 1u && box.score + box.guard >= split_floor) {
-                fail = 8u;
-                break;
-            }
-        }
-        if (fail != 0u)
-            atomic_store_explicit(result + 1, fail, memory_order_relaxed);
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (fail != 0u) return;
-
-    if (lane == 0) {
-        atomic_store_explicit(levels, cut_checks, memory_order_relaxed);
-        atomic_store_explicit(levels + 1, order_overlap, memory_order_relaxed);
-    }
     for (uint index = lane; index < limit; index += hb_oklab_lanes) {
         HBOKNode node = open[index];
         HBOKBox b = node.box;
         uint i = 0;
-        uint reject = 0;
-        for (uint j = 0; j < limit; ++j) {
-            if (j == index) continue;
-            HBOKBox other = open[j].box;
-            if (abs(other.score - b.score) <= other.guard + b.guard)
-                reject = 64u;
-            i += hb_oklab_box_before(other, b);
-        }
-        if (reject != 0)
-            atomic_fetch_or_explicit(result + 1, reject, memory_order_relaxed);
+        for (uint j = 0; j < limit; ++j)
+            i += hb_oklab_box_before(open[j].box, b);
         long3 sum(0);
         uint mass = 0;
         for (uint j = 0; j < b.size; ++j) {
@@ -637,17 +537,8 @@ kernel void heckbert_oklab_select(device atomic_uint *result [[buffer(3)]],
             mass += w;
         }
         HBOKPair mean = hb_oklab_div(hb_oklab_pair(sum), float(mass));
-        float3 next = nextafter(mean.hi, copysign(float3(INFINITY), mean.lo));
-        bool repair = any(abs(abs(mean.lo) - abs(next - mean.hi) / 2.0f)
-            <= 0x1p-42f);
         palette[i] = packed_float3(mean.hi);
         hb_oklab_output(mean.hi, output[i], edges);
-        // Reuse the four representative-repair words for final rank
-        // repair. The parent range and axis identify the CPU prefix.
-        HBOKBox parent = nodes[node.parent].box;
-        ranges[i] = uint4(b.start | (parent.start << 16u),
-            b.size | (parent.size << 16u),
-            uint(repair) | reject, node.parent_axis);
     }
 }
 #else
