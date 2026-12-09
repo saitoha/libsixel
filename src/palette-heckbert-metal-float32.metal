@@ -131,6 +131,18 @@ static HBOKMoments hb_oklab_sum(HBOKMoments a, HBOKMoments b)
     return {a.sums + b.sums, a.squares + b.squares};
 }
 
+// The OKLab moments cover at most 65,536 samples with magnitudes <= 1.
+// Summing two 16-bit words separately leaves headroom for the SIMD
+// prefix. The signed high word holds the remaining bits of the Q46 sum.
+static long4 hb_oklab_simd_scan(long4 value)
+{
+    uint4 lo = simd_prefix_inclusive_sum(uint4(value) & 0xffffu);
+    uint4 mid = simd_prefix_inclusive_sum(uint4(value >> 16u) & 0xffffu);
+    int4 hi = simd_prefix_inclusive_sum(int4(value >> 32u));
+    return as_type<long4>(ulong4(lo) + (ulong4(mid) << 16u) +
+        (as_type<ulong4>(long4(hi)) << 32u));
+}
+
 static HBOKMoments hb_oklab_difference(HBOKMoments a, HBOKMoments b)
 {
     return {a.sums - b.sums, a.squares - b.squares};
@@ -312,20 +324,20 @@ kernel void heckbert_oklab_split(device atomic_uint *result [[buffer(3)]],
         points[box.start + i] = point;
         accum = hb_oklab_sum(accum, hb_oklab_moments(point));
     }
-    prefix[lane] = accum;
+    // Each SIMD group builds an exact local prefix. Only group totals
+    // cross the threadgroup, so small boxes need no shared prefix scan.
+    HBOKMoments inclusive = {
+        hb_oklab_simd_scan(accum.sums), hb_oklab_simd_scan(accum.squares)
+    };
+    if (simd_lane + 1u == simd_width) prefix[simd_group] = inclusive;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    uint chunks = (box.size + span - 1u) / span;
-    for (uint k = 1; k < chunks; k *= 2) {
-        HBOKMoments other = {long4(0), long4(0)};
-        if (lane >= k) other = prefix[lane - k];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        accum = hb_oklab_sum(accum, other);
-        prefix[lane] = accum;
-        threadgroup_barrier(mem_flags::mem_threadgroup);
+    HBOKMoments total = {long4(0), long4(0)};
+    HBOKMoments left = hb_oklab_difference(inclusive, accum);
+    uint groups = (box.size + span * simd_width - 1u) / (span * simd_width);
+    for (uint i = 0; i < groups; ++i) {
+        total = hb_oklab_sum(total, prefix[i]);
+        if (i < simd_group) left = hb_oklab_sum(left, prefix[i]);
     }
-    HBOKMoments total = prefix[chunks - 1];
-    HBOKMoments left = {long4(0), long4(0)};
-    if (lane != 0) left = prefix[lane - 1];
     float best = INFINITY, alternative = INFINITY;
     uint cut = 0;
     float2 best_sse(0);
