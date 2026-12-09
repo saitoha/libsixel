@@ -154,6 +154,8 @@ typedef struct sixel_palette_build_attempt {
      * the duration of the synchronous quantizer attempt. */
     void *metal_oklab_input;
     struct sixel_filter_sample_grid const *metal_oklab_grid;
+    /* The early worker can submit the compact converted sample stream. */
+    int metal_oklab_samples;
 #endif
 
     sixel_palette_binning_state_t binning;

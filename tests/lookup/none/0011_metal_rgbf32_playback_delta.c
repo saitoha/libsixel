@@ -168,7 +168,8 @@ playback_delta_encode(char const *gpu, char const *lookup,
         if (oklab && options[i].flag == SIXEL_OPTFLAG_CLUSTERING_COLORSPACE)
             continue;
         status = sixel_encoder_setopt(encoder, options[i].flag,
-                                      options[i].value);
+            oklab && options[i].flag == SIXEL_OPTFLAG_PRECISION_POLICY
+                ? "auto" : options[i].value);
     }
     if (status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_LUT_POLICY,
