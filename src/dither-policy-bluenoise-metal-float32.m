@@ -849,7 +849,9 @@ sixel_dither_policy_bluenoise_metal_float32_new(sixel_allocator_t *allocator,
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_dither_bluenoise_metal_float32_run(sixel_dither_t *dither,
-    sixel_palette_apply_run_request_t const *run, int lookup)
+    sixel_palette_apply_run_request_t const *run, int lookup,
+    sixel_retained_update_t *retained_update,
+    sixel_palette_resident_body_t *body, int limited, int independent_bands)
 {
     sixel_gpu_retained_metal_float32_query_t component;
     sixel_blue_retained_query_t context;
@@ -890,6 +892,10 @@ sixel_dither_bluenoise_metal_float32_run(sixel_dither_t *dither,
     context.gradient = component.gradient;
     context.weights = weights;
     component.source = blue_rgbf32_source;
+    component.retained_update = retained_update;
+    component.body = body;
+    component.body_limited = limited;
+    component.body_independent_bands = independent_bands;
     component.label = "bluenoise";
     component.exact = sixel_blue_rgbf32_retained_exact;
     component.context = &context;

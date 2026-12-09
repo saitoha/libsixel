@@ -747,7 +747,9 @@ sixel_dither_policy_x_dither_metal_float32_new(sixel_allocator_t *allocator,
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_dither_x_dither_metal_float32_run(sixel_dither_t *dither,
-    sixel_palette_apply_run_request_t const *run, int lookup)
+    sixel_palette_apply_run_request_t const *run, int lookup,
+    sixel_retained_update_t *retained_update,
+    sixel_palette_resident_body_t *body, int limited, int independent_bands)
 {
     sixel_gpu_retained_metal_float32_query_t component;
     sixel_dither_policy_options_t options;
@@ -760,6 +762,10 @@ sixel_dither_x_dither_metal_float32_run(sixel_dither_t *dither,
     params.strength = options.x_dither_strength;
     unit = 1.0f;
     component.source = x_rgbf32_source;
+    component.retained_update = retained_update;
+    component.body = body;
+    component.body_limited = limited;
+    component.body_independent_bands = independent_bands;
     component.label = "x_dither";
     component.exact = sixel_x_rgbf32_exact_query;
     component.context = &params.strength;

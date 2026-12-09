@@ -694,6 +694,15 @@ sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 }
 
 SIXEL_INTERNAL_API int
+sixel_gpu_retained_metal_float32_supports_oklab(int lookup, int method)
+{
+    return lookup == SIXEL_LUT_POLICY_FHEDT &&
+        (method == SIXEL_DIFFUSE_NONE || method == SIXEL_DIFFUSE_A_DITHER ||
+         method == SIXEL_DIFFUSE_X_DITHER ||
+         method == SIXEL_DIFFUSE_BLUENOISE_DITHER);
+}
+
+SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports(int lookup, int method)
 {
     if (sixel_gpu_retained_metal_float32_supports_diffusion(lookup, method))
@@ -857,9 +866,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     status = sixel_wire_palette_get_view(desc->palette, &wire);
     if (status != SIXEL_OK) return status;
     oklab = input.pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
-        lookup == SIXEL_LUT_POLICY_FHEDT &&
-        (dither->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-         dither->method_for_diffuse == SIXEL_DIFFUSE_NONE);
+        sixel_gpu_retained_metal_float32_supports_oklab(lookup,
+            dither->method_for_diffuse);
     if ((!oklab && input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) ||
             input.pixels_float32 == NULL ||
             input.width != desc->width || input.height != desc->height ||

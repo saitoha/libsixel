@@ -44,6 +44,9 @@ SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports(int, int);
 
 SIXEL_INTERNAL_API int
+sixel_gpu_retained_metal_float32_supports_oklab(int, int);
+
+SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_diffusion(int, int);
 
 SIXEL_INTERNAL_API void
