@@ -44,10 +44,14 @@ SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports(int, int);
 
 SIXEL_INTERNAL_API int
-sixel_gpu_retained_metal_float32_supports_oklab(int, int);
+sixel_gpu_retained_metal_float32_workspace_fhedt(int,
+    sixel_lookup_policy_configuration_t const *);
 
 SIXEL_INTERNAL_API int
-sixel_gpu_retained_metal_float32_supports_oklab_solve(int, int);
+sixel_gpu_retained_metal_float32_supports_workspace(int, int, int);
+
+SIXEL_INTERNAL_API int
+sixel_gpu_retained_metal_float32_supports_workspace_solve(int, int, int);
 
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_diffusion(int, int);

@@ -50,17 +50,17 @@ kernel void delaunay_f32_build_voxels(
     lo -= select(float3(0.0f), float3(delaunay_dither_border), code == 0u);
     hi += select(float3(0.0f), float3(delaunay_dither_border),
                  code == edge - 1u);
-#if defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
     // Clip each bisector in the signed coordinates used for scoring.
-    lo.yz -= 0.5f;
-    hi.yz -= 0.5f;
+    lo.yz = (lo.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
+    hi.yz = (hi.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
 #endif
     if (cell == 0u) {
         bool bounded = true;
         for (uint i = 0u; i < colors; ++i) {
             float3 site = float3(palette[i]);
-#if defined(SIXEL_OKLAB_WORKSPACE)
-            site.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+            site.yz = site.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
             bounded &= all(site >= 0.0f) && all(site <= 1.0f);
         }
@@ -137,7 +137,7 @@ static float delaunay_dither_score(float3 d)
 {
 #if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
     return (d.x * d.x + d.y * d.y) + d.z * d.z;
-#elif defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#elif defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
     return dot(d, d);
 #else
     return fma(d.z, d.z, fma(d.y, d.y, d.x * d.x));
@@ -168,8 +168,8 @@ static uint delaunay_dither_find(float3 q, constant packed_float3 *palette,
     uint winner = colors;
     float best = INFINITY, next = INFINITY;
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
     if (bounded && all(grid >= -delaunay_dither_border) &&
             all(grid <= 1.0f + delaunay_dither_border) && error <= 0x1p-14f) {
@@ -212,14 +212,14 @@ static uint delaunay_dither_find(float3 q, constant packed_float3 *palette,
         }
     }
     if (scan) {
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
         if (!bounded || !all(isfinite(q)) || any(abs(q) > 0x1p60f))
             return colors;
 #endif
         for (uint id = 0u; id < colors; ++id)
             delaunay_dither_compare(q, palette, id, winner, best, next);
     }
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
     // The positional host evaluates overlapping distances in double with
     // the same channel and register order as CPU Delaunay.
     float margin = next * 0x1p-20f + 0x1p-118f;
@@ -229,7 +229,7 @@ static uint delaunay_dither_find(float3 q, constant packed_float3 *palette,
     return winner;
 }
 
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {

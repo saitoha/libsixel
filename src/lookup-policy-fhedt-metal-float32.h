@@ -31,7 +31,7 @@ SIXELSTATUS sixel_lookup_fhedt_metal_float32_feedback(
     float const *, int, int, int, int, sixel_fhedt_feedback_program_t *,
     sixel_gpu_lookup_rgbf32_program_view_t *);
 
-void sixel_lookup_fhedt_metal_float32_oklab(
-    sixel_gpu_lookup_rgbf32_program_view_t *);
+void sixel_lookup_fhedt_metal_float32_workspace(
+    int, sixel_gpu_lookup_rgbf32_program_view_t *);
 
 #endif

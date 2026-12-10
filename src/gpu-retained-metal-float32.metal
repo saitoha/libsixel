@@ -2,7 +2,7 @@
 struct rgbf32_delta_params {
     uint pixels, colors, width, stride, origin, enabled;
     uint threshold, tiled, height, compare_query, allow_omission;
-    uint separate_indexes;
+    uint separate_indexes, space;
 };
 
 /* Compare the exact FP32 samples against the integer-code threshold. Two
@@ -455,7 +455,7 @@ static bool retained_precise_within(float2 gap, float2 limit)
 }
 #endif
 
-#if defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_OKLAB_WORKSPACE) || defined(SIXEL_NATIVE_WORKSPACE)
 #if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
 #define RETAINED_OKLAB_QUERY(source, x, y) rgbf32_retained_query(source, x, y, \
     dither_parameters, noise, gradient, weights, ignored)
@@ -500,7 +500,16 @@ static void retained_oklab_publish(uint gid, uint chosen, float3 compare,
     indexes[gid] = uchar(chosen);
     skip[gid] = 0;
     if (!params.enabled || !valid[offset]) return;
+#if defined(SIXEL_NATIVE_WORKSPACE)
+    float3 rgb = native_work_to_linear(compare, params.space);
+    float3 a = abs(rgb);
+    float3 gamma = copysign(select(
+        1.055f * powr(a, float3(1.0f / 2.4f)) - 0.055f,
+        a * 12.92f, a <= 0.0031308f), rgb);
+    if (!all(isfinite(gamma))) return;
+#else
     float3 gamma = retained_oklab_to_gamma(compare);
+#endif
     uchar3 previous = uchar3(history[offset]);
     float3 old = float3(levels[previous.x], levels[previous.y],
         levels[previous.z]);
@@ -511,6 +520,34 @@ static void retained_oklab_publish(uint gid, uint chosen, float3 compare,
     }
     float3 gap = abs(gamma - old);
     float largest = max(gap.x, max(gap.y, gap.z));
+#if defined(SIXEL_NATIVE_WORKSPACE)
+    // Near the FP32 transform boundary, let the new color paint. The
+    // exact match of emitted registers can still keep without a test.
+    const float guard = 0x1p-12f;
+    if (largest + guard < levels[threshold]) {
+        skip[gid] = 3;
+        return;
+    }
+    uchar3 code = uchar3(wire[chosen]);
+    if (all(previous == code)) {
+        skip[gid] = 1;
+        return;
+    }
+    float3 paint = float3(levels[code.x], levels[code.y], levels[code.z]);
+    float3 direction = paint - old;
+    if (dot(direction, (gamma - old) + (gamma - paint)) >=
+            -guard * dot(abs(direction), float3(1.0f))) return;
+
+    float3 old_linear(linear[previous.x].x, linear[previous.y].x,
+        linear[previous.z].x);
+    float3 new_linear(linear[code.x].x, linear[code.y].x,
+        linear[code.z].x);
+    float3 old_work = native_linear_to_work(old_linear, params.space);
+    float3 new_work = native_linear_to_work(new_linear, params.space);
+    direction = new_work - old_work;
+    if (dot(direction, (compare - old_work) + (compare - new_work)) <
+            -guard * dot(abs(direction), float3(1.0f))) skip[gid] = 1;
+#else
     bool close_threshold = abs(largest - levels[threshold]) <= 0x1p-16f;
     retained_color_pair precise_gamma;
     if (close_threshold) {
@@ -552,6 +589,7 @@ static void retained_oklab_publish(uint gid, uint chosen, float3 compare,
                 retained_gamma_to_oklab_precise(code, linear))) return;
     } else if (d > 0.0f) return;
     skip[gid] = 1;
+#endif
 }
 #endif
 
@@ -588,7 +626,7 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     device const uchar *gradient [[buffer(15)]],
     constant const float *weights [[buffer(16)]],
 #endif
-#if defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_OKLAB_WORKSPACE) || defined(SIXEL_NATIVE_WORKSPACE)
     constant const float2 *linear [[buffer(19)]],
 #endif
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
@@ -617,7 +655,7 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
             second = xy.y * params.width + xy.x;
     }
 #endif
-#if defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_OKLAB_WORKSPACE) || defined(SIXEL_NATIVE_WORKSPACE)
 #if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
     float3 ignored;
 #endif

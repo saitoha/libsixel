@@ -2934,29 +2934,36 @@ sixel_frame_convert_metal_srgb(sixel_frame_t *frame)
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_metal_oklab(sixel_frame_t *frame)
+sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space)
 {
 #if defined(HAVE_METAL)
     void *storage, *input;
-    float *oklab;
+    float *working;
     size_t count, bytes;
+    int pixelformat;
     SIXELSTATUS status;
 
+    if (space != SIXEL_COLORSPACE_SRGB_LINEAR &&
+            space != SIXEL_COLORSPACE_OKLAB &&
+            space != SIXEL_COLORSPACE_LAB_D65 &&
+            space != SIXEL_COLORSPACE_DIN99D) return SIXEL_FALSE;
+    pixelformat = sixel_pixelformat_for_colorspace(space, 1);
     if (frame == NULL || frame->format.layout != SIXEL_PIXELFORMAT_RGB888 ||
             frame->format.coordinates != SIXEL_COLORSPACE_SRGB ||
             frame->format.rgb != NULL || frame->pixels.u8ptr == NULL ||
             frame->alpha != NULL || frame->transparent_mask != NULL ||
             frame->transparent >= 0)
         return SIXEL_FALSE;
-    status = sixel_frame_validate_size("Metal OKLab frame", frame->width,
-        frame->height, SIXEL_PIXELFORMAT_OKLABFLOAT32, &count, &bytes, NULL);
+    status = sixel_frame_validate_size("Metal working frame", frame->width,
+        frame->height, pixelformat, &count, &bytes, NULL);
     if (status != SIXEL_OK) return status;
     if (frame->pixel_extent < count * 3u) return SIXEL_FALSE;
     input = sixel_frame_metal_pixels(frame, frame->pixels.u8ptr);
-    oklab = sixel_gpu_metal_allocate_frame_pixels(bytes, &storage, 0);
-    if (oklab == NULL) return SIXEL_FALSE;
-    status = sixel_filter_colors_metal_oklab(input, frame->pixels.u8ptr, count,
-        sixel_gpu_metal_frame_input(storage), oklab);
+    working = sixel_gpu_metal_allocate_frame_pixels(bytes, &storage, 0);
+    if (working == NULL) return SIXEL_FALSE;
+    status = sixel_filter_colors_metal_workspace(input, frame->pixels.u8ptr,
+        count,
+        sixel_gpu_metal_frame_input(storage), working, space);
     if (status != SIXEL_OK) {
         sixel_gpu_metal_release_frame_pixels(storage);
         return status;
@@ -2964,14 +2971,15 @@ sixel_frame_convert_metal_oklab(sixel_frame_t *frame)
     /* All writes, including rounding repairs, target the final Metal
      * allocation. Leave the input untouched when conversion declines. */
     sixel_frame_release_owned_pixels(frame);
-    frame->pixels.f32ptr = oklab;
+    frame->pixels.f32ptr = working;
     frame->pixel_extent = bytes;
     frame->owns_pixels = 1;
     frame->metal_pixels = storage;
-    sixel_frame_assign_format(frame, SIXEL_PIXELFORMAT_OKLABFLOAT32);
+    sixel_frame_assign_format(frame, pixelformat);
     return SIXEL_OK;
 #else
     (void)frame;
+    (void)space;
     return SIXEL_FALSE;
 #endif
 }

@@ -15,10 +15,10 @@ struct sixel_palette_resident_body;
 
 /* One entry per register follows the fixed-size packed float palette.
  * Coordinates certify the result against late repairs or palette edits. */
-typedef struct sixel_heckbert_oklab_rgb101 {
+typedef struct sixel_heckbert_native_rgb101 {
     float coordinates[3];
     uint32_t code;
-} sixel_heckbert_oklab_rgb101_t;
+} sixel_heckbert_native_rgb101_t;
 
 /* On success the caller owns the shared Metal palette allocation. */
 SIXEL_INTERNAL_API SIXELSTATUS

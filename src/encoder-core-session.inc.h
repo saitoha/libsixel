@@ -775,7 +775,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     sixel_palette_resident_body_t resident_body;
     size_t pixels;
     int threads, clear, capture, include_mask, saved_gpu_policy, rgbf32;
-    int body_gpu_policy, oklab, metal_body;
+    int body_gpu_policy, native_workspace, metal_body;
     sixel_output_deferred_t local, *prepared;
     sixel_palette_apply_resolve_request_t resolve;
     double resolve_started, emit_started, history_started;
@@ -788,20 +788,22 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     capture = sixel_output_is_resolve_only(output);
     saved_gpu_policy = dither->gpu_policy;
     rgbf32 = 0;
-    oklab = 0;
+    native_workspace = 0;
     retained_device = NULL;
 #if defined(HAVE_METAL)
     /* Exact palettes can resolve a positional dither to NONE. */
-    oklab = session != NULL && request->source != NULL &&
-        dither->pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
-        sixel_gpu_retained_metal_float32_supports_oklab(dither->lut_policy,
-            dither->method_for_diffuse);
+    native_workspace = session != NULL && request->source != NULL &&
+        SIXEL_WORKFORMAT_IS_FLOAT32(dither->pixelformat) &&
+        sixel_gpu_retained_metal_float32_supports_workspace(
+            sixel_pixelformat_get_colorspace(dither->pixelformat),
+            dither->lut_policy, dither->method_for_diffuse);
     /* The FP32 provider consumes gamma queries and emitted RGB101 colors.
      * Full opaque capture has no history or clear-mask work to preserve.
      * Supported lookups also use uniform thresholds without a refresh mask,
      * including the zero threshold used for exact overlay damage. */
     if ((session != NULL || capture) && dither->use_rgb101_palette &&
-            (dither->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 || oklab) &&
+            (dither->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+             native_workspace) &&
             output->colorspace == SIXEL_COLORSPACE_SRGB &&
             output->palette_type != SIXEL_PALETTETYPE_HLS &&
             (output->transparent_policy != SIXEL_ALPHA_POLICY_CLEAR ||
@@ -812,7 +814,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             dither->pipeline_transparent_mask == NULL &&
             (dither->keycolor < 0 || dither->keycolor_reserved) &&
             (session != NULL || dither->lut_policy == SIXEL_LUT_POLICY_NONE) &&
-            (oklab || sixel_gpu_retained_metal_float32_supports(
+            (native_workspace || sixel_gpu_retained_metal_float32_supports(
                 dither->lut_policy, dither->method_for_diffuse)) &&
             sixel_palette_output_is_gamma(dither->palette) &&
             (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
@@ -823,7 +825,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
 #endif
     if (rgbf32) clear = 0;
     body_gpu_policy = clear ||
-        (rgbf32 && (oklab || dither->method_for_diffuse == SIXEL_DIFFUSE_NONE))
+        (rgbf32 &&
+         (native_workspace || dither->method_for_diffuse == SIXEL_DIFFUSE_NONE))
         ? SIXEL_GPU_POLICY_OFF : saved_gpu_policy;
 #if defined(HAVE_METAL)
     /* Diffusion delta resolves shared indexes before body generation. A
@@ -838,7 +841,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     if (output->indexed_disabled || dither->target_color != NULL ||
             (!rgbf32 && !sixel_encode_delta_is_legacy(dither, output)) ||
             (output->source_colorspace != SIXEL_COLORSPACE_SRGB &&
-             !(rgbf32 && oklab)) ||
+             !(rgbf32 && native_workspace)) ||
             (clear && (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
                        !capture)) ||
             ((dither->pipeline_accumulation_result_enabled ||
@@ -986,7 +989,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     body.sink.context = output->writer;
     /* Full-origin RGB101 can spell from the same index and skip planes.
      * Keep the indexed consumer as a fallback before history publication. */
-    metal_body = rgbf32 && oklab && update != NULL &&
+    metal_body = rgbf32 && native_workspace && update != NULL &&
             dither->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
             output->encode_policy != SIXEL_ENCODEPOLICY_SIZE &&
             pixels <= SIXEL_BODY_METAL_MASKED_MAX_PIXELS &&

@@ -19,9 +19,9 @@ ordered_fp32_seed(uint cell, constant packed_float3 *palette, uint colors)
 {
     float3 q = (float3(cell >> 10, (cell >> 5) & 31u, cell & 31u)
                 + 0.5f) / 32.0f;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    // Shift only the seed grid. Distances use signed palette coordinates.
-    q.yz -= 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    // Transform only the seed grid. Distances use signed palette coordinates.
+    q.yz = (q.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
 #endif
     float best = INFINITY;
     uint seed = 0;
@@ -96,8 +96,8 @@ ordered_fp32_search(float3 q, constant packed_float3 *palette,
     device const uchar *seeds = workspace + ordered_fp32_seed_offset;
     if (!all(isfinite(q))) return colors;
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
     uint3 cell = min(uint3(clamp(grid, 0.0f, 1.0f) * 32.0f), 31u);
     uint seed = seeds[(cell.x << 10) | (cell.y << 5) | cell.z];

@@ -76,20 +76,12 @@ burkes_float32_candidate(float3 source, float3 incoming,
         return source;
     }
     float3 value = source + incoming;
-    // Signed chroma has the same unit span as lightness.
+    // The high bits carry twice the magnitude of the chroma minimum.
     uint clamp_policy = p.clamp_policy & 3u;
-#if defined(SIXEL_OKLAB_WORKSPACE) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
-    const float3 minimum(0.0f, -0.5f, -0.5f);
-    const float3 maximum(1.0f, 0.5f, 0.5f);
-#elif !defined(BURKES_FP32_LOOKUP_PROGRAM) || defined(SIXEL_RGBF32_TILE_LOOKUP)
-    // Exhaustive and tiled recorders can use either working space.
-    const float chroma_min = (p.clamp_policy & 4u) != 0u ? -0.5f : 0.0f;
-    const float3 minimum(0.0f, chroma_min, chroma_min);
-    const float3 maximum = minimum + 1.0f;
-#else
-    const float3 minimum(0.0f);
-    const float3 maximum(1.0f);
-#endif
+    float chroma = 0.5f * float(p.clamp_policy >> 2u);
+    float3 minimum(0.0f, -chroma, -chroma);
+    float3 maximum(1.0f, chroma, chroma);
+    if (chroma == 0.0f) maximum.yz = 1.0f;
     if (clamp_policy == 3u ||
             (all(value >= minimum) && all(value <= maximum))) {
         return value;
@@ -99,8 +91,9 @@ burkes_float32_candidate(float3 source, float3 incoming,
     if (clamp_policy == 2u) {
         return clamp(value, lo, hi);
     }
-    lo -= p.margin;
-    hi += p.margin;
+    float3 margin = p.margin * (maximum - minimum);
+    lo -= margin;
+    hi += margin;
     if (all(value >= lo) && all(value <= hi)) {
         return value;
     }

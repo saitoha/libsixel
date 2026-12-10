@@ -25,10 +25,10 @@ static void mahal_f32_build_cell(constant packed_float3 *palette,
     float3 high = float3(code + 1u) / float(edge) + rounding;
     low -= select(float3(0.0f), float3(border), code == 0u);
     high += select(float3(0.0f), float3(border), code == edge - 1u);
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    // OKLab has unit channel spans with a signed chroma origin.
-    low.yz -= 0.5f;
-    high.yz -= 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    // Convert the cell bounds to the signed palette coordinates.
+    low.yz = (low.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
+    high.yz = (high.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
 #endif
     float3 center = (low + high) * 0.5f;
     uint seed = 0u;
@@ -53,8 +53,8 @@ static void mahal_f32_build_cell(constant packed_float3 *palette,
         for (uint i = base; i < end; ++i) {
             if (i == seed) continue;
             float3 color = float3(palette[i]);
-#if defined(SIXEL_OKLAB_WORKSPACE)
-            color.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+            color.yz = color.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
             float3 corner = select(low, high, color > pivot);
             float margin = mahal_f32_score(corner - color) -
@@ -116,7 +116,7 @@ static float mahal_f32_query_score(float3 d)
 {
 #if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
     return (d.x * d.x + d.y * d.y) + d.z * d.z;
-#elif defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#elif defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
     return dot(d, d);
 #else
     return mahal_f32_score(d);
@@ -140,8 +140,8 @@ static uint mahal_f32_lookup(float3 q, constant packed_float3 *palette,
     uint colors, device const MahalFloat32Cell *table, float error)
 {
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
 #if defined(MAHAL_FLOAT32_LOOKUP_PROGRAM)
     if (!all(isfinite(q))) return colors;
@@ -150,14 +150,14 @@ static uint mahal_f32_lookup(float3 q, constant packed_float3 *palette,
     bool valid = bounded && all(grid >= -0.0625f) &&
         all(grid <= 1.0625f) && error <= 0x1p-14f;
     if (!valid) {
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
         if (!bounded || any(abs(q) > 0x1p60f)) return colors;
 #endif
         uint winner = colors;
         float best = INFINITY, next = INFINITY;
         for (uint i = 0u; i < colors; ++i)
             mahal_f32_consider(q, palette, i, best, next, winner);
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
         if (isfinite(next) && next - best <= next * 0x1p-19f + 0x1p-118f +
                 4.0f * sqrt(next) * error) return colors;
 #endif
@@ -183,7 +183,7 @@ static uint mahal_f32_lookup(float3 q, constant packed_float3 *palette,
             mask &= mask - 1u;
         }
     }
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
     // Exact ties and overlapping FP32 distance bounds use CPU cluster order.
     float margin = next * 0x1p-19f + 0x1p-118f;
     if (error != 0.0f) margin += 4.0f * sqrt(next) * error;
@@ -192,7 +192,7 @@ static uint mahal_f32_lookup(float3 q, constant packed_float3 *palette,
     return winner;
 }
 
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {

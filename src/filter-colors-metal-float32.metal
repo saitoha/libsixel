@@ -2,7 +2,8 @@
 #include <metal_stdlib>
 using namespace metal;
 
-#ifndef LIBSIXEL_OKLAB_INPUT_ONLY
+#if !defined(LIBSIXEL_OKLAB_INPUT_ONLY) && \
+    !defined(LIBSIXEL_NAMED_WORKSPACE_ONLY)
 struct srgb_params {
     uint count, first, entries;
 };
@@ -183,4 +184,89 @@ kernel void colors_oklab_float32(
             atomic_store_explicit(repair + 1 + slot, id, memory_order_relaxed);
     }
 }
+#endif
+
+#if defined(LIBSIXEL_NAMED_WORKSPACE_ONLY)
+static float native_log_one_plus(float x)
+{
+    float sum = 1.0f + x;
+    return sum == 1.0f ? x : log(sum) * (x / (sum - 1.0f));
+}
+
+static float native_exp_minus_one(float x)
+{
+    if (abs(x) < 0.03125f)
+        return x * (1.0f + x * (0.5f + x * (1.0f / 6.0f + x / 24.0f)));
+    return exp(x) - 1.0f;
+}
+
+// The native coordinate IDs and Lab scaling match sixel_color_geometry.
+static float3 native_linear_to_work(float3 rgb, uint space)
+{
+    if (space == 1u) return rgb;  // Linear sRGB.
+    float x = dot(rgb, float3(0.4124564f, 0.3575761f, 0.1804375f));
+    float y = dot(rgb, float3(0.2126729f, 0.7151522f, 0.0721750f));
+    float z = dot(rgb, float3(0.0193339f, 0.1191920f, 0.9503041f));
+    bool din = space == 5u;
+    float3 xyz(din ? (1.12f * x - 0.12f * z) /
+        (1.12f * 0.95047f - 0.12f * 1.08883f) : x / 0.95047f,
+        y, z / 1.08883f);
+    float3 f = select((24389.0f / 27.0f * xyz + 16.0f) / 116.0f,
+        powr(max(xyz, 0.0f), 1.0f / 3.0f), xyz > 216.0f / 24389.0f);
+    float l = 116.0f * f.y - 16.0f;
+    float2 ab(500.0f * (f.x - f.y), 200.0f * (f.y - f.z));
+    if (!din) return float3(l / 100.0f, ab / 128.0f);
+
+    // Forward DIN99d: rotate by 50 degrees, compress chroma, rotate again.
+    const float c = 0.6427876097f, s = 0.7660444431f;
+    float2 ef(dot(ab, float2(c, s)), 1.14f * dot(ab, float2(-s, c)));
+    float g = length(ef);
+    float gain = g > 0.0f ? 0.225f * native_log_one_plus(0.06f * g) / g : 0.0f;
+    return float3(3.2522f * native_log_one_plus(0.0036f * l),
+        gain * float2(dot(ef, float2(c, -s)), dot(ef, float2(s, c))));
+}
+
+static float3 native_work_to_linear(float3 q, uint space)
+{
+    if (space == 1u) return q;
+    bool din = space == 5u;
+    float l = q.x * 100.0f;
+    float2 ab = q.yz * 128.0f;
+    if (din) {
+        const float c = 0.6427876097f, s = 0.7660444431f;
+        float chroma = length(q.yz);
+        float gain = chroma > 0.0f ? native_exp_minus_one(chroma / 0.225f) /
+            (0.06f * chroma) : 0.0f;
+        float e = gain * dot(q.yz, float2(c, s));
+        float f = gain * dot(q.yz, float2(-s, c)) / 1.14f;
+        ab = float2(e * c - f * s, e * s + f * c);
+        l = native_exp_minus_one(q.x / 3.2522f) / 0.0036f;
+    }
+    float fy = (l + 16.0f) / 116.0f;
+    float3 f(fy + ab.x / 500.0f, fy, fy - ab.y / 200.0f);
+    float3 xyz = select((116.0f * f - 16.0f) * (27.0f / 24389.0f),
+        f * f * f, f > 6.0f / 29.0f);
+    xyz *= float3(din ? (1.12f * 0.95047f - 0.12f * 1.08883f)
+                     : 0.95047f, 1.0f, 1.08883f);
+    if (din) xyz.x = (xyz.x + 0.12f * xyz.z) / 1.12f;
+    return float3(
+        dot(xyz, float3(3.2404542f, -1.5371385f, -0.4985314f)),
+        dot(xyz, float3(-0.9692660f, 1.8760108f, 0.0415560f)),
+        dot(xyz, float3(0.0556434f, -0.2040259f, 1.0572252f)));
+}
+
+#if defined(LIBSIXEL_NAMED_WORKSPACE_INPUT)
+kernel void colors_named_float32(
+    device const packed_uchar3 *source [[buffer(0)]],
+    device packed_float3 *destination [[buffer(1)]],
+    constant const float *linear [[buffer(2)]],
+    constant uint2 &params [[buffer(4)]],
+    uint id [[thread_position_in_grid]])
+{
+    if (id >= params.x) return;
+    uchar3 rgb = uchar3(source[id]);
+    destination[id] = packed_float3(native_linear_to_work(
+        float3(linear[rgb.x], linear[rgb.y], linear[rgb.z]), params.y));
+}
+#endif
 #endif

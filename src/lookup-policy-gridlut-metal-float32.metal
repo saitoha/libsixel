@@ -32,11 +32,14 @@ static void gridlut_float32_build_cell(
     low = select(low, -gridlut_float32_halo, xyz == 0U);
     high = select(high, 1.0f + gridlut_float32_halo, xyz == 15U);
     float3 center = (low + high) * 0.5f;
-#if defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
     // Candidate bounds use the signed chroma coordinates of the palette.
-    center.yz -= 0.5f;
+    center.yz = (center.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
 #endif
     float3 span = high - low + 2.0f * uncertainty;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    span.yz *= SIXEL_LOOKUP_CHROMA_SPAN;
+#endif
     float best = INFINITY;
     float3 seed = float3(palette[0]);
     for (uint i = 0; i < colors; ++i) {
@@ -106,8 +109,8 @@ static uint gridlut_float32_certified(float3 q,
     if (colors == 1U) return 0U;
     if (!all(isfinite(q))) return colors;
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
     bool bounded = bounded_palette &&
                    error <= gridlut_float32_uncertainty &&
@@ -194,8 +197,8 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint count = 0U;
     device const uchar *list = workspace;
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
     if (all(grid >= -gridlut_float32_halo) &&
         all(grid <= 1.0f + gridlut_float32_halo)) {
