@@ -2844,6 +2844,7 @@ load_with_gnome_thumbnailer(
     size_t path_length;
     struct thumbnailer_string_list *directories;
     size_t dir_index;
+    size_t name_length;
     DIR *dir;
     struct dirent *entry;
     char *thumbnailer_path;
@@ -2969,8 +2970,6 @@ load_with_gnome_thumbnailer(
         while ((entry = readdir(dir)) != NULL) {
             thumbnailer_entry_clear(&info);
             thumbnailer_entry_init(&info);
-            size_t name_length;
-
             name_length = strlen(entry->d_name);
             if (name_length < 12 ||
                     strcmp(entry->d_name + name_length - 12,

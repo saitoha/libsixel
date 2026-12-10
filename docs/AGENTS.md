@@ -2,7 +2,7 @@
 
 ## Scope
 
-These instructions apply to documentation under `docs/`. The repository-level `AGENTS.md` continues to apply. User instructions take precedence.
+These instructions apply to documentation under `docs/`. User instructions take precedence.
 
 The [documentation manifesto](documentation/manifesto.md) states the principles these instructions implement, and the [documentation workflow](documentation/workflow.md) defines how a documentation change is classified, proposed, reviewed, and accepted. Follow the workflow for every change under `docs/`; a new document, a new section with normative content, or any restructuring requires an approved placement proposal before its prose is written.
 
