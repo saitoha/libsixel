@@ -768,7 +768,7 @@ typedef struct hb_native_params {
     uint32_t count, slots, limit, average_colors, width, columns, step;
     uint32_t grid_count;
     float max_abs, chroma_weight;
-    uint32_t oklab;
+    uint32_t space;
 } hb_native_params_t;
 
 static pthread_mutex_t hb_native_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -803,7 +803,9 @@ hb_native_prepare(id<MTLDevice> device)
     if (hb_native_queue != nil)
         return [hb_native_queue device] == device;
     source = [NSMutableString stringWithString:
-        @"#define SIXEL_HECKBERT_NATIVE\n"];
+        @"#define SIXEL_HECKBERT_NATIVE\n"
+         "#define LIBSIXEL_NAMED_WORKSPACE_ONLY 1\n"];
+    sixel_filter_colors_metal_float32_append_shader((__bridge void *)source);
     for (i = 0; i < sizeof(hb_f32_metal_source) /
             sizeof(hb_f32_metal_source[0]); ++i)
         [source appendString:@(hb_f32_metal_source[i])];
@@ -901,7 +903,7 @@ sixel_palette_heckbert_metal_native(void *source, const float *pixels,
         sixel_pixelformat_float_channel_max(pixelformat, 1),
         (pixelformat == SIXEL_PIXELFORMAT_CIELABFLOAT32 ||
          pixelformat == SIXEL_PIXELFORMAT_DIN99DFLOAT32) ? 0.5f : 1.0f,
-        pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 };
+        (uint32_t)sixel_pixelformat_get_colorspace(pixelformat) };
     if (p.max_abs < 1.0f) p.max_abs = 1.0f;
     extra_bytes = (count - p.grid_count) * 3u * sizeof(*pixels);
     status = SIXEL_FALSE;
@@ -953,7 +955,7 @@ sixel_palette_heckbert_metal_native(void *source, const float *pixels,
         /* Allow a retained frame to reserve the last palette slot in place. */
         mapped = sixel_gpu_metal_allocate_frame_pixels(
             palette_bytes + SIXEL_PALETTE_MAX *
-                sizeof(sixel_heckbert_oklab_rgb101_t), &storage, 0);
+                sizeof(sixel_heckbert_native_rgb101_t), &storage, 0);
         if (mapped == NULL) goto end;
         output = sixel_gpu_metal_frame_input(storage);
         if ([output device] != device) goto end;

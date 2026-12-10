@@ -61,9 +61,9 @@ static uint rbc_f32_pack(constant packed_float3 *palette, uint colors,
     uint count = 0u;
     low = float3(1.0f);
     high = float3(0.0f);
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    low.yz = 0.5f;
-    high.yz = -0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    low.yz = 0.5f * SIXEL_LOOKUP_CHROMA_SPAN;
+    high.yz = -0.5f * SIXEL_LOOKUP_CHROMA_SPAN;
 #endif
     for (uint i = 0u; i < colors; ++i) {
         if (owners[i] != lane) continue;
@@ -120,10 +120,10 @@ static uint rbc_f32_cell(constant packed_float3 *palette, uint colors,
     high = float3(code + 1u) / float(edge) + pad;
     low -= select(float3(0.0f), float3(border), code == 0u);
     high += select(float3(0.0f), float3(border), code == edge - 1u);
-#if defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
     // Intersect voxel and cluster bounds in signed palette coordinates.
-    low.yz -= 0.5f;
-    high.yz -= 0.5f;
+    low.yz = (low.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
+    high.yz = (high.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
 #endif
     float3 q = (low + high) * 0.5f;
     uint seed = 0u;
@@ -202,8 +202,8 @@ kernel void rbc_f32_build_dither(
         bounded = true;
         for (uint i = 0u; i < colors; ++i) {
             float3 q = float3(palette[i]);
-#if defined(SIXEL_OKLAB_WORKSPACE)
-            q.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+            q.yz = q.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
             bounded &= all(q >= 0.0f) && all(q <= 1.0f);
         }
@@ -263,7 +263,7 @@ kernel void rbc_f32_seed(constant packed_float3 *palette [[buffer(0)]],
 }
 #endif
 
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
 static float rbc_f32_score(float3 d)
 {
 #if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
@@ -283,12 +283,12 @@ static uint rbc_f32_find(float3 q, constant packed_float3 *palette,
     uint colors, device const RbcFloat32Table &table, float error)
 {
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
 #if defined(RBC_FLOAT32_LOOKUP_PROGRAM)
     if (!all(isfinite(q))) return colors;
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
     if (!table.bounded || any(abs(q) > 0x1p60f)) {
         float best = INFINITY;
         uint winner = colors;
@@ -319,7 +319,7 @@ static uint rbc_f32_find(float3 q, constant packed_float3 *palette,
     uint seed = entry & 255u;
     if (cell_valid && entry >> 31u) return seed;
     float best = rbc_f32_score(q - float3(palette[seed]));
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
     float next = INFINITY;
 #endif
     uint index = seed;
@@ -330,13 +330,13 @@ static uint rbc_f32_find(float3 q, constant packed_float3 *palette,
             uint id = (ids[i / 4u] >> ((i % 4u) * 8u)) & 255u;
             float d = rbc_f32_score(q - float3(palette[id]));
             if (d < best || (d == best && id < index)) {
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
                 next = best;
 #endif
                 best = d;
                 index = id;
             }
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
             else next = min(next, d);
 #endif
         }
@@ -360,7 +360,7 @@ static uint rbc_f32_find(float3 q, constant packed_float3 *palette,
             bool4 valid = (ids != seed) & (i + uint4(0, 1, 2, 3) < members);
 #if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
             float4 scores = (dx * dx + dy * dy) + dz * dz;
-#elif defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#elif defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
             float3 a(dx.x, dy.x, dz.x), b(dx.y, dy.y, dz.y);
             float3 c(dx.z, dy.z, dz.z), d(dx.w, dy.w, dz.w);
             float4 scores(dot(a, a), dot(b, b), dot(c, c), dot(d, d));
@@ -369,7 +369,7 @@ static uint rbc_f32_find(float3 q, constant packed_float3 *palette,
 #endif
             scores = select(float4(INFINITY), scores, valid);
             float first = min(min(scores.x, scores.y), min(scores.z, scores.w));
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
             if (first <= best) {
                 uint4 tied = select(uint4(colors), ids, scores == first);
                 uint winner = min(min(tied.x, tied.y), min(tied.z, tied.w));
@@ -391,7 +391,7 @@ static uint rbc_f32_find(float3 q, constant packed_float3 *palette,
 #endif
         }
     }
-#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_OKLAB_WORKSPACE)
+#if !defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) && !defined(SIXEL_NATIVE_LOOKUP_EXACT)
     // Recheck overlapping distances in double before publishing indexes.
     if (isfinite(next)) {
         float margin = next * 0x1p-19f + 0x1p-118f;
@@ -402,7 +402,7 @@ static uint rbc_f32_find(float3 q, constant packed_float3 *palette,
     return index;
 }
 
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {

@@ -215,11 +215,14 @@ static void dense5_positional_box(uint3 xyz, uint side,
     high = select(high, float3(1.0f + dense5_positional_halo),
                   xyz == side - 1U);
     center = (low + high) * 0.5f;
-#if defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
     // Build the candidate bounds in the same signed space as the palette.
-    center.yz -= 0.5f;
+    center.yz = (center.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
 #endif
     diameter = high - low + 2.0f * dense5_positional_error;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    diameter.yz *= SIXEL_LOOKUP_CHROMA_SPAN;
+#endif
 }
 
 static bool dense5_positional_may_win(float3 p, float d, float3 seed,
@@ -423,8 +426,8 @@ static uint lookup_rgbf32_certified(float3 q,
     uint count = 0U;
     device const uchar *list = workspace;
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
     if (error <= dense5_positional_error &&
             all(grid >= -dense5_positional_halo) &&
@@ -486,8 +489,8 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint count = 0U;
     device const uchar *list = workspace;
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
     if (all(grid >= -dense5_positional_halo) &&
             all(grid <= 1.0f + dense5_positional_halo)) {

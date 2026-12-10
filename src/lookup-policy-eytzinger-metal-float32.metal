@@ -127,16 +127,16 @@ static uint eytzinger_f32_search(float3 q,
 #undef EYTZINGER_FP32_TABLE_SPACE
 
 #if defined(EYTZINGER_FP32_LOOKUP_PROGRAM)
-#if defined(SIXEL_OKLAB_WORKSPACE)
-constant float eytzinger_f32_min_key = -1.0f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+constant float eytzinger_f32_min_key = -SIXEL_LOOKUP_CHROMA_SPAN;
 #else
 constant float eytzinger_f32_min_key = 0.0f;
 #endif
 
 static float3 eytzinger_f32_grid(float3 color)
 {
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    color.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    color.yz = color.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
     return color;
 }
@@ -188,7 +188,7 @@ kernel void eytzinger_float32_build_lookup(
     }
 }
 
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
 // Feedback must choose the same register as the exhaustive phase kernel.
 // Preserve its distance accumulation order and lowest-register tie rule.
 static void eytzinger_f32_feedback_group(float3 q,

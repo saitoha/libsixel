@@ -116,8 +116,9 @@ sixel_filter_colors_convert(const sixel_filter_colors_config_t *config,
         config->target_layout == SIXEL_PIXELFORMAT_RGBFLOAT32) {
         if (target_colorspace == SIXEL_COLORSPACE_SRGB)
             status = sixel_frame_convert_metal_srgb(frame);
-        else if (target_colorspace == SIXEL_COLORSPACE_OKLAB)
-            status = sixel_frame_convert_metal_oklab(frame);
+        else
+            status = sixel_frame_convert_metal_workspace(frame,
+                target_colorspace);
     }
     if (status != SIXEL_OK) {
         status = sixel_frame_convert_pixels(frame, config->target_layout,

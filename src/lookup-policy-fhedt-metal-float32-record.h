@@ -6,8 +6,8 @@
 #include <sixel.h>
 
 /* Record signed FHEDT seeds and candidates in a private reusable workspace. */
-SIXELSTATUS sixel_lookup_fhedt_metal_float32_record_oklab(
+SIXELSTATUS sixel_lookup_fhedt_metal_float32_record_workspace(
     id<MTLCommandBuffer>, id<MTLBuffer>, uint32_t, id<MTLBuffer>,
-    id<MTLBuffer> *);
+    id<MTLBuffer> *, int);
 #endif
 #endif

@@ -5,17 +5,29 @@ using namespace metal;
 constant uint oklab_grid_side = 64u;
 constant uint oklab_grid_plane = 4096u;
 constant uint oklab_grid_size = 262144u;
-constant float oklab_chroma_weight = 0x1.c71c72p-4f;
+#ifndef SIXEL_FHEDT_NATIVE_GRID
+#define SIXEL_FHEDT_CHROMA_MIN -0.5f
+#define SIXEL_FHEDT_CHROMA_SPAN 1.0f
+#define SIXEL_FHEDT_LUMA_WEIGHT 9u
+#endif
+constant float oklab_chroma_weight = 1.0f /
+    (float(SIXEL_FHEDT_LUMA_WEIGHT) *
+     SIXEL_FHEDT_CHROMA_SPAN * SIXEL_FHEDT_CHROMA_SPAN);
+constant float3 native_fhedt_minimum(0.0f, SIXEL_FHEDT_CHROMA_MIN,
+    SIXEL_FHEDT_CHROMA_MIN);
+constant float3 native_fhedt_span(1.0f, SIXEL_FHEDT_CHROMA_SPAN,
+    SIXEL_FHEDT_CHROMA_SPAN);
 
 // Half-up seed rounding uses the unrounded multiply-add at a bin edge.
 // For chroma, values at or above the binary64 midpoint just below zero
 // round to 0.5 in the CPU's initial translation by +0.5.
 static uint oklab_seed_axis(float v, bool chroma)
 {
-    float bias = chroma ? 32.0f : 0.5f;
-    uint bin = uint(fma(v, 63.0f, bias));
-    if (fma(v, 63.0f, bias - float(bin)) < 0.0f &&
-            !(chroma && bin == 32u && v >= -0x1p-55f))
+    float scale = chroma ? 63.0f / SIXEL_FHEDT_CHROMA_SPAN : 63.0f;
+    float bias = chroma ? 0.5f - SIXEL_FHEDT_CHROMA_MIN * scale : 0.5f;
+    uint bin = uint(fma(v, scale, bias));
+    if (fma(v, scale, bias - float(bin)) < 0.0f &&
+            !(bias == 32.0f && bin == 32u && v >= -0x1p-55f))
         --bin;
     return bin;
 }
@@ -29,8 +41,16 @@ kernel void fhedt_oklab_seeds(constant packed_float3 *palette [[buffer(0)]],
 {
     if (at >= counts.y) return;
     float3 value(palette[at]);
-    if (!(value.x >= 0.0f && value.x <= 1.0f &&
-            abs(value.y) <= 0.5f && abs(value.z) <= 0.5f)) {
+    bool bounded = all(value >= native_fhedt_minimum) &&
+        all(value <= native_fhedt_minimum + native_fhedt_span);
+#if defined(SIXEL_FHEDT_NATIVE_GRID)
+    // An expanded palette uses weighted exhaustive search on the GPU.
+    if (!bounded && all(isfinite(value))) {
+        seeds[at] = 0x80000000u;
+        return;
+    }
+#endif
+    if (!bounded) {
         atomic_store_explicit(invalid, 1u, memory_order_relaxed);
         seeds[at] = 0u;
         return;
@@ -54,10 +74,10 @@ kernel void fhedt_oklab_build(constant packed_float3 *palette [[buffer(0)]],
     uint best = UINT_MAX, best_ab = UINT_MAX, best_seed = UINT_MAX;
     uint label = 0;
     for (uint i = counts.y; i != 0u;) {
-        uint seed = seeds[--i];
+        uint seed = seeds[--i] & 0x3ffffu;
         int3 d = site - int3(seed & 63u, (seed >> 6u) & 63u, seed >> 12u);
         uint ab = uint(d.y * d.y + d.z * d.z);
-        uint cost = uint(9 * d.x * d.x) + ab;
+        uint cost = SIXEL_FHEDT_LUMA_WEIGHT * uint(d.x * d.x) + ab;
         if (cost < best || (cost == best && (ab < best_ab ||
                 (ab == best_ab && seed < best_seed)))) {
             best = cost;
@@ -67,6 +87,13 @@ kernel void fhedt_oklab_build(constant packed_float3 *palette [[buffer(0)]],
         }
     }
     table[at] = uchar(label);
+#if defined(SIXEL_FHEDT_NATIVE_GRID)
+    if (at == 0u) {
+        uint extended = 0u;
+        for (uint i = 0u; i < counts.y; ++i) extended |= seeds[i] >> 31u;
+        table[oklab_grid_size + 256u] = uchar(extended);
+    }
+#endif
     // CPU refinement visits colliding seeds in reverse register order.
     if (at < counts.y) {
         uchar next = uchar(at);
@@ -139,20 +166,25 @@ static uint lookup_rgbf32_certified(float3 q,
     uint winner = 0;
     float best = INFINITY;
     (void)uncertainty;
-    if (any(q < float3(0.0f, -0.5f, -0.5f)) ||
-            any(q > float3(1.0f, 0.5f, 0.5f))) {
+    if (any(q < native_fhedt_minimum) ||
+        any(q > native_fhedt_minimum + native_fhedt_span)
+#if defined(SIXEL_FHEDT_NATIVE_GRID)
+        || table[oklab_grid_size + 256u] != 0u
+#endif
+        ) {
         for (uint i = 0; i < colors; ++i)
             oklab_fhedt_consider(q, i, palette, winner, best);
         return winner;
     }
 
     // Preserve the discarded bits of (q - minimum) * (R - 1) at cell edges.
-    float3 minimum(0.0f, -0.5f, -0.5f);
+    float3 minimum = native_fhedt_minimum;
     float3 norm = q - minimum;
     float3 term = norm - q;
     float3 lo = (q - (norm - term)) + (-minimum - term);
-    float3 scaled = norm * 63.0f;
-    float3 error = fma(norm, float3(63.0f), -scaled) + lo * 63.0f;
+    float3 scale = 63.0f / native_fhedt_span;
+    float3 scaled = norm * scale;
+    float3 error = fma(norm, scale, -scaled) + lo * scale;
     int3 lower = int3(scaled);
     float3 fraction = scaled - float3(lower);
     uint3 rounded = uint3(lower + int3((fraction > 0.5f) |

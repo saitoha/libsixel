@@ -49,6 +49,7 @@ static int fhedt_f32_cached_refine;
 static pthread_mutex_t fhedt_f32_oklab_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLComputePipelineState> fhedt_f32_oklab_seeds;
 static id<MTLComputePipelineState> fhedt_f32_oklab_builder;
+static int fhedt_f32_workspace;
 
 static char const *const fhedt_f32_source[] = {
 #include <generated-metal/lookup-policy-fhedt-metal-float32-shader.inc.h>
@@ -56,19 +57,41 @@ static char const *const fhedt_f32_source[] = {
 };
 
 void
-sixel_lookup_fhedt_metal_float32_oklab(
-    sixel_gpu_lookup_rgbf32_program_view_t *view)
+sixel_lookup_fhedt_metal_float32_workspace(
+    int space, sixel_gpu_lookup_rgbf32_program_view_t *view)
 {
     static char const *const source[] = {
         "#define SIXEL_FHEDT_OKLAB_DELTA 1\n",
-        "#define SIXEL_OKLAB_WORKSPACE 1\n",
 #include <generated-metal/lookup-policy-fhedt-metal-float32-shader.inc.h>
     };
     memset(view, 0, sizeof(*view));
     view->logical_name = "fhedt";
+    switch (space) {
+    case SIXEL_COLORSPACE_LAB_D65:
+        view->source_prefix = "#define SIXEL_FHEDT_NATIVE_GRID 1\n"
+            "#define SIXEL_FHEDT_CHROMA_MIN -1.5f\n"
+            "#define SIXEL_FHEDT_CHROMA_SPAN 3.0f\n"
+            "#define SIXEL_FHEDT_LUMA_WEIGHT 9u\n";
+        break;
+    case SIXEL_COLORSPACE_DIN99D:
+        view->source_prefix = "#define SIXEL_FHEDT_NATIVE_GRID 1\n"
+            "#define SIXEL_FHEDT_CHROMA_MIN -1.0f\n"
+            "#define SIXEL_FHEDT_CHROMA_SPAN 2.0f\n"
+            "#define SIXEL_FHEDT_LUMA_WEIGHT 4u\n";
+        break;
+    case SIXEL_COLORSPACE_SRGB_LINEAR:
+        view->source_prefix = "#define SIXEL_FHEDT_NATIVE_GRID 1\n"
+            "#define SIXEL_FHEDT_CHROMA_MIN 0.0f\n"
+            "#define SIXEL_FHEDT_CHROMA_SPAN 1.0f\n"
+            "#define SIXEL_FHEDT_LUMA_WEIGHT 1u\n";
+        break;
+    default:
+        view->source_prefix = "#define SIXEL_OKLAB_WORKSPACE 1\n";
+        break;
+    }
     view->chunks = source;
     view->chunk_count = sizeof(source) / sizeof(*source);
-    view->workspace_size = 64U * 64U * 64U + 5U * SIXEL_PALETTE_MAX;
+    view->workspace_size = 64U * 64U * 64U + 5U * SIXEL_PALETTE_MAX + 4U;
     view->build_entry = "fhedt_oklab_build";
     view->build_threads = 128U;
     view->build_groups = 64U * 64U * 64U / 128U;
@@ -76,9 +99,9 @@ sixel_lookup_fhedt_metal_float32_oklab(
 
 /* The caller serializes use of its workspace through command completion. */
 SIXELSTATUS
-sixel_lookup_fhedt_metal_float32_record_oklab(
+sixel_lookup_fhedt_metal_float32_record_workspace(
     id<MTLCommandBuffer> command, id<MTLBuffer> palette, uint32_t colors,
-    id<MTLBuffer> failure, id<MTLBuffer> *workspace)
+    id<MTLBuffer> failure, id<MTLBuffer> *workspace, int space)
 {
     sixel_gpu_lookup_rgbf32_program_view_t view;
     id<MTLDevice> device;
@@ -91,7 +114,7 @@ sixel_lookup_fhedt_metal_float32_record_oklab(
     uint32_t counts[2];
     size_t i;
 
-    sixel_lookup_fhedt_metal_float32_oklab(&view);
+    sixel_lookup_fhedt_metal_float32_workspace(space, &view);
     device = command.device;
     if (device == nil) return SIXEL_RUNTIME_ERROR;
     if ([*workspace device] != device) {
@@ -102,8 +125,9 @@ sixel_lookup_fhedt_metal_float32_record_oklab(
     }
 
     (void)pthread_mutex_lock(&fhedt_f32_oklab_lock);
-    if (fhedt_f32_oklab_builder.device != device) {
-        source = [NSMutableString string];
+    if (fhedt_f32_oklab_builder.device != device ||
+            fhedt_f32_workspace != space) {
+        source = [NSMutableString stringWithUTF8String:view.source_prefix];
         for (i = 0; i < view.chunk_count; ++i)
             [source appendString:
                 [NSString stringWithUTF8String:view.chunks[i]]];
@@ -129,6 +153,7 @@ sixel_lookup_fhedt_metal_float32_record_oklab(
         [fhedt_f32_oklab_builder release];
         fhedt_f32_oklab_seeds = seeds;
         fhedt_f32_oklab_builder = builder;
+        fhedt_f32_workspace = space;
         if (seeds == nil) {
             [builder release];
             fhedt_f32_oklab_builder = nil;

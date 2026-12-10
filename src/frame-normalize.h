@@ -87,7 +87,7 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_frame_convert_metal_srgb(sixel_frame_t *frame);
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_metal_oklab(sixel_frame_t *frame);
+sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space);
 
 /* Decode the original raster coordinates selected by a sampling grid.
  * A full decode can reuse the same source's previously decoded grid. */

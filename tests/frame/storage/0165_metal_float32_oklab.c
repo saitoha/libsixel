@@ -48,7 +48,8 @@ test_frame_metal_float32_oklab(int argc, char **argv)
                 SIXEL_PIXELFORMAT_RGB888, NULL, -1) != SIXEL_OK ||
             sixel_frame_convert_pixels(cpu, SIXEL_PIXELFORMAT_RGBFLOAT32,
                 SIXEL_COLORSPACE_OKLAB) != SIXEL_OK ||
-            sixel_frame_convert_metal_oklab(metal) != SIXEL_OK)
+            sixel_frame_convert_metal_workspace(metal, SIXEL_COLORSPACE_OKLAB)
+                != SIXEL_OK)
         goto end;
     pixels = sixel_frame_get_pixels(metal);
     failed = sixel_frame_get_colorspace(metal) != SIXEL_COLORSPACE_OKLAB ||

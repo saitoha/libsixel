@@ -6,7 +6,7 @@ using namespace metal;
 struct HBOklabParams {
     uint count, slots, limit, average_colors, width, columns, step, grid_count;
     float max_abs, chroma_weight;
-    uint oklab;
+    uint space;
 };
 
 static float3 hb_native_sample(device const packed_float3 *input,
@@ -403,7 +403,7 @@ kernel void heckbert_native_split(device atomic_uint *result [[buffer(3)]],
     }
 }
 
-struct oklab_rgb101_entry {
+struct native_rgb101_entry {
     packed_float3 coordinates;
     uint code;
 };
@@ -411,8 +411,8 @@ struct oklab_rgb101_entry {
 // Thresholds are decoded from the CPU's RGB101 bin boundaries. Within
 // the OKLab working cube, 2^-15 bounds FP32 matrix, cube, and threshold
 // rounding error, including cancellation. The host handles that margin.
-static uint oklab_rgb101_channel(float value, constant const float *edges,
-    thread bool &certain)
+static uint native_rgb101_channel(float value, constant const float *edges,
+    float guard, thread bool &certain)
 {
     uint lo = 0, hi = 100;
     while (lo < hi) {
@@ -420,36 +420,48 @@ static uint oklab_rgb101_channel(float value, constant const float *edges,
         if (value < edges[middle]) hi = middle;
         else lo = middle + 1;
     }
-    if ((lo > 0 && value - edges[lo - 1] <= 0x1p-15f) ||
-            (lo < 100 && edges[lo] - value <= 0x1p-15f))
+    if ((lo > 0 && value - edges[lo - 1] <= guard) ||
+            (lo < 100 && edges[lo] - value <= guard))
         certain = false;
     return lo;
 }
 
 // Publish the original coordinates alongside the certified codes. If the
 // host corrects a representative, its stale codes cannot escape validation.
-static void hb_native_output(float3 p,
-    device oklab_rgb101_entry &entry, constant const float *edges)
+static void hb_native_output(float3 p, uint space,
+    device native_rgb101_entry &entry, constant const float *edges)
 {
     entry.code = 0;
-    if (!(p.x >= 0.0f && p.x <= 1.0f &&
-            abs(p.y) <= 0.5f && abs(p.z) <= 0.5f))
-        return;
-    float3 lms = float3(
-        fma(0.2158037573f, p.z, fma(0.3963377774f, p.y, p.x)),
-        fma(-0.0638541728f, p.z, fma(-0.1055613458f, p.y, p.x)),
-        fma(-1.2914855480f, p.z, fma(-0.0894841775f, p.y, p.x)));
-    lms = (lms * lms) * lms;
-    float3 linear = float3(
-        dot(float3(4.0767416621f, -3.3077115913f, 0.2309699292f), lms),
-        dot(float3(-1.2684380046f, 2.6097574011f, -0.3413193965f), lms),
-        dot(float3(-0.0041960863f, -0.7034186147f, 1.7076147010f), lms));
+    if (p.x < 0.0f || p.x > 1.0f) return;
+
+    float guard;
+    float3 linear;
+    if (space == 2u) {
+        if (any(abs(p.yz) > 0.5f)) return;
+        guard = 0x1p-15f;
+        float3 lms = float3(
+            fma(0.2158037573f, p.z, fma(0.3963377774f, p.y, p.x)),
+            fma(-0.0638541728f, p.z, fma(-0.1055613458f, p.y, p.x)),
+            fma(-1.2914855480f, p.z, fma(-0.0894841775f, p.y, p.x)));
+        lms = (lms * lms) * lms;
+        linear = float3(
+            dot(float3(4.0767416621f, -3.3077115913f, 0.2309699292f), lms),
+            dot(float3(-1.2684380046f, 2.6097574011f, -0.3413193965f), lms),
+            dot(float3(-0.0041960863f, -0.7034186147f, 1.7076147010f), lms));
+    } else {
+        // The inverse opponent transform's cancellation grows outside
+        // the ordinary display gamut. Leave such colors for the host.
+        if (space != 1u && any(abs(p.yz) > 0.65f)) return;
+        guard = space == 1u ? 0x1p-22f : 0x1p-10f;
+        linear = native_work_to_linear(p, space);
+    }
+    if (!all(isfinite(linear))) return;
     bool certain = true;
-    uint r = oklab_rgb101_channel(linear.x, edges, certain);
-    uint g = oklab_rgb101_channel(linear.y, edges, certain);
-    uint b = oklab_rgb101_channel(linear.z, edges, certain);
+    uint r = native_rgb101_channel(linear.x, edges, guard, certain);
+    uint g = native_rgb101_channel(linear.y, edges, guard, certain);
+    uint b = native_rgb101_channel(linear.z, edges, guard, certain);
     entry.coordinates = packed_float3(p);
-    entry.code = certain ? (0x80000000u | r | (g << 8u) |
+    entry.code = certain ? (0x80000000u | (space << 24u) | r | (g << 8u) |
         (b << 16u)) : 0;
 }
 
@@ -460,7 +472,7 @@ kernel void heckbert_native_select(device atomic_uint *result [[buffer(3)]],
     device float4 *scratch [[buffer(6)]],
     device packed_float3 *palette [[buffer(7)]],
     device const HBNativeNode *nodes [[buffer(9)]],
-    device oklab_rgb101_entry *output [[buffer(15)]],
+    device native_rgb101_entry *output [[buffer(15)]],
     constant const float *edges [[buffer(16)]],
     uint lane [[thread_index_in_threadgroup]],
     uint simd_width [[threads_per_simdgroup]])
@@ -478,7 +490,7 @@ kernel void heckbert_native_select(device atomic_uint *result [[buffer(3)]],
         for (uint i = lane; i < count; i += hb_native_lanes) {
             float3 color = scratch[i].xyz;
             palette[i] = packed_float3(color);
-            if (p.oklab) hb_native_output(color, output[i], edges);
+            if (p.space) hb_native_output(color, p.space, output[i], edges);
             else output[i].code = 0;
         }
         return;
@@ -550,7 +562,7 @@ kernel void heckbert_native_select(device atomic_uint *result [[buffer(3)]],
         }
         HBNativePair mean = hb_native_div(hb_native_pair(sum), float(mass));
         palette[i] = packed_float3(mean.hi);
-        if (p.oklab) hb_native_output(mean.hi, output[i], edges);
+        if (p.space) hb_native_output(mean.hi, p.space, output[i], edges);
         else output[i].code = 0;
     }
 }

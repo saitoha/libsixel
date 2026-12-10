@@ -11,8 +11,10 @@
 
 #include "src/colorspace.h"
 #include "src/dither.h"
+#include "src/frame-normalize.h"
 #include "src/gpu-palette.h"
 #include "src/palette-heckbert-metal-float32.h"
+#include "src/pixelformat.h"
 #include "../../_support/planner/pipeline/playback_test_common.h"
 
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
@@ -27,6 +29,55 @@ typedef struct playback_delta_result {
     int refine[PLAYBACK_DELTA_FRAMES];
     unsigned int completed;
 } playback_delta_result_t;
+
+static int
+playback_workspace_input(int space)
+{
+    enum { COUNT = 4096 };
+    unsigned char rgb[COUNT * 3];
+    double source[3], expected[3], error, maximum;
+    const float *converted;
+    sixel_frame_t *frame;
+    unsigned int i, channel;
+    uint32_t state;
+    SIXELSTATUS status;
+
+    state = 793u;
+    for (i = 0; i < COUNT * 3u; ++i) {
+        state = state * 1664525u + 1013904223u;
+        rgb[i] = (unsigned char)(state >> 24);
+    }
+    /* Include the achromatic axis, including the limits of byte RGB. */
+    for (i = 0; i < 256u; ++i)
+        memset(rgb + 3u * i, (int)i, 3u);
+    frame = NULL;
+    status = sixel_frame_new(&frame, NULL);
+    if (status == SIXEL_OK)
+        status = sixel_frame_init_borrowed(frame, rgb, COUNT, 1,
+            SIXEL_PIXELFORMAT_RGB888, NULL, -1);
+    if (status == SIXEL_OK)
+        status = sixel_frame_convert_metal_workspace(frame, space);
+    maximum = 0.0;
+    if (status == SIXEL_OK) {
+        converted = (const float *)sixel_frame_get_pixels(frame);
+        for (i = 0; i < COUNT; ++i) {
+            for (channel = 0; channel < 3; ++channel)
+                source[channel] = (float)rgb[3u * i + channel] / 255.0f;
+            if (!sixel_color_convert(expected, source, SIXEL_COLORSPACE_SRGB,
+                    space)) {
+                status = SIXEL_BAD_INPUT;
+                break;
+            }
+            for (channel = 0; channel < 3; ++channel) {
+                error = fabs(converted[3u * i + channel] - expected[channel]);
+                maximum = isfinite(error) ? fmax(error, maximum) : INFINITY;
+            }
+        }
+        fprintf(stderr, "working conversion max error %.9g\n", maximum);
+    }
+    sixel_frame_unref(frame);
+    return status != SIXEL_OK || maximum > 8e-6;
+}
 
 /* Compare the palette objective independent of palette slot order. */
 static double
@@ -62,15 +113,16 @@ playback_delta_native_heckbert(unsigned int count, unsigned int limit,
     uint32_t random;
     void *storage;
     double coordinates[3], rgb[3], error, chroma_squared;
-    sixel_heckbert_oklab_rgb101_t const *gpu_codes;
+    sixel_heckbert_native_rgb101_t const *gpu_codes;
     sixel_dither_t *cpu;
     sixel_palette_float32_entries_view_t view;
     SIXELSTATUS status;
-    int ok, oklab;
+    int ok, oklab, space;
 
     /* Exercise close priorities and the native signed coordinate ranges. */
     random = 5u;
     oklab = pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32;
+    space = sixel_pixelformat_get_colorspace(pixelformat);
     spacing = count == 8192u ? 0x1p-16f : 0x1p-12f;
     chroma = pixelformat == SIXEL_PIXELFORMAT_CIELABFLOAT32 ? 6.0f :
         pixelformat == SIXEL_PIXELFORMAT_DIN99DFLOAT32 ? 4.0f : 1.0f;
@@ -116,7 +168,7 @@ playback_delta_native_heckbert(unsigned int count, unsigned int limit,
             ok &= memcmp(gpu_codes[i].coordinates, output + 3u * i,
                          sizeof(gpu_codes[i].coordinates)) == 0;
             if (!sixel_color_convert_output(rgb, coordinates,
-                    SIXEL_COLORSPACE_OKLAB, SIXEL_COLORSPACE_SRGB)) {
+                    space, SIXEL_COLORSPACE_SRGB)) {
                 ok = 0;
                 continue;
             }
@@ -130,7 +182,7 @@ playback_delta_native_heckbert(unsigned int count, unsigned int limit,
     }
     if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
     sixel_dither_unref(cpu);
-    return ok && (oklab ? certified != 0 : certified == 0) ? 0 : 1;
+    return ok && certified != 0 ? 0 : 1;
 }
 
 static void
@@ -153,7 +205,7 @@ playback_delta_encode(char const *gpu, char const *lookup,
                       int refresh, int ahead_stages, int exact_damage,
                       char const *cluster_icc, char const *oklab_dither,
                       int oklab, int oklab_independent, int oklab_diffusion,
-                      char const *palette_colors)
+                      char const *palette_colors, char const *working_space)
 {
     static struct {
         int flag;
@@ -234,7 +286,7 @@ playback_delta_encode(char const *gpu, char const *lookup,
                                       palette_colors);
     if (oklab && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_WORKING_COLORSPACE,
-                                      "oklab");
+                                      working_space);
     if (oklab && status == SIXEL_OK && strcmp(oklab_dither, "auto") != 0)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_DIFFUSION,
                                       oklab_dither);
@@ -424,6 +476,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     playback_test_buffer_t cpu, metal;
     SIXELSTATUS status;
     char const *lookup, *cluster_icc, *oklab_dither, *palette_colors;
+    char const *working_space;
     int failed, independent, refresh, ahead_stages, exact_damage, oklab;
     int oklab_independent, oklab_diffusion;
 
@@ -440,12 +493,18 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
         oklab ? "fhedt" : exact_damage ? argv[1] : "none";
     oklab_dither = oklab && argc > 2 ? argv[2] : "a_dither";
     palette_colors = oklab_diffusion && argc > 4 ? argv[4] : "16";
+    working_space = oklab_diffusion && argc > 5 ? argv[5] : "oklab";
     cluster_icc = argc > 1 && strncmp(argv[1], "icc:", 4) == 0
         ? argv[1] : NULL;
     refresh = ahead_stages || (argc > 1 && strcmp(argv[1], "refresh") == 0);
     independent = refresh || cluster_icc != NULL ||
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+    if (argc > 2 && strcmp(argv[1], "workspace-input") == 0)
+        return playback_workspace_input(strcmp(argv[2], "srgb-linear") == 0
+            ? SIXEL_COLORSPACE_SRGB_LINEAR
+            : strcmp(argv[2], "lab-d65") == 0 ? SIXEL_COLORSPACE_LAB_D65
+            : SIXEL_COLORSPACE_DIN99D);
     if (argc > 1 && strcmp(argv[1], "oklab-heckbert") == 0)
         return playback_delta_native_heckbert(8192, 32,
             SIXEL_PIXELFORMAT_OKLABFLOAT32);
@@ -463,13 +522,14 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
                                    ahead_stages, exact_damage, cluster_icc,
                                    oklab_dither, oklab, oklab_independent,
-                                   oklab_diffusion, palette_colors);
+                                   oklab_diffusion, palette_colors,
+                                   working_space);
     if (status == SIXEL_OK)
         status = playback_delta_encode("force", lookup, &metal, independent,
                                        refresh, ahead_stages, exact_damage,
                                        cluster_icc, oklab_dither, oklab,
                                        oklab_independent, oklab_diffusion,
-                                       palette_colors);
+                                       palette_colors, working_space);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());

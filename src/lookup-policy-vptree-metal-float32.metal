@@ -34,9 +34,9 @@ vptree_f32_seed(uint cell, constant packed_float3 *palette,
     float3 q = (float3(cell / (edge * edge),
                        (cell / edge) & mask, cell & mask) + 0.5f)
         / float(edge);
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    // Shift only the seed grid. Distances use signed palette coordinates.
-    q.yz -= 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    // Transform only the seed grid. Distances use signed palette coordinates.
+    q.yz = (q.yz - 0.5f) * SIXEL_LOOKUP_CHROMA_SPAN;
 #endif
     float best = INFINITY;
     uint seed = 0;
@@ -71,13 +71,13 @@ vptree_f32_build(
             vptree_f32_seed(cell, palette, colors, vptree_f32_edge(colors));
         return;
     }
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
     if (row == 0u && lane == 0u) {
         bool bounded = true;
         for (uint i = 0; i < colors; ++i) {
             float3 color = float3(palette[i]);
-#if defined(SIXEL_OKLAB_WORKSPACE)
-            color.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+            color.yz = color.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
             bounded &= all(color >= 0.0f) && all(color <= 1.0f);
         }
@@ -123,7 +123,7 @@ vptree_f32_build(
     coords[base + 8u] = color.z;
 }
 
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_NATIVE_LOOKUP_EXACT)
 static float
 vptree_f32_feedback_distance(float3 gap)
 {
@@ -147,8 +147,8 @@ lookup_rgbf32(float3 q, constant packed_float3 *palette, uint colors,
     device const uint *bounded =
         (device const uint *)(seeds + edge * edge * edge);
     float3 grid = q;
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    grid.yz += 0.5f;
+#if defined(SIXEL_LOOKUP_CHROMA_SPAN)
+    grid.yz = grid.yz / SIXEL_LOOKUP_CHROMA_SPAN + 0.5f;
 #endif
     // The exhaustive phase kernel is also the fallback outside the bounded
     // domain. It uses the same arithmetic and strictly ordered registers.
