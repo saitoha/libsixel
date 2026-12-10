@@ -7,6 +7,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include "refresh-spatial.h"
+#include "colorspace.h"
+#include "frame.h"
+#include "pixelformat.h"
+#if defined(HAVE_METAL)
+#include "gpu-palette.h"
+#include "refresh-spatial-metal-float32.h"
+#endif
 #include "threading.h"
 #include "bluenoise_64x64.h"
 #include "loader-common.h"
@@ -35,7 +42,13 @@ struct sixel_refresh_spatial {
     sixel_cond_t cond;
     sixel_thread_t thread;
     int width, height, stop, pending, deterministic, queued_valid;
-    unsigned char *input, *work, *scratch;
+    unsigned char *input, *work, *scratch, *gamma;
+    int format;
+    sixel_frame_t *input_frame;
+#if defined(HAVE_METAL)
+    sixel_refresh_spatial_metal_float32_t *metal;
+    int metal_disabled;
+#endif
     uint64_t queued_frame, completed_frame, cached_frame;
     int completed, cached;
     sixel_refresh_spatial_hooks_t const *hooks;
@@ -469,10 +482,74 @@ sixel_refresh_spatial_apply(sixel_delta_residual_t *schedule,
     }
 }
 
+static void
+sixel_refresh_spatial_copy(unsigned char *, void const *, size_t, int);
+
+static void
+sixel_refresh_spatial_named_rgb(unsigned char *dest, float const *source,
+    size_t pixels, int space)
+{
+    double in[3], out[3], value;
+    size_t i;
+    int c;
+
+    for (i = 0; i < pixels; ++i) {
+        for (c = 0; c < 3; ++c) in[c] = source[3u * i + c];
+        if (!sixel_color_convert(out, in, space, SIXEL_COLORSPACE_SRGB)) {
+            memset(dest + 3u * i, 0, 3);
+            continue;
+        }
+        for (c = 0; c < 3; ++c) {
+            value = out[c] * 255.0;
+            dest[3u * i + c] = !(value > 0.0) ? 0U :
+                value >= 255.0 ? 255U : (unsigned char)(value + 0.5);
+        }
+    }
+}
+
+static void
+sixel_refresh_spatial_work(sixel_refresh_spatial_t *state,
+    sixel_frame_t *frame, uint32_t result[128])
+{
+    void const *pixels;
+    int space;
+#if defined(HAVE_METAL)
+    SIXELSTATUS status;
+#endif
+
+    if (frame != NULL) {
+#if defined(HAVE_METAL)
+        if (!state->metal_disabled) {
+            status = sixel_refresh_spatial_metal_float32_build(&state->metal,
+                frame, result);
+            if (status == SIXEL_OK) return;
+            state->metal_disabled = status == SIXEL_FEATURE_ERROR;
+        }
+#endif
+        pixels = sixel_frame_get_pixels(frame);
+    } else {
+        pixels = state->work;
+    }
+    if (state->format != SIXEL_PIXELFORMAT_RGB888 &&
+            state->format != SIXEL_PIXELFORMAT_RGBFLOAT32) {
+        space = sixel_pixelformat_get_colorspace(state->format);
+        sixel_refresh_spatial_named_rgb(state->gamma, pixels,
+            (size_t)state->width * state->height, space);
+        pixels = state->gamma;
+    } else if (frame != NULL) {
+        sixel_refresh_spatial_copy(state->gamma, pixels,
+            (size_t)state->width * state->height * 3u, 1);
+        pixels = state->gamma;
+    }
+    sixel_refresh_spatial_build(pixels, state->width, state->height,
+        state->scratch, result);
+}
+
 static int
 sixel_refresh_spatial_worker(void *opaque)
 {
     sixel_refresh_spatial_t *state;
+    sixel_frame_t *input_frame;
     unsigned char *swap;
     uint32_t result[128];
     uint64_t frame;
@@ -487,12 +564,14 @@ sixel_refresh_spatial_worker(void *opaque)
         state->work = state->input;
         state->input = swap;
         frame = state->queued_frame;
+        input_frame = state->input_frame;
+        state->input_frame = NULL;
         state->pending = 0;
         sixel_mutex_unlock(&state->mutex);
         if (state->hooks && state->hooks->before)
             state->hooks->before(state->hooks->context, frame);
-        sixel_refresh_spatial_build(state->work, state->width,
-            state->height, state->scratch, result);
+        sixel_refresh_spatial_work(state, input_frame, result);
+        sixel_frame_unref(input_frame);
         sixel_mutex_lock(&state->mutex);
         memcpy(state->result, result, sizeof(result));
         state->completed_frame = frame;
@@ -517,6 +596,11 @@ sixel_refresh_spatial_free(sixel_refresh_spatial_t *state)
     sixel_cond_signal(&state->cond);
     sixel_mutex_unlock(&state->mutex);
     sixel_thread_join(&state->thread);
+    sixel_frame_unref(state->input_frame);
+#if defined(HAVE_METAL)
+    sixel_refresh_spatial_metal_float32_free(state->metal);
+#endif
+    sixel_allocator_free(state->allocator, state->gamma);
     sixel_cond_destroy(&state->cond);
     sixel_mutex_destroy(&state->mutex);
     sixel_allocator_free(state->allocator, state->input);
@@ -579,10 +663,44 @@ sixel_refresh_spatial_copy(unsigned char *dest, void const *source,
     }
 }
 
+/* Borrow an immutable resident frame through the worker's completion.
+ * Nonresident native frames carry their FP32 snapshot to the worker so
+ * conversion into gamma sRGB never blocks the presentation worker. */
+static int
+sixel_refresh_spatial_submit(sixel_refresh_spatial_t *state,
+    void const *pixels, sixel_frame_t *frame, uint64_t sequence)
+{
+    size_t bytes;
+    int named;
+
+    if (frame == NULL) {
+        named = state->format != SIXEL_PIXELFORMAT_RGB888 &&
+            state->format != SIXEL_PIXELFORMAT_RGBFLOAT32;
+        bytes = (size_t)state->width * state->height * 3u;
+        if (state->input == NULL) {
+            state->input = sixel_allocator_malloc(state->allocator,
+                named ? bytes * sizeof(float) : bytes);
+            if (state->input == NULL) return 0;
+        }
+        if (named)
+            memcpy(state->input, pixels, bytes * sizeof(float));
+        else
+            sixel_refresh_spatial_copy(state->input, pixels, bytes,
+                state->format == SIXEL_PIXELFORMAT_RGBFLOAT32);
+    }
+    if (frame != NULL) sixel_frame_ref(frame);
+    sixel_frame_unref(state->input_frame);
+    state->input_frame = frame;
+    state->queued_frame = sequence;
+    state->queued_valid = 1;
+    state->pending = 1;
+    return 1;
+}
+
 static SIXELSTATUS
 sixel_refresh_spatial_new(sixel_refresh_spatial_t **out,
-    sixel_allocator_t *allocator, void const *rgb, int float32,
-    int w, int h, uint64_t frame,
+    sixel_allocator_t *allocator, void const *rgb, int format,
+    sixel_frame_t *native, int w, int h, uint64_t frame,
     sixel_refresh_spatial_hooks_t const *hooks)
 {
     sixel_refresh_spatial_t *state;
@@ -591,7 +709,7 @@ sixel_refresh_spatial_new(sixel_refresh_spatial_t **out,
 
     *out = NULL;
     if (w <= 0 || h <= 0 || w > 100000 || h > 100000 ||
-            (size_t)w > SIZE_MAX / (size_t)h / 8U) return SIXEL_BAD_ARGUMENT;
+            (size_t)w > SIZE_MAX / (size_t)h / 12U) return SIXEL_BAD_ARGUMENT;
     n = (size_t)w * h;
     coarse_pixels = (size_t)((w + 3)/4)*((h + 3)/4);
     state = sixel_allocator_calloc(allocator, 1, sizeof(*state));
@@ -603,25 +721,26 @@ sixel_refresh_spatial_new(sixel_refresh_spatial_t **out,
         sixel_test_environment_refresh_spatial_deterministic();
     state->width = w;
     state->height = h;
+    state->format = format;
     status = sixel_mutex_init(&state->mutex);
     if (status != SIXEL_OK) goto fail_state;
     status = sixel_cond_init(&state->cond);
     if (status != SIXEL_OK) goto fail_mutex;
-    state->input = sixel_allocator_malloc(allocator, n * 3);
-    state->work = sixel_allocator_malloc(allocator, n * 3);
+    if (format != SIXEL_PIXELFORMAT_RGB888)
+        state->gamma = sixel_allocator_malloc(allocator, n * 3u);
     state->scratch = sixel_allocator_malloc(allocator,
         n * 2 + coarse_pixels * 2);
-    if (!state->input || !state->work || !state->scratch) {
+    if (state->scratch == NULL ||
+            (format != SIXEL_PIXELFORMAT_RGB888 && state->gamma == NULL)) {
         status = SIXEL_BAD_ALLOCATION;
         goto fail_buffers;
     }
     /* Queue the first due frame before the worker can take the mutex.
      * The worker checks pending on entry, so no wakeup is needed. */
-    if (frame % 4U == 0U) {
-        sixel_refresh_spatial_copy(state->input, rgb, n * 3, float32);
-        state->queued_frame = frame;
-        state->queued_valid = 1;
-        state->pending = 1;
+    if (frame % 4U == 0U &&
+            !sixel_refresh_spatial_submit(state, rgb, native, frame)) {
+        status = SIXEL_BAD_ALLOCATION;
+        goto fail_buffers;
     }
     status = sixel_thread_create(&state->thread,
         sixel_refresh_spatial_worker, state);
@@ -629,6 +748,8 @@ sixel_refresh_spatial_new(sixel_refresh_spatial_t **out,
     *out = state;
     return SIXEL_OK;
 fail_buffers:
+    sixel_frame_unref(state->input_frame);
+    sixel_allocator_free(allocator, state->gamma);
     sixel_allocator_free(allocator, state->input);
     sixel_allocator_free(allocator, state->work);
     sixel_allocator_free(allocator, state->scratch);
@@ -640,9 +761,10 @@ fail_state:
     return status;
 }
 
-SIXELSTATUS
-sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
-    sixel_allocator_t *allocator, void const *rgb, int float32,
+static SIXELSTATUS
+sixel_refresh_spatial_prepare_input(sixel_refresh_spatial_t **owner,
+    sixel_allocator_t *allocator, void const *rgb, int format,
+    sixel_frame_t *native,
     sixel_delta_residual_t *schedule, unsigned int period,
     unsigned int strength, unsigned int const *band_periods,
     sixel_refresh_spatial_hooks_t const *hooks)
@@ -656,7 +778,7 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
     state = *owner;
     /* Drain only at lifecycle boundaries. This prevents any old geometry,
      * seek epoch or in-flight result from being published in the new epoch. */
-    if (state != NULL && (frame == 0 ||
+    if (state != NULL && (frame == 0 || state->format != format ||
             state->width != schedule->mask.width ||
             state->height != schedule->mask.height)) {
         sixel_refresh_spatial_free(state);
@@ -665,8 +787,8 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
     }
     queued = 0;
     if (state == NULL) {
-        status = sixel_refresh_spatial_new(owner, allocator, rgb, float32,
-            schedule->mask.width, schedule->mask.height, frame, hooks);
+        status = sixel_refresh_spatial_new(owner, allocator, rgb, format,
+            native, schedule->mask.width, schedule->mask.height, frame, hooks);
         if (status != SIXEL_OK) return status;
         state = *owner;
         queued = frame % 4U == 0U;
@@ -683,12 +805,8 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
             state->cached_frame = state->completed_frame;
             state->cached = 1;
         }
-        if (frame % 4U == 0U) {
-            sixel_refresh_spatial_copy(state->input, rgb,
-                (size_t)state->width * state->height * 3, float32);
-            state->queued_frame = frame;
-            state->queued_valid = 1;
-            state->pending = 1;
+        if (frame % 4U == 0U &&
+                sixel_refresh_spatial_submit(state, rgb, native, frame)) {
             queued = 1;
             sixel_cond_signal(&state->cond);
         }
@@ -701,11 +819,8 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
             state->cached_frame = state->completed_frame;
             state->cached = 1;
         }
-        if (frame % 4U == 0U) {
-            sixel_refresh_spatial_copy(state->input, rgb,
-                (size_t)state->width * state->height * 3, float32);
-            state->queued_frame = frame;
-            state->pending = 1;
+        if (frame % 4U == 0U &&
+                sixel_refresh_spatial_submit(state, rgb, native, frame)) {
             queued = 1;
             sixel_cond_signal(&state->cond);
         }
@@ -722,4 +837,42 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **owner,
         (unsigned long long)(state->cached ? state->cached_frame : 0U),
         used, queued, strength);
     return SIXEL_OK;
+}
+
+SIXELSTATUS
+sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **state,
+    sixel_allocator_t *allocator, void const *rgb, int float32,
+    sixel_delta_residual_t *schedule, unsigned int period,
+    unsigned int strength, unsigned int const *band_periods,
+    sixel_refresh_spatial_hooks_t const *hooks)
+{
+    return sixel_refresh_spatial_prepare_input(state, allocator, rgb,
+        float32 ? SIXEL_PIXELFORMAT_RGBFLOAT32 : SIXEL_PIXELFORMAT_RGB888,
+        NULL, schedule, period, strength, band_periods, hooks);
+}
+
+SIXELSTATUS
+sixel_refresh_spatial_prepare_frame(sixel_refresh_spatial_t **state,
+    sixel_allocator_t *allocator, sixel_frame_t *frame, int gpu_policy,
+    sixel_delta_residual_t *schedule, unsigned int period,
+    unsigned int strength, unsigned int const *band_periods)
+{
+    sixel_frame_t *native;
+    void const *pixels;
+    int format;
+
+    native = NULL;
+    pixels = sixel_frame_get_pixels(frame);
+    format = sixel_frame_format(frame);
+#if defined(HAVE_METAL)
+    if ((gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+            SIXEL_WORKFORMAT_IS_FLOAT32(format) &&
+            sixel_frame_metal_pixels(frame, pixels) != NULL)
+        native = frame;
+#else
+    (void)gpu_policy;
+#endif
+    return sixel_refresh_spatial_prepare_input(state, allocator, pixels,
+        format, native, schedule, period, strength, band_periods, NULL);
 }

@@ -25,6 +25,7 @@ metal_sources = files(
   '../palette-cover-metal-float32.metal',
   '../lookup-policy-6bit-metal-8bit-resident.metal',
   '../filter-colors-metal-float32.metal',
+  '../refresh-spatial-metal-float32.metal',
   '../decoder-gpu.metal',
   '../encoder-body-gpu.metal',
   '../palette-output-metal-float32.metal',

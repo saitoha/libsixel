@@ -1044,11 +1044,6 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     diffuse = sixel_gpu_retained_metal_float32_supports_diffusion(
         lookup, dither->method_for_diffuse);
     preindexed = (!space && lookup == SIXEL_LUT_POLICY_FHEDT) || diffuse;
-    if (space && run->delta.selection.tiled > 1) {
-        sixel_helper_set_additional_message(
-            "Metal FP32 workspace delta requires a temporal mask.");
-        return SIXEL_FEATURE_ERROR;
-    }
     if (workspace_fhedt) {
         status = sixel_metal_retained_describe_workspace_fhedt(dither, space,
             &lookup_program);
@@ -1581,7 +1576,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             "kernel=sixel_gpu_palette_rgbf32_%s_delta|pixels=%"
             SIXEL_PRI_SIZE "|cpu_rechecks=%" SIXEL_PRI_SIZE "|lookup=%s"
             "|dither=%s|native=%d|ahead=%d|native_palette=%d%s%s"
-            "|retain_fused=%d",
+            "|retain_fused=%d|mask=%u",
             diffuse ? component->label : preindexed ? "fhedt" :
                 program != NULL ? "lookup" : "none",
             SIXEL_PRINTF_SIZE(frame->pixels), SIXEL_PRINTF_SIZE(rechecks),
@@ -1590,7 +1585,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             component->label != NULL ? component->label : "none", native,
             solved != NULL, native_palette, space ? "|workspace=" : "",
             space ? sixel_color_geometry(space)->name : "",
-            fused);
+            fused, params.tiled);
         if (trace_wait)
             sixel_trace_topic_message("gpu_wait",
                 "fp32 retained wait_ms=%.3f execution_ms=%.3f repair_ms=%.3f"

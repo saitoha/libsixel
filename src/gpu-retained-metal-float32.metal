@@ -95,6 +95,68 @@ struct rgbf32_delta_sample {
     bool have_history;
 };
 
+// A shared deadline decoder keeps both working-space families on the
+// same activity coordinates, band schedules and threshold caps.
+static uint rgbf32_delta_threshold(uint x, uint y,
+    constant rgbf32_delta_params &params, float3 comparison,
+    float3 comparison_error, uchar3 old, constant const float *levels,
+    constant const uint *thresholds, constant const uint *activity,
+    bool conservative, thread bool &uncertain_luma)
+{
+    uncertain_luma = false;
+    uint code = params.threshold;
+    if (params.tiled) {
+        uint cell = (y & 63u) * 64u + (x & 63u);
+        code = (thresholds[cell / 4] >> ((cell % 4) * 8)) & 255u;
+    }
+    if (params.tiled >= 2) {
+        if (code == 255u) {
+            code = params.threshold;
+        } else {
+            uint flags = code & 192u;
+            code &= 63u;
+            if (flags) {
+                // A display-sized axis fits the scaled cell coordinate
+                // in uint. Keep the wide calculation for larger canvases.
+                uint row = params.height <= 0x03ffffffu
+                    ? ((y + 1u) * 64u - 1u) / params.height
+                    : uint(((ulong(y) + 1) * 64 - 1) / params.height);
+                uint col = params.width <= 0x03ffffffu
+                    ? ((x + 1u) * 64u - 1u) / params.width
+                    : uint(((ulong(x) + 1) * 64 - 1) / params.width);
+                uint cell = row * 64u + col;
+                if (activity[cell / 32] & (1u << (cell & 31u))) {
+                    if (flags & 128u) code = 8u;
+                    if (flags & 64u) {
+                        if (params.tiled == 2) {
+                            code = 16u;
+                        } else {
+                            float3 diff = comparison - float3(
+                                levels[old.x], levels[old.y],
+                                levels[old.z]);
+                            float luma = abs(dot(diff,
+                                float3(54.0f, 183.0f, 19.0f)));
+                            float limit = 1024.0f / 255.0f;
+                            // Gamma can recheck. A native transform near
+                            // the boundary keeps the earlier deadline.
+                            uncertain_luma = abs(luma - limit) <=
+                                (dot(abs(diff), float3(54, 183, 19)) +
+                                 limit) * 0x1p-20f +
+                                dot(comparison_error,
+                                    float3(54, 183, 19));
+                            if (luma <= limit &&
+                                    (!conservative || !uncertain_luma))
+                                code = 16u;
+                        }
+                    }
+                }
+            }
+            code = min(code, params.threshold);
+        }
+    }
+    return code;
+}
+
 static rgbf32_delta_sample rgbf32_delta_prepare(uint gid,
     device const packed_float3 *pixels,
     constant rgbf32_delta_params &params,
@@ -128,56 +190,11 @@ static rgbf32_delta_sample rgbf32_delta_prepare(uint gid,
     uint offset = params.origin + y * params.stride + x;
     bool have_history = params.enabled && valid[offset];
     if (have_history) {
-        uint code = params.threshold;
-        if (params.tiled) {
-            uint cell = (y & 63u) * 64u + (x & 63u);
-            code = (thresholds[cell / 4] >> ((cell % 4) * 8)) & 255u;
-        }
+        bool uncertain_luma;
         old = uchar3(history[offset]);
-        bool uncertain_luma = false;
-        if (params.tiled >= 2) {
-            if (code == 255u) {
-                code = params.threshold;
-            } else {
-                uint flags = code & 192u;
-                code &= 63u;
-                if (flags) {
-                    // A display-sized axis fits the scaled cell coordinate
-                    // in uint. Keep the wide calculation for larger canvases.
-                    uint row = params.height <= 0x03ffffffu
-                        ? ((y + 1u) * 64u - 1u) / params.height
-                        : uint(((ulong(y) + 1) * 64 - 1) / params.height);
-                    uint col = params.width <= 0x03ffffffu
-                        ? ((x + 1u) * 64u - 1u) / params.width
-                        : uint(((ulong(x) + 1) * 64 - 1) / params.width);
-                    uint cell = row * 64u + col;
-                    if (activity[cell / 32] & (1u << (cell & 31u))) {
-                        if (flags & 128u) code = 8u;
-                        if (flags & 64u) {
-                            if (params.tiled == 2) {
-                                code = 16u;
-                            } else {
-                                float3 diff = comparison - float3(
-                                    levels[old.x], levels[old.y],
-                                    levels[old.z]);
-                                float luma = abs(dot(diff,
-                                    float3(54.0f, 183.0f, 19.0f)));
-                                float limit = 1024.0f / 255.0f;
-                                /* Reevaluate only the middle-band luma
-                                 * boundary with the CPU's FP64 sum. */
-                                uncertain_luma = abs(luma - limit) <=
-                                    (dot(abs(diff), float3(54, 183, 19)) +
-                                     limit) * 0x1p-20f +
-                                    dot(comparison_error,
-                                        float3(54, 183, 19));
-                                if (luma <= limit) code = 16u;
-                            }
-                        }
-                    }
-                }
-                code = min(code, params.threshold);
-            }
-        }
+        uint code = rgbf32_delta_threshold(x, y, params, comparison,
+            comparison_error, old, levels, thresholds, activity, false,
+            uncertain_luma);
         float3 retained = float3(levels[old.x], levels[old.y],
             levels[old.z]);
         decision = uncertain_luma ? 255 : rgbf32_delta_early(comparison,
@@ -486,8 +503,8 @@ static void retained_oklab_publish(uint gid, uint chosen, float3 compare,
     device uchar *skip, device const packed_uchar3 *history,
     device const uchar *valid, constant const packed_uchar3 *wire,
     constant const float *levels, device atomic_uint *uncertain,
-    constant const uint *thresholds, constant const float *levels_low,
-    constant const float2 *linear)
+    constant const uint *thresholds, constant const uint *activity,
+    constant const float *levels_low, constant const float2 *linear)
 {
     uint x = gid % params.width, y = gid / params.width;
     uint offset = params.origin + y * params.stride + x;
@@ -513,11 +530,10 @@ static void retained_oklab_publish(uint gid, uint chosen, float3 compare,
     uchar3 previous = uchar3(history[offset]);
     float3 old = float3(levels[previous.x], levels[previous.y],
         levels[previous.z]);
-    uint threshold = params.threshold;
-    if (params.tiled) {
-        uint cell = (y & 63u) * 64u + (x & 63u);
-        threshold = (thresholds[cell / 4u] >> ((cell % 4u) * 8u)) & 255u;
-    }
+    bool uncertain_luma;
+    uint threshold = rgbf32_delta_threshold(x, y, params, gamma,
+        float3(0x1p-12f), previous, levels, thresholds, activity, true,
+        uncertain_luma);
     float3 gap = abs(gamma - old);
     float largest = max(gap.x, max(gap.y, gap.z));
 #if defined(SIXEL_NATIVE_WORKSPACE)
@@ -679,12 +695,12 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
         retained_oklab_publish(gid, index.x,
             params.compare_query ? q : source_q,
             params, indexes, skip, history, valid, wire, levels, uncertain,
-            thresholds, levels_low, linear);
+            thresholds, activity, levels_low, linear);
     if (second < params.pixels)
         retained_oklab_publish(second, index.y,
             params.compare_query ? r : source_r,
             params, indexes, skip, history, valid, wire, levels, uncertain,
-            thresholds, levels_low, linear);
+            thresholds, activity, levels_low, linear);
 #else
     if (gid >= params.pixels) return;
     float3 source = float3(pixels[gid]);
@@ -702,8 +718,8 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     float3 compare = params.compare_query ? query : source;
 #endif
     retained_oklab_publish(gid, chosen, compare, params, indexes, skip,
-        history, valid, wire, levels, uncertain, thresholds, levels_low,
-        linear);
+        history, valid, wire, levels, uncertain, thresholds, activity,
+        levels_low, linear);
 #endif
 #elif defined(SIXEL_RGBF32_TILE_LOOKUP)
     rgbf32_delta_sample a = RETAINED_SAMPLE(gid);

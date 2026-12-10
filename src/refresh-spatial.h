@@ -33,6 +33,12 @@ sixel_refresh_spatial_prepare(sixel_refresh_spatial_t **state,
     unsigned int strength, unsigned int const *band_periods,
     sixel_refresh_spatial_hooks_t const *hooks);
 
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_refresh_spatial_prepare_frame(sixel_refresh_spatial_t **state,
+    sixel_allocator_t *allocator, sixel_frame_t *frame, int gpu_policy,
+    sixel_delta_residual_t *schedule, unsigned int period,
+    unsigned int strength, unsigned int const *band_periods);
+
 /* Extend the low band to 16J (G1/G3/G4) or 32J (G2) in active cells.
  * G3/G4 also extend the middle band to 8J, with a luma gate for G4.
  * PERIOD is the same base J used to build the A1 threshold tile. */
