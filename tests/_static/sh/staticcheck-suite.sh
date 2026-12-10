@@ -522,6 +522,24 @@ run_case_tap "staticcheck-lookup-backend-exports" \
     "$src_root/tests/_static/sh/staticcheck-lookup-backend-exports.sh" \
     "$src_root" || fail_and_exit $?
 
+    "$src_root" || fail_and_exit $?
+
+run_case_tap "staticcheck-markdown-inventory" \
+    "$src_root/tests/_static/sh/staticcheck-markdown-inventory.sh" \
+    "$src_root" || fail_and_exit $?
+
+run_case_tap "staticcheck-c-style" \
+    "$src_root/tests/_static/sh/staticcheck-c-style.sh" \
+    "$src_root" || fail_and_exit $?
+
+run_case_tap "staticcheck-c-declarations" \
+    "$src_root/tests/_static/sh/staticcheck-c-declarations.sh" \
+    "$src_root" "${TOP_BUILDDIR:-$src_root}" || fail_and_exit $?
+
+run_case_tap "staticcheck-markdown-wrap" \
+    "$src_root/tests/_static/sh/staticcheck-markdown-wrap.sh" \
+    "$src_root" || fail_and_exit $?
+
 run_case_tap "staticcheck-public-compat" \
     "$src_root/tests/_static/sh/staticcheck-public-compat.sh" \
     "$src_root" "$build_root" || fail_and_exit $?

@@ -274,6 +274,10 @@ float_approx_equal(float left, float right, float tolerance)
     return fabsf(left - right) <= tolerance;
 }
 
+#if defined(HAVE_SETENV)
+extern int setenv(char const *name, char const *value, int overwrite);
+#endif
+
 static int
 loader_test_setenv(char const *name, char const *value)
 {
@@ -287,8 +291,6 @@ loader_test_setenv(char const *name, char const *value)
     return _putenv_s(name, value);
 #else
 # if defined(HAVE_SETENV)
-    extern int setenv(char const *name, char const *value, int overwrite);
-
     return setenv(name, value, 1);
 # else
     (void)name;

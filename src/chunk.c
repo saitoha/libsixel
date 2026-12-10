@@ -380,7 +380,8 @@ wait_file(int fd, int usec)
 
 #if HAVE_WINHTTP
 static wchar_t *
-utf8_to_wide(char const *s) {
+utf8_to_wide(char const *s)
+{
     wchar_t *w;
     int n;
 

@@ -560,6 +560,32 @@ main(int argc, char *argv[])
     sixel_decoder_t *decoder;
 #if HAVE_GETOPT_LONG
     int option_index;
+    /*
+     * Keep getopt_long() in "return val directly" mode by passing NULL
+     * as the flag field. This avoids reading an intermediate flag value
+     * and keeps MSan from reporting a false uninitialized read in main.
+     */
+    struct option long_options[] = {
+        {"input",            required_argument,  NULL, 'i'},
+        {"output",           required_argument,  NULL, 'o'},
+        {"input-colorspace",  required_argument,  NULL, 'T'},
+        {"input-mode",        required_argument,  NULL, 'M'},
+        {"dequantize",       required_argument,  NULL, 'd'},
+        {"similarity",       required_argument,  NULL, 'S'},
+        {"size",             required_argument,  NULL, 's'},
+        {"edge",             required_argument,  NULL, 'e'},
+        {"direct",           no_argument,        NULL, 'D'},
+        {"threading-policy", required_argument,  NULL, '='},
+        {"gpu-policy",       required_argument,  NULL, 'G'},
+        {"runtime-policy",   required_argument,  NULL, 'j'},
+        {"diagnostics",      required_argument,  NULL, 'x'},
+        {"log-path",         required_argument,  NULL, 'J'},
+        {"clipboard-policy", required_argument,  NULL, 'y'},
+        {"env",              required_argument,  NULL, '%'},
+        {"version",          no_argument,        NULL, 'V'},
+        {"help",             no_argument,        NULL, 'H'},
+        {0, 0, 0, 0}
+    };
 #endif  /* HAVE_GETOPT_LONG */
     char const *optstring;
     char detail_buffer[1024];
@@ -588,35 +614,6 @@ main(int argc, char *argv[])
     current_option.token = NULL;
 
     sixel_tty_init_output_device(STDERR_FILENO);
-
-#if HAVE_GETOPT_LONG
-    /*
-     * Keep getopt_long() in "return val directly" mode by passing NULL
-     * as the flag field. This avoids reading an intermediate flag value
-     * and keeps MSan from reporting a false uninitialized read in main.
-     */
-    struct option long_options[] = {
-        {"input",            required_argument,  NULL, 'i'},
-        {"output",           required_argument,  NULL, 'o'},
-        {"input-colorspace",  required_argument,  NULL, 'T'},
-        {"input-mode",        required_argument,  NULL, 'M'},
-        {"dequantize",       required_argument,  NULL, 'd'},
-        {"similarity",       required_argument,  NULL, 'S'},
-        {"size",             required_argument,  NULL, 's'},
-        {"edge",             required_argument,  NULL, 'e'},
-        {"direct",           no_argument,        NULL, 'D'},
-        {"threading-policy", required_argument,  NULL, '='},
-        {"gpu-policy",       required_argument,  NULL, 'G'},
-        {"runtime-policy",   required_argument,  NULL, 'j'},
-        {"diagnostics",      required_argument,  NULL, 'x'},
-        {"log-path",         required_argument,  NULL, 'J'},
-        {"clipboard-policy", required_argument,  NULL, 'y'},
-        {"env",              required_argument,  NULL, '%'},
-        {"version",          no_argument,        NULL, 'V'},
-        {"help",             no_argument,        NULL, 'H'},
-        {0, 0, 0, 0}
-    };
-#endif  /* HAVE_GETOPT_LONG */
 
     optstring = g_sixel2png_optstring;
 

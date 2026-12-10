@@ -65,7 +65,9 @@ canvas_sync(struct canvas *c)
 }
 
 static int
-canvas_redraw(struct canvas *c, sixel_dither_t *dither, sixel_output_t *output) {
+canvas_redraw(struct canvas *c, sixel_dither_t *dither,
+    sixel_output_t *output)
+{
     printf("\033" "8");
     if (SIXEL_FAILED(sixel_encode(c->buf, c->width, c->height, 0, dither, output)))
         return 1;

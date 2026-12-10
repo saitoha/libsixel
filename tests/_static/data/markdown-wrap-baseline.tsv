@@ -1,0 +1,18 @@
+# Markdown wrap baseline for staticcheck-markdown-wrap.sh.
+# path<TAB>count: hard-wrapped prose lines that predate the check. A count
+# may only fall; lower or delete the entry when lines are joined.
+# Adding an entry or raising a count requires maintainer approval; never
+# regenerate this file to make a failure pass.
+CONTRIBUTING.md	161
+README.md	172
+SECURITY.md	1
+build.md	46
+examples/drawing/README.md	1
+examples/opengl/README.md	6
+examples/python/README.md	1
+gdk-pixbuf-loader/README.md	22
+openvms/README.md	14
+perl/README.md	13
+ruby/README.md	13
+tests/data/security/fuzzing/data/fuzz0006/README.md	2
+tests/guildline.md	8

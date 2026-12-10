@@ -7595,6 +7595,10 @@ staticcheck-loader-cms-boundary \
 	staticcheck-c-ast \
 	staticcheck-test-runner-dllexport \
 	staticcheck-lookup-backend-exports \
+	staticcheck-markdown-inventory \
+	staticcheck-c-style \
+	staticcheck-c-declarations \
+	staticcheck-markdown-wrap \
 	staticcheck-public-compat \
 	staticcheck-6cells-idl-sync \
 	staticcheck-6cells-contract-attrs \
@@ -7678,6 +7682,10 @@ staticcheck-test-no-direct-getenv \
 staticcheck-c-ast \
 staticcheck-test-runner-dllexport \
 staticcheck-lookup-backend-exports \
+staticcheck-markdown-inventory \
+staticcheck-c-style \
+staticcheck-c-declarations \
+staticcheck-markdown-wrap \
 staticcheck-public-compat \
 staticcheck-6cells-idl-sync \
 staticcheck-6cells-contract-attrs \
@@ -7974,6 +7982,47 @@ staticcheck-lookup-backend-exports:
 		--trs-file staticcheck-lookup-backend-exports.trs \
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
 		"$(top_srcdir)/tests/_static/sh/staticcheck-lookup-backend-exports.sh" \
+		"$(abs_top_srcdir)"
+
+staticcheck-markdown-inventory:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-markdown-inventory" \
+		--log-file staticcheck-markdown-inventory.log \
+		--trs-file staticcheck-markdown-inventory.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-markdown-inventory.sh" \
+		"$(abs_top_srcdir)"
+
+staticcheck-c-style:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' CC='$(CC)' CPPFLAGS='$(CPPFLAGS)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-c-style" \
+		--log-file staticcheck-c-style.log \
+		--trs-file staticcheck-c-style.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-c-style.sh" \
+		"$(abs_top_srcdir)"
+
+staticcheck-c-declarations:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' CC='$(CC)' CPPFLAGS='$(CPPFLAGS)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-c-declarations" \
+		--log-file staticcheck-c-declarations.log \
+		--trs-file staticcheck-c-declarations.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-c-declarations.sh" \
+		"$(abs_top_srcdir)" \
+		"$(abs_top_builddir)"
+
+staticcheck-markdown-wrap:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' CC='$(CC)' CPPFLAGS='$(CPPFLAGS)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-markdown-wrap" \
+		--log-file staticcheck-markdown-wrap.log \
+		--trs-file staticcheck-markdown-wrap.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-markdown-wrap.sh" \
 		"$(abs_top_srcdir)"
 
 staticcheck-public-compat:
@@ -9466,6 +9515,9 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/data/native-windows-discriminator.tsv \
     _static/data/platform-ci-contracts.tsv \
     _static/data/openvms-record-fixtures.tsv \
+    _static/data/markdown-inventory.txt \
+    _static/data/c-style-baseline.tsv \
+    _static/data/markdown-wrap-baseline.tsv \
     _static/sh/staticcheck-openvms-compat.sh \
     _static/awk/native-stream-paths.awk \
     _static/sh/staticcheck-ci-doc-public-surface.sh \
@@ -9488,6 +9540,10 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
 	_static/sh/staticcheck-test-no-direct-getenv.sh \
 	_static/sh/staticcheck-test-runner-dllexport.sh \
 		_static/sh/staticcheck-lookup-backend-exports.sh \
+		_static/sh/staticcheck-markdown-inventory.sh \
+		_static/sh/staticcheck-c-style.sh \
+		_static/sh/staticcheck-c-declarations.sh \
+		_static/sh/staticcheck-markdown-wrap.sh \
 		_static/sh/staticcheck-public-compat.sh \
 		_static/sh/staticcheck-6cells-idl-sync.sh \
 		_static/sh/staticcheck-6cells-contract-attrs.sh \
