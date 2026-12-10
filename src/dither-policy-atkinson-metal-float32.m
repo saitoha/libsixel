@@ -575,7 +575,8 @@ sixel_atkinson_metal_float32_record_retained(
     cache = bytes <= 32U * 1024U * 1024U;
     a = sixel_atkinson_rgbf32_residual(cache ? &scratch->a : NULL, bytes);
     b = sixel_atkinson_rgbf32_residual(cache ? &scratch->b : NULL, bytes);
-    lookup = program == NULL
+    lookup = r->lookup_workspace != nil ? [r->lookup_workspace retain]
+        : program == NULL
         ? sixel_atkinson_rgbf32_lookup([r->palette contents], r->colors)
         : tiled ? nil : sixel_atkinson_rgbf32_residual(&scratch->workspace,
             program->workspace_size);
@@ -584,13 +585,15 @@ sixel_atkinson_metal_float32_record_retained(
         goto end;
     status = SIXEL_FEATURE_ERROR;
     if (r->command.device != g_atkinson_rgbf32_device ||
-            (program != NULL && !tiled && builder == nil))
+            (program != NULL && !tiled && builder == nil &&
+             r->lookup_workspace == nil))
         goto end;
 
     counts[0] = (uint32_t)pixels;
     counts[1] = r->colors;
-    if (builder != nil && !sixel_atkinson_rgbf32_record_build(r->command,
-            builder, r->palette, lookup, program, counts))
+    if (builder != nil && r->lookup_workspace == nil &&
+            !sixel_atkinson_rgbf32_record_build(r->command,
+                builder, r->palette, lookup, program, counts))
         goto end;
 
     initial_lanes = pixels;

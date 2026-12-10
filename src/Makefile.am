@@ -783,6 +783,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-mahalanobis-metal-float32.h \
                 $(srcdir)/lookup-policy-delaunay-metal-float32.h \
                 $(srcdir)/lookup-policy-fhedt-metal-float32.h \
+                $(srcdir)/lookup-policy-fhedt-metal-float32-record.h \
                 $(srcdir)/lookup-policy-gridlut-metal-float32.h \
                 $(srcdir)/lookup-policy-ordered-metal-float32.h \
                 $(srcdir)/lookup-policy-blockcull-metal-float32.h \

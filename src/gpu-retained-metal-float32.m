@@ -42,6 +42,7 @@
 #include "threading.h"
 #include "timer.h"
 #include "loader-common.h"
+#include "lookup-policy-fhedt-metal-float32-record.h"
 #include "lookup-policy-fhedt-metal-float32.h"
 
 /* Serialize staging and readback within the FP32 Metal context. */
@@ -54,6 +55,7 @@ static id<MTLComputePipelineState> g_retained_lookup_delta_pipeline;
 static id<MTLComputePipelineState> g_retained_lookup_builder;
 static id<MTLComputePipelineState> g_retained_oklab_seeds;
 static id<MTLBuffer> g_retained_lookup_workspace;
+static id<MTLBuffer> g_retained_oklab_diffusion_workspace;
 static float g_retained_lookup_colors[3 * SIXEL_PALETTE_MAX];
 static uint32_t g_retained_lookup_count;
 static char const *const *g_retained_lookup_chunks;
@@ -145,6 +147,7 @@ sixel_metal_retained_reserve(id<MTLBuffer> *buffer, NSUInteger size)
 static pthread_mutex_t g_diffusion_solve_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLCommandQueue> g_diffusion_solve_queue;
 static id<MTLBuffer> g_diffusion_solve_palette, g_diffusion_solve_status;
+static id<MTLBuffer> g_diffusion_solve_oklab_workspace;
 static sixel_fs_metal_float32_scratch_t g_fs_solve_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_atkinson_solve_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_jajuni_solve_scratch;
@@ -331,8 +334,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     status = sixel_frame_get_work_pixels(source, &input);
     if (status != SIXEL_OK) return status;
     oklab = input.pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
-        dither->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
-        dither->method_for_diffuse == SIXEL_DIFFUSE_FS;
+        dither->lut_policy == SIXEL_LUT_POLICY_FHEDT;
     if ((!oklab && input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) ||
             input.pixels_float32 == NULL || input.width <= 0 ||
             input.height <= 0 ||
@@ -418,13 +420,22 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                 nil, 0, solved->indexes, failure, 0, solved->queries,
                 input.width, input.height, 0, &fs, &g_fs_solve_scratch);
         } else {
+            if (oklab) {
+                status = sixel_lookup_fhedt_metal_float32_record_oklab(
+                    command, table, (uint32_t)colors, failure,
+                    &g_diffusion_solve_oklab_workspace);
+                if (status != SIXEL_OK) goto done;
+                lookup.build_entry = NULL;
+            }
             diffusion = (sixel_metal_float32_diffusion_record_t){
                 .command = command, .pixels = pixels, .palette = table,
                 .indexes = solved->indexes, .failure = failure,
                 .queries = solved->queries, .width = (unsigned int)input.width,
                 .height = (unsigned int)input.height,
                 .colors = (unsigned int)colors, .scan = dither->method_for_scan,
-                .lookup = lookup.logical_name != NULL ? &lookup : NULL
+                .lookup = lookup.logical_name != NULL ? &lookup : NULL,
+                .lookup_workspace =
+                    oklab ? g_diffusion_solve_oklab_workspace : nil
             };
             sixel_dither_policy_capture_options(dither, &diffusion.options);
             if (dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
@@ -737,7 +748,7 @@ sixel_gpu_retained_metal_float32_supports_oklab(int lookup, int method)
         (method == SIXEL_DIFFUSE_NONE || method == SIXEL_DIFFUSE_A_DITHER ||
          method == SIXEL_DIFFUSE_X_DITHER ||
          method == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-         method == SIXEL_DIFFUSE_FS);
+         sixel_gpu_retained_metal_float32_supports_solve(lookup, method));
 }
 
 SIXEL_INTERNAL_API int
@@ -1148,12 +1159,20 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                     nil, 0, indexes, failure, 0, queries, params.width,
                     params.height, 0, &fs_options, &g_retained_fs_scratch);
             } else {
+                if (oklab) {
+                    status = sixel_lookup_fhedt_metal_float32_record_oklab(
+                        command, table, params.colors, failure,
+                        &g_retained_oklab_diffusion_workspace);
+                    if (status != SIXEL_OK) goto end;
+                    lookup_program.build_entry = NULL;
+                }
                 diffusion = (sixel_metal_float32_diffusion_record_t){
                     command, pixels, table, indexes, failure, queries,
                     params.width, params.height, params.colors,
                     dither->method_for_scan, dither_options,
                     lookup_program.logical_name != NULL ? &lookup_program
-                                                        : NULL
+                                                        : NULL,
+                    oklab ? g_retained_oklab_diffusion_workspace : nil
                 };
                 switch (dither->method_for_diffuse) {
                 case SIXEL_DIFFUSE_ATKINSON:

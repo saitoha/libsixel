@@ -22,6 +22,7 @@
 #include "compat_stub.h"
 #include "gpu-runtime-metal.h"
 #include "loader-common.h"
+#include "lookup-policy-fhedt-metal-float32-record.h"
 #include "lookup-policy-fhedt-metal-float32.h"
 
 enum { fhedt_f32_repair_limit = 4096 };
@@ -45,6 +46,9 @@ static id<MTLBuffer> fhedt_f32_exterior_cells;
 static unsigned char fhedt_f32_cached_seeds[3 * SIXEL_PALETTE_MAX];
 static int fhedt_f32_cached_colors, fhedt_f32_cached_resolution;
 static int fhedt_f32_cached_refine;
+static pthread_mutex_t fhedt_f32_oklab_lock = PTHREAD_MUTEX_INITIALIZER;
+static id<MTLComputePipelineState> fhedt_f32_oklab_seeds;
+static id<MTLComputePipelineState> fhedt_f32_oklab_builder;
 
 static char const *const fhedt_f32_source[] = {
 #include <generated-metal/lookup-policy-fhedt-metal-float32-shader.inc.h>
@@ -67,6 +71,96 @@ sixel_lookup_fhedt_metal_float32_oklab(
     view->build_entry = "fhedt_oklab_build";
     view->build_threads = 128U;
     view->build_groups = 64U * 64U * 64U / 128U;
+}
+
+/* The caller serializes use of its workspace through command completion. */
+SIXELSTATUS
+sixel_lookup_fhedt_metal_float32_record_oklab(
+    id<MTLCommandBuffer> command, id<MTLBuffer> palette, uint32_t colors,
+    id<MTLBuffer> failure, id<MTLBuffer> *workspace)
+{
+    sixel_gpu_lookup_rgbf32_program_view_t view;
+    id<MTLDevice> device;
+    id<MTLLibrary> library;
+    id<MTLFunction> function;
+    id<MTLComputePipelineState> seeds, builder;
+    id<MTLComputeCommandEncoder> compute;
+    NSMutableString *source;
+    MTLCompileOptions *options;
+    uint32_t counts[2];
+    size_t i;
+
+    sixel_lookup_fhedt_metal_float32_oklab(&view);
+    device = command.device;
+    if (device == nil) return SIXEL_RUNTIME_ERROR;
+    if ([*workspace device] != device) {
+        [*workspace release];
+        *workspace = [device newBufferWithLength:view.workspace_size
+            options:MTLResourceStorageModePrivate];
+        if (*workspace == nil) return SIXEL_BAD_ALLOCATION;
+    }
+
+    (void)pthread_mutex_lock(&fhedt_f32_oklab_lock);
+    if (fhedt_f32_oklab_builder.device != device) {
+        source = [NSMutableString string];
+        for (i = 0; i < view.chunk_count; ++i)
+            [source appendString:
+                [NSString stringWithUTF8String:view.chunks[i]]];
+        options = [MTLCompileOptions new];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        options.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+        library = [device newLibraryWithSource:source options:options
+            error:NULL];
+        [options release];
+        function = [library newFunctionWithName:@"fhedt_oklab_seeds"];
+        seeds = function == nil ? nil :
+            [device newComputePipelineStateWithFunction:function error:NULL];
+        [function release];
+        function = [library newFunctionWithName:
+            [NSString stringWithUTF8String:view.build_entry]];
+        builder = function == nil ? nil :
+            [device newComputePipelineStateWithFunction:function error:NULL];
+        [function release];
+        [library release];
+        [fhedt_f32_oklab_seeds release];
+        [fhedt_f32_oklab_builder release];
+        fhedt_f32_oklab_seeds = seeds;
+        fhedt_f32_oklab_builder = builder;
+        if (seeds == nil) {
+            [builder release];
+            fhedt_f32_oklab_builder = nil;
+        }
+    }
+    seeds = [fhedt_f32_oklab_seeds retain];
+    builder = [fhedt_f32_oklab_builder retain];
+    (void)pthread_mutex_unlock(&fhedt_f32_oklab_lock);
+    compute = builder != nil &&
+        view.build_threads <= builder.maxTotalThreadsPerThreadgroup
+        ? [command computeCommandEncoder] : nil;
+    if (compute != nil) {
+        counts[0] = 0;
+        counts[1] = colors;
+        [compute setBuffer:palette offset:0 atIndex:0];
+        [compute setBytes:counts length:sizeof(counts) atIndex:1];
+        [compute setBuffer:*workspace offset:0 atIndex:2];
+        [compute setBuffer:*workspace offset:view.workspace_size -
+            SIXEL_PALETTE_MAX * sizeof(uint32_t) atIndex:3];
+        [compute setBuffer:failure offset:0 atIndex:9];
+        [compute setComputePipelineState:seeds];
+        [compute dispatchThreads:MTLSizeMake(colors, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(seeds.threadExecutionWidth,
+                                             1, 1)];
+        [compute memoryBarrierWithScope:MTLBarrierScopeBuffers];
+        [compute setComputePipelineState:builder];
+        [compute dispatchThreadgroups:MTLSizeMake(view.build_groups, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(view.build_threads, 1, 1)];
+        [compute endEncoding];
+    }
+    [builder release];
+    [seeds release];
+    return compute == nil ? SIXEL_FEATURE_ERROR : SIXEL_OK;
 }
 
 /* Pointer identity distinguishes compiled grid geometry in the solver. */

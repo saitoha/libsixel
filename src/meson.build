@@ -269,6 +269,7 @@ srcs = [
   'lookup-policy-mahalanobis-metal-float32.h',
   'lookup-policy-delaunay-metal-float32.h',
   'lookup-policy-fhedt-metal-float32.h',
+  'lookup-policy-fhedt-metal-float32-record.h',
   'lookup-policy-gridlut-metal-float32.h',
   'lookup-policy-ordered-metal-float32.h',
   'lookup-policy-blockcull-metal-float32.h',

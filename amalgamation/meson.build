@@ -200,6 +200,7 @@ amalgamation_units = files(
   '../src/lookup-policy-mahalanobis-metal-float32.h',
   '../src/lookup-policy-delaunay-metal-float32.h',
   '../src/lookup-policy-fhedt-metal-float32.h',
+  '../src/lookup-policy-fhedt-metal-float32-record.h',
   '../src/lookup-policy-gridlut-metal-float32.h',
   '../src/lookup-policy-ordered-metal-float32.h',
   '../src/lookup-policy-blockcull-metal-float32.h',

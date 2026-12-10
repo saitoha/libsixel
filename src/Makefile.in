@@ -576,6 +576,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/lookup-policy-mahalanobis-metal-float32.h \
 	$(srcdir)/lookup-policy-delaunay-metal-float32.h \
 	$(srcdir)/lookup-policy-fhedt-metal-float32.h \
+	$(srcdir)/lookup-policy-fhedt-metal-float32-record.h \
 	$(srcdir)/lookup-policy-gridlut-metal-float32.h \
 	$(srcdir)/lookup-policy-ordered-metal-float32.h \
 	$(srcdir)/lookup-policy-blockcull-metal-float32.h \
@@ -2705,6 +2706,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-mahalanobis-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-delaunay-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-fhedt-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-fhedt-metal-float32-record.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-gridlut-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-ordered-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-blockcull-metal-float32.h \
