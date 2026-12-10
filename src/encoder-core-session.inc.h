@@ -88,7 +88,9 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
         case SIXEL_DIFFUSE_LSO2:
             return sixel_gpu_retained_metal_float32_run_diffusion(dither,
                 graph->run, graph->prepared != NULL
-                    ? graph->prepared->metal_diffusion : NULL);
+                    ? graph->prepared->metal_diffusion : NULL,
+                graph->update, graph->body, graph->body_limited,
+                graph->body_independent_bands);
         case SIXEL_DIFFUSE_A_DITHER:
             return sixel_dither_a_dither_metal_float32_run(dither, graph->run,
                 dither->lut_policy, graph->update, graph->body,

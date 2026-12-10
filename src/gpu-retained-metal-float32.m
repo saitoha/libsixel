@@ -74,6 +74,7 @@ static id<MTLBuffer> g_retained_noise, g_retained_gradient;
 static char const *const *g_retained_component;
 static char const *const *g_retained_exhaustive_component;
 static int g_retained_preindexed;
+static int g_retained_lookup_preindexed;
 static char const *const gpu_rgbf32_retained_source[] = {
 #include <generated-metal/gpu-retained-metal-float32-shader.inc.h>
     NULL
@@ -157,6 +158,27 @@ static sixel_metal_float32_diffusion_scratch_t g_lso2_solve_scratch;
 static SIXELSTATUS
 sixel_metal_retained_describe_fhedt(sixel_dither_t *, float const *, int,
     sixel_fhedt_feedback_program_t *, sixel_gpu_lookup_rgbf32_program_view_t *);
+
+static SIXELSTATUS
+sixel_metal_retained_describe_oklab(sixel_dither_t *dither,
+    sixel_gpu_lookup_rgbf32_program_view_t *program)
+{
+    sixel_lookup_policy_configuration_t configuration;
+    SIXELSTATUS status;
+
+    status = sixel_dither_get_lookup_configuration(dither,
+        SIXEL_PIXELFORMAT_OKLABFLOAT32, &configuration);
+    if (status != SIXEL_OK) return status;
+    if (configuration.fhedt_resolution != 64 ||
+            configuration.fhedt_refine != 1 ||
+            configuration.fhedt_use_dist2 || configuration.fhedt_use_cache ||
+            configuration.fhedt_weights[0] != 3.0 ||
+            configuration.fhedt_weights[1] != 1.0 ||
+            configuration.fhedt_weights[2] != 1.0)
+        return SIXEL_FEATURE_ERROR;
+    sixel_lookup_fhedt_metal_float32_oklab(program);
+    return SIXEL_OK;
+}
 
 struct sixel_gpu_retained_metal_float32_solution {
     id<MTLBuffer> indexes, queries;
@@ -295,7 +317,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     id<MTLCommandBuffer> command;
     size_t count, bytes, palette_bytes;
     double started, submitted;
-    int colors, trace_wait;
+    int colors, trace_wait, oklab;
     SIXELSTATUS status;
 
     if (!sixel_gpu_retained_metal_float32_supports_solve(
@@ -308,7 +330,10 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         return SIXEL_FALSE;
     status = sixel_frame_get_work_pixels(source, &input);
     if (status != SIXEL_OK) return status;
-    if (input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+    oklab = input.pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
+        dither->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+        dither->method_for_diffuse == SIXEL_DIFFUSE_FS;
+    if ((!oklab && input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) ||
             input.pixels_float32 == NULL || input.width <= 0 ||
             input.height <= 0 ||
             (uint64_t)input.width * input.height > UINT32_MAX)
@@ -330,7 +355,10 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
             palette.depth != 3 * (int)sizeof(float) ||
             palette.entries_size < palette.entry_count * 3 * sizeof(float))
         return SIXEL_FALSE;
-    if (dither->lut_policy == SIXEL_LUT_POLICY_FHEDT) {
+    if (oklab) {
+        status = sixel_metal_retained_describe_oklab(dither, &lookup);
+        if (status != SIXEL_OK) return status;
+    } else if (dither->lut_policy == SIXEL_LUT_POLICY_FHEDT) {
         status = sixel_metal_retained_describe_fhedt(dither, palette.entries,
             colors, &feedback, &lookup);
         if (status != SIXEL_OK) return status;
@@ -364,12 +392,17 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         if (g_diffusion_solve_queue == nil) g_diffusion_solve_queue =
             [device newCommandQueue];
         if ([g_diffusion_solve_queue device] != device) goto done;
-        table = sixel_metal_retained_reserve_on(device,
-            &g_diffusion_solve_palette, palette_bytes);
+        table = oklab ? sixel_palette_metal_float32(dither->palette,
+            palette.entries) : nil;
+        if ([table device] != device || [table length] < palette_bytes) {
+            table = sixel_metal_retained_reserve_on(device,
+                &g_diffusion_solve_palette, palette_bytes);
+            if (table != nil)
+                memcpy([table contents], palette.entries, palette_bytes);
+        }
         failure = sixel_metal_retained_reserve_on(device,
             &g_diffusion_solve_status, sizeof(uint32_t));
         if (table == nil || failure == nil) goto done;
-        memcpy([table contents], palette.entries, palette_bytes);
         *(uint32_t *)[failure contents] = 0;
         command = [g_diffusion_solve_queue commandBuffer];
         if (command == nil) goto done;
@@ -451,7 +484,8 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         /* FHEDT's prefix identifies the resolution and refinement. The
          * distance mode is a runtime constant in its shader configuration. */
         solved->lookup_prefix = lookup.source_prefix;
-        solved->lookup_dist2 = dither->lut_policy == SIXEL_LUT_POLICY_FHEDT
+        solved->lookup_dist2 = !oklab &&
+            dither->lut_policy == SIXEL_LUT_POLICY_FHEDT
             ? feedback.configuration.dist2 : 0;
         solved->method = dither->method_for_diffuse;
         solved->scan = dither->method_for_scan;
@@ -527,7 +561,8 @@ sixel_metal_retained_prepare_pipeline(
             ? g_retained_exhaustive_component == component->source &&
               preindexed == g_retained_preindexed
             : g_retained_component == component->source &&
-              program->chunks == g_retained_lookup_chunks)) {
+              program->chunks == g_retained_lookup_chunks &&
+              preindexed == g_retained_lookup_preindexed)) {
         return 1;
     }
     source = [NSMutableString string];
@@ -572,7 +607,7 @@ sixel_metal_retained_prepare_pipeline(
         [g_retained_oklab_seeds release];
         g_retained_oklab_seeds = nil;
         g_retained_lookup_count = 0;
-        if (program->tile_edge == 0) {
+        if (!preindexed && program->tile_edge == 0) {
             function = [library newFunctionWithName:
                 [NSString stringWithUTF8String:program->build_entry]];
             if (function != nil) {
@@ -582,7 +617,7 @@ sixel_metal_retained_prepare_pipeline(
             [function release];
         }
     }
-    if (oklab) {
+    if (oklab && !preindexed) {
         function = [library newFunctionWithName:@"fhedt_oklab_seeds"];
         if (function != nil)
             g_retained_oklab_seeds = [g_retained_device
@@ -599,9 +634,10 @@ sixel_metal_retained_prepare_pipeline(
     }
     [function release];
     [library release];
-    if (*pipeline == nil || (oklab && g_retained_oklab_seeds == nil) ||
-            (program != NULL && program->tile_edge == 0 &&
-             g_retained_lookup_builder == nil)) {
+    if (*pipeline == nil || (!preindexed &&
+            ((oklab && g_retained_oklab_seeds == nil) ||
+             (program != NULL && program->tile_edge == 0 &&
+              g_retained_lookup_builder == nil)))) {
         [*pipeline release];
         *pipeline = nil;
         if (program != NULL) {
@@ -615,6 +651,7 @@ sixel_metal_retained_prepare_pipeline(
     if (program != NULL) {
         g_retained_component = component->source;
         g_retained_lookup_chunks = program->chunks;
+        g_retained_lookup_preindexed = preindexed;
     } else {
         g_retained_exhaustive_component = component->source;
         g_retained_preindexed = preindexed;
@@ -699,7 +736,8 @@ sixel_gpu_retained_metal_float32_supports_oklab(int lookup, int method)
     return lookup == SIXEL_LUT_POLICY_FHEDT &&
         (method == SIXEL_DIFFUSE_NONE || method == SIXEL_DIFFUSE_A_DITHER ||
          method == SIXEL_DIFFUSE_X_DITHER ||
-         method == SIXEL_DIFFUSE_BLUENOISE_DITHER);
+         method == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
+         method == SIXEL_DIFFUSE_FS);
 }
 
 SIXEL_INTERNAL_API int
@@ -837,7 +875,6 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     id<MTLComputeCommandEncoder> compute;
     uint32_t const *flags;
     uint32_t thresholds[1024], counts[2], no_activity;
-    sixel_lookup_policy_configuration_t configuration;
     sixel_delta_mask_t spatial;
     double recheck_query[3];
     uint32_t word, code, cell, x, y;
@@ -890,22 +927,12 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         lookup, dither->method_for_diffuse);
     preindexed = (!oklab && lookup == SIXEL_LUT_POLICY_FHEDT) || diffuse;
     if (oklab) {
-        status = sixel_dither_get_lookup_configuration(dither,
-            input.pixelformat, &configuration);
-        if (status != SIXEL_OK) return status;
-        if (configuration.fhedt_resolution != 64 ||
-                configuration.fhedt_refine != 1 ||
-                configuration.fhedt_use_dist2 ||
-                configuration.fhedt_use_cache ||
-                configuration.fhedt_weights[0] != 3.0 ||
-                configuration.fhedt_weights[1] != 1.0 ||
-                configuration.fhedt_weights[2] != 1.0 ||
-                run->delta.selection.tiled > 1) {
+        status = sixel_metal_retained_describe_oklab(dither, &lookup_program);
+        if (status != SIXEL_OK || run->delta.selection.tiled > 1) {
             sixel_helper_set_additional_message(
                 "Metal OKLab FHEDT requires default lookup and temporal mask.");
             return SIXEL_FEATURE_ERROR;
         }
-        sixel_lookup_fhedt_metal_float32_oklab(&lookup_program);
         program = &lookup_program;
     } else if (lookup == SIXEL_LUT_POLICY_FHEDT) {
         status = diffuse ? sixel_metal_retained_describe_fhedt(dither,
@@ -1029,7 +1056,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             solved->lookup != lookup || solved->colors != params.colors ||
             solved->method != dither->method_for_diffuse ||
             solved->lookup_prefix != lookup_program.source_prefix ||
-            (lookup == SIXEL_LUT_POLICY_FHEDT &&
+            (!oklab && lookup == SIXEL_LUT_POLICY_FHEDT &&
              solved->lookup_dist2 != fhedt_feedback.configuration.dist2) ||
             solved->scan != dither->method_for_scan ||
             solved->clamp != dither_options.clamp_policy ||
@@ -1174,7 +1201,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         }
         if (program != NULL)
             pipeline = g_retained_lookup_delta_pipeline;
-        if (program != NULL && program->tile_edge == 0) {
+        if (program != NULL && !preindexed && program->tile_edge == 0) {
             if (program->build_threads >
                     g_retained_lookup_builder.maxTotalThreadsPerThreadgroup) {
                 status = SIXEL_FEATURE_ERROR;
@@ -1458,7 +1485,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *dither,
     sixel_palette_apply_run_request_t const *run,
-    sixel_gpu_retained_metal_float32_solution_t const *solved)
+    sixel_gpu_retained_metal_float32_solution_t const *solved,
+    sixel_retained_update_t *update, sixel_palette_resident_body_t *body,
+    int limited, int independent_bands)
 {
     static char const *const source[] = {
         "#include <metal_stdlib>\nusing namespace metal;\n", NULL
@@ -1467,6 +1496,10 @@ sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *dither,
 
     component.source = source;
     component.solved_diffusion = solved;
+    component.retained_update = update;
+    component.body = body;
+    component.body_limited = limited;
+    component.body_independent_bands = independent_bands;
     switch (dither->method_for_diffuse) {
     case SIXEL_DIFFUSE_FS:
         component.label = "fs";

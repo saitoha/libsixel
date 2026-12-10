@@ -512,12 +512,24 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     query = rgbf32_retained_query(source, x, y, dither_parameters,
         noise, gradient, weights, ignored);
 #endif
+#if defined(RGBF32_DELTA_PREINDEXED)
+    uint chosen = solved[gid];
+    if (chosen >= params.colors) {
+        indexes[gid] = 0;
+        skip[gid] = 1;
+        atomic_store_explicit(uncertain, 1u, memory_order_relaxed);
+        return;
+    }
+    // As in scalar diffusion, compare the residual-adjusted sample.
+    float3 compare = query;
+#else
     uint chosen = lookup_rgbf32_certified(query, palette, params.colors,
         workspace, 0.0f);
+    float3 compare = params.compare_query ? query : source;
+#endif
     indexes[gid] = uchar(chosen);
     skip[gid] = 0;
     if (!params.enabled || !valid[offset]) return;
-    float3 compare = params.compare_query ? query : source;
     float3 gamma = retained_oklab_to_gamma(compare);
     uchar3 previous = uchar3(history[offset]);
     float3 old = float3(levels[previous.x], levels[previous.y],
