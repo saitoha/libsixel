@@ -238,7 +238,7 @@ static float rgbf32_delta_query_bound(float3 error)
     return 2.0f * (error.x + error.y + error.z);
 }
 
-#if defined(SIXEL_FHEDT_OKLAB_DELTA)
+#if defined(SIXEL_OKLAB_WORKSPACE)
 static float3 retained_oklab_to_gamma(float3 q)
 {
     float3 lms = float3(
@@ -488,7 +488,7 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     device const uchar *gradient [[buffer(15)]],
     constant const float *weights [[buffer(16)]],
 #endif
-#if defined(SIXEL_FHEDT_OKLAB_DELTA)
+#if defined(SIXEL_OKLAB_WORKSPACE)
     constant const float2 *linear [[buffer(19)]],
 #endif
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
@@ -501,7 +501,7 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     uint gid [[thread_position_in_grid]])
 #endif
 {
-#if defined(SIXEL_FHEDT_OKLAB_DELTA)
+#if defined(SIXEL_OKLAB_WORKSPACE)
     if (gid >= params.pixels) return;
     uint x = gid % params.width, y = gid / params.width;
     uint offset = params.origin + y * params.stride + x;
@@ -514,19 +514,18 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
 #endif
 #if defined(RGBF32_DELTA_PREINDEXED)
     uint chosen = solved[gid];
+    // As in scalar diffusion, compare the residual-adjusted sample.
+    float3 compare = query;
+#else
+    uint chosen = lookup_rgbf32(query, palette, params.colors, workspace);
+    float3 compare = params.compare_query ? query : source;
+#endif
     if (chosen >= params.colors) {
         indexes[gid] = 0;
         skip[gid] = 1;
         atomic_store_explicit(uncertain, 1u, memory_order_relaxed);
         return;
     }
-    // As in scalar diffusion, compare the residual-adjusted sample.
-    float3 compare = query;
-#else
-    uint chosen = lookup_rgbf32_certified(query, palette, params.colors,
-        workspace, 0.0f);
-    float3 compare = params.compare_query ? query : source;
-#endif
     indexes[gid] = uchar(chosen);
     skip[gid] = 0;
     if (!params.enabled || !valid[offset]) return;

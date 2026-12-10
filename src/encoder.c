@@ -1394,6 +1394,7 @@ sixel_encoder_oklab_metal_delta(sixel_encoder_t const *encoder)
                 encoder->lut_policy, encoder->method_for_diffuse)) {
         return 0;
     }
+    if (encoder->lut_policy != SIXEL_LUT_POLICY_FHEDT) return 1;
     memset(&request, 0, sizeof(request));
     request.pixelformat = SIXEL_PIXELFORMAT_OKLABFLOAT32;
     request.fhedt_resolution = encoder->lut_policy_fhedt_resolution;

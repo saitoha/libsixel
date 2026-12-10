@@ -61,6 +61,7 @@ sixel_lookup_fhedt_metal_float32_oklab(
 {
     static char const *const source[] = {
         "#define SIXEL_FHEDT_OKLAB_DELTA 1\n",
+        "#define SIXEL_OKLAB_WORKSPACE 1\n",
 #include <generated-metal/lookup-policy-fhedt-metal-float32-shader.inc.h>
     };
     memset(view, 0, sizeof(*view));

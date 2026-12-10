@@ -34,6 +34,10 @@ vptree_f32_seed(uint cell, constant packed_float3 *palette,
     float3 q = (float3(cell / (edge * edge),
                        (cell / edge) & mask, cell & mask) + 0.5f)
         / float(edge);
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    // Shift only the seed grid. Distances use signed palette coordinates.
+    q.yz -= 0.5f;
+#endif
     float best = INFINITY;
     uint seed = 0;
     for (uint i = 0; i < colors; ++i) {
@@ -67,11 +71,14 @@ vptree_f32_build(
             vptree_f32_seed(cell, palette, colors, vptree_f32_edge(colors));
         return;
     }
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
     if (row == 0u && lane == 0u) {
         bool bounded = true;
         for (uint i = 0; i < colors; ++i) {
             float3 color = float3(palette[i]);
+#if defined(SIXEL_OKLAB_WORKSPACE)
+            color.yz += 0.5f;
+#endif
             bounded &= all(color >= 0.0f) && all(color <= 1.0f);
         }
         uint cells = vptree_f32_edge(colors);
@@ -116,7 +123,7 @@ vptree_f32_build(
     coords[base + 8u] = color.z;
 }
 
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
 static float
 vptree_f32_feedback_distance(float3 gap)
 {
@@ -139,9 +146,13 @@ lookup_rgbf32(float3 q, constant packed_float3 *palette, uint colors,
     device const uchar *seeds = (device const uchar *)(coords + entries * 3u);
     device const uint *bounded =
         (device const uint *)(seeds + edge * edge * edge);
+    float3 grid = q;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    grid.yz += 0.5f;
+#endif
     // The exhaustive phase kernel is also the fallback outside the bounded
     // domain. It uses the same arithmetic and strictly ordered registers.
-    if (!*bounded || !all(q >= -1.0f) || !all(q <= 2.0f)) {
+    if (!*bounded || !all(grid >= -1.0f) || !all(grid <= 2.0f)) {
         float best = INFINITY;
         uint winner = colors;
         for (uint i = 0; i < colors; ++i) {
@@ -155,7 +166,7 @@ lookup_rgbf32(float3 q, constant packed_float3 *palette, uint colors,
         return winner;
     }
     if (colors == 1u) return 0u;
-    uint3 cell = min(uint3(clamp(q, 0.0f, 1.0f) * float(edge)), edge - 1u);
+    uint3 cell = min(uint3(clamp(grid, 0.0f, 1.0f) * float(edge)), edge - 1u);
     uint seed = seeds[(cell.x * edge + cell.y) * edge + cell.z];
     float best = vptree_f32_feedback_distance(q - float3(palette[seed]));
     uint winner = seed;
