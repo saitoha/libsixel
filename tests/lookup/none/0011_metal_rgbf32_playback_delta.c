@@ -425,14 +425,15 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
 
     ahead_stages = argc > 1 && strcmp(argv[1], "ahead-stages") == 0;
     oklab_diffusion = argc > 1 &&
-        strcmp(argv[1], "oklab-fhedt-diffusion") == 0;
+        strcmp(argv[1], "oklab-diffusion") == 0;
     oklab_independent = oklab_diffusion || (argc > 1 &&
         strcmp(argv[1], "oklab-fhedt-independent") == 0);
     oklab = oklab_independent ||
         (argc > 1 && strcmp(argv[1], "oklab-fhedt") == 0);
     exact_damage = oklab || (argc > 1 && (strcmp(argv[1], "ordered") == 0 ||
                                          strcmp(argv[1], "vptree") == 0));
-    lookup = oklab ? "fhedt" : exact_damage ? argv[1] : "none";
+    lookup = oklab_diffusion && argc > 3 ? argv[3] :
+        oklab ? "fhedt" : exact_damage ? argv[1] : "none";
     oklab_dither = oklab && argc > 2 ? argv[2] : "a_dither";
     cluster_icc = argc > 1 && strncmp(argv[1], "icc:", 4) == 0
         ? argv[1] : NULL;

@@ -79,7 +79,7 @@ fs_float32_candidate(float3 source, float3 incoming,
     }
     float3 value = source + incoming;
     // Signed chroma has the same unit span as lightness.
-#if defined(SIXEL_FHEDT_OKLAB_DELTA)
+#if defined(SIXEL_OKLAB_WORKSPACE)
     const float3 minimum(0.0f, -0.5f, -0.5f);
     const float3 maximum(1.0f, 0.5f, 0.5f);
 #else
