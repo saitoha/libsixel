@@ -2505,8 +2505,9 @@ sixel_encoder_set_6delta_refresh_periods(
 
 /* Select the spatial refresh phase tile. Horizontal8 shares phases within
  * absolute horizontal groups of eight pixels. Active horizontal8 refresh
- * supports A0/A1, G0 and option-selected periods on CPU and supported GPU
- * applications. GPU admission follows its normal policy. Default bluenoise.
+ * supports A0/A1 and option-selected periods on CPU and supported GPU
+ * applications. G1-G4 use the same grouped phases with L4/A1. GPU admission
+ * follows its normal policy. Default bluenoise.
  * Configure before attaching playback. Invalid values preserve state.
  * Changing the mask restarts refresh age, preserving retained RGB.
  * Setting UPDATE_POLICY restores bluenoise. This does not enable refresh. */

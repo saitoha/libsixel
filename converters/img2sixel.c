@@ -1051,7 +1051,7 @@ static cli_option_help_t const g_option_help_table[] = {
         "      refresh=0..10000 (:Jvalue, encoded frames, 0 disables)\n"
         "      refresh_mask=bluenoise|horizontal8"
         " (:Bvalue, default bluenoise)\n"
-        "        horizontal8 uses A0/A1, G0; no custom periods.\n"
+        "        horizontal8 supports A0/A1 and G1-G4; no custom periods.\n"
         "      refresh_floor=0..255 (:Lvalue, small-error keep floor)\n"
         "      refresh_curve=0|1|2 (:Avalue, uniform/inverse/inverse square)\n"
         "      refresh_spatial=0..4 (:Gvalue, 0 disables spatial adjustment)\n"

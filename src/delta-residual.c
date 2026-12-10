@@ -269,8 +269,7 @@ sixel_delta_refresh_prepare(sixel_delta_residual_t *state,
         ny = (size_t)height / 64U + (gy < (unsigned int)height % 64U);
         for (gx = 0U; gx < 64U; ++gx) {
             if (state->refresh_mask == SIXEL_REFRESH_MASK_HORIZONTAL8) {
-                cell = ((gy + (unsigned int)origin_y + 17U) & 63U) * 8U +
-                    (((gx + (unsigned int)origin_x + 37U) & 63U) / 8U);
+                cell = sixel_refresh_h8_cell(gx, gy, origin_x, origin_y);
                 phase = sixel_refresh_h8_base[cell];
             } else {
                 phase = sixel_bn64[
@@ -329,7 +328,7 @@ sixel_delta_refresh_adapt(sixel_delta_residual_t *state,
             band_periods[band] / period : 1U << ((3U - band) * curve);
         residues[band] = (unsigned int)((previous / period) % multiples[band]);
     }
-    /* Compute each of the two blue-noise phase tables once. The nested
+    /* Compute the base and cycle phase tables once. The nested
      * residues make every slower deadline coincide with faster deadlines. */
     for (phase = 0U; phase < 64U; ++phase) {
         due[phase] = ((phase + 1U) * period + 63U) / 64U == within;
@@ -349,8 +348,7 @@ sixel_delta_refresh_adapt(sixel_delta_residual_t *state,
             if (state->refresh_mask == SIXEL_REFRESH_MASK_HORIZONTAL8) {
                 /* Align both phases with the same absolute groups. Using
                  * the blue-noise cycle translation would split the groups. */
-                cell = ((gy + (unsigned int)origin_y + 17U) & 63U) * 8U +
-                    (((gx + (unsigned int)origin_x + 37U) & 63U) / 8U);
+                cell = sixel_refresh_h8_cell(gx, gy, origin_x, origin_y);
                 phase = sixel_refresh_h8_base[cell];
                 cycle = sixel_refresh_h8_cycle[cell];
             } else {

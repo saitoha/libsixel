@@ -6180,7 +6180,7 @@ static test_entry_t const test_entries[] = {
       test_delta_refresh_0122 },
     { "delta/refresh/0121_horizontal_periods_rejected",
       test_delta_refresh_0121 },
-    { "delta/refresh/0120_horizontal_spatial_rejected",
+    { "delta/refresh/0120_horizontal_spatial_cadence",
       test_delta_refresh_0120 },
     { "delta/refresh/0119_horizontal_a2_rejected", test_delta_refresh_0119 },
     { "delta/refresh/0118_horizontal_policy_reset", test_delta_refresh_0118 },

@@ -7,6 +7,7 @@
 #include <sixel.h>
 #include "src/encoder.h"
 #include "src/delta-residual.h"
+#include "src/refresh-spatial.h"
 #include "src/bluenoise_64x64.h"
 
 #define H8_REQUIRE(c) do { if (!(c)) { \
@@ -137,6 +138,59 @@ h8_discard(char *data, int size, void *context)
     return size;
 }
 
+#if SIXEL_ENABLE_THREADS
+static int
+h8_spatial_cadence(unsigned int strength)
+{
+    sixel_delta_residual_t state;
+    uint32_t active[128];
+    unsigned char const gray[3] = {128U, 128U, 128U};
+    unsigned int last[2][64 * 64];
+    unsigned int spans[2], limits[2] = {8U, 16U};
+    unsigned int frame, x, y, cell, threshold, band;
+
+    memset(&state, 0, sizeof(state));
+    memset(active, 0xff, sizeof(active));
+    memset(last, 0, sizeof(last));
+    state.refresh_mask = SIXEL_REFRESH_MASK_HORIZONTAL8;
+    state.width = state.height = 64;
+    state.refresh_origin_x = 29;
+    state.refresh_origin_y = 51;
+    spans[0] = strength == 2U ? 32U : 16U;
+    spans[1] = strength >= 3U ? 8U : 4U;
+    for (frame = 0; frame <= spans[0] * 2U; ++frame) {
+        sixel_delta_refresh_prepare(&state, 64, 64, 29, 51, 1, frame != 0);
+        sixel_delta_refresh_adapt(&state, 29, 51, 1, 4, 1, NULL);
+        sixel_refresh_spatial_apply(&state, active, 1, strength, NULL);
+        for (y = 0; y < 64; ++y) {
+            for (x = 0; x < 64; ++x) {
+                cell = y * 64U + x;
+                if (x && ((x + 29U + 37U) & 7U))
+                    H8_REQUIRE(state.mask.levels[cell] ==
+                        state.mask.levels[cell - 1]);
+                /* Zero signed luma difference activates G4's middle band. */
+                threshold = sixel_delta_mask_threshold_rgb888(&state.mask,
+                    x, y, 255, gray, gray);
+                for (band = 0; band < 2; ++band) {
+                    if (frame == 0 || limits[band] <= threshold) continue;
+                    H8_REQUIRE(last[band][cell] ?
+                        frame - last[band][cell] == spans[band] :
+                        frame <= spans[band]);
+                    last[band][cell] = frame;
+                }
+            }
+        }
+        state.refresh_frame = state.refresh_next_frame;
+        state.refresh_valid = state.refresh_next_valid;
+    }
+    for (cell = 0; cell < 4096U; ++cell) {
+        for (band = 0; band < 2; ++band)
+            H8_REQUIRE(last[band][cell] > frame - 1U - spans[band]);
+    }
+    return 0;
+}
+#endif
+
 int
 test_refresh_horizontal_configuration(int mode)
 {
@@ -147,6 +201,9 @@ test_refresh_horizontal_configuration(int mode)
     unsigned int periods[4] = {16, 8, 4, 2};
     sixel_delta_residual_t saved;
     int mask;
+#if SIXEL_ENABLE_THREADS
+    unsigned int strength;
+#endif
     SIXELSTATUS status;
     uint64_t revision;
 
@@ -191,9 +248,16 @@ test_refresh_horizontal_configuration(int mode)
             "delta:J2:A2:refresh_mask=horizontal8") == SIXEL_BAD_ARGUMENT);
         H8_REQUIRE(e->refresh_mask == SIXEL_REFRESH_MASK_BLUENOISE);
     } else if (mode == 6) {
+#if SIXEL_ENABLE_THREADS
+        H8_REQUIRE(sixel_encoder_setopt(e, 'Z',
+            "delta:J2:G1:refresh_mask=horizontal8") == SIXEL_OK);
+        H8_REQUIRE(e->refresh_mask == SIXEL_REFRESH_MASK_HORIZONTAL8);
+        for (strength = 1; strength <= 4; ++strength)
+            H8_REQUIRE(h8_spatial_cadence(strength) == 0);
+#else
         H8_REQUIRE(sixel_encoder_setopt(e, 'Z',
             "delta:J2:G1:refresh_mask=horizontal8") == SIXEL_BAD_ARGUMENT);
-        H8_REQUIRE(e->refresh_mask == SIXEL_REFRESH_MASK_BLUENOISE);
+#endif
     } else if (mode == 7) {
         H8_REQUIRE(sixel_encoder_setopt(e, 'Z',
             "delta:J0:refresh_mask=horizontal8") == SIXEL_OK);
