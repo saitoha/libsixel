@@ -10140,6 +10140,9 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
     int palette_type;
     int cover_mode;
     int gpu_blocks_native_palette;
+#if defined(HAVE_METAL)
+    int oklab_delta;
+#endif
 
     /* AUTO emits RGB. Admission also runs before filename normalization
      * and through frame/byte APIs, so resolve it without mutating the request.
@@ -10269,21 +10272,22 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
     gpu_blocks_native_palette = sixel_encoder_gpu_apply_policy(encoder, 1) !=
         SIXEL_GPU_POLICY_OFF;
 #if defined(HAVE_METAL)
-    /* Native palette construction and RGB101 output remain on the CPU.
-     * Metal can produce indexes for supported RGBFLOAT32 lookups and
-     * dithers. */
+    /* The retained OKLab plan admits unresolved defaults here. The palette
+     * size and effective dither become known when the frame binds. */
+    oklab_delta = sixel_encoder_oklab_metal_delta(encoder);
     if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
             ((encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
               && encoder->working->space == SIXEL_COLORSPACE_SRGB) ||
-             sixel_encoder_oklab_metal_delta(encoder)) &&
+             oklab_delta) &&
             encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
             encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
-            sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
-                encoder->method_for_diffuse) &&
+            (oklab_delta ||
+             sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                 encoder->method_for_diffuse)) &&
             (!encoder->sixdelta_enabled ||
-             (sixel_gpu_retained_metal_float32_supports(encoder->lut_policy,
-                  encoder->method_for_diffuse) &&
+             ((oklab_delta || sixel_gpu_retained_metal_float32_supports(
+                  encoder->lut_policy, encoder->method_for_diffuse)) &&
               palette_type == SIXEL_PALETTETYPE_RGB &&
               encoder->output_icc == NULL && encoder->gamut_mapper == NULL &&
               encoder->output_gamut_diffusion ==

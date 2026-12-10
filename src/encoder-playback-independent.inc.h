@@ -701,18 +701,19 @@ sixel_encoder_frame_pipeline_run_deferred(
     encoder = pipeline->encoder;
     float32 = diffusion_ahead = oklab = 0;
 #if defined(HAVE_METAL)
+    oklab = sixel_encoder_oklab_metal_delta(encoder);
     diffusion_ahead = encoder->sixdelta_enabled &&
-        sixel_gpu_retained_metal_float32_supports_solve(encoder->lut_policy,
-            encoder->method_for_diffuse);
-    oklab = sixel_encoder_oklab_metal_delta(encoder) &&
-        (diffusion_ahead ||
-         (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER &&
-          encoder->encode_policy != SIXEL_ENCODEPOLICY_SIZE));
+        (sixel_gpu_retained_metal_float32_supports_solve(encoder->lut_policy,
+            encoder->method_for_diffuse) ||
+         (oklab && sixel_gpu_retained_metal_float32_supports_oklab_solve(
+            encoder->lut_policy, encoder->method_for_diffuse)));
+    oklab = oklab && (diffusion_ahead ||
+        encoder->encode_policy != SIXEL_ENCODEPOLICY_SIZE);
     /* S can publish a history-free diffusion result or collect a resident
      * K-means command, including Ward, from its per-frame Metal slot. R
      * advances any retained plane before E serializes the RGB101 image. */
     float32 = (encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 ||
-        (oklab && diffusion_ahead)) &&
+        oklab) &&
         !sixel_encoder_native_delta_cpu_lookup(encoder) &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&

@@ -95,11 +95,12 @@ static uint blockcull_fp32_collect(float3 q, float q_error, bool q_valid,
 /* The query inputs are already in palette-space RGB. The dither supplies
  * a bound on the distance between its FP32 query and the CPU's query.
  * Pad the tile box before culling, then certify the surviving winner.
- * An out-of-range result delegates the ambiguous query to the caller. */
+ * An out-of-range result delegates an ambiguous certified query to the
+ * caller. Native OKLab keeps the first FP32 minimum on the device. */
 static uint2 lookup_rgbf32_tile_pair(
     float3 q, float q_error, float3 r, float r_error,
     constant packed_float3 *palette, uint colors,
-    threadgroup uchar *candidates, uint lane)
+    threadgroup uchar *candidates, uint lane, bool certify = true)
 {
     bool cull = colors > 32U;
     bool q_valid = all(isfinite(q)) && q_error < 0x1p60f;
@@ -109,8 +110,12 @@ static uint2 lookup_rgbf32_tile_pair(
         count = blockcull_fp32_collect(q, q_error, q_valid, r, r_error,
                                       r_valid, palette, colors, candidates,
                                       lane);
-        q_valid = q_valid && count != 0U;
-        r_valid = r_valid && count != 0U;
+        if (certify) {
+            q_valid = q_valid && count != 0U;
+            r_valid = r_valid && count != 0U;
+        } else if (count == 0U) {
+            cull = false;
+        }
     }
     if (cull && count == 1U) {
         /* The expanded box certifies a single survivor for both queries. */
@@ -128,10 +133,17 @@ static uint2 lookup_rgbf32_tile_pair(
                 blockcull_fp32_select(r_result, r - p, c);
             }
         }
-    } else if (q_valid) {
+    } else if (q_valid || (!certify && r_valid)) {
         for (uint c = 0; c < colors; ++c) {
-            blockcull_fp32_select(q_result, q - float3(palette[c]), c);
+            float3 p = float3(palette[c]);
+            blockcull_fp32_select(q_result, q - p, c);
+            if (!certify && r_valid) blockcull_fp32_select(r_result, r - p, c);
         }
+    }
+    if (!certify) {
+        return uint2(
+            q_valid && isfinite(q_result.best) ? q_result.index : colors,
+            r_valid && isfinite(r_result.best) ? r_result.index : colors);
     }
     return uint2(
         blockcull_fp32_needs_recheck(q_result, q_valid, q_error)
