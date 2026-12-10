@@ -388,6 +388,12 @@ playback_delta_encode(char const *gpu, char const *lookup,
         frame = NULL;
     }
     if (sample.completed != PLAYBACK_DELTA_FRAMES ||
+            (oklab && strcmp(oklab_dither, "fs") == 0 &&
+             (sample.painted[0] !=
+                  PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT ||
+              sample.painted[1] != 8 * 6 ||
+              sample.painted[2] == 0 ||
+              sample.painted[2] >= sample.painted[0])) ||
             (cluster_icc == NULL && !oklab &&
              (memcmp(sample.painted, painted, sizeof(painted)) != 0 ||
               memcmp(sample.refine, refine, sizeof(refine)) != 0))) {
@@ -458,8 +464,11 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());
     }
-    failed = status != SIXEL_OK || cpu.size == 0 ||
-        cpu.size != metal.size || memcmp(cpu.bytes, metal.bytes, cpu.size);
+    /* FS uses a parallel carry order. Both paths must paint the exact
+     * damage rectangle and keep pixels on the next full submission. */
+    failed = status != SIXEL_OK || cpu.size == 0 || metal.size == 0 ||
+        (strcmp(oklab_dither, "fs") != 0 &&
+         (cpu.size != metal.size || memcmp(cpu.bytes, metal.bytes, cpu.size)));
     free(metal.bytes);
     free(cpu.bytes);
     return failed;

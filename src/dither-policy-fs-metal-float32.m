@@ -49,6 +49,7 @@ static id<MTLComputePipelineState> g_fs_rgbf32_pipeline;
 static id<MTLComputePipelineState> g_fs_rgbf32_packed_pipeline;
 static id<MTLComputePipelineState> g_fs_rgbf32_lookup_pipeline;
 static id<MTLComputePipelineState> g_fs_rgbf32_lookup_builder;
+static id<MTLComputePipelineState> g_fs_oklab_seeds;
 static id<MTLComputePipelineState> g_fs_rgbf32_tile_pipeline;
 static char const *const *g_fs_rgbf32_tile_chunks;
 static char const *const *g_fs_rgbf32_lookup_chunks;
@@ -170,21 +171,26 @@ sixel_fs_rgbf32_prepare_tile_positions(void)
 static int
 sixel_fs_rgbf32_prepare(
     sixel_gpu_lookup_rgbf32_program_view_t const *program, int cell,
-    id<MTLComputePipelineState> *pipeline, id<MTLComputePipelineState> *builder)
+    id<MTLComputePipelineState> *pipeline, id<MTLComputePipelineState> *builder,
+    id<MTLComputePipelineState> *seeds)
 {
     NSMutableString *source;
     NSString *chunk;
     MTLCompileOptions *options;
     id<MTLLibrary> library;
     id<MTLFunction> function;
-    id<MTLComputePipelineState> compiled, build, *exhaustive;
+    id<MTLComputePipelineState> compiled, build, seed_pipeline, *exhaustive;
     NSError *error;
     char const *detail;
     size_t i;
+    int oklab;
 
+    oklab = program != NULL && program->build_entry != NULL &&
+        strcmp(program->build_entry, "fhedt_oklab_build") == 0;
     error = nil;
     *pipeline = nil;
     *builder = nil;
+    if (seeds != NULL) *seeds = nil;
     (void)pthread_mutex_lock(&g_fs_rgbf32_lock);
     if (!sixel_fs_rgbf32_prepare_device()) goto end;
     if ((cell || (program != NULL && program->tile_edge != 0)) &&
@@ -205,6 +211,7 @@ sixel_fs_rgbf32_prepare(
             cell == g_fs_rgbf32_lookup_is_cell) {
         *pipeline = [g_fs_rgbf32_lookup_pipeline retain];
         *builder = [g_fs_rgbf32_lookup_builder retain];
+        if (seeds != NULL) *seeds = [g_fs_oklab_seeds retain];
         goto end;
     }
 
@@ -254,9 +261,20 @@ sixel_fs_rgbf32_prepare(
         }
         [function release];
     }
+    seed_pipeline = nil;
+    if (build != nil && oklab) {
+        function = [library newFunctionWithName:@"fhedt_oklab_seeds"];
+        if (function != nil)
+            seed_pipeline = [g_fs_rgbf32_device
+                newComputePipelineStateWithFunction:function error:&error];
+        [function release];
+    }
     [library release];
     if (compiled == nil || (program != NULL &&
-            program->build_entry != NULL && build == nil)) {
+            program->build_entry != NULL && build == nil) ||
+            (oklab && seed_pipeline == nil)) {
+        [seed_pipeline release];
+        [build release];
         [compiled release];
         goto end;
     }
@@ -267,6 +285,8 @@ sixel_fs_rgbf32_prepare(
         g_fs_rgbf32_tile_chunks = program->chunks;
         g_fs_rgbf32_tile_pipeline = compiled;
     } else {
+        [g_fs_oklab_seeds release];
+        g_fs_oklab_seeds = seed_pipeline;
         [g_fs_rgbf32_lookup_builder release];
         [g_fs_rgbf32_lookup_pipeline release];
         g_fs_rgbf32_lookup_chunks = program->chunks;
@@ -278,6 +298,7 @@ sixel_fs_rgbf32_prepare(
     }
     *pipeline = [compiled retain];
     *builder = [build retain];
+    if (seeds != NULL) *seeds = [seed_pipeline retain];
 
 end:
     (void)pthread_mutex_unlock(&g_fs_rgbf32_lock);
@@ -296,7 +317,7 @@ sixel_fs_rgbf32_precompile(
     id<MTLComputePipelineState> pipeline, builder;
 
     @autoreleasepool {
-        (void)sixel_fs_rgbf32_prepare(program, cell, &pipeline, &builder);
+        (void)sixel_fs_rgbf32_prepare(program, cell, &pipeline, &builder, NULL);
         [builder release];
         [pipeline release];
     }
@@ -426,7 +447,8 @@ static int
 sixel_fs_rgbf32_record_build(id<MTLCommandBuffer> command,
     id<MTLComputePipelineState> builder, id<MTLBuffer> palette,
     id<MTLBuffer> workspace, sixel_gpu_lookup_rgbf32_program_view_t const *program,
-    uint32_t const counts[2])
+    uint32_t const counts[2], id<MTLComputePipelineState> seeds,
+    id<MTLBuffer> failure, NSUInteger failure_offset)
 {
     id<MTLComputeCommandEncoder> compute;
     sixel_gpu_lookup_rgbf32_build_pass_t const *pass;
@@ -451,6 +473,17 @@ sixel_fs_rgbf32_record_build(id<MTLCommandBuffer> command,
     [compute setBuffer:palette offset:0 atIndex:0];
     [compute setBytes:counts length:2U * sizeof(*counts) atIndex:1];
     [compute setBuffer:workspace offset:0 atIndex:2];
+    if (seeds != nil) {
+        [compute setBuffer:workspace offset:program->workspace_size -
+            SIXEL_PALETTE_MAX * sizeof(uint32_t) atIndex:3];
+        [compute setBuffer:failure offset:failure_offset atIndex:9];
+        [compute setComputePipelineState:seeds];
+        [compute dispatchThreads:MTLSizeMake(counts[1], 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(seeds.threadExecutionWidth,
+                                             1, 1)];
+        [compute memoryBarrierWithScope:MTLBarrierScopeBuffers];
+        [compute setComputePipelineState:builder];
+    }
     if (program->build_passes == NULL) {
         [compute dispatchThreadgroups:MTLSizeMake(program->build_groups, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(program->build_threads, 1, 1)];
@@ -478,7 +511,7 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     sixel_fs_metal_float32_resident_options_t const *options,
     sixel_fs_metal_float32_scratch_t *scratch)
 {
-    id<MTLComputePipelineState> pipeline, builder;
+    id<MTLComputePipelineState> pipeline, builder, seeds;
     id<MTLBlitCommandEncoder> blit;
     id<MTLComputeCommandEncoder> compute;
     id<MTLBuffer> params_buffer, a, b, workspace;
@@ -497,7 +530,7 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     cell = options->cell;
     tiled = program != NULL && program->tile_edge != 0U;
     packed = cell || tiled;
-    if (!sixel_fs_rgbf32_prepare(program, cell, &pipeline, &builder))
+    if (!sixel_fs_rgbf32_prepare(program, cell, &pipeline, &builder, &seeds))
         return SIXEL_FALSE;
     device = command.device;
     pixels_count = (size_t)width * height;
@@ -574,7 +607,7 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
         counts[0] = (uint32_t)pixels_count;
         counts[1] = options->color_limit;
         if (!sixel_fs_rgbf32_record_build(command, builder, palette, workspace,
-                                         program, counts))
+                program, counts, seeds, failure, failure_offset))
             goto end;
     }
 
@@ -629,6 +662,7 @@ end:
     [b release];
     [a release];
     [params_buffer release];
+    [seeds release];
     [builder release];
     [pipeline release];
     return status;
@@ -661,7 +695,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
     packed = tiled || cell;
     if (packed && count > SIZE_MAX / (6U * sizeof(float)))
         return SIXEL_BAD_ARGUMENT;
-    if (!sixel_fs_rgbf32_prepare(program, cell, &pipeline, &builder)) {
+    if (!sixel_fs_rgbf32_prepare(program, cell, &pipeline, &builder, NULL)) {
         return SIXEL_FEATURE_ERROR;
     }
     if (cell) (void)pthread_mutex_lock(&g_fs_rgbf32_cells_lock);
@@ -752,7 +786,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
     status = SIXEL_FEATURE_ERROR;
     command = [g_fs_rgbf32_queue commandBuffer];
     if (rebuild && !sixel_fs_rgbf32_record_build(command, builder, palette,
-                                                workspace, program, counts))
+                            workspace, program, counts, nil, nil, 0))
         goto end;
     group_width = [pipeline threadExecutionWidth] * 4U;
     if (tiled && (group_width != 128U ||

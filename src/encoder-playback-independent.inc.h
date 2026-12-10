@@ -47,7 +47,7 @@ typedef struct sixel_playback_independent {
     int started;
     int abort_start;
     int fallback;
-    int float32, diffusion_ahead, oklab_body;
+    int float32, diffusion_ahead, oklab;
     uint64_t generation, revision, cancelled_through, encoded_generation;
     int geometry[6];
     uint64_t failure_sequence;
@@ -260,14 +260,14 @@ sixel_playback_independent_prepare(void *context)
          * Native linear FP32 still uses the existing conversion route. */
         if ((c->float32
                 ? !sixel_frame_has_metal_linear_srgb(r->slot.frame) &&
-                  !((c->diffusion_ahead || c->oklab_body) &&
+                  !((c->diffusion_ahead || c->oklab) &&
                     sixel_frame_format(r->slot.frame) ==
                         SIXEL_PIXELFORMAT_RGB888)
                 : sixel_frame_format(r->slot.frame) !=
                     SIXEL_PIXELFORMAT_RGB888) ||
                 sixel_encoder_frame_working_geometry(encoder,
                     r->slot.frame) !=
-                    sixel_color_geometry(c->oklab_body
+                    sixel_color_geometry(c->oklab
                         ? SIXEL_COLORSPACE_OKLAB : SIXEL_COLORSPACE_SRGB)) {
             sixel_playback_independent_return(c, r);
             break;
@@ -696,21 +696,23 @@ sixel_encoder_frame_pipeline_run_deferred(
     unsigned int i, created;
     double start, delivered;
     size_t offset;
-    int amount, finished, float32, diffusion_ahead, oklab_body;
+    int amount, finished, float32, diffusion_ahead, oklab;
 
     encoder = pipeline->encoder;
-    float32 = diffusion_ahead = oklab_body = 0;
+    float32 = diffusion_ahead = oklab = 0;
 #if defined(HAVE_METAL)
-    oklab_body = sixel_encoder_oklab_metal_delta(encoder) &&
-        encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER &&
-        encoder->encode_policy != SIXEL_ENCODEPOLICY_SIZE;
+    oklab = sixel_encoder_oklab_metal_delta(encoder) &&
+        (encoder->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+         (encoder->method_for_diffuse == SIXEL_DIFFUSE_A_DITHER &&
+          encoder->encode_policy != SIXEL_ENCODEPOLICY_SIZE));
     diffusion_ahead = encoder->sixdelta_enabled &&
         sixel_gpu_retained_metal_float32_supports_solve(encoder->lut_policy,
             encoder->method_for_diffuse);
     /* S can publish a history-free diffusion result or collect a resident
      * K-means command, including Ward, from its per-frame Metal slot. R
      * advances any retained plane before E serializes the RGB101 image. */
-    float32 = encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+    float32 = (encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 ||
+        (oklab && encoder->method_for_diffuse == SIXEL_DIFFUSE_FS)) &&
         !sixel_encoder_native_delta_cpu_lookup(encoder) &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
@@ -718,7 +720,7 @@ sixel_encoder_frame_pipeline_run_deferred(
         encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
         ((encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
           encoder->method_for_diffuse == SIXEL_DIFFUSE_NONE) ||
-         diffusion_ahead || oklab_body ||
+         diffusion_ahead || oklab ||
          (!encoder->sixdelta_enabled &&
           encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE &&
           encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
@@ -744,7 +746,7 @@ sixel_encoder_frame_pipeline_run_deferred(
             (encoder->prefer_float32 && !float32) ||
             encoder->gamut_mapper != NULL ||
             (encoder->working->space != SIXEL_COLORSPACE_SRGB &&
-             !(float32 && oklab_body)) ||
+             !(float32 && oklab)) ||
             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
             encoder->ormode || encoder->fuse_macro ||
             encoder->macro_number >= 0 || encoder->output_is_png ||
@@ -754,7 +756,7 @@ sixel_encoder_frame_pipeline_run_deferred(
     c.pipeline = pipeline;
     c.float32 = float32;
     c.diffusion_ahead = diffusion_ahead;
-    c.oklab_body = oklab_body;
+    c.oklab = oklab;
     sixel_palette_store_set_capacity(pipeline->palette_store,
         (int)pipeline->playback->capacity);
     created = 0;

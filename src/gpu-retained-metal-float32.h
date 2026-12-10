@@ -61,6 +61,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *,
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_retained_metal_float32_run_diffusion(sixel_dither_t *,
     sixel_palette_apply_run_request_t const *,
-    sixel_gpu_retained_metal_float32_solution_t const *);
+    sixel_gpu_retained_metal_float32_solution_t const *,
+    sixel_retained_update_t *, sixel_palette_resident_body_t *, int, int);
 
 #endif
