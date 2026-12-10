@@ -127,6 +127,20 @@ static uint eytzinger_f32_search(float3 q,
 #undef EYTZINGER_FP32_TABLE_SPACE
 
 #if defined(EYTZINGER_FP32_LOOKUP_PROGRAM)
+#if defined(SIXEL_OKLAB_WORKSPACE)
+constant float eytzinger_f32_min_key = -1.0f;
+#else
+constant float eytzinger_f32_min_key = 0.0f;
+#endif
+
+static float3 eytzinger_f32_grid(float3 color)
+{
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    color.yz += 0.5f;
+#endif
+    return color;
+}
+
 /* Accel: LOOKUP-EYTZINGER metal-fp32 */
 kernel void eytzinger_float32_build_lookup(
     constant packed_float3 *palette [[buffer(0)]],
@@ -137,8 +151,10 @@ kernel void eytzinger_float32_build_lookup(
     threadgroup float4 entries[256];
     uint colors = counts.y;
     float3 color = lane < colors ? float3(palette[lane]) : float3(0.0f);
-    bool bounded = all(color >= 0.0f) && all(color <= 1.0f);
-    float key = bounded ? (color.x + color.y) + color.z : -1.0f;
+    float3 grid = eytzinger_f32_grid(color);
+    bool bounded = all(grid >= 0.0f) && all(grid <= 1.0f);
+    float key = bounded ? (color.x + color.y) + color.z
+                        : eytzinger_f32_min_key - 1.0f;
     entries[lane] = float4(color, key);
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
@@ -161,7 +177,8 @@ kernel void eytzinger_float32_build_lookup(
     threadgroup_barrier(mem_flags::mem_device);
     for (uint bin = lane; bin < 769U; bin += 256U) {
         uint lo = 0U, hi = colors - 1U;
-        float target = float(bin) / 256.0f;
+        // The bins address the projection without shifting stored distances.
+        float target = (float(bin) / 256.0f) + eytzinger_f32_min_key;
         while (lo < hi) {
             uint mid = (lo + hi) / 2U;
             if (table.sorted[mid].w < target) lo = mid + 1U;
@@ -171,7 +188,7 @@ kernel void eytzinger_float32_build_lookup(
     }
 }
 
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
 // Feedback must choose the same register as the exhaustive phase kernel.
 // Preserve its distance accumulation order and lowest-register tie rule.
 static void eytzinger_f32_feedback_group(float3 q,
@@ -215,7 +232,8 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
         *(device const EytzingerFloat32Table *)workspace;
     float best = INFINITY;
     uint winner = colors;
-    if (!table.bounded || !all(q >= -1.0f) || !all(q <= 2.0f)) {
+    float3 grid = eytzinger_f32_grid(q);
+    if (!table.bounded || !all(grid >= -1.0f) || !all(grid <= 2.0f)) {
         for (uint i = 0U; i < colors; ++i) {
             float3 gap = q - float3(palette[i]);
 #if defined(SIXEL_RGBF32_FEEDBACK_RGB_ORDER)
@@ -234,7 +252,8 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     // The same conservative projection bound also covers ties in the
     // FP32 distances. The selected residual feeds into later phases.
     float key = (q.x + q.y) + q.z;
-    uint seed = table.ranks[uint(clamp(key, 0.0f, 3.0f) * 256.0f)] & ~3U;
+    uint bin = uint(clamp(key - eytzinger_f32_min_key, 0.0f, 3.0f) * 256.0f);
+    uint seed = table.ranks[bin] & ~3U;
     eytzinger_f32_feedback_group(q, table, seed, colors, best, winner);
     for (int left = int(seed) - 4; left >= 0; left -= 4) {
         if (eytzinger_f32_prune(key - table.sorted[left + 3].w,
