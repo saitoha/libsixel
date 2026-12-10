@@ -43,6 +43,11 @@ static void certlut_float32_build_cell(
     high += certlut_float32_uncertainty +
         select(float3(0.0f), float3(certlut_float32_halo), xyz == mask);
 #endif
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    // Evaluate the certification corners in signed palette coordinates.
+    low.yz -= 0.5f;
+    high.yz -= 0.5f;
+#endif
     float3 center = (low + high) * 0.5f;
     float best = INFINITY;
     float3 seed = float3(palette[0]);
@@ -73,7 +78,7 @@ static void certlut_float32_build_cell(
         // The absolute floor covers small corner distances whose common
         // components can grow by a cell width before the query is tested.
         float error = max(distance, winner) * 0x1p-15f + 0x1p-48f;
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
         // Preserve FP32 ties even when both distances grow toward the
         // opposite corner. The halo makes each axis at most two cells wide.
         error += step * step * 0x1p-13f;
@@ -120,15 +125,19 @@ static uint certlut_float32_certified(float3 q,
 {
     if (colors == 1U) return 0U;
     if (!all(isfinite(q))) return colors;
+    float3 grid = q;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    grid.yz += 0.5f;
+#endif
 #if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
     bool bounded = error <= certlut_float32_uncertainty &&
-                   all(q >= -certlut_float32_halo) &&
-                   all(q <= 1.0f + certlut_float32_halo);
+                   all(grid >= -certlut_float32_halo) &&
+                   all(grid <= 1.0f + certlut_float32_halo);
 #else
     bool bounded = bounded_palette && all(q >= 0.0f) && all(q <= 1.0f);
 #endif
     uint face = 1U << bits;
-    uint3 xyz = min(uint3(clamp(q, 0.0f, 1.0f) * float(face)), face - 1U);
+    uint3 xyz = min(uint3(clamp(grid, 0.0f, 1.0f) * float(face)), face - 1U);
 #if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
     uint address = (xyz.x << (2U * bits)) | (xyz.y << bits) | xyz.z;
 #else
@@ -215,7 +224,7 @@ static uint certlut_float32_certified(float3 q,
 }
 
 #if defined(CERTLUT_FP32_LOOKUP_PROGRAM)
-#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP)
+#if defined(SIXEL_RGBF32_FEEDBACK_LOOKUP) || defined(SIXEL_OKLAB_WORKSPACE)
 /* Match the exhaustive phase kernel's distance and first-register tie
  * order so residuals can stay on the device across all four phases. */
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
@@ -223,11 +232,15 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
 {
     uint count = 0U;
     device const uchar *list = workspace;
-    if (all(q >= -certlut_float32_halo) &&
-        all(q <= 1.0f + certlut_float32_halo)) {
+    float3 grid = q;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    grid.yz += 0.5f;
+#endif
+    if (all(grid >= -certlut_float32_halo) &&
+        all(grid <= 1.0f + certlut_float32_halo)) {
         uint bits = colors <= 32U ? 4U : 5U;
         uint face = 1U << bits;
-        uint3 xyz = min(uint3(max(q, 0.0f) * float(face)), face - 1U);
+        uint3 xyz = min(uint3(max(grid, 0.0f) * float(face)), face - 1U);
         uint address = (xyz.x << (2U * bits)) | (xyz.y << bits) | xyz.z;
         device const CertlutFloat32Cell *entry =
             (device const CertlutFloat32Cell *)workspace + address;

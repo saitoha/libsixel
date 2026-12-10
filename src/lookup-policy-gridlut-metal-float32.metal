@@ -32,6 +32,10 @@ static void gridlut_float32_build_cell(
     low = select(low, -gridlut_float32_halo, xyz == 0U);
     high = select(high, 1.0f + gridlut_float32_halo, xyz == 15U);
     float3 center = (low + high) * 0.5f;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    // Candidate bounds use the signed chroma coordinates of the palette.
+    center.yz -= 0.5f;
+#endif
     float3 span = high - low + 2.0f * uncertainty;
     float best = INFINITY;
     float3 seed = float3(palette[0]);
@@ -101,11 +105,15 @@ static uint gridlut_float32_certified(float3 q,
 {
     if (colors == 1U) return 0U;
     if (!all(isfinite(q))) return colors;
+    float3 grid = q;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    grid.yz += 0.5f;
+#endif
     bool bounded = bounded_palette &&
                    error <= gridlut_float32_uncertainty &&
-                   all(q >= -gridlut_float32_halo) &&
-                   all(q <= 1.0f + gridlut_float32_halo);
-    uint3 xyz = min(uint3(clamp(q, 0.0f, 1.0f) * 16.0f), 15U);
+                   all(grid >= -gridlut_float32_halo) &&
+                   all(grid <= 1.0f + gridlut_float32_halo);
+    uint3 xyz = min(uint3(clamp(grid, 0.0f, 1.0f) * 16.0f), 15U);
     uint address = (xyz.x << 8U) | (xyz.y << 4U) | xyz.z;
     device const GridlutFloat32Cell *entry = table + address;
     uint first = bounded ? entry->head.x : 0U;
@@ -185,9 +193,13 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
 {
     uint count = 0U;
     device const uchar *list = workspace;
-    if (all(q >= -gridlut_float32_halo) &&
-        all(q <= 1.0f + gridlut_float32_halo)) {
-        uint3 xyz = min(uint3(clamp(q, 0.0f, 1.0f) * 16.0f), 15U);
+    float3 grid = q;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    grid.yz += 0.5f;
+#endif
+    if (all(grid >= -gridlut_float32_halo) &&
+        all(grid <= 1.0f + gridlut_float32_halo)) {
+        uint3 xyz = min(uint3(clamp(grid, 0.0f, 1.0f) * 16.0f), 15U);
         uint address = (xyz.x << 8U) | (xyz.y << 4U) | xyz.z;
         device const GridlutFloat32Cell *entry =
             (device const GridlutFloat32Cell *)workspace + address;

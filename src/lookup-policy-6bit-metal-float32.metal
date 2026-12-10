@@ -215,6 +215,10 @@ static void dense6_positional_box(uint3 xyz, uint side,
     high = select(high, float3(1.0f + dense6_positional_halo),
                   xyz == side - 1U);
     center = (low + high) * 0.5f;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    // Build the candidate bounds in the same signed space as the palette.
+    center.yz -= 0.5f;
+#endif
     diameter = high - low + 2.0f * dense6_positional_error;
 }
 
@@ -412,11 +416,15 @@ static uint lookup_rgbf32_certified(float3 q,
     if (!all(isfinite(q))) return colors;
     uint count = 0U;
     device const uchar *list = workspace;
+    float3 grid = q;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    grid.yz += 0.5f;
+#endif
     if (error <= dense6_positional_error &&
-            all(q >= -dense6_positional_halo) &&
-            all(q <= 1.0f + dense6_positional_halo)) {
+            all(grid >= -dense6_positional_halo) &&
+            all(grid <= 1.0f + dense6_positional_halo)) {
         uint side = colors <= 32U ? 16U : 64U;
-        float3 address = clamp(q, 0.0f, 1.0f);
+        float3 address = clamp(grid, 0.0f, 1.0f);
         uint cell = dense6_address(address, side);
         device const Dense6Cell *entry =
             (device const Dense6Cell *)workspace + cell;
@@ -471,10 +479,14 @@ static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
 {
     uint count = 0U;
     device const uchar *list = workspace;
-    if (all(q >= -dense6_positional_halo) &&
-            all(q <= 1.0f + dense6_positional_halo)) {
+    float3 grid = q;
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    grid.yz += 0.5f;
+#endif
+    if (all(grid >= -dense6_positional_halo) &&
+            all(grid <= 1.0f + dense6_positional_halo)) {
         uint side = colors <= 32U ? 16U : 64U;
-        float3 clamped = clamp(q, 0.0f, 1.0f);
+        float3 clamped = clamp(grid, 0.0f, 1.0f);
         uint cell = dense6_address(clamped, side);
         device const Dense6Cell *entry =
             (device const Dense6Cell *)workspace + cell;
