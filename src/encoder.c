@@ -1384,7 +1384,7 @@ sixel_encoder_workspace_metal_delta(sixel_encoder_t const *encoder)
             encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
             !encoder->prefer_float32 ||
             encoder->working_icc != NULL || encoder->clustering_icc != NULL ||
-            encoder->output_icc != NULL || encoder->refresh_spatial ||
+            encoder->output_icc != NULL ||
             encoder->residual_enabled || encoder->gamut_mapper != NULL ||
             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
             encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
@@ -3133,14 +3133,15 @@ sixel_encoder_refresh_enabled(sixel_encoder_t const *encoder)
     return encoder->refresh_frames != 0U || encoder->refresh_periods[3] != 0U;
 }
 
-/* The spatial activity producer accepts gamma sRGB samples. */
+/* Spatial analysis measures the target in the legacy sRGB output domain. */
 static int
 sixel_encoder_float_refresh_supported(sixel_encoder_t const *encoder)
 {
     return sixel_encoder_refresh_enabled(encoder) &&
         !encoder->residual_enabled &&
         (!encoder->refresh_spatial ||
-         (encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+         (sixel_color_geometry(encoder->working->space) != NULL &&
+          encoder->working_icc == NULL &&
           encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
           encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
           encoder->output_icc == NULL)) &&
@@ -3214,7 +3215,7 @@ sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
              !sixel_encoder_float_refresh_supported(encoder))) {
         sixel_helper_set_additional_message(
             "FP32 delta refresh requires the max metric and RGB SIXEL. "
-            "Spatial refresh requires gamma sRGB input and output.");
+            "Spatial refresh requires a named workspace and legacy sRGB.");
         return SIXEL_BAD_ARGUMENT;
     }
     if (sixel_encoder_refresh_enabled(encoder) &&
@@ -3327,12 +3328,10 @@ sixel_encoder_prepare_residual(sixel_encoder_t *encoder,
             origin_x, origin_y, period, encoder->refresh_floor,
             encoder->refresh_curve, periods);
         if (encoder->refresh_spatial) {
-            status = sixel_refresh_spatial_prepare(
-                &encoder->refresh_spatial_state, encoder->allocator,
-                sixel_frame_get_pixels(frame),
-                sixel_frame_format(frame) == SIXEL_PIXELFORMAT_RGBFLOAT32,
-                &encoder->residual_state,
-                period, encoder->refresh_spatial, periods, NULL);
+            status = sixel_refresh_spatial_prepare_frame(
+                &encoder->refresh_spatial_state, encoder->allocator, frame,
+                encoder->gpu_policy, &encoder->residual_state,
+                period, encoder->refresh_spatial, periods);
             if (status != SIXEL_OK) return status;
         }
         sixel_trace_topic_message("delta_refresh",

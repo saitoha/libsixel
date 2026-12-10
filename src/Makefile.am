@@ -32,6 +32,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-cover-metal-float32.metal \
     $(srcdir)/lookup-policy-6bit-metal-8bit-resident.metal \
     $(srcdir)/filter-colors-metal-float32.metal \
+    $(srcdir)/refresh-spatial-metal-float32.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
     $(srcdir)/palette-output-metal-float32.metal \
@@ -312,6 +313,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-snap-metal-float32.lo \
     libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
     libsixel_la-filter-colors-metal-float32.lo \
+    libsixel_la-refresh-spatial-metal-float32.lo \
     libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-metal-8bit.lo \
     libsixel_la-scale-ycbcr-metal-float32.lo \
@@ -985,6 +987,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/palette-snap-metal-float32.h \
                 $(srcdir)/lookup-policy-6bit-metal-8bit-resident.h \
                 $(srcdir)/filter-colors-metal-float32.h \
+                $(srcdir)/refresh-spatial-metal-float32.h \
                 $(srcdir)/filter.c \
                 $(srcdir)/filter.h \
                 $(srcdir)/scale.c \
@@ -1222,6 +1225,7 @@ $(srcdir)/palette-cover-metal-float32.m \
 $(srcdir)/palette-snap-metal-float32.m \
 $(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 $(srcdir)/filter-colors-metal-float32.m \
+$(srcdir)/refresh-spatial-metal-float32.m \
 $(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
 $(srcdir)/scale-ycbcr-metal-8bit.m \
 $(srcdir)/scale-ycbcr-metal-float32.m \

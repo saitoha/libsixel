@@ -15,6 +15,8 @@
 #include "src/gpu-palette.h"
 #include "src/palette-heckbert-metal-float32.h"
 #include "src/pixelformat.h"
+#include "src/refresh-spatial-metal-float32.h"
+#include "src/refresh-spatial.h"
 #include "../../_support/planner/pipeline/playback_test_common.h"
 
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
@@ -29,6 +31,63 @@ typedef struct playback_delta_result {
     int refine[PLAYBACK_DELTA_FRAMES];
     unsigned int completed;
 } playback_delta_result_t;
+
+static int
+playback_spatial_activity(void)
+{
+    enum { WIDTH = 267, HEIGHT = 259, PIXELS = WIDTH * HEIGHT };
+    static int const spaces[] = {SIXEL_COLORSPACE_SRGB_LINEAR,
+        SIXEL_COLORSPACE_OKLAB, SIXEL_COLORSPACE_LAB_D65,
+        SIXEL_COLORSPACE_DIN99D};
+    unsigned char rgb[PIXELS * 3], scratch[PIXELS * 3];
+    uint32_t cpu[128], metal[128];
+    sixel_refresh_spatial_metal_float32_t *activity;
+    sixel_frame_t *frame;
+    unsigned int x, y, value, i, offset;
+    SIXELSTATUS status;
+    int active, quiet;
+
+    for (y = 0; y < HEIGHT; ++y) {
+        for (x = 0; x < WIDTH; ++x) {
+            offset = (y * WIDTH + x) * 3u;
+            value = x < WIDTH / 2 ? ((x * 61u + y * 57u) & 255u) : 95u;
+            rgb[offset] = (unsigned char)value;
+            rgb[offset + 1u] = (unsigned char)((value * 13u) & 255u);
+            rgb[offset + 2u] = (unsigned char)((value * 17u) & 255u);
+        }
+    }
+    sixel_refresh_spatial_build(rgb, WIDTH, HEIGHT, scratch, cpu);
+    active = quiet = 0;
+    for (i = 0; i < 128u; ++i) {
+        active |= cpu[i] != 0u;
+        quiet |= cpu[i] != UINT32_MAX;
+    }
+    if (!active || !quiet) return 1;
+
+    activity = NULL;
+    status = SIXEL_OK;
+    for (i = 0; i < sizeof(spaces) / sizeof(spaces[0]); ++i) {
+        frame = NULL;
+        status = sixel_frame_new(&frame, NULL);
+        if (status == SIXEL_OK)
+            status = sixel_frame_init_borrowed(frame, rgb, WIDTH, HEIGHT,
+                SIXEL_PIXELFORMAT_RGB888, NULL, -1);
+        if (status == SIXEL_OK)
+            status = sixel_frame_convert_metal_workspace(frame, spaces[i]);
+        if (status == SIXEL_OK)
+            status = sixel_refresh_spatial_metal_float32_build(&activity,
+                frame, metal);
+        sixel_frame_unref(frame);
+        if (status != SIXEL_OK || memcmp(cpu, metal, sizeof(cpu)) != 0) {
+            fprintf(stderr, "spatial map space=%d status=%x\n",
+                spaces[i], (unsigned int)status);
+            status = SIXEL_LOGIC_ERROR;
+            break;
+        }
+    }
+    sixel_refresh_spatial_metal_float32_free(activity);
+    return status != SIXEL_OK;
+}
 
 static int
 playback_workspace_input(int space)
@@ -205,7 +264,8 @@ playback_delta_encode(char const *gpu, char const *lookup,
                       int refresh, int ahead_stages, int exact_damage,
                       char const *cluster_icc, char const *oklab_dither,
                       int oklab, int oklab_independent, int oklab_diffusion,
-                      char const *palette_colors, char const *working_space)
+                      char const *palette_colors, char const *working_space,
+                      char const *spatial)
 {
     static struct {
         int flag;
@@ -295,7 +355,7 @@ playback_delta_encode(char const *gpu, char const *lookup,
                                       "keep");
     if (oklab && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
-            "delta:T48:L4:J1:G0:Bhorizontal8");
+            spatial != NULL ? spatial : "delta:T48:L4:J1:G0:Bhorizontal8");
     if (cluster_icc != NULL && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder,
             SIXEL_OPTFLAG_CLUSTERING_COLORSPACE, cluster_icc);
@@ -334,14 +394,14 @@ playback_delta_encode(char const *gpu, char const *lookup,
     status = sixel_playback_options_init(&submit, sizeof(submit));
     if (status != SIXEL_OK) goto end;
     for (n = 0; n < PLAYBACK_DELTA_FRAMES; ++n) {
-        if (exact_damage) {
+        if (exact_damage && spatial == NULL) {
             width = n == 1 ? 8 : PLAYBACK_DELTA_WIDTH;
             height = n == 1 ? 6 : PLAYBACK_DELTA_HEIGHT;
         }
         gray = (float)((n == 0 ? 102.0 : 108.0) / 255.0);
         for (i = 0, y = 0; y < height; ++y) {
             for (x = 0; x < width; ++x) {
-                if (oklab && n != 1) {
+                if (oklab && (n != 1 || spatial != NULL)) {
                     pixels[i++] = ((x * 11 + y * 2 + 4 * n) & 255) / 255.0f;
                     pixels[i++] = ((x * 3 + y * 5) & 255) / 255.0f;
                     pixels[i++] = ((x * 7 + y * 9) & 255) / 255.0f;
@@ -396,7 +456,7 @@ playback_delta_encode(char const *gpu, char const *lookup,
         if (status != SIXEL_OK) goto end;
         /* The compositor sets a zero ceiling for the changed UI frame.
          * The following frame returns to the normal threshold. */
-        if (exact_damage) {
+        if (exact_damage && spatial == NULL) {
             submit.flags = SIXEL_PLAYBACK_OPTION_ORIGIN |
                 SIXEL_PLAYBACK_OPTION_THRESHOLD_LIMIT;
             submit.origin_x = n == 1 ? 8 : 0;
@@ -447,7 +507,10 @@ playback_delta_encode(char const *gpu, char const *lookup,
             (oklab_diffusion &&
              (sample.painted[0] !=
                   PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT ||
-              sample.painted[1] != 8 * 6 ||
+              (spatial == NULL && sample.painted[1] != 8 * 6) ||
+              (spatial != NULL &&
+               (sample.painted[1] == 0 ||
+                sample.painted[1] >= sample.painted[0])) ||
               sample.painted[2] == 0 ||
               sample.painted[2] >= sample.painted[0])) ||
             (cluster_icc == NULL && !oklab &&
@@ -476,7 +539,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     playback_test_buffer_t cpu, metal;
     SIXELSTATUS status;
     char const *lookup, *cluster_icc, *oklab_dither, *palette_colors;
-    char const *working_space;
+    char const *working_space, *spatial;
     int failed, independent, refresh, ahead_stages, exact_damage, oklab;
     int oklab_independent, oklab_diffusion;
 
@@ -494,12 +557,15 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     oklab_dither = oklab && argc > 2 ? argv[2] : "a_dither";
     palette_colors = oklab_diffusion && argc > 4 ? argv[4] : "16";
     working_space = oklab_diffusion && argc > 5 ? argv[5] : "oklab";
+    spatial = oklab_diffusion && argc > 6 ? argv[6] : NULL;
     cluster_icc = argc > 1 && strncmp(argv[1], "icc:", 4) == 0
         ? argv[1] : NULL;
     refresh = ahead_stages || (argc > 1 && strcmp(argv[1], "refresh") == 0);
     independent = refresh || cluster_icc != NULL ||
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+    if (argc > 1 && strcmp(argv[1], "spatial-map") == 0)
+        return playback_spatial_activity();
     if (argc > 2 && strcmp(argv[1], "workspace-input") == 0)
         return playback_workspace_input(strcmp(argv[2], "srgb-linear") == 0
             ? SIXEL_COLORSPACE_SRGB_LINEAR
@@ -523,13 +589,13 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
                                    ahead_stages, exact_damage, cluster_icc,
                                    oklab_dither, oklab, oklab_independent,
                                    oklab_diffusion, palette_colors,
-                                   working_space);
+                                   working_space, spatial);
     if (status == SIXEL_OK)
         status = playback_delta_encode("force", lookup, &metal, independent,
                                        refresh, ahead_stages, exact_damage,
                                        cluster_icc, oklab_dither, oklab,
                                        oklab_independent, oklab_diffusion,
-                                       palette_colors, working_space);
+                                       palette_colors, working_space, spatial);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());

@@ -178,6 +178,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-snap-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-colors-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/refresh-spatial-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-float32.m \
@@ -713,7 +714,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-cover-metal-float32.h \
 	$(srcdir)/palette-snap-metal-float32.h \
 	$(srcdir)/lookup-policy-6bit-metal-8bit-resident.h \
-	$(srcdir)/filter-colors-metal-float32.h $(srcdir)/filter.c \
+	$(srcdir)/filter-colors-metal-float32.h \
+	$(srcdir)/refresh-spatial-metal-float32.h $(srcdir)/filter.c \
 	$(srcdir)/filter.h $(srcdir)/scale.c $(srcdir)/scale.h \
 	$(srcdir)/gpu-ycbcr.h $(srcdir)/scale-ycbcr-metal-float32.h \
 	$(srcdir)/chunk.c $(srcdir)/chunk.h $(srcdir)/chunk-factory.h \
@@ -860,6 +862,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-snap-metal-float32.m \
 	$(srcdir)/lookup-policy-6bit-metal-8bit-resident.m \
 	$(srcdir)/filter-colors-metal-float32.m \
+	$(srcdir)/refresh-spatial-metal-float32.m \
 	$(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
 	$(srcdir)/scale-ycbcr-metal-8bit.m \
 	$(srcdir)/scale-ycbcr-metal-float32.m \
@@ -944,6 +947,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-snap-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-colors-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-refresh-spatial-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-float32.lo \
@@ -1630,6 +1634,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-progressive-video.Plo \
 	./$(DEPDIR)/libsixel_la-progressive.Plo \
 	./$(DEPDIR)/libsixel_la-quicklook_thumbnailing.Plo \
+	./$(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-refresh-spatial.Plo \
 	./$(DEPDIR)/libsixel_la-retained-plane-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-retained-plane-metal.Plo \
@@ -2017,6 +2022,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/palette-cover-metal-float32.metal \
     $(srcdir)/lookup-policy-6bit-metal-8bit-resident.metal \
     $(srcdir)/filter-colors-metal-float32.metal \
+    $(srcdir)/refresh-spatial-metal-float32.metal \
     $(srcdir)/decoder-gpu.metal \
     $(srcdir)/encoder-body-gpu.metal \
     $(srcdir)/palette-output-metal-float32.metal \
@@ -2282,6 +2288,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-snap-metal-float32.lo \
     libsixel_la-lookup-policy-6bit-metal-8bit-resident.lo \
     libsixel_la-filter-colors-metal-float32.lo \
+    libsixel_la-refresh-spatial-metal-float32.lo \
     libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-metal-8bit.lo \
     libsixel_la-scale-ycbcr-metal-float32.lo \
@@ -2907,6 +2914,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-snap-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-6bit-metal-8bit-resident.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-colors-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/refresh-spatial-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/scale.c \
@@ -3887,6 +3895,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-video.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-quicklook_thumbnailing.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-refresh-spatial.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-metal.Plo@am__quote@ # am--include-marker
@@ -6561,6 +6570,13 @@ libsixel_la-filter-colors-metal-float32.lo: filter-colors-metal-float32.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-filter-colors-metal-float32.lo `test -f 'filter-colors-metal-float32.m' || echo '$(srcdir)/'`filter-colors-metal-float32.m
 
+libsixel_la-refresh-spatial-metal-float32.lo: refresh-spatial-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-refresh-spatial-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Tpo -c -o libsixel_la-refresh-spatial-metal-float32.lo `test -f 'refresh-spatial-metal-float32.m' || echo '$(srcdir)/'`refresh-spatial-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Tpo $(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='refresh-spatial-metal-float32.m' object='libsixel_la-refresh-spatial-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-refresh-spatial-metal-float32.lo `test -f 'refresh-spatial-metal-float32.m' || echo '$(srcdir)/'`refresh-spatial-metal-float32.m
+
 libsixel_la-scale-ycbcr-metal-8bit-fixed.lo: scale-ycbcr-metal-8bit-fixed.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-scale-ycbcr-metal-8bit-fixed.lo -MD -MP -MF $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Tpo -c -o libsixel_la-scale-ycbcr-metal-8bit-fixed.lo `test -f 'scale-ycbcr-metal-8bit-fixed.m' || echo '$(srcdir)/'`scale-ycbcr-metal-8bit-fixed.m
 @am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Tpo $(DEPDIR)/libsixel_la-scale-ycbcr-metal-8bit-fixed.Plo
@@ -7162,6 +7178,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-video.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-quicklook_thumbnailing.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-refresh-spatial.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-metal.Plo
@@ -7586,6 +7603,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-video.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-quicklook_thumbnailing.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-refresh-spatial.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-metal.Plo
