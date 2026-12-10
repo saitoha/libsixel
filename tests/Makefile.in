@@ -14136,6 +14136,14 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	delta/refresh/0174_float32_oklab_fhedt_x_dither_ahead.t \
 	delta/refresh/0175_float32_oklab_fhedt_bluenoise_ahead.t \
 	delta/refresh/0176_float32_oklab_fhedt_fs_ahead.t \
+	delta/refresh/0177_float32_oklab_fhedt_atkinson_ahead.t \
+	delta/refresh/0178_float32_oklab_fhedt_jajuni_ahead.t \
+	delta/refresh/0179_float32_oklab_fhedt_stucki_ahead.t \
+	delta/refresh/0180_float32_oklab_fhedt_burkes_ahead.t \
+	delta/refresh/0181_float32_oklab_fhedt_sierra1_ahead.t \
+	delta/refresh/0182_float32_oklab_fhedt_sierra2_ahead.t \
+	delta/refresh/0183_float32_oklab_fhedt_sierra3_ahead.t \
+	delta/refresh/0184_float32_oklab_fhedt_lso2_ahead.t \
 	delta/refresh/0129_float32_oklab_fs_refresh.t \
 	lookup/blockcull/0061_metal_rgbf32_wire.t \
 	lookup/blockcull/0062_metal_rgbf32_indexes.t \

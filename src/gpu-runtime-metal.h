@@ -47,6 +47,8 @@ typedef struct sixel_metal_float32_diffusion_record {
     int scan;
     sixel_dither_policy_options_t options;
     sixel_gpu_lookup_rgbf32_program_view_t const *lookup;
+    /* A lookup component may record its table before the diffusion phases. */
+    id<MTLBuffer> lookup_workspace;
 } sixel_metal_float32_diffusion_record_t;
 
 typedef struct sixel_metal_float32_diffusion_scratch {

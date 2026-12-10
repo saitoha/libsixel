@@ -550,7 +550,8 @@ sixel_sierra3_metal_float32_record_retained(
     }
     residuals = sixel_sierra3_rgbf32_residual(cache ? &scratch->a : NULL,
         bytes + second_plane);
-    lookup = program == NULL
+    lookup = r->lookup_workspace != nil ? [r->lookup_workspace retain]
+        : program == NULL
         ? sixel_sierra3_rgbf32_lookup([r->palette contents], r->colors)
         : tiled ? nil : sixel_sierra3_rgbf32_residual(&scratch->workspace,
             program->workspace_size);
@@ -559,13 +560,14 @@ sixel_sierra3_metal_float32_record_retained(
         goto end;
     status = SIXEL_FEATURE_ERROR;
     if (r->command.device != g_sierra3_rgbf32_device ||
-            (cell && builder == nil))
+            (cell && builder == nil && r->lookup_workspace == nil))
         goto end;
 
     counts[0] = (uint32_t)pixels;
     counts[1] = r->colors;
-    if (builder != nil && !sixel_sierra3_rgbf32_record_build(r->command,
-            builder, r->palette, lookup, program, counts))
+    if (builder != nil && r->lookup_workspace == nil &&
+            !sixel_sierra3_rgbf32_record_build(r->command,
+                builder, r->palette, lookup, program, counts))
         goto end;
 
     positions = cell || tiled ? g_sierra3_rgbf32_tile_positions

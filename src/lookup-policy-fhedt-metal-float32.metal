@@ -187,6 +187,12 @@ static uint lookup_rgbf32_certified(float3 q,
     }
     return winner;
 }
+
+static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
+    uint colors, device const uchar *table)
+{
+    return lookup_rgbf32_certified(q, palette, colors, table, 0.0f);
+}
 #else
 #ifndef REFINE
 #define REFINE 1

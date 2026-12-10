@@ -543,7 +543,8 @@ sixel_stucki_metal_float32_record_retained(
     cache = bytes <= 32U * 1024U * 1024U;
     residuals = sixel_stucki_rgbf32_residual(cache ? &scratch->a : NULL,
         bytes + second_plane);
-    lookup = program == NULL
+    lookup = r->lookup_workspace != nil ? [r->lookup_workspace retain]
+        : program == NULL
         ? sixel_stucki_rgbf32_lookup([r->palette contents], r->colors)
         : tiled ? nil : sixel_stucki_rgbf32_residual(&scratch->workspace,
             program->workspace_size);
@@ -551,13 +552,15 @@ sixel_stucki_metal_float32_record_retained(
     if (residuals == nil || (!tiled && lookup == nil))
         goto end;
     status = SIXEL_FEATURE_ERROR;
-    if (r->command.device != g_stucki_rgbf32_device || (cell && builder == nil))
+    if (r->command.device != g_stucki_rgbf32_device ||
+            (cell && builder == nil && r->lookup_workspace == nil))
         goto end;
 
     counts[0] = (uint32_t)pixels;
     counts[1] = r->colors;
-    if (builder != nil && !sixel_stucki_rgbf32_record_build(r->command,
-            builder, r->palette, lookup, program, counts))
+    if (builder != nil && r->lookup_workspace == nil &&
+            !sixel_stucki_rgbf32_record_build(r->command,
+                builder, r->palette, lookup, program, counts))
         goto end;
 
     positions = cell || tiled ? g_stucki_rgbf32_tile_positions

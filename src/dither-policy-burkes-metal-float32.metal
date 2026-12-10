@@ -76,13 +76,20 @@ burkes_float32_candidate(float3 source, float3 incoming,
         return source;
     }
     float3 value = source + incoming;
-    // Every supported limited range contains the nominal gamma cube.
+    // Signed chroma has the same unit span as lightness.
+#if defined(SIXEL_FHEDT_OKLAB_DELTA)
+    const float3 minimum(0.0f, -0.5f, -0.5f);
+    const float3 maximum(1.0f, 0.5f, 0.5f);
+#else
+    const float3 minimum(0.0f);
+    const float3 maximum(1.0f);
+#endif
     if (p.clamp_policy == 3u ||
-            (all(value >= 0.0f) && all(value <= 1.0f))) {
+            (all(value >= minimum) && all(value <= maximum))) {
         return value;
     }
-    float3 lo = min(source, 0.0f);
-    float3 hi = max(source, 1.0f);
+    float3 lo = min(source, minimum);
+    float3 hi = max(source, maximum);
     if (p.clamp_policy == 2u) {
         return clamp(value, lo, hi);
     }

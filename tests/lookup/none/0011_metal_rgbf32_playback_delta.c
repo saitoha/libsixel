@@ -152,7 +152,7 @@ playback_delta_encode(char const *gpu, char const *lookup,
                       playback_test_buffer_t *wire, int independent,
                       int refresh, int ahead_stages, int exact_damage,
                       char const *cluster_icc, char const *oklab_dither,
-                      int oklab, int oklab_independent)
+                      int oklab, int oklab_independent, int oklab_diffusion)
 {
     static struct {
         int flag;
@@ -388,7 +388,7 @@ playback_delta_encode(char const *gpu, char const *lookup,
         frame = NULL;
     }
     if (sample.completed != PLAYBACK_DELTA_FRAMES ||
-            (oklab && strcmp(oklab_dither, "fs") == 0 &&
+            (oklab_diffusion &&
              (sample.painted[0] !=
                   PLAYBACK_DELTA_WIDTH * PLAYBACK_DELTA_HEIGHT ||
               sample.painted[1] != 8 * 6 ||
@@ -421,11 +421,13 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     SIXELSTATUS status;
     char const *lookup, *cluster_icc, *oklab_dither;
     int failed, independent, refresh, ahead_stages, exact_damage, oklab;
-    int oklab_independent;
+    int oklab_independent, oklab_diffusion;
 
     ahead_stages = argc > 1 && strcmp(argv[1], "ahead-stages") == 0;
-    oklab_independent = argc > 1 &&
-        strcmp(argv[1], "oklab-fhedt-independent") == 0;
+    oklab_diffusion = argc > 1 &&
+        strcmp(argv[1], "oklab-fhedt-diffusion") == 0;
+    oklab_independent = oklab_diffusion || (argc > 1 &&
+        strcmp(argv[1], "oklab-fhedt-independent") == 0);
     oklab = oklab_independent ||
         (argc > 1 && strcmp(argv[1], "oklab-fhedt") == 0);
     exact_damage = oklab || (argc > 1 && (strcmp(argv[1], "ordered") == 0 ||
@@ -454,20 +456,21 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     memset(&metal, 0, sizeof(metal));
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
                                    ahead_stages, exact_damage, cluster_icc,
-                                   oklab_dither, oklab, oklab_independent);
+                                   oklab_dither, oklab, oklab_independent,
+                                   oklab_diffusion);
     if (status == SIXEL_OK)
         status = playback_delta_encode("force", lookup, &metal, independent,
                                        refresh, ahead_stages, exact_damage,
                                        cluster_icc, oklab_dither, oklab,
-                                       oklab_independent);
+                                       oklab_independent, oklab_diffusion);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());
     }
-    /* FS uses a parallel carry order. Both paths must paint the exact
+    /* Metal diffusion uses a parallel carry order. Both paths must paint the
      * damage rectangle and keep pixels on the next full submission. */
     failed = status != SIXEL_OK || cpu.size == 0 || metal.size == 0 ||
-        (strcmp(oklab_dither, "fs") != 0 &&
+        (!oklab_diffusion &&
          (cpu.size != metal.size || memcmp(cpu.bytes, metal.bytes, cpu.size)));
     free(metal.bytes);
     free(cpu.bytes);

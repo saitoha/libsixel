@@ -685,7 +685,8 @@ sixel_lso2_metal_float32_record_retained(
     cache = bytes <= 32U * 1024U * 1024U;
     a = sixel_lso2_rgbf32_residual(r->command.device,
         cache ? &scratch->a : NULL, bytes + second_plane);
-    lookup = cell ? sixel_lso2_rgbf32_residual(r->command.device,
+    lookup = r->lookup_workspace != nil ? [r->lookup_workspace retain]
+        : cell ? sixel_lso2_rgbf32_residual(r->command.device,
         &scratch->workspace, program->workspace_size)
         : tiled ? nil : sixel_lso2_rgbf32_lookup([r->palette contents],
             r->colors);
@@ -701,8 +702,9 @@ sixel_lso2_metal_float32_record_retained(
 
     counts[0] = (uint32_t)pixels;
     counts[1] = r->colors;
-    if (cell && !sixel_lso2_rgbf32_record_build(r->command, builder,
-            r->palette, lookup, program, counts))
+    if (cell && r->lookup_workspace == nil &&
+            !sixel_lso2_rgbf32_record_build(r->command, builder,
+                r->palette, lookup, program, counts))
         goto end;
 
     params = (sixel_lso2_rgbf32_params_t){
