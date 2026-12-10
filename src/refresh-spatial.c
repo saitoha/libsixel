@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "refresh-spatial.h"
+#include "refresh-horizontal8.h"
 #include "colorspace.h"
 #include "frame.h"
 #include "pixelformat.h"
@@ -464,11 +465,19 @@ sixel_refresh_spatial_apply(sixel_delta_residual_t *schedule,
             cell = (size_t)y * 64 + x;
             level = schedule->mask.levels[cell];
             if (level != 4U && (!extend_middle || level != 8U)) continue;
-            cycle = sixel_bn64[
-                ((y + (unsigned)schedule->refresh_next_origin_y + 43U)
-                    & 63U)*64U +
-                ((x + (unsigned)schedule->refresh_next_origin_x + 11U)
-                    & 63U)] >> 2;
+            /* Extend deadlines on the same cycle used by A1. A separate
+             * cycle can shorten deadlines or split a horizontal8 group. */
+            if (schedule->refresh_mask == SIXEL_REFRESH_MASK_HORIZONTAL8) {
+                cycle = sixel_refresh_h8_cycle[sixel_refresh_h8_cell(x, y,
+                    schedule->refresh_next_origin_x,
+                    schedule->refresh_next_origin_y)];
+            } else {
+                cycle = sixel_bn64[
+                    ((y + (unsigned)schedule->refresh_next_origin_y + 43U)
+                        & 63U)*64U +
+                    ((x + (unsigned)schedule->refresh_next_origin_x + 11U)
+                        & 63U)] >> 2;
+            }
             flags = 0;
             if (level == 4U && low_due != cycle % low_cycles)
                 flags = 128U;

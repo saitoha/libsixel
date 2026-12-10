@@ -6,6 +6,14 @@
 #ifndef LIBSIXEL_REFRESH_HORIZONTAL8_H
 #define LIBSIXEL_REFRESH_HORIZONTAL8_H
 
+static inline unsigned int
+sixel_refresh_h8_cell(unsigned int x, unsigned int y,
+    int origin_x, int origin_y)
+{
+    return ((y + (unsigned int)origin_y + 17U) & 63U) * 8U +
+        (((x + (unsigned int)origin_x + 37U) & 63U) / 8U);
+}
+
 static unsigned char const sixel_refresh_h8_base[512] = {
     22, 45, 49, 33, 14, 44, 51,  9, 60, 30, 36, 14, 43, 39,  4, 24,
     56, 32, 13, 28, 21, 57, 56, 29, 63, 20, 63,  2,  5, 30, 30, 11,

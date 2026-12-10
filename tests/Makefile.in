@@ -163,7 +163,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	delta/refresh/0123_horizontal_force_after_accepted.c \
 	delta/refresh/0122_horizontal_force_first_accepted.c \
 	delta/refresh/0121_horizontal_periods_rejected.c \
-	delta/refresh/0120_horizontal_spatial_rejected.c \
+	delta/refresh/0120_horizontal_spatial_cadence.c \
 	delta/refresh/0119_horizontal_a2_rejected.c \
 	delta/refresh/0118_horizontal_policy_reset.c \
 	delta/refresh/0117_horizontal_noop_age.c \
@@ -1654,7 +1654,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0123_horizontal_force_after_accepted.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0122_horizontal_force_first_accepted.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0121_horizontal_periods_rejected.$(OBJEXT) \
-@WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0120_horizontal_spatial_rejected.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0120_horizontal_spatial_cadence.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0119_horizontal_a2_rejected.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0118_horizontal_policy_reset.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0117_horizontal_noop_age.$(OBJEXT) \
@@ -4966,7 +4966,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	delta/refresh/$(DEPDIR)/test_runner-0117_horizontal_noop_age.Po \
 	delta/refresh/$(DEPDIR)/test_runner-0118_horizontal_policy_reset.Po \
 	delta/refresh/$(DEPDIR)/test_runner-0119_horizontal_a2_rejected.Po \
-	delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_rejected.Po \
+	delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_cadence.Po \
 	delta/refresh/$(DEPDIR)/test_runner-0121_horizontal_periods_rejected.Po \
 	delta/refresh/$(DEPDIR)/test_runner-0122_horizontal_force_first_accepted.Po \
 	delta/refresh/$(DEPDIR)/test_runner-0123_horizontal_force_after_accepted.Po \
@@ -12057,7 +12057,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0123_horizontal_force_after_accepted.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0122_horizontal_force_first_accepted.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0121_horizontal_periods_rejected.c \
-@WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0120_horizontal_spatial_rejected.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0120_horizontal_spatial_cadence.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0119_horizontal_a2_rejected.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0118_horizontal_policy_reset.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0117_horizontal_noop_age.c \
@@ -14166,6 +14166,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	delta/workspace/0006_float32_lab_d65_g2_metal.t \
 	delta/workspace/0007_float32_din99d_g3_metal.t \
 	delta/workspace/0008_float32_oklab_g4_metal.t \
+	delta/workspace/0009_float32_oklab_g4_horizontal8_metal.t \
 	frame/storage/0166_float32_srgb_linear_metal_input.t \
 	frame/storage/0167_float32_lab_d65_metal_input.t \
 	frame/storage/0168_float32_din99d_metal_input.t \
@@ -20513,7 +20514,7 @@ delta/refresh/test_runner-0122_horizontal_force_first_accepted.$(OBJEXT):  \
 delta/refresh/test_runner-0121_horizontal_periods_rejected.$(OBJEXT):  \
 	delta/refresh/$(am__dirstamp) \
 	delta/refresh/$(DEPDIR)/$(am__dirstamp)
-delta/refresh/test_runner-0120_horizontal_spatial_rejected.$(OBJEXT):  \
+delta/refresh/test_runner-0120_horizontal_spatial_cadence.$(OBJEXT):  \
 	delta/refresh/$(am__dirstamp) \
 	delta/refresh/$(DEPDIR)/$(am__dirstamp)
 delta/refresh/test_runner-0119_horizontal_a2_rejected.$(OBJEXT):  \
@@ -28809,7 +28810,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@delta/refresh/$(DEPDIR)/test_runner-0117_horizontal_noop_age.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/refresh/$(DEPDIR)/test_runner-0118_horizontal_policy_reset.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/refresh/$(DEPDIR)/test_runner-0119_horizontal_a2_rejected.Po@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_rejected.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_cadence.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/refresh/$(DEPDIR)/test_runner-0121_horizontal_periods_rejected.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/refresh/$(DEPDIR)/test_runner-0122_horizontal_force_first_accepted.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/refresh/$(DEPDIR)/test_runner-0123_horizontal_force_after_accepted.Po@am__quote@ # am--include-marker
@@ -29781,19 +29782,19 @@ delta/refresh/test_runner-0121_horizontal_periods_rejected.obj: delta/refresh/01
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o delta/refresh/test_runner-0121_horizontal_periods_rejected.obj `if test -f 'delta/refresh/0121_horizontal_periods_rejected.c'; then $(CYGPATH_W) 'delta/refresh/0121_horizontal_periods_rejected.c'; else $(CYGPATH_W) '$(srcdir)/delta/refresh/0121_horizontal_periods_rejected.c'; fi`
 
-delta/refresh/test_runner-0120_horizontal_spatial_rejected.o: delta/refresh/0120_horizontal_spatial_rejected.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/refresh/test_runner-0120_horizontal_spatial_rejected.o -MD -MP -MF delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_rejected.Tpo -c -o delta/refresh/test_runner-0120_horizontal_spatial_rejected.o `test -f 'delta/refresh/0120_horizontal_spatial_rejected.c' || echo '$(srcdir)/'`delta/refresh/0120_horizontal_spatial_rejected.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_rejected.Tpo delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_rejected.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='delta/refresh/0120_horizontal_spatial_rejected.c' object='delta/refresh/test_runner-0120_horizontal_spatial_rejected.o' libtool=no @AMDEPBACKSLASH@
+delta/refresh/test_runner-0120_horizontal_spatial_cadence.o: delta/refresh/0120_horizontal_spatial_cadence.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/refresh/test_runner-0120_horizontal_spatial_cadence.o -MD -MP -MF delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_cadence.Tpo -c -o delta/refresh/test_runner-0120_horizontal_spatial_cadence.o `test -f 'delta/refresh/0120_horizontal_spatial_cadence.c' || echo '$(srcdir)/'`delta/refresh/0120_horizontal_spatial_cadence.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_cadence.Tpo delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_cadence.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='delta/refresh/0120_horizontal_spatial_cadence.c' object='delta/refresh/test_runner-0120_horizontal_spatial_cadence.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o delta/refresh/test_runner-0120_horizontal_spatial_rejected.o `test -f 'delta/refresh/0120_horizontal_spatial_rejected.c' || echo '$(srcdir)/'`delta/refresh/0120_horizontal_spatial_rejected.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o delta/refresh/test_runner-0120_horizontal_spatial_cadence.o `test -f 'delta/refresh/0120_horizontal_spatial_cadence.c' || echo '$(srcdir)/'`delta/refresh/0120_horizontal_spatial_cadence.c
 
-delta/refresh/test_runner-0120_horizontal_spatial_rejected.obj: delta/refresh/0120_horizontal_spatial_rejected.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/refresh/test_runner-0120_horizontal_spatial_rejected.obj -MD -MP -MF delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_rejected.Tpo -c -o delta/refresh/test_runner-0120_horizontal_spatial_rejected.obj `if test -f 'delta/refresh/0120_horizontal_spatial_rejected.c'; then $(CYGPATH_W) 'delta/refresh/0120_horizontal_spatial_rejected.c'; else $(CYGPATH_W) '$(srcdir)/delta/refresh/0120_horizontal_spatial_rejected.c'; fi`
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_rejected.Tpo delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_rejected.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='delta/refresh/0120_horizontal_spatial_rejected.c' object='delta/refresh/test_runner-0120_horizontal_spatial_rejected.obj' libtool=no @AMDEPBACKSLASH@
+delta/refresh/test_runner-0120_horizontal_spatial_cadence.obj: delta/refresh/0120_horizontal_spatial_cadence.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/refresh/test_runner-0120_horizontal_spatial_cadence.obj -MD -MP -MF delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_cadence.Tpo -c -o delta/refresh/test_runner-0120_horizontal_spatial_cadence.obj `if test -f 'delta/refresh/0120_horizontal_spatial_cadence.c'; then $(CYGPATH_W) 'delta/refresh/0120_horizontal_spatial_cadence.c'; else $(CYGPATH_W) '$(srcdir)/delta/refresh/0120_horizontal_spatial_cadence.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_cadence.Tpo delta/refresh/$(DEPDIR)/test_runner-0120_horizontal_spatial_cadence.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='delta/refresh/0120_horizontal_spatial_cadence.c' object='delta/refresh/test_runner-0120_horizontal_spatial_cadence.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o delta/refresh/test_runner-0120_horizontal_spatial_rejected.obj `if test -f 'delta/refresh/0120_horizontal_spatial_rejected.c'; then $(CYGPATH_W) 'delta/refresh/0120_horizontal_spatial_rejected.c'; else $(CYGPATH_W) '$(srcdir)/delta/refresh/0120_horizontal_spatial_rejected.c'; fi`
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o delta/refresh/test_runner-0120_horizontal_spatial_cadence.obj `if test -f 'delta/refresh/0120_horizontal_spatial_cadence.c'; then $(CYGPATH_W) 'delta/refresh/0120_horizontal_spatial_cadence.c'; else $(CYGPATH_W) '$(srcdir)/delta/refresh/0120_horizontal_spatial_cadence.c'; fi`
 
 delta/refresh/test_runner-0119_horizontal_a2_rejected.o: delta/refresh/0119_horizontal_a2_rejected.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/refresh/test_runner-0119_horizontal_a2_rejected.o -MD -MP -MF delta/refresh/$(DEPDIR)/test_runner-0119_horizontal_a2_rejected.Tpo -c -o delta/refresh/test_runner-0119_horizontal_a2_rejected.o `test -f 'delta/refresh/0119_horizontal_a2_rejected.c' || echo '$(srcdir)/'`delta/refresh/0119_horizontal_a2_rejected.c

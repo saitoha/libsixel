@@ -3166,10 +3166,10 @@ sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
 #endif
     if (encoder->refresh_mask == SIXEL_REFRESH_MASK_HORIZONTAL8 &&
             sixel_encoder_refresh_enabled(encoder) &&
-            (encoder->refresh_curve > 1U || encoder->refresh_spatial != 0U ||
+            (encoder->refresh_curve > 1U ||
              encoder->refresh_periods[3] != 0U)) {
         sixel_helper_set_additional_message(
-            "refresh_mask=horizontal8 requires A0/A1, G0 and "
+            "refresh_mask=horizontal8 requires A0/A1 and "
             "option-selected periods.");
         return SIXEL_BAD_ARGUMENT;
     }
