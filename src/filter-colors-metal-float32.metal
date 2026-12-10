@@ -256,6 +256,8 @@ static float3 native_work_to_linear(float3 q, uint space)
 }
 
 #if defined(LIBSIXEL_NAMED_WORKSPACE_INPUT)
+/* Accel: COLORSPACE-NAMED-FLOAT32 metal-fp32 */
+
 kernel void colors_named_float32(
     device const packed_uchar3 *source [[buffer(0)]],
     device packed_float3 *destination [[buffer(1)]],
