@@ -75,7 +75,7 @@ static sixel_metal_float32_diffusion_scratch_t g_retained_lso2_scratch;
 static id<MTLBuffer> g_retained_noise, g_retained_gradient;
 static char const *const *g_retained_component;
 static char const *const *g_retained_exhaustive_component;
-static int g_retained_preindexed;
+static int g_retained_preindexed, g_retained_exhaustive_oklab;
 static int g_retained_lookup_preindexed;
 static int g_retained_lookup_oklab;
 static char const *const gpu_rgbf32_retained_source[] = {
@@ -321,6 +321,20 @@ sixel_gpu_retained_metal_float32_supports_solve(int lookup, int method)
         sixel_gpu_retained_metal_float32_atkinson_supports(lookup);
 }
 
+static int
+sixel_metal_retained_oklab_lookup(int lookup, int method)
+{
+    if (lookup != SIXEL_LUT_POLICY_AUTO) return lookup;
+    /* This is the queued GPU lookup default after dither resolution. */
+    return sixel_gpu_retained_metal_float32_supports_solve(
+        SIXEL_LUT_POLICY_ORDERED, method)
+        ? SIXEL_LUT_POLICY_ORDERED : SIXEL_LUT_POLICY_NONE;
+}
+
+/* The low two bits carry the clamp policy; bit two selects signed chroma
+ * in the exhaustive and tiled phase recorders. */
+#define SIXEL_METAL_FP32_SIGNED_CHROMA 4
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     sixel_frame_interface_t *source,
@@ -339,12 +353,10 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     id<MTLCommandBuffer> command;
     size_t count, bytes, palette_bytes;
     double started, submitted;
-    int colors, trace_wait, oklab, oklab_fhedt;
+    int colors, trace_wait, oklab, oklab_fhedt, policy, clamp;
     SIXELSTATUS status;
 
-    if (!sixel_gpu_retained_metal_float32_supports_solve(
-            dither->lut_policy, dither->method_for_diffuse) ||
-            dither->diffusion_perturb > 0.0f || dither->palette == NULL ||
+    if (dither->diffusion_perturb > 0.0f || dither->palette == NULL ||
             !dither->use_rgb101_palette ||
             (dither->gpu_policy != SIXEL_GPU_POLICY_FORCE &&
              dither->gpu_policy != SIXEL_GPU_POLICY_OFFLOAD) ||
@@ -355,7 +367,13 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     oklab = input.pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
         sixel_gpu_retained_metal_float32_supports_oklab(dither->lut_policy,
             dither->method_for_diffuse);
-    oklab_fhedt = oklab && dither->lut_policy == SIXEL_LUT_POLICY_FHEDT;
+    policy = oklab ? sixel_metal_retained_oklab_lookup(dither->lut_policy,
+        dither->method_for_diffuse) : dither->lut_policy;
+    if (!sixel_gpu_retained_metal_float32_supports_solve(
+            policy, dither->method_for_diffuse)) return SIXEL_FALSE;
+    oklab_fhedt = oklab && policy == SIXEL_LUT_POLICY_FHEDT;
+    clamp = dither->clamp_policy |
+        (oklab ? SIXEL_METAL_FP32_SIGNED_CHROMA : 0);
     if ((!oklab && input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) ||
             input.pixels_float32 == NULL || input.width <= 0 ||
             input.height <= 0 ||
@@ -381,13 +399,13 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     if (oklab_fhedt) {
         status = sixel_metal_retained_describe_oklab(dither, &lookup);
         if (status != SIXEL_OK) return status;
-    } else if (dither->lut_policy == SIXEL_LUT_POLICY_FHEDT) {
+    } else if (policy == SIXEL_LUT_POLICY_FHEDT) {
         status = sixel_metal_retained_describe_fhedt(dither, palette.entries,
             colors, &feedback, &lookup);
         if (status != SIXEL_OK) return status;
-    } else if (dither->lut_policy != SIXEL_LUT_POLICY_NONE) {
+    } else if (policy != SIXEL_LUT_POLICY_NONE) {
         status = sixel_metal_retained_describe_lookup(dither->allocator,
-            dither->lut_policy, colors, oklab, &lookup);
+            policy, colors, oklab, &lookup);
         if (status != SIXEL_OK) return status;
     }
     if (*slot == NULL) {
@@ -428,7 +446,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS) {
             label = "fs";
             fs = (sixel_fs_metal_float32_resident_options_t){
-                dither->method_for_scan, dither->clamp_policy,
+                dither->method_for_scan, clamp,
                 lookup.tile_edge == 0, (unsigned int)colors,
                 lookup.logical_name != NULL ? &lookup : NULL,
                 dither->clamp_threshold, dither->diffusion_deadzone
@@ -455,6 +473,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                     oklab_fhedt ? g_diffusion_solve_oklab_workspace : nil
             };
             sixel_dither_policy_capture_options(dither, &diffusion.options);
+            diffusion.options.clamp_policy = clamp;
             if (dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
                 label = "atkinson";
                 status = sixel_atkinson_metal_float32_record_retained(
@@ -508,12 +527,12 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         solved->pixels = input.pixels_float32;
         solved->width = input.width;
         solved->height = input.height;
-        solved->lookup = dither->lut_policy;
+        solved->lookup = policy;
         /* FHEDT's prefix identifies the resolution and refinement. The
          * distance mode is a runtime constant in its shader configuration. */
         solved->lookup_prefix = lookup.source_prefix;
         solved->lookup_dist2 = !oklab &&
-            dither->lut_policy == SIXEL_LUT_POLICY_FHEDT
+            policy == SIXEL_LUT_POLICY_FHEDT
             ? feedback.configuration.dist2 : 0;
         solved->method = dither->method_for_diffuse;
         solved->scan = dither->method_for_scan;
@@ -588,7 +607,8 @@ sixel_metal_retained_prepare_pipeline(
         &g_retained_delta_pipeline;
     if (*pipeline != nil && (program == NULL
             ? g_retained_exhaustive_component == component->source &&
-              preindexed == g_retained_preindexed
+              preindexed == g_retained_preindexed &&
+              oklab == g_retained_exhaustive_oklab
             : g_retained_component == component->source &&
               program->chunks == g_retained_lookup_chunks &&
               oklab == g_retained_lookup_oklab &&
@@ -607,6 +627,8 @@ sixel_metal_retained_prepare_pipeline(
             [source appendString:chunk];
         }
     }
+    if (oklab && program == NULL)
+        [source appendString:@"#define SIXEL_OKLAB_WORKSPACE 1\n"];
     if (preindexed)
         [source appendString:@"#define RGBF32_DELTA_PREINDEXED 1\n"];
     if (component->exact != NULL)
@@ -689,6 +711,7 @@ sixel_metal_retained_prepare_pipeline(
     } else {
         g_retained_exhaustive_component = component->source;
         g_retained_preindexed = preindexed;
+        g_retained_exhaustive_oklab = oklab;
     }
     return 1;
 }
@@ -767,21 +790,20 @@ sixel_gpu_retained_metal_float32_supports_diffusion(int lookup, int method)
 SIXEL_INTERNAL_API int
 sixel_gpu_retained_metal_float32_supports_oklab(int lookup, int method)
 {
-    return (lookup == SIXEL_LUT_POLICY_FHEDT ||
-            lookup == SIXEL_LUT_POLICY_ORDERED ||
-            lookup == SIXEL_LUT_POLICY_VPTREE ||
-            lookup == SIXEL_LUT_POLICY_5BIT ||
-            lookup == SIXEL_LUT_POLICY_6BIT ||
-            lookup == SIXEL_LUT_POLICY_GRIDLUT ||
-            lookup == SIXEL_LUT_POLICY_CERTLUT ||
-            lookup == SIXEL_LUT_POLICY_EYTZINGER ||
-            lookup == SIXEL_LUT_POLICY_RBC ||
-            lookup == SIXEL_LUT_POLICY_MAHALANOBIS ||
-            lookup == SIXEL_LUT_POLICY_DELAUNAY) &&
-        (method == SIXEL_DIFFUSE_NONE || method == SIXEL_DIFFUSE_A_DITHER ||
-         method == SIXEL_DIFFUSE_X_DITHER ||
-         method == SIXEL_DIFFUSE_BLUENOISE_DITHER ||
-         sixel_gpu_retained_metal_float32_supports_solve(lookup, method));
+    /* The palette setter resolves AUTO to FS or Atkinson. Both support
+     * the same lookup set. Exact palettes can skip diffusion entirely. */
+    if (method == SIXEL_DIFFUSE_AUTO) method = SIXEL_DIFFUSE_FS;
+    lookup = sixel_metal_retained_oklab_lookup(lookup, method);
+    return sixel_gpu_retained_metal_float32_supports(lookup, method);
+}
+
+SIXEL_INTERNAL_API int
+sixel_gpu_retained_metal_float32_supports_oklab_solve(int lookup, int method)
+{
+    /* The planner sees AUTO before the frame's palette size is known. */
+    if (method == SIXEL_DIFFUSE_AUTO) method = SIXEL_DIFFUSE_FS;
+    return sixel_gpu_retained_metal_float32_supports_solve(
+        sixel_metal_retained_oklab_lookup(lookup, method), method);
 }
 
 SIXEL_INTERNAL_API int
@@ -947,6 +969,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     oklab = input.pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 &&
         sixel_gpu_retained_metal_float32_supports_oklab(lookup,
             dither->method_for_diffuse);
+    if (oklab) lookup = sixel_metal_retained_oklab_lookup(lookup,
+        dither->method_for_diffuse);
     oklab_fhedt = oklab && lookup == SIXEL_LUT_POLICY_FHEDT;
     if ((!oklab && input.pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) ||
             input.pixels_float32 == NULL ||
@@ -992,7 +1016,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         status = sixel_metal_retained_describe_lookup(frame->allocator,
             lookup, (int)params.colors, oklab, &lookup_program);
         if (status != SIXEL_OK) return status;
-        if (!diffuse || oklab) program = &lookup_program;
+        /* Diffusion has performed tile search before the linear keep pass. */
+        if (!diffuse || (oklab && lookup_program.tile_edge == 0))
+            program = &lookup_program;
     }
     if (diffuse) {
         sixel_dither_policy_capture_options(dither, &dither_options);
@@ -1178,7 +1204,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
              * Both passes publish through the same command completion. */
             if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS) {
                 fs_options.scan = dither->method_for_scan;
-                fs_options.clamp = dither_options.clamp_policy;
+                fs_options.clamp = dither_options.clamp_policy |
+                    (oklab ? SIXEL_METAL_FP32_SIGNED_CHROMA : 0);
                 /* Packed carries and precomputed sender phases also apply
                  * when lookup builds its table from the current palette. */
                 fs_options.cell = lookup_program.tile_edge == 0;
@@ -1206,6 +1233,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                                                         : NULL,
                     oklab_fhedt ? g_retained_oklab_diffusion_workspace : nil
                 };
+                if (oklab)
+                    diffusion.options.clamp_policy |=
+                        SIXEL_METAL_FP32_SIGNED_CHROMA;
                 switch (dither->method_for_diffuse) {
                 case SIXEL_DIFFUSE_ATKINSON:
                     status = sixel_atkinson_metal_float32_record_retained(

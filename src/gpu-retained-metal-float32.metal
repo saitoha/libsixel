@@ -455,71 +455,42 @@ static bool retained_precise_within(float2 gap, float2 limit)
 }
 #endif
 
-/* Accel: DITHER-NONE metal-fp32 */
-#if defined(RGBF32_DELTA_PREINDEXED)
-kernel void sixel_gpu_palette_rgbf32_fhedt_delta(
-#elif defined(RGBF32_DELTA_LOOKUP)
-kernel void sixel_gpu_palette_rgbf32_lookup_delta(
-#else
-kernel void sixel_gpu_palette_rgbf32_none_delta(
-#endif
-    device const packed_float3 *pixels [[buffer(0)]],
-    constant const packed_float3 *palette [[buffer(1)]],
-    device uchar *indexes [[buffer(2)]],
-    constant rgbf32_delta_params &params [[buffer(3)]],
-    device uchar *skip [[buffer(4)]],
-    device const packed_uchar3 *history [[buffer(5)]],
-    device const uchar *valid [[buffer(6)]],
-    constant const packed_uchar3 *wire [[buffer(7)]],
-    constant const float *levels [[buffer(8)]],
-    device atomic_uint *uncertain [[buffer(9)]],
-    constant const uint *thresholds [[buffer(10)]],
-#if defined(RGBF32_DELTA_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
-    device const uchar *workspace [[buffer(11)]],
-#endif
-    constant const uint *activity [[buffer(12)]],
-    constant const float *levels_low [[buffer(17)]],
-#if defined(RGBF32_DELTA_PREINDEXED)
-    device const uchar *solved [[buffer(18)]],
-#endif
+#if defined(SIXEL_OKLAB_WORKSPACE)
 #if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
-    constant uchar *dither_parameters [[buffer(13)]],
-    device const float *noise [[buffer(14)]],
-    device const uchar *gradient [[buffer(15)]],
-    constant const float *weights [[buffer(16)]],
-#endif
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    constant const float2 *linear [[buffer(19)]],
-#endif
-#if defined(SIXEL_RGBF32_TILE_LOOKUP)
-    uint2 position [[thread_position_in_grid]],
-    uint2 grid_group [[threadgroup_position_in_grid]],
-    uint lane [[thread_index_in_simdgroup]],
-    uint group [[simdgroup_index_in_threadgroup]],
-    uint groups [[simdgroups_per_threadgroup]])
+#define RETAINED_OKLAB_QUERY(source, x, y) rgbf32_retained_query(source, x, y, \
+    dither_parameters, noise, gradient, weights, ignored)
 #else
-    uint gid [[thread_position_in_grid]])
+#define RETAINED_OKLAB_QUERY(source, x, y) source
 #endif
+
+#if !defined(RGBF32_DELTA_LOOKUP) && !defined(RGBF32_DELTA_PREINDEXED)
+static uint retained_oklab_exhaustive(float3 query,
+    constant const packed_float3 *palette, uint colors)
 {
-#if defined(SIXEL_OKLAB_WORKSPACE)
-    if (gid >= params.pixels) return;
+    float best = INFINITY;
+    uint chosen = colors;
+    for (uint i = 0; i < colors; ++i) {
+        float3 gap = query - float3(palette[i]);
+        float distance = dot(gap, gap);
+        if (distance < best) {
+            best = distance;
+            chosen = i;
+        }
+    }
+    return chosen;
+}
+#endif
+
+static void retained_oklab_publish(uint gid, uint chosen, float3 compare,
+    constant rgbf32_delta_params &params, device uchar *indexes,
+    device uchar *skip, device const packed_uchar3 *history,
+    device const uchar *valid, constant const packed_uchar3 *wire,
+    constant const float *levels, device atomic_uint *uncertain,
+    constant const uint *thresholds, constant const float *levels_low,
+    constant const float2 *linear)
+{
     uint x = gid % params.width, y = gid / params.width;
     uint offset = params.origin + y * params.stride + x;
-    float3 source = float3(pixels[gid]);
-    float3 query = source;
-#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
-    float3 ignored;
-    query = rgbf32_retained_query(source, x, y, dither_parameters,
-        noise, gradient, weights, ignored);
-#endif
-#if defined(RGBF32_DELTA_PREINDEXED)
-    uint chosen = solved[gid];
-    // As in scalar diffusion, compare the residual-adjusted sample.
-    float3 compare = query;
-#else
-    uint chosen = lookup_rgbf32(query, palette, params.colors, workspace);
-    float3 compare = params.compare_query ? query : source;
-#endif
     if (chosen >= params.colors) {
         indexes[gid] = 0;
         skip[gid] = 1;
@@ -567,7 +538,8 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     float3 paint = float3(levels[code.x], levels[code.y], levels[code.z]);
     float d = retained_oklab_distance_difference(gamma, old, paint);
     if (abs(d) <= 0x1p-16f) {
-        if (!close_threshold) precise_gamma = retained_oklab_to_gamma_precise(compare);
+        if (!close_threshold)
+            precise_gamma = retained_oklab_to_gamma_precise(compare);
         if (retained_precise_farther(precise_gamma, retained_color_high(old),
                 retained_color_high(paint))) return;
     } else if (d > 0.0f) return;
@@ -580,7 +552,56 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
                 retained_gamma_to_oklab_precise(code, linear))) return;
     } else if (d > 0.0f) return;
     skip[gid] = 1;
-#elif defined(SIXEL_RGBF32_TILE_LOOKUP)
+}
+#endif
+
+/* Accel: DITHER-NONE metal-fp32 */
+#if defined(RGBF32_DELTA_PREINDEXED)
+kernel void sixel_gpu_palette_rgbf32_fhedt_delta(
+#elif defined(RGBF32_DELTA_LOOKUP)
+kernel void sixel_gpu_palette_rgbf32_lookup_delta(
+#else
+kernel void sixel_gpu_palette_rgbf32_none_delta(
+#endif
+    device const packed_float3 *pixels [[buffer(0)]],
+    constant const packed_float3 *palette [[buffer(1)]],
+    device uchar *indexes [[buffer(2)]],
+    constant rgbf32_delta_params &params [[buffer(3)]],
+    device uchar *skip [[buffer(4)]],
+    device const packed_uchar3 *history [[buffer(5)]],
+    device const uchar *valid [[buffer(6)]],
+    constant const packed_uchar3 *wire [[buffer(7)]],
+    constant const float *levels [[buffer(8)]],
+    device atomic_uint *uncertain [[buffer(9)]],
+    constant const uint *thresholds [[buffer(10)]],
+#if defined(RGBF32_DELTA_LOOKUP) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
+    device const uchar *workspace [[buffer(11)]],
+#endif
+    constant const uint *activity [[buffer(12)]],
+    constant const float *levels_low [[buffer(17)]],
+#if defined(RGBF32_DELTA_PREINDEXED)
+    device const uchar *solved [[buffer(18)]],
+#endif
+#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
+    constant uchar *dither_parameters [[buffer(13)]],
+    device const float *noise [[buffer(14)]],
+    device const uchar *gradient [[buffer(15)]],
+    constant const float *weights [[buffer(16)]],
+#endif
+#if defined(SIXEL_OKLAB_WORKSPACE)
+    constant const float2 *linear [[buffer(19)]],
+#endif
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    uint2 position [[thread_position_in_grid]],
+    uint2 grid_group [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint group [[simdgroup_index_in_threadgroup]],
+    uint groups [[simdgroups_per_threadgroup]])
+#else
+    uint gid [[thread_position_in_grid]])
+#endif
+{
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
     threadgroup uchar candidates[4][256];
     uint gid = position.x;
     uint second = params.pixels;
@@ -595,6 +616,58 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
         if (xy.x < params.width && xy.y < params.height)
             second = xy.y * params.width + xy.x;
     }
+#endif
+#if defined(SIXEL_OKLAB_WORKSPACE)
+#if defined(SIXEL_RGBF32_RETAINED_POSITIONAL)
+    float3 ignored;
+#endif
+#if defined(SIXEL_RGBF32_TILE_LOOKUP)
+    float3 q = float3(INFINITY), r = float3(INFINITY);
+    float3 source_q = q, source_r = r;
+    if (gid < params.pixels) {
+        source_q = float3(pixels[gid]);
+        q = RETAINED_OKLAB_QUERY(source_q, gid % params.width,
+            gid / params.width);
+    }
+    if (second < params.pixels) {
+        source_r = float3(pixels[second]);
+        r = RETAINED_OKLAB_QUERY(source_r, second % params.width,
+            second / params.width);
+    }
+    // Padded lanes participate in the signed tile's candidate reduction.
+    uint2 index = lookup_rgbf32_tile_pair(q, 0.0f, r, 0.0f, palette,
+        params.colors, candidates[group], lane, false);
+    if (gid < params.pixels)
+        retained_oklab_publish(gid, index.x,
+            params.compare_query ? q : source_q,
+            params, indexes, skip, history, valid, wire, levels, uncertain,
+            thresholds, levels_low, linear);
+    if (second < params.pixels)
+        retained_oklab_publish(second, index.y,
+            params.compare_query ? r : source_r,
+            params, indexes, skip, history, valid, wire, levels, uncertain,
+            thresholds, levels_low, linear);
+#else
+    if (gid >= params.pixels) return;
+    float3 source = float3(pixels[gid]);
+    float3 query = RETAINED_OKLAB_QUERY(source, gid % params.width,
+        gid / params.width);
+#if defined(RGBF32_DELTA_PREINDEXED)
+    uint chosen = solved[gid];
+    // Compare the residual-adjusted sample captured by the phase recorder.
+    float3 compare = query;
+#elif defined(RGBF32_DELTA_LOOKUP)
+    uint chosen = lookup_rgbf32(query, palette, params.colors, workspace);
+    float3 compare = params.compare_query ? query : source;
+#else
+    uint chosen = retained_oklab_exhaustive(query, palette, params.colors);
+    float3 compare = params.compare_query ? query : source;
+#endif
+    retained_oklab_publish(gid, chosen, compare, params, indexes, skip,
+        history, valid, wire, levels, uncertain, thresholds, levels_low,
+        linear);
+#endif
+#elif defined(SIXEL_RGBF32_TILE_LOOKUP)
     rgbf32_delta_sample a = RETAINED_SAMPLE(gid);
     rgbf32_delta_sample b = RETAINED_SAMPLE(second);
     // Padded and early-keep lanes still participate in the tile reduction.

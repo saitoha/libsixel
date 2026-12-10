@@ -152,7 +152,8 @@ playback_delta_encode(char const *gpu, char const *lookup,
                       playback_test_buffer_t *wire, int independent,
                       int refresh, int ahead_stages, int exact_damage,
                       char const *cluster_icc, char const *oklab_dither,
-                      int oklab, int oklab_independent, int oklab_diffusion)
+                      int oklab, int oklab_independent, int oklab_diffusion,
+                      char const *palette_colors)
 {
     static struct {
         int flag;
@@ -218,20 +219,23 @@ playback_delta_encode(char const *gpu, char const *lookup,
             continue;
         if (oklab && options[i].flag == SIXEL_OPTFLAG_CLUSTERING_COLORSPACE)
             continue;
+        if (oklab && options[i].flag == SIXEL_OPTFLAG_DIFFUSION)
+            continue;
         status = sixel_encoder_setopt(encoder, options[i].flag,
             oklab && !oklab_independent &&
                 options[i].flag == SIXEL_OPTFLAG_PRECISION_POLICY
                 ? "auto" : options[i].value);
     }
-    if (status == SIXEL_OK)
+    if (status == SIXEL_OK && strcmp(lookup, "auto") != 0)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_LUT_POLICY,
                                       lookup);
     if ((independent || oklab) && status == SIXEL_OK)
-        status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_COLORS, "16");
+        status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_COLORS,
+                                      palette_colors);
     if (oklab && status == SIXEL_OK)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_WORKING_COLORSPACE,
                                       "oklab");
-    if (oklab && status == SIXEL_OK)
+    if (oklab && status == SIXEL_OK && strcmp(oklab_dither, "auto") != 0)
         status = sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_DIFFUSION,
                                       oklab_dither);
     if (oklab && status == SIXEL_OK)
@@ -419,7 +423,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
     playback_test_buffer_t cpu, metal;
     SIXELSTATUS status;
-    char const *lookup, *cluster_icc, *oklab_dither;
+    char const *lookup, *cluster_icc, *oklab_dither, *palette_colors;
     int failed, independent, refresh, ahead_stages, exact_damage, oklab;
     int oklab_independent, oklab_diffusion;
 
@@ -435,6 +439,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     lookup = oklab_diffusion && argc > 3 ? argv[3] :
         oklab ? "fhedt" : exact_damage ? argv[1] : "none";
     oklab_dither = oklab && argc > 2 ? argv[2] : "a_dither";
+    palette_colors = oklab_diffusion && argc > 4 ? argv[4] : "16";
     cluster_icc = argc > 1 && strncmp(argv[1], "icc:", 4) == 0
         ? argv[1] : NULL;
     refresh = ahead_stages || (argc > 1 && strcmp(argv[1], "refresh") == 0);
@@ -458,12 +463,13 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
                                    ahead_stages, exact_damage, cluster_icc,
                                    oklab_dither, oklab, oklab_independent,
-                                   oklab_diffusion);
+                                   oklab_diffusion, palette_colors);
     if (status == SIXEL_OK)
         status = playback_delta_encode("force", lookup, &metal, independent,
                                        refresh, ahead_stages, exact_damage,
                                        cluster_icc, oklab_dither, oklab,
-                                       oklab_independent, oklab_diffusion);
+                                       oklab_independent, oklab_diffusion,
+                                       palette_colors);
     if (status != SIXEL_OK) {
         fprintf(stderr, "playback failed: %s\n",
                 sixel_helper_get_additional_message());

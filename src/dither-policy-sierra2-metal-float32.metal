@@ -95,20 +95,26 @@ sierra2_float32_candidate(float3 source, float3 incoming,
     }
     float3 value = source + incoming;
     // Signed chroma has the same unit span as lightness.
-#if defined(SIXEL_OKLAB_WORKSPACE)
+    uint clamp_policy = p.clamp_policy & 3u;
+#if defined(SIXEL_OKLAB_WORKSPACE) && !defined(SIXEL_RGBF32_TILE_LOOKUP)
     const float3 minimum(0.0f, -0.5f, -0.5f);
     const float3 maximum(1.0f, 0.5f, 0.5f);
+#elif !defined(SIERRA2_FP32_LOOKUP_PROGRAM) || defined(SIXEL_RGBF32_TILE_LOOKUP)
+    // Exhaustive and tiled recorders can use either working space.
+    const float chroma_min = (p.clamp_policy & 4u) != 0u ? -0.5f : 0.0f;
+    const float3 minimum(0.0f, chroma_min, chroma_min);
+    const float3 maximum = minimum + 1.0f;
 #else
     const float3 minimum(0.0f);
     const float3 maximum(1.0f);
 #endif
-    if (p.clamp_policy == 3u ||
+    if (clamp_policy == 3u ||
             (all(value >= minimum) && all(value <= maximum))) {
         return value;
     }
     float3 lo = min(source, minimum);
     float3 hi = max(source, maximum);
-    if (p.clamp_policy == 2u) {
+    if (clamp_policy == 2u) {
         return clamp(value, lo, hi);
     }
     lo -= p.margin;

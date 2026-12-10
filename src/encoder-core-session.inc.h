@@ -812,8 +812,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             dither->pipeline_transparent_mask == NULL &&
             (dither->keycolor < 0 || dither->keycolor_reserved) &&
             (session != NULL || dither->lut_policy == SIXEL_LUT_POLICY_NONE) &&
-            sixel_gpu_retained_metal_float32_supports(dither->lut_policy,
-                dither->method_for_diffuse) &&
+            (oklab || sixel_gpu_retained_metal_float32_supports(
+                dither->lut_policy, dither->method_for_diffuse)) &&
             sixel_palette_output_is_gamma(dither->palette) &&
             (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
              saved_gpu_policy == SIXEL_GPU_POLICY_OFFLOAD)) {
