@@ -1,0 +1,86 @@
+# GPU-related names under src/ and GPU class IDs that predate the component
+# naming convention <component>-<backend>-<precision>[-<role>]. Checked by
+# staticcheck-gpu-naming.sh, which states the convention.
+# debt: awaits migration; delete the line when the name migrates.
+# approved: reviewed name outside the component convention (shared runtime
+# or backend-neutral subsystem front end).
+# Adding an entry of either kind requires maintainer approval; never
+# regenerate this file to make a failure pass.
+# kind	subject	name
+approved	file	gpu-compute-vulkan.c
+approved	file	gpu-compute-vulkan.h
+approved	file	gpu-dequant-vulkan.c
+approved	file	gpu-dequant.c
+approved	file	gpu-dequant.h
+approved	file	gpu-lookup-metal.h
+approved	file	gpu-palette-metal-program.inc.h
+approved	file	gpu-palette-metal.m
+approved	file	gpu-palette-vulkan.c
+approved	file	gpu-palette-vulkan.h
+approved	file	gpu-palette-webgpu.c
+approved	file	gpu-palette.c
+approved	file	gpu-palette.h
+approved	file	gpu-program.h
+approved	file	gpu-runtime-metal.h
+approved	file	gpu-runtime-vulkan.c
+approved	file	gpu-runtime-vulkan.h
+approved	file	gpu-statistics.c
+approved	file	gpu-statistics.h
+approved	file	gpu-ycbcr.h
+approved	file	palette-resident-vulkan.c
+approved	file	palette-resident-vulkan.h
+debt	file	decoder-gpu-chunks.h
+debt	file	decoder-gpu-metal.m
+debt	file	decoder-gpu-vulkan.c
+debt	file	decoder-gpu.glsl
+debt	file	decoder-gpu.h
+debt	file	decoder-gpu.metal
+debt	file	dither-diffusion-webgpu.c
+debt	file	dither-diffusion-webgpu.h
+debt	file	dither-policy-gpu.c
+debt	file	dither-policy-gpu.h
+debt	file	encoder-body-copy-gpu.glsl
+debt	file	encoder-body-emit-gpu.glsl
+debt	file	encoder-body-gpu-metal.h
+debt	file	encoder-body-gpu-metal.m
+debt	file	encoder-body-gpu-vulkan.c
+debt	file	encoder-body-gpu-webgpu.c
+debt	file	encoder-body-gpu.glsl
+debt	file	encoder-body-gpu.h
+debt	file	encoder-body-gpu.metal
+debt	file	encoder-body-webgpu.wgsl
+debt	file	filter-sample-gpu.glsl
+debt	file	filter-sample-gpu.wgsl
+debt	file	filter-sample-vulkan.c
+debt	file	filter-sample-webgpu.c
+debt	file	gpu-dequant-fast4.glsl
+debt	file	gpu-dequant-fast4.metal
+debt	file	gpu-lookup-builder-prefix.glsl
+debt	file	lookup-policy-gpu-compat.c
+debt	file	lookup-policy-gpu-select.c
+debt	file	lookup-policy-gpu.h
+debt	file	lso2-gpu-coefficients.h
+debt	file	palette-kmeans-gpu.c
+debt	file	palette-kmeans-gpu.glsl
+debt	file	palette-kmeans-gpu.h
+debt	file	palette-kmeans-metal.m
+debt	file	palette-kmeans-resident.glsl
+debt	file	palette-kmeans-vulkan.c
+debt	file	palette-ward-metal.m
+debt	file	palette-ward-resident.glsl
+debt	file	palette-ward-resident.metal
+debt	file	palette-ward-vulkan.c
+debt	file	palette-ward.glsl
+debt	file	palette-ward.metal
+debt	file	progressive-gpu-lookup.glsl
+debt	file	progressive-gpu-metal.m
+debt	file	progressive-gpu-scan.glsl
+debt	file	progressive-gpu-vulkan.c
+debt	file	progressive-gpu.c
+debt	file	progressive-gpu.h
+debt	file	retained-plane-gpu.c
+debt	file	retained-plane-gpu.glsl
+debt	file	retained-plane-gpu.h
+debt	file	retained-plane-gpu.metal
+debt	file	retained-plane-metal.m
+debt	file	retained-plane-vulkan.c

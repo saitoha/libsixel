@@ -7606,6 +7606,7 @@ staticcheck-loader-cms-boundary \
 	staticcheck-c-style \
 	staticcheck-c-declarations \
 	staticcheck-markdown-wrap \
+	staticcheck-gpu-naming \
 	staticcheck-public-compat \
 	staticcheck-6cells-idl-sync \
 	staticcheck-6cells-contract-attrs \
@@ -7694,6 +7695,7 @@ staticcheck-markdown-inventory \
 staticcheck-c-style \
 staticcheck-c-declarations \
 staticcheck-markdown-wrap \
+staticcheck-gpu-naming \
 staticcheck-public-compat \
 staticcheck-6cells-idl-sync \
 staticcheck-6cells-contract-attrs \
@@ -8041,6 +8043,16 @@ staticcheck-markdown-wrap:
 		--trs-file staticcheck-markdown-wrap.trs \
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
 		"$(top_srcdir)/tests/_static/sh/staticcheck-markdown-wrap.sh" \
+		"$(abs_top_srcdir)"
+
+staticcheck-gpu-naming:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-gpu-naming" \
+		--log-file staticcheck-gpu-naming.log \
+		--trs-file staticcheck-gpu-naming.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-gpu-naming.sh" \
 		"$(abs_top_srcdir)"
 
 staticcheck-public-compat:
@@ -9536,6 +9548,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/data/markdown-inventory.txt \
     _static/data/c-style-baseline.tsv \
     _static/data/markdown-wrap-baseline.tsv \
+    _static/data/gpu-naming-legacy.tsv \
     _static/sh/staticcheck-openvms-compat.sh \
     _static/awk/native-stream-paths.awk \
     _static/sh/staticcheck-ci-doc-public-surface.sh \
@@ -9565,6 +9578,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
 		_static/sh/staticcheck-c-style.sh \
 		_static/sh/staticcheck-c-declarations.sh \
 		_static/sh/staticcheck-markdown-wrap.sh \
+		_static/sh/staticcheck-gpu-naming.sh \
 		_static/sh/staticcheck-public-compat.sh \
 		_static/sh/staticcheck-6cells-idl-sync.sh \
 		_static/sh/staticcheck-6cells-contract-attrs.sh \
