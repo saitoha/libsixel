@@ -6,7 +6,7 @@
 int
 test_kmgpu_0086_repair_tile_ties(int argc, char **argv)
 {
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     double points[1031 * 3];
     double centers[8 * 3];
     double expected[8] = {0, 8, -8, 8, 7, -7, 0, 0};

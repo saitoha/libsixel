@@ -201,7 +201,7 @@ int kmgpu_contract_ties(int mode)
     double matrix[12], half[2], pairs[4], groups[12];
     unsigned int membership[6] = {0, 1, 1, 1, 1, 1};
     unsigned int offsets[3] = {0, 1, 2}, center_groups[2] = {0, 1};
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     unsigned int iterations, i;
     SIXELSTATUS status;
 
@@ -259,7 +259,7 @@ int kmgpu_contract_numeric(int mode)
     double weights[2] = {1, 1};
     double centers[3] = {1, 0, 0};
     double saved[3];
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     unsigned int iterations;
     SIXELSTATUS status;
 
@@ -291,7 +291,7 @@ int kmgpu_contract_degenerate(int mode)
 {
     double points[513 * 3], weights[513], centers[24];
     unsigned int membership[513], iterations, i, point_count;
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     SIXELSTATUS status;
 
     if (!sixel_kmeans_gpu_is_available())
@@ -390,7 +390,7 @@ int kmgpu_contract_auto(int mode)
     float centers[768];
     double warm_points[6] = {0, 0, 0, 1, 1, 1};
     double warm_center[3] = {0, 0, 0};
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     unsigned int i, count, iterations;
     SIXELSTATUS status;
     int available;

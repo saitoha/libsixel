@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <string.h>
 #include "palette-kmeans-gpu.h"
+#include "palette-kmeans-vulkan-float32-refine.h"
+#include "allocator.h"
 #include "gpu-compute-vulkan.h"
 #include "sixel_atomic.h"
 
@@ -51,8 +53,8 @@ typedef struct sixel_km_vulkan_state {
 } sixel_km_vulkan_state_t;
 
 
-int
-sixel_kmeans_vulkan_is_available(void)
+static int
+kmeans_vulkan_is_available(void)
 {
     int available;
 
@@ -62,8 +64,8 @@ sixel_kmeans_vulkan_is_available(void)
     return available;
 }
 
-int
-sixel_kmeans_vulkan_is_initialized(void)
+static int
+kmeans_vulkan_is_initialized(void)
 {
     /* Readiness never waits for another component's queue work. Pipelines
      * are subsequently accessed under the runtime lock, which publishes
@@ -71,8 +73,8 @@ sixel_kmeans_vulkan_is_initialized(void)
     return sixel_atomic_load_relaxed_i32(&kmeans_initialized);
 }
 
-SIXELSTATUS
-sixel_kmeans_vulkan_refine(sixel_kmeans_gpu_request_t const *request,
+static SIXELSTATUS
+kmeans_vulkan_refine(sixel_kmeans_refine_request_t const *request,
     unsigned int *iterations)
 {
     static char const *const entries[4] = {
@@ -241,7 +243,88 @@ cleanup:
     sixel_vk_submission_leave(&kmeans_submission);
     return status;
 }
+
+typedef struct kmeans_v32_refiner {
+    sixel_kmeans_refiner_interface_t iface;
+    sixel_atomic_u32_t ref;
+    sixel_allocator_t *allocator;
+} kmeans_v32_refiner_t;
+
+static void
+kmeans_v32_ref(sixel_kmeans_refiner_interface_t *self)
+{
+    kmeans_v32_refiner_t *refiner;
+
+    refiner = (kmeans_v32_refiner_t *)self;
+    (void)sixel_atomic_fetch_add_u32(&refiner->ref, 1);
+}
+
+static void
+kmeans_v32_unref(sixel_kmeans_refiner_interface_t *self)
+{
+    kmeans_v32_refiner_t *refiner;
+    sixel_allocator_t *allocator;
+
+    refiner = (kmeans_v32_refiner_t *)self;
+    if (sixel_atomic_fetch_sub_u32(&refiner->ref, 1) != 1) return;
+    allocator = refiner->allocator;
+    sixel_allocator_free(allocator, refiner);
+    sixel_allocator_unref(allocator);
+}
+
+static int
+kmeans_v32_available(sixel_kmeans_refiner_interface_t *self)
+{
+    (void)self;
+    return kmeans_vulkan_is_available();
+}
+
+static int
+kmeans_v32_initialized(sixel_kmeans_refiner_interface_t *self)
+{
+    (void)self;
+    return kmeans_vulkan_is_initialized();
+}
+
+static SIXELSTATUS
+kmeans_v32_refine(sixel_kmeans_refiner_interface_t *self,
+    sixel_kmeans_refine_request_t const *request, unsigned int *iterations)
+{
+    (void)self;
+    return kmeans_vulkan_refine(request, iterations);
+}
+
+static sixel_kmeans_refiner_vtbl_t const kmeans_v32_vtbl = {
+    kmeans_v32_ref, kmeans_v32_unref, kmeans_v32_available,
+    kmeans_v32_initialized, kmeans_v32_refine
+};
+
+/* Ownership escapes through the returned component interface. */
+#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
+#endif
+SIXELSTATUS
+sixel_palette_kmeans_vulkan_float32_refine_new(sixel_allocator_t *allocator,
+    void **result)
+{
+    kmeans_v32_refiner_t *refiner;
+
+    if (allocator == NULL || result == NULL) return SIXEL_BAD_ARGUMENT;
+    *result = NULL;
+    refiner = sixel_allocator_calloc(allocator, 1, sizeof(*refiner));
+    if (refiner == NULL) return SIXEL_BAD_ALLOCATION;
+    refiner->iface.vtbl = &kmeans_v32_vtbl;
+    refiner->ref = 1;
+    refiner->allocator = allocator;
+    sixel_allocator_ref(allocator);
+    *result = &refiner->iface;
+    return SIXEL_OK;
+}
+#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
+# pragma GCC diagnostic pop
+#endif
 #else
 /* Meson compiles this file when Vulkan support is disabled. */
-typedef int palette_kmeans_vulkan_disabled;
+typedef int palette_kmeans_vulkan_float32_refine_disabled;
 #endif

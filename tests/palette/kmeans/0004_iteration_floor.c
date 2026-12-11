@@ -8,7 +8,7 @@
 int
 test_kmgpu_0004_iteration_floor(int argc, char **argv)
 {
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     SIXELSTATUS status;
     unsigned int iterations;
     double points[3] = { 0.5, 0.25, 0.125 };

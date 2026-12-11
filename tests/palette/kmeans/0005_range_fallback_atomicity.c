@@ -8,7 +8,7 @@
 int
 test_kmgpu_0005_range_fallback_atomicity(int argc, char **argv)
 {
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     SIXELSTATUS status;
     unsigned int iterations;
     double points[3] = { 70000, 0, 0 };

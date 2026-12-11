@@ -7,7 +7,7 @@
 int
 test_kmgpu_0014_request_isolation(int argc, char **argv)
 {
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     double points[3] = { 0.25, -0.5, 0.75 };
     double centers[3] = { 0, 0, 0 };
     unsigned int iterations;

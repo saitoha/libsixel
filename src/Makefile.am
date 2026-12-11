@@ -245,7 +245,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-gpu-dequant-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
-    libsixel_la-palette-kmeans-vulkan.lo \
+    libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
     libsixel_la-palette-ward-vulkan.lo \
     libsixel_la-palette-resident-vulkan.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
@@ -602,8 +602,10 @@ libsixel_la_SOURCES = \
                 $(srcdir)/palette-kmeans-assign.h \
                 $(srcdir)/palette-kmeans-build.c \
                 $(srcdir)/palette-kmeans-build.h \
-                $(srcdir)/palette-kmeans-gpu.c \
+                $(srcdir)/palette-kmeans-refine.c \
                 $(srcdir)/palette-kmeans-gpu.h \
+                $(srcdir)/palette-kmeans-metal-float32-refine.h \
+                $(srcdir)/palette-kmeans-vulkan-float32-refine.h \
                 $(srcdir)/palette-heckbert-metal-8bit.h \
                 $(srcdir)/palette-heckbert-vulkan-8bit.h \
                 $(srcdir)/palette-kmeans.h \
@@ -1156,7 +1158,7 @@ $(srcdir)/decoder-gpu-vulkan.c \
 $(srcdir)/gpu-dequant-vulkan.c \
 $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 $(srcdir)/scale-ycbcr-vulkan-8bit.c \
-$(srcdir)/palette-kmeans-vulkan.c \
+$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 $(srcdir)/palette-ward-vulkan.c \
 $(srcdir)/palette-resident-vulkan.c \
 $(srcdir)/palette-resident-vulkan.h \
@@ -1231,6 +1233,7 @@ $(srcdir)/scale-ycbcr-metal-8bit.m \
 $(srcdir)/scale-ycbcr-metal-float32.m \
 $(srcdir)/decoder-gpu-metal.m \
 $(srcdir)/palette-kmeans-metal.m \
+$(srcdir)/palette-kmeans-metal-float32-refine.m \
 $(srcdir)/palette-heckbert-metal-8bit.m \
 $(srcdir)/palette-ward-metal.m \
 $(srcdir)/progressive-gpu-metal.m
@@ -1509,6 +1512,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/palette.h \
     $(srcdir)/palette-heckbert-metal-8bit.h \
     $(srcdir)/palette-heckbert-vulkan-8bit.h \
+    $(srcdir)/palette-kmeans-metal-float32-refine.h \
+    $(srcdir)/palette-kmeans-vulkan-float32-refine.h \
     $(srcdir)/loader-manager.h \
     $(srcdir)/timeline-logger.h \
     $(srcdir)/lookup-policy-blockcull-metal-float32.h \

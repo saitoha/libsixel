@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "palette-kmeans-gpu.h"
+#include "palette-kmeans-metal-float32-refine.h"
 #include "filter-binning.h"
 #include "filter-factory.h"
 #include "filter-sample.h"
@@ -399,7 +400,7 @@ int sixel_kmeans_metal_is_available(void)
 }
 
 SIXELSTATUS
-sixel_kmeans_metal_refine(sixel_kmeans_gpu_request_t const *request,
+sixel_kmeans_metal_refine(sixel_kmeans_refine_request_t const *request,
                           unsigned int *iterations)
 {
     SIXELSTATUS status;
