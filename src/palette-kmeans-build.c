@@ -1479,7 +1479,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     sixel_sample_statistics_t *statistics;
     SIXELSTATUS status;
     SIXELSTATUS gpu_status;
-    sixel_kmeans_gpu_request_t gpu_request;
+    sixel_kmeans_refine_request_t gpu_request;
     unsigned int gpu_iterations;
     int gpu_requested;
     int gpu_required;

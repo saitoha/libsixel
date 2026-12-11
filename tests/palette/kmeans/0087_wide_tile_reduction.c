@@ -6,7 +6,7 @@
 int
 test_kmgpu_0087_wide_tile_reduction(int argc, char **argv)
 {
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     double points[2051 * 3];
     double centers[1024 * 3];
     unsigned int membership[2051];

@@ -3,6 +3,7 @@
 #define LIBSIXEL_PALETTE_KMEANS_GPU_H
 
 #include <sixel.h>
+#include <6cells.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -15,22 +16,6 @@ extern "C" {
 /* This boundary consumes the weighted clustering coordinates, independent of
  * how sampling, color conversion and binning produced them. Centers are both
  * the initial seeds and the result. A failed attempt never changes them. */
-typedef struct sixel_kmeans_gpu_request {
-    double const *points;
-    double const *weights;
-    double *centers;
-    /* Optional final ownership; published only with a successful result. */
-    unsigned int *membership;
-    unsigned int point_count;
-    unsigned int center_count;
-    unsigned int max_iterations;
-    unsigned int min_iterations;
-    double threshold;
-    int round_centers;
-    /* Internal, one-shot failure selected by the test hook. */
-    int test_failure;
-} sixel_kmeans_gpu_request_t;
-
 SIXEL_INTERNAL_API char const *sixel_kmeans_gpu_backend_name(void);
 
 /* Availability probes the device, not shader compilation. Tests must fail,
@@ -45,7 +30,7 @@ sixel_kmeans_gpu_is_initialized(void);
 
 /* Validate the FP32 arithmetic domain without probing a device. */
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_kmeans_gpu_check(sixel_kmeans_gpu_request_t const *request);
+sixel_kmeans_gpu_check(sixel_kmeans_refine_request_t const *request);
 
 /* Construction work is independent of the palette-application threshold.
  * iterations is the guaranteed minimum, not the convergence-dependent cap.
@@ -67,7 +52,7 @@ sixel_kmeans_gpu_test_fail(int stage, unsigned int attempt);
  * the caller to restart the complete CPU iteration from the original seeds.
  * Success publishes finite centers and the number of executed iterations. */
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_kmeans_gpu_refine(sixel_kmeans_gpu_request_t const *request,
+sixel_kmeans_gpu_refine(sixel_kmeans_refine_request_t const *request,
                         unsigned int *iterations);
 
 #if defined(HAVE_METAL) || defined(HAVE_VULKAN)

@@ -8,7 +8,7 @@
 int
 test_kmgpu_0002_byte_rounding(int argc, char **argv)
 {
-    sixel_kmeans_gpu_request_t request;
+    sixel_kmeans_refine_request_t request;
     SIXELSTATUS status;
     unsigned int iterations;
     double points[6] = { 0, 0, 0, 1, 1, 1 };

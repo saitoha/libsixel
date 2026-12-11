@@ -201,6 +201,8 @@ if ! awk -f "$generator" \
 	    "$src_root"/src/palette.h \
 	    "$src_root"/src/palette-heckbert-metal-8bit.h \
 	    "$src_root"/src/palette-heckbert-vulkan-8bit.h \
+	    "$src_root"/src/palette-kmeans-metal-float32-refine.h \
+	    "$src_root"/src/palette-kmeans-vulkan-float32-refine.h \
 	    "$src_root"/src/loader-manager.h \
     "$src_root"/src/timeline-logger.h \
     "$src_root"/src/lookup-policy-blockcull-metal-float32.h \

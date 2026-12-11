@@ -110,7 +110,7 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-dequant-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-vulkan.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan.h \
@@ -184,6 +184,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-gpu-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal-float32-refine.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/progressive-gpu-metal.m
@@ -423,7 +424,10 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-kmeans-assign.h \
 	$(srcdir)/palette-kmeans-build.c \
 	$(srcdir)/palette-kmeans-build.h \
-	$(srcdir)/palette-kmeans-gpu.c $(srcdir)/palette-kmeans-gpu.h \
+	$(srcdir)/palette-kmeans-refine.c \
+	$(srcdir)/palette-kmeans-gpu.h \
+	$(srcdir)/palette-kmeans-metal-float32-refine.h \
+	$(srcdir)/palette-kmeans-vulkan-float32-refine.h \
 	$(srcdir)/palette-heckbert-metal-8bit.h \
 	$(srcdir)/palette-heckbert-vulkan-8bit.h \
 	$(srcdir)/palette-kmeans.h $(srcdir)/palette-bin-histogram.c \
@@ -796,7 +800,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/decoder-gpu-vulkan.c $(srcdir)/gpu-dequant-vulkan.c \
 	$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 	$(srcdir)/scale-ycbcr-vulkan-8bit.c \
-	$(srcdir)/palette-kmeans-vulkan.c \
+	$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 	$(srcdir)/palette-ward-vulkan.c \
 	$(srcdir)/palette-resident-vulkan.c \
 	$(srcdir)/palette-resident-vulkan.h \
@@ -867,6 +871,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/scale-ycbcr-metal-8bit.m \
 	$(srcdir)/scale-ycbcr-metal-float32.m \
 	$(srcdir)/decoder-gpu-metal.m $(srcdir)/palette-kmeans-metal.m \
+	$(srcdir)/palette-kmeans-metal-float32-refine.m \
 	$(srcdir)/palette-heckbert-metal-8bit.m \
 	$(srcdir)/palette-ward-metal.m \
 	$(srcdir)/progressive-gpu-metal.m $(srcdir)/clipboard_macos.m \
@@ -882,7 +887,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-dequant-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-vulkan.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-resident-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-vulkan-8bit.lo \
@@ -953,6 +958,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-gpu-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal-float32-refine.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-gpu-metal.lo
@@ -1023,7 +1029,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-assign.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-build.lo \
-@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-gpu.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-refine.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-bin-histogram.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-plan.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-sample-statistics.lo \
@@ -1599,10 +1605,11 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-palette-kcenter.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-assign.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo \
-	./$(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo \
+	./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo \
-	./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo \
+	./$(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo \
+	./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmedoids.Plo \
 	./$(DEPDIR)/libsixel_la-palette-plan.Plo \
@@ -2222,7 +2229,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-gpu-dequant-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
-    libsixel_la-palette-kmeans-vulkan.lo \
+    libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
     libsixel_la-palette-ward-vulkan.lo \
     libsixel_la-palette-resident-vulkan.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
@@ -2528,8 +2535,10 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-assign.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-build.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-build.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-gpu.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-refine.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-gpu.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-metal-float32-refine.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-vulkan-float32-refine.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-heckbert-metal-8bit.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-heckbert-vulkan-8bit.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans.h \
@@ -3338,6 +3347,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/palette.h \
     $(srcdir)/palette-heckbert-metal-8bit.h \
     $(srcdir)/palette-heckbert-vulkan-8bit.h \
+    $(srcdir)/palette-kmeans-metal-float32-refine.h \
+    $(srcdir)/palette-kmeans-vulkan-float32-refine.h \
     $(srcdir)/loader-manager.h \
     $(srcdir)/timeline-logger.h \
     $(srcdir)/lookup-policy-blockcull-metal-float32.h \
@@ -3860,10 +3871,11 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kcenter.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-assign.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmedoids.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-plan.Plo@am__quote@ # am--include-marker
@@ -4409,12 +4421,12 @@ libsixel_la-palette-kmeans-build.lo: palette-kmeans-build.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-kmeans-build.lo `test -f 'palette-kmeans-build.c' || echo '$(srcdir)/'`palette-kmeans-build.c
 
-libsixel_la-palette-kmeans-gpu.lo: palette-kmeans-gpu.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-kmeans-gpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-gpu.Tpo -c -o libsixel_la-palette-kmeans-gpu.lo `test -f 'palette-kmeans-gpu.c' || echo '$(srcdir)/'`palette-kmeans-gpu.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-kmeans-gpu.Tpo $(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette-kmeans-gpu.c' object='libsixel_la-palette-kmeans-gpu.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-palette-kmeans-refine.lo: palette-kmeans-refine.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-kmeans-refine.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-refine.Tpo -c -o libsixel_la-palette-kmeans-refine.lo `test -f 'palette-kmeans-refine.c' || echo '$(srcdir)/'`palette-kmeans-refine.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-kmeans-refine.Tpo $(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette-kmeans-refine.c' object='libsixel_la-palette-kmeans-refine.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-kmeans-gpu.lo `test -f 'palette-kmeans-gpu.c' || echo '$(srcdir)/'`palette-kmeans-gpu.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-kmeans-refine.lo `test -f 'palette-kmeans-refine.c' || echo '$(srcdir)/'`palette-kmeans-refine.c
 
 libsixel_la-palette-bin-histogram.lo: palette-bin-histogram.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-bin-histogram.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-bin-histogram.Tpo -c -o libsixel_la-palette-bin-histogram.lo `test -f 'palette-bin-histogram.c' || echo '$(srcdir)/'`palette-bin-histogram.c
@@ -6033,12 +6045,12 @@ libsixel_la-scale-ycbcr-vulkan-8bit.lo: scale-ycbcr-vulkan-8bit.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-scale-ycbcr-vulkan-8bit.lo `test -f 'scale-ycbcr-vulkan-8bit.c' || echo '$(srcdir)/'`scale-ycbcr-vulkan-8bit.c
 
-libsixel_la-palette-kmeans-vulkan.lo: palette-kmeans-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-kmeans-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Tpo -c -o libsixel_la-palette-kmeans-vulkan.lo `test -f 'palette-kmeans-vulkan.c' || echo '$(srcdir)/'`palette-kmeans-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Tpo $(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette-kmeans-vulkan.c' object='libsixel_la-palette-kmeans-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-palette-kmeans-vulkan-float32-refine.lo: palette-kmeans-vulkan-float32-refine.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-kmeans-vulkan-float32-refine.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Tpo -c -o libsixel_la-palette-kmeans-vulkan-float32-refine.lo `test -f 'palette-kmeans-vulkan-float32-refine.c' || echo '$(srcdir)/'`palette-kmeans-vulkan-float32-refine.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Tpo $(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette-kmeans-vulkan-float32-refine.c' object='libsixel_la-palette-kmeans-vulkan-float32-refine.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-kmeans-vulkan.lo `test -f 'palette-kmeans-vulkan.c' || echo '$(srcdir)/'`palette-kmeans-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-kmeans-vulkan-float32-refine.lo `test -f 'palette-kmeans-vulkan-float32-refine.c' || echo '$(srcdir)/'`palette-kmeans-vulkan-float32-refine.c
 
 libsixel_la-palette-ward-vulkan.lo: palette-ward-vulkan.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-ward-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-ward-vulkan.Tpo -c -o libsixel_la-palette-ward-vulkan.lo `test -f 'palette-ward-vulkan.c' || echo '$(srcdir)/'`palette-ward-vulkan.c
@@ -6603,6 +6615,13 @@ libsixel_la-palette-kmeans-metal.lo: palette-kmeans-metal.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-kmeans-metal.lo `test -f 'palette-kmeans-metal.m' || echo '$(srcdir)/'`palette-kmeans-metal.m
 
+libsixel_la-palette-kmeans-metal-float32-refine.lo: palette-kmeans-metal-float32-refine.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-kmeans-metal-float32-refine.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Tpo -c -o libsixel_la-palette-kmeans-metal-float32-refine.lo `test -f 'palette-kmeans-metal-float32-refine.m' || echo '$(srcdir)/'`palette-kmeans-metal-float32-refine.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Tpo $(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='palette-kmeans-metal-float32-refine.m' object='libsixel_la-palette-kmeans-metal-float32-refine.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-kmeans-metal-float32-refine.lo `test -f 'palette-kmeans-metal-float32-refine.m' || echo '$(srcdir)/'`palette-kmeans-metal-float32-refine.m
+
 libsixel_la-palette-heckbert-metal-8bit.lo: palette-heckbert-metal-8bit.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-heckbert-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-heckbert-metal-8bit.Tpo -c -o libsixel_la-palette-heckbert-metal-8bit.lo `test -f 'palette-heckbert-metal-8bit.m' || echo '$(srcdir)/'`palette-heckbert-metal-8bit.m
 @am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-heckbert-metal-8bit.Tpo $(DEPDIR)/libsixel_la-palette-heckbert-metal-8bit.Plo
@@ -7135,10 +7154,11 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kcenter.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-assign.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmedoids.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-plan.Plo
@@ -7559,10 +7579,11 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kcenter.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-assign.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-gpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmedoids.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-plan.Plo

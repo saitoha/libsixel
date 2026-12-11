@@ -62,12 +62,10 @@ debt	file	lookup-policy-gpu-compat.c
 debt	file	lookup-policy-gpu-select.c
 debt	file	lookup-policy-gpu.h
 debt	file	lso2-gpu-coefficients.h
-debt	file	palette-kmeans-gpu.c
 debt	file	palette-kmeans-gpu.glsl
 debt	file	palette-kmeans-gpu.h
 debt	file	palette-kmeans-metal.m
 debt	file	palette-kmeans-resident.glsl
-debt	file	palette-kmeans-vulkan.c
 debt	file	palette-ward-metal.m
 debt	file	palette-ward-resident.glsl
 debt	file	palette-ward-resident.metal

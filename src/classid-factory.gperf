@@ -175,6 +175,8 @@
 #include "palette.h"
 #include "palette-heckbert-metal-8bit.h"
 #include "palette-heckbert-vulkan-8bit.h"
+#include "palette-kmeans-metal-float32-refine.h"
+#include "palette-kmeans-vulkan-float32-refine.h"
 #include "loader-manager.h"
 #include "timeline-logger.h"
 #include "lookup-policy-blockcull-metal-float32.h"
@@ -1048,70 +1050,80 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_171 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_172 sixel_loader_manager_new
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_172 sixel_palette_kmeans_metal_float32_refine_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_172 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_173 sixel_timeline_logger_factory_new
+#if HAVE_VULKAN
+# define SIXEL_FACTORY_CLASSID_CREATE_173 sixel_palette_kmeans_vulkan_float32_refine_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_173 0
 #endif
-#if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_174 sixel_lookup_policy_blockcull_metal_float32_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_174 sixel_loader_manager_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_174 0
 #endif
-#if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_175 sixel_lookup_policy_5bit_metal_float32_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_175 sixel_timeline_logger_factory_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_175 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_176 sixel_lookup_policy_6bit_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_176 sixel_lookup_policy_blockcull_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_176 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_177 sixel_lookup_policy_gridlut_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_177 sixel_lookup_policy_5bit_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_177 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_178 sixel_lookup_policy_certlut_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_178 sixel_lookup_policy_6bit_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_178 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_179 sixel_lookup_policy_eytzinger_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_179 sixel_lookup_policy_gridlut_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_179 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_180 sixel_lookup_policy_vptree_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_180 sixel_lookup_policy_certlut_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_180 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_181 sixel_lookup_policy_rbc_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_181 sixel_lookup_policy_eytzinger_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_181 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_182 sixel_lookup_policy_mahalanobis_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_182 sixel_lookup_policy_vptree_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_182 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_183 sixel_lookup_policy_delaunay_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_183 sixel_lookup_policy_rbc_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_183 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_184 sixel_lookup_policy_fhedt_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_184 sixel_lookup_policy_mahalanobis_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_184 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_185 sixel_lookup_policy_delaunay_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_185 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_186 sixel_lookup_policy_fhedt_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_186 0
 #endif
 %}
 struct sixel_factory_classid_entry {
@@ -1290,17 +1302,19 @@ image/frame, SIXEL_FACTORY_CLASSID_CREATE_168
 quant/palette, SIXEL_FACTORY_CLASSID_CREATE_169
 quant/heckbert.metal.8bit, SIXEL_FACTORY_CLASSID_CREATE_170
 quant/heckbert.vulkan.8bit, SIXEL_FACTORY_CLASSID_CREATE_171
-loader/manager, SIXEL_FACTORY_CLASSID_CREATE_172
-diagnostics/timeline-logger, SIXEL_FACTORY_CLASSID_CREATE_173
-lookup/blockcull.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_174
-lookup/5bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_175
-lookup/6bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_176
-lookup/gridlut.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_177
-lookup/certlut.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_178
-lookup/eytzinger.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_179
-lookup/vptree.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_180
-lookup/rbc.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_181
-lookup/mahalanobis.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_182
-lookup/delaunay.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_183
-lookup/fhedt.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_184
+quant/kmeans.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_172
+quant/kmeans.vulkan.float32, SIXEL_FACTORY_CLASSID_CREATE_173
+loader/manager, SIXEL_FACTORY_CLASSID_CREATE_174
+diagnostics/timeline-logger, SIXEL_FACTORY_CLASSID_CREATE_175
+lookup/blockcull.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_176
+lookup/5bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_177
+lookup/6bit.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_178
+lookup/gridlut.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_179
+lookup/certlut.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_180
+lookup/eytzinger.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_181
+lookup/vptree.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_182
+lookup/rbc.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_183
+lookup/mahalanobis.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_184
+lookup/delaunay.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_185
+lookup/fhedt.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_186
 %%

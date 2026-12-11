@@ -10,21 +10,56 @@
 #include <stdio.h>
 
 #include "palette-kmeans-gpu.h"
+#include "allocator.h"
 #include "compat_stub.h"
 #include "options.h"
 #include "timer.h"
 
+/* The build's refiner class: Metal when built, Vulkan otherwise. */
+static char const *
+kmeans_refiner_class(void)
+{
 #if defined(HAVE_METAL)
-int sixel_kmeans_metal_is_available(void);
-int sixel_kmeans_metal_is_initialized(void);
-SIXELSTATUS sixel_kmeans_metal_refine(
-    sixel_kmeans_gpu_request_t const *request, unsigned int *iterations);
+    return "quant/kmeans.metal.float32";
 #elif defined(HAVE_VULKAN)
-int sixel_kmeans_vulkan_is_available(void);
-int sixel_kmeans_vulkan_is_initialized(void);
-SIXELSTATUS sixel_kmeans_vulkan_refine(
-    sixel_kmeans_gpu_request_t const *request, unsigned int *iterations);
+    return "quant/kmeans.vulkan.float32";
+#else
+    return NULL;
 #endif
+}
+
+/* Each call creates its own instance; the backends keep their device and
+ * pipelines, so an instance owns nothing beyond its allocator reference. */
+static SIXELSTATUS
+kmeans_refiner_new(sixel_kmeans_refiner_interface_t **refiner)
+{
+    SIXELSTATUS status;
+    sixel_allocator_t *allocator;
+    sixel_factory_t *factory;
+    char const *name;
+    void *service;
+
+    *refiner = NULL;
+    name = kmeans_refiner_class();
+    if (name == NULL) {
+        return SIXEL_FALSE;
+    }
+    allocator = NULL;
+    status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
+    if (SIXEL_FAILED(status)) {
+        return status;
+    }
+    service = NULL;
+    status = sixel_components_getservice("services/factory", &service);
+    if (SIXEL_SUCCEEDED(status)) {
+        factory = (sixel_factory_t *)service;
+        status = factory->vtbl->create(factory, name, allocator,
+            (void **)refiner);
+        factory->vtbl->unref(factory);
+    }
+    sixel_allocator_unref(allocator);
+    return status;
+}
 
 char const *
 sixel_kmeans_gpu_backend_name(void)
@@ -41,29 +76,33 @@ sixel_kmeans_gpu_backend_name(void)
 int
 sixel_kmeans_gpu_is_available(void)
 {
-#if defined(HAVE_METAL)
-    return sixel_kmeans_metal_is_available();
-#elif defined(HAVE_VULKAN)
-    return sixel_kmeans_vulkan_is_available();
-#else
-    return 0;
-#endif
+    sixel_kmeans_refiner_interface_t *refiner;
+    int available;
+
+    if (kmeans_refiner_new(&refiner) != SIXEL_OK) {
+        return 0;
+    }
+    available = refiner->vtbl->available(refiner);
+    refiner->vtbl->unref(refiner);
+    return available;
 }
 
 int
 sixel_kmeans_gpu_is_initialized(void)
 {
-#if defined(HAVE_METAL)
-    return sixel_kmeans_metal_is_initialized();
-#elif defined(HAVE_VULKAN)
-    return sixel_kmeans_vulkan_is_initialized();
-#else
-    return 0;
-#endif
+    sixel_kmeans_refiner_interface_t *refiner;
+    int initialized;
+
+    if (kmeans_refiner_new(&refiner) != SIXEL_OK) {
+        return 0;
+    }
+    initialized = refiner->vtbl->initialized(refiner);
+    refiner->vtbl->unref(refiner);
+    return initialized;
 }
 
 SIXELSTATUS
-sixel_kmeans_gpu_check(sixel_kmeans_gpu_request_t const *request)
+sixel_kmeans_gpu_check(sixel_kmeans_refine_request_t const *request)
 {
     size_t index;
     double weight;
@@ -188,11 +227,12 @@ sixel_kmeans_gpu_test_fail(int stage, unsigned int attempt)
 #endif
 
 SIXELSTATUS
-sixel_kmeans_gpu_refine(sixel_kmeans_gpu_request_t const *request,
+sixel_kmeans_gpu_refine(sixel_kmeans_refine_request_t const *request,
                         unsigned int *iterations)
 {
     SIXELSTATUS status;
-    sixel_kmeans_gpu_request_t attempt;
+    sixel_kmeans_refine_request_t attempt;
+    sixel_kmeans_refiner_interface_t *refiner;
     double start;
     double checked;
     int trace;
@@ -215,14 +255,13 @@ sixel_kmeans_gpu_refine(sixel_kmeans_gpu_request_t const *request,
         sixel_km_test_failure = 0;
     }
 #endif
-#if defined(HAVE_METAL)
-    status = sixel_kmeans_metal_refine(&attempt, iterations);
-#elif defined(HAVE_VULKAN)
-    status = sixel_kmeans_vulkan_refine(&attempt, iterations);
-#else
-    (void)attempt;
-    status = SIXEL_FALSE;
-#endif
+    status = kmeans_refiner_new(&refiner);
+    if (status == SIXEL_OK) {
+        status = refiner->vtbl->refine(refiner, &attempt, iterations);
+        refiner->vtbl->unref(refiner);
+    } else if (SIXEL_SUCCEEDED(status)) {
+        status = SIXEL_FALSE;
+    }
     if (trace) {
         fprintf(stderr, "LSXKMCALL1|M=%u|K=%u|check_ms=%.6f|"
             "gpu_wall_ms=%.6f|status=0x%04x|\n",

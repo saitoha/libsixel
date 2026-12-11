@@ -1466,6 +1466,88 @@ struct sixel_heckbert_solver_interface {
  * };
  */
 
+/* Points and centers are interleaved RGB-like triples; weights may be NULL
+ * for unit weights. membership is optional and published only with a
+ * successful result. test_failure selects a one-shot internal failure. */
+typedef struct sixel_kmeans_refine_request {
+    double const *points;
+    double const *weights;
+    double *centers;
+    unsigned int *membership;
+    unsigned int point_count;
+    unsigned int center_count;
+    unsigned int max_iterations;
+    unsigned int min_iterations;
+    double threshold;
+    int round_centers;
+    int test_failure;
+} sixel_kmeans_refine_request_t;
+
+    /* Nonzero when the backend has a usable device. */
+    /* Nonzero once the pipelines are compiled; never waits for them. */
+typedef struct sixel_kmeans_refiner_interface
+    sixel_kmeans_refiner_interface_t;
+
+/*
+ * IDL responsibility:
+ * - refine weighted k-means centers on a device
+ */
+
+/*
+ * IDL forbidden state:
+ * - image_pixels
+ * - palette_entries
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("refine weighted k-means centers on a device")]
+ * [forbid_state("image_pixels", "palette_entries")]
+ * interface kmeans_refiner {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     int available();
+ *     int initialized();
+ *     [mutates]
+ *     SIXELSTATUS refine(in kmeans_refine_request const *request,
+ *         out unsigned int *iterations);
+ * };
+ */
+
+typedef struct sixel_kmeans_refiner_vtbl {
+    void (*ref)(sixel_kmeans_refiner_interface_t *self);
+    void (*unref)(sixel_kmeans_refiner_interface_t *self);
+    int (*available)(sixel_kmeans_refiner_interface_t *self);
+    int (*initialized)(sixel_kmeans_refiner_interface_t *self);
+    SIXELSTATUS (*refine)(
+        sixel_kmeans_refiner_interface_t *self,
+        sixel_kmeans_refine_request_t const *request,
+        unsigned int *iterations);
+} sixel_kmeans_refiner_vtbl_t;
+
+struct sixel_kmeans_refiner_interface {
+    sixel_kmeans_refiner_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("quant/kmeans.metal.float32")]
+ * coclass palette_kmeans_metal_float32_refine {
+ *     [default] interface kmeans_refiner;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("quant/kmeans.vulkan.float32")]
+ * coclass palette_kmeans_vulkan_float32_refine {
+ *     [default] interface kmeans_refiner;
+ * };
+ */
+
 /*
  * Ownership/lifetime:
  * - Factory create returns refcount=1 policy objects.
