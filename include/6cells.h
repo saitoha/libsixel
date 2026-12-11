@@ -1548,6 +1548,164 @@ struct sixel_kmeans_refiner_interface {
  * };
  */
 
+typedef struct sixel_repair_gpu_view {
+    float const *source;
+    float const *retained;
+    unsigned char const *domain;
+    unsigned char const *valid;
+    size_t count;
+    int width;
+    int height;
+    int origin_x;
+    int origin_y;
+    int plane_width;
+    int plane_height;
+    int workspace;
+    uint64_t source_generation;
+    uint64_t history_revision;
+    uint64_t configuration_revision;
+} sixel_repair_gpu_view_t;
+
+/* A compact positions list is strictly increasing and uses
+ * rectangle-relative indices; first must be zero when it is supplied.
+ * filter is an optional batch-local eligibility mask uploaded on every
+ * request. preselected gathers a canonically verified mask without float
+ * tests. Global strata use the complete selected population and the number
+ * of selected pixels preceding this batch, never a per-batch partition.
+ * canonical_mask lets Metal gather ranks directly from the audited mask
+ * while the caller keeps the original colors and distances. */
+typedef struct sixel_repair_gpu_request {
+    sixel_repair_gpu_view_t view;
+    int policy;
+    size_t auto_threshold;
+    size_t first;
+    size_t count;
+    uint64_t const *positions;
+    double stop_squared;
+    double selection_squared;
+    unsigned int sample_limit;
+    unsigned char const *filter;
+    int preselected;
+    uint64_t sample_population;
+    uint64_t sample_offset;
+    unsigned int sample_total;
+    unsigned int sample_first;
+    int canonical_mask;
+} sixel_repair_gpu_request_t;
+
+typedef struct sixel_repair_gpu_sample {
+    uint64_t position;
+    uint64_t plane_position;
+    float source[3];
+    float error;
+    uint64_t population;
+} sixel_repair_gpu_sample_t;
+
+typedef struct sixel_repair_gpu_summary {
+    uint32_t domain_count;
+    uint32_t valid_count;
+    uint32_t invalid_count;
+    uint32_t eligible_count;
+    uint32_t nonfinite;
+    float maximum;
+    float sum;
+    uint32_t sample_count;
+    uint64_t maximum_position;
+} sixel_repair_gpu_summary_t;
+
+/* samples holds at most SIXEL_REPAIR_GPU_SAMPLE_MAX (128) entries. The byte
+ * counts are logical array copies and buffer lengths, excluding driver
+ * overhead, inline dispatch parameters and the caller-owned CPU planes. */
+typedef struct sixel_repair_gpu_result {
+    sixel_repair_gpu_summary_t summary;
+    sixel_repair_gpu_sample_t samples[128];
+    size_t uploaded_bytes;
+    size_t downloaded_bytes;
+    size_t resident_bytes;
+} sixel_repair_gpu_result_t;
+
+typedef struct sixel_repair_gpu_lookup {
+    float const *queries;
+    float const *palette;
+    size_t count;
+    unsigned int colors;
+    int policy;
+} sixel_repair_gpu_lookup_t;
+
+typedef struct sixel_repair_gpu_match {
+    uint32_t index;
+    float distance;
+} sixel_repair_gpu_match_t;
+
+/* The component owns the device state of one repair cache. Policy checks,
+ * AUTO admission and CPU fallback stay with the caller; releasing the last
+ * reference releases the device state. */
+typedef struct sixel_repair_gpu_backend_interface
+    sixel_repair_gpu_backend_interface_t;
+
+/*
+ * IDL responsibility:
+ * - scan repair candidates and match colors on a device
+ */
+
+/*
+ * IDL forbidden state:
+ * - image_pixels
+ * - palette_entries
+ */
+
+/*
+ * IDL contract:
+ * [component, refcounted]
+ * [responsibility("scan repair candidates and match colors on a device")]
+ * [forbid_state("image_pixels", "palette_entries")]
+ * interface repair_gpu_backend {
+ *     [lifetime(retained)]
+ *     void ref();
+ *     [lifetime(release)]
+ *     void unref();
+ *     [mutates]
+ *     SIXELSTATUS scan(in repair_gpu_request const *request,
+ *         out repair_gpu_result *result);
+ *     [mutates]
+ *     SIXELSTATUS lookup(in repair_gpu_lookup const *request,
+ *         out repair_gpu_match *matches);
+ * };
+ */
+
+typedef struct sixel_repair_gpu_backend_vtbl {
+    void (*ref)(sixel_repair_gpu_backend_interface_t *self);
+    void (*unref)(sixel_repair_gpu_backend_interface_t *self);
+    SIXELSTATUS (*scan)(
+        sixel_repair_gpu_backend_interface_t *self,
+        sixel_repair_gpu_request_t const *request,
+        sixel_repair_gpu_result_t *result);
+    SIXELSTATUS (*lookup)(
+        sixel_repair_gpu_backend_interface_t *self,
+        sixel_repair_gpu_lookup_t const *request,
+        sixel_repair_gpu_match_t *matches);
+} sixel_repair_gpu_backend_vtbl_t;
+
+struct sixel_repair_gpu_backend_interface {
+    sixel_repair_gpu_backend_vtbl_t const *vtbl;
+};
+
+/*
+ * IDL coclass:
+ * [classid("progressive/repair.metal.float32")]
+ * coclass progressive_repair_metal_float32 {
+ *     [default] interface repair_gpu_backend;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("progressive/repair.vulkan.float32")]
+ * coclass progressive_repair_vulkan_float32 {
+ *     [default] interface repair_gpu_backend;
+ * };
+ */
+
 /*
  * Ownership/lifetime:
  * - Factory create returns refcount=1 policy objects.

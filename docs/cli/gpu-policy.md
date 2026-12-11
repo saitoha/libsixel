@@ -59,7 +59,7 @@ The fused resident palette path described in the [encoder execution map](../enco
 
 - [`include/sixel.h.in`](../../include/sixel.h.in) defines the policy constants; the [option registry](../../src/options-registry.c) maps the values and suboptions.
 - [`src/gpu-statistics.c`](../../src/gpu-statistics.c) implements the load window step, and [`src/planner-feedback.c`](../../src/planner-feedback.c) places the load-headroom stages from it, selecting the device at once under `offload`.
-- [`src/gpu-palette.c`](../../src/gpu-palette.c), [`src/gpu-dequant.c`](../../src/gpu-dequant.c), [`src/progressive.c`](../../src/progressive.c) and [`src/progressive-gpu.c`](../../src/progressive-gpu.c) apply the size thresholds and fallback rules.
+- [`src/gpu-palette.c`](../../src/gpu-palette.c), [`src/gpu-dequant.c`](../../src/gpu-dequant.c), [`src/progressive.c`](../../src/progressive.c) and [`src/progressive-repair.c`](../../src/progressive-repair.c) apply the size thresholds and fallback rules.
 - [`src/filter-sample.c`](../../src/filter-sample.c), [`src/palette-common-merge.c`](../../src/palette-common-merge.c) and [`src/palette-kmeans-build.c`](../../src/palette-kmeans-build.c) apply the sampling, Ward and k-means checks.
 - [`src/encoder-core-indexed.inc.h`](../../src/encoder-core-indexed.inc.h) admits GPU body spelling; [`src/encoder.c`](../../src/encoder.c) resolves byte application and the body threshold.
 

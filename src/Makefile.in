@@ -118,7 +118,7 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-gpu-vulkan.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/progressive-gpu-vulkan.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/progressive-repair-vulkan-float32.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-palette-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-lso2-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-fs-vulkan-8bit.c \
@@ -187,7 +187,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal-float32-refine.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-metal.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/progressive-gpu-metal.m
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/progressive-repair-metal-float32.m
 
 @HAVE_CLIPBOARD_MACOS_APPKIT_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__append_9 = \
 @HAVE_CLIPBOARD_MACOS_APPKIT_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/clipboard_macos.m
@@ -676,7 +676,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/lookup-policy-blockcull-metal-8bit-host.inc.h \
 	$(srcdir)/gpu-lookup-metal.h \
 	$(srcdir)/dither-lookup-preparer.inc.h \
-	$(srcdir)/progressive-gpu.c $(srcdir)/progressive-gpu.h \
+	$(srcdir)/progressive-repair.c $(srcdir)/progressive-gpu.h \
+	$(srcdir)/progressive-repair-metal-float32.h \
+	$(srcdir)/progressive-repair-vulkan-float32.h \
 	$(srcdir)/gpu-palette.h $(srcdir)/gpu-statistics.h \
 	$(srcdir)/bluenoise_64x64.h $(srcdir)/timeline-logger.c \
 	$(srcdir)/timeline-logger.h $(srcdir)/timeline-writer.c \
@@ -808,7 +810,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/filter-sample-vulkan.c \
 	$(srcdir)/retained-plane-vulkan.c \
 	$(srcdir)/encoder-body-gpu-vulkan.c \
-	$(srcdir)/progressive-gpu-vulkan.c \
+	$(srcdir)/progressive-repair-vulkan-float32.c \
 	$(srcdir)/gpu-palette-vulkan.c \
 	$(srcdir)/dither-policy-lso2-vulkan-8bit.c \
 	$(srcdir)/dither-policy-fs-vulkan-8bit.c \
@@ -874,8 +876,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-kmeans-metal-float32-refine.m \
 	$(srcdir)/palette-heckbert-metal-8bit.m \
 	$(srcdir)/palette-ward-metal.m \
-	$(srcdir)/progressive-gpu-metal.m $(srcdir)/clipboard_macos.m \
-	$(srcdir)/clipboard_carbon.c \
+	$(srcdir)/progressive-repair-metal-float32.m \
+	$(srcdir)/clipboard_macos.m $(srcdir)/clipboard_carbon.c \
 	$(srcdir)/dither-diffusion-webgpu.c \
 	$(srcdir)/encoder-body-gpu-webgpu.c \
 	$(srcdir)/filter-sample-webgpu.c \
@@ -894,7 +896,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-gpu-vulkan.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-gpu-vulkan.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-repair-vulkan-float32.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-fs-vulkan-8bit.lo \
@@ -961,7 +963,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal-float32-refine.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-metal.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-gpu-metal.lo
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-repair-metal-float32.lo
 @HAVE_CLIPBOARD_MACOS_APPKIT_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_4 = libsixel_la-clipboard_macos.lo
 @HAVE_CLIPBOARD_MACOS_CARBON_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_5 = libsixel_la-clipboard_carbon.lo
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_6 = libsixel_la-dither-diffusion-webgpu.lo \
@@ -1159,7 +1161,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-certlut-webgpu-8bit.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-gpu-select.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-policy-gpu-compat.lo \
-@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-gpu.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-repair.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-timeline-logger.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-timeline-writer.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-colorspace.lo \
@@ -1628,13 +1630,13 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-presentation.Plo \
 	./$(DEPDIR)/libsixel_la-probe.Plo \
 	./$(DEPDIR)/libsixel_la-progressive-apply.Plo \
-	./$(DEPDIR)/libsixel_la-progressive-gpu-metal.Plo \
-	./$(DEPDIR)/libsixel_la-progressive-gpu-vulkan.Plo \
-	./$(DEPDIR)/libsixel_la-progressive-gpu.Plo \
 	./$(DEPDIR)/libsixel_la-progressive-ladder.Plo \
 	./$(DEPDIR)/libsixel_la-progressive-measure.Plo \
 	./$(DEPDIR)/libsixel_la-progressive-palette.Plo \
 	./$(DEPDIR)/libsixel_la-progressive-predict.Plo \
+	./$(DEPDIR)/libsixel_la-progressive-repair-metal-float32.Plo \
+	./$(DEPDIR)/libsixel_la-progressive-repair-vulkan-float32.Plo \
+	./$(DEPDIR)/libsixel_la-progressive-repair.Plo \
 	./$(DEPDIR)/libsixel_la-progressive-select.Plo \
 	./$(DEPDIR)/libsixel_la-progressive-video.Plo \
 	./$(DEPDIR)/libsixel_la-progressive.Plo \
@@ -2168,8 +2170,8 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/encoder-body-gpu.glsl \
     $(srcdir)/encoder-body-emit-gpu.glsl \
     $(srcdir)/encoder-body-copy-gpu.glsl \
-    $(srcdir)/progressive-gpu-scan.glsl \
-    $(srcdir)/progressive-gpu-lookup.glsl
+    $(srcdir)/progressive-repair-vulkan-float32-scan.glsl \
+    $(srcdir)/progressive-repair-vulkan-float32-lookup.glsl
 
 SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
     $(srcdir)/gpu-lookup-builder-prefix.glsl \
@@ -2236,7 +2238,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-filter-sample-vulkan.lo \
     libsixel_la-retained-plane-vulkan.lo \
     libsixel_la-encoder-body-gpu-vulkan.lo \
-    libsixel_la-progressive-gpu-vulkan.lo \
+    libsixel_la-progressive-repair-vulkan-float32.lo \
     libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
     libsixel_la-dither-policy-none-vulkan-8bit.lo \
     libsixel_la-dither-policy-a-dither-vulkan-8bit.lo \
@@ -2849,8 +2851,10 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/lookup-policy-blockcull-metal-8bit-host.inc.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-lookup-metal.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-lookup-preparer.inc.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/progressive-gpu.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/progressive-repair.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/progressive-gpu.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/progressive-repair-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/progressive-repair-vulkan-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-palette.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-statistics.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/bluenoise_64x64.h \
@@ -3349,6 +3353,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/palette-heckbert-vulkan-8bit.h \
     $(srcdir)/palette-kmeans-metal-float32-refine.h \
     $(srcdir)/palette-kmeans-vulkan-float32-refine.h \
+    $(srcdir)/progressive-repair-metal-float32.h \
+    $(srcdir)/progressive-repair-vulkan-float32.h \
     $(srcdir)/loader-manager.h \
     $(srcdir)/timeline-logger.h \
     $(srcdir)/lookup-policy-blockcull-metal-float32.h \
@@ -3894,13 +3900,13 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-presentation.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-probe.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-apply.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-gpu-metal.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-gpu-vulkan.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-gpu.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-ladder.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-measure.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-palette.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-predict.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-repair-metal-float32.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-repair-vulkan-float32.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-repair.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-select.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive-video.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-progressive.Plo@am__quote@ # am--include-marker
@@ -5331,12 +5337,12 @@ libsixel_la-lookup-policy-gpu-compat.lo: lookup-policy-gpu-compat.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-policy-gpu-compat.lo `test -f 'lookup-policy-gpu-compat.c' || echo '$(srcdir)/'`lookup-policy-gpu-compat.c
 
-libsixel_la-progressive-gpu.lo: progressive-gpu.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-progressive-gpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-progressive-gpu.Tpo -c -o libsixel_la-progressive-gpu.lo `test -f 'progressive-gpu.c' || echo '$(srcdir)/'`progressive-gpu.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-progressive-gpu.Tpo $(DEPDIR)/libsixel_la-progressive-gpu.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='progressive-gpu.c' object='libsixel_la-progressive-gpu.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-progressive-repair.lo: progressive-repair.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-progressive-repair.lo -MD -MP -MF $(DEPDIR)/libsixel_la-progressive-repair.Tpo -c -o libsixel_la-progressive-repair.lo `test -f 'progressive-repair.c' || echo '$(srcdir)/'`progressive-repair.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-progressive-repair.Tpo $(DEPDIR)/libsixel_la-progressive-repair.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='progressive-repair.c' object='libsixel_la-progressive-repair.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-progressive-gpu.lo `test -f 'progressive-gpu.c' || echo '$(srcdir)/'`progressive-gpu.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-progressive-repair.lo `test -f 'progressive-repair.c' || echo '$(srcdir)/'`progressive-repair.c
 
 libsixel_la-timeline-logger.lo: timeline-logger.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-timeline-logger.lo -MD -MP -MF $(DEPDIR)/libsixel_la-timeline-logger.Tpo -c -o libsixel_la-timeline-logger.lo `test -f 'timeline-logger.c' || echo '$(srcdir)/'`timeline-logger.c
@@ -6094,12 +6100,12 @@ libsixel_la-encoder-body-gpu-vulkan.lo: encoder-body-gpu-vulkan.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-encoder-body-gpu-vulkan.lo `test -f 'encoder-body-gpu-vulkan.c' || echo '$(srcdir)/'`encoder-body-gpu-vulkan.c
 
-libsixel_la-progressive-gpu-vulkan.lo: progressive-gpu-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-progressive-gpu-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-progressive-gpu-vulkan.Tpo -c -o libsixel_la-progressive-gpu-vulkan.lo `test -f 'progressive-gpu-vulkan.c' || echo '$(srcdir)/'`progressive-gpu-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-progressive-gpu-vulkan.Tpo $(DEPDIR)/libsixel_la-progressive-gpu-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='progressive-gpu-vulkan.c' object='libsixel_la-progressive-gpu-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-progressive-repair-vulkan-float32.lo: progressive-repair-vulkan-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-progressive-repair-vulkan-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-progressive-repair-vulkan-float32.Tpo -c -o libsixel_la-progressive-repair-vulkan-float32.lo `test -f 'progressive-repair-vulkan-float32.c' || echo '$(srcdir)/'`progressive-repair-vulkan-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-progressive-repair-vulkan-float32.Tpo $(DEPDIR)/libsixel_la-progressive-repair-vulkan-float32.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='progressive-repair-vulkan-float32.c' object='libsixel_la-progressive-repair-vulkan-float32.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-progressive-gpu-vulkan.lo `test -f 'progressive-gpu-vulkan.c' || echo '$(srcdir)/'`progressive-gpu-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-progressive-repair-vulkan-float32.lo `test -f 'progressive-repair-vulkan-float32.c' || echo '$(srcdir)/'`progressive-repair-vulkan-float32.c
 
 libsixel_la-gpu-palette-vulkan.lo: gpu-palette-vulkan.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-gpu-palette-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-gpu-palette-vulkan.Tpo -c -o libsixel_la-gpu-palette-vulkan.lo `test -f 'gpu-palette-vulkan.c' || echo '$(srcdir)/'`gpu-palette-vulkan.c
@@ -6636,12 +6642,12 @@ libsixel_la-palette-ward-metal.lo: palette-ward-metal.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-ward-metal.lo `test -f 'palette-ward-metal.m' || echo '$(srcdir)/'`palette-ward-metal.m
 
-libsixel_la-progressive-gpu-metal.lo: progressive-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-progressive-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-progressive-gpu-metal.Tpo -c -o libsixel_la-progressive-gpu-metal.lo `test -f 'progressive-gpu-metal.m' || echo '$(srcdir)/'`progressive-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-progressive-gpu-metal.Tpo $(DEPDIR)/libsixel_la-progressive-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='progressive-gpu-metal.m' object='libsixel_la-progressive-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-progressive-repair-metal-float32.lo: progressive-repair-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-progressive-repair-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-progressive-repair-metal-float32.Tpo -c -o libsixel_la-progressive-repair-metal-float32.lo `test -f 'progressive-repair-metal-float32.m' || echo '$(srcdir)/'`progressive-repair-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-progressive-repair-metal-float32.Tpo $(DEPDIR)/libsixel_la-progressive-repair-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='progressive-repair-metal-float32.m' object='libsixel_la-progressive-repair-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-progressive-gpu-metal.lo `test -f 'progressive-gpu-metal.m' || echo '$(srcdir)/'`progressive-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-progressive-repair-metal-float32.lo `test -f 'progressive-repair-metal-float32.m' || echo '$(srcdir)/'`progressive-repair-metal-float32.m
 
 libsixel_la-clipboard_macos.lo: clipboard_macos.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-clipboard_macos.lo -MD -MP -MF $(DEPDIR)/libsixel_la-clipboard_macos.Tpo -c -o libsixel_la-clipboard_macos.lo `test -f 'clipboard_macos.m' || echo '$(srcdir)/'`clipboard_macos.m
@@ -7177,13 +7183,13 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-presentation.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-probe.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-apply.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-progressive-gpu-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-progressive-gpu-vulkan.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-progressive-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-ladder.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-measure.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-palette.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-predict.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-progressive-repair-metal-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-progressive-repair-vulkan-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-progressive-repair.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-select.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-video.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive.Plo
@@ -7602,13 +7608,13 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-presentation.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-probe.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-apply.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-progressive-gpu-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-progressive-gpu-vulkan.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-progressive-gpu.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-ladder.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-measure.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-palette.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-predict.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-progressive-repair-metal-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-progressive-repair-vulkan-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-progressive-repair.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-select.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive-video.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-progressive.Plo

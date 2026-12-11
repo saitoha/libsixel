@@ -203,6 +203,8 @@
 #include "palette-heckbert-vulkan-8bit.h"
 #include "palette-kmeans-metal-float32-refine.h"
 #include "palette-kmeans-vulkan-float32-refine.h"
+#include "progressive-repair-metal-float32.h"
+#include "progressive-repair-vulkan-float32.h"
 #include "loader-manager.h"
 #include "timeline-logger.h"
 #include "lookup-policy-blockcull-metal-float32.h"
@@ -1086,79 +1088,89 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_173 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_174 sixel_loader_manager_new
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_174 sixel_progressive_repair_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_174 0
 #endif
-#if 1
-# define SIXEL_FACTORY_CLASSID_CREATE_175 sixel_timeline_logger_factory_new
+#if HAVE_VULKAN
+# define SIXEL_FACTORY_CLASSID_CREATE_175 sixel_progressive_repair_vulkan_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_175 0
 #endif
-#if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_176 sixel_lookup_policy_blockcull_metal_float32_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_176 sixel_loader_manager_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_176 0
 #endif
-#if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_177 sixel_lookup_policy_5bit_metal_float32_new
+#if 1
+# define SIXEL_FACTORY_CLASSID_CREATE_177 sixel_timeline_logger_factory_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_177 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_178 sixel_lookup_policy_6bit_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_178 sixel_lookup_policy_blockcull_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_178 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_179 sixel_lookup_policy_gridlut_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_179 sixel_lookup_policy_5bit_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_179 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_180 sixel_lookup_policy_certlut_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_180 sixel_lookup_policy_6bit_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_180 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_181 sixel_lookup_policy_eytzinger_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_181 sixel_lookup_policy_gridlut_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_181 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_182 sixel_lookup_policy_vptree_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_182 sixel_lookup_policy_certlut_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_182 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_183 sixel_lookup_policy_rbc_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_183 sixel_lookup_policy_eytzinger_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_183 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_184 sixel_lookup_policy_mahalanobis_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_184 sixel_lookup_policy_vptree_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_184 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_185 sixel_lookup_policy_delaunay_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_185 sixel_lookup_policy_rbc_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_185 0
 #endif
 #if HAVE_METAL
-# define SIXEL_FACTORY_CLASSID_CREATE_186 sixel_lookup_policy_fhedt_metal_float32_new
+# define SIXEL_FACTORY_CLASSID_CREATE_186 sixel_lookup_policy_mahalanobis_metal_float32_new
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_186 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_187 sixel_lookup_policy_delaunay_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_187 0
+#endif
+#if HAVE_METAL
+# define SIXEL_FACTORY_CLASSID_CREATE_188 sixel_lookup_policy_fhedt_metal_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_188 0
 #endif
 struct sixel_factory_classid_entry {
     char const *name;
     sixel_factory_class_new_fn create;
 };
 
-#define TOTAL_KEYWORDS 186
+#define TOTAL_KEYWORDS 188
 #define MIN_WORD_LENGTH 9
-#define MAX_WORD_LENGTH 32
+#define MAX_WORD_LENGTH 33
 #define MIN_HASH_VALUE 22
 #define MAX_HASH_VALUE 348
 /* maximum key range = 327, duplicates = 0 */
@@ -1179,15 +1191,15 @@ sixel_factory_classid_hash (register const char *str, register unsigned int len)
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
-      349, 349, 349, 349, 349,  84,   5,   4, 349, 127,
+      349, 349, 349, 349, 349, 113,   5,   2, 349, 125,
        65,  93, 349, 186,  90, 349,  49, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349,   2,  13,   6,
-       29,   3,  33,  43,   3,  12,  47, 102,   2,  72,
-       49,  20, 103,   5,   3,  49,   2,  86, 138, 132,
-       77, 349, 129, 349, 349, 349, 349, 349, 349, 349,
+       29,   3,  33,  43,   6,  12,  47, 102,   2,  72,
+       49,  20, 111,   5,   3,  49,   2,  86, 138,  50,
+       75, 349, 129, 349, 349, 349, 349, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
       349, 349, 349, 349, 349, 349, 349, 349, 349, 349,
@@ -1259,7 +1271,7 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"lookup/certlut.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_13},
     {"lookup/certlut.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_14},
     {"", 0},
-    {"lookup/certlut.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_180},
+    {"lookup/certlut.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_182},
     {"", 0}, {"", 0},
     {"lookup/rbc.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_39},
     {"", 0},
@@ -1272,16 +1284,17 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"loader/libtiff", SIXEL_FACTORY_CLASSID_CREATE_157},
     {"loader/gd", SIXEL_FACTORY_CLASSID_CREATE_151},
     {"", 0},
-    {"lookup/rbc.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_183},
+    {"lookup/rbc.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_185},
     {"lookup/delaunay.8bit", SIXEL_FACTORY_CLASSID_CREATE_47},
     {"lookup/rbc.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_41},
     {"", 0},
     {"lookup/delaunay.float32", SIXEL_FACTORY_CLASSID_CREATE_48},
-    {"", 0}, {"", 0},
+    {"", 0},
+    {"loader/wic", SIXEL_FACTORY_CLASSID_CREATE_160},
     {"lookup/delaunay.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_49},
     {"loader/librsvg", SIXEL_FACTORY_CLASSID_CREATE_156},
     {"", 0},
-    {"lookup/delaunay.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_185},
+    {"lookup/delaunay.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_187},
     {"", 0},
     {"dither/a_dither.8bit", SIXEL_FACTORY_CLASSID_CREATE_143},
     {"", 0}, {"", 0},
@@ -1307,7 +1320,7 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"dither/bluenoise.8bit", SIXEL_FACTORY_CLASSID_CREATE_147},
     {"dither/atkinson.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_120},
     {"lookup/none.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_67},
-    {"loader/manager", SIXEL_FACTORY_CLASSID_CREATE_174},
+    {"loader/manager", SIXEL_FACTORY_CLASSID_CREATE_176},
     {"dither/atkinson.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_79},
     {"lookup/gridlut.8bit", SIXEL_FACTORY_CLASSID_CREATE_52},
     {"", 0}, {"", 0},
@@ -1319,7 +1332,7 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"lookup/gridlut.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_54},
     {"lookup/gridlut.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_55},
     {"lookup/delaunay.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_51},
-    {"lookup/gridlut.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_179},
+    {"lookup/gridlut.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_181},
     {"dither/stucki.8bit", SIXEL_FACTORY_CLASSID_CREATE_104},
     {"loader/libjpeg", SIXEL_FACTORY_CLASSID_CREATE_154},
     {"", 0},
@@ -1332,18 +1345,18 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"dither/lso2.float32", SIXEL_FACTORY_CLASSID_CREATE_142},
     {"dither/stucki.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_126},
     {"dither/none.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_70},
-    {"loader/libpng", SIXEL_FACTORY_CLASSID_CREATE_155},
+    {"", 0},
     {"dither/stucki.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_81},
-    {"diagnostics/timeline-logger", SIXEL_FACTORY_CLASSID_CREATE_175},
+    {"diagnostics/timeline-logger", SIXEL_FACTORY_CLASSID_CREATE_177},
     {"lookup/6bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_6},
-    {"lookup/6bit.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_178},
+    {"lookup/6bit.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_180},
     {"dither/lso2.8bit", SIXEL_FACTORY_CLASSID_CREATE_141},
     {"dither/lso2.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_86},
     {"dither/fs.8bit", SIXEL_FACTORY_CLASSID_CREATE_98},
-    {"image/chunk", SIXEL_FACTORY_CLASSID_CREATE_167},
+    {"loader/libpng", SIXEL_FACTORY_CLASSID_CREATE_155},
     {"lookup/none.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_69},
     {"lookup/fhedt.8bit", SIXEL_FACTORY_CLASSID_CREATE_21},
-    {"", 0},
+    {"image/chunk", SIXEL_FACTORY_CLASSID_CREATE_167},
     {"lookup/6bit.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_8},
     {"dither/atkinson.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_122},
     {"dither/lso2.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_114},
@@ -1351,21 +1364,22 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"lookup/blockcull.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_64},
     {"lookup/blockcull.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_65},
     {"lookup/mono-lightbg.float32", SIXEL_FACTORY_CLASSID_CREATE_34},
-    {"lookup/blockcull.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_176},
+    {"lookup/blockcull.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_178},
     {"lookup/blockcull.8bit", SIXEL_FACTORY_CLASSID_CREATE_62},
-    {"lookup/certlut.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_15},
-    {"", 0},
     {"dither/x_dither.8bit", SIXEL_FACTORY_CLASSID_CREATE_145},
-    {"loader/wic", SIXEL_FACTORY_CLASSID_CREATE_160},
-    {"loader/gnome-thumbnailer", SIXEL_FACTORY_CLASSID_CREATE_153},
-    {"dither/x_dither.float32", SIXEL_FACTORY_CLASSID_CREATE_146},
-    {"processing/palette-apply", SIXEL_FACTORY_CLASSID_CREATE_162},
-    {"lookup/blockcull.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_66},
-    {"dither/x_dither.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_90},
     {"", 0},
-    {"lookup/blockcull.float32", SIXEL_FACTORY_CLASSID_CREATE_63},
+    {"lookup/fhedt.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_25},
+    {"dither/x_dither.float32", SIXEL_FACTORY_CLASSID_CREATE_146},
+    {"loader/gnome-thumbnailer", SIXEL_FACTORY_CLASSID_CREATE_153},
+    {"", 0},
+    {"dither/x_dither.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_90},
+    {"lookup/blockcull.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_66},
+    {"lookup/certlut.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_15},
     {"dither/x_dither.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_76},
-    {"", 0}, {"", 0},
+    {"lookup/blockcull.float32", SIXEL_FACTORY_CLASSID_CREATE_63},
+    {"", 0},
+    {"processing/palette-apply", SIXEL_FACTORY_CLASSID_CREATE_162},
+    {"", 0},
     {"lookup/mono-darkbg.float32", SIXEL_FACTORY_CLASSID_CREATE_32},
     {"dither/none.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_72},
     {"", 0},
@@ -1389,20 +1403,22 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"dither/sierra2.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_84},
     {"lookup/vptree.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_44},
     {"dither/burkes.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_129},
-    {"", 0},
-    {"lookup/vptree.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_182},
+    {"loader/libwebp", SIXEL_FACTORY_CLASSID_CREATE_158},
+    {"lookup/vptree.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_184},
     {"dither/burkes.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_82},
     {"lookup/fhedt.float32", SIXEL_FACTORY_CLASSID_CREATE_22},
-    {"lookup/ordered.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_61},
+    {"", 0},
     {"lookup/mahalanobis.float32", SIXEL_FACTORY_CLASSID_CREATE_27},
     {"dither/jajuni.8bit", SIXEL_FACTORY_CLASSID_CREATE_102},
-    {"codec/encoder-core", SIXEL_FACTORY_CLASSID_CREATE_164},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"", 0}, {"", 0},
+    {"dither/fs.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_119},
     {"dither/x_dither.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_92},
+    {"", 0},
+    {"lookup/ordered.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_61},
     {"dither/atkinson.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_121},
     {"dither/sierra3.8bit", SIXEL_FACTORY_CLASSID_CREATE_112},
     {"", 0},
-    {"lookup/fhedt.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_186},
+    {"lookup/fhedt.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_188},
     {"dither/jajuni.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_123},
     {"lookup/mahalanobis.8bit", SIXEL_FACTORY_CLASSID_CREATE_26},
     {"dither/sierra3.float32", SIXEL_FACTORY_CLASSID_CREATE_113},
@@ -1412,45 +1428,48 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"dither/sierra3.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_139},
     {"dither/stucki.float32", SIXEL_FACTORY_CLASSID_CREATE_105},
     {"dither/sierra3.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_85},
-    {"lookup/gridlut.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_56},
+    {"lookup/mahalanobis.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_30},
     {"lookup/eytzinger.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_18},
     {"lookup/eytzinger.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_19},
     {"lookup/fhedt.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_23},
-    {"lookup/eytzinger.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_181},
+    {"lookup/eytzinger.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_183},
     {"lookup/eytzinger.8bit", SIXEL_FACTORY_CLASSID_CREATE_16},
     {"lookup/5bit.float32", SIXEL_FACTORY_CLASSID_CREATE_2},
     {"lookup/none.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_68},
-    {"codec/encoder-core.ormode", SIXEL_FACTORY_CLASSID_CREATE_166},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"lookup/gridlut.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_56},
+    {"", 0},
+    {"codec/encoder-core", SIXEL_FACTORY_CLASSID_CREATE_164},
+    {"", 0}, {"", 0},
     {"lookup/eytzinger.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_20},
     {"lookup/5bit.8bit", SIXEL_FACTORY_CLASSID_CREATE_1},
-    {"lookup/5bit.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_177},
+    {"lookup/5bit.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_179},
     {"lookup/eytzinger.float32", SIXEL_FACTORY_CLASSID_CREATE_17},
     {"lookup/vptree.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_45},
     {"dither/burkes.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_130},
-    {"loader/gdk-pixbuf2", SIXEL_FACTORY_CLASSID_CREATE_152},
-    {"lookup/fhedt.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_25},
-    {"lookup/mahalanobis.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_28},
-    {"dither/sierra1.8bit", SIXEL_FACTORY_CLASSID_CREATE_108},
-    {"lookup/5bit.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_3},
-    {"lookup/mahalanobis.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_184},
     {"", 0},
-    {"lookup/fhedt.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_24},
+    {"dither/sierra1.8bit", SIXEL_FACTORY_CLASSID_CREATE_108},
+    {"lookup/mahalanobis.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_28},
+    {"", 0},
+    {"lookup/5bit.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_3},
+    {"lookup/mahalanobis.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_186},
     {"dither/sierra1.float32", SIXEL_FACTORY_CLASSID_CREATE_109},
-    {"", 0}, {"", 0},
+    {"lookup/fhedt.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_24},
+    {"", 0},
     {"dither/sierra1.metal.8bit", SIXEL_FACTORY_CLASSID_CREATE_132},
     {"dither/sierra1.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_133},
     {"", 0},
     {"dither/sierra1.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_83},
+    {"", 0}, {"", 0},
     {"dither/none.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_71},
     {"", 0},
     {"dither/jajuni.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_124},
-    {"codec/encoder-core.normal", SIXEL_FACTORY_CLASSID_CREATE_165},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"codec/encoder-core.ormode", SIXEL_FACTORY_CLASSID_CREATE_166},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"dither/x_dither.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_91},
-    {"", 0},
+    {"", 0}, {"", 0},
+    {"loader/gdk-pixbuf2", SIXEL_FACTORY_CLASSID_CREATE_152},
     {"lookup/6bit.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_9},
-    {"loader/libwebp", SIXEL_FACTORY_CLASSID_CREATE_158},
+    {"", 0},
     {"dither/lso2.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_115},
     {"", 0}, {"", 0},
     {"quant/kmeans.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_172},
@@ -1463,30 +1482,30 @@ static const struct sixel_factory_classid_entry sixel_factory_classid_wordlist[]
     {"", 0},
     {"lookup/5bit.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_5},
     {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"dither/fs.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_119},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"dither/sierra2.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_137},
-    {"", 0}, {"", 0},
+    {"progressive/repair.metal.float32", SIXEL_FACTORY_CLASSID_CREATE_174},
+    {"codec/encoder-core.normal", SIXEL_FACTORY_CLASSID_CREATE_165},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"dither/jajuni.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_125},
     {"", 0}, {"", 0},
     {"dither/jajuni.float32", SIXEL_FACTORY_CLASSID_CREATE_103},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"lookup/mahalanobis.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_30},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"", 0},
+    {"dither/sierra2.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_137},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"lookup/mahalanobis.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_29},
     {"", 0}, {"", 0},
     {"quant/kmeans.vulkan.float32", SIXEL_FACTORY_CLASSID_CREATE_173},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"dither/sierra3.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_140},
     {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"dither/fs.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_118},
     {"", 0},
+    {"progressive/repair.vulkan.float32", SIXEL_FACTORY_CLASSID_CREATE_175},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"dither/sierra1.webgpu.8bit", SIXEL_FACTORY_CLASSID_CREATE_134},
-    {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0}, {"", 0},
-    {"", 0},
+    {"", 0}, {"", 0}, {"", 0}, {"", 0},
     {"lookup/5bit.vulkan.8bit", SIXEL_FACTORY_CLASSID_CREATE_4}
   };
 
