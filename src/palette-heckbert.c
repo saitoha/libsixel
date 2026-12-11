@@ -70,7 +70,8 @@
 #include "palette-common-merge.h"
 #include "palette-common-snap.h"
 #include "palette-heckbert.h"
-#include "palette-heckbert-gpu.h"
+#include "palette-heckbert-metal-8bit.h"
+#include "palette-heckbert-vulkan-8bit.h"
 #include "palette-private.h"
 #include "pixelformat.h"
 #include "status.h"
@@ -3092,7 +3093,7 @@ typedef struct sixel_palette_heckbert_colormap_request {
 } sixel_palette_heckbert_colormap_request_t;
 
 #if defined(HAVE_METAL) || defined(HAVE_VULKAN)
-/* Solve every split with the quant/heckbert.gpu component. On success the
+/* Solve every split with the build's Heckbert GPU component. On success the
  * table holds the boxes' entries in box order and bv the boxes in sumcompare
  * order, as the CPU loop leaves them. FEATURE_ERROR leaves both untouched so
  * the caller can solve on the CPU. */
@@ -3130,8 +3131,14 @@ sixel_palette_heckbert_solve_gpu(tupletable2 const colorfreqtable,
         return status;
     }
     factory = (sixel_factory_t *)service;
-    status = factory->vtbl->create(factory, "quant/heckbert.gpu", allocator,
-        (void **)&solver);
+    /* Metal serves when built; Vulkan otherwise. */
+    status = factory->vtbl->create(factory,
+#if defined(HAVE_METAL)
+        "quant/heckbert.metal.8bit",
+#else
+        "quant/heckbert.vulkan.8bit",
+#endif
+        allocator, (void **)&solver);
     factory->vtbl->unref(factory);
     if (SIXEL_FAILED(status)) {
         return status;
@@ -3338,7 +3345,7 @@ mediancut(tupletable2 const colorfreqtable,
             working_colors <= 256U
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
             && (gpu_policy == SIXEL_GPU_POLICY_FORCE ||
-                sixel_palette_heckbert_gpu_vulkan_choose(gpu_policy))
+                sixel_palette_heckbert_vulkan_8bit_choose(gpu_policy))
 #endif
             ) {
         status = sixel_palette_heckbert_solve_gpu(colorfreqtable,

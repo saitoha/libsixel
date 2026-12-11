@@ -723,7 +723,7 @@ sixel_kmeans_metal_refine(sixel_kmeans_gpu_request_t const *request,
 }
 /* Assemble the Lloyd and selected quantizer programs. */
 static char const *const sixel_hb_resident_source[] = {
-#include <generated-metal/palette-heckbert-gpu-shader.inc.h>
+#include <generated-metal/palette-heckbert-metal-8bit-shader.inc.h>
 };
 
 static char const *const sixel_km_resident_sources[] = {

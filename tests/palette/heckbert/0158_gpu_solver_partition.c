@@ -9,7 +9,8 @@
 #include <string.h>
 #include <sixel.h>
 #include <6cells.h>
-#include "src/palette-heckbert-gpu.h"
+#include "src/palette-heckbert-metal-8bit.h"
+#include "src/palette-heckbert-vulkan-8bit.h"
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
 #include "src/gpu-runtime-vulkan.h"
 #include "src/palette-resident-vulkan.h"
@@ -175,9 +176,15 @@ test_gpu_solver_partition(int argc, char **argv)
         goto end;
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         goto end;
-    if (sixel_palette_heckbert_gpu_new(allocator, (void **)&solver)
+#if defined(HAVE_METAL)
+    if (sixel_palette_heckbert_metal_8bit_new(allocator, (void **)&solver)
             != SIXEL_OK)
         goto end;
+#else
+    if (sixel_palette_heckbert_vulkan_8bit_new(allocator, (void **)&solver)
+            != SIXEL_OK)
+        goto end;
+#endif
 
     partition_fill(&c, PARTITION_COUNT, 0u);
     partition_request(&c, PARTITION_COUNT, axis_weights, &request);

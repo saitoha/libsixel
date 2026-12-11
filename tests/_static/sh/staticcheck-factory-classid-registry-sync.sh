@@ -199,7 +199,8 @@ if ! awk -f "$generator" \
 	    "$src_root"/src/chunk.h \
 	    "$src_root"/src/frame.h \
 	    "$src_root"/src/palette.h \
-	    "$src_root"/src/palette-heckbert-gpu.h \
+	    "$src_root"/src/palette-heckbert-metal-8bit.h \
+	    "$src_root"/src/palette-heckbert-vulkan-8bit.h \
 	    "$src_root"/src/loader-manager.h \
     "$src_root"/src/timeline-logger.h \
     "$src_root"/src/lookup-policy-blockcull-metal-float32.h \

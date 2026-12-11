@@ -24,7 +24,7 @@ END {
     exit !(width && reduction && !fixed && pipeline && aligned && bounded &&
         validated && published && !unchecked)
 }
-' "$1/src/palette-heckbert-gpu.metal" "$1/src/palette-heckbert-gpu-metal.m" || {
+' "$1/src/palette-heckbert-metal-8bit.metal" "$1/src/palette-heckbert-metal-8bit.m" || {
     echo 'not ok 1 - Metal Heckbert solver respects SIMD width and validates its result'
     exit 0
 }

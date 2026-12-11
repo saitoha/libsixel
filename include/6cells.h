@@ -1452,8 +1452,16 @@ struct sixel_heckbert_solver_interface {
 
 /*
  * IDL coclass:
- * [classid("quant/heckbert.gpu")]
- * coclass palette_heckbert_gpu {
+ * [classid("quant/heckbert.metal.8bit")]
+ * coclass palette_heckbert_metal_8bit {
+ *     [default] interface heckbert_solver;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("quant/heckbert.vulkan.8bit")]
+ * coclass palette_heckbert_vulkan_8bit {
  *     [default] interface heckbert_solver;
  * };
  */
