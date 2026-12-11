@@ -515,9 +515,17 @@ png_chrm_supports_binary32(void)
     FLT_MAX_EXP != 128 || FLT_MIN_EXP != -125
     return 0;
 #endif
+#if defined(HAVE_MSVC)
+    /* Check the ABI before reinterpreting the float's representation. */
+# pragma warning(push)
+# pragma warning(disable: 4127)
+#endif
     if (sizeof(float) != sizeof(encoded)) {
         return 0;
     }
+#if defined(HAVE_MSVC)
+# pragma warning(pop)
+#endif
     one = 1.0f;
     memcpy(&encoded, &one, sizeof(encoded));
     return encoded == UINT32_C(0x3f800000);

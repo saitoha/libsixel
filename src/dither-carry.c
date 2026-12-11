@@ -671,6 +671,11 @@ sixel_carry_rgb_##NAME(sixel_dither_policy_effective_t const *request, \
     return SIXEL_OK; \
 } \
 
+#if defined(HAVE_MSVC)
+/* Constant branches specialize each kernel's row count, taps, and mask. */
+# pragma warning(push)
+# pragma warning(disable: 4127)
+#endif
 SIXEL_CARRY_DEFINE(fs_0, 16, 2,
     SIXEL_CARRY_FS, 0, 0)
 SIXEL_CARRY_DEFINE(fs_1, 16, 2,
@@ -707,6 +712,9 @@ SIXEL_CARRY_DEFINE(perturb_0, 4096, 2,
     SIXEL_CARRY_PERTURB, 0, 1)
 SIXEL_CARRY_DEFINE(perturb_1, 4096, 2,
     SIXEL_CARRY_PERTURB, 1, 1)
+#if defined(HAVE_MSVC)
+# pragma warning(pop)
+#endif
 
 #undef SIXEL_CARRY_CANDIDATE
 #undef SIXEL_CARRY_DEFINE

@@ -20,7 +20,7 @@ MSVC maps `struct stat` to different concrete layouts depending on `_USE_32BIT_T
 
 Native thread creation uses `_beginthreadex`, not raw `CreateThread`, so CRT thread-local state is initialized. CPU feature detection may use MSVC intrinsics selected by `_M_AMD64` and `_M_X64`; these architecture macros are inventoried separately from platform selectors because they describe generated code, not a C runtime.
 
-Analyzer-driven initialization and casts should be retained when they make ownership or narrowing explicit. Do not turn an `/analyze` suppression into a semantic branch merely to silence a warning.
+Analyzer-driven initialization and casts should be retained when they make ownership or narrowing explicit. Do not turn an `/analyze` suppression into a semantic branch merely to silence a warning. MSVC's `/W4` also emits C4127 for intentional constant conditions such as `sizeof` ABI checks and macro-generated variants of the carry kernels and parallel decoder. The source suppresses C4127 at those checks and macro instantiations.
 
 ## Maintenance checklist
 

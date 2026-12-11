@@ -60,6 +60,9 @@ if ['msvc', 'clang-cl'].contains(cc.get_id()) and get_option('default_library') 
 endif
 fs = import('fs')
 conf = configuration_data()
+if cc.get_argument_syntax() == 'msvc'
+  conf.set('HAVE_MSVC', 1)
+endif
 if wasi_build
   conf.set('HAVE_WASI_API_H', 1)
 endif
