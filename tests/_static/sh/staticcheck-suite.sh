@@ -522,8 +522,6 @@ run_case_tap "staticcheck-lookup-backend-exports" \
     "$src_root/tests/_static/sh/staticcheck-lookup-backend-exports.sh" \
     "$src_root" || fail_and_exit $?
 
-    "$src_root" || fail_and_exit $?
-
 run_case_tap "staticcheck-markdown-inventory" \
     "$src_root/tests/_static/sh/staticcheck-markdown-inventory.sh" \
     "$src_root" || fail_and_exit $?
@@ -538,6 +536,10 @@ run_case_tap "staticcheck-c-declarations" \
 
 run_case_tap "staticcheck-markdown-wrap" \
     "$src_root/tests/_static/sh/staticcheck-markdown-wrap.sh" \
+    "$src_root" || fail_and_exit $?
+
+run_case_tap "staticcheck-gpu-naming" \
+    "$src_root/tests/_static/sh/staticcheck-gpu-naming.sh" \
     "$src_root" || fail_and_exit $?
 
 run_case_tap "staticcheck-public-compat" \
