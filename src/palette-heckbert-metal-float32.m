@@ -13,7 +13,7 @@
 #include "compat_stub.h"
 #include "colorspace.h"
 #include "threading.h"
-#include "encoder-body-gpu-metal.h"
+#include "encoder-body-metal-8bit.h"
 #include "filter-colors-metal-float32.h"
 #include "gpu-palette.h"
 #include "gpu-runtime-metal.h"

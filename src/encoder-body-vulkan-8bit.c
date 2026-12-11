@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Vulkan span composition and optional spelling for encoder-body-gpu.h. */
+/* Vulkan span composition and optional spelling for encoder-body-device.h. */
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
@@ -9,20 +9,20 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 #include "planner-feedback.h"
 #include "gpu-compute-vulkan.h"
 #include "gpu-palette-vulkan.h"
 #include "palette-resident-vulkan.h"
 
 static char const *const body_source[] = {
-#include "generated-vulkan/encoder-body-gpu-shader.inc.h"
+#include "generated-vulkan/encoder-body-vulkan-8bit-shader.inc.h"
 };
 static char const *const emit_source[] = {
-#include "generated-vulkan/encoder-body-emit-gpu-shader.inc.h"
+#include "generated-vulkan/encoder-body-vulkan-8bit-emit-shader.inc.h"
 };
 static char const *const copy_source[] = {
-#include "generated-vulkan/encoder-body-copy-gpu-shader.inc.h"
+#include "generated-vulkan/encoder-body-vulkan-8bit-copy-shader.inc.h"
 };
 enum {
     BR_CLASSIFY, BR_SPANS, BR_LOCAL, BR_PREFIX, BR_OFFSETS, BR_LENGTHS,
@@ -53,7 +53,7 @@ typedef struct sixel_body_gpu_emit_params {
  * 48 KiB workgroup budget. Larger bands use its serial order stage. */
 #define SIXEL_BODY_GROUP_NODES 2048U
 
-/* Binding order of encoder-body-gpu.glsl. */
+/* Binding order of encoder-body-vulkan-8bit.glsl. */
 enum {
     BODY_OCCUPANCY, BODY_COUNTS, BODY_WIDTHS, BODY_NODE_FIRST,
     BODY_MAP_FIRST, BODY_NODES, BODY_MAP, BODY_INDEXES, BODY_MASK,
@@ -65,7 +65,7 @@ enum {
 };
 #define BODY_SPAN_BINDINGS (BODY_FIRST_SEEN + 1)
 
-/* Binding order of encoder-body-emit-gpu.glsl. */
+/* Binding order of encoder-body-vulkan-8bit-emit.glsl. */
 static int const body_emit_slots[] = {
     BODY_NODES, BODY_MAP, BODY_FIRST_SEEN, BODY_BAND_FIRST,
     BODY_LENGTHS, BODY_REGISTERS, BODY_COLUMNS, BODY_BITS, BODY_SORTED,

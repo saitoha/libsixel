@@ -65,7 +65,7 @@
 #include <sixel.h>
 #include "output.h"
 #include "colorspace.h"
-#include "decoder-gpu.h"
+#include "decoder-device.h"
 #include "decoder-image.h"
 #include "fromsixel-internal.h"
 #include "decoder-ormode.h"

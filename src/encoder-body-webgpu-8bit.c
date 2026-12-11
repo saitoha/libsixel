@@ -6,12 +6,12 @@
 #if defined(HAVE_WEBGPU) && !SIXEL_ENABLE_THREADS
 #include <emscripten.h>
 
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 #include "gpu-palette.h"
 #include "gpu-statistics.h"
 
 static char const *const webgpu_body_shader[] = {
-#include <encoder-body-webgpu-wgsl.inc.h>
+#include <encoder-body-webgpu-8bit-wgsl.inc.h>
 };
 
 /* Pipeline layouts are local to each stage so no stage needs more than

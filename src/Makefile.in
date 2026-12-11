@@ -106,7 +106,7 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__append_7 = \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-runtime-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-compute-vulkan.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-gpu-vulkan.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-dequant-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit.c \
@@ -117,7 +117,7 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-vulkan.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-gpu-vulkan.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/progressive-repair-vulkan-float32.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-palette-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-lso2-vulkan-8bit.c \
@@ -167,7 +167,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra2-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-lso2-metal-float32.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-gpu-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal-float32.m \
@@ -182,7 +182,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-float32.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-gpu-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal-float32-refine.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-metal-8bit.m \
@@ -197,7 +197,7 @@ host_triplet = @host@
 
 @WITH_SHEBANG_FILE_TRUE@am__append_11 = $(SIXEL_SHEBANG_STAMP)
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__append_12 = $(srcdir)/dither-diffusion-webgpu.c \
-@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@    $(srcdir)/encoder-body-gpu-webgpu.c \
+@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@    $(srcdir)/encoder-body-webgpu-8bit.c \
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@    $(srcdir)/filter-sample-webgpu.c \
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@    $(srcdir)/gpu-palette-webgpu.c
 
@@ -285,8 +285,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/output-factory.h $(srcdir)/encode-result.c \
 	$(srcdir)/encode-result.h $(srcdir)/retained-plane.c \
 	$(srcdir)/retained-plane-gpu.c $(srcdir)/retained-plane-gpu.h \
-	$(srcdir)/gpu-runtime-metal.h $(srcdir)/encoder-body-gpu.h \
-	$(srcdir)/encoder-body-gpu-metal.h \
+	$(srcdir)/gpu-runtime-metal.h $(srcdir)/encoder-body-device.h \
+	$(srcdir)/encoder-body-metal-8bit.h \
 	$(srcdir)/gpu-runtime-vulkan.h $(srcdir)/gpu-compute-vulkan.h \
 	$(srcdir)/gpu-palette-vulkan.h $(srcdir)/retained-plane-rows.c \
 	$(srcdir)/retained-plane-rows.h \
@@ -775,7 +775,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/planner-feedback.c $(srcdir)/planner-feedback.h \
 	$(srcdir)/decoder.c $(srcdir)/decoder.h \
 	$(srcdir)/decoder-parallel.c $(srcdir)/decoder-parallel.h \
-	$(srcdir)/decoder-gpu-chunks.h $(srcdir)/decoder-gpu.h \
+	$(srcdir)/decoder-chunks.inc.h $(srcdir)/decoder-device.h \
 	$(srcdir)/decoder-prescan.c $(srcdir)/decoder-prescan.h \
 	$(srcdir)/decoder-image.h $(srcdir)/fromsixel-internal.h \
 	$(srcdir)/decoder-ormode.h $(srcdir)/decoder-columns.h \
@@ -799,7 +799,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/rgblookup.h $(srcdir)/lso2.h \
 	$(srcdir)/quicklook_thumbnailing.m \
 	$(srcdir)/gpu-runtime-vulkan.c $(srcdir)/gpu-compute-vulkan.c \
-	$(srcdir)/decoder-gpu-vulkan.c $(srcdir)/gpu-dequant-vulkan.c \
+	$(srcdir)/decoder-vulkan-8bit.c $(srcdir)/gpu-dequant-vulkan.c \
 	$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 	$(srcdir)/scale-ycbcr-vulkan-8bit.c \
 	$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
@@ -809,7 +809,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-heckbert-vulkan-8bit.c \
 	$(srcdir)/filter-sample-vulkan.c \
 	$(srcdir)/retained-plane-vulkan.c \
-	$(srcdir)/encoder-body-gpu-vulkan.c \
+	$(srcdir)/encoder-body-vulkan-8bit.c \
 	$(srcdir)/progressive-repair-vulkan-float32.c \
 	$(srcdir)/gpu-palette-vulkan.c \
 	$(srcdir)/dither-policy-lso2-vulkan-8bit.c \
@@ -857,7 +857,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-sierra2-metal-float32.m \
 	$(srcdir)/dither-policy-sierra3-metal-float32.m \
 	$(srcdir)/dither-policy-lso2-metal-float32.m \
-	$(srcdir)/encoder-body-gpu-metal.m \
+	$(srcdir)/encoder-body-metal-8bit.m \
 	$(srcdir)/retained-plane-metal.m \
 	$(srcdir)/filter-sample-metal-8bit.m \
 	$(srcdir)/filter-sample-metal-float32.m \
@@ -872,20 +872,21 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
 	$(srcdir)/scale-ycbcr-metal-8bit.m \
 	$(srcdir)/scale-ycbcr-metal-float32.m \
-	$(srcdir)/decoder-gpu-metal.m $(srcdir)/palette-kmeans-metal.m \
+	$(srcdir)/decoder-metal-8bit.m \
+	$(srcdir)/palette-kmeans-metal.m \
 	$(srcdir)/palette-kmeans-metal-float32-refine.m \
 	$(srcdir)/palette-heckbert-metal-8bit.m \
 	$(srcdir)/palette-ward-metal.m \
 	$(srcdir)/progressive-repair-metal-float32.m \
 	$(srcdir)/clipboard_macos.m $(srcdir)/clipboard_carbon.c \
 	$(srcdir)/dither-diffusion-webgpu.c \
-	$(srcdir)/encoder-body-gpu-webgpu.c \
+	$(srcdir)/encoder-body-webgpu-8bit.c \
 	$(srcdir)/filter-sample-webgpu.c \
 	$(srcdir)/gpu-palette-webgpu.c
 @HAVE_QUICKLOOK_THUMBNAILING_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_1 = libsixel_la-quicklook_thumbnailing.lo
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_2 = libsixel_la-gpu-runtime-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-compute-vulkan.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-gpu-vulkan.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-dequant-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit.lo \
@@ -895,7 +896,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-vulkan.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-gpu-vulkan.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-repair-vulkan-float32.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
@@ -943,7 +944,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra2-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-lso2-metal-float32.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-gpu-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal-float32.lo \
@@ -958,7 +959,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-float32.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-gpu-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal-float32-refine.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-metal-8bit.lo \
@@ -967,7 +968,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_CLIPBOARD_MACOS_APPKIT_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_4 = libsixel_la-clipboard_macos.lo
 @HAVE_CLIPBOARD_MACOS_CARBON_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_5 = libsixel_la-clipboard_carbon.lo
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_6 = libsixel_la-dither-diffusion-webgpu.lo \
-@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-gpu-webgpu.lo \
+@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-webgpu.lo \
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-webgpu.lo
 @WANT_AMALGAMATED_LIB_FALSE@am_libsixel_la_OBJECTS =  \
@@ -1312,10 +1313,10 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-compat_stub.Plo \
 	./$(DEPDIR)/libsixel_la-components.Plo \
 	./$(DEPDIR)/libsixel_la-cpu.Plo \
-	./$(DEPDIR)/libsixel_la-decoder-gpu-metal.Plo \
-	./$(DEPDIR)/libsixel_la-decoder-gpu-vulkan.Plo \
+	./$(DEPDIR)/libsixel_la-decoder-metal-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-decoder-parallel.Plo \
 	./$(DEPDIR)/libsixel_la-decoder-prescan.Plo \
+	./$(DEPDIR)/libsixel_la-decoder-vulkan-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-decoder.Plo \
 	./$(DEPDIR)/libsixel_la-delta-residual.Plo \
 	./$(DEPDIR)/libsixel_la-dither-carry.Plo \
@@ -1415,9 +1416,9 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-dither.Plo \
 	./$(DEPDIR)/libsixel_la-drcs.Plo \
 	./$(DEPDIR)/libsixel_la-encode-result.Plo \
-	./$(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Plo \
-	./$(DEPDIR)/libsixel_la-encoder-body-gpu-vulkan.Plo \
-	./$(DEPDIR)/libsixel_la-encoder-body-gpu-webgpu.Plo \
+	./$(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-encoder-body-vulkan-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-encoder-body-webgpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-encoder-core-encode.Plo \
 	./$(DEPDIR)/libsixel_la-encoder-core-highcolor.Plo \
 	./$(DEPDIR)/libsixel_la-encoder-core.Plo \
@@ -2030,8 +2031,8 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-6bit-metal-8bit-resident.metal \
     $(srcdir)/filter-colors-metal-float32.metal \
     $(srcdir)/refresh-spatial-metal-float32.metal \
-    $(srcdir)/decoder-gpu.metal \
-    $(srcdir)/encoder-body-gpu.metal \
+    $(srcdir)/decoder-metal-8bit.metal \
+    $(srcdir)/encoder-body-metal-8bit.metal \
     $(srcdir)/palette-output-metal-float32.metal \
     $(srcdir)/lookup-policy-ordered-metal-8bit.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-fractional.metal \
@@ -2156,7 +2157,7 @@ SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-vulkan-8bit-prefix.gl
     $(srcdir)/dither-policy-sierra2-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra2-vulkan-8bit.glsl \
     $(srcdir)/dither-policy-sierra3-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra3-vulkan-8bit.glsl
 
-SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
+SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/gpu-dequant-fast4.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit.glsl \
@@ -2167,9 +2168,9 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/palette-ward-resident.glsl \
     $(srcdir)/palette-heckbert-vulkan-8bit.glsl \
     $(srcdir)/retained-plane-gpu.glsl \
-    $(srcdir)/encoder-body-gpu.glsl \
-    $(srcdir)/encoder-body-emit-gpu.glsl \
-    $(srcdir)/encoder-body-copy-gpu.glsl \
+    $(srcdir)/encoder-body-vulkan-8bit.glsl \
+    $(srcdir)/encoder-body-vulkan-8bit-emit.glsl \
+    $(srcdir)/encoder-body-vulkan-8bit-copy.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-scan.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-lookup.glsl
 
@@ -2227,7 +2228,7 @@ nodist_libsixel_la_SOURCES = $(SIXEL_METAL_FRAGMENTS) \
 # compile rule.
 SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-gpu-palette-vulkan.lo \
-    libsixel_la-decoder-gpu-vulkan.lo \
+    libsixel_la-decoder-vulkan-8bit.lo \
     libsixel_la-gpu-dequant-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
@@ -2237,7 +2238,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
     libsixel_la-filter-sample-vulkan.lo \
     libsixel_la-retained-plane-vulkan.lo \
-    libsixel_la-encoder-body-gpu-vulkan.lo \
+    libsixel_la-encoder-body-vulkan-8bit.lo \
     libsixel_la-progressive-repair-vulkan-float32.lo \
     libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
     libsixel_la-dither-policy-none-vulkan-8bit.lo \
@@ -2299,8 +2300,8 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-metal-8bit.lo \
     libsixel_la-scale-ycbcr-metal-float32.lo \
-    libsixel_la-decoder-gpu-metal.lo \
-    libsixel_la-encoder-body-gpu-metal.lo \
+    libsixel_la-decoder-metal-8bit.lo \
+    libsixel_la-encoder-body-metal-8bit.lo \
     libsixel_la-lookup-policy-ordered-metal-8bit.lo \
     libsixel_la-lookup-policy-none-metal-8bit.lo \
     libsixel_la-lookup-policy-eytzinger-metal-8bit.lo \
@@ -2378,8 +2379,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/retained-plane-gpu.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/retained-plane-gpu.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-runtime-metal.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encoder-body-gpu.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encoder-body-gpu-metal.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encoder-body-device.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encoder-body-metal-8bit.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-runtime-vulkan.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-compute-vulkan.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-palette-vulkan.h \
@@ -3033,8 +3034,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-parallel.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-parallel.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-gpu-chunks.h \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-gpu.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-chunks.inc.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-device.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-prescan.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-prescan.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/decoder-image.h \
@@ -3410,7 +3411,7 @@ webgpu_shaders = \
     dither-policy-sierra3-webgpu-8bit.wgsl \
     dither-policy-stucki-webgpu-8bit.wgsl \
     dither-policy-x-dither-webgpu-8bit.wgsl \
-    encoder-body-webgpu.wgsl \
+    encoder-body-webgpu-8bit.wgsl \
     filter-sample-gpu.wgsl \
     gpu-palette-webgpu-8bit-prefix.wgsl \
     gpu-palette-webgpu-8bit-batch.wgsl \
@@ -3454,7 +3455,7 @@ webgpu_headers = $(webgpu_shaders:.wgsl=-wgsl.inc.h)
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-sierra3-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-stucki-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-x-dither-webgpu-8bit.lo \
-@HAVE_WEBGPU_TRUE@    libsixel_la-encoder-body-gpu-webgpu.lo \
+@HAVE_WEBGPU_TRUE@    libsixel_la-encoder-body-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-filter-sample-webgpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-gpu-palette-webgpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-5bit-webgpu-8bit.lo \
@@ -3582,10 +3583,10 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-compat_stub.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-components.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-cpu.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-decoder-gpu-metal.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-decoder-gpu-vulkan.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-decoder-metal-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-decoder-parallel.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-decoder-prescan.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-decoder-vulkan-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-decoder.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-delta-residual.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-carry.Plo@am__quote@ # am--include-marker
@@ -3685,9 +3686,9 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-drcs.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encode-result.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-body-gpu-vulkan.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-body-gpu-webgpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-body-vulkan-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-body-webgpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-core-encode.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-core-highcolor.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-encoder-core.Plo@am__quote@ # am--include-marker
@@ -6023,12 +6024,12 @@ libsixel_la-gpu-compute-vulkan.lo: gpu-compute-vulkan.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-gpu-compute-vulkan.lo `test -f 'gpu-compute-vulkan.c' || echo '$(srcdir)/'`gpu-compute-vulkan.c
 
-libsixel_la-decoder-gpu-vulkan.lo: decoder-gpu-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-decoder-gpu-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-decoder-gpu-vulkan.Tpo -c -o libsixel_la-decoder-gpu-vulkan.lo `test -f 'decoder-gpu-vulkan.c' || echo '$(srcdir)/'`decoder-gpu-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-decoder-gpu-vulkan.Tpo $(DEPDIR)/libsixel_la-decoder-gpu-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='decoder-gpu-vulkan.c' object='libsixel_la-decoder-gpu-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-decoder-vulkan-8bit.lo: decoder-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-decoder-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-decoder-vulkan-8bit.Tpo -c -o libsixel_la-decoder-vulkan-8bit.lo `test -f 'decoder-vulkan-8bit.c' || echo '$(srcdir)/'`decoder-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-decoder-vulkan-8bit.Tpo $(DEPDIR)/libsixel_la-decoder-vulkan-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='decoder-vulkan-8bit.c' object='libsixel_la-decoder-vulkan-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-decoder-gpu-vulkan.lo `test -f 'decoder-gpu-vulkan.c' || echo '$(srcdir)/'`decoder-gpu-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-decoder-vulkan-8bit.lo `test -f 'decoder-vulkan-8bit.c' || echo '$(srcdir)/'`decoder-vulkan-8bit.c
 
 libsixel_la-gpu-dequant-vulkan.lo: gpu-dequant-vulkan.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-gpu-dequant-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-gpu-dequant-vulkan.Tpo -c -o libsixel_la-gpu-dequant-vulkan.lo `test -f 'gpu-dequant-vulkan.c' || echo '$(srcdir)/'`gpu-dequant-vulkan.c
@@ -6093,12 +6094,12 @@ libsixel_la-retained-plane-vulkan.lo: retained-plane-vulkan.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-retained-plane-vulkan.lo `test -f 'retained-plane-vulkan.c' || echo '$(srcdir)/'`retained-plane-vulkan.c
 
-libsixel_la-encoder-body-gpu-vulkan.lo: encoder-body-gpu-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-encoder-body-gpu-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-gpu-vulkan.Tpo -c -o libsixel_la-encoder-body-gpu-vulkan.lo `test -f 'encoder-body-gpu-vulkan.c' || echo '$(srcdir)/'`encoder-body-gpu-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-encoder-body-gpu-vulkan.Tpo $(DEPDIR)/libsixel_la-encoder-body-gpu-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder-body-gpu-vulkan.c' object='libsixel_la-encoder-body-gpu-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-encoder-body-vulkan-8bit.lo: encoder-body-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-encoder-body-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-vulkan-8bit.Tpo -c -o libsixel_la-encoder-body-vulkan-8bit.lo `test -f 'encoder-body-vulkan-8bit.c' || echo '$(srcdir)/'`encoder-body-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-encoder-body-vulkan-8bit.Tpo $(DEPDIR)/libsixel_la-encoder-body-vulkan-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder-body-vulkan-8bit.c' object='libsixel_la-encoder-body-vulkan-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-encoder-body-gpu-vulkan.lo `test -f 'encoder-body-gpu-vulkan.c' || echo '$(srcdir)/'`encoder-body-gpu-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-encoder-body-vulkan-8bit.lo `test -f 'encoder-body-vulkan-8bit.c' || echo '$(srcdir)/'`encoder-body-vulkan-8bit.c
 
 libsixel_la-progressive-repair-vulkan-float32.lo: progressive-repair-vulkan-float32.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-progressive-repair-vulkan-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-progressive-repair-vulkan-float32.Tpo -c -o libsixel_la-progressive-repair-vulkan-float32.lo `test -f 'progressive-repair-vulkan-float32.c' || echo '$(srcdir)/'`progressive-repair-vulkan-float32.c
@@ -6191,12 +6192,12 @@ libsixel_la-dither-diffusion-webgpu.lo: dither-diffusion-webgpu.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-diffusion-webgpu.lo `test -f 'dither-diffusion-webgpu.c' || echo '$(srcdir)/'`dither-diffusion-webgpu.c
 
-libsixel_la-encoder-body-gpu-webgpu.lo: encoder-body-gpu-webgpu.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-encoder-body-gpu-webgpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-gpu-webgpu.Tpo -c -o libsixel_la-encoder-body-gpu-webgpu.lo `test -f 'encoder-body-gpu-webgpu.c' || echo '$(srcdir)/'`encoder-body-gpu-webgpu.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-encoder-body-gpu-webgpu.Tpo $(DEPDIR)/libsixel_la-encoder-body-gpu-webgpu.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder-body-gpu-webgpu.c' object='libsixel_la-encoder-body-gpu-webgpu.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-encoder-body-webgpu-8bit.lo: encoder-body-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-encoder-body-webgpu-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-webgpu-8bit.Tpo -c -o libsixel_la-encoder-body-webgpu-8bit.lo `test -f 'encoder-body-webgpu-8bit.c' || echo '$(srcdir)/'`encoder-body-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-encoder-body-webgpu-8bit.Tpo $(DEPDIR)/libsixel_la-encoder-body-webgpu-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder-body-webgpu-8bit.c' object='libsixel_la-encoder-body-webgpu-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-encoder-body-gpu-webgpu.lo `test -f 'encoder-body-gpu-webgpu.c' || echo '$(srcdir)/'`encoder-body-gpu-webgpu.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-encoder-body-webgpu-8bit.lo `test -f 'encoder-body-webgpu-8bit.c' || echo '$(srcdir)/'`encoder-body-webgpu-8bit.c
 
 libsixel_la-filter-sample-webgpu.lo: filter-sample-webgpu.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-filter-sample-webgpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-sample-webgpu.Tpo -c -o libsixel_la-filter-sample-webgpu.lo `test -f 'filter-sample-webgpu.c' || echo '$(srcdir)/'`filter-sample-webgpu.c
@@ -6502,12 +6503,12 @@ libsixel_la-dither-policy-lso2-metal-float32.lo: dither-policy-lso2-metal-float3
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-lso2-metal-float32.lo `test -f 'dither-policy-lso2-metal-float32.m' || echo '$(srcdir)/'`dither-policy-lso2-metal-float32.m
 
-libsixel_la-encoder-body-gpu-metal.lo: encoder-body-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-encoder-body-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Tpo -c -o libsixel_la-encoder-body-gpu-metal.lo `test -f 'encoder-body-gpu-metal.m' || echo '$(srcdir)/'`encoder-body-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Tpo $(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='encoder-body-gpu-metal.m' object='libsixel_la-encoder-body-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-encoder-body-metal-8bit.lo: encoder-body-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-encoder-body-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Tpo -c -o libsixel_la-encoder-body-metal-8bit.lo `test -f 'encoder-body-metal-8bit.m' || echo '$(srcdir)/'`encoder-body-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Tpo $(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='encoder-body-metal-8bit.m' object='libsixel_la-encoder-body-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-encoder-body-gpu-metal.lo `test -f 'encoder-body-gpu-metal.m' || echo '$(srcdir)/'`encoder-body-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-encoder-body-metal-8bit.lo `test -f 'encoder-body-metal-8bit.m' || echo '$(srcdir)/'`encoder-body-metal-8bit.m
 
 libsixel_la-retained-plane-metal.lo: retained-plane-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-retained-plane-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-retained-plane-metal.Tpo -c -o libsixel_la-retained-plane-metal.lo `test -f 'retained-plane-metal.m' || echo '$(srcdir)/'`retained-plane-metal.m
@@ -6607,12 +6608,12 @@ libsixel_la-scale-ycbcr-metal-float32.lo: scale-ycbcr-metal-float32.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-scale-ycbcr-metal-float32.lo `test -f 'scale-ycbcr-metal-float32.m' || echo '$(srcdir)/'`scale-ycbcr-metal-float32.m
 
-libsixel_la-decoder-gpu-metal.lo: decoder-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-decoder-gpu-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-decoder-gpu-metal.Tpo -c -o libsixel_la-decoder-gpu-metal.lo `test -f 'decoder-gpu-metal.m' || echo '$(srcdir)/'`decoder-gpu-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-decoder-gpu-metal.Tpo $(DEPDIR)/libsixel_la-decoder-gpu-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='decoder-gpu-metal.m' object='libsixel_la-decoder-gpu-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-decoder-metal-8bit.lo: decoder-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-decoder-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-decoder-metal-8bit.Tpo -c -o libsixel_la-decoder-metal-8bit.lo `test -f 'decoder-metal-8bit.m' || echo '$(srcdir)/'`decoder-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-decoder-metal-8bit.Tpo $(DEPDIR)/libsixel_la-decoder-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='decoder-metal-8bit.m' object='libsixel_la-decoder-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-decoder-gpu-metal.lo `test -f 'decoder-gpu-metal.m' || echo '$(srcdir)/'`decoder-gpu-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-decoder-metal-8bit.lo `test -f 'decoder-metal-8bit.m' || echo '$(srcdir)/'`decoder-metal-8bit.m
 
 libsixel_la-palette-kmeans-metal.lo: palette-kmeans-metal.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-kmeans-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-metal.Tpo -c -o libsixel_la-palette-kmeans-metal.lo `test -f 'palette-kmeans-metal.m' || echo '$(srcdir)/'`palette-kmeans-metal.m
@@ -6865,10 +6866,10 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-compat_stub.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-components.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-cpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-decoder-gpu-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-decoder-gpu-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-decoder-metal-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-decoder-parallel.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-decoder-prescan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-decoder-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-decoder.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-delta-residual.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-carry.Plo
@@ -6968,9 +6969,9 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-drcs.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-encode-result.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-gpu-vulkan.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-gpu-webgpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-vulkan-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-encoder-core-encode.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-encoder-core-highcolor.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-encoder-core.Plo
@@ -7290,10 +7291,10 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-compat_stub.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-components.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-cpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-decoder-gpu-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-decoder-gpu-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-decoder-metal-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-decoder-parallel.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-decoder-prescan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-decoder-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-decoder.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-delta-residual.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-carry.Plo
@@ -7393,9 +7394,9 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-drcs.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-encode-result.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-gpu-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-gpu-vulkan.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-gpu-webgpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-vulkan-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-encoder-body-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-encoder-core-encode.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-encoder-core-highcolor.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-encoder-core.Plo

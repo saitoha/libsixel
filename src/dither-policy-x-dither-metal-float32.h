@@ -2,7 +2,7 @@
 #ifndef LIBSIXEL_DITHER_POLICY_X_DITHER_METAL_FLOAT32_H
 #define LIBSIXEL_DITHER_POLICY_X_DITHER_METAL_FLOAT32_H
 #include <6cells.h>
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 
 /* @classid dither/x_dither.metal.float32 if HAVE_METAL */
 SIXELSTATUS sixel_dither_policy_x_dither_metal_float32_new(

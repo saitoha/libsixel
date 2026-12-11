@@ -4,7 +4,7 @@
 
 #if defined(HAVE_METAL)
 #import <Metal/Metal.h>
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 
 typedef struct sixel_body_metal_palette {
     id<MTLBuffer> rgb;

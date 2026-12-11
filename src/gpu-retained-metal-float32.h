@@ -2,7 +2,7 @@
 #ifndef LIBSIXEL_GPU_RETAINED_METAL_FLOAT32_H
 #define LIBSIXEL_GPU_RETAINED_METAL_FLOAT32_H
 #include <6cells.h>
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 
 typedef struct sixel_gpu_retained_metal_float32_solution
     sixel_gpu_retained_metal_float32_solution_t;

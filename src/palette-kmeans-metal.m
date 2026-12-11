@@ -24,7 +24,7 @@
 #include "options.h"
 #include "timer.h"
 #include "gpu-runtime-metal.h"
-#include "encoder-body-gpu-metal.h"
+#include "encoder-body-metal-8bit.h"
 #include "lookup-policy-6bit-metal-8bit-resident.h"
 #include "palette-common-cover.h"
 #include "palette-common-merge.h"

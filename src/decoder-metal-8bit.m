@@ -5,11 +5,11 @@
 #if defined(HAVE_METAL)
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
-#include "decoder-gpu-chunks.h"
+#include "decoder-chunks.inc.h"
 #include <pthread.h>
 #include <stdint.h>
 #include <string.h>
-#include "decoder-gpu.h"
+#include "decoder-device.h"
 #include "decoder-prescan.h"
 #include "gpu-program.h"
 #include "gpu-runtime-metal.h"
@@ -18,7 +18,7 @@
 #include <stdlib.h>
 
 static char const *const decoder_gpu_source[] = {
-#include "generated-metal/decoder-gpu-shader.inc.h"
+#include "generated-metal/decoder-metal-8bit-shader.inc.h"
 };
 
 /* Raster decodes share process scratch. Explicit resident decoders own

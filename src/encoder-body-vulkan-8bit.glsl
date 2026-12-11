@@ -4,7 +4,7 @@
 #extension GL_EXT_shader_8bit_storage : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int8 : require
 layout(local_size_x = 256) in;
-/* Mirrors sixel_body_gpu_params_t in encoder-body-gpu-vulkan.c. */
+/* Mirrors sixel_body_gpu_params_t in encoder-body-vulkan-8bit.c. */
 struct Params {
     uint width, height, encoded_width, encoded_height;
     uint offset_left, offset_top, ncolors;
@@ -63,7 +63,7 @@ uint body_invocation()
 }
 
 /* Both stages declare the same eleven bindings so one layout serves the
- * pair; the same algorithm as encoder-body-gpu-metal.m.
+ * pair; the same algorithm as encoder-body-metal-8bit.m.
  * vulkan-stages: body_classify body_spans
  * vulkan-stages: body_resident_local body_resident_prefix body_resident_offsets
  */
