@@ -50,7 +50,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-mahalanobis-metal-8bit.metal \
     $(srcdir)/lookup-policy-certlut-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-certlut-metal-8bit.metal \
-    $(srcdir)/palette-heckbert-gpu.metal \
+    $(srcdir)/palette-heckbert-metal-8bit.metal \
     $(srcdir)/palette-ward.metal \
     $(srcdir)/palette-ward-resident.metal \
     $(srcdir)/palette-ward-metal-float32-heckbert.metal \
@@ -165,7 +165,7 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/palette-ward.glsl \
     $(srcdir)/palette-kmeans-resident.glsl \
     $(srcdir)/palette-ward-resident.glsl \
-    $(srcdir)/palette-heckbert-gpu.glsl \
+    $(srcdir)/palette-heckbert-vulkan-8bit.glsl \
     $(srcdir)/retained-plane-gpu.glsl \
     $(srcdir)/encoder-body-gpu.glsl \
     $(srcdir)/encoder-body-emit-gpu.glsl \
@@ -248,7 +248,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-palette-kmeans-vulkan.lo \
     libsixel_la-palette-ward-vulkan.lo \
     libsixel_la-palette-resident-vulkan.lo \
-    libsixel_la-palette-heckbert-gpu-vulkan.lo \
+    libsixel_la-palette-heckbert-vulkan-8bit.lo \
     libsixel_la-filter-sample-vulkan.lo \
     libsixel_la-retained-plane-vulkan.lo \
     libsixel_la-encoder-body-gpu-vulkan.lo \
@@ -359,7 +359,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-sierra2-metal-float32.lo \
     libsixel_la-dither-policy-sierra3-metal-float32.lo \
     libsixel_la-dither-policy-lso2-metal-float32.lo \
-    libsixel_la-palette-heckbert-gpu-metal.lo
+    libsixel_la-palette-heckbert-metal-8bit.lo
 $(SIXEL_METAL_CONSUMERS): $(SIXEL_METAL_FRAGMENTS)
 
 if WANT_AMALGAMATED_LIB
@@ -604,8 +604,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/palette-kmeans-build.h \
                 $(srcdir)/palette-kmeans-gpu.c \
                 $(srcdir)/palette-kmeans-gpu.h \
-                $(srcdir)/palette-heckbert-gpu.c \
-                $(srcdir)/palette-heckbert-gpu.h \
+                $(srcdir)/palette-heckbert-metal-8bit.h \
+                $(srcdir)/palette-heckbert-vulkan-8bit.h \
                 $(srcdir)/palette-kmeans.h \
                 $(srcdir)/palette-bin-histogram.c \
                 $(srcdir)/palette-bin-histogram.h \
@@ -1160,7 +1160,7 @@ $(srcdir)/palette-kmeans-vulkan.c \
 $(srcdir)/palette-ward-vulkan.c \
 $(srcdir)/palette-resident-vulkan.c \
 $(srcdir)/palette-resident-vulkan.h \
-$(srcdir)/palette-heckbert-gpu-vulkan.c \
+$(srcdir)/palette-heckbert-vulkan-8bit.c \
 $(srcdir)/filter-sample-vulkan.c \
 $(srcdir)/retained-plane-vulkan.c \
 $(srcdir)/encoder-body-gpu-vulkan.c \
@@ -1231,7 +1231,7 @@ $(srcdir)/scale-ycbcr-metal-8bit.m \
 $(srcdir)/scale-ycbcr-metal-float32.m \
 $(srcdir)/decoder-gpu-metal.m \
 $(srcdir)/palette-kmeans-metal.m \
-$(srcdir)/palette-heckbert-gpu-metal.m \
+$(srcdir)/palette-heckbert-metal-8bit.m \
 $(srcdir)/palette-ward-metal.m \
 $(srcdir)/progressive-gpu-metal.m
 endif
@@ -1507,7 +1507,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/chunk.h \
     $(srcdir)/frame.h \
     $(srcdir)/palette.h \
-    $(srcdir)/palette-heckbert-gpu.h \
+    $(srcdir)/palette-heckbert-metal-8bit.h \
+    $(srcdir)/palette-heckbert-vulkan-8bit.h \
     $(srcdir)/loader-manager.h \
     $(srcdir)/timeline-logger.h \
     $(srcdir)/lookup-policy-blockcull-metal-float32.h \

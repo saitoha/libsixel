@@ -82,9 +82,9 @@ srcs = [
   'palette-resident-vulkan.c',
   'palette-kmeans-gpu.h',
   'palette-resident-vulkan.h',
-  'palette-heckbert-gpu.c',
-  'palette-heckbert-gpu-vulkan.c',
-  'palette-heckbert-gpu.h',
+  'palette-heckbert-vulkan-8bit.c',
+  'palette-heckbert-metal-8bit.h',
+  'palette-heckbert-vulkan-8bit.h',
   'palette-bin-histogram.c',
   'palette-bin-histogram.h',
   'palette-plan.c',
@@ -672,7 +672,7 @@ srcs = [
 ]
 
 if have_metal
-  srcs += ['dither-policy-lso2-metal-8bit.m', 'dither-policy-fs-metal-8bit.m', 'dither-policy-atkinson-metal-8bit.m', 'dither-policy-jajuni-metal-8bit.m', 'dither-policy-stucki-metal-8bit.m', 'dither-policy-burkes-metal-8bit.m', 'dither-policy-sierra1-metal-8bit.m', 'dither-policy-sierra2-metal-8bit.m', 'dither-policy-sierra3-metal-8bit.m', 'retained-plane-metal.m', 'filter-sample-metal-8bit.m', 'decoder-gpu-metal.m', 'gpu-palette-metal.m', 'palette-kmeans-metal.m', 'palette-heckbert-gpu-metal.m', 'palette-ward-metal.m',
+  srcs += ['dither-policy-lso2-metal-8bit.m', 'dither-policy-fs-metal-8bit.m', 'dither-policy-atkinson-metal-8bit.m', 'dither-policy-jajuni-metal-8bit.m', 'dither-policy-stucki-metal-8bit.m', 'dither-policy-burkes-metal-8bit.m', 'dither-policy-sierra1-metal-8bit.m', 'dither-policy-sierra2-metal-8bit.m', 'dither-policy-sierra3-metal-8bit.m', 'retained-plane-metal.m', 'filter-sample-metal-8bit.m', 'decoder-gpu-metal.m', 'gpu-palette-metal.m', 'palette-kmeans-metal.m', 'palette-heckbert-metal-8bit.m', 'palette-ward-metal.m',
            'encoder-body-gpu-metal.m', 'progressive-gpu-metal.m',
            'filter-sample-metal-float32.m',
            'palette-heckbert-metal-float32.m',

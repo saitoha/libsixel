@@ -79,7 +79,7 @@ static char const *const resident_lloyd_source[] = {
 #include "generated-vulkan/palette-kmeans-gpu-shader.inc.h"
 };
 static char const *const resident_heckbert_source[] = {
-#include "generated-vulkan/palette-heckbert-gpu-shader.inc.h"
+#include "generated-vulkan/palette-heckbert-vulkan-8bit-shader.inc.h"
 };
 
 static char const *const ward_refine_source[] = {

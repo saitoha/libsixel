@@ -57,7 +57,7 @@ vulkan_stages = [
   '../palette-ward.glsl',
   '../palette-kmeans-resident.glsl',
   '../palette-ward-resident.glsl',
-  '../palette-heckbert-gpu.glsl',
+  '../palette-heckbert-vulkan-8bit.glsl',
   '../retained-plane-gpu.glsl',
   '../encoder-body-gpu.glsl',
   '../encoder-body-emit-gpu.glsl',

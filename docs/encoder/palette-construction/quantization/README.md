@@ -189,7 +189,7 @@ This exact native histogram may contain more entries than the legacy 5bit/6bit h
 
 ### GPU median-cut solver
 
-With `--gpu-policy=auto|force`, the byte RGB histogram can be split on the GPU by the `quant/heckbert.gpu` component, implemented on Metal and on Vulkan builds without Metal. The device solves only the partition: it returns the histogram order and each box's start, size, population and SSE priority. Representatives, cover, the wire palette and every later stage still run on the CPU with the result.
+With `--gpu-policy=auto|force`, the byte RGB histogram can be split on the GPU by the `quant/heckbert.metal.8bit` component, or by `quant/heckbert.vulkan.8bit` on Vulkan builds without Metal. The device solves only the partition: it returns the histogram order and each box's start, size, population and SSE priority. Representatives, cover, the wire palette and every later stage still run on the CPU with the result.
 
 | Condition | GPU solve |
 | --- | --- |

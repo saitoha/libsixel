@@ -52,7 +52,7 @@ metal_sources = files(
   '../lookup-policy-mahalanobis-metal-8bit.metal',
   '../lookup-policy-certlut-metal-8bit-apply.metal',
   '../lookup-policy-certlut-metal-8bit.metal',
-  '../palette-heckbert-gpu.metal',
+  '../palette-heckbert-metal-8bit.metal',
   '../palette-ward.metal',
   '../palette-ward-resident.metal',
   '../palette-ward-metal-float32-heckbert.metal',
