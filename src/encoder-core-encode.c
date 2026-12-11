@@ -103,7 +103,7 @@
 #include "dither-policy-bluenoise-metal-float32.h"
 #include "gpu-retained-metal-float32.h"
 #endif
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 #include "planner.h"
 #include "planner-feedback.h"
 #include "timer.h"

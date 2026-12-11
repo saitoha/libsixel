@@ -33,8 +33,8 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-6bit-metal-8bit-resident.metal \
     $(srcdir)/filter-colors-metal-float32.metal \
     $(srcdir)/refresh-spatial-metal-float32.metal \
-    $(srcdir)/decoder-gpu.metal \
-    $(srcdir)/encoder-body-gpu.metal \
+    $(srcdir)/decoder-metal-8bit.metal \
+    $(srcdir)/encoder-body-metal-8bit.metal \
     $(srcdir)/palette-output-metal-float32.metal \
     $(srcdir)/lookup-policy-ordered-metal-8bit.metal \
     $(srcdir)/lookup-policy-none-metal-8bit-fractional.metal \
@@ -156,7 +156,7 @@ SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-vulkan-8bit-prefix.gl
     $(srcdir)/dither-policy-sierra1-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra1-vulkan-8bit.glsl \
     $(srcdir)/dither-policy-sierra2-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra2-vulkan-8bit.glsl \
     $(srcdir)/dither-policy-sierra3-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra3-vulkan-8bit.glsl
-SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
+SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/gpu-dequant-fast4.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit.glsl \
@@ -167,9 +167,9 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/palette-ward-resident.glsl \
     $(srcdir)/palette-heckbert-vulkan-8bit.glsl \
     $(srcdir)/retained-plane-gpu.glsl \
-    $(srcdir)/encoder-body-gpu.glsl \
-    $(srcdir)/encoder-body-emit-gpu.glsl \
-    $(srcdir)/encoder-body-copy-gpu.glsl \
+    $(srcdir)/encoder-body-vulkan-8bit.glsl \
+    $(srcdir)/encoder-body-vulkan-8bit-emit.glsl \
+    $(srcdir)/encoder-body-vulkan-8bit-copy.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-scan.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-lookup.glsl
 SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
@@ -241,7 +241,7 @@ generated-vulkan/lookup-programs-spirv.inc.h: $(SIXEL_VULKAN_INPUTS) \
 # compile rule.
 SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-gpu-palette-vulkan.lo \
-    libsixel_la-decoder-gpu-vulkan.lo \
+    libsixel_la-decoder-vulkan-8bit.lo \
     libsixel_la-gpu-dequant-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
@@ -251,7 +251,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
     libsixel_la-filter-sample-vulkan.lo \
     libsixel_la-retained-plane-vulkan.lo \
-    libsixel_la-encoder-body-gpu-vulkan.lo \
+    libsixel_la-encoder-body-vulkan-8bit.lo \
     libsixel_la-progressive-repair-vulkan-float32.lo \
     libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
     libsixel_la-dither-policy-none-vulkan-8bit.lo \
@@ -317,8 +317,8 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-scale-ycbcr-metal-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-metal-8bit.lo \
     libsixel_la-scale-ycbcr-metal-float32.lo \
-    libsixel_la-decoder-gpu-metal.lo \
-    libsixel_la-encoder-body-gpu-metal.lo \
+    libsixel_la-decoder-metal-8bit.lo \
+    libsixel_la-encoder-body-metal-8bit.lo \
     libsixel_la-lookup-policy-ordered-metal-8bit.lo \
     libsixel_la-lookup-policy-none-metal-8bit.lo \
     libsixel_la-lookup-policy-eytzinger-metal-8bit.lo \
@@ -443,8 +443,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/retained-plane-gpu.c \
                 $(srcdir)/retained-plane-gpu.h \
                 $(srcdir)/gpu-runtime-metal.h \
-                $(srcdir)/encoder-body-gpu.h \
-                $(srcdir)/encoder-body-gpu-metal.h \
+                $(srcdir)/encoder-body-device.h \
+                $(srcdir)/encoder-body-metal-8bit.h \
                 $(srcdir)/gpu-runtime-vulkan.h \
                 $(srcdir)/gpu-compute-vulkan.h \
                 $(srcdir)/gpu-palette-vulkan.h \
@@ -1100,8 +1100,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/decoder.h \
                 $(srcdir)/decoder-parallel.c \
                 $(srcdir)/decoder-parallel.h \
-                $(srcdir)/decoder-gpu-chunks.h \
-                $(srcdir)/decoder-gpu.h \
+                $(srcdir)/decoder-chunks.inc.h \
+                $(srcdir)/decoder-device.h \
                 $(srcdir)/decoder-prescan.c \
                 $(srcdir)/decoder-prescan.h \
                 $(srcdir)/decoder-image.h \
@@ -1156,7 +1156,7 @@ if HAVE_VULKAN
 libsixel_la_SOURCES += \
 $(srcdir)/gpu-runtime-vulkan.c \
 $(srcdir)/gpu-compute-vulkan.c \
-$(srcdir)/decoder-gpu-vulkan.c \
+$(srcdir)/decoder-vulkan-8bit.c \
 $(srcdir)/gpu-dequant-vulkan.c \
 $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 $(srcdir)/scale-ycbcr-vulkan-8bit.c \
@@ -1167,7 +1167,7 @@ $(srcdir)/palette-resident-vulkan.h \
 $(srcdir)/palette-heckbert-vulkan-8bit.c \
 $(srcdir)/filter-sample-vulkan.c \
 $(srcdir)/retained-plane-vulkan.c \
-$(srcdir)/encoder-body-gpu-vulkan.c \
+$(srcdir)/encoder-body-vulkan-8bit.c \
 $(srcdir)/progressive-repair-vulkan-float32.c \
 $(srcdir)/gpu-palette-vulkan.c \
 $(srcdir)/dither-policy-lso2-vulkan-8bit.c \
@@ -1218,7 +1218,7 @@ $(srcdir)/dither-policy-sierra1-metal-float32.m \
 $(srcdir)/dither-policy-sierra2-metal-float32.m \
 $(srcdir)/dither-policy-sierra3-metal-float32.m \
 $(srcdir)/dither-policy-lso2-metal-float32.m \
-$(srcdir)/encoder-body-gpu-metal.m \
+$(srcdir)/encoder-body-metal-8bit.m \
 $(srcdir)/retained-plane-metal.m \
 $(srcdir)/filter-sample-metal-8bit.m \
 $(srcdir)/filter-sample-metal-float32.m \
@@ -1233,7 +1233,7 @@ $(srcdir)/refresh-spatial-metal-float32.m \
 $(srcdir)/scale-ycbcr-metal-8bit-fixed.m \
 $(srcdir)/scale-ycbcr-metal-8bit.m \
 $(srcdir)/scale-ycbcr-metal-float32.m \
-$(srcdir)/decoder-gpu-metal.m \
+$(srcdir)/decoder-metal-8bit.m \
 $(srcdir)/palette-kmeans-metal.m \
 $(srcdir)/palette-kmeans-metal-float32-refine.m \
 $(srcdir)/palette-heckbert-metal-8bit.m \
@@ -1633,7 +1633,7 @@ webgpu_shaders = \
     dither-policy-sierra3-webgpu-8bit.wgsl \
     dither-policy-stucki-webgpu-8bit.wgsl \
     dither-policy-x-dither-webgpu-8bit.wgsl \
-    encoder-body-webgpu.wgsl \
+    encoder-body-webgpu-8bit.wgsl \
     filter-sample-gpu.wgsl \
     gpu-palette-webgpu-8bit-prefix.wgsl \
     gpu-palette-webgpu-8bit-batch.wgsl \
@@ -1664,7 +1664,7 @@ CLEANFILES += $(webgpu_headers)
 if HAVE_WEBGPU
 if !WANT_AMALGAMATED_LIB
 libsixel_la_SOURCES += $(srcdir)/dither-diffusion-webgpu.c \
-    $(srcdir)/encoder-body-gpu-webgpu.c \
+    $(srcdir)/encoder-body-webgpu-8bit.c \
     $(srcdir)/filter-sample-webgpu.c \
     $(srcdir)/gpu-palette-webgpu.c
 endif
@@ -1686,7 +1686,7 @@ webgpu_consumers = \
     libsixel_la-dither-policy-sierra3-webgpu-8bit.lo \
     libsixel_la-dither-policy-stucki-webgpu-8bit.lo \
     libsixel_la-dither-policy-x-dither-webgpu-8bit.lo \
-    libsixel_la-encoder-body-gpu-webgpu.lo \
+    libsixel_la-encoder-body-webgpu-8bit.lo \
     libsixel_la-filter-sample-webgpu.lo \
     libsixel_la-gpu-palette-webgpu.lo \
     libsixel_la-lookup-policy-5bit-webgpu-8bit.lo \

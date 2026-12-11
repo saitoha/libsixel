@@ -4,8 +4,8 @@
 #endif
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
 #include "compat_stub.h"
-#include "decoder-gpu.h"
-#include "decoder-gpu-chunks.h"
+#include "decoder-device.h"
+#include "decoder-chunks.inc.h"
 #include "gpu-compute-vulkan.h"
 #include "sixel_decode_pixels.h"
 #include <sixel_vulkan.h>
@@ -21,7 +21,7 @@ enum decoder_gpu_binding {
 };
 
 static char const *const decoder_source[] = {
-#include "generated-vulkan/decoder-gpu-shader.inc.h"
+#include "generated-vulkan/decoder-vulkan-8bit-shader.inc.h"
 };
 static char const *const decoder_entries[] = {
     "decoder_gpu_measure", "decoder_gpu_parse", "decoder_gpu_pack"

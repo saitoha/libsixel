@@ -28,7 +28,7 @@ srcs = [
   'retained-plane-gpu.c',
   'retained-plane-gpu.h',
   'gpu-runtime-metal.h',
-  'encoder-body-gpu-metal.h',
+  'encoder-body-metal-8bit.h',
   'dither-diffusion-webgpu.h',
   'gpu-runtime-vulkan.h',
   'gpu-compute-vulkan.h',
@@ -566,8 +566,8 @@ srcs = [
   'decoder.c',
   'decoder-parallel.c',
   'decoder-parallel.h',
-  'decoder-gpu.h',
-  'decoder-gpu-chunks.h',
+  'decoder-device.h',
+  'decoder-chunks.inc.h',
   'decoder-prescan.c',
   'decoder-prescan.h',
   'decoder-image.h',
@@ -676,8 +676,8 @@ srcs = [
 ]
 
 if have_metal
-  srcs += ['dither-policy-lso2-metal-8bit.m', 'dither-policy-fs-metal-8bit.m', 'dither-policy-atkinson-metal-8bit.m', 'dither-policy-jajuni-metal-8bit.m', 'dither-policy-stucki-metal-8bit.m', 'dither-policy-burkes-metal-8bit.m', 'dither-policy-sierra1-metal-8bit.m', 'dither-policy-sierra2-metal-8bit.m', 'dither-policy-sierra3-metal-8bit.m', 'retained-plane-metal.m', 'filter-sample-metal-8bit.m', 'decoder-gpu-metal.m', 'gpu-palette-metal.m', 'palette-kmeans-metal.m', 'palette-kmeans-metal-float32-refine.m', 'palette-heckbert-metal-8bit.m', 'palette-ward-metal.m',
-           'encoder-body-gpu-metal.m', 'progressive-repair-metal-float32.m',
+  srcs += ['dither-policy-lso2-metal-8bit.m', 'dither-policy-fs-metal-8bit.m', 'dither-policy-atkinson-metal-8bit.m', 'dither-policy-jajuni-metal-8bit.m', 'dither-policy-stucki-metal-8bit.m', 'dither-policy-burkes-metal-8bit.m', 'dither-policy-sierra1-metal-8bit.m', 'dither-policy-sierra2-metal-8bit.m', 'dither-policy-sierra3-metal-8bit.m', 'retained-plane-metal.m', 'filter-sample-metal-8bit.m', 'decoder-metal-8bit.m', 'gpu-palette-metal.m', 'palette-kmeans-metal.m', 'palette-kmeans-metal-float32-refine.m', 'palette-heckbert-metal-8bit.m', 'palette-ward-metal.m',
+           'encoder-body-metal-8bit.m', 'progressive-repair-metal-float32.m',
            'filter-sample-metal-float32.m',
            'palette-heckbert-metal-float32.m',
            'palette-kmeans-metal-float32.m',
@@ -721,11 +721,11 @@ if have_vulkan
   srcs += ['gpu-runtime-vulkan.c', 'gpu-palette-vulkan.c',
            'gpu-compute-vulkan.c', 'gpu-dequant-vulkan.c', 'scale-ycbcr-vulkan-8bit.c',
            'scale-ycbcr-vulkan-8bit-fixed.c',
-           'decoder-gpu-vulkan.c',
+           'decoder-vulkan-8bit.c',
            'filter-sample-vulkan.c',
            'progressive-repair-vulkan-float32.c',
            'retained-plane-vulkan.c',
-           'encoder-body-gpu-vulkan.c',
+           'encoder-body-vulkan-8bit.c',
            'dither-policy-lso2-vulkan-8bit.c',
            'dither-policy-fs-vulkan-8bit.c',
            'dither-policy-atkinson-vulkan-8bit.c',
@@ -776,7 +776,7 @@ if webgpu
   if not amalgamated_lib_enabled
     libsixel_sources += files(
       'dither-diffusion-webgpu.c',
-      'encoder-body-gpu-webgpu.c',
+      'encoder-body-webgpu-8bit.c',
       'filter-sample-webgpu.c',
       'gpu-palette-webgpu.c',
     )
@@ -815,7 +815,7 @@ if webgpu
     'dither-policy-sierra3-webgpu-8bit',
     'dither-policy-stucki-webgpu-8bit',
     'dither-policy-x-dither-webgpu-8bit',
-    'encoder-body-webgpu',
+    'encoder-body-webgpu-8bit',
     'filter-sample-gpu',
     'gpu-palette-webgpu-8bit-prefix',
     'gpu-palette-webgpu-8bit-batch',

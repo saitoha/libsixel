@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Metal backend for encoder-body-gpu.h. */
+/* Metal backend for encoder-body-device.h. */
 
 #include "config.h"
 
@@ -10,7 +10,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include "encoder-body-gpu-metal.h"
+#include "encoder-body-metal-8bit.h"
 #include "encode-result.h"
 #include "gpu-statistics.h"
 #include "threading.h"
@@ -20,7 +20,7 @@
 
 static char const *const sixel_body_gpu_source[] = {
 #include "generated-metal/palette-output-metal-float32-shader.inc.h"
-#include "generated-metal/encoder-body-gpu-shader.inc.h"
+#include "generated-metal/encoder-body-metal-8bit-shader.inc.h"
 };
 
 typedef struct sixel_body_gpu_params {

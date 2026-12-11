@@ -123,7 +123,7 @@
 #include "palette-kmeans-metal-float32.h"
 #include "palette-kcenter.h"
 #include "palette-kmeans.h"
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 #include "palette-kmeans-gpu.h"
 #include "palette-kmedoids.h"
 #include "palette-plan.h"

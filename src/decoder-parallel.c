@@ -37,7 +37,7 @@
 #include <sixel.h>
 
 #include "decoder.h"
-#include "decoder-gpu.h"
+#include "decoder-device.h"
 #include "decoder-parallel.h"
 #include "sixel_decode_pixels.h"
 #if SIXEL_ENABLE_THREADS

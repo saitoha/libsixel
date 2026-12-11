@@ -38,7 +38,7 @@
 #include "gpu-runtime-metal.h"
 #include "gpu-statistics.h"
 #include "encode-result.h"
-#include "encoder-body-gpu-metal.h"
+#include "encoder-body-metal-8bit.h"
 #include "retained-plane-gpu.h"
 #include "frame.h"
 #include "threading.h"

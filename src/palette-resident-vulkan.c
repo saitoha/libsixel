@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 #include "filter-binning.h"
 #include "filter-factory.h"
 #include "filter-sample.h"

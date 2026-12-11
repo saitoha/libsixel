@@ -48,7 +48,7 @@
 #include <sixel.h>
 #include "output.h"
 #include "encoder-core-private.h"
-#include "encoder-body-gpu.h"
+#include "encoder-body-device.h"
 #include "timer.h"
 
 #define SIXEL_ENCODER_CORE_USEC_PER_SECOND 1000000ULL
