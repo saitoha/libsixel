@@ -354,13 +354,17 @@ lsqa_video_map(lsqa_video_state_t *v)
 #if FLT_RADIX != 2 || FLT_MANT_DIG != 24
     return SIXEL_NOT_IMPLEMENTED;
 #endif
-#if defined(_MSC_VER)
-    /* This is an intentional ABI guard, not a runtime data comparison. */
-# pragma warning(suppress: 6326)
+#if defined(HAVE_MSVC)
+    /* The ABI check is a compile-time constant. */
+# pragma warning(push)
+# pragma warning(disable: 4127 6326)
 #endif
     if (sizeof(float) != 4u) {
         return SIXEL_NOT_IMPLEMENTED;
     }
+#if defined(HAVE_MSVC)
+# pragma warning(pop)
+#endif
     if ((uint64_t)v->pixels > (UINT64_MAX - v->map_bytes) / 4U) {
         return SIXEL_BAD_INPUT;
     }

@@ -1210,8 +1210,16 @@ end: \
     return status; \
 }
 
+#if defined(HAVE_MSVC)
+/* The parser variants specialize the retain branches at compile time. */
+# pragma warning(push)
+# pragma warning(disable: 4127)
+#endif
 SIXEL_DECODER_PARALLEL_PARSER(sixel_decoder_parallel_direct_parse, 0)
 SIXEL_DECODER_PARALLEL_PARSER(sixel_decoder_parallel_capture_parse, 1)
+#if defined(HAVE_MSVC)
+# pragma warning(pop)
+#endif
 #undef SIXEL_DECODER_PARALLEL_PARSER
 
 /*

@@ -3842,7 +3842,6 @@ sixel_encoder_update_accumulation_from_frame(
     unsigned char *current_rgb;
     unsigned char const *encoded_mask;
     unsigned char const *encoded_rgb;
-    unsigned char const *update_rgb;
     sixel_frame_pixels_view_t view;
     sixel_frame_transparency_t transparency;
     size_t current_size;
@@ -3863,7 +3862,7 @@ sixel_encoder_update_accumulation_from_frame(
     int column;
     int plane_matches;
     int keep_previous;
-    int encoded_rgb_ready;
+    int indexed_update;
     int approximate;
     unsigned char const *keep_mask;
     unsigned char const *covered_mask;
@@ -3880,7 +3879,6 @@ sixel_encoder_update_accumulation_from_frame(
     current_rgb = NULL;
     encoded_mask = NULL;
     encoded_rgb = NULL;
-    update_rgb = NULL;
     memset(&view, 0, sizeof(view));
     memset(&transparency, 0, sizeof(transparency));
     current_size = 0u;
@@ -3900,7 +3898,7 @@ sixel_encoder_update_accumulation_from_frame(
     column = 0;
     plane_matches = 0;
     keep_previous = 0;
-    encoded_rgb_ready = 0;
+    indexed_update = 0;
 
     /*
      * The RGB retained plane exists only for 6delta.  Plain P2=1
@@ -3969,19 +3967,15 @@ sixel_encoder_update_accumulation_from_frame(
     encoded_rgb = sixel_dither_get_pipeline_accumulation_result_rgb(
         dither,
         &encoded_rgb_size);
-    encoded_rgb_ready =
-        (encoded_rgb != NULL && encoded_rgb_size >= current_size) ||
+    /* Only Metal can publish a retained update from palette indexes. */
+#if defined(HAVE_METAL)
+    indexed_update = dither != NULL &&
+        dither->pipeline_accumulation_result_rgb != NULL &&
         dither->pipeline_accumulation_index_count == pixel_count;
-    if (encoded_rgb_ready == 0) {
-        /*
-         * Without the dither stage's emitted colours there is nothing
-         * trustworthy to advance the plane to.  Seeding it from the source RGB
-         * would make the next frame compare source against source and keep
-         * everything, freezing the display on a stale image.
-         */
-        sixel_encoder_invalidate_6delta_plane_owned(encoder);
-        status = SIXEL_OK;
-        goto end;
+#endif
+    if (!indexed_update &&
+            (encoded_rgb == NULL || encoded_rgb_size < current_size)) {
+        goto missing_emitted_colors;
     }
 
     plane_matches =
@@ -4042,7 +4036,7 @@ sixel_encoder_update_accumulation_from_frame(
         encoder->presentation->video_pair
         ? encoder->presentation->ordinary_paint : NULL;
 #if defined(HAVE_METAL)
-    if (dither->pipeline_accumulation_index_count == pixel_count) {
+    if (indexed_update) {
         memset(&description, 0, sizeof(description));
         description.width = view.width;
         description.height = view.height;
@@ -4061,8 +4055,13 @@ sixel_encoder_update_accumulation_from_frame(
             painted_pixels = stats.painted_pixels;
             goto published;
         }
+        /* Expand the indexes in place before falling back to the CPU copy. */
         sixel_dither_expand_pipeline_accumulation_indexes(dither);
-        encoded_rgb = dither->pipeline_accumulation_result_rgb;
+        encoded_rgb = sixel_dither_get_pipeline_accumulation_result_rgb(
+            dither, &encoded_rgb_size);
+    }
+    if (encoded_rgb == NULL || encoded_rgb_size < current_size) {
+        goto missing_emitted_colors;
     }
 #endif
     status = sixel_retained_plane_legacy_map(encoder->retained_plane,
@@ -4086,13 +4085,12 @@ sixel_encoder_update_accumulation_from_frame(
                 }
                 continue;
             }
-            update_rgb = encoded_rgb + index * 3u;
             if (paint_marks != NULL) {
                 paint_marks[index] = 1;
             }
             ++painted_pixels;
             memcpy(encoder->accumulation_pixels + plane_index * 3u,
-                   update_rgb,
+                   encoded_rgb + index * 3u,
                    3u);
             encoder->accumulation_valid_mask[plane_index] = 1u;
         }
@@ -4109,6 +4107,13 @@ published:
     /* Small animated regions must not hide approximate keeps elsewhere. */
     encoder->sixdelta_refinement_needed = approximate;
     encoder->sixdelta_painted_pixels = painted_pixels;
+    status = SIXEL_OK;
+    goto end;
+
+missing_emitted_colors:
+    /* Invalidate the plane when the emitted colors are unavailable. Seeding
+     * it from source RGB could keep everything and freeze a stale frame. */
+    sixel_encoder_invalidate_6delta_plane_owned(encoder);
     status = SIXEL_OK;
 
 end:
