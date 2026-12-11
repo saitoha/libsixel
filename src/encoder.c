@@ -13794,6 +13794,7 @@ sixel_encoder_frame_job_prepare(
     int clip_active;
     int current_pixelformat;
     int current_colorspace;
+    int expand_palette_or_gray;
     sixel_palette_sampling_policy_t sampling_policy;
     sixel_palette_sampling_resolver_input_t sampling_input;
     sixel_palette_sampling_selection_t sampling_selection;
@@ -14021,16 +14022,25 @@ sixel_encoder_frame_job_prepare(
         }
     }
 
-    /* The indexed and gray shortcuts bypass palette application. Expand
-     * native refresh input before planning so each sample can compare with
-     * the retained RGB101 color under its current threshold. */
+    /* Delta refresh with RGB101 requires a float working frame. An
+     * adaptive palette can choose RGB101 from -X alone while Auto
+     * would otherwise leave an sRGB frame in RGB888. Other working
+     * spaces already convert through their own planned path. Indexed and
+     * gray shortcuts need expansion before palette application. */
+    current_pixelformat = sixel_frame_format(job->context.frame);
+    expand_palette_or_gray = (current_pixelformat &
+        (SIXEL_FORMATTYPE_PALETTE | SIXEL_FORMATTYPE_GRAYSCALE)) &&
+        (encoder->prefer_float32 ||
+         encoder->working->space != SIXEL_COLORSPACE_SRGB ||
+         encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
+         encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY);
     if (sixel_encoder_float_refresh_supported(encoder) &&
-            (encoder->prefer_float32 ||
-             encoder->working->space != SIXEL_COLORSPACE_SRGB ||
-             encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
-             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY) &&
-            (sixel_frame_format(job->context.frame) &
-                (SIXEL_FORMATTYPE_PALETTE | SIXEL_FORMATTYPE_GRAYSCALE))) {
+            (expand_palette_or_gray ||
+             (current_pixelformat == SIXEL_PIXELFORMAT_RGB888 &&
+              encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+              sixel_encoder_cluster_space(encoder) !=
+                  SIXEL_COLORSPACE_SRGB &&
+              sixel_encoder_rgb101_frame(encoder, job->context.frame)))) {
         status = sixel_frame_convert_workformat(job->context.frame,
             sixel_pixelformat_for_colorspace(
                 sixel_frame_get_colorspace(job->context.frame), 1));

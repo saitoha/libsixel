@@ -264,6 +264,14 @@ test_delta_refresh(int mode)
         ok = 1;
         goto end;
     }
+    if (mode == 11) {
+        DR_REQUIRE(sixel_encoder_setopt(encoder,
+            SIXEL_OPTFLAG_CLUSTERING_COLORSPACE, "oklab") == SIXEL_OK);
+        DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_DIFFUSION,
+            "lso2") == SIXEL_OK);
+        DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_THREADING_POLICY,
+            "balanced:prepare=ahead") == SIXEL_OK);
+    }
     DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
         "delta:T8:J4") == SIXEL_OK);
     DR_REQUIRE(sixel_output_new(&output, refresh_write, &out, NULL)
@@ -313,10 +321,17 @@ test_delta_refresh(int mode)
         }
         DR_REQUIRE(status == SIXEL_OK);
         expected = paint_counts[tick];
-        DR_REQUIRE(out.painted == expected);
         DR_REQUIRE(encoder->residual_state.selected_pixels ==
             (tick ? expected : 0U));
         DR_REQUIRE(encoder->residual_state.refresh_frame == tick);
+        if (mode == 11) {
+            /* Check the initial paint and the refresh clock. The byte
+             * palette's exact repaint pattern does not apply to RGB101. */
+            DR_REQUIRE(encoder->residual_state.refresh_valid);
+            DR_REQUIRE(tick != 0U || out.painted == expected);
+            continue;
+        }
+        DR_REQUIRE(out.painted == expected);
         changed = 0U;
         for (i = 0; i < 10010U; ++i) {
             /* Check positions as well as counts: a scaled tile has the same
