@@ -9,6 +9,9 @@
 # is <family>/<policy>.<backend>.<precision>. Every nonconforming name must be
 # listed in the inventory, and every inventory entry must still be a live
 # nonconforming name, so the inventory can only shrink without review.
+# gpu is not a backend tag. An approved name may use it only as its leading
+# subsystem token, as in gpu-palette.c, and an approved class ID may not use
+# it at all; any other use can only be listed as debt.
 
 set -eu
 source_files_helper=$(CDPATH='' cd -- "${0%/*}" && pwd -P)/list-source-files.sh
@@ -82,6 +85,22 @@ NF != 3 || ($1 != "debt" && $1 != "approved") ||
     bad = 1
     next
 }
+$1 == "approved" {
+    rest = $3
+    if ($2 == "file") {
+        sub(/^gpu-/, "", rest)
+        sub(/\.[a-z]+$/, "", rest)
+        misplaced = ("-" rest "-") ~ /-gpu-/
+    } else {
+        misplaced = ("." rest ".") ~ /[.\/]gpu[.]/
+    }
+    if (misplaced) {
+        print FNR ": " $0 " (gpu outside the leading token; use debt)" \
+            > "/dev/stderr"
+        bad = 1
+        next
+    }
+}
 { print $2 "\t" $3 }
 END { exit bad }
 ' "$inventory" > "$listed" 2> "$malformed" || true
@@ -94,7 +113,7 @@ if test -s "$malformed" || test -s "$unlisted" || test -s "$stale" ||
         test "$(uniq -d "$listed" | wc -l)" -ne 0; then
     echo "not ok 1 - $label"
     test ! -s "$malformed" || {
-        echo "# malformed inventory lines:"
+        echo "# invalid inventory lines:"
         sed 's/^/#   /' "$malformed"
     }
     uniq -d "$listed" | sed 's/^/# duplicate inventory entry: /'

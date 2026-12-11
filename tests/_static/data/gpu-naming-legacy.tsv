@@ -3,7 +3,9 @@
 # staticcheck-gpu-naming.sh, which states the convention.
 # debt: awaits migration; delete the line when the name migrates.
 # approved: reviewed name outside the component convention (shared runtime
-# or backend-neutral subsystem front end).
+# or backend-neutral subsystem front end). gpu is not a backend tag: an
+# approved name may use it only as its leading token (gpu-<subsystem>), so
+# names such as dither-policy-gpu.c can only be debt.
 # Adding an entry of either kind requires maintainer approval; never
 # regenerate this file to make a failure pass.
 # kind	subject	name
