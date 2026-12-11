@@ -72,11 +72,6 @@ debt	file	palette-ward-resident.metal
 debt	file	palette-ward-vulkan.c
 debt	file	palette-ward.glsl
 debt	file	palette-ward.metal
-debt	file	progressive-gpu-lookup.glsl
-debt	file	progressive-gpu-metal.m
-debt	file	progressive-gpu-scan.glsl
-debt	file	progressive-gpu-vulkan.c
-debt	file	progressive-gpu.c
 debt	file	progressive-gpu.h
 debt	file	retained-plane-gpu.c
 debt	file	retained-plane-gpu.glsl

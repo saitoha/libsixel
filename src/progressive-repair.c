@@ -6,36 +6,54 @@
 #include <math.h>
 #include <string.h>
 #include "progressive-gpu.h"
+#include "factory.h"
+
+/* The result array of the IDL struct must hold the documented maximum. */
+typedef char repair_sample_capacity_check[
+    sizeof(((sixel_repair_gpu_result_t *)0)->samples) /
+    sizeof(sixel_repair_gpu_sample_t) == SIXEL_REPAIR_GPU_SAMPLE_MAX ? 1 : -1];
 
 struct sixel_repair_gpu {
     sixel_allocator_t *allocator;
-    void *backend;
+    sixel_repair_gpu_backend_interface_t *backend;
     sixel_repair_gpu_lookup_scratch_t *lookup_scratch;
 };
 
+/* The build's repair class: Metal when built, Vulkan otherwise. */
+static char const *
+repair_gpu_class(void)
+{
 #if defined(HAVE_METAL)
-SIXELSTATUS
-sixel_repair_gpu_metal_scan(void **backend,
-    sixel_repair_gpu_request_t const *request,
-    sixel_repair_gpu_result_t *result);
-SIXELSTATUS
-sixel_repair_gpu_metal_lookup(void **backend,
-    sixel_repair_gpu_lookup_t const *request,
-    sixel_repair_gpu_match_t *matches);
-void
-sixel_repair_gpu_metal_free(void *backend);
+    return "progressive/repair.metal.float32";
 #elif defined(HAVE_VULKAN)
-SIXELSTATUS
-sixel_repair_gpu_vulkan_scan(void **backend,
-    sixel_repair_gpu_request_t const *request,
-    sixel_repair_gpu_result_t *result);
-SIXELSTATUS
-sixel_repair_gpu_vulkan_lookup(void **backend,
-    sixel_repair_gpu_lookup_t const *request,
-    sixel_repair_gpu_match_t *matches);
-void
-sixel_repair_gpu_vulkan_free(void *backend);
+    return "progressive/repair.vulkan.float32";
+#else
+    return NULL;
 #endif
+}
+
+/* The component is created on first use, so a cache never touches a device
+ * before a scan or lookup is admitted. */
+static SIXELSTATUS
+repair_gpu_backend_get(sixel_repair_gpu_t *cache)
+{
+    SIXELSTATUS status;
+    sixel_factory_t *factory;
+    char const *name;
+    void *service;
+
+    if (cache->backend != NULL) return SIXEL_OK;
+    name = repair_gpu_class();
+    if (name == NULL) return SIXEL_FEATURE_ERROR;
+    service = NULL;
+    status = sixel_components_getservice("services/factory", &service);
+    if (SIXEL_FAILED(status)) return SIXEL_FEATURE_ERROR;
+    factory = (sixel_factory_t *)service;
+    status = factory->vtbl->create(factory, name, cache->allocator,
+        (void **)&cache->backend);
+    factory->vtbl->unref(factory);
+    return SIXEL_FAILED(status) ? SIXEL_FEATURE_ERROR : SIXEL_OK;
+}
 
 SIXELSTATUS
 sixel_repair_gpu_new(sixel_repair_gpu_t **cache,
@@ -64,11 +82,9 @@ void
 sixel_repair_gpu_evict(sixel_repair_gpu_t *cache)
 {
     if (cache == NULL) return;
-#if defined(HAVE_METAL)
-    sixel_repair_gpu_metal_free(cache->backend);
-#elif defined(HAVE_VULKAN)
-    sixel_repair_gpu_vulkan_free(cache->backend);
-#endif
+    if (cache->backend != NULL) {
+        cache->backend->vtbl->unref(cache->backend);
+    }
     cache->backend = NULL;
 }
 
@@ -211,12 +227,10 @@ sixel_repair_gpu_scan(sixel_repair_gpu_t *cache,
              request->count < request->auto_threshold)) {
         return SIXEL_FALSE;
     }
-    status = SIXEL_FEATURE_ERROR;
-#if defined(HAVE_METAL)
-    status = sixel_repair_gpu_metal_scan(&cache->backend, request, result);
-#elif defined(HAVE_VULKAN)
-    status = sixel_repair_gpu_vulkan_scan(&cache->backend, request, result);
-#endif
+    status = repair_gpu_backend_get(cache);
+    if (status == SIXEL_OK) {
+        status = cache->backend->vtbl->scan(cache->backend, request, result);
+    }
     if (status == SIXEL_OK) return status;
     /* A failed batch never publishes partial samples or reusable GPU state.
      * AUTO and OFFLOAD may continue on the CPU; FORCE preserves the
@@ -243,12 +257,11 @@ sixel_repair_gpu_lookup(sixel_repair_gpu_t *cache,
         return SIXEL_BAD_ARGUMENT;
     }
     if (request->policy == SIXEL_GPU_POLICY_OFF) return SIXEL_FALSE;
-    status = SIXEL_FEATURE_ERROR;
-#if defined(HAVE_METAL)
-    status = sixel_repair_gpu_metal_lookup(&cache->backend, request, matches);
-#elif defined(HAVE_VULKAN)
-    status = sixel_repair_gpu_vulkan_lookup(&cache->backend, request, matches);
-#endif
+    status = repair_gpu_backend_get(cache);
+    if (status == SIXEL_OK) {
+        status = cache->backend->vtbl->lookup(cache->backend, request,
+            matches);
+    }
     if (status == SIXEL_OK) return status;
     sixel_repair_gpu_evict(cache);
     return request->policy != SIXEL_GPU_POLICY_FORCE ? SIXEL_FALSE : status;

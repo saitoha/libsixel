@@ -62,8 +62,8 @@ vulkan_stages = [
   '../encoder-body-gpu.glsl',
   '../encoder-body-emit-gpu.glsl',
   '../encoder-body-copy-gpu.glsl',
-  '../progressive-gpu-scan.glsl',
-  '../progressive-gpu-lookup.glsl',
+  '../progressive-repair-vulkan-float32-scan.glsl',
+  '../progressive-repair-vulkan-float32-lookup.glsl',
 ]
 if have_vulkan
   vulkan_chunks = [vulkan_builder_prefix] + vulkan_policies + vulkan_stages

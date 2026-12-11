@@ -12,6 +12,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "progressive-gpu.h"
+#include "progressive-repair-metal-float32.h"
+#include "allocator.h"
+#include "sixel_atomic.h"
 #include "gpu-runtime-metal.h"
 
 /* Pipelines may be shared, but no surface image or speculative result is
@@ -342,7 +345,7 @@ end:
     return status;
 }
 
-void
+static void
 sixel_repair_gpu_metal_free(void *backend)
 {
     sixel_repair_metal_cache_t *cache;
@@ -379,7 +382,7 @@ sixel_repair_metal_upload(sixel_repair_metal_cache_t *cache,
     result->uploaded_bytes += bytes;
 }
 
-SIXELSTATUS
+static SIXELSTATUS
 sixel_repair_gpu_metal_scan(void **backend,
     sixel_repair_gpu_request_t const *request,
     sixel_repair_gpu_result_t *result)
@@ -545,7 +548,7 @@ sixel_repair_gpu_metal_scan(void **backend,
     return status;
 }
 
-SIXELSTATUS
+static SIXELSTATUS
 sixel_repair_gpu_metal_lookup(void **backend,
     sixel_repair_gpu_lookup_t const *request,
     sixel_repair_gpu_match_t *matches)
@@ -620,4 +623,87 @@ sixel_repair_gpu_metal_lookup(void **backend,
     }
     return SIXEL_OK;
 }
+
+typedef struct repair_m32_backend {
+    sixel_repair_gpu_backend_interface_t iface;
+    sixel_atomic_u32_t ref;
+    sixel_allocator_t *allocator;
+    void *state;
+} repair_m32_backend_t;
+
+static void
+repair_m32_ref(sixel_repair_gpu_backend_interface_t *self)
+{
+    repair_m32_backend_t *backend;
+
+    backend = (repair_m32_backend_t *)self;
+    (void)sixel_atomic_fetch_add_u32(&backend->ref, 1);
+}
+
+static void
+repair_m32_unref(sixel_repair_gpu_backend_interface_t *self)
+{
+    repair_m32_backend_t *backend;
+    sixel_allocator_t *allocator;
+
+    backend = (repair_m32_backend_t *)self;
+    if (sixel_atomic_fetch_sub_u32(&backend->ref, 1) != 1) return;
+    allocator = backend->allocator;
+    sixel_repair_gpu_metal_free(backend->state);
+    sixel_allocator_free(allocator, backend);
+    sixel_allocator_unref(allocator);
+}
+
+static SIXELSTATUS
+repair_m32_scan(sixel_repair_gpu_backend_interface_t *self,
+    sixel_repair_gpu_request_t const *request,
+    sixel_repair_gpu_result_t *result)
+{
+    repair_m32_backend_t *backend;
+
+    backend = (repair_m32_backend_t *)self;
+    return sixel_repair_gpu_metal_scan(&backend->state, request, result);
+}
+
+static SIXELSTATUS
+repair_m32_lookup(sixel_repair_gpu_backend_interface_t *self,
+    sixel_repair_gpu_lookup_t const *request,
+    sixel_repair_gpu_match_t *matches)
+{
+    repair_m32_backend_t *backend;
+
+    backend = (repair_m32_backend_t *)self;
+    return sixel_repair_gpu_metal_lookup(&backend->state, request, matches);
+}
+
+static sixel_repair_gpu_backend_vtbl_t const repair_m32_vtbl = {
+    repair_m32_ref, repair_m32_unref, repair_m32_scan,
+    repair_m32_lookup
+};
+
+/* Ownership escapes through the returned component interface. */
+#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
+#endif
+SIXELSTATUS
+sixel_progressive_repair_metal_float32_new(sixel_allocator_t *allocator,
+    void **result)
+{
+    repair_m32_backend_t *backend;
+
+    if (allocator == NULL || result == NULL) return SIXEL_BAD_ARGUMENT;
+    *result = NULL;
+    backend = sixel_allocator_calloc(allocator, 1, sizeof(*backend));
+    if (backend == NULL) return SIXEL_BAD_ALLOCATION;
+    backend->iface.vtbl = &repair_m32_vtbl;
+    backend->ref = 1;
+    backend->allocator = allocator;
+    sixel_allocator_ref(allocator);
+    *result = &backend->iface;
+    return SIXEL_OK;
+}
+#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
+# pragma GCC diagnostic pop
+#endif
 #endif

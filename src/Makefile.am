@@ -170,8 +170,8 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-gpu.glsl \
     $(srcdir)/encoder-body-gpu.glsl \
     $(srcdir)/encoder-body-emit-gpu.glsl \
     $(srcdir)/encoder-body-copy-gpu.glsl \
-    $(srcdir)/progressive-gpu-scan.glsl \
-    $(srcdir)/progressive-gpu-lookup.glsl
+    $(srcdir)/progressive-repair-vulkan-float32-scan.glsl \
+    $(srcdir)/progressive-repair-vulkan-float32-lookup.glsl
 SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
     $(srcdir)/gpu-lookup-builder-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-prefix.glsl \
@@ -252,7 +252,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-filter-sample-vulkan.lo \
     libsixel_la-retained-plane-vulkan.lo \
     libsixel_la-encoder-body-gpu-vulkan.lo \
-    libsixel_la-progressive-gpu-vulkan.lo \
+    libsixel_la-progressive-repair-vulkan-float32.lo \
     libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
     libsixel_la-dither-policy-none-vulkan-8bit.lo \
     libsixel_la-dither-policy-a-dither-vulkan-8bit.lo \
@@ -916,8 +916,10 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-blockcull-metal-8bit-host.inc.h \
                 $(srcdir)/gpu-lookup-metal.h \
                 $(srcdir)/dither-lookup-preparer.inc.h \
-                $(srcdir)/progressive-gpu.c \
+                $(srcdir)/progressive-repair.c \
                 $(srcdir)/progressive-gpu.h \
+                $(srcdir)/progressive-repair-metal-float32.h \
+                $(srcdir)/progressive-repair-vulkan-float32.h \
                 $(srcdir)/gpu-palette.h \
                 $(srcdir)/gpu-statistics.h \
                 $(srcdir)/bluenoise_64x64.h \
@@ -1166,7 +1168,7 @@ $(srcdir)/palette-heckbert-vulkan-8bit.c \
 $(srcdir)/filter-sample-vulkan.c \
 $(srcdir)/retained-plane-vulkan.c \
 $(srcdir)/encoder-body-gpu-vulkan.c \
-$(srcdir)/progressive-gpu-vulkan.c \
+$(srcdir)/progressive-repair-vulkan-float32.c \
 $(srcdir)/gpu-palette-vulkan.c \
 $(srcdir)/dither-policy-lso2-vulkan-8bit.c \
 $(srcdir)/dither-policy-fs-vulkan-8bit.c \
@@ -1236,7 +1238,7 @@ $(srcdir)/palette-kmeans-metal.m \
 $(srcdir)/palette-kmeans-metal-float32-refine.m \
 $(srcdir)/palette-heckbert-metal-8bit.m \
 $(srcdir)/palette-ward-metal.m \
-$(srcdir)/progressive-gpu-metal.m
+$(srcdir)/progressive-repair-metal-float32.m
 endif
 if HAVE_CLIPBOARD_MACOS_APPKIT
 libsixel_la_SOURCES += \
@@ -1514,6 +1516,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/palette-heckbert-vulkan-8bit.h \
     $(srcdir)/palette-kmeans-metal-float32-refine.h \
     $(srcdir)/palette-kmeans-vulkan-float32-refine.h \
+    $(srcdir)/progressive-repair-metal-float32.h \
+    $(srcdir)/progressive-repair-vulkan-float32.h \
     $(srcdir)/loader-manager.h \
     $(srcdir)/timeline-logger.h \
     $(srcdir)/lookup-policy-blockcull-metal-float32.h \

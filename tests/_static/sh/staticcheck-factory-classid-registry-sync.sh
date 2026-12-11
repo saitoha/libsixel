@@ -203,6 +203,8 @@ if ! awk -f "$generator" \
 	    "$src_root"/src/palette-heckbert-vulkan-8bit.h \
 	    "$src_root"/src/palette-kmeans-metal-float32-refine.h \
 	    "$src_root"/src/palette-kmeans-vulkan-float32-refine.h \
+	    "$src_root"/src/progressive-repair-metal-float32.h \
+	    "$src_root"/src/progressive-repair-vulkan-float32.h \
 	    "$src_root"/src/loader-manager.h \
     "$src_root"/src/timeline-logger.h \
     "$src_root"/src/lookup-policy-blockcull-metal-float32.h \
