@@ -9,7 +9,7 @@
 #include "src/pixelformat.h"
 #include "src/dither.h"
 #include "src/gpu-program.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include "playback_test_common.h"
 #include "palette_integration_common.h"
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "rendezvous.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include <stdlib.h>
 #include <string.h>
 #if SIXEL_ENABLE_THREADS

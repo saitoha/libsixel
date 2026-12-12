@@ -4,7 +4,7 @@
 #endif
 #include "fixture.h"
 #include "src/encoder.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include "tests/_support/planner/pipeline/playback_test_common.h"
 #include <stdlib.h>
 

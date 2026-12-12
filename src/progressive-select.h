@@ -5,7 +5,7 @@
 #include "progressive-palette.h"
 #include "palette.h"
 #include "progressive-ladder.h"
-#include "progressive-gpu.h"
+#include "progressive-repair.h"
 
 typedef struct sixel_repair_candidate {
     sixel_palette_emitted_color_t color;

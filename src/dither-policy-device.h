@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef LIBSIXEL_DITHER_POLICY_GPU_H
-#define LIBSIXEL_DITHER_POLICY_GPU_H
+#ifndef LIBSIXEL_DITHER_POLICY_DEVICE_H
+#define LIBSIXEL_DITHER_POLICY_DEVICE_H
 #include "gpu-program.h"
 SIXEL_INTERNAL_API sixel_gpu_dither_program_t const *
 sixel_gpu_dither_byte_program(int method);

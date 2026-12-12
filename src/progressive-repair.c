@@ -5,7 +5,7 @@
 #include <limits.h>
 #include <math.h>
 #include <string.h>
-#include "progressive-gpu.h"
+#include "progressive-repair.h"
 #include "factory.h"
 
 /* The result array of the IDL struct must hold the documented maximum. */

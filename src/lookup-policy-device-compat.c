@@ -6,9 +6,9 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
-#include "lookup-policy-gpu.h"
+#include "lookup-policy-device.h"
 #include "gpu-palette.h"
-#include "dither-policy-gpu.h"
+#include "dither-policy-device.h"
 #include "palette.h"
 
 /* This compatibility composition root translates the old request into

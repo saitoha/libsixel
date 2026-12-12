@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include "fixture.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 
 /* Decorate only the program ABI: no test reads a policy's private table.
  * The injected shader checks independent, CPU-derived quarter-code queries

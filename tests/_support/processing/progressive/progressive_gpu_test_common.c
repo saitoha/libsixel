@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "src/progressive-gpu.h"
+#include "src/progressive-repair.h"
 
 #define GPU_TEST_COUNT 527
 #define GPU_REQUIRE(condition) do { \

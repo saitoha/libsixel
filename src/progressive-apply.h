@@ -4,7 +4,7 @@
 
 #include "progressive-palette.h"
 #include "palette.h"
-#include "progressive-gpu.h"
+#include "progressive-repair.h"
 
 /* Palette entries are already projected through the wire representation.
  * Selection and paint are independent masks: rejection always keeps history,

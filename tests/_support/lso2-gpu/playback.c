@@ -2,7 +2,7 @@
 #include "tests/_support/lso2-gpu/fixture.h"
 #include "tests/_support/planner/pipeline/playback_test_common.h"
 #include "src/encoder.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include <stdlib.h>
 
 /* Preserve both complete SIXEL streams in the failing TAP transcript.

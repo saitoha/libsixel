@@ -8,7 +8,7 @@
 #include "encode-result.h"
 #include "dither-policy-private.h"
 #include "gpu-palette.h"
-#include "dither-policy-gpu.h"
+#include "dither-policy-device.h"
 #include "threading.h"
 #include "pixelformat.h"
 #include "timeline-logger.h"

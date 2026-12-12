@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "factory.h"
-#include "lookup-policy-gpu.h"
+#include "lookup-policy-device.h"
 
 /* The device ABI supplies the backend. Class availability and construction
  * both come from the central factory. */

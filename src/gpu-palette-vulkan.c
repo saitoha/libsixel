@@ -50,7 +50,7 @@
 #include "bluenoise_64x64.h"
 
 static char const * const g_sixel_vk_builder_prefix[] = {
-#include <generated-vulkan/gpu-lookup-builder-prefix-shader.inc.h>
+#include <generated-vulkan/lookup-builder-vulkan-8bit-prefix-shader.inc.h>
 };
 
 /* Must match the Params block in the dither-owned GLSL prefix (std430). */

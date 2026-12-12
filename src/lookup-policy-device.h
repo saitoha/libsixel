@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef LIBSIXEL_GPU_LOOKUP_H
-#define LIBSIXEL_GPU_LOOKUP_H
+#ifndef LIBSIXEL_LOOKUP_POLICY_DEVICE_H
+#define LIBSIXEL_LOOKUP_POLICY_DEVICE_H
 #include <sixel.h>
 #include <6cells.h>
 

@@ -5,7 +5,7 @@
 #include <string.h>
 #include "indexed_component_common.h"
 #include "src/gpu-palette.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 
 static SIXELSTATUS
 retained_gpu_fixture_begin(indexed_fixture_t *f, int paint, int resolved)

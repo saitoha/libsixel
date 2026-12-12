@@ -8,7 +8,7 @@
 #include "sixel_atomic.h"
 #if defined(HAVE_METAL)
 #include <dispatch/dispatch.h>
-#include "dither-policy-gpu.h"
+#include "dither-policy-device.h"
 #include "gpu-program.h"
 #endif
 /* The readable source is lookup-policy-mahalanobis-metal-8bit.metal. */

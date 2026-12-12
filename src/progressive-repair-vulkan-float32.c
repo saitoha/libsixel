@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include "progressive-gpu.h"
+#include "progressive-repair.h"
 #include "progressive-repair-vulkan-float32.h"
 #include "allocator.h"
 #include "sixel_atomic.h"

@@ -2,7 +2,7 @@
 /* Verify gpu r256 refinement uses a byte table. */
 #include <string.h>
 #include "tests/_support/processing/gpu-palette/component_common.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include "../../_support/processing/gpu-palette/ordered_state_common.h"
 
 static int

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include <stdio.h>
 #include <string.h>
-#include "src/lookup-policy-gpu.h"
-#include "src/dither-policy-gpu.h"
+#include "src/lookup-policy-device.h"
+#include "src/dither-policy-device.h"
 #include "src/gpu-palette.h"
 #include "src/palette.h"
 

@@ -48,7 +48,7 @@
 #include "gpu-dequant.h"
 #include "gpu-palette.h"
 #include "compat_stub.h"
-#include "dither-policy-gpu.h"
+#include "dither-policy-device.h"
 #include "dither-policy-fs-metal-float32.h"
 #include "dither-policy-atkinson-metal-float32.h"
 #include "dither-policy-jajuni-metal-float32.h"
@@ -199,7 +199,7 @@ NULL
 };
 static char const *const gpu_dequant_source[] = {
 #include <generated-metal/gpu-palette-metal-8bit-legacy-types-shader.inc.h>
-#include <generated-metal/gpu-dequant-fast4-shader.inc.h>
+#include <generated-metal/dequant-fast4-metal-8bit-shader.inc.h>
 NULL
 };
 
