@@ -28,6 +28,11 @@ Intel macOS CI runs TAP cases serially to isolate Metal command-buffer failures 
 
 Before installing matrix packages on Intel macOS, CI clears matching Python.org command symlinks from Homebrew's bin directory so Homebrew can link its own Python dependency. Homebrew-managed links, regular files, and the Python.org framework stay in place.
 
+macOS coverage jobs use the runner's Python 3.14 to create a virtual
+environment and install `gcovr==8.8` with pip. gcovr reads Apple Clang's
+counters through the SDK's `llvm-cov gcov` and writes `coverage.info` in
+LCOV format for upload. Homebrew supplies the matrix's build dependencies.
+
 ## Maintenance checklist
 
 - Define Darwin feature-test macros before any affected system header.

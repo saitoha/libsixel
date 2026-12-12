@@ -10475,8 +10475,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-2-of-21
@@ -10485,8 +10483,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-3-of-21
@@ -10495,8 +10491,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-4-of-21
@@ -10505,8 +10499,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-5-of-21
@@ -10515,8 +10507,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-6-of-21
@@ -10525,8 +10515,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-7-of-21
@@ -10535,8 +10523,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-8-of-21
@@ -10545,8 +10531,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-9-of-21
@@ -10555,8 +10539,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-10-of-21
@@ -10565,8 +10547,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-11-of-21
@@ -10575,8 +10555,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-12-of-21
@@ -10585,8 +10563,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-13-of-21
@@ -10595,8 +10571,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-14-of-21
@@ -10605,8 +10579,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-15-of-21
@@ -10615,8 +10587,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-16-of-21
@@ -10625,8 +10595,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-17-of-21
@@ -10635,8 +10603,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-18-of-21
@@ -10645,8 +10611,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-19-of-21
@@ -10655,8 +10619,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-20-of-21
@@ -10665,8 +10627,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-x86_64-coverage-21-of-21
@@ -10675,8 +10635,6 @@ jobs:
             runner: macos-15-intel
             setup_options: >-
               --enable-gcov
-            extra_packages: >-
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-lcms2-coverage-1-of-3
@@ -10693,7 +10651,6 @@ jobs:
               --with-lcms2
             extra_packages: >-
               lcms2
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-lcms2-coverage-2-of-3
@@ -10710,7 +10667,6 @@ jobs:
               --with-lcms2
             extra_packages: >-
               lcms2
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-lcms2-coverage-3-of-3
@@ -10727,7 +10683,6 @@ jobs:
               --with-lcms2
             extra_packages: >-
               lcms2
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-1-of-3
@@ -10748,7 +10703,6 @@ jobs:
               libtiff
               webp
               librsvg
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-2-of-3
@@ -10769,7 +10723,6 @@ jobs:
               libtiff
               webp
               librsvg
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-coverage-3-of-3
@@ -10790,7 +10743,6 @@ jobs:
               libtiff
               webp
               librsvg
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-1-of-4
@@ -10812,7 +10764,6 @@ jobs:
               webp
               librsvg
               lcms2
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-2-of-4
@@ -10834,7 +10785,6 @@ jobs:
               webp
               librsvg
               lcms2
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-3-of-4
@@ -10856,7 +10806,6 @@ jobs:
               webp
               librsvg
               lcms2
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-png-jpegturbo-tiff-webp-svg-lcms2-coverage-4-of-4
@@ -10878,7 +10827,6 @@ jobs:
               webp
               librsvg
               lcms2
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-1-of-3
@@ -10895,7 +10843,6 @@ jobs:
               --with-gdk-pixbuf2
             extra_packages: >-
               gdk-pixbuf
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-2-of-3
@@ -10912,7 +10859,6 @@ jobs:
               --with-gdk-pixbuf2
             extra_packages: >-
               gdk-pixbuf
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-gdk-pixbuf2-coverage-3-of-3
@@ -10929,7 +10875,6 @@ jobs:
               --with-gdk-pixbuf2
             extra_packages: >-
               gdk-pixbuf
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-GD-coverage-1-of-3
@@ -10946,7 +10891,6 @@ jobs:
               --with-gd
             extra_packages: >-
               gd
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-GD-coverage-2-of-3
@@ -10963,7 +10907,6 @@ jobs:
               --with-gd
             extra_packages: >-
               gd
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-GD-coverage-3-of-3
@@ -10980,7 +10923,6 @@ jobs:
               --with-gd
             extra_packages: >-
               gd
-              lcov
             exec_type: bash
 
           - label: Meson-macos-x86_64-unity-coverage-1-of-3
@@ -10992,7 +10934,6 @@ jobs:
               -Dunity=on
             extra_packages: >-
               meson
-              lcov
             exec_type: bash
 
           - label: Meson-macos-x86_64-unity-coverage-2-of-3
@@ -11004,7 +10945,6 @@ jobs:
               -Dunity=on
             extra_packages: >-
               meson
-              lcov
             exec_type: bash
 
           - label: Meson-macos-x86_64-unity-coverage-3-of-3
@@ -11016,7 +10956,6 @@ jobs:
               -Dunity=on
             extra_packages: >-
               meson
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-1-of-3
@@ -11034,7 +10973,6 @@ jobs:
             extra_packages: >-
               meson
               gdk-pixbuf
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-2-of-3
@@ -11052,7 +10990,6 @@ jobs:
             extra_packages: >-
               meson
               gdk-pixbuf
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-3-of-3
@@ -11070,7 +11007,6 @@ jobs:
             extra_packages: >-
               meson
               gdk-pixbuf
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-GD-coverage-1-of-3
@@ -11088,7 +11024,6 @@ jobs:
             extra_packages: >-
               meson
               gd
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-GD-coverage-2-of-3
@@ -11106,7 +11041,6 @@ jobs:
             extra_packages: >-
               meson
               gd
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-GD-coverage-3-of-3
@@ -11124,7 +11058,6 @@ jobs:
             extra_packages: >-
               meson
               gd
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-1-of-3
@@ -11137,7 +11070,6 @@ jobs:
               -Dappkit=disabled
             extra_packages: >-
               meson
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-2-of-3
@@ -11150,7 +11082,6 @@ jobs:
               -Dappkit=disabled
             extra_packages: >-
               meson
-              lcov
             exec_type: bash
 
           - label: Meson-macos-aarch64-amalgamated-lib-disable-appkit-coverage-3-of-3
@@ -11163,7 +11094,6 @@ jobs:
               -Dappkit=disabled
             extra_packages: >-
               meson
-              lcov
             exec_type: bash
 
           - label: Autotools-macos-aarch64-emscripten-coverage-1-of-9
