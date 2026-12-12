@@ -374,9 +374,9 @@ color_auto_child(char const *name, char const *binary, char const *fixture,
          * across both frames. */
         color_option = "-Uauto:timeout_ms=500";
     } else if (color_auto_is(name, "timeout-long")) {
-        color_option = "-Uauto:timeout_ms=40";
+        color_option = "-Uauto:timeout_ms=200";
     } else if (color_auto_is(name, "timeout-compact")) {
-        color_option = "-Uauto:T40";
+        color_option = "-Uauto:T200";
     } else if (color_auto_is(name, "timeout-min")) {
         color_option = "-Uauto:T1";
     } else if (color_auto_is(name, "timeout-max")) {
@@ -390,7 +390,7 @@ color_auto_child(char const *name, char const *binary, char const *fixture,
         setenv("SIXEL_OUTPUT_COLORSPACE_AUTO_TIMEOUT_MS",
                color_auto_is(name, "timeout-env") ? "200" : "0", 1);
     } else if (color_auto_is(name, "timeout-cli-over-env")) {
-        color_option = "-Uauto:timeout_ms=20";
+        color_option = "-Uauto:timeout_ms=200";
         setenv("SIXEL_OUTPUT_COLORSPACE_AUTO_TIMEOUT_MS", "invalid", 1);
     } else if (color_auto_is(name, "ray")) {
         color_option = "-Uauto:gamut=ray-trace:T200";

@@ -25,5 +25,10 @@ test "$result" -eq 0 || {
     printf '\n%s\n' "not ok 1 - automatic output color timeout-long"
     exit 0
 }
+# Check the exact timeout without relying on the PTY peer's scheduling.
+${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" cli/0040_cli_color_job timeout-long || {
+    printf '\n%s\n' "not ok 1 - controller timeout argument for timeout-long"
+    exit 0
+}
 printf '\n%s\n' "ok 1 - automatic output color timeout-long"
 exit 0
