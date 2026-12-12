@@ -1013,6 +1013,11 @@ staticcheck_cases = [
       python_for_tests_path],
   ],
   [
+    'staticcheck-header-backend-layout',
+    [meson.current_source_dir() / '_static/sh/staticcheck-header-backend-layout.sh',
+      meson.project_source_root()],
+  ],
+  [
     'staticcheck-src-no-direct-getenv',
     [meson.current_source_dir() / '_static/sh/staticcheck-src-no-direct-getenv.sh',
       meson.project_source_root()],

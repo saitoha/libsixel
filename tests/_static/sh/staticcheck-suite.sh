@@ -382,6 +382,10 @@ run_case_tap "staticcheck-private-includes" \
     "$src_root/tests/_static/sh/staticcheck-private-includes.sh" \
     "$src_root" "$python_bin" || fail_and_exit $?
 
+run_case_tap "staticcheck-header-backend-layout" \
+    "$src_root/tests/_static/sh/staticcheck-header-backend-layout.sh" \
+    "$src_root" || fail_and_exit $?
+
 run_case_tap "staticcheck-src-no-direct-getenv" \
     "$src_root/tests/_static/sh/staticcheck-src-no-direct-getenv.sh" \
     "$src_root" || fail_and_exit $?

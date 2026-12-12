@@ -69,9 +69,11 @@ typedef struct sixel_palette_storage {
     size_t entries_size;
     float *entries_float32;
     size_t entries_float32_size;
-#if defined(HAVE_METAL)
+    /* Retained Metal view of entries_float32, or NULL. The field exists on
+     * every build so that translation units which include this header
+     * before config.h, such as private-copy test fixtures, agree on the
+     * layout with the library objects that own the storage. */
     void *metal_entries_float32;
-#endif
     unsigned int entry_count;
     unsigned int requested_colors;
     unsigned int original_colors;

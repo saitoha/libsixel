@@ -1,7 +1,12 @@
 /* SPDX-License-Identifier: MIT */
 /* Test variable prefix: policy_ */
 /* Private algorithm contracts use an isolated copy of the production code.
- * Symbol isolation also supports the amalgamated test runner. */
+ * Symbol isolation also supports the amalgamated test runner.
+ * Read config.h before any private header: the copied production source
+ * includes it later, and every shared record must be laid out under the
+ * same feature macros as the library objects linked beside it. */
+#include "config.h"
+
 #include "src/filter-factory-binning.h"
 #include "src/palette-heckbert.h"
 #include "src/pixelformat.h"

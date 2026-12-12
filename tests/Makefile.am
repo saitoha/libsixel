@@ -7596,6 +7596,7 @@ AM_LOG_FLAGS =
 	staticcheck-png-color-oracles \
 	staticcheck-tiff-uint16-oracles \
 	staticcheck-private-includes \
+	staticcheck-header-backend-layout \
 staticcheck-loader-cms-boundary \
 	staticcheck-src-no-direct-getenv \
 	staticcheck-test-no-direct-getenv \
@@ -7685,6 +7686,7 @@ staticcheck-codespell \
 staticcheck-no-test-python \
 staticcheck-python-compileall \
 staticcheck-private-includes \
+staticcheck-header-backend-layout \
 staticcheck-loader-cms-boundary \
 staticcheck-src-no-direct-getenv \
 staticcheck-test-no-direct-getenv \
@@ -7943,6 +7945,16 @@ staticcheck-private-includes:
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
 		"$(top_srcdir)/tests/_static/sh/staticcheck-private-includes.sh" \
 		"$(abs_top_srcdir)" "$(PYTHON)"
+
+staticcheck-header-backend-layout:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-header-backend-layout" \
+		--log-file staticcheck-header-backend-layout.log \
+		--trs-file staticcheck-header-backend-layout.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-header-backend-layout.sh" \
+		"$(abs_top_srcdir)"
 
 staticcheck-loader-cms-boundary:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
@@ -9569,6 +9581,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/python/staticcheck_c_ast.py \
     _static/python/check_meson_generators.py \
 	_static/sh/staticcheck-private-includes.sh \
+    _static/sh/staticcheck-header-backend-layout.sh \
     _static/sh/staticcheck-loader-cms-boundary.sh \
     _static/sh/staticcheck-stb-dll-linkage.sh \
     _static/awk/loader-cms-boundary.awk \

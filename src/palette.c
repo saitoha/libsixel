@@ -1009,9 +1009,7 @@ sixel_palette_factory_new(sixel_allocator_t *allocator, void **object)
     storage->entries_size = 0u;
     storage->entries_float32 = NULL;
     storage->entries_float32_size = 0u;
-#if defined(HAVE_METAL)
     storage->metal_entries_float32 = NULL;
-#endif
     storage->entry_count = 0u;
     storage->requested_colors = 0u;
     storage->original_colors = 0u;
