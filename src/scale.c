@@ -565,15 +565,6 @@ scale_horizontal_row(
 #if defined(SIXEL_USE_SSE2) || defined(SIXEL_USE_NEON)
     unsigned char const *psrc;
 #endif
-#if !defined(SIXEL_USE_AVX) && !defined(SIXEL_USE_SSE2) && \
-    !defined(SIXEL_USE_NEON)
-    /*
-     * No SIMD backends are compiled for this target, so the SIMD level gate
-     * becomes a dead parameter. Silence -Wunused-parameter on 32-bit GCC
-     * builds while keeping the signature identical across configurations.
-     */
-    (void)simd_level;
-#endif
 #if defined(SIXEL_USE_AVX)
     __m256 acc256;
 #endif
@@ -609,6 +600,15 @@ scale_horizontal_row(
     uint8_t outb_neon[8];
 #endif
 
+#if !defined(SIXEL_USE_AVX) && !defined(SIXEL_USE_SSE2) && \
+    !defined(SIXEL_USE_NEON)
+    /*
+     * No SIMD backends are compiled for this target, so the SIMD level gate
+     * becomes a dead parameter. Silence -Wunused-parameter on 32-bit GCC
+     * builds while keeping the signature identical across configurations.
+     */
+    (void)simd_level;
+#endif
     for (w = 0; w < dstw; w++) {
         total = 0.0;
         for (i = 0; i < depth; i++) {
@@ -771,15 +771,6 @@ scale_vertical_row(
 #if defined(SIXEL_USE_SSE2) || defined(SIXEL_USE_NEON)
     unsigned char const *psrc;
 #endif
-#if !defined(SIXEL_USE_AVX) && !defined(SIXEL_USE_SSE2) && \
-    !defined(SIXEL_USE_NEON)
-    /*
-     * When no SIMD implementations are present the runtime SIMD level does
-     * not influence the algorithm. Mark it unused to keep 32-bit GCC quiet
-     * without altering the interface shared with SIMD-enabled builds.
-     */
-    (void)simd_level;
-#endif
 #if defined(SIXEL_USE_AVX)
     __m256 acc256;
 #endif
@@ -809,6 +800,15 @@ scale_vertical_row(
     uint8_t outb_neon[8];
 #endif
 
+#if !defined(SIXEL_USE_AVX) && !defined(SIXEL_USE_SSE2) && \
+    !defined(SIXEL_USE_NEON)
+    /*
+     * When no SIMD implementations are present the runtime SIMD level does
+     * not influence the algorithm. Mark it unused to keep 32-bit GCC quiet
+     * without altering the interface shared with SIMD-enabled builds.
+     */
+    (void)simd_level;
+#endif
     for (w = 0; w < dstw; w++) {
         total = 0.0;
         for (i = 0; i < depth; i++) {

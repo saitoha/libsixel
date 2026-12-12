@@ -532,7 +532,7 @@ run_case_tap "staticcheck-c-style" \
 
 run_case_tap "staticcheck-c-declarations" \
     "$src_root/tests/_static/sh/staticcheck-c-declarations.sh" \
-    "$src_root" "${TOP_BUILDDIR:-$src_root}" || fail_and_exit $?
+    "$src_root" "$python_bin" || fail_and_exit $?
 
 run_case_tap "staticcheck-markdown-wrap" \
     "$src_root/tests/_static/sh/staticcheck-markdown-wrap.sh" \
