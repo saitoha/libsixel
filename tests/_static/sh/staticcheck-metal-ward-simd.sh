@@ -45,8 +45,8 @@ END {
         resident_merge_dispatch && capacity && minima && peers &&
         shader_width && shuffle && reduction && repair && !fixed)
 }
-' "$1/src/palette-common-merge.h" "$1/src/palette-ward-metal.m" \
-    "$1/src/palette-kmeans-metal.m" "$1/src/palette-ward.metal" || {
+' "$1/src/palette-common-merge.h" "$1/src/palette-ward-metal-float32.m" \
+    "$1/src/palette-kmeans-metal.m" "$1/src/palette-ward-metal-float32.metal" || {
     echo 'not ok 1 - Metal Ward dispatch and reduction respect SIMD widths'
     exit 0
 }

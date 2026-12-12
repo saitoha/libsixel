@@ -14,7 +14,7 @@
 #include "sixel_atomic.h"
 
 static char const *const sixel_ward_metal_source[] = {
-#include <generated-metal/palette-ward-shader.inc.h>
+#include <generated-metal/palette-ward-metal-float32-shader.inc.h>
 };
 
 static pthread_mutex_t sixel_ward_metal_lock = PTHREAD_MUTEX_INITIALIZER;

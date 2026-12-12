@@ -14,7 +14,7 @@
 #include "gpu-program.h"
 #include "gpu-statistics.h"
 #include "loader-common.h"
-#include "retained-plane-gpu.h"
+#include "retained-plane-device.h"
 #include "threading.h"
 #include "timer.h"
 
@@ -23,7 +23,7 @@
 #pragma clang diagnostic ignored "-Wstring-concatenation"
 #endif
 static char const *const retained_metal_source[] = {
-#include "generated-metal/retained-plane-gpu-shader.inc.h"
+#include "generated-metal/retained-plane-metal-8bit-shader.inc.h"
 };
 #if defined(__clang__)
 #pragma clang diagnostic pop

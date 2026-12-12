@@ -21,7 +21,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-sierra1-metal-8bit.metal \
     $(srcdir)/dither-policy-sierra2-metal-8bit.metal \
     $(srcdir)/dither-policy-sierra3-metal-8bit.metal \
-    $(srcdir)/retained-plane-gpu.metal \
+    $(srcdir)/retained-plane-metal-8bit.metal \
     $(srcdir)/filter-sample-metal-8bit.metal \
     $(srcdir)/filter-sample-metal-float32.metal \
     $(srcdir)/palette-heckbert-metal-float32.metal \
@@ -51,8 +51,8 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-certlut-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-certlut-metal-8bit.metal \
     $(srcdir)/palette-heckbert-metal-8bit.metal \
-    $(srcdir)/palette-ward.metal \
-    $(srcdir)/palette-ward-resident.metal \
+    $(srcdir)/palette-ward-metal-float32.metal \
+    $(srcdir)/palette-ward-metal-float32-resident-moments.metal \
     $(srcdir)/palette-ward-metal-float32-heckbert.metal \
     $(srcdir)/palette-ward-metal-float32-resident.metal \
     $(srcdir)/palette-kmeans-metal-8bit-resident.metal \
@@ -160,13 +160,13 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/gpu-dequant-fast4.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit.glsl \
-    $(srcdir)/filter-sample-gpu.glsl \
+    $(srcdir)/filter-sample-vulkan-8bit.glsl \
     $(srcdir)/palette-kmeans-gpu.glsl \
-    $(srcdir)/palette-ward.glsl \
+    $(srcdir)/palette-ward-vulkan-float32.glsl \
     $(srcdir)/palette-kmeans-resident.glsl \
-    $(srcdir)/palette-ward-resident.glsl \
+    $(srcdir)/palette-ward-vulkan-float32-resident.glsl \
     $(srcdir)/palette-heckbert-vulkan-8bit.glsl \
-    $(srcdir)/retained-plane-gpu.glsl \
+    $(srcdir)/retained-plane-vulkan-8bit.glsl \
     $(srcdir)/encoder-body-vulkan-8bit.glsl \
     $(srcdir)/encoder-body-vulkan-8bit-emit.glsl \
     $(srcdir)/encoder-body-vulkan-8bit-copy.glsl \
@@ -246,11 +246,11 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
     libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
-    libsixel_la-palette-ward-vulkan.lo \
+    libsixel_la-palette-ward-vulkan-float32.lo \
     libsixel_la-palette-resident-vulkan.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
-    libsixel_la-filter-sample-vulkan.lo \
-    libsixel_la-retained-plane-vulkan.lo \
+    libsixel_la-filter-sample-vulkan-8bit.lo \
+    libsixel_la-retained-plane-vulkan-8bit.lo \
     libsixel_la-encoder-body-vulkan-8bit.lo \
     libsixel_la-progressive-repair-vulkan-float32.lo \
     libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
@@ -288,7 +288,7 @@ generated-metal/%-shader.inc.h: $(srcdir)/%.metal \
 # The phased top-level build requests objects directly, bypassing all and
 # BUILT_SOURCES. Declare each actual consumer as well as the all prerequisite.
 SIXEL_METAL_CONSUMERS = \
-    libsixel_la-palette-ward-metal.lo \
+    libsixel_la-palette-ward-metal-float32.lo \
     libsixel_la-palette-kmeans-metal.lo \
     libsixel_la-dither-policy-lso2-metal-8bit.lo \
     libsixel_la-dither-policy-none-metal-8bit.lo \
@@ -303,7 +303,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-sierra1-metal-8bit.lo \
     libsixel_la-dither-policy-sierra2-metal-8bit.lo \
     libsixel_la-dither-policy-sierra3-metal-8bit.lo \
-    libsixel_la-retained-plane-metal.lo \
+    libsixel_la-retained-plane-metal-8bit.lo \
     libsixel_la-filter-sample-metal-8bit.lo \
     libsixel_la-filter-sample-metal-float32.lo \
     libsixel_la-palette-heckbert-metal-float32.lo \
@@ -440,8 +440,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/encode-result.c \
                 $(srcdir)/encode-result.h \
                 $(srcdir)/retained-plane.c \
-                $(srcdir)/retained-plane-gpu.c \
-                $(srcdir)/retained-plane-gpu.h \
+                $(srcdir)/retained-plane-device.c \
+                $(srcdir)/retained-plane-device.h \
                 $(srcdir)/gpu-runtime-metal.h \
                 $(srcdir)/encoder-body-device.h \
                 $(srcdir)/encoder-body-metal-8bit.h \
@@ -1161,12 +1161,12 @@ $(srcdir)/gpu-dequant-vulkan.c \
 $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 $(srcdir)/scale-ycbcr-vulkan-8bit.c \
 $(srcdir)/palette-kmeans-vulkan-float32-refine.c \
-$(srcdir)/palette-ward-vulkan.c \
+$(srcdir)/palette-ward-vulkan-float32.c \
 $(srcdir)/palette-resident-vulkan.c \
 $(srcdir)/palette-resident-vulkan.h \
 $(srcdir)/palette-heckbert-vulkan-8bit.c \
-$(srcdir)/filter-sample-vulkan.c \
-$(srcdir)/retained-plane-vulkan.c \
+$(srcdir)/filter-sample-vulkan-8bit.c \
+$(srcdir)/retained-plane-vulkan-8bit.c \
 $(srcdir)/encoder-body-vulkan-8bit.c \
 $(srcdir)/progressive-repair-vulkan-float32.c \
 $(srcdir)/gpu-palette-vulkan.c \
@@ -1219,7 +1219,7 @@ $(srcdir)/dither-policy-sierra2-metal-float32.m \
 $(srcdir)/dither-policy-sierra3-metal-float32.m \
 $(srcdir)/dither-policy-lso2-metal-float32.m \
 $(srcdir)/encoder-body-metal-8bit.m \
-$(srcdir)/retained-plane-metal.m \
+$(srcdir)/retained-plane-metal-8bit.m \
 $(srcdir)/filter-sample-metal-8bit.m \
 $(srcdir)/filter-sample-metal-float32.m \
 $(srcdir)/palette-heckbert-metal-float32.m \
@@ -1237,7 +1237,7 @@ $(srcdir)/decoder-metal-8bit.m \
 $(srcdir)/palette-kmeans-metal.m \
 $(srcdir)/palette-kmeans-metal-float32-refine.m \
 $(srcdir)/palette-heckbert-metal-8bit.m \
-$(srcdir)/palette-ward-metal.m \
+$(srcdir)/palette-ward-metal-float32.m \
 $(srcdir)/progressive-repair-metal-float32.m
 endif
 if HAVE_CLIPBOARD_MACOS_APPKIT
@@ -1634,7 +1634,7 @@ webgpu_shaders = \
     dither-policy-stucki-webgpu-8bit.wgsl \
     dither-policy-x-dither-webgpu-8bit.wgsl \
     encoder-body-webgpu-8bit.wgsl \
-    filter-sample-gpu.wgsl \
+    filter-sample-webgpu-8bit.wgsl \
     gpu-palette-webgpu-8bit-prefix.wgsl \
     gpu-palette-webgpu-8bit-batch.wgsl \
     gpu-palette-webgpu-8bit-point.wgsl \
@@ -1663,16 +1663,16 @@ CLEANFILES += $(webgpu_headers)
 
 if HAVE_WEBGPU
 if !WANT_AMALGAMATED_LIB
-libsixel_la_SOURCES += $(srcdir)/dither-diffusion-webgpu.c \
+libsixel_la_SOURCES += $(srcdir)/dither-diffusion-webgpu-8bit.c \
     $(srcdir)/encoder-body-webgpu-8bit.c \
-    $(srcdir)/filter-sample-webgpu.c \
+    $(srcdir)/filter-sample-webgpu-8bit.c \
     $(srcdir)/gpu-palette-webgpu.c
 endif
 BUILT_SOURCES += $(webgpu_headers)
 # Depend on generated headers without overriding Automake's compile recipes
 # for individual objects. This also supports direct parallel library builds.
 webgpu_consumers = \
-    libsixel_la-dither-diffusion-webgpu.lo \
+    libsixel_la-dither-diffusion-webgpu-8bit.lo \
     libsixel_la-dither-policy-a-dither-webgpu-8bit.lo \
     libsixel_la-dither-policy-atkinson-webgpu-8bit.lo \
     libsixel_la-dither-policy-bluenoise-webgpu-8bit.lo \
@@ -1687,7 +1687,7 @@ webgpu_consumers = \
     libsixel_la-dither-policy-stucki-webgpu-8bit.lo \
     libsixel_la-dither-policy-x-dither-webgpu-8bit.lo \
     libsixel_la-encoder-body-webgpu-8bit.lo \
-    libsixel_la-filter-sample-webgpu.lo \
+    libsixel_la-filter-sample-webgpu-8bit.lo \
     libsixel_la-gpu-palette-webgpu.lo \
     libsixel_la-lookup-policy-5bit-webgpu-8bit.lo \
     libsixel_la-lookup-policy-6bit-webgpu-8bit.lo \
@@ -1707,6 +1707,6 @@ $(webgpu_consumers): $(webgpu_headers)
 	$(AM_V_GEN)AWK="$(AWK)" $(SHELL) $(top_srcdir)/tools/embed-metal.sh "$<" "$@"
 endif
 
-EXTRA_DIST += dither-diffusion-webgpu.h
+EXTRA_DIST += dither-diffusion-webgpu-8bit.h
 EXTRA_DIST += $(webgpu_shaders) lso2.key lso2-gpu.key $(SIXEL_METAL_INPUTS) generated-metal/meson.build \
     $(SIXEL_VULKAN_INPUTS) generated-vulkan/meson.build

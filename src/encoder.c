@@ -172,7 +172,7 @@
 #include "gpu-program.h"
 #include "dither-policy-gpu.h"
 #if defined(HAVE_METAL)
-#include "retained-plane-gpu.h"
+#include "retained-plane-device.h"
 #include "dither-policy-none-metal-float32.h"
 #include "gpu-retained-metal-float32.h"
 #endif

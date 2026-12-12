@@ -15,7 +15,7 @@ enum {
 };
 
 static char const *const sixel_ward_vulkan_source[] = {
-#include "generated-vulkan/palette-ward-shader.inc.h"
+#include "generated-vulkan/palette-ward-vulkan-float32-shader.inc.h"
 };
 
 static uint32_t const sixel_ward_vulkan_widths[] = {

@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include "dither-diffusion-webgpu.h"
+#include "dither-diffusion-webgpu-8bit.h"
 #include "gpu-palette.h"
 #include "gpu-statistics.h"
 #include "encode-result.h"

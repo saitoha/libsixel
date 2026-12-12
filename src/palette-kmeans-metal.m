@@ -732,8 +732,8 @@ static char const *const sixel_km_resident_sources[] = {
 };
 
 static char const *const sixel_ward_resident_sources[] = {
-#include <generated-metal/palette-ward-shader.inc.h>
-#include <generated-metal/palette-ward-resident-shader.inc.h>
+#include <generated-metal/palette-ward-metal-float32-shader.inc.h>
+#include <generated-metal/palette-ward-metal-float32-resident-moments-shader.inc.h>
 };
 
 enum {

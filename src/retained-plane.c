@@ -9,7 +9,7 @@
 #include "threading.h"
 #include "retained-plane-rows.h"
 #include "retained-plane-workers.h"
-#include "retained-plane-gpu.h"
+#include "retained-plane-device.h"
 #include "gpu-program.h"
 
 typedef struct sixel_retained_plane_storage {

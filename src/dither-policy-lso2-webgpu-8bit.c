@@ -7,7 +7,7 @@
 #include <string.h>
 #include "sixel_atomic.h"
 
-#include "dither-diffusion-webgpu.h"
+#include "dither-diffusion-webgpu-8bit.h"
 #include "lso2-gpu-coefficients.h"
 
 static void

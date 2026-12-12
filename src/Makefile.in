@@ -111,12 +111,12 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-vulkan.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-vulkan-float32.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-vulkan-8bit.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-vulkan.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-vulkan.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-vulkan-8bit.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/progressive-repair-vulkan-float32.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/gpu-palette-vulkan.c \
@@ -168,7 +168,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-lso2-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-metal-8bit.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-metal-float32.m \
@@ -186,7 +186,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal-float32-refine.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-metal-8bit.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/progressive-repair-metal-float32.m
 
 @HAVE_CLIPBOARD_MACOS_APPKIT_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__append_9 = \
@@ -196,9 +196,9 @@ host_triplet = @host@
 @HAVE_CLIPBOARD_MACOS_CARBON_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/clipboard_carbon.c
 
 @WITH_SHEBANG_FILE_TRUE@am__append_11 = $(SIXEL_SHEBANG_STAMP)
-@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__append_12 = $(srcdir)/dither-diffusion-webgpu.c \
+@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__append_12 = $(srcdir)/dither-diffusion-webgpu-8bit.c \
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@    $(srcdir)/encoder-body-webgpu-8bit.c \
-@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@    $(srcdir)/filter-sample-webgpu.c \
+@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@    $(srcdir)/filter-sample-webgpu-8bit.c \
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@    $(srcdir)/gpu-palette-webgpu.c
 
 @HAVE_WEBGPU_TRUE@am__append_13 = $(webgpu_headers)
@@ -284,7 +284,8 @@ libsixel_la_DEPENDENCIES = $(FLOAT_LOOKUP_LIB) $(am__DEPENDENCIES_1) \
 am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/output-factory.h $(srcdir)/encode-result.c \
 	$(srcdir)/encode-result.h $(srcdir)/retained-plane.c \
-	$(srcdir)/retained-plane-gpu.c $(srcdir)/retained-plane-gpu.h \
+	$(srcdir)/retained-plane-device.c \
+	$(srcdir)/retained-plane-device.h \
 	$(srcdir)/gpu-runtime-metal.h $(srcdir)/encoder-body-device.h \
 	$(srcdir)/encoder-body-metal-8bit.h \
 	$(srcdir)/gpu-runtime-vulkan.h $(srcdir)/gpu-compute-vulkan.h \
@@ -803,12 +804,12 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 	$(srcdir)/scale-ycbcr-vulkan-8bit.c \
 	$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
-	$(srcdir)/palette-ward-vulkan.c \
+	$(srcdir)/palette-ward-vulkan-float32.c \
 	$(srcdir)/palette-resident-vulkan.c \
 	$(srcdir)/palette-resident-vulkan.h \
 	$(srcdir)/palette-heckbert-vulkan-8bit.c \
-	$(srcdir)/filter-sample-vulkan.c \
-	$(srcdir)/retained-plane-vulkan.c \
+	$(srcdir)/filter-sample-vulkan-8bit.c \
+	$(srcdir)/retained-plane-vulkan-8bit.c \
 	$(srcdir)/encoder-body-vulkan-8bit.c \
 	$(srcdir)/progressive-repair-vulkan-float32.c \
 	$(srcdir)/gpu-palette-vulkan.c \
@@ -858,7 +859,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-sierra3-metal-float32.m \
 	$(srcdir)/dither-policy-lso2-metal-float32.m \
 	$(srcdir)/encoder-body-metal-8bit.m \
-	$(srcdir)/retained-plane-metal.m \
+	$(srcdir)/retained-plane-metal-8bit.m \
 	$(srcdir)/filter-sample-metal-8bit.m \
 	$(srcdir)/filter-sample-metal-float32.m \
 	$(srcdir)/palette-heckbert-metal-float32.m \
@@ -876,12 +877,12 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-kmeans-metal.m \
 	$(srcdir)/palette-kmeans-metal-float32-refine.m \
 	$(srcdir)/palette-heckbert-metal-8bit.m \
-	$(srcdir)/palette-ward-metal.m \
+	$(srcdir)/palette-ward-metal-float32.m \
 	$(srcdir)/progressive-repair-metal-float32.m \
 	$(srcdir)/clipboard_macos.m $(srcdir)/clipboard_carbon.c \
-	$(srcdir)/dither-diffusion-webgpu.c \
+	$(srcdir)/dither-diffusion-webgpu-8bit.c \
 	$(srcdir)/encoder-body-webgpu-8bit.c \
-	$(srcdir)/filter-sample-webgpu.c \
+	$(srcdir)/filter-sample-webgpu-8bit.c \
 	$(srcdir)/gpu-palette-webgpu.c
 @HAVE_QUICKLOOK_THUMBNAILING_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_1 = libsixel_la-quicklook_thumbnailing.lo
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_2 = libsixel_la-gpu-runtime-vulkan.lo \
@@ -891,11 +892,11 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-vulkan.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-vulkan-float32.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-resident-vulkan.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-vulkan-8bit.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-vulkan.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-vulkan.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-vulkan-8bit.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-repair-vulkan-float32.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-vulkan.lo \
@@ -945,7 +946,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-lso2-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-metal-8bit.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-metal-float32.lo \
@@ -963,19 +964,19 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal-float32-refine.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-metal-8bit.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-progressive-repair-metal-float32.lo
 @HAVE_CLIPBOARD_MACOS_APPKIT_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_4 = libsixel_la-clipboard_macos.lo
 @HAVE_CLIPBOARD_MACOS_CARBON_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_5 = libsixel_la-clipboard_carbon.lo
-@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_6 = libsixel_la-dither-diffusion-webgpu.lo \
+@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@am__objects_6 = libsixel_la-dither-diffusion-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-webgpu-8bit.lo \
-@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-webgpu.lo \
+@HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-palette-webgpu.lo
 @WANT_AMALGAMATED_LIB_FALSE@am_libsixel_la_OBJECTS =  \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-output.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encode-result.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane.lo \
-@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-gpu.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-device.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-rows.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-workers.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-apply.lo \
@@ -1322,7 +1323,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-dither-carry.Plo \
 	./$(DEPDIR)/libsixel_la-dither-clamp.Plo \
 	./$(DEPDIR)/libsixel_la-dither-common-pipeline.Plo \
-	./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu.Plo \
+	./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-8bit.Plo \
@@ -1450,8 +1451,8 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-filter-sample-cpu-float32.Plo \
 	./$(DEPDIR)/libsixel_la-filter-sample-metal-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo \
-	./$(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo \
-	./$(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo \
+	./$(DEPDIR)/libsixel_la-filter-sample-vulkan-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-filter-sample-webgpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-filter-sample.Plo \
 	./$(DEPDIR)/libsixel_la-filter-vptree.Plo \
 	./$(DEPDIR)/libsixel_la-filter.Plo \
@@ -1620,8 +1621,8 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-palette-sample.Plo \
 	./$(DEPDIR)/libsixel_la-palette-snap-grid.Plo \
 	./$(DEPDIR)/libsixel_la-palette-snap-metal-float32.Plo \
-	./$(DEPDIR)/libsixel_la-palette-ward-metal.Plo \
-	./$(DEPDIR)/libsixel_la-palette-ward-vulkan.Plo \
+	./$(DEPDIR)/libsixel_la-palette-ward-metal-float32.Plo \
+	./$(DEPDIR)/libsixel_la-palette-ward-vulkan-float32.Plo \
 	./$(DEPDIR)/libsixel_la-palette.Plo \
 	./$(DEPDIR)/libsixel_la-path.Plo \
 	./$(DEPDIR)/libsixel_la-pixelformat.Plo \
@@ -1644,10 +1645,10 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-quicklook_thumbnailing.Plo \
 	./$(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-refresh-spatial.Plo \
-	./$(DEPDIR)/libsixel_la-retained-plane-gpu.Plo \
-	./$(DEPDIR)/libsixel_la-retained-plane-metal.Plo \
+	./$(DEPDIR)/libsixel_la-retained-plane-device.Plo \
+	./$(DEPDIR)/libsixel_la-retained-plane-metal-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-retained-plane-rows.Plo \
-	./$(DEPDIR)/libsixel_la-retained-plane-vulkan.Plo \
+	./$(DEPDIR)/libsixel_la-retained-plane-vulkan-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-retained-plane-workers.Plo \
 	./$(DEPDIR)/libsixel_la-retained-plane.Plo \
 	./$(DEPDIR)/libsixel_la-sample-statistics.Plo \
@@ -2019,7 +2020,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-sierra1-metal-8bit.metal \
     $(srcdir)/dither-policy-sierra2-metal-8bit.metal \
     $(srcdir)/dither-policy-sierra3-metal-8bit.metal \
-    $(srcdir)/retained-plane-gpu.metal \
+    $(srcdir)/retained-plane-metal-8bit.metal \
     $(srcdir)/filter-sample-metal-8bit.metal \
     $(srcdir)/filter-sample-metal-float32.metal \
     $(srcdir)/palette-heckbert-metal-float32.metal \
@@ -2049,8 +2050,8 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-certlut-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-certlut-metal-8bit.metal \
     $(srcdir)/palette-heckbert-metal-8bit.metal \
-    $(srcdir)/palette-ward.metal \
-    $(srcdir)/palette-ward-resident.metal \
+    $(srcdir)/palette-ward-metal-float32.metal \
+    $(srcdir)/palette-ward-metal-float32-resident-moments.metal \
     $(srcdir)/palette-ward-metal-float32-heckbert.metal \
     $(srcdir)/palette-ward-metal-float32-resident.metal \
     $(srcdir)/palette-kmeans-metal-8bit-resident.metal \
@@ -2161,13 +2162,13 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/gpu-dequant-fast4.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit.glsl \
-    $(srcdir)/filter-sample-gpu.glsl \
+    $(srcdir)/filter-sample-vulkan-8bit.glsl \
     $(srcdir)/palette-kmeans-gpu.glsl \
-    $(srcdir)/palette-ward.glsl \
+    $(srcdir)/palette-ward-vulkan-float32.glsl \
     $(srcdir)/palette-kmeans-resident.glsl \
-    $(srcdir)/palette-ward-resident.glsl \
+    $(srcdir)/palette-ward-vulkan-float32-resident.glsl \
     $(srcdir)/palette-heckbert-vulkan-8bit.glsl \
-    $(srcdir)/retained-plane-gpu.glsl \
+    $(srcdir)/retained-plane-vulkan-8bit.glsl \
     $(srcdir)/encoder-body-vulkan-8bit.glsl \
     $(srcdir)/encoder-body-vulkan-8bit-emit.glsl \
     $(srcdir)/encoder-body-vulkan-8bit-copy.glsl \
@@ -2233,11 +2234,11 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit-fixed.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
     libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
-    libsixel_la-palette-ward-vulkan.lo \
+    libsixel_la-palette-ward-vulkan-float32.lo \
     libsixel_la-palette-resident-vulkan.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
-    libsixel_la-filter-sample-vulkan.lo \
-    libsixel_la-retained-plane-vulkan.lo \
+    libsixel_la-filter-sample-vulkan-8bit.lo \
+    libsixel_la-retained-plane-vulkan-8bit.lo \
     libsixel_la-encoder-body-vulkan-8bit.lo \
     libsixel_la-progressive-repair-vulkan-float32.lo \
     libsixel_la-dither-policy-lso2-vulkan-8bit.lo \
@@ -2271,7 +2272,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
 # The phased top-level build requests objects directly, bypassing all and
 # BUILT_SOURCES. Declare each actual consumer as well as the all prerequisite.
 SIXEL_METAL_CONSUMERS = \
-    libsixel_la-palette-ward-metal.lo \
+    libsixel_la-palette-ward-metal-float32.lo \
     libsixel_la-palette-kmeans-metal.lo \
     libsixel_la-dither-policy-lso2-metal-8bit.lo \
     libsixel_la-dither-policy-none-metal-8bit.lo \
@@ -2286,7 +2287,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-sierra1-metal-8bit.lo \
     libsixel_la-dither-policy-sierra2-metal-8bit.lo \
     libsixel_la-dither-policy-sierra3-metal-8bit.lo \
-    libsixel_la-retained-plane-metal.lo \
+    libsixel_la-retained-plane-metal-8bit.lo \
     libsixel_la-filter-sample-metal-8bit.lo \
     libsixel_la-filter-sample-metal-float32.lo \
     libsixel_la-palette-heckbert-metal-float32.lo \
@@ -2376,8 +2377,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encode-result.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encode-result.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/retained-plane.c \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/retained-plane-gpu.c \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/retained-plane-gpu.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/retained-plane-device.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/retained-plane-device.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/gpu-runtime-metal.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encoder-body-device.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/encoder-body-metal-8bit.h \
@@ -3158,7 +3159,7 @@ libsixel_la_LIBADD = $(FLOAT_LOOKUP_LIB) -lm \
 
 dist_man_MANS = $(srcdir)/sixel.5
 EXTRA_DIST = $(srcdir)/rgblookup.gperf $(srcdir)/classid-factory.gperf \
-	$(srcdir)/classid-service.gperf dither-diffusion-webgpu.h \
+	$(srcdir)/classid-service.gperf dither-diffusion-webgpu-8bit.h \
 	$(webgpu_shaders) lso2.key lso2-gpu.key $(SIXEL_METAL_INPUTS) \
 	generated-metal/meson.build $(SIXEL_VULKAN_INPUTS) \
 	generated-vulkan/meson.build
@@ -3412,7 +3413,7 @@ webgpu_shaders = \
     dither-policy-stucki-webgpu-8bit.wgsl \
     dither-policy-x-dither-webgpu-8bit.wgsl \
     encoder-body-webgpu-8bit.wgsl \
-    filter-sample-gpu.wgsl \
+    filter-sample-webgpu-8bit.wgsl \
     gpu-palette-webgpu-8bit-prefix.wgsl \
     gpu-palette-webgpu-8bit-batch.wgsl \
     gpu-palette-webgpu-8bit-point.wgsl \
@@ -3441,7 +3442,7 @@ webgpu_headers = $(webgpu_shaders:.wgsl=-wgsl.inc.h)
 # Depend on generated headers without overriding Automake's compile recipes
 # for individual objects. This also supports direct parallel library builds.
 @HAVE_WEBGPU_TRUE@webgpu_consumers = \
-@HAVE_WEBGPU_TRUE@    libsixel_la-dither-diffusion-webgpu.lo \
+@HAVE_WEBGPU_TRUE@    libsixel_la-dither-diffusion-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-a-dither-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-atkinson-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-bluenoise-webgpu-8bit.lo \
@@ -3456,7 +3457,7 @@ webgpu_headers = $(webgpu_shaders:.wgsl=-wgsl.inc.h)
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-stucki-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-dither-policy-x-dither-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-encoder-body-webgpu-8bit.lo \
-@HAVE_WEBGPU_TRUE@    libsixel_la-filter-sample-webgpu.lo \
+@HAVE_WEBGPU_TRUE@    libsixel_la-filter-sample-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-gpu-palette-webgpu.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-5bit-webgpu-8bit.lo \
 @HAVE_WEBGPU_TRUE@    libsixel_la-lookup-policy-6bit-webgpu-8bit.lo \
@@ -3592,7 +3593,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-carry.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-clamp.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-common-pipeline.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-8bit.Plo@am__quote@ # am--include-marker
@@ -3720,8 +3721,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-cpu-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-metal-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-vulkan-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample-webgpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-vptree.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter.Plo@am__quote@ # am--include-marker
@@ -3890,8 +3891,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-snap-grid.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-snap-metal-float32.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-ward-metal.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-ward-vulkan.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-ward-metal-float32.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-ward-vulkan-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-path.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-pixelformat.Plo@am__quote@ # am--include-marker
@@ -3914,10 +3915,10 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-quicklook_thumbnailing.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-refresh-spatial.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-gpu.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-metal.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-device.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-metal-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-rows.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-vulkan.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-vulkan-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane-workers.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-retained-plane.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-sample-statistics.Plo@am__quote@ # am--include-marker
@@ -4029,12 +4030,12 @@ libsixel_la-retained-plane.lo: retained-plane.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-retained-plane.lo `test -f 'retained-plane.c' || echo '$(srcdir)/'`retained-plane.c
 
-libsixel_la-retained-plane-gpu.lo: retained-plane-gpu.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-retained-plane-gpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-retained-plane-gpu.Tpo -c -o libsixel_la-retained-plane-gpu.lo `test -f 'retained-plane-gpu.c' || echo '$(srcdir)/'`retained-plane-gpu.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-retained-plane-gpu.Tpo $(DEPDIR)/libsixel_la-retained-plane-gpu.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='retained-plane-gpu.c' object='libsixel_la-retained-plane-gpu.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-retained-plane-device.lo: retained-plane-device.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-retained-plane-device.lo -MD -MP -MF $(DEPDIR)/libsixel_la-retained-plane-device.Tpo -c -o libsixel_la-retained-plane-device.lo `test -f 'retained-plane-device.c' || echo '$(srcdir)/'`retained-plane-device.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-retained-plane-device.Tpo $(DEPDIR)/libsixel_la-retained-plane-device.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='retained-plane-device.c' object='libsixel_la-retained-plane-device.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-retained-plane-gpu.lo `test -f 'retained-plane-gpu.c' || echo '$(srcdir)/'`retained-plane-gpu.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-retained-plane-device.lo `test -f 'retained-plane-device.c' || echo '$(srcdir)/'`retained-plane-device.c
 
 libsixel_la-retained-plane-rows.lo: retained-plane-rows.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-retained-plane-rows.lo -MD -MP -MF $(DEPDIR)/libsixel_la-retained-plane-rows.Tpo -c -o libsixel_la-retained-plane-rows.lo `test -f 'retained-plane-rows.c' || echo '$(srcdir)/'`retained-plane-rows.c
@@ -6059,12 +6060,12 @@ libsixel_la-palette-kmeans-vulkan-float32-refine.lo: palette-kmeans-vulkan-float
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-kmeans-vulkan-float32-refine.lo `test -f 'palette-kmeans-vulkan-float32-refine.c' || echo '$(srcdir)/'`palette-kmeans-vulkan-float32-refine.c
 
-libsixel_la-palette-ward-vulkan.lo: palette-ward-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-ward-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-ward-vulkan.Tpo -c -o libsixel_la-palette-ward-vulkan.lo `test -f 'palette-ward-vulkan.c' || echo '$(srcdir)/'`palette-ward-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-ward-vulkan.Tpo $(DEPDIR)/libsixel_la-palette-ward-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette-ward-vulkan.c' object='libsixel_la-palette-ward-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-palette-ward-vulkan-float32.lo: palette-ward-vulkan-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-ward-vulkan-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-ward-vulkan-float32.Tpo -c -o libsixel_la-palette-ward-vulkan-float32.lo `test -f 'palette-ward-vulkan-float32.c' || echo '$(srcdir)/'`palette-ward-vulkan-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-ward-vulkan-float32.Tpo $(DEPDIR)/libsixel_la-palette-ward-vulkan-float32.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette-ward-vulkan-float32.c' object='libsixel_la-palette-ward-vulkan-float32.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-ward-vulkan.lo `test -f 'palette-ward-vulkan.c' || echo '$(srcdir)/'`palette-ward-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-ward-vulkan-float32.lo `test -f 'palette-ward-vulkan-float32.c' || echo '$(srcdir)/'`palette-ward-vulkan-float32.c
 
 libsixel_la-palette-resident-vulkan.lo: palette-resident-vulkan.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-resident-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-resident-vulkan.Tpo -c -o libsixel_la-palette-resident-vulkan.lo `test -f 'palette-resident-vulkan.c' || echo '$(srcdir)/'`palette-resident-vulkan.c
@@ -6080,19 +6081,19 @@ libsixel_la-palette-heckbert-vulkan-8bit.lo: palette-heckbert-vulkan-8bit.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-heckbert-vulkan-8bit.lo `test -f 'palette-heckbert-vulkan-8bit.c' || echo '$(srcdir)/'`palette-heckbert-vulkan-8bit.c
 
-libsixel_la-filter-sample-vulkan.lo: filter-sample-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-filter-sample-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-sample-vulkan.Tpo -c -o libsixel_la-filter-sample-vulkan.lo `test -f 'filter-sample-vulkan.c' || echo '$(srcdir)/'`filter-sample-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-filter-sample-vulkan.Tpo $(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='filter-sample-vulkan.c' object='libsixel_la-filter-sample-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-filter-sample-vulkan-8bit.lo: filter-sample-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-filter-sample-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-sample-vulkan-8bit.Tpo -c -o libsixel_la-filter-sample-vulkan-8bit.lo `test -f 'filter-sample-vulkan-8bit.c' || echo '$(srcdir)/'`filter-sample-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-filter-sample-vulkan-8bit.Tpo $(DEPDIR)/libsixel_la-filter-sample-vulkan-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='filter-sample-vulkan-8bit.c' object='libsixel_la-filter-sample-vulkan-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-filter-sample-vulkan.lo `test -f 'filter-sample-vulkan.c' || echo '$(srcdir)/'`filter-sample-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-filter-sample-vulkan-8bit.lo `test -f 'filter-sample-vulkan-8bit.c' || echo '$(srcdir)/'`filter-sample-vulkan-8bit.c
 
-libsixel_la-retained-plane-vulkan.lo: retained-plane-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-retained-plane-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-retained-plane-vulkan.Tpo -c -o libsixel_la-retained-plane-vulkan.lo `test -f 'retained-plane-vulkan.c' || echo '$(srcdir)/'`retained-plane-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-retained-plane-vulkan.Tpo $(DEPDIR)/libsixel_la-retained-plane-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='retained-plane-vulkan.c' object='libsixel_la-retained-plane-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-retained-plane-vulkan-8bit.lo: retained-plane-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-retained-plane-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-retained-plane-vulkan-8bit.Tpo -c -o libsixel_la-retained-plane-vulkan-8bit.lo `test -f 'retained-plane-vulkan-8bit.c' || echo '$(srcdir)/'`retained-plane-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-retained-plane-vulkan-8bit.Tpo $(DEPDIR)/libsixel_la-retained-plane-vulkan-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='retained-plane-vulkan-8bit.c' object='libsixel_la-retained-plane-vulkan-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-retained-plane-vulkan.lo `test -f 'retained-plane-vulkan.c' || echo '$(srcdir)/'`retained-plane-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-retained-plane-vulkan-8bit.lo `test -f 'retained-plane-vulkan-8bit.c' || echo '$(srcdir)/'`retained-plane-vulkan-8bit.c
 
 libsixel_la-encoder-body-vulkan-8bit.lo: encoder-body-vulkan-8bit.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-encoder-body-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-vulkan-8bit.Tpo -c -o libsixel_la-encoder-body-vulkan-8bit.lo `test -f 'encoder-body-vulkan-8bit.c' || echo '$(srcdir)/'`encoder-body-vulkan-8bit.c
@@ -6185,12 +6186,12 @@ libsixel_la-clipboard_carbon.lo: clipboard_carbon.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-clipboard_carbon.lo `test -f 'clipboard_carbon.c' || echo '$(srcdir)/'`clipboard_carbon.c
 
-libsixel_la-dither-diffusion-webgpu.lo: dither-diffusion-webgpu.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-diffusion-webgpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-diffusion-webgpu.Tpo -c -o libsixel_la-dither-diffusion-webgpu.lo `test -f 'dither-diffusion-webgpu.c' || echo '$(srcdir)/'`dither-diffusion-webgpu.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-diffusion-webgpu.Tpo $(DEPDIR)/libsixel_la-dither-diffusion-webgpu.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-diffusion-webgpu.c' object='libsixel_la-dither-diffusion-webgpu.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-dither-diffusion-webgpu-8bit.lo: dither-diffusion-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-diffusion-webgpu-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Tpo -c -o libsixel_la-dither-diffusion-webgpu-8bit.lo `test -f 'dither-diffusion-webgpu-8bit.c' || echo '$(srcdir)/'`dither-diffusion-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Tpo $(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-diffusion-webgpu-8bit.c' object='libsixel_la-dither-diffusion-webgpu-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-diffusion-webgpu.lo `test -f 'dither-diffusion-webgpu.c' || echo '$(srcdir)/'`dither-diffusion-webgpu.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-diffusion-webgpu-8bit.lo `test -f 'dither-diffusion-webgpu-8bit.c' || echo '$(srcdir)/'`dither-diffusion-webgpu-8bit.c
 
 libsixel_la-encoder-body-webgpu-8bit.lo: encoder-body-webgpu-8bit.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-encoder-body-webgpu-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-webgpu-8bit.Tpo -c -o libsixel_la-encoder-body-webgpu-8bit.lo `test -f 'encoder-body-webgpu-8bit.c' || echo '$(srcdir)/'`encoder-body-webgpu-8bit.c
@@ -6199,12 +6200,12 @@ libsixel_la-encoder-body-webgpu-8bit.lo: encoder-body-webgpu-8bit.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-encoder-body-webgpu-8bit.lo `test -f 'encoder-body-webgpu-8bit.c' || echo '$(srcdir)/'`encoder-body-webgpu-8bit.c
 
-libsixel_la-filter-sample-webgpu.lo: filter-sample-webgpu.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-filter-sample-webgpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-sample-webgpu.Tpo -c -o libsixel_la-filter-sample-webgpu.lo `test -f 'filter-sample-webgpu.c' || echo '$(srcdir)/'`filter-sample-webgpu.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-filter-sample-webgpu.Tpo $(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='filter-sample-webgpu.c' object='libsixel_la-filter-sample-webgpu.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-filter-sample-webgpu-8bit.lo: filter-sample-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-filter-sample-webgpu-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-sample-webgpu-8bit.Tpo -c -o libsixel_la-filter-sample-webgpu-8bit.lo `test -f 'filter-sample-webgpu-8bit.c' || echo '$(srcdir)/'`filter-sample-webgpu-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-filter-sample-webgpu-8bit.Tpo $(DEPDIR)/libsixel_la-filter-sample-webgpu-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='filter-sample-webgpu-8bit.c' object='libsixel_la-filter-sample-webgpu-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-filter-sample-webgpu.lo `test -f 'filter-sample-webgpu.c' || echo '$(srcdir)/'`filter-sample-webgpu.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-filter-sample-webgpu-8bit.lo `test -f 'filter-sample-webgpu-8bit.c' || echo '$(srcdir)/'`filter-sample-webgpu-8bit.c
 
 libsixel_la-gpu-palette-webgpu.lo: gpu-palette-webgpu.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-gpu-palette-webgpu.lo -MD -MP -MF $(DEPDIR)/libsixel_la-gpu-palette-webgpu.Tpo -c -o libsixel_la-gpu-palette-webgpu.lo `test -f 'gpu-palette-webgpu.c' || echo '$(srcdir)/'`gpu-palette-webgpu.c
@@ -6510,12 +6511,12 @@ libsixel_la-encoder-body-metal-8bit.lo: encoder-body-metal-8bit.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-encoder-body-metal-8bit.lo `test -f 'encoder-body-metal-8bit.m' || echo '$(srcdir)/'`encoder-body-metal-8bit.m
 
-libsixel_la-retained-plane-metal.lo: retained-plane-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-retained-plane-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-retained-plane-metal.Tpo -c -o libsixel_la-retained-plane-metal.lo `test -f 'retained-plane-metal.m' || echo '$(srcdir)/'`retained-plane-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-retained-plane-metal.Tpo $(DEPDIR)/libsixel_la-retained-plane-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='retained-plane-metal.m' object='libsixel_la-retained-plane-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-retained-plane-metal-8bit.lo: retained-plane-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-retained-plane-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-retained-plane-metal-8bit.Tpo -c -o libsixel_la-retained-plane-metal-8bit.lo `test -f 'retained-plane-metal-8bit.m' || echo '$(srcdir)/'`retained-plane-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-retained-plane-metal-8bit.Tpo $(DEPDIR)/libsixel_la-retained-plane-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='retained-plane-metal-8bit.m' object='libsixel_la-retained-plane-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-retained-plane-metal.lo `test -f 'retained-plane-metal.m' || echo '$(srcdir)/'`retained-plane-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-retained-plane-metal-8bit.lo `test -f 'retained-plane-metal-8bit.m' || echo '$(srcdir)/'`retained-plane-metal-8bit.m
 
 libsixel_la-filter-sample-metal-8bit.lo: filter-sample-metal-8bit.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-filter-sample-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-sample-metal-8bit.Tpo -c -o libsixel_la-filter-sample-metal-8bit.lo `test -f 'filter-sample-metal-8bit.m' || echo '$(srcdir)/'`filter-sample-metal-8bit.m
@@ -6636,12 +6637,12 @@ libsixel_la-palette-heckbert-metal-8bit.lo: palette-heckbert-metal-8bit.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-heckbert-metal-8bit.lo `test -f 'palette-heckbert-metal-8bit.m' || echo '$(srcdir)/'`palette-heckbert-metal-8bit.m
 
-libsixel_la-palette-ward-metal.lo: palette-ward-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-ward-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-ward-metal.Tpo -c -o libsixel_la-palette-ward-metal.lo `test -f 'palette-ward-metal.m' || echo '$(srcdir)/'`palette-ward-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-ward-metal.Tpo $(DEPDIR)/libsixel_la-palette-ward-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='palette-ward-metal.m' object='libsixel_la-palette-ward-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-palette-ward-metal-float32.lo: palette-ward-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-ward-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-ward-metal-float32.Tpo -c -o libsixel_la-palette-ward-metal-float32.lo `test -f 'palette-ward-metal-float32.m' || echo '$(srcdir)/'`palette-ward-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-ward-metal-float32.Tpo $(DEPDIR)/libsixel_la-palette-ward-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='palette-ward-metal-float32.m' object='libsixel_la-palette-ward-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-ward-metal.lo `test -f 'palette-ward-metal.m' || echo '$(srcdir)/'`palette-ward-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-ward-metal-float32.lo `test -f 'palette-ward-metal-float32.m' || echo '$(srcdir)/'`palette-ward-metal-float32.m
 
 libsixel_la-progressive-repair-metal-float32.lo: progressive-repair-metal-float32.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-progressive-repair-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-progressive-repair-metal-float32.Tpo -c -o libsixel_la-progressive-repair-metal-float32.lo `test -f 'progressive-repair-metal-float32.m' || echo '$(srcdir)/'`progressive-repair-metal-float32.m
@@ -6875,7 +6876,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-carry.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-clamp.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-common-pipeline.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-8bit.Plo
@@ -7003,8 +7004,8 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-cpu-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-metal-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-vulkan-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-vptree.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter.Plo
@@ -7173,8 +7174,8 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-sample.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-snap-grid.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-snap-metal-float32.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-ward-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-ward-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-ward-metal-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-ward-vulkan-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-path.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-pixelformat.Plo
@@ -7197,10 +7198,10 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-quicklook_thumbnailing.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-refresh-spatial.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-gpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-metal.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-device.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-metal-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-rows.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-workers.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sample-statistics.Plo
@@ -7300,7 +7301,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-carry.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-clamp.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-common-pipeline.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-metal-8bit.Plo
@@ -7428,8 +7429,8 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-cpu-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-metal-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-metal-float32.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-vulkan.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-webgpu.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-vulkan-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-sample.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-vptree.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter.Plo
@@ -7598,8 +7599,8 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-sample.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-snap-grid.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-snap-metal-float32.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-ward-metal.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-ward-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-ward-metal-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-ward-vulkan-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-path.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-pixelformat.Plo
@@ -7622,10 +7623,10 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-quicklook_thumbnailing.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-refresh-spatial-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-refresh-spatial.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-gpu.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-metal.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-device.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-metal-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-rows.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane-workers.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-retained-plane.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-sample-statistics.Plo

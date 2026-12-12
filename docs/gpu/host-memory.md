@@ -90,6 +90,6 @@ The retained plane of delta encoding owns coherent RGB and validity buffers for 
 - [src/gpu-palette-metal-program.inc.h](../../src/gpu-palette-metal-program.inc.h): the Metal GPU device, whose buffers use shared storage.
 - [src/encode-result.c](../../src/encode-result.c): indexed frames on a device, their fallback to allocator memory, and the idle slots that reuse frame storage.
 - [src/encoder-body-vulkan-8bit.c](../../src/encoder-body-vulkan-8bit.c) and [src/encoder-body-metal-8bit.m](../../src/encoder-body-metal-8bit.m): band composition reading shared frames and writing nodes the CPU emits from.
-- [src/retained-plane-vulkan.c](../../src/retained-plane-vulkan.c): retained-plane staging and cached readback of its paint and statistics.
+- [src/retained-plane-vulkan-8bit.c](../../src/retained-plane-vulkan-8bit.c): retained-plane staging and cached readback of its paint and statistics.
 - [src/gpu-compute-vulkan.c](../../src/gpu-compute-vulkan.c): per-stage submission gates, and fence waits that release the shared runtime lock.
-- [src/filter-sample-vulkan.c](../../src/filter-sample-vulkan.c): the sample-scan input and the slots it lends to the LSO2 dither.
+- [src/filter-sample-vulkan-8bit.c](../../src/filter-sample-vulkan-8bit.c): the sample-scan input and the slots it lends to the LSO2 dither.
