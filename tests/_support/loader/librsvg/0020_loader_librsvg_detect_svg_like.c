@@ -33,9 +33,6 @@ expect_librsvg_predicate(sixel_loader_component_t *loader,
 int
 test_loader_0020_loader_librsvg_detect_svg_like(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
-
 #if HAVE_LIBRSVG
     sixel_chunk_t *chunk;
     sixel_chunk_memory_request_t request;
@@ -49,7 +46,12 @@ test_loader_0020_loader_librsvg_detect_svg_like(int argc, char **argv)
     sixel_loader_component_t *loader;
     char long_prefix[4106];
     int result;
+#endif
 
+    (void)argc;
+    (void)argv;
+
+#if HAVE_LIBRSVG
     status = SIXEL_FALSE;
     allocator = NULL;
     loader = NULL;
