@@ -8,7 +8,7 @@
 #include <string.h>
 #include "sixel_atomic.h"
 
-#include "dither-diffusion-webgpu.h"
+#include "dither-diffusion-webgpu-8bit.h"
 static char const *const burkes_webgpu_chunks[] = {
 #include <dither-policy-burkes-webgpu-8bit-wgsl.inc.h>
 #include <dither-policy-burkes-webgpu-8bit-fixed-wgsl.inc.h>

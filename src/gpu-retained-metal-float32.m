@@ -39,7 +39,7 @@
 #include "gpu-statistics.h"
 #include "encode-result.h"
 #include "encoder-body-metal-8bit.h"
-#include "retained-plane-gpu.h"
+#include "retained-plane-device.h"
 #include "frame.h"
 #include "threading.h"
 #include "timer.h"

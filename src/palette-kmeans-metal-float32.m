@@ -32,7 +32,7 @@ static char const *const kf_source[] = {
 };
 
 static char const *const kf_ward_source[] = {
-#include <generated-metal/palette-ward-shader.inc.h>
+#include <generated-metal/palette-ward-metal-float32-shader.inc.h>
 #include <generated-metal/palette-ward-metal-float32-resident-shader.inc.h>
 };
 

@@ -15,7 +15,7 @@
 #include "loader-common.h"
 
 static char const *const sample_source[] = {
-#include "generated-vulkan/filter-sample-gpu-shader.inc.h"
+#include "generated-vulkan/filter-sample-vulkan-8bit-shader.inc.h"
 };
 
 typedef struct sample_params {

@@ -8,10 +8,10 @@
 #include <string.h>
 #include "gpu-compute-vulkan.h"
 #include "gpu-palette-vulkan.h"
-#include "retained-plane-gpu.h"
+#include "retained-plane-device.h"
 
 static char const *const retained_source[] = {
-#include "generated-vulkan/retained-plane-gpu-shader.inc.h"
+#include "generated-vulkan/retained-plane-vulkan-8bit-shader.inc.h"
 };
 static sixel_vk_compute_t retained_stage;
 static sixel_vk_submission_t retained_submission =

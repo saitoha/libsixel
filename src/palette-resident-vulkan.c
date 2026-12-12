@@ -83,10 +83,10 @@ static char const *const resident_heckbert_source[] = {
 };
 
 static char const *const ward_refine_source[] = {
-#include "generated-vulkan/palette-ward-resident-shader.inc.h"
+#include "generated-vulkan/palette-ward-vulkan-float32-resident-shader.inc.h"
 };
 static char const *const ward_pairs_source[] = {
-#include "generated-vulkan/palette-ward-shader.inc.h"
+#include "generated-vulkan/palette-ward-vulkan-float32-shader.inc.h"
 };
 
 #define WARD_WORK_BYTES \

@@ -13,7 +13,7 @@
 #include "gpu-statistics.h"
 
 static char const *const sample_solid_wgsl[] = {
-#include <filter-sample-gpu-wgsl.inc.h>
+#include <filter-sample-webgpu-8bit-wgsl.inc.h>
 };
 
 typedef struct sixel_webgpu_sample_params {

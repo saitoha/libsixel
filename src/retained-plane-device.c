@@ -2,7 +2,7 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
-#include "retained-plane-gpu.h"
+#include "retained-plane-device.h"
 
 #if !defined(HAVE_METAL) && !defined(HAVE_VULKAN)
 SIXEL_INTERNAL_API SIXELSTATUS
