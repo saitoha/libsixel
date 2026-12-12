@@ -2,7 +2,7 @@
 /* Row grouping preserves global blue-noise coordinates.
  * Policy: docs/threading/encoder.md
  */
-#include "src/dither-policy-gpu.h"
+#include "src/dither-policy-device.h"
 #include "tests/_support/processing/gpu-palette/gpu_rows_common.h"
 
 int

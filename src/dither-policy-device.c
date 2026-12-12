@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "dither-policy-gpu.h"
+#include "dither-policy-device.h"
 #include "factory.h"
 #include "dither-policy-none-metal-8bit.h"
 #include "dither-policy-a-dither-metal-8bit.h"

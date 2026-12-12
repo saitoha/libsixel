@@ -57,8 +57,8 @@
 
 #include "factory.h"
 #include "gpu-palette.h"
-#include "dither-policy-gpu.h"
-#include "lookup-policy-gpu.h"
+#include "dither-policy-device.h"
+#include "lookup-policy-device.h"
 #include "loader-common.h"
 #include "lookup-policy.h"
 #include "lookup-policy-fhedt-cpu-8bit.h"

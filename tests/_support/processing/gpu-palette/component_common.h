@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #ifndef TEST_GPU_COMPONENT_COMMON_H
 #define TEST_GPU_COMPONENT_COMMON_H
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include "src/palette.h"
 
 typedef struct gpu_component_fixture {

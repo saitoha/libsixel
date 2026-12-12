@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#include "src/dither-policy-gpu.h"
+#include "src/dither-policy-device.h"
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
@@ -11,7 +11,7 @@
 #include "src/dither.h"
 #include "src/dither-policy-private.h"
 #include "src/gpu-palette.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include "src/encoder.h"
 #include "src/sixel_decode_pixels.h"
 #include "src/compat_stub.h"

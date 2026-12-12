@@ -9,7 +9,7 @@
 #if defined(HAVE_METAL)
 #include <dispatch/dispatch.h>
 #include <pthread.h>
-#include "dither-policy-gpu.h"
+#include "dither-policy-device.h"
 #endif
 /* The readable source is lookup-policy-certlut-metal-8bit.metal. */
 static char const * const certlut_metal_8bit_chunks[] = {

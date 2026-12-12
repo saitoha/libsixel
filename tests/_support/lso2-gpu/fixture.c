@@ -7,7 +7,7 @@
 #include "src/factory.h"
 #include "src/bluenoise_64x64.h"
 #include "src/gpu-palette.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include "src/lookup-policy-ordered-metal-8bit.h"
 
 /* Nonzero when the acquired device carries a program for KIND. A device

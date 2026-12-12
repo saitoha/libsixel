@@ -43,9 +43,9 @@
 #include "dither-policy-sierra3-metal-float32.h"
 #include "dither-policy-lso2-metal-float32.h"
 #include "gpu-palette.h"
-#include "lookup-policy-gpu.h"
+#include "lookup-policy-device.h"
 #include "lookup-policy-fhedt-metal-float32.h"
-#include "dither-policy-gpu.h"
+#include "dither-policy-device.h"
 #include "options.h"
 #include "dither-common-pipeline.h"
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)

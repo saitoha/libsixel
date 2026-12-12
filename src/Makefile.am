@@ -102,7 +102,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-delaunay-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-scan.metal \
-    $(srcdir)/gpu-dequant-fast4.metal \
+    $(srcdir)/dequant-fast4-metal-8bit.metal \
     $(srcdir)/scale-ycbcr-metal-8bit-fixed.metal \
     $(srcdir)/scale-ycbcr-metal-8bit.metal \
     $(srcdir)/scale-ycbcr-metal-float32.metal \
@@ -129,7 +129,7 @@ SIXEL_METAL_FRAGMENTS = $(patsubst $(srcdir)/%.metal,generated-metal/%-shader.in
 # body, and that exact text identifies the program. With glslc the whole
 # (consumer x policy) matrix and every policy builder is also compiled to
 # SPIR-V; libshaderc compiles any other composition at runtime.
-SIXEL_VULKAN_BUILDER_PREFIX = $(srcdir)/gpu-lookup-builder-prefix.glsl
+SIXEL_VULKAN_BUILDER_PREFIX = $(srcdir)/lookup-builder-vulkan-8bit-prefix.glsl
 SIXEL_VULKAN_POLICIES = $(srcdir)/lookup-policy-none-vulkan-8bit.glsl \
     $(srcdir)/lookup-policy-fhedt-vulkan-8bit.glsl \
     $(srcdir)/lookup-policy-5bit-vulkan-8bit.glsl \
@@ -157,7 +157,7 @@ SIXEL_VULKAN_CONSUMER_PAIRS = $(srcdir)/dither-policy-none-vulkan-8bit-prefix.gl
     $(srcdir)/dither-policy-sierra2-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra2-vulkan-8bit.glsl \
     $(srcdir)/dither-policy-sierra3-vulkan-8bit-prefix.glsl:$(srcdir)/dither-policy-sierra3-vulkan-8bit.glsl
 SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
-    $(srcdir)/gpu-dequant-fast4.glsl \
+    $(srcdir)/dequant-fast4-vulkan-8bit.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit.glsl \
     $(srcdir)/filter-sample-vulkan-8bit.glsl \
@@ -173,7 +173,7 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-scan.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-lookup.glsl
 SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
-    $(srcdir)/gpu-lookup-builder-prefix.glsl \
+    $(srcdir)/lookup-builder-vulkan-8bit-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-body.glsl \
     $(srcdir)/dither-policy-a-dither-vulkan-8bit-prefix.glsl \
@@ -768,8 +768,8 @@ libsixel_la_SOURCES = \
                 $(srcdir)/refresh-horizontal8.h \
                 $(srcdir)/refresh-spatial.c \
                 $(srcdir)/refresh-spatial.h \
-                $(srcdir)/dither-policy-gpu.c \
-                $(srcdir)/dither-policy-gpu.h \
+                $(srcdir)/dither-policy-device.c \
+                $(srcdir)/dither-policy-device.h \
                 $(srcdir)/dither-policy-none-metal-8bit.c \
                 $(srcdir)/dither-policy-none-vulkan-8bit.c \
                 $(srcdir)/dither-policy-none-webgpu-8bit.c \
@@ -862,9 +862,9 @@ libsixel_la_SOURCES = \
                 $(srcdir)/lookup-policy-certlut-metal-8bit.c \
                 $(srcdir)/lookup-policy-certlut-vulkan-8bit.c \
                 $(srcdir)/lookup-policy-certlut-webgpu-8bit.c \
-                $(srcdir)/lookup-policy-gpu-select.c \
-                $(srcdir)/lookup-policy-gpu-compat.c \
-                $(srcdir)/lookup-policy-gpu.h \
+                $(srcdir)/lookup-policy-device-select.c \
+                $(srcdir)/lookup-policy-device-compat.c \
+                $(srcdir)/lookup-policy-device.h \
                 $(srcdir)/lookup-policy-ordered-metal-8bit.h \
                 $(srcdir)/lookup-policy-ordered-vulkan-8bit.h \
                 $(srcdir)/lookup-policy-ordered-webgpu-8bit.h \
@@ -917,7 +917,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/gpu-lookup-metal.h \
                 $(srcdir)/dither-lookup-preparer.inc.h \
                 $(srcdir)/progressive-repair.c \
-                $(srcdir)/progressive-gpu.h \
+                $(srcdir)/progressive-repair.h \
                 $(srcdir)/progressive-repair-metal-float32.h \
                 $(srcdir)/progressive-repair-vulkan-float32.h \
                 $(srcdir)/gpu-palette.h \

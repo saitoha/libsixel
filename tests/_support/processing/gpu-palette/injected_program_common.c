@@ -2,7 +2,7 @@
 #if defined(HAVE_CONFIG_H)
 #include "config.h"
 #endif
-#include "src/dither-policy-gpu.h"
+#include "src/dither-policy-device.h"
 #include <string.h>
 #include "component_common.h"
 #include "src/gpu-palette.h"

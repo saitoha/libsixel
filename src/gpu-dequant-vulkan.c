@@ -9,7 +9,7 @@
 #include "gpu-dequant.h"
 
 static char const *const dequant_source[] = {
-#include "generated-vulkan/gpu-dequant-fast4-shader.inc.h"
+#include "generated-vulkan/dequant-fast4-vulkan-8bit-shader.inc.h"
 };
 static sixel_vk_compute_t dequant_stage;
 static sixel_vk_submission_t dequant_submission =

@@ -170,7 +170,7 @@
 #include "dither-policy-sierra2-metal-float32.h"
 #include "dither-policy-sierra3-metal-float32.h"
 #include "gpu-program.h"
-#include "dither-policy-gpu.h"
+#include "dither-policy-device.h"
 #if defined(HAVE_METAL)
 #include "retained-plane-device.h"
 #include "dither-policy-none-metal-float32.h"
@@ -188,7 +188,7 @@
 #include "lookup-policy-fhedt-metal-float32.h"
 #include "lookup-policy-gridlut-metal-float32.h"
 #include "lookup-policy-blockcull-metal-float32.h"
-#include "lookup-policy-gpu.h"
+#include "lookup-policy-device.h"
 #include "lookup-policy-mahalanobis-metal-8bit.h"
 #include "lookup-policy-rbc-metal-8bit.h"
 #include "lookup-policy-vptree-metal-8bit.h"

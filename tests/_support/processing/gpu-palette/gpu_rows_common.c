@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-#include "src/dither-policy-gpu.h"
+#include "src/dither-policy-device.h"
 #include "gpu_rows_common.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 
 static int
 gpu_rows_cancel(void *context)

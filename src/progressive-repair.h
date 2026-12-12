@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef LIBSIXEL_PROGRESSIVE_GPU_H
-#define LIBSIXEL_PROGRESSIVE_GPU_H
+#ifndef LIBSIXEL_PROGRESSIVE_REPAIR_H
+#define LIBSIXEL_PROGRESSIVE_REPAIR_H
 
 #include <stddef.h>
 #include <stdint.h>

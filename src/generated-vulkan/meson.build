@@ -31,7 +31,7 @@ vulkan_consumers = [
   ['../dither-policy-sierra3-vulkan-8bit-prefix.glsl',
    '../dither-policy-sierra3-vulkan-8bit.glsl'],
 ]
-vulkan_builder_prefix = '../gpu-lookup-builder-prefix.glsl'
+vulkan_builder_prefix = '../lookup-builder-vulkan-8bit-prefix.glsl'
 vulkan_policies = [
   '../lookup-policy-none-vulkan-8bit.glsl',
   '../lookup-policy-fhedt-vulkan-8bit.glsl',
@@ -49,7 +49,7 @@ vulkan_policies = [
 ]
 vulkan_stages = [
   '../filter-sample-vulkan-8bit.glsl',
-  '../gpu-dequant-fast4.glsl',
+  '../dequant-fast4-vulkan-8bit.glsl',
   '../scale-ycbcr-vulkan-8bit-fixed.glsl',
   '../scale-ycbcr-vulkan-8bit.glsl',
   '../decoder-vulkan-8bit.glsl',

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "component_common.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 #include "src/lookup-policy-ordered-metal-8bit.h"
 
 typedef struct fixture_buffer {

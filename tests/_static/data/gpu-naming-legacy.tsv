@@ -31,17 +31,8 @@ approved	file	gpu-statistics.h
 approved	file	gpu-ycbcr.h
 approved	file	palette-resident-vulkan.c
 approved	file	palette-resident-vulkan.h
-debt	file	dither-policy-gpu.c
-debt	file	dither-policy-gpu.h
-debt	file	gpu-dequant-fast4.glsl
-debt	file	gpu-dequant-fast4.metal
-debt	file	gpu-lookup-builder-prefix.glsl
-debt	file	lookup-policy-gpu-compat.c
-debt	file	lookup-policy-gpu-select.c
-debt	file	lookup-policy-gpu.h
 debt	file	lso2-gpu-coefficients.h
 debt	file	palette-kmeans-gpu.glsl
 debt	file	palette-kmeans-gpu.h
 debt	file	palette-kmeans-metal.m
 debt	file	palette-kmeans-resident.glsl
-debt	file	progressive-gpu.h

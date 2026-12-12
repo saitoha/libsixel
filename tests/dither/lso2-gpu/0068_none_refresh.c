@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "tests/_support/lso2-gpu/fixture.h"
 #include "tests/_support/lso2-gpu/expected.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 
 int
 test_lso2_gpu_none_refresh(int argc, char **argv)

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "fixture.h"
-#include "src/lookup-policy-gpu.h"
+#include "src/lookup-policy-device.h"
 
 /* Compare the tile ABI with the independently tested exhaustive point ABI.
  * Palettes and inputs are frozen across both runs. The first image block
