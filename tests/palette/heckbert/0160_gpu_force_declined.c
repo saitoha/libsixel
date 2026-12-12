@@ -9,7 +9,7 @@
 #include "src/dither.h"
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
 #include "src/gpu-runtime-vulkan.h"
-#include "src/palette-resident-vulkan.h"
+#include "src/palette-resident-vulkan-8bit.h"
 #endif
 
 enum { DECLINED_SIDE = 128 };

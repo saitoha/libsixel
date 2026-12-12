@@ -9,7 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#include "palette-kmeans-gpu.h"
+#include "palette-kmeans-refine.h"
 #include "allocator.h"
 #include "compat_stub.h"
 #include "options.h"

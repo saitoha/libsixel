@@ -8,8 +8,8 @@
 #if defined(HAVE_METAL)
 #include "src/frame-private.h"
 #endif
-#include "src/palette-kmeans-gpu.h"
-#include "src/palette-resident-vulkan.h"
+#include "src/palette-kmeans-refine.h"
+#include "src/palette-resident-vulkan-8bit.h"
 
 int
 test_kmgpu_available(int argc, char **argv)

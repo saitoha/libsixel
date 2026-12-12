@@ -112,8 +112,8 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-vulkan-float32.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan.c \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan.h \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan-8bit.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan-8bit.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-vulkan-8bit.c \
@@ -183,7 +183,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/scale-ycbcr-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/decoder-metal-8bit.m \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-metal-float32-refine.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-heckbert-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-metal-float32.m \
@@ -426,7 +426,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-kmeans-build.c \
 	$(srcdir)/palette-kmeans-build.h \
 	$(srcdir)/palette-kmeans-refine.c \
-	$(srcdir)/palette-kmeans-gpu.h \
+	$(srcdir)/palette-kmeans-refine.h $(srcdir)/palette-resident.h \
 	$(srcdir)/palette-kmeans-metal-float32-refine.h \
 	$(srcdir)/palette-kmeans-vulkan-float32-refine.h \
 	$(srcdir)/palette-heckbert-metal-8bit.h \
@@ -806,8 +806,8 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/scale-ycbcr-vulkan-8bit.c \
 	$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 	$(srcdir)/palette-ward-vulkan-float32.c \
-	$(srcdir)/palette-resident-vulkan.c \
-	$(srcdir)/palette-resident-vulkan.h \
+	$(srcdir)/palette-resident-vulkan-8bit.c \
+	$(srcdir)/palette-resident-vulkan-8bit.h \
 	$(srcdir)/palette-heckbert-vulkan-8bit.c \
 	$(srcdir)/filter-sample-vulkan-8bit.c \
 	$(srcdir)/retained-plane-vulkan-8bit.c \
@@ -875,7 +875,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/scale-ycbcr-metal-8bit.m \
 	$(srcdir)/scale-ycbcr-metal-float32.m \
 	$(srcdir)/decoder-metal-8bit.m \
-	$(srcdir)/palette-kmeans-metal.m \
+	$(srcdir)/palette-resident-metal-8bit.m \
 	$(srcdir)/palette-kmeans-metal-float32-refine.m \
 	$(srcdir)/palette-heckbert-metal-8bit.m \
 	$(srcdir)/palette-ward-metal-float32.m \
@@ -894,7 +894,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-vulkan-float32.lo \
-@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-resident-vulkan.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-resident-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-vulkan-8bit.lo \
@@ -962,7 +962,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-scale-ycbcr-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-decoder-metal-8bit.lo \
-@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-resident-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-metal-float32-refine.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-metal-float32.lo \
@@ -1612,13 +1612,13 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo \
-	./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmeans.Plo \
 	./$(DEPDIR)/libsixel_la-palette-kmedoids.Plo \
 	./$(DEPDIR)/libsixel_la-palette-plan.Plo \
-	./$(DEPDIR)/libsixel_la-palette-resident-vulkan.Plo \
+	./$(DEPDIR)/libsixel_la-palette-resident-metal-8bit.Plo \
+	./$(DEPDIR)/libsixel_la-palette-resident-vulkan-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-palette-sample.Plo \
 	./$(DEPDIR)/libsixel_la-palette-snap-grid.Plo \
 	./$(DEPDIR)/libsixel_la-palette-snap-metal-float32.Plo \
@@ -2052,7 +2052,7 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-certlut-metal-8bit.metal \
     $(srcdir)/palette-heckbert-metal-8bit.metal \
     $(srcdir)/palette-ward-metal-float32.metal \
-    $(srcdir)/palette-ward-metal-float32-resident-moments.metal \
+    $(srcdir)/palette-ward-metal-float32-moments.metal \
     $(srcdir)/palette-ward-metal-float32-heckbert.metal \
     $(srcdir)/palette-ward-metal-float32-resident.metal \
     $(srcdir)/palette-kmeans-metal-8bit-resident.metal \
@@ -2164,9 +2164,9 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.glsl \
     $(srcdir)/scale-ycbcr-vulkan-8bit.glsl \
     $(srcdir)/filter-sample-vulkan-8bit.glsl \
-    $(srcdir)/palette-kmeans-gpu.glsl \
+    $(srcdir)/palette-kmeans-vulkan-float32.glsl \
     $(srcdir)/palette-ward-vulkan-float32.glsl \
-    $(srcdir)/palette-kmeans-resident.glsl \
+    $(srcdir)/palette-resident-vulkan-8bit.glsl \
     $(srcdir)/palette-ward-vulkan-float32-resident.glsl \
     $(srcdir)/palette-heckbert-vulkan-8bit.glsl \
     $(srcdir)/retained-plane-vulkan-8bit.glsl \
@@ -2236,7 +2236,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
     libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
     libsixel_la-palette-ward-vulkan-float32.lo \
-    libsixel_la-palette-resident-vulkan.lo \
+    libsixel_la-palette-resident-vulkan-8bit.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
     libsixel_la-filter-sample-vulkan-8bit.lo \
     libsixel_la-retained-plane-vulkan-8bit.lo \
@@ -2274,7 +2274,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
 # BUILT_SOURCES. Declare each actual consumer as well as the all prerequisite.
 SIXEL_METAL_CONSUMERS = \
     libsixel_la-palette-ward-metal-float32.lo \
-    libsixel_la-palette-kmeans-metal.lo \
+    libsixel_la-palette-resident-metal-8bit.lo \
     libsixel_la-dither-policy-lso2-metal-8bit.lo \
     libsixel_la-dither-policy-none-metal-8bit.lo \
     libsixel_la-dither-policy-a-dither-metal-8bit.lo \
@@ -2541,7 +2541,8 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-build.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-build.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-refine.c \
-@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-gpu.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-refine.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-resident.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-metal-float32-refine.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-kmeans-vulkan-float32-refine.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/palette-heckbert-metal-8bit.h \
@@ -3882,13 +3883,13 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmeans.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-kmedoids.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-plan.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-resident-vulkan.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-resident-metal-8bit.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-resident-vulkan-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-snap-grid.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-palette-snap-metal-float32.Plo@am__quote@ # am--include-marker
@@ -6068,12 +6069,12 @@ libsixel_la-palette-ward-vulkan-float32.lo: palette-ward-vulkan-float32.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-ward-vulkan-float32.lo `test -f 'palette-ward-vulkan-float32.c' || echo '$(srcdir)/'`palette-ward-vulkan-float32.c
 
-libsixel_la-palette-resident-vulkan.lo: palette-resident-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-resident-vulkan.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-resident-vulkan.Tpo -c -o libsixel_la-palette-resident-vulkan.lo `test -f 'palette-resident-vulkan.c' || echo '$(srcdir)/'`palette-resident-vulkan.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-resident-vulkan.Tpo $(DEPDIR)/libsixel_la-palette-resident-vulkan.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette-resident-vulkan.c' object='libsixel_la-palette-resident-vulkan.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-palette-resident-vulkan-8bit.lo: palette-resident-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-resident-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-resident-vulkan-8bit.Tpo -c -o libsixel_la-palette-resident-vulkan-8bit.lo `test -f 'palette-resident-vulkan-8bit.c' || echo '$(srcdir)/'`palette-resident-vulkan-8bit.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-resident-vulkan-8bit.Tpo $(DEPDIR)/libsixel_la-palette-resident-vulkan-8bit.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='palette-resident-vulkan-8bit.c' object='libsixel_la-palette-resident-vulkan-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-resident-vulkan.lo `test -f 'palette-resident-vulkan.c' || echo '$(srcdir)/'`palette-resident-vulkan.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-palette-resident-vulkan-8bit.lo `test -f 'palette-resident-vulkan-8bit.c' || echo '$(srcdir)/'`palette-resident-vulkan-8bit.c
 
 libsixel_la-palette-heckbert-vulkan-8bit.lo: palette-heckbert-vulkan-8bit.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-palette-heckbert-vulkan-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-heckbert-vulkan-8bit.Tpo -c -o libsixel_la-palette-heckbert-vulkan-8bit.lo `test -f 'palette-heckbert-vulkan-8bit.c' || echo '$(srcdir)/'`palette-heckbert-vulkan-8bit.c
@@ -6617,12 +6618,12 @@ libsixel_la-decoder-metal-8bit.lo: decoder-metal-8bit.m
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-decoder-metal-8bit.lo `test -f 'decoder-metal-8bit.m' || echo '$(srcdir)/'`decoder-metal-8bit.m
 
-libsixel_la-palette-kmeans-metal.lo: palette-kmeans-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-kmeans-metal.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-metal.Tpo -c -o libsixel_la-palette-kmeans-metal.lo `test -f 'palette-kmeans-metal.m' || echo '$(srcdir)/'`palette-kmeans-metal.m
-@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-kmeans-metal.Tpo $(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo
-@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='palette-kmeans-metal.m' object='libsixel_la-palette-kmeans-metal.lo' libtool=yes @AMDEPBACKSLASH@
+libsixel_la-palette-resident-metal-8bit.lo: palette-resident-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-resident-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-resident-metal-8bit.Tpo -c -o libsixel_la-palette-resident-metal-8bit.lo `test -f 'palette-resident-metal-8bit.m' || echo '$(srcdir)/'`palette-resident-metal-8bit.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-palette-resident-metal-8bit.Tpo $(DEPDIR)/libsixel_la-palette-resident-metal-8bit.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='palette-resident-metal-8bit.m' object='libsixel_la-palette-resident-metal-8bit.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-kmeans-metal.lo `test -f 'palette-kmeans-metal.m' || echo '$(srcdir)/'`palette-kmeans-metal.m
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-palette-resident-metal-8bit.lo `test -f 'palette-resident-metal-8bit.m' || echo '$(srcdir)/'`palette-resident-metal-8bit.m
 
 libsixel_la-palette-kmeans-metal-float32-refine.lo: palette-kmeans-metal-float32-refine.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-palette-kmeans-metal-float32-refine.lo -MD -MP -MF $(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Tpo -c -o libsixel_la-palette-kmeans-metal-float32-refine.lo `test -f 'palette-kmeans-metal-float32-refine.m' || echo '$(srcdir)/'`palette-kmeans-metal-float32-refine.m
@@ -7165,13 +7166,13 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmedoids.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-plan.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-resident-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-resident-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-resident-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-sample.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-snap-grid.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-snap-metal-float32.Plo
@@ -7590,13 +7591,13 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-build.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal-float32.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-metal.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans-vulkan-float32-refine.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmeans.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-kmedoids.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-plan.Plo
-	-rm -f ./$(DEPDIR)/libsixel_la-palette-resident-vulkan.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-resident-metal-8bit.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-palette-resident-vulkan-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-sample.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-snap-grid.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-palette-snap-metal-float32.Plo

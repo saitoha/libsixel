@@ -14,8 +14,9 @@
 #include "palette-common-cover.h"
 #include "palette-common-merge.h"
 #include "palette-common-snap.h"
-#include "palette-kmeans-gpu.h"
-#include "palette-resident-vulkan.h"
+#include "palette-kmeans-refine.h"
+#include "palette-resident.h"
+#include "palette-resident-vulkan-8bit.h"
 #include "pixelformat.h"
 
 #define GRID_TILE 128u
@@ -72,11 +73,11 @@ typedef struct resident_binning {
 } resident_binning_t;
 
 static char const *const resident_source[] = {
-#include "generated-vulkan/palette-kmeans-resident-shader.inc.h"
+#include "generated-vulkan/palette-resident-vulkan-8bit-shader.inc.h"
 #include "generated-vulkan/lookup-policy-6bit-vulkan-8bit-shader.inc.h"
 };
 static char const *const resident_lloyd_source[] = {
-#include "generated-vulkan/palette-kmeans-gpu-shader.inc.h"
+#include "generated-vulkan/palette-kmeans-vulkan-float32-shader.inc.h"
 };
 static char const *const resident_heckbert_source[] = {
 #include "generated-vulkan/palette-heckbert-vulkan-8bit-shader.inc.h"

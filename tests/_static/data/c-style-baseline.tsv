@@ -154,7 +154,6 @@ width	src/palette-common-merge.h	7
 width	src/palette-common-snap.h	7
 width	src/palette-heckbert.c	10
 width	src/palette-heckbert.h	7
-width	src/palette-kmeans-metal.m	1
 width	src/palette-kmeans.h	7
 width	src/palette-kmedoids.c	1
 width	src/palette.c	7
