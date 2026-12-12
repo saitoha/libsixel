@@ -26,6 +26,8 @@ The Metal SIXEL body encoder uses manual reference counting. Each body context t
 
 Intel macOS CI runs TAP cases serially to isolate Metal command-buffer failures across test processes. Within each test, concurrency and byte assertions still exercise the same dispatches. The GPU body equivalence test keeps Metal API Validation enabled on macOS and exercises shader validation on ARM64. Its Intel macOS runs disable shader validation because pipeline creation can hang in the virtual GPU's Metal compiler. Both configurations compare the CPU and GPU output and record Metal pipeline creation, command submission, and completion in the test log. If its native `test_runner` process is still running after 60 seconds, the test uses `sample` to capture all thread stacks in `test_runner.sample.txt` under the test's artifact directory. The single-slot playback, Eytzinger wire, and GPU decoder palette map tests enable Metal API Validation for their dispatches and check the resulting bytes or pixels. On failed macOS CI jobs, the artifacts include available Darwin crash reports for `test_runner` under `test-runner-crashes/`.
 
+Before installing matrix packages on Intel macOS, CI clears matching Python.org command symlinks from Homebrew's bin directory so Homebrew can link its own Python dependency. Homebrew-managed links, regular files, and the Python.org framework stay in place.
+
 ## Maintenance checklist
 
 - Define Darwin feature-test macros before any affected system header.

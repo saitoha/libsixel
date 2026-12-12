@@ -73,9 +73,26 @@ runs:
     - name: Install extra packages (macOS)
       if: ${{ runner.os == 'macOS' && fromJSON(inputs.matrix_json).extra_packages != '' }}
       shell: bash
+      env:
+        BREW_PACKAGES: ${{ fromJSON(inputs.matrix_json).extra_packages || '' }}
       run: |
-        #brew update
-        brew install ${{ fromJSON(inputs.matrix_json).extra_packages || '' }}
+        # The Intel image puts Python.org links in Homebrew's bin directory.
+        # A formula dependency can install the same Python version and fail
+        # to link it. Leave Homebrew links and framework files alone.
+        if [[ "$RUNNER_ARCH" == X64 ]]; then
+          prefix=$(brew --prefix)
+          for link in "$prefix"/bin/{idle,pip,pydoc,python,pythonw}3*; do
+            [[ -L "$link" ]] || continue
+            target=$(readlink "$link")
+            case "$target" in
+              /Library/Frameworks/Python.framework/Versions/*/bin/"${link##*/}")
+                unlink "$link"
+                ;;
+            esac
+          done
+        fi
+        read -r -d '' -a packages < <(printf '%s\0' "$BREW_PACKAGES")
+        brew install "${packages[@]}"
 
     - name: Install extra packages (FreeBSD)
       if: >-
