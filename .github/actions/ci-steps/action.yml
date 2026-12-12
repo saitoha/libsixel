@@ -438,12 +438,13 @@ runs:
 
     - name: Prepare Cosmopolitan toolchain
       if: ${{ contains(fromJSON(inputs.matrix_json).setup_prefix, 'CC=cosmocc') }}
-      shell: bash
+      # Use the MSYS2 installation that provides unzip for the Windows matrix.
+      shell: ${{ fromJSON(inputs.matrix_json).msystem != '' && 'msys2 {0}' || 'bash' }}
       env:
         COSMOCC_VERSION: ${{ steps.cosmocc.outputs.version }}
         COSMOCC_SHA256: ${{ steps.cosmocc.outputs.sha256 }}
       run: |
-        set -exv
+        set -exv -o pipefail
         mkdir -p cosmopolitan
         archive="cosmopolitan/cosmocc-${COSMOCC_VERSION}.zip"
         sha256=(sha256sum)
