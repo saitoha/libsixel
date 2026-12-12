@@ -8,9 +8,15 @@ set -eu
 src_root=${1:-}
 python_bin=${2:-}
 have_tree_sitter_c=${3:-auto}
+mode=${4:-}
+label='C AST static checks'
+
+if test "$mode" = --declarations; then
+    label='C declaration placement'
+fi
 
 if test -z "$src_root"; then
-    echo "not ok 1 - C AST static checks"
+    echo "not ok 1 - $label"
     echo "# src_root argument is required"
     exit 1
 fi
@@ -54,12 +60,14 @@ echo "1..1"
 report=$(mktemp "${TMPDIR:-/tmp}/libsixel-c-ast-staticcheck-XXXXXX")
 trap 'rm -f "$report"' EXIT HUP INT TERM
 
+set -- "$src_root"
+test -z "$mode" || set -- "$mode" "$@"
 if "$python_bin" "$src_root/tests/_static/python/staticcheck_c_ast.py" \
-        "$src_root" >"$report" 2>&1; then
-    echo "ok 1 - C AST static checks"
+        "$@" >"$report" 2>&1; then
+    echo "ok 1 - $label"
     exit 0
 fi
 
-echo "not ok 1 - C AST static checks"
+echo "not ok 1 - $label"
 sed 's/^/# /' "$report"
 exit 1

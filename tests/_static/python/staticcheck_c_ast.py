@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Iterable, Iterator, List, Sequence
@@ -59,6 +61,70 @@ def walk(node) -> Iterator:
         current = stack.pop()
         yield current
         stack.extend(reversed(current.children))
+
+
+class DeclarationPlacementRule(Rule):
+    name = "declaration-placement"
+    declarations = {
+        "declaration", "type_definition", "struct_specifier",
+        "union_specifier", "enum_specifier",
+    }
+    conditionals = {"preproc_if", "preproc_ifdef", "preproc_elif",
+                    "preproc_elifdef", "preproc_else"}
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        for node in walk(unit.tree.root_node):
+            if node.type in ("compound_statement", "case_statement"):
+                yield from self.check_block(unit, node, False)
+            elif node.type == "for_statement":
+                initializer = node.child_by_field_name("initializer")
+                if initializer is not None and initializer.type == "declaration":
+                    yield Finding(unit.path, unit.line(initializer),
+                                  "declaration in a for-loop initializer")
+
+    def check_block(self, unit: SourceUnit, node, saw_statement: bool):
+        condition = node.child_by_field_name("condition")
+        name = node.child_by_field_name("name")
+        alternative = node.child_by_field_name("alternative")
+        case_value = node.child_by_field_name("value")
+
+        for child in node.named_children:
+            if child in (condition, name, alternative, case_value):
+                continue
+            if child.type in self.conditionals:
+                saw_statement = yield from self.check_branch(
+                    unit, child, saw_statement,
+                )
+            elif (child.type in self.declarations or
+                  self.is_stb_declaration(unit, child)):
+                if saw_statement:
+                    yield Finding(unit.path, unit.line(child),
+                                  "declaration after a statement")
+            elif child.type.endswith("_statement"):
+                saw_statement = True
+        return saw_statement
+
+    def is_stb_declaration(self, unit: SourceUnit, node) -> bool:
+        # This macro declares an aligned array in stb's SIMD implementations.
+        if (node.type != "expression_statement" or
+                unit.path.name != "stb_image.h" or
+                not node.named_children):
+            return False
+        expression = node.named_children[0]
+        return (expression.type == "call_expression" and
+                call_name(unit, expression) == "STBI_SIMD_ALIGN")
+
+    def check_branch(self, unit: SourceUnit, node, saw_statement: bool):
+        # Sibling alternatives start with the same state. A statement on
+        # any branch can precede a declaration after the conditional group.
+        after_branch = yield from self.check_block(unit, node, saw_statement)
+        alternative = node.child_by_field_name("alternative")
+        if alternative is not None:
+            after_alternative = yield from self.check_branch(
+                unit, alternative, saw_statement,
+            )
+            return after_branch or after_alternative
+        return after_branch
 
 
 def call_name(unit: SourceUnit, node) -> str:
@@ -361,12 +427,136 @@ def collect_files(src_root: Path, rules: Sequence[Rule]) -> List[Path]:
     return sorted(set(files))
 
 
+def declaration_source(source: bytes) -> bytes:
+    # Macro replacement lists and Emscripten JavaScript bodies are not C
+    # statements. Mask them before parsing so error recovery cannot attach
+    # their contents to a C block. Preserve the original source line numbers.
+    pattern = rb'''
+        /\*[\s\S]*?\*/ | // (?: \\\r?\n | [^\n] )*
+        | " (?: [^"\\] | \\[\s\S] )* "
+        | ' (?: [^'\\] | \\[\s\S] )* '
+        | ^ (?P<mask> [ \t]* (?:
+            [#][ \t]*define\b (?: [^\r\n]*\\\r?\n )* [^\r\n]*
+            | EM_ (?: (?:ASYNC_)?JS\( [\s\S]*? ^\}\) [ \t]* ;?
+                    | JS_DEPS\( [^\r\n]* \) ) [ \t]* (?=\r?$)
+        ) )
+    '''
+    return re.sub(
+        pattern,
+        lambda match: (re.sub(rb"[^\r\n]", b" ", match[0])
+                       if match["mask"] is not None else match[0]),
+        source,
+        flags=re.MULTILINE | re.VERBOSE,
+    )
+
+
+def is_c_declaration_source(path: str) -> bool:
+    # These .h files belong to Objective-C translation units exclusively.
+    return not (
+        (path.startswith("quicklook-extension/Sources/") and
+         path.endswith(".h")) or
+        path in ("tests/extension/quicklook-lifecycle/private-mutations.inc.h",
+                 "tests/extension/quicklook-lifecycle/private-user.inc.h") or
+        (path.startswith("src/lookup-policy-") and
+         path.endswith("-metal-8bit-host.inc.h")) or
+        path == "src/gpu-palette-metal-program.inc.h"
+    )
+
+
+def check_declarations(src_root: Path) -> int:
+    tracked = subprocess.check_output([
+        "git", "-C", str(src_root), "ls-files", "--cached", "-z", "--",
+        "*.c", "*.h", ":(exclude)docs/",
+    ])
+    parser = make_parser()
+    rule = DeclarationPlacementRule()
+    fixtures = (
+        (b"""void f(void) {
+use();
+#ifdef FEATURE
+    widget_t first;
+#elif OTHER_FEATURE
+    widget_t second;
+#else
+    typedef int third;
+#endif
+}""", [4, 6, 8]),
+        (b"""void f(void) {
+#if FEATURE
+    use();
+#else
+    widget_t local;
+#endif
+    widget_t later;
+}""", [7]),
+        (b"""void f(void) {
+#if FEATURE
+#if OTHER_FEATURE
+    use();
+#endif
+    widget_t later;
+#endif
+    { widget_t first; use(); }
+}""", [6]),
+        (b"""static inline void f(void) {
+    widget_t item;
+    for (item = first; item != last; advance(&item)) { }
+#if FEATURE
+    for (widget_t i = first; i != last; advance(&i)) { }
+#endif
+}""", [5]),
+        (b"""void f(void) {
+#define FEATURE 1
+    /* for (int i = 0; i < 1; ++i) {} */
+    const char *text = "for (int i = 0; i < 1; ++i) {}";
+    use(text);
+}""", []),
+        (b"""void f(void) {
+/*
+#define NOT_A_DIRECTIVE */
+use();
+widget_t later;
+}""", [5]),
+        (b"""#if FEATURE
+EM_JS(void, bridge, (void), {
+    use();
+    const value = HEAPU8[ptr >>> 0];
+})
+void f(void) { use(); widget_t later; }
+#endif""", [6]),
+    )
+    for source, expected in fixtures:
+        unit = SourceUnit(src_root, src_root / "declarations-fixture.h",
+                          parser, declaration_source(source))
+        actual = [finding.line for finding in rule.check(unit)]
+        if unit.tree.root_node.has_error or actual != expected:
+            raise RuntimeError(
+                f"declaration placement fixture: expected lines {expected}, "
+                f"got {actual} for {source!r}"
+            )
+
+    failed = False
+    for name in sorted(set(tracked.split(b"\0")) - {b""}):
+        relative_path = os.fsdecode(name)
+        path = src_root / relative_path
+        if not is_c_declaration_source(relative_path) or not path.is_file():
+            continue
+        source = declaration_source(path.read_bytes())
+        for finding in rule.check(SourceUnit(src_root, path, parser, source)):
+            print(finding.format(src_root))
+            failed = True
+    return int(failed)
+
+
 def main(argv: Sequence[str]) -> int:
     if len(argv) == 2 and argv[1] == "--probe":
         return probe()
 
+    if len(argv) == 3 and argv[1] == "--declarations":
+        return check_declarations(Path(argv[2]).resolve())
+
     if len(argv) != 2:
-        print("usage: staticcheck_c_ast.py <src_root>|--probe",
+        print("usage: staticcheck_c_ast.py [--declarations] <src_root>|--probe",
               file=sys.stderr)
         return 2
 

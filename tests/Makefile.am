@@ -8026,14 +8026,14 @@ staticcheck-c-style:
 
 staticcheck-c-declarations:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
-	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' CC='$(CC)' CPPFLAGS='$(CPPFLAGS)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
 	$(T_LOG_DRIVER) --test-name "staticcheck-c-declarations" \
 		--log-file staticcheck-c-declarations.log \
 		--trs-file staticcheck-c-declarations.trs \
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
 		"$(top_srcdir)/tests/_static/sh/staticcheck-c-declarations.sh" \
 		"$(abs_top_srcdir)" \
-		"$(abs_top_builddir)"
+		"$(PYTHON_STATICCHECK)"
 
 staticcheck-markdown-wrap:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \

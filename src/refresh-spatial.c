@@ -292,12 +292,15 @@ sixel_refresh_spatial_build(unsigned char const *rgb, int w, int h,
     int i, j, sum, count, gx, gy, x0, x1, y0, y1;
 #if SIXEL_REFRESH_SPATIAL_NEON
     int neon;
-
-    neon = sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_NEON;
 #endif
 #if SIXEL_REFRESH_SPATIAL_AVX2
     int avx2;
+#endif
 
+#if SIXEL_REFRESH_SPATIAL_NEON
+    neon = sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_NEON;
+#endif
+#if SIXEL_REFRESH_SPATIAL_AVX2
     avx2 = sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_AVX2;
 #endif
 
