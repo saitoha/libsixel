@@ -149,14 +149,14 @@ typedef struct sixel_palette_build_attempt {
     void const *statistics_data;
     size_t statistics_length;
     int statistics_pixelformat;
-#if defined(HAVE_METAL)
     /* Native working frame and the original palette grid, borrowed for
-     * the duration of the synchronous quantizer attempt. */
+     * the duration of the synchronous quantizer attempt. Keep the layout
+     * independent of backend macros: callers pass this record across
+     * translation units, including fixtures without config.h. */
     void *metal_heckbert_input;
     struct sixel_filter_sample_grid const *metal_heckbert_grid;
     /* The early worker can submit the compact converted sample stream. */
     int metal_heckbert_samples;
-#endif
 
     sixel_palette_binning_state_t binning;
     sixel_heckbert_options_t heckbert;
