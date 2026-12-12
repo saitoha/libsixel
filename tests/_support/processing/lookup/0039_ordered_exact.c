@@ -25,7 +25,7 @@
 
 #include "src/cpu.h"
 #include "src/factory.h"
-#include "src/lookup-policy-ordered.h"
+#include "src/lookup-policy-ordered-cpu-8bit.h"
 
 enum {
     ORDERED_EXACT_QUERIES = 8193
