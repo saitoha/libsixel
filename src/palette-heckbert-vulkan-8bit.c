@@ -12,7 +12,7 @@
 #include "sixel_atomic.h"
 #include "gpu-compute-vulkan.h"
 #include "planner-feedback.h"
-#include "palette-resident-vulkan.h"
+#include "palette-resident-vulkan-8bit.h"
 
 static char const *const heckbert_source[] = {
 #include "generated-vulkan/palette-heckbert-vulkan-8bit-shader.inc.h"

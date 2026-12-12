@@ -10,7 +10,7 @@
 #include "src/palette.h"
 #include "src/pixelformat.h"
 #include "src/palette-kmeans.h"
-#include "src/palette-kmeans-gpu.h"
+#include "src/palette-kmeans-refine.h"
 #include "src/palette-kmeans-assign.h"
 #include "src/palette-common-snap.h"
 #include "src/palette-common-merge.h"

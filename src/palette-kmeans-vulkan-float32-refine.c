@@ -6,14 +6,14 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
-#include "palette-kmeans-gpu.h"
+#include "palette-kmeans-refine.h"
 #include "palette-kmeans-vulkan-float32-refine.h"
 #include "allocator.h"
 #include "gpu-compute-vulkan.h"
 #include "sixel_atomic.h"
 
 static char const *const kmeans_source[] = {
-#include "generated-vulkan/palette-kmeans-gpu-shader.inc.h"
+#include "generated-vulkan/palette-kmeans-vulkan-float32-shader.inc.h"
 };
 /* Pipelines are immutable after publication; attempt buffers never escape
  * the runtime lock or become visible before complete validation. */

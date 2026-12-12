@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "config.h"
 #include <string.h>
-#include "src/palette-kmeans-gpu.h"
+#include "src/palette-kmeans-refine.h"
 
 int
 test_kmgpu_0087_wide_tile_reduction(int argc, char **argv)

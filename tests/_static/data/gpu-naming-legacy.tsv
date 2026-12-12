@@ -29,10 +29,4 @@ approved	file	gpu-runtime-vulkan.h
 approved	file	gpu-statistics.c
 approved	file	gpu-statistics.h
 approved	file	gpu-ycbcr.h
-approved	file	palette-resident-vulkan.c
-approved	file	palette-resident-vulkan.h
 debt	file	lso2-gpu-coefficients.h
-debt	file	palette-kmeans-gpu.glsl
-debt	file	palette-kmeans-gpu.h
-debt	file	palette-kmeans-metal.m
-debt	file	palette-kmeans-resident.glsl

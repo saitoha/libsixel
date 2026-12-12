@@ -13,7 +13,7 @@
 #include "src/palette-heckbert-vulkan-8bit.h"
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
 #include "src/gpu-runtime-vulkan.h"
-#include "src/palette-resident-vulkan.h"
+#include "src/palette-resident-vulkan-8bit.h"
 #endif
 
 enum {

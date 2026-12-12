@@ -9,12 +9,4 @@
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_kmeans_metal_float32_refine_new(sixel_allocator_t *allocator,
     void **object);
-
-/* The kernels share their program and buffer layout with the resident
- * palette pipeline in palette-kmeans-metal.m, which implements these. */
-SIXEL_INTERNAL_API int sixel_kmeans_metal_is_available(void);
-SIXEL_INTERNAL_API int sixel_kmeans_metal_is_initialized(void);
-SIXEL_INTERNAL_API SIXELSTATUS
-sixel_kmeans_metal_refine(sixel_kmeans_refine_request_t const *request,
-    unsigned int *iterations);
 #endif

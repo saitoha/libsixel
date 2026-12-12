@@ -59,7 +59,7 @@
 #include "palette-kmeans.h"
 #include "palette-kmeans-assign.h"
 #include "palette-kmeans-build.h"
-#include "palette-kmeans-gpu.h"
+#include "palette-kmeans-refine.h"
 #include "options.h"
 #include "palette-plan.h"
 #include "palette-private.h"

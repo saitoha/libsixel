@@ -124,7 +124,7 @@
 #include "palette-kcenter.h"
 #include "palette-kmeans.h"
 #include "encoder-body-device.h"
-#include "palette-kmeans-gpu.h"
+#include "palette-resident.h"
 #include "palette-kmedoids.h"
 #include "palette-plan.h"
 #include "sample-stream.h"

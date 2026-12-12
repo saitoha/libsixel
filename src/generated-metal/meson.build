@@ -54,7 +54,7 @@ metal_sources = files(
   '../lookup-policy-certlut-metal-8bit.metal',
   '../palette-heckbert-metal-8bit.metal',
   '../palette-ward-metal-float32.metal',
-  '../palette-ward-metal-float32-resident-moments.metal',
+  '../palette-ward-metal-float32-moments.metal',
   '../palette-ward-metal-float32-heckbert.metal',
   '../palette-ward-metal-float32-resident.metal',
   '../gpu-palette-metal-8bit-legacy-types.metal',

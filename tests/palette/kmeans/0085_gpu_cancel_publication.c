@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "config.h"
-#include "src/palette-kmeans-gpu.h"
+#include "src/palette-kmeans-refine.h"
 int test_palette_store_0034(int argc, char **argv);
 
 int

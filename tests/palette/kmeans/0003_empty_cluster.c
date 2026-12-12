@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "src/palette-kmeans-gpu.h"
+#include "src/palette-kmeans-refine.h"
 
 int
 test_kmgpu_0003_empty_cluster(int argc, char **argv)

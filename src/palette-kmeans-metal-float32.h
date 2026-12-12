@@ -2,6 +2,7 @@
 #ifndef LIBSIXEL_PALETTE_KMEANS_METAL_FLOAT32_H
 #define LIBSIXEL_PALETTE_KMEANS_METAL_FLOAT32_H
 
+#include <stdint.h>
 #include <sixel.h>
 
 #include "filter-sample.h"
@@ -59,6 +60,37 @@ sixel_palette_kmeans_metal_float32(
     void const *pixels, unsigned char *indexes, float *palette,
     unsigned int *colors, int *retry_srgb,
     struct sixel_palette_resident_body *body);
+
+/* Buffer slots and host structs of the primary Lloyd kernels. */
+enum {
+    SIXEL_KM_POINTS,
+    SIXEL_KM_WEIGHTS,
+    SIXEL_KM_CENTERS,
+    SIXEL_KM_MEMBERSHIP,
+    SIXEL_KM_DISTANCES,
+    SIXEL_KM_PARTIALS,
+    SIXEL_KM_SUMS,
+    SIXEL_KM_STATE,
+    SIXEL_KM_MAXIMA,
+    SIXEL_KM_BUFFERS
+};
+
+typedef struct sixel_km_metal_params {
+    uint32_t points;
+    uint32_t centers;
+    uint32_t groups;
+    uint32_t min_iterations;
+    uint32_t round_centers;
+    float threshold;
+} sixel_km_metal_params_t;
+
+typedef struct sixel_km_metal_state {
+    uint32_t done;
+    uint32_t iterations;
+    uint32_t failed;
+    float delta;
+    uint32_t repairs;
+} sixel_km_metal_state_t;
 
 /* The primary Lloyd kernels consume weighted float coordinates at both
  * precisions. Native input, binning, seeding and application own separate

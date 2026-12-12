@@ -13,7 +13,7 @@
 #include "planner-feedback.h"
 #include "gpu-compute-vulkan.h"
 #include "gpu-palette-vulkan.h"
-#include "palette-resident-vulkan.h"
+#include "palette-resident-vulkan-8bit.h"
 
 static char const *const body_source[] = {
 #include "generated-vulkan/encoder-body-vulkan-8bit-shader.inc.h"
