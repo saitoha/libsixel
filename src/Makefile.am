@@ -700,7 +700,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-sierra1-webgpu-8bit.c \
                 $(srcdir)/dither-policy-sierra2-webgpu-8bit.c \
                 $(srcdir)/dither-policy-sierra3-webgpu-8bit.c \
-                $(srcdir)/lso2-gpu-coefficients.h \
+                $(srcdir)/lso2-device-coefficients.h \
                 $(srcdir)/dither-policy-lso2-cpu-8bit.c \
                 $(srcdir)/dither-policy-lso2-cpu-float32.c \
                 $(srcdir)/dither-policy-none-cpu-8bit.h \

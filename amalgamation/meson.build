@@ -175,7 +175,7 @@ amalgamation_units = files(
   '../src/dither-policy-sierra3-metal-8bit.h',
   '../src/dither-policy-sierra3-vulkan-8bit.h',
   '../src/dither-policy-sierra3-webgpu-8bit.h',
-  '../src/lso2-gpu-coefficients.h',
+  '../src/lso2-device-coefficients.h',
   '../src/dither-policy-lso2-cpu-8bit.c',
   '../src/dither-policy-lso2-cpu-float32.c',
   '../src/dither-clamp.c',

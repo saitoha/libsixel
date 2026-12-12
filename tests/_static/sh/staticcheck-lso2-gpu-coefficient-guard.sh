@@ -7,7 +7,7 @@ echo '1..1'
 set -v
 awk '
 function valid(text) {
-    return text ~ /^#if \(defined\(HAVE_METAL\) \|\| defined\(HAVE_VULKAN\) \|\| defined\(HAVE_WEBGPU\)\) \\\n    \&\& !defined\(LIBSIXEL_LSO2_GPU_COEFFICIENTS_H\)\n#define LIBSIXEL_LSO2_GPU_COEFFICIENTS_H\n/ &&
+    return text ~ /^#if \(defined\(HAVE_METAL\) \|\| defined\(HAVE_VULKAN\) \|\| defined\(HAVE_WEBGPU\)\) \\\n    \&\& !defined\(LIBSIXEL_LSO2_DEVICE_COEFFICIENTS_H\)\n#define LIBSIXEL_LSO2_DEVICE_COEFFICIENTS_H\n/ &&
         text ~ /\n#endif \/\* HAVE_METAL \|\| HAVE_VULKAN \|\| HAVE_WEBGPU \*\/\n$/ &&
         text !~ /\n#[ \t]*(if|else|elif|endif)[^\n]*\n[^\n]/
 }
@@ -35,7 +35,7 @@ END {
     exit !valid(header) || valid(removed) || valid(premature) ||
         valid("") || !generator_valid(script) || generator_valid(changed_script)
 }
-' "$1/src/lso2-gpu-coefficients.h" "$1/tools/gen-lso2-gpu.sh" || {
+' "$1/src/lso2-device-coefficients.h" "$1/tools/gen-lso2-gpu.sh" || {
     echo 'not ok 1 - GPU LSO2 tables retain their GPU feature guard'
     exit 0
 }

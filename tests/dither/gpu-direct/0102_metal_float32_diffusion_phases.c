@@ -8,7 +8,7 @@
 #include <string.h>
 
 #include "src/bluenoise_64x64.h"
-#include "src/lso2-gpu-coefficients.h"
+#include "src/lso2-device-coefficients.h"
 #include "src/gpu-palette.h"
 
 #if defined(HAVE_METAL)
