@@ -440,6 +440,18 @@ main(int argc, char** argv)
     int width = 400;
     int height = 300;
     int ncolors = 16;
+    GLfloat fovy = 45;
+    GLfloat aspect = (GLfloat)width / (GLfloat)height;
+    GLfloat znear = 0.1;
+    GLfloat zfar = 100;
+    GLfloat radian = 2 * M_PI * fovy / 360.0;
+    GLfloat t = (GLfloat)(1.0 / tan(radian / 2));
+    GLfloat matrix[] = {
+        t / aspect, 0, 0, 0,
+        0, t, 0, 0,
+        0, 0, (zfar + znear) / (znear - zfar), -1,
+        0, 0, (2 * zfar * znear) / (znear - zfar), 0
+    };
 
     (void) argc;
     (void) argv;
@@ -460,18 +472,6 @@ main(int argc, char** argv)
     glViewport(0, 0, (GLsizei)width, (GLsizei)height);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    GLfloat fovy = 45;
-    GLfloat aspect = (GLfloat)width / (GLfloat)height;
-    GLfloat znear = 0.1;
-    GLfloat zfar = 100;
-    GLfloat radian= 2 * M_PI * fovy / 360.0;
-    GLfloat t = (GLfloat)(1.0 / tan(radian / 2));
-    GLfloat matrix[]={
-        t / aspect, 0, 0, 0,
-        0, t, 0, 0,
-        0, 0, (zfar + znear) / (znear - zfar), -1,
-        0, 0, (2 * zfar * znear) / (znear - zfar), 0
-    };
     glLoadMatrixf(matrix);
 
     glMatrixMode(GL_MODELVIEW);
