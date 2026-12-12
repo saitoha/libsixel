@@ -10,7 +10,7 @@
 #include "src/bluenoise_64x64.h"
 #include "src/factory.h"
 #include "src/gpu-palette.h"
-#include "src/lso2-gpu-coefficients.h"
+#include "src/lso2-device-coefficients.h"
 
 #if defined(HAVE_METAL)
 enum { fs_test_width = 69, fs_test_height = 67, fs_test_colors = 3 };

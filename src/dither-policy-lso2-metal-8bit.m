@@ -19,7 +19,7 @@
 #include "sixel_atomic.h"
 #include "delta-residual.h"
 #include "bluenoise_64x64.h"
-#include "lso2-gpu-coefficients.h"
+#include "lso2-device-coefficients.h"
 #include "gpu-statistics.h"
 #include "loader-common.h"
 

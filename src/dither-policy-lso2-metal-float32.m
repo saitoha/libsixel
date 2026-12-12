@@ -19,7 +19,7 @@
 #include "gpu-runtime-metal.h"
 #include "loader-common.h"
 #include "bluenoise_64x64.h"
-#include "lso2-gpu-coefficients.h"
+#include "lso2-device-coefficients.h"
 
 typedef struct sixel_lso2_rgbf32_params {
     uint32_t width, height, colors, serpentine;

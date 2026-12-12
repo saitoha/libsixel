@@ -240,7 +240,7 @@ srcs = [
   'dither-policy-sierra3-metal-8bit.h',
   'dither-policy-sierra3-vulkan-8bit.h',
   'dither-policy-sierra3-webgpu-8bit.h',
-  'lso2-gpu-coefficients.h',
+  'lso2-device-coefficients.h',
   'dither-policy-lso2-cpu-8bit.c',
   'dither-policy-lso2-cpu-float32.c',
   'dither-clamp.c',

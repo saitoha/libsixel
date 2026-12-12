@@ -8,7 +8,7 @@
 #include "sixel_atomic.h"
 
 #include "dither-diffusion-webgpu-8bit.h"
-#include "lso2-gpu-coefficients.h"
+#include "lso2-device-coefficients.h"
 
 static void
 lso2_webgpu_weights(sixel_dither_policy_prepare_request_t const *configuration,

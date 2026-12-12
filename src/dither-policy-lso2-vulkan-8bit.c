@@ -28,7 +28,7 @@
 #include "sixel_atomic.h"
 #include "delta-residual.h"
 #include "bluenoise_64x64.h"
-#include "lso2-gpu-coefficients.h"
+#include "lso2-device-coefficients.h"
 
 static char const * const lso2_gpu_vk_prefix[] = {
 #include <generated-vulkan/dither-policy-lso2-vulkan-8bit-prefix-shader.inc.h>
