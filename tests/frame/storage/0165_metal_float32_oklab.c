@@ -4,6 +4,7 @@
 #endif
 
 #if defined(HAVE_METAL)
+#include <stdio.h>
 #include <string.h>
 #include "src/colorspace.h"
 #include "src/frame-normalize.h"
@@ -16,9 +17,9 @@ test_frame_metal_float32_oklab(int argc, char **argv)
 #if defined(HAVE_METAL)
     enum { SIDE = 256, COUNT = SIDE * SIDE };
     unsigned char rgb[COUNT * 3];
-    unsigned int i;
+    unsigned int i, pixel;
     sixel_frame_t *cpu, *metal;
-    unsigned char *pixels;
+    float const *cpu_pixels, *metal_pixels;
     int failed;
 #endif
 
@@ -49,13 +50,30 @@ test_frame_metal_float32_oklab(int argc, char **argv)
             sixel_frame_convert_pixels(cpu, SIXEL_PIXELFORMAT_RGBFLOAT32,
                 SIXEL_COLORSPACE_OKLAB) != SIXEL_OK ||
             sixel_frame_convert_metal_workspace(metal, SIXEL_COLORSPACE_OKLAB)
-                != SIXEL_OK)
+                != SIXEL_OK) {
+        fprintf(stderr, "Could not prepare CPU and Metal OKLab frames\n");
         goto end;
-    pixels = sixel_frame_get_pixels(metal);
-    failed = sixel_frame_get_colorspace(metal) != SIXEL_COLORSPACE_OKLAB ||
-        sixel_frame_metal_pixels(metal, pixels) == NULL ||
-        memcmp(sixel_frame_get_pixels(cpu), pixels,
-               COUNT * 3u * sizeof(float)) != 0;
+    }
+    cpu_pixels = (float const *)sixel_frame_get_pixels(cpu);
+    metal_pixels = (float const *)sixel_frame_get_pixels(metal);
+    if (sixel_frame_get_colorspace(metal) != SIXEL_COLORSPACE_OKLAB ||
+            sixel_frame_metal_pixels(metal, metal_pixels) == NULL) {
+        fprintf(stderr, "Metal frame lacks resident OKLab storage\n");
+        goto end;
+    }
+    /* Log the first bitwise mismatch without relaxing the parity check. */
+    for (i = 0; i < COUNT * 3u; ++i) {
+        if (memcmp(cpu_pixels + i, metal_pixels + i, sizeof(float)) != 0) {
+            pixel = (i / 3u) * 3u;
+            fprintf(stderr,
+                    "RGB (%u,%u,%u) channel %u: CPU %a, Metal %a\n",
+                    (unsigned int)rgb[pixel], (unsigned int)rgb[pixel + 1u],
+                    (unsigned int)rgb[pixel + 2u], i % 3u,
+                    (double)cpu_pixels[i], (double)metal_pixels[i]);
+            goto end;
+        }
+    }
+    failed = 0;
 end:
     sixel_frame_unref(metal);
     sixel_frame_unref(cpu);
