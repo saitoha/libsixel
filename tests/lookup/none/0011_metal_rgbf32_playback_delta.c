@@ -250,6 +250,13 @@ playback_delta_done(sixel_playback_result_t const *result, void *context)
     playback_delta_result_t *sample;
 
     sample = context;
+    /* The worker's error detail is thread-local and may be empty in drain. */
+    if (result->status != SIXEL_OK) {
+        fprintf(stderr, "playback frame %llu status 0x%04x: %s\n",
+                (unsigned long long)result->sequence,
+                (unsigned int)result->status,
+                sixel_helper_get_additional_message());
+    }
     if (result->status == SIXEL_OK &&
             sample->completed < PLAYBACK_DELTA_FRAMES &&
             result->sequence == sample->completed + 1) {
@@ -597,7 +604,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
                                        oklab_independent, oklab_diffusion,
                                        palette_colors, working_space, spatial);
     if (status != SIXEL_OK) {
-        fprintf(stderr, "playback failed: %s\n",
+        fprintf(stderr, "playback status 0x%04x: %s\n", (unsigned int)status,
                 sixel_helper_get_additional_message());
     }
     /* Metal diffusion uses a parallel carry order. Both paths must paint the
@@ -605,6 +612,10 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     failed = status != SIXEL_OK || cpu.size == 0 || metal.size == 0 ||
         (!oklab_diffusion &&
          (cpu.size != metal.size || memcmp(cpu.bytes, metal.bytes, cpu.size)));
+    if (failed && status == SIXEL_OK) {
+        fprintf(stderr, "playback byte mismatch: CPU %zu, Metal %zu bytes\n",
+                cpu.size, metal.size);
+    }
     free(metal.bytes);
     free(cpu.bytes);
     return failed;
