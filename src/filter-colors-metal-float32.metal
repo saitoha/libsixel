@@ -114,6 +114,9 @@ static float2 oklab_input_sum(float2 a, float2 b)
 
 static float2 oklab_input_product(float2 a, float2 b)
 {
+    // Keep the rounded leading product separate from its fused residual.
+#pragma clang fp contract(off)
+#pragma METAL fp contract(off)
     float leading = a.x * b.x;
     float error = (fma(a.x, b.x, -leading) + a.x * b.y) + a.y * b.x;
     float rounded = leading + error;

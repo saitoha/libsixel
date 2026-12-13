@@ -9270,8 +9270,8 @@ jobs:
             setup_options: >-
               -Damalgamated_lib=true
               -Damalgamated_tools=true
-            extra_packages: >-
-              meson
+            pip_packages: >-
+              meson ninja
             exec_type: bash
             ci_timeout: 90
 
@@ -10273,8 +10273,8 @@ jobs:
               -Dappkit=disabled
             check_target:
               test --wrapper "$PWD"/build-aux/ape-wrapper
-            extra_packages: >-
-              meson
+            pip_packages: >-
+              meson ninja
             exec_type: bash
             ci_cosmopolitan: true
 
@@ -10932,8 +10932,8 @@ jobs:
             setup_options: >-
               -Db_coverage=true
               -Dunity=on
-            extra_packages: >-
-              meson
+            pip_packages: >-
+              meson ninja
             exec_type: bash
 
           - label: Meson-macos-x86_64-unity-coverage-2-of-3
@@ -10943,8 +10943,8 @@ jobs:
             setup_options: >-
               -Db_coverage=true
               -Dunity=on
-            extra_packages: >-
-              meson
+            pip_packages: >-
+              meson ninja
             exec_type: bash
 
           - label: Meson-macos-x86_64-unity-coverage-3-of-3
@@ -10954,8 +10954,8 @@ jobs:
             setup_options: >-
               -Db_coverage=true
               -Dunity=on
-            extra_packages: >-
-              meson
+            pip_packages: >-
+              meson ninja
             exec_type: bash
 
           - label: Meson-macos-aarch64-gdk-pixbuf2-coverage-1-of-3

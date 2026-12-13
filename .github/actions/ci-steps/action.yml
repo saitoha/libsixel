@@ -1292,7 +1292,7 @@ runs:
             # partitioned runs disable automatic test dependency rebuild.
             meson compile -C builddir test_runner
             # Keep Python asyncio test invocations short. Haiku can still
-            # reject a subprocess launch with B_BAD_VALUE in a short run.
+            # reject a subprocess launch with B_BAD_VALUE or B_BAD_TEAM_ID.
             shard=1
             shard_count=16
             while test "${shard}" -le "${shard_count}"; do
@@ -1309,7 +1309,10 @@ runs:
                 fi
                 # Retry only a matching spawn error with no test failures.
                 if test "${attempt}" -eq 2 ||
-                   ! grep -Fqx 'OSError: [Errno -2147483643] Invalid Argument' "${shard_log}" ||
+                   ! grep -Fqx \
+                     -e 'OSError: [Errno -2147483643] Invalid Argument' \
+                     -e 'OSError: [Errno -2147479293] Operation on invalid team' \
+                     "${shard_log}" ||
                    ! grep -Eq '^Fail:[[:space:]]+0[[:space:]]*$' "${shard_log}"; then
                   exit "${test_status}"
                 fi
