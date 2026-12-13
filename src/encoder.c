@@ -1372,34 +1372,13 @@ sixel_encoder_gpu_kmeans(sixel_encoder_t const *encoder)
     return backend != SIXEL_PALETTE_KMEANS_BACKEND_CPU;
 }
 
-static int
-sixel_encoder_workspace_metal_apply(sixel_encoder_t const *encoder)
-{
 #if defined(HAVE_METAL)
+static int
+sixel_encoder_workspace_metal_fhedt(sixel_encoder_t const *encoder)
+{
     sixel_lookup_policy_prepare_request_t request;
     sixel_lookup_policy_configuration_t config;
 
-    /* Named workspaces promote AUTO to FP32. Retained updates require a
-     * playback owner. Full OKLab application has no destination history. */
-    if ((encoder->sixdelta_enabled && !encoder->playback_attached) ||
-            (!encoder->sixdelta_enabled &&
-             (encoder->working->space != SIXEL_COLORSPACE_OKLAB ||
-              encoder->ormode || encoder->fdrcs || encoder->fuse_macro ||
-              encoder->macro_number >= 0 || encoder->output_is_png)) ||
-            encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
-            !encoder->prefer_float32 ||
-            encoder->working_icc != NULL || encoder->clustering_icc != NULL ||
-            encoder->output_icc != NULL ||
-            encoder->residual_enabled || encoder->gamut_mapper != NULL ||
-            encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
-            encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
-            encoder->palette_type == SIXEL_PALETTETYPE_HLS ||
-            !sixel_gpu_retained_metal_float32_supports_workspace(
-                encoder->working->space, encoder->lut_policy,
-                encoder->method_for_diffuse)) {
-        return 0;
-    }
-    if (encoder->lut_policy != SIXEL_LUT_POLICY_FHEDT) return 1;
     memset(&request, 0, sizeof(request));
     request.pixelformat = sixel_pixelformat_for_colorspace(
         encoder->working->space, 1);
@@ -1420,6 +1399,35 @@ sixel_encoder_workspace_metal_apply(sixel_encoder_t const *encoder)
     return sixel_lookup_policy_fhedt_resolve_configuration(&request, &config)
         == SIXEL_OK && sixel_gpu_retained_metal_float32_workspace_fhedt(
             encoder->working->space, &config);
+}
+#endif
+
+static int
+sixel_encoder_workspace_metal_apply(sixel_encoder_t const *encoder)
+{
+#if defined(HAVE_METAL)
+    /* Named workspaces promote AUTO to FP32. Retained updates require a
+     * playback owner. Full OKLab application has no destination history. */
+    if ((encoder->sixdelta_enabled && !encoder->playback_attached) ||
+            (!encoder->sixdelta_enabled &&
+             (encoder->working->space != SIXEL_COLORSPACE_OKLAB ||
+              encoder->ormode || encoder->fdrcs || encoder->fuse_macro ||
+              encoder->macro_number >= 0 || encoder->output_is_png)) ||
+            encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
+            !encoder->prefer_float32 ||
+            encoder->working_icc != NULL || encoder->clustering_icc != NULL ||
+            encoder->output_icc != NULL ||
+            encoder->residual_enabled || encoder->gamut_mapper != NULL ||
+            encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
+            encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
+            encoder->palette_type == SIXEL_PALETTETYPE_HLS ||
+            !sixel_gpu_retained_metal_float32_supports_workspace(
+                encoder->working->space, encoder->lut_policy,
+                encoder->method_for_diffuse)) {
+        return 0;
+    }
+    return encoder->lut_policy != SIXEL_LUT_POLICY_FHEDT ||
+        sixel_encoder_workspace_metal_fhedt(encoder);
 #else
     (void)encoder;
     return 0;
@@ -10567,6 +10575,29 @@ sixel_encoder_validate_output_definition_frame(sixel_encoder_t const *encoder,
     pixelformat = sixel_frame_get_pixelformat(frame);
     /* A predictable forced-application error belongs before DCS creation.
      * Already indexed input and native GPU K-means keep their own paths. */
+#if defined(HAVE_METAL)
+    /* Native Delta normally permits CPU lookup with GPU color conversion.
+     * FORCE must reject FHEDT options the workspace kernel cannot honor
+     * before that mixed plan can pass an encode-based capability probe. */
+    if (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE &&
+            encoder->sixdelta_enabled &&
+            encoder->prefer_float32 &&
+            encoder->precision_requested != SIXEL_OPTION_PRECISION_8BIT &&
+            encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
+            encoder->color_option != SIXEL_COLOR_OPTION_HIGHCOLOR &&
+            (pixelformat & (SIXEL_FORMATTYPE_PALETTE |
+                            SIXEL_FORMATTYPE_GRAYSCALE)) == 0 &&
+            !sixel_encoder_gpu_kmeans(encoder) &&
+            sixel_gpu_retained_metal_float32_supports_workspace(
+                encoder->working->space, SIXEL_LUT_POLICY_NONE,
+                SIXEL_DIFFUSE_NONE) &&
+            !sixel_encoder_workspace_metal_fhedt(encoder)) {
+        sixel_helper_set_additional_message(
+            "forced Metal FP32 Delta FHEDT requires resolution=64, "
+            "refine=1, cache=0, dist2=0 and default working-space weights.");
+        return SIXEL_FEATURE_ERROR;
+    }
+#endif
     if (!sixel_encoder_workspace_metal_apply(encoder) &&
             sixel_encoder_gpu_apply_policy(encoder, 1) ==
                 SIXEL_GPU_POLICY_FORCE &&

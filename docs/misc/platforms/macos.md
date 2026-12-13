@@ -22,7 +22,7 @@ Abort-trace signal context requires both `__APPLE__` and the `__MACH__` environm
 
 Metal validates the buffer arguments of a compute kernel even when a dispatch takes a branch that skips the corresponding loads or stores. The SIXEL body span count pass binds a placeholder for each write-pass output until the counts determine its required size. Grouped span ordering requires the compiled pipeline to fit the device’s threadgroup memory and thread-count limits. Shader validation can increase the memory requirement. The serial Metal ordering kernel handles all bands when grouped ordering is unavailable.
 
-Metal can apply an FP32 OKLab palette to opaque full-update frames with a supported lookup and dither. A transparent output margin affects SIXEL placement only. Each rectangle paints independently without allocating a retained display plane.
+Metal can apply an FP32 OKLab palette to opaque full-update frames with a supported lookup and dither. A transparent output margin affects SIXEL placement only. Each rectangle paints independently without allocating a retained display plane. Forced Metal FP32 Delta validates the [FHEDT settings for the working space](../../encoder/palette-application/lookup-policy/fhedt.md) before frame output.
 
 The Metal SIXEL body encoder uses manual reference counting. Each body context takes ownership of the device, command queue, pipelines, and buffers returned by the Create and new methods. It releases those references when the context is destroyed, including after a partial initialization. A leaked queue can make IOGPU print a diagnostic to standard error. In an interactive terminal the diagnostic’s newline can scroll the displayed image.
 

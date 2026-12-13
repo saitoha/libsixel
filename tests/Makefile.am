@@ -10270,6 +10270,7 @@ EXTRA_DIST += delta/refresh/0130_float32_metal_spatial.t \
     delta/workspace/0007_float32_din99d_g3_metal.t \
     delta/workspace/0008_float32_oklab_g4_metal.t \
     delta/workspace/0009_float32_oklab_g4_horizontal8_metal.t \
+    delta/workspace/0010_force_rejects_unsupported_oklab_fhedt_weights.t \
     frame/storage/0166_float32_srgb_linear_metal_input.t \
     frame/storage/0167_float32_lab_d65_metal_input.t \
     frame/storage/0168_float32_din99d_metal_input.t
