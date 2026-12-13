@@ -996,7 +996,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     float adjusted[3];
     int repair_order[SIXEL_PALETTE_MAX];
     size_t bytes, palette_bytes, flag_bytes, i, offset, total, rechecks;
-    NSUInteger lanes, tiles_x, groups, rows;
+    NSUInteger lanes, tiles_x, groups, rows, tile_rows;
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
     int trace_wait, preindexed, diffuse, space, native_palette, fused;
@@ -1396,6 +1396,41 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                     component->gradient_size);
             }
         }
+        lanes = pipeline.threadExecutionWidth;
+        rows = 1;
+        if (program != NULL && program->tile_edge != 0 &&
+                !sixel_gpu_metal_blockcull_width(lanes)) {
+            sixel_helper_set_additional_message(
+                "gpu retain: unsupported Metal FP32 blockcull SIMD width.");
+            status = SIXEL_NOT_IMPLEMENTED;
+            goto end;
+        }
+        if (program != NULL && program->tile_edge != 0 && params.colors > 32) {
+            if (lanes * 4U > pipeline.maxTotalThreadsPerThreadgroup) {
+                sixel_helper_set_additional_message(
+                    "gpu retain: Metal FP32 blockcull dispatch unavailable.");
+                status = SIXEL_NOT_IMPLEMENTED;
+                goto end;
+            }
+            tiles_x = (params.width - 1) / program->tile_edge + 1;
+            tile_rows = 2U * lanes / program->tile_edge;
+            rows = (params.height - 1) / tile_rows + 1;
+            lanes *= 4U;
+            groups = (tiles_x - 1) / 4U + 1;
+        } else {
+            if (diffuse &&
+                    (dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+                     dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
+                     dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+                     dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+                     dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
+                     dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
+                     dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
+                     dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3) &&
+                    lanes * 4U <= pipeline.maxTotalThreadsPerThreadgroup)
+                lanes *= 4U;
+            groups = (frame->pixels - 1) / lanes + 1;
+        }
         compute = [command computeCommandEncoder];
         if (compute == nil) goto end;
         [compute setComputePipelineState:pipeline];
@@ -1432,27 +1467,6 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             [compute setBuffer:gradient offset:0 atIndex:15];
             [compute setBytes:component->weights length:component->weights_size
                       atIndex:16];
-        }
-        lanes = pipeline.threadExecutionWidth;
-        if (diffuse &&
-                (dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
-                 dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3) &&
-                lanes * 4U <= pipeline.maxTotalThreadsPerThreadgroup)
-            lanes *= 4U;
-        groups = (frame->pixels - 1) / lanes + 1;
-        rows = 1;
-        if (program != NULL && program->tile_edge != 0 &&
-                params.colors > 32) {
-            tiles_x = (params.width - 1) / program->tile_edge + 1;
-            rows = (params.height - 1) / program->tile_edge + 1;
-            lanes *= 4;
-            groups = (tiles_x - 1) / 4 + 1;
         }
         [compute dispatchThreadgroups:MTLSizeMake(groups, rows, 1)
                  threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];

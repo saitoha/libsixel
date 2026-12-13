@@ -26,7 +26,7 @@ Metal palette lookup and dequantization wrap a caller's output as a no-copy buff
 
 The RGB888-to-OKLab Metal shader disables implicit contraction in its compensated product so the explicit fused multiply-add can recover the residual of the rounded leading product.
 
-Forced FP32 blockcull playback tests probe the lookup pipeline before encoding. A device whose compute geometry cannot run this pipeline reports an unsupported configuration. Playback failures after a successful probe still fail the test.
+Metal FP32 blockcull supports 8-, 16-, and 32-lane SIMD groups. Dispatches size the threadgroup from each compiled pipeline and keep a separate palette candidate list for each SIMD group. Forced playback tests probe the lookup pipeline before encoding. Playback failures after a successful probe still fail the test.
 
 Metal can apply an FP32 OKLab palette to opaque full-update frames with a supported lookup and dither. A transparent output margin affects SIXEL placement only. Each rectangle paints independently without allocating a retained display plane. Forced Metal FP32 Delta validates the [FHEDT settings for the working space](../../encoder/palette-application/lookup-policy/fhedt.md) before frame output.
 

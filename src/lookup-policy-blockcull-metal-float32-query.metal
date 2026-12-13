@@ -5,6 +5,12 @@ using namespace metal;
 
 #define SIXEL_RGBF32_TILE_LOOKUP 1
 
+/* Each SIMD group takes two pixels per lane in an eight-column tile. */
+static uint2 blockcull_fp32_tile_origin(uint column, uint row, uint width)
+{
+    return uint2(column * 8U, row * (width / 4U));
+}
+
 struct BlockcullFP32Best {
     float best;
     float second;
@@ -41,22 +47,18 @@ static bool blockcull_fp32_needs_recheck(BlockcullFP32Best result,
 
 /* All lanes participate, including lanes with no image data. An empty
  * list signals unusable bounds so in-phase consumers can scan the palette. */
-static uint blockcull_fp32_collect(float3 q, float q_error, bool q_valid,
-    float3 r, float r_error, bool r_valid,
+template <uint Width>
+static uint blockcull_fp32_collect_stripes(float3 lo, float3 hi,
     constant packed_float3 *palette, uint colors,
     threadgroup uchar *candidates, uint lane)
 {
-    float3 lo = simd_min(min(q_valid ? q - q_error : float3(INFINITY),
-                             r_valid ? r - r_error : float3(INFINITY)));
-    float3 hi = simd_max(max(q_valid ? q + q_error : float3(-INFINITY),
-                             r_valid ? r + r_error : float3(-INFINITY)));
     float upper = INFINITY;
-    float lower[8];
-    /* Pair both box distances so each lane loads its palette entry
-     * once. The fixed stripe count keeps the lower bounds in registers. */
+    float lower[256U / Width];
+    /* Pair both box distances so each lane loads its palette entry once.
+     * Specialize for the SIMD width to keep the bounds in registers. */
 #pragma unroll
-    for (uint stripe = 0; stripe < 8U; ++stripe) {
-        uint base = stripe * 32U;
+    for (uint stripe = 0; stripe < 256U / Width; ++stripe) {
+        uint base = stripe * Width;
         if (base < colors) {
             uint c = min(base + lane, colors - 1U);
             float3 p = float3(palette[c]);
@@ -76,8 +78,8 @@ static uint blockcull_fp32_collect(float3 q, float q_error, bool q_valid,
     uint count = 0;
     uint bit = 1U << lane;
 #pragma unroll
-    for (uint stripe = 0; stripe < 8U; ++stripe) {
-        uint base = stripe * 32U;
+    for (uint stripe = 0; stripe < 256U / Width; ++stripe) {
+        uint base = stripe * Width;
         if (base < colors) {
             uint c = base + lane;
             bool keep = c < colors && lower[stripe] <= upper;
@@ -90,6 +92,29 @@ static uint blockcull_fp32_collect(float3 q, float q_error, bool q_valid,
     }
     simdgroup_barrier(mem_flags::mem_threadgroup);
     return count;
+}
+
+static uint blockcull_fp32_collect(float3 q, float q_error, bool q_valid,
+    float3 r, float r_error, bool r_valid,
+    constant packed_float3 *palette, uint colors,
+    threadgroup uchar *candidates, uint lane)
+{
+    float3 lo = simd_min(min(q_valid ? q - q_error : float3(INFINITY),
+                             r_valid ? r - r_error : float3(INFINITY)));
+    float3 hi = simd_max(max(q_valid ? q + q_error : float3(-INFINITY),
+                             r_valid ? r + r_error : float3(-INFINITY)));
+    /* Every lane reaches this call, including padded image lanes. */
+    uint width = simd_sum(1U);
+    if (width == 32U)
+        return blockcull_fp32_collect_stripes<32U>(lo, hi, palette, colors,
+                                                   candidates, lane);
+    if (width == 16U)
+        return blockcull_fp32_collect_stripes<16U>(lo, hi, palette, colors,
+                                                   candidates, lane);
+    if (width == 8U)
+        return blockcull_fp32_collect_stripes<8U>(lo, hi, palette, colors,
+                                                  candidates, lane);
+    return 0U;
 }
 
 /* The query inputs are already in palette-space RGB. The dither supplies

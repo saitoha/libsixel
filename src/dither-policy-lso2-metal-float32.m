@@ -635,7 +635,7 @@ static int
 sixel_lso2_rgbf32_tile_width(id<MTLComputePipelineState> pipeline,
     NSUInteger group_width)
 {
-    if (group_width != 128U ||
+    if (!sixel_gpu_metal_blockcull_width(group_width / 4U) ||
             pipeline.maxTotalThreadsPerThreadgroup < group_width) {
         sixel_helper_set_additional_message(
             "gpu palette apply: Metal FP32 lso2 tile dispatch unavailable.");

@@ -92,7 +92,8 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     uint2 grid_group [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_simdgroup]],
     uint group [[simdgroup_index_in_threadgroup]],
-    uint groups [[simdgroups_per_threadgroup]])
+    uint groups [[simdgroups_per_threadgroup]],
+    uint simd_width [[threads_per_simdgroup]])
 #else
     uint2 position [[thread_position_in_grid]])
 #endif
@@ -106,13 +107,13 @@ kernel void sixel_gpu_palette_rgbf32_x_dither(
     uint2 xy = uint2(0u);
     uint2 second_xy = uint2(0u);
     if (cull) {
-        uint2 origin = uint2((grid_group.x * groups + group) * 8u,
-                             grid_group.y * 8u);
+        uint2 origin = blockcull_fp32_tile_origin(
+            grid_group.x * groups + group, grid_group.y, simd_width);
         if (origin.x >= params.width) {
             return;
         }
         xy = origin + uint2(lane % 8u, lane / 8u);
-        second_xy = xy + uint2(0u, 4u);
+        second_xy = xy + uint2(0u, simd_width / 8u);
         primary = xy.x < params.width && xy.y < params.height
             ? xy.y * params.width + xy.x : params.count;
         secondary = second_xy.x < params.width && second_xy.y < params.height

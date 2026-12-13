@@ -582,7 +582,7 @@ sixel_jajuni_metal_float32_record_retained(
     group_width = pipeline.threadExecutionWidth * 4U;
     if (tiled) {
         /* The tile collective needs four complete SIMD groups per dispatch. */
-        if (group_width != 128U ||
+        if (!sixel_gpu_metal_blockcull_width(group_width / 4U) ||
                 group_width > pipeline.maxTotalThreadsPerThreadgroup)
             goto end;
         if (r->colors > 32U) {
@@ -752,7 +752,7 @@ sixel_jajuni_rgbf32_run(sixel_gpu_jajuni_rgbf32_request_t const *r,
             palette, lookup, program, counts))
         goto end;
     group_width = [pipeline threadExecutionWidth] * 4U;
-    if (tiled && (group_width != 128U ||
+    if (tiled && (!sixel_gpu_metal_blockcull_width(group_width / 4U) ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
         sixel_helper_set_additional_message(
             "gpu palette apply: Metal FP32 jajuni tile dispatch "
