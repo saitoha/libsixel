@@ -13,6 +13,7 @@
 #include <string.h>
 #include <math.h>
 #include "dither-policy-fs-metal-8bit.h"
+#include "gpu-lookup-metal.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
 #include "compat_stub.h"
@@ -310,7 +311,7 @@ static SIXELSTATUS fs_gpu_compile(id<MTLDevice> device,
                 goto end;
             if (inline_lookup && i >= view->build_pass_count &&
                     i < view->build_pass_count + 2 &&
-                    [pipeline threadExecutionWidth] != 32) {
+                    [pipeline maxTotalThreadsPerThreadgroup] < 32U) {
                 [pipeline release];
                 goto end;
             }
@@ -821,8 +822,10 @@ fs_gpu_run_impl(fs_gpu_plan_t *plan,
         sixel_gpu_metal_trace_wait(commands, wait_path, submitted,
                                    sixel_gpu_metal_host_tick());
         fprintf(stderr, "LSXGPU3|dither=fs|input_copy_bytes=%"
-            SIXEL_PRI_SIZE "|direct_output=%d|direct_history=%d\n",
-            SIXEL_PRINTF_SIZE(input_bytes), direct, in_place);
+            SIXEL_PRI_SIZE "|direct_output=%d|direct_history=%d"
+            "|inline_lookup=%d\n",
+            SIXEL_PRINTF_SIZE(input_bytes), direct, in_place,
+            plan->inline_lookup);
     }
     sixel_gpu_statistics_record_metal(commands);
     status = [commands status] == MTLCommandBufferStatusCompleted
@@ -1133,8 +1136,7 @@ fs_gpu_prepare_impl(sixel_allocator_t *allocator,
     plan->inline_lookup = plan->view.batch != NULL &&
         plan->view.chunks[0] != NULL &&
         strcmp(plan->view.chunks[0],
-               "#define SIXEL_GPU_LOOKUP_SIMD32_V1 1\n") == 0 &&
-        [device supportsFamily:MTLGPUFamilyApple7];
+               SIXEL_METAL_LOOKUP_INLINE_V1) == 0;
     if (plan->inline_lookup) plan->view.batch = NULL;
     status = fs_gpu_compile(device, &plan->view, plan->inline_lookup,
                             &plan->pipelines);

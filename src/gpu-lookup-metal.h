@@ -3,6 +3,9 @@
 #define LIBSIXEL_GPU_LOOKUP_METAL_H
 #include "lookup-policy.h"
 
+/* The first source chunk advertises the inline fractional lookup ABI. */
+#define SIXEL_METAL_LOOKUP_INLINE_V1 "#define SIXEL_GPU_LOOKUP_INLINE_V1 1\n"
+
 /* A byte plan supplies its native implementation, never a kind for the
  * transport to interpret. Both pointers remain valid for the plan's life. */
 typedef struct gpu_metal_lookup gpu_metal_lookup_t;

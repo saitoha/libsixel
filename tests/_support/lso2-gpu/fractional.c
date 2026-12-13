@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include "fixture.h"
+#include "src/gpu-lookup-metal.h"
 #include "src/lookup-policy-device.h"
 
 /* Decorate only the program ABI: no test reads a policy's private table.
@@ -123,7 +124,7 @@ probe_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         p->batch = *p->view.batch;
         /* Inject the fault in the standalone batch dispatch. */
         if (p->view.chunk_count > 1 && strcmp(p->view.chunks[0],
-                "#define SIXEL_GPU_LOOKUP_SIMD32_V1 1\n") == 0) {
+                SIXEL_METAL_LOOKUP_INLINE_V1) == 0) {
             ++p->view.chunks;
             --p->view.chunk_count;
         }

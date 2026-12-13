@@ -6,5 +6,6 @@ test_gpu_blockcull_batch_all_inactive(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    return lso2_gpu_batch_equivalence(7, 2, 0, 0);
+    /* Exercise candidate culling above the inline direct-scan limit. */
+    return lso2_gpu_batch_equivalence(64, 2, 0, 0);
 }

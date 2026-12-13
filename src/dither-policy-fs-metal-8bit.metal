@@ -141,7 +141,8 @@ static float3 fs_gpu_candidate(device const packed_uchar3 *source,
 #if SIXEL_GPU_INLINE_LOOKUP
 #define SIXEL_GPU_INLINE_ARGUMENTS \
     , uint simd_lane [[thread_index_in_simdgroup]] \
-    , uint simd_group [[simdgroup_index_in_threadgroup]]
+    , uint simd_group [[simdgroup_index_in_threadgroup]] \
+    , uint simd_width [[threads_per_simdgroup]]
 #else
 #define SIXEL_GPU_INLINE_ARGUMENTS
 #endif
@@ -163,14 +164,14 @@ kernel void fs_gpu_initialize(device const packed_uchar3 *source [[buffer(0)]],
     uint best;
 
 #if SIXEL_GPU_INLINE_LOOKUP
-    threadgroup uchar candidates[4][256];
+    threadgroup uchar candidates[BLOCKCULL_INLINE_SCRATCH];
     bool inside = i < p.width * p.height;
     bool active = inside && !fs_gpu_hidden(transparent, i, p);
 
     query = active ? fs_gpu_source(source, tail, i, p)
                    : float3(0.f);
-    best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
-                                         candidates[simd_group], simd_lane);
+    best = lookup_rgb8_fractional_simd(query, active, palette, p.ncolors,
+        candidates, simd_lane, simd_group, simd_width);
     if (!inside) return;
     if (!active) { a[i] = packed_float3(0.f); return; }
 #else
@@ -236,7 +237,7 @@ kernel void fs_gpu_iterate(device const packed_uchar3 *source [[buffer(0)]],
     y = int((tile / p.tiles_x)*64 + position / 64);
 #endif
 #if SIXEL_GPU_INLINE_LOOKUP
-    threadgroup uchar candidates[4][256];
+    threadgroup uchar candidates[BLOCKCULL_INLINE_SCRATCH];
     bool inside = x < int(p.width) && y < int(p.height);
     i = inside ? uint(y) * p.width + uint(x) : 0u;
     bool active = inside && !fs_gpu_hidden(transparent, i, p);
@@ -244,8 +245,8 @@ kernel void fs_gpu_iterate(device const packed_uchar3 *source [[buffer(0)]],
     candidate = active ? fs_gpu_candidate(source, tail, a, b, phase, x, y, earlier, p)
                        : float3(0.f);
     query = clamp(candidate, 0.f, 255.f);
-    best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
-                                         candidates[simd_group], simd_lane);
+    best = lookup_rgb8_fractional_simd(query, active, palette, p.ncolors,
+        candidates, simd_lane, simd_group, simd_width);
     if (!inside) return;
     hidden = !active;
     if (hidden) best = 0u;

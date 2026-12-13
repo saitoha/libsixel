@@ -161,24 +161,25 @@ static uint lookup_rgb8_fractional(float3 query, constant uchar *palette,
     return blockcull_fractional_scan(query, palette, nullptr, ncolors);
 }
 
-static uint lookup_rgb8_fractional_simd32(float3 query, bool active,
+/* Dispatches use at most 128 threads. Reserve a separate palette list
+ * for each of the possible sixteen 8-lane groups. */
+enum { BLOCKCULL_INLINE_SCRATCH = (128 / 8) * 256 };
+
+template <uint Width>
+static uint blockcull_fractional_simd(float3 query, bool active,
     constant uchar *palette, uint ncolors, threadgroup uchar *candidates,
     uint lane)
 {
-    if (ncolors <= 32u) {
-        return active ? blockcull_fractional_scan(query, palette, nullptr,
-                                                ncolors) : ncolors;
-    }
     if (!simd_any(active)) return ncolors;
     int3 lo = simd_min(active ? int3(floor(query)) : int3(255));
     int3 hi = simd_max(active ? int3(ceil(query)) : int3(0));
     uint upper = UINT_MAX;
-    uint lower[8];
+    uint lower[256u / Width];
     /* Both bounds are exact in integer RGB8 code space. Keep the lower
      * distances in registers to load each palette entry once per group. */
 #pragma unroll
-    for (uint stripe = 0u; stripe < 8u; ++stripe) {
-        uint base = stripe * 32u;
+    for (uint stripe = 0u; stripe < 256u / Width; ++stripe) {
+        uint base = stripe * Width;
         if (base < ncolors) {
             uint c = min(base + lane, ncolors - 1u);
             int3 color = int3(palette[3u * c], palette[3u * c + 1u],
@@ -197,8 +198,8 @@ static uint lookup_rgb8_fractional_simd32(float3 query, bool active,
     uint count = 0u;
     uint bit = 1u << lane;
 #pragma unroll
-    for (uint stripe = 0u; stripe < 8u; ++stripe) {
-        uint base = stripe * 32u;
+    for (uint stripe = 0u; stripe < 256u / Width; ++stripe) {
+        uint base = stripe * Width;
         if (base < ncolors) {
             uint c = base + lane;
             bool keep = c < ncolors && lower[stripe] <= upper;
@@ -212,5 +213,26 @@ static uint lookup_rgb8_fractional_simd32(float3 query, bool active,
     simdgroup_barrier(mem_flags::mem_threadgroup);
     return active ? blockcull_fractional_scan(query, palette, candidates,
                                             count) : ncolors;
+}
+
+static uint lookup_rgb8_fractional_simd(float3 query, bool active,
+    constant uchar *palette, uint ncolors, threadgroup uchar *scratch,
+    uint lane, uint group, uint width)
+{
+    /* Read the shader's actual width. The pipeline's reported width can
+     * differ on Intel. Each group visits palette entries in index order. */
+    if (ncolors > 32u) {
+        if (width == 32u)
+            return blockcull_fractional_simd<32u>(query, active, palette,
+                ncolors, scratch + group * 256u, lane);
+        if (width == 16u)
+            return blockcull_fractional_simd<16u>(query, active, palette,
+                ncolors, scratch + group * 256u, lane);
+        if (width == 8u)
+            return blockcull_fractional_simd<8u>(query, active, palette,
+                ncolors, scratch + group * 256u, lane);
+    }
+    return active ? blockcull_fractional_scan(query, palette, nullptr,
+                                            ncolors) : ncolors;
 }
 #endif

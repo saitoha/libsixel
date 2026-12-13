@@ -138,7 +138,8 @@ static float3 lso2_gpu_incoming(device const uint4 *a, device const uint4 *b,
 #if SIXEL_GPU_INLINE_LOOKUP
 #define SIXEL_GPU_INLINE_ARGUMENTS \
     , uint simd_lane [[thread_index_in_simdgroup]] \
-    , uint simd_group [[simdgroup_index_in_threadgroup]]
+    , uint simd_group [[simdgroup_index_in_threadgroup]] \
+    , uint simd_width [[threads_per_simdgroup]]
 #else
 #define SIXEL_GPU_INLINE_ARGUMENTS
 #endif
@@ -170,14 +171,14 @@ kernel void lso2_gpu_initialize(device const uchar *source [[buffer(0)]],
     uint best;
 
 #if SIXEL_GPU_INLINE_LOOKUP
-    threadgroup uchar candidates[4][256];
+    threadgroup uchar candidates[BLOCKCULL_INLINE_SCRATCH];
     bool inside = i < p.width * p.height;
     bool active = inside && !lso2_gpu_hidden(transparent, i, p);
 
     query = active ? lso2_gpu_source(source, tail, i, p)
                    : float3(0.f);
-    best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
-                                         candidates[simd_group], simd_lane);
+    best = lookup_rgb8_fractional_simd(query, active, palette, p.ncolors,
+        candidates, simd_lane, simd_group, simd_width);
     if (!inside) return;
     if (!active) {
         lso2_gpu_write_state(a, result, i, float3(0.f), 0u);
@@ -250,7 +251,7 @@ kernel void lso2_gpu_iterate(device const uchar *source [[buffer(0)]],
     y = int((tile / p.tiles_x)*64 + position / 64);
 #endif
 #if SIXEL_GPU_INLINE_LOOKUP
-    threadgroup uchar candidates[4][256];
+    threadgroup uchar candidates[BLOCKCULL_INLINE_SCRATCH];
     bool inside = x < int(p.width) && y < int(p.height);
     i = inside ? uint(y) * p.width + uint(x) : 0u;
     bool active = inside && !lso2_gpu_hidden(transparent, i, p);
@@ -295,8 +296,8 @@ kernel void lso2_gpu_iterate(device const uchar *source [[buffer(0)]],
 #endif
 #if SIXEL_GPU_INLINE_LOOKUP
     }
-    best = lookup_rgb8_fractional_simd32(query, active, palette, p.ncolors,
-                                         candidates[simd_group], simd_lane);
+    best = lookup_rgb8_fractional_simd(query, active, palette, p.ncolors,
+        candidates, simd_lane, simd_group, simd_width);
     if (!inside) return;
     if (active) {
 #else
