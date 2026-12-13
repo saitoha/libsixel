@@ -32,7 +32,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(HAVE_SHADERC)
 #include <shaderc/shaderc.h>
@@ -42,6 +41,7 @@
 #include "gpu-compute-vulkan.h"
 #include "gpu-runtime-vulkan.h"
 #include "gpu-statistics.h"
+#include "timer.h"
 
 static pthread_mutex_t g_sixel_vk_lock = PTHREAD_MUTEX_INITIALIZER;
 static sixel_vk_runtime_t g_sixel_vk_runtime;
@@ -63,10 +63,8 @@ sixel_vk_unlock(void)
 double
 sixel_vk_now_ms(void)
 {
-    struct timespec ts;
-
-    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec * 1e3 + (double)ts.tv_nsec / 1e6;
+    /* The shared timer exposes the POSIX clock under strict C99. */
+    return sixel_timer_monotonic() * 1e3;
 }
 
 /* Literal names keep every environment read reviewable by staticcheck. */
