@@ -288,6 +288,7 @@ sixel_x_rgbf32_apply_to(
     int repair_order[SIXEL_PALETTE_MAX];
     uint32_t mask;
     NSUInteger tile, tiles, words, tile_edge, tile_columns;
+    NSUInteger simd_width, tile_rows;
     size_t slot;
     size_t i, rechecks, count, pixel_bytes, palette_bytes;
     int index, sparse_rechecks, rebuild, trace_wait, native_source;
@@ -465,13 +466,14 @@ sixel_x_rgbf32_apply_to(
             }
             pipeline = g_x_rgbf32_lookup_pipeline;
         }
-        group = [pipeline threadExecutionWidth];
+        simd_width = [pipeline threadExecutionWidth];
+        group = simd_width;
         state = nil;
         tiles = 0U;
         if (program != NULL) {
             if (tile_edge != 0 &&
-                    (group != 32U ||
-                     [pipeline maxTotalThreadsPerThreadgroup] < 128U)) {
+                    (!sixel_gpu_metal_blockcull_width(simd_width) ||
+                     [pipeline maxTotalThreadsPerThreadgroup] < group * 4U)) {
                 status = SIXEL_FEATURE_ERROR;
                 goto end;
             }
@@ -510,8 +512,9 @@ sixel_x_rgbf32_apply_to(
             /* Submit rows of adjacent tiles so the shader needs no
              * division to find a tile's origin. */
             tile_columns = (params.width - 1U) / tile_edge + 1U;
-            groups = (tile_columns - 1U) / (group / 32U) + 1U;
-            group_rows = (params.height - 1U) / tile_edge + 1U;
+            groups = (tile_columns - 1U) / (group / simd_width) + 1U;
+            tile_rows = 2U * simd_width / tile_edge;
+            group_rows = (params.height - 1U) / tile_rows + 1U;
         }
         compute = [command computeCommandEncoder];
         if (compute == nil) {

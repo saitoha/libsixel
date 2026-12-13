@@ -650,7 +650,8 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     uint2 grid_group [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_simdgroup]],
     uint group [[simdgroup_index_in_threadgroup]],
-    uint groups [[simdgroups_per_threadgroup]])
+    uint groups [[simdgroups_per_threadgroup]],
+    uint simd_width [[threads_per_simdgroup]])
 #else
     uint gid [[thread_position_in_grid]])
 #endif
@@ -660,13 +661,13 @@ kernel void sixel_gpu_palette_rgbf32_none_delta(
     uint gid = position.x;
     uint second = params.pixels;
     if (params.colors > 32u) {
-        uint2 origin = uint2((grid_group.x * groups + group) * 8u,
-                            grid_group.y * 8u);
+        uint2 origin = blockcull_fp32_tile_origin(
+            grid_group.x * groups + group, grid_group.y, simd_width);
         if (origin.x >= params.width) return;
         uint2 xy = origin + uint2(lane & 7u, lane / 8u);
         gid = xy.x < params.width && xy.y < params.height
             ? xy.y * params.width + xy.x : params.pixels;
-        xy.y += 4u;
+        xy.y += simd_width / 8u;
         if (xy.x < params.width && xy.y < params.height)
             second = xy.y * params.width + xy.x;
     }

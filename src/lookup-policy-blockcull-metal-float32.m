@@ -23,8 +23,7 @@
 #include "lookup-policy-blockcull-metal-float32.h"
 
 enum {
-    blockcull_fp32_simd_width = 32,
-    blockcull_fp32_group_width = 128,
+    blockcull_fp32_groups_per_threadgroup = 4,
     blockcull_fp32_tile_edge = 8
 };
 
@@ -145,16 +144,14 @@ blockcull_fp32_prepare(int report_error)
     }
     simd_width = [blockcull_fp32_pipeline threadExecutionWidth];
     max_threads = [blockcull_fp32_pipeline maxTotalThreadsPerThreadgroup];
-    if (simd_width != blockcull_fp32_simd_width ||
-            max_threads < blockcull_fp32_group_width) {
+    if (!sixel_gpu_metal_blockcull_width(simd_width) ||
+            max_threads < simd_width * blockcull_fp32_groups_per_threadgroup) {
         [blockcull_fp32_pipeline release];
         blockcull_fp32_pipeline = nil;
         (void)snprintf(blockcull_fp32_geometry_error,
                        sizeof(blockcull_fp32_geometry_error),
-            "gpu palette apply: Metal FP32 blockcull needs %u SIMD lanes and "
-            "%u threads per group (device: %lu lanes, %lu max threads)",
-            (unsigned int)blockcull_fp32_simd_width,
-            (unsigned int)blockcull_fp32_group_width,
+            "gpu palette apply: Metal FP32 blockcull needs four SIMD groups "
+            "of 8, 16 or 32 lanes (device: %lu lanes, %lu max threads)",
             (unsigned long)simd_width, (unsigned long)max_threads);
         if (report_error) {
             blockcull_fp32_report(blockcull_fp32_geometry_error, nil);
@@ -235,6 +232,7 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
     blockcull_fp32_params_t params;
     size_t count, bytes, borrowed, upload, masks_count, groups;
     size_t tile, lane, i, x, y, rechecks;
+    NSUInteger simd_width, group_width, tile_rows;
     int cull;
     uint32_t const *masks;
     uint32_t mask;
@@ -268,17 +266,7 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
     params.width = (uint32_t)width;
     params.height = (uint32_t)height;
     params.tiles_x = ((uint32_t)width - 1U) / blockcull_fp32_tile_edge + 1U;
-    params.tiles = params.tiles_x *
-        (((uint32_t)height - 1U) / blockcull_fp32_tile_edge + 1U);
     cull = colors > 32;
-    if (cull) {
-        /* Four SIMD groups process four tiles with two repair masks each. */
-        masks_count = (size_t)params.tiles * 2U;
-        groups = ((size_t)params.tiles - 1U) / 4U + 1U;
-    } else {
-        masks_count = (count - 1U) / blockcull_fp32_simd_width + 1U;
-        groups = (count - 1U) / blockcull_fp32_group_width + 1U;
-    }
     status = SIXEL_RUNTIME_ERROR;
     prefix = nil;
     (void)pthread_mutex_lock(&blockcull_fp32_lock);
@@ -286,6 +274,20 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
         status = blockcull_fp32_prepare(1);
         if (status != SIXEL_OK) {
             goto end;
+        }
+        simd_width = [blockcull_fp32_pipeline threadExecutionWidth];
+        group_width = simd_width * blockcull_fp32_groups_per_threadgroup;
+        tile_rows = 2U * simd_width / blockcull_fp32_tile_edge;
+        params.tiles = (uint32_t)(params.tiles_x *
+            (((size_t)height - 1U) / tile_rows + 1U));
+        if (cull) {
+            /* Each SIMD group owns one tile and two repair masks. */
+            masks_count = (size_t)params.tiles * 2U;
+            groups = ((size_t)params.tiles - 1U) /
+                blockcull_fp32_groups_per_threadgroup + 1U;
+        } else {
+            masks_count = (count - 1U) / simd_width + 1U;
+            groups = (count - 1U) / group_width + 1U;
         }
         status = SIXEL_RUNTIME_ERROR;
         if (bytes > [blockcull_fp32_device maxBufferLength]) {
@@ -327,7 +329,7 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
         [compute setBytes:&params length:sizeof(params) atIndex:5];
         [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                     threadsPerThreadgroup:
-                        MTLSizeMake(blockcull_fp32_group_width, 1, 1)];
+                        MTLSizeMake(group_width, 1, 1)];
         [compute endEncoding];
         [command commit];
         [command waitUntilCompleted];
@@ -349,12 +351,12 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
                     x = (tile / 2U % params.tiles_x) *
                         blockcull_fp32_tile_edge +
                         lane % blockcull_fp32_tile_edge;
-                    y = (tile / 2U / params.tiles_x) *
-                        blockcull_fp32_tile_edge + (tile % 2U) * 4U +
-                        lane / blockcull_fp32_tile_edge;
+                    y = (tile / 2U / params.tiles_x) * tile_rows +
+                        ((tile % 2U) * simd_width + lane) /
+                            blockcull_fp32_tile_edge;
                     i = y * (size_t)width + x;
                 } else {
-                    i = tile * blockcull_fp32_simd_width + lane;
+                    i = tile * simd_width + lane;
                 }
                 indexes[i] = blockcull_fp32_exact(pixels + 3U * i, palette,
                                                  colors);
@@ -394,8 +396,8 @@ blockcull_fp32_describe(sixel_gpu_blockcull_rgbf32_interface_t const *self,
     if (view == NULL || colors < 1 || colors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
-    /* Fused consumers use the same 32-lane candidate layout. Reject
-     * unsupported devices before publishing the shader fragment. */
+    /* Reject unsupported devices before publishing the shader fragment.
+     * Fused consumers validate their own pipeline dispatch geometry. */
     (void)pthread_mutex_lock(&blockcull_fp32_lock);
     @autoreleasepool {
         status = blockcull_fp32_prepare(1);

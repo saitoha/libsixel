@@ -576,7 +576,7 @@ sixel_sierra3_metal_float32_record_retained(
     group_width = pipeline.threadExecutionWidth * 4U;
     if (tiled) {
         /* Each tile lookup dispatch needs four complete SIMD groups. */
-        if (group_width != 128U ||
+        if (!sixel_gpu_metal_blockcull_width(group_width / 4U) ||
                 group_width > pipeline.maxTotalThreadsPerThreadgroup)
             goto end;
         if (r->colors > 32U)
@@ -759,7 +759,7 @@ sixel_sierra3_rgbf32_run(sixel_gpu_sierra3_rgbf32_request_t const *r,
             palette, lookup, program, counts))
         goto end;
     group_width = [pipeline threadExecutionWidth] * 4U;
-    if (tiled && (group_width != 128U ||
+    if (tiled && (!sixel_gpu_metal_blockcull_width(group_width / 4U) ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
         sixel_helper_set_additional_message(
             "gpu palette apply: Metal FP32 sierra3 tile dispatch "

@@ -614,7 +614,7 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
     group_width = pipeline.threadExecutionWidth * 4U;
     initial_lanes = pixels_count;
     if (tiled) {
-        if (group_width != 128U ||
+        if (!sixel_gpu_metal_blockcull_width(group_width / 4U) ||
                 group_width > pipeline.maxTotalThreadsPerThreadgroup)
             goto end;
         if (options->color_limit > 32U)
@@ -789,7 +789,7 @@ sixel_fs_rgbf32_run(sixel_gpu_fs_rgbf32_request_t const *r, sixel_index_t *dest,
                             workspace, program, counts, nil, nil, 0))
         goto end;
     group_width = [pipeline threadExecutionWidth] * 4U;
-    if (tiled && (group_width != 128U ||
+    if (tiled && (!sixel_gpu_metal_blockcull_width(group_width / 4U) ||
                   [pipeline maxTotalThreadsPerThreadgroup] < group_width)) {
         sixel_helper_set_additional_message(
             "gpu palette apply: Metal FP32 FS tile dispatch unavailable.");

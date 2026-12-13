@@ -42,21 +42,23 @@ kernel void sixel_gpu_palette_rgbf32_blockcull(
     constant BlockcullFP32Params &params [[buffer(5)]],
     uint grid_group [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_simdgroup]],
-    uint group [[simdgroup_index_in_threadgroup]])
+    uint group [[simdgroup_index_in_threadgroup]],
+    uint simd_width [[threads_per_simdgroup]])
 {
     threadgroup uchar candidates[4][256];
-    /* Share the box and palette reads over an 8x8 tile, two samples per
-     * lane. Short palettes go straight to the point scan. */
+    /* Share the box and palette reads across two samples per lane.
+     * Short palettes go straight to the point scan. */
     bool cull = params.colors > 32U;
     uint tile = grid_group * 4U + group;
-    if (cull && tile >= params.tiles) {
+    if (tile >= (cull ? params.tiles : (params.count - 1U) / simd_width + 1U)) {
         return;
     }
-    uint2 origin = uint2(tile % params.tiles_x, tile / params.tiles_x) * 8U;
+    uint2 origin = blockcull_fp32_tile_origin(tile % params.tiles_x,
+        tile / params.tiles_x, simd_width);
     uint primary = cull ? blockcull_fp32_tile_index(params, origin, lane)
-                        : tile * 32U + lane;
-    uint secondary = cull
-        ? blockcull_fp32_tile_index(params, origin, lane + 32U) : params.count;
+                        : tile * simd_width + lane;
+    uint secondary = cull ? blockcull_fp32_tile_index(params, origin,
+        lane + simd_width) : params.count;
     float3 q = blockcull_fp32_sample(pixels, tail, params, primary);
     float3 r = cull ? blockcull_fp32_sample(pixels, tail, params, secondary)
                     : float3(INFINITY);

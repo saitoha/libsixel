@@ -14,6 +14,14 @@ SIXEL_INTERNAL_API id<MTLBuffer>
 sixel_gpu_metal_buffer(sixel_gpu_device_interface_t *device,
     sixel_gpu_buffer_interface_t *buffer);
 
+/* FP32 Blockcull stores a candidate list per SIMD group. Widths from
+ * eight to 32 lanes divide the palette stripes and the eight-column tiles. */
+static inline int
+sixel_gpu_metal_blockcull_width(NSUInteger lanes)
+{
+    return lanes == 8U || lanes == 16U || lanes == 32U;
+}
+
 #if __has_include(<Metal/MTLResidencySet.h>)
 /* Return an owned residency set when the device supports this optimization. */
 id<MTLResidencySet>
