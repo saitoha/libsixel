@@ -2101,7 +2101,6 @@ SIXEL_METAL_INPUTS = \
     $(srcdir)/lookup-policy-gridlut-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-delaunay-metal-8bit-apply.metal \
     $(srcdir)/lookup-policy-blockcull-metal-8bit-apply.metal \
-    $(srcdir)/lookup-policy-blockcull-metal-8bit-scan.metal \
     $(srcdir)/dequant-fast4-metal-8bit.metal \
     $(srcdir)/scale-ycbcr-metal-8bit-fixed.metal \
     $(srcdir)/scale-ycbcr-metal-8bit.metal \

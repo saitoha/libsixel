@@ -47,6 +47,11 @@ static char const *const none_matrix_chunks[] = {
 #include <generated-metal/lookup-policy-none-metal-8bit-gemm-shader.inc.h>
 NULL
 };
+static char const *const none_native_matrix_chunks[] = {
+    "#define SIXEL_NATIVE_MATRIX 1\n",
+#include <generated-metal/lookup-policy-none-metal-8bit-gemm-shader.inc.h>
+NULL
+};
 
 static SIXELSTATUS
 none_metal_prepare(gpu_metal_lookup_run_t *run,
@@ -57,25 +62,33 @@ none_metal_prepare(gpu_metal_lookup_run_t *run,
     NSUInteger length;
     id<MTLComputePipelineState> pipeline;
     char const *entry;
+    int native;
 
     (void)params;
     run->kernel = "direct";
     run->kernel_id = 1;
     entry = "sixel_gpu_palette_apply_gemm";
-    if ((request->test_hooks != NULL && request->test_hooks->disable_matrix) ||
-            ![g_sixel_gpu_metal_device supportsFamily:MTLGPUFamilyApple7])
+    if (request->test_hooks != NULL && request->test_hooks->disable_matrix)
         return SIXEL_OK;
-    pipeline = gpu_metal_lookup_pipeline(none_matrix_chunks,
-        run->dither, entry);
-    if (pipeline == nil || [pipeline threadExecutionWidth] != 32U ||
-            [pipeline maxTotalThreadsPerThreadgroup] < 32U) return SIXEL_OK;
+    /* The matrix instruction is Apple7+, but the same score tiles work
+     * on other Metal devices and at every supported SIMD width. */
+    native = [g_sixel_gpu_metal_device supportsFamily:MTLGPUFamilyApple7];
+    pipeline = native ? gpu_metal_lookup_pipeline(none_native_matrix_chunks,
+        run->dither, entry) : nil;
+    if (pipeline == nil || [pipeline maxTotalThreadsPerThreadgroup] < 32U) {
+        native = 0;
+        pipeline = gpu_metal_lookup_pipeline(none_matrix_chunks,
+            run->dither, entry);
+    }
+    if (pipeline == nil || [pipeline maxTotalThreadsPerThreadgroup] < 32U)
+        return SIXEL_OK;
     length = none_metal_tiles(request->palette, request->ncolors, tiles);
     run->buffers[3] = sixel_gpu_metal_upload_buffer(&none_tiles, tiles, length);
     if (run->buffers[3] == nil) return SIXEL_BAD_ALLOCATION;
     run->pipeline = pipeline;
     run->thread_multiple = 32U;
     run->fixed_threads = 0U;
-    run->kernel = "gemm";
+    run->kernel = native ? "gemm" : "gemm-portable";
     run->kernel_id = 2;
     return SIXEL_OK;
 }

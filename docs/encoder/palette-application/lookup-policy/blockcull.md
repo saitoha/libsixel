@@ -42,7 +42,8 @@ The float slack exceeds the relative rounding error of the computed distances, s
 
 ## Metal palette application
 
-On the 8-bit Metal palette-application path, one simdgroup handles an 8-by-8 pixel block. Each lane forms the queries of two block pixels after positional dither noise, transparency and 6delta keeps; finished pixels do not widen the box. The lanes then compute `U` and the survivor list cooperatively and place the survivors, in palette order, into threadgroup matrix tiles of the same `|c|^2 - 2 q·c` form that the [`none` GPU kernel](none.md) uses. Byte coordinates keep every score an integer below `2^24`, so float matrix products are exact.
+On the 8-bit Metal palette-application path, one SIMD group handles an 8-by-8 pixel block. Each lane forms 8, 4, or 2 queries at widths of 8, 16, or 32, respectively, after positional dither noise, transparency and 6delta keeps. Finished pixels do not widen the box. The lanes compute `U` and the ordered survivors cooperatively.
+Native matrix hardware packs the surviving columns into threadgroup tiles. The portable path reads the same score coefficients directly from the palette matrix. Both evaluate the same `|c|^2 - 2 q·c` scores as the [exhaustive Metal kernel](none.md). Byte coordinates keep every score exact in FP32.
 
 | Condition | Kernel |
 | --- | --- |
@@ -123,7 +124,7 @@ The CPU bulk path groups samples along a row only, which limits how small the bo
 
 BC-04 skips when the blockcull GPU provider is unavailable. The tests establish index equality, not speed; they do not cover the per-call cost or the crossover between culling and exhaustive scans.
 
-The native-float cases below the byte contracts cover five colorspaces, fractional and extended coordinates, several palette sizes, independent metric decisions and instance isolation. GPU selection assertions use device capability independently of pipeline compilation; unavailable devices skip rather than count as matrix-kernel evidence.
+The native-float cases below the byte contracts cover five colorspaces, fractional and extended coordinates, several palette sizes, independent metric decisions and instance isolation. The byte Metal tests require the matrix route on available devices and check the output against CPU exhaustive lookup.
 
 The fractional cases use bounded fixtures at fixed settings. Approximate-policy references check their documented rule rather than exhaustive-nearest equivalence. Batch equivalence cases run on Metal and Vulkan and skip when the blockcull provider is unavailable; Metal shader-injection probes remain Metal-only. These checks do not rank perceived quality or establish throughput.
 

@@ -1611,8 +1611,7 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
         if (request->test_hooks != NULL) {
             request->test_hooks->entered = 1;
             request->test_hooks->matrix_supported =
-                [g_sixel_gpu_metal_device supportsFamily:MTLGPUFamilyApple7]
-                && !request->test_hooks->disable_matrix;
+                !request->test_hooks->disable_matrix;
             request->test_hooks->kernel = 0;
             request->test_hooks->rebuild = 0;
             request->test_hooks->published = 0;

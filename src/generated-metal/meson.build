@@ -102,7 +102,6 @@ metal_sources = files(
   '../lookup-policy-gridlut-metal-8bit-apply.metal',
   '../lookup-policy-delaunay-metal-8bit-apply.metal',
   '../lookup-policy-blockcull-metal-8bit-apply.metal',
-  '../lookup-policy-blockcull-metal-8bit-scan.metal',
   '../dequant-fast4-metal-8bit.metal',
   '../scale-ycbcr-metal-8bit-fixed.metal',
   '../scale-ycbcr-metal-8bit.metal',
