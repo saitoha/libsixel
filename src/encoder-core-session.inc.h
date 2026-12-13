@@ -776,6 +776,9 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     size_t pixels;
     int threads, clear, capture, include_mask, saved_gpu_policy, rgbf32;
     int body_gpu_policy, native_workspace, metal_body;
+#if defined(HAVE_METAL)
+    int workspace;
+#endif
     sixel_output_deferred_t local, *prepared;
     sixel_palette_apply_resolve_request_t resolve;
     double resolve_started, emit_started, history_started;
@@ -792,28 +795,30 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     retained_device = NULL;
 #if defined(HAVE_METAL)
     /* Exact palettes can resolve a positional dither to NONE. */
-    native_workspace = session != NULL && request->source != NULL &&
+    workspace = sixel_pixelformat_get_colorspace(dither->pixelformat);
+    native_workspace = request->source != NULL &&
+        (session != NULL || workspace == SIXEL_COLORSPACE_OKLAB) &&
         SIXEL_WORKFORMAT_IS_FLOAT32(dither->pixelformat) &&
         sixel_gpu_retained_metal_float32_supports_workspace(
-            sixel_pixelformat_get_colorspace(dither->pixelformat),
-            dither->lut_policy, dither->method_for_diffuse);
-    /* The FP32 provider consumes gamma queries and emitted RGB101 colors.
-     * Full opaque capture has no history or clear-mask work to preserve.
-     * Supported lookups also use uniform thresholds without a refresh mask,
-     * including the zero threshold used for exact overlay damage. */
-    if ((session != NULL || capture) && dither->use_rgb101_palette &&
+            workspace, dither->lut_policy, dither->method_for_diffuse);
+    /* A native workspace can use the FP32 palette provider without a
+     * retained plane. Opaque input needs no clear-mask work in that case. */
+    if ((session != NULL || capture || native_workspace) &&
+            dither->use_rgb101_palette &&
             (dither->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 ||
              native_workspace) &&
             output->colorspace == SIXEL_COLORSPACE_SRGB &&
             output->palette_type != SIXEL_PALETTETYPE_HLS &&
             (output->transparent_policy != SIXEL_ALPHA_POLICY_CLEAR ||
-             (capture && session == NULL && dither->keycolor < 0)) &&
+             ((capture || native_workspace) && session == NULL &&
+              dither->keycolor < 0)) &&
             !output->ormode && !dither->bodyonly &&
             !sixel_dither_is_terminal_mono(dither) &&
             dither->icc_workspace == NULL &&
             dither->pipeline_transparent_mask == NULL &&
             (dither->keycolor < 0 || dither->keycolor_reserved) &&
-            (session != NULL || dither->lut_policy == SIXEL_LUT_POLICY_NONE) &&
+            (session != NULL || native_workspace ||
+             dither->lut_policy == SIXEL_LUT_POLICY_NONE) &&
             (native_workspace || sixel_gpu_retained_metal_float32_supports(
                 dither->lut_policy, dither->method_for_diffuse)) &&
             sixel_palette_output_is_gamma(dither->palette) &&

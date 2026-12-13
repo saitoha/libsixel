@@ -1373,14 +1373,19 @@ sixel_encoder_gpu_kmeans(sixel_encoder_t const *encoder)
 }
 
 static int
-sixel_encoder_workspace_metal_delta(sixel_encoder_t const *encoder)
+sixel_encoder_workspace_metal_apply(sixel_encoder_t const *encoder)
 {
 #if defined(HAVE_METAL)
     sixel_lookup_policy_prepare_request_t request;
     sixel_lookup_policy_configuration_t config;
 
-    /* A named working space already promotes AUTO to FP32. */
-    if (!encoder->playback_attached || !encoder->sixdelta_enabled ||
+    /* Named workspaces promote AUTO to FP32. Retained updates require a
+     * playback owner. Full OKLab application has no destination history. */
+    if ((encoder->sixdelta_enabled && !encoder->playback_attached) ||
+            (!encoder->sixdelta_enabled &&
+             (encoder->working->space != SIXEL_COLORSPACE_OKLAB ||
+              encoder->ormode || encoder->fdrcs || encoder->fuse_macro ||
+              encoder->macro_number >= 0 || encoder->output_is_png)) ||
             encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
             !encoder->prefer_float32 ||
             encoder->working_icc != NULL || encoder->clustering_icc != NULL ||
@@ -1426,7 +1431,7 @@ sixel_encoder_native_delta_cpu_lookup(sixel_encoder_t const *encoder)
 {
     return encoder->sixdelta_enabled &&
         encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
-        !sixel_encoder_workspace_metal_delta(encoder) &&
+        !sixel_encoder_workspace_metal_apply(encoder) &&
         (encoder->working->space != SIXEL_COLORSPACE_SRGB ||
          encoder->working_icc != NULL || encoder->output_icc != NULL ||
          encoder->clustering_icc != NULL);
@@ -8468,7 +8473,7 @@ sixel_encoder_sample_frame(
     config.palette_sample_target = encoder->palette_sample_target;
     config.skip_solid = encoder->palette_sample_solid == 0;
     config.gpu_policy = encoder->gpu_policy;
-    config.metal_rgb_grid = sixel_encoder_workspace_metal_delta(encoder) &&
+    config.metal_rgb_grid = sixel_encoder_workspace_metal_apply(encoder) &&
         (config.gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          config.gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
     config.share_gpu_input = palette_source == NULL && source ==
@@ -10144,7 +10149,7 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
     int cover_mode;
     int gpu_blocks_native_palette;
 #if defined(HAVE_METAL)
-    int workspace_delta;
+    int workspace_metal;
 #endif
 
     /* AUTO emits RGB. Admission also runs before filename normalization
@@ -10275,21 +10280,21 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
     gpu_blocks_native_palette = sixel_encoder_gpu_apply_policy(encoder, 1) !=
         SIXEL_GPU_POLICY_OFF;
 #if defined(HAVE_METAL)
-    /* Native retained plans admit unresolved defaults here. The palette
-     * size and effective dither become known when the frame binds. */
-    workspace_delta = sixel_encoder_workspace_metal_delta(encoder);
+    /* Native Metal plans admit unresolved defaults here. The palette size
+     * and effective dither become known when the frame binds. */
+    workspace_metal = sixel_encoder_workspace_metal_apply(encoder);
     if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
             ((encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32
               && encoder->working->space == SIXEL_COLORSPACE_SRGB) ||
-             workspace_delta) &&
+             workspace_metal) &&
             encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
             encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
-            (workspace_delta ||
+            (workspace_metal ||
              sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
                  encoder->method_for_diffuse)) &&
             (!encoder->sixdelta_enabled ||
-             ((workspace_delta || sixel_gpu_retained_metal_float32_supports(
+             ((workspace_metal || sixel_gpu_retained_metal_float32_supports(
                   encoder->lut_policy, encoder->method_for_diffuse)) &&
               palette_type == SIXEL_PALETTETYPE_RGB &&
               encoder->output_icc == NULL && encoder->gamut_mapper == NULL &&
@@ -10562,7 +10567,7 @@ sixel_encoder_validate_output_definition_frame(sixel_encoder_t const *encoder,
     pixelformat = sixel_frame_get_pixelformat(frame);
     /* A predictable forced-application error belongs before DCS creation.
      * Already indexed input and native GPU K-means keep their own paths. */
-    if (!sixel_encoder_workspace_metal_delta(encoder) &&
+    if (!sixel_encoder_workspace_metal_apply(encoder) &&
             sixel_encoder_gpu_apply_policy(encoder, 1) ==
                 SIXEL_GPU_POLICY_FORCE &&
             encoder->color_option != SIXEL_COLOR_OPTION_HIGHCOLOR &&
@@ -10825,7 +10830,8 @@ sixel_palette_build_request_new(sixel_palette_build_request_t **out,
 #if defined(HAVE_METAL)
     /* Compact clustering samples do not depend on the apply provider.
      * The sRGB resident planner owns its own sampling and solver. */
-    request->metal_heckbert_samples = encoder->playback_attached &&
+    request->metal_heckbert_samples = (encoder->playback_attached ||
+        sixel_encoder_workspace_metal_apply(encoder)) &&
         !request->from_map_image && !request->source_alpha_key &&
         encoder->prefer_float32 && request->clustering->space !=
             SIXEL_COLORSPACE_SRGB &&
@@ -12448,7 +12454,7 @@ sixel_encoder_prepare_palette(
     if (SIXEL_SUCCEEDED(status)) {
 #if defined(HAVE_METAL)
         if (metal_work != NULL && !from_map_image &&
-                sixel_encoder_workspace_metal_delta(encoder) &&
+                sixel_encoder_workspace_metal_apply(encoder) &&
                 (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
                  encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
                 request->clustering->space == request->working->space &&
@@ -13286,7 +13292,7 @@ sixel_encoder_output_without_macro(
         frame_colorspace == encoder->working->space &&
         (dither->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          dither->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
-        sixel_encoder_workspace_metal_delta(encoder) &&
+        sixel_encoder_workspace_metal_apply(encoder) &&
         !sixel_encoder_frame_has_transparent_mask(frame);
     borrowed |= workspace_input;
     metal_input = sixel_encoder_metal_float_pixels(encoder) &&
