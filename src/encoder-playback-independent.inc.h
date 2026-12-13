@@ -701,7 +701,8 @@ sixel_encoder_frame_pipeline_run_deferred(
     encoder = pipeline->encoder;
     float32 = diffusion_ahead = native_workspace = 0;
 #if defined(HAVE_METAL)
-    native_workspace = sixel_encoder_workspace_metal_delta(encoder);
+    native_workspace = encoder->sixdelta_enabled &&
+        sixel_encoder_workspace_metal_apply(encoder);
     diffusion_ahead = encoder->sixdelta_enabled &&
         (sixel_gpu_retained_metal_float32_supports_solve(encoder->lut_policy,
             encoder->method_for_diffuse) ||
