@@ -592,6 +592,18 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
             SIXEL_PIXELFORMAT_DIN99DFLOAT32);
     memset(&cpu, 0, sizeof(cpu));
     memset(&metal, 0, sizeof(metal));
+    if (argc > 1 && strcmp(argv[1], "reject-fhedt-weights") == 0) {
+        status = playback_delta_encode("force", "fhedt:weights=2/1/1",
+            &metal, 0, 0, 0, 1, NULL, "lso2", 1, 1, 0, "16", "oklab",
+            "delta:T16");
+        failed = status != SIXEL_FEATURE_ERROR || metal.size != 0;
+        if (failed) {
+            fprintf(stderr, "forced FHEDT status 0x%04x, output %zu bytes\n",
+                    (unsigned int)status, metal.size);
+        }
+        free(metal.bytes);
+        return failed;
+    }
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
                                    ahead_stages, exact_damage, cluster_icc,
                                    oklab_dither, oklab, oklab_independent,
