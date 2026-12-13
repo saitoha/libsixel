@@ -81,8 +81,8 @@ blockcull_metal_prepare(gpu_metal_lookup_run_t *run,
     /* The matrix instruction is Apple7+, but the same score tiles work
      * on other Metal devices and at every supported SIMD width. */
     native = [g_sixel_gpu_metal_device supportsFamily:MTLGPUFamilyApple7];
-    pipeline = native ? gpu_metal_lookup_pipeline(blockcull_native_matrix_chunks,
-        run->dither, entry) : nil;
+    pipeline = native ? gpu_metal_lookup_pipeline(
+        blockcull_native_matrix_chunks, run->dither, entry) : nil;
     if (pipeline == nil || [pipeline maxTotalThreadsPerThreadgroup] < 32U) {
         native = 0;
         pipeline = gpu_metal_lookup_pipeline(blockcull_matrix_chunks,
