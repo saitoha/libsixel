@@ -22,13 +22,19 @@ Abort-trace signal context requires both `__APPLE__` and the `__MACH__` environm
 
 Metal validates the buffer arguments of a compute kernel even when a dispatch takes a branch that skips the corresponding loads or stores. The SIXEL body span count pass binds a placeholder for each write-pass output until the counts determine its required size. Grouped span ordering requires the compiled pipeline to fit the device’s threadgroup memory and thread-count limits. Shader validation can increase the memory requirement. The serial Metal ordering kernel handles all bands when grouped ordering is unavailable.
 
+Metal palette lookup and dequantization wrap a caller's output as a no-copy buffer only when its address and length are page-aligned. Other outputs use a Metal-owned buffer and copy back after completion.
+
+The RGB888-to-OKLab Metal shader disables implicit contraction in its compensated product so the explicit fused multiply-add can recover the residual of the rounded leading product.
+
+Forced FP32 blockcull playback tests probe the lookup pipeline before encoding. A device whose compute geometry cannot run this pipeline reports an unsupported configuration. Playback failures after a successful probe still fail the test.
+
 Metal can apply an FP32 OKLab palette to opaque full-update frames with a supported lookup and dither. A transparent output margin affects SIXEL placement only. Each rectangle paints independently without allocating a retained display plane. Forced Metal FP32 Delta validates the [FHEDT settings for the working space](../../encoder/palette-application/lookup-policy/fhedt.md) before frame output.
 
 The Metal SIXEL body encoder uses manual reference counting. Each body context takes ownership of the device, command queue, pipelines, and buffers returned by the Create and new methods. It releases those references when the context is destroyed, including after a partial initialization. A leaked queue can make IOGPU print a diagnostic to standard error. In an interactive terminal the diagnostic’s newline can scroll the displayed image.
 
 Intel macOS CI runs TAP cases serially to isolate Metal command-buffer failures across test processes. Within each test, concurrency and byte assertions still exercise the same dispatches. The GPU body equivalence test keeps Metal API Validation enabled on macOS and exercises shader validation on ARM64. Its Intel macOS runs disable shader validation because pipeline creation can hang in the virtual GPU's Metal compiler. Both configurations compare the CPU and GPU output and record Metal pipeline creation, command submission, and completion in the test log. If its native `test_runner` process is still running after 60 seconds, the test uses `sample` to capture all thread stacks in `test_runner.sample.txt` under the test's artifact directory. The single-slot playback, Eytzinger wire, and GPU decoder palette map tests enable Metal API Validation for their dispatches and check the resulting bytes or pixels. On failed macOS CI jobs, the artifacts include available Darwin crash reports for `test_runner` under `test-runner-crashes/`.
 
-Before installing matrix packages on Intel macOS, CI clears matching Python.org command symlinks from Homebrew's bin directory so Homebrew can link its own Python dependency. Homebrew-managed links, regular files, and the Python.org framework stay in place.
+Intel macOS Meson jobs install Meson and Ninja in the CI Python virtual environment to avoid collisions between Homebrew's Python dependency and the runner's Python.org installation. Before installing other matrix packages with Homebrew, CI clears matching Python.org command symlinks from Homebrew's bin directory.
 
 macOS coverage jobs use the runner's Python 3.14 to create a virtual
 environment and install `gcovr==8.8` with pip. gcovr reads Apple Clang's

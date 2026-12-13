@@ -11,8 +11,10 @@
 
 #include "src/colorspace.h"
 #include "src/dither.h"
+#include "src/factory.h"
 #include "src/frame-normalize.h"
 #include "src/gpu-palette.h"
+#include "src/gpu-program.h"
 #include "src/palette-heckbert-metal-float32.h"
 #include "src/pixelformat.h"
 #include "src/refresh-spatial-metal-float32.h"
@@ -31,6 +33,28 @@ typedef struct playback_delta_result {
     int refine[PLAYBACK_DELTA_FRAMES];
     unsigned int completed;
 } playback_delta_result_t;
+
+static SIXELSTATUS
+playback_blockcull_probe(int ncolors)
+{
+    sixel_gpu_lookup_rgbf32_program_view_t program;
+    sixel_allocator_t *allocator;
+    sixel_factory_t *factory;
+    void *object;
+    SIXELSTATUS status;
+
+    status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
+    if (status != SIXEL_OK) return status;
+    status = sixel_factory_get_default(&object);
+    if (status == SIXEL_OK) {
+        factory = object;
+        status = sixel_gpu_palette_describe_rgbf32_lookup(factory, allocator,
+            SIXEL_LUT_POLICY_BLOCKCULL, ncolors, &program);
+        factory->vtbl->unref(factory);
+    }
+    sixel_allocator_unref(allocator);
+    return status;
+}
 
 static int
 playback_spatial_activity(void)
@@ -571,6 +595,15 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     independent = refresh || cluster_icc != NULL ||
         (argc > 1 && strcmp(argv[1], "independent") == 0);
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+    if (strcmp(lookup, "blockcull") == 0) {
+        /* Skip only when the device lacks the blockcull execution geometry.
+         * Playback errors after a successful probe must still fail. */
+        status = playback_blockcull_probe(atoi(palette_colors));
+        if (status != SIXEL_OK) {
+            fprintf(stderr, "%s\n", sixel_helper_get_additional_message());
+            return status == SIXEL_NOT_IMPLEMENTED ? 77 : 1;
+        }
+    }
     if (argc > 1 && strcmp(argv[1], "spatial-map") == 0)
         return playback_spatial_activity();
     if (argc > 2 && strcmp(argv[1], "workspace-input") == 0)

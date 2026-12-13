@@ -331,16 +331,20 @@ sixel_gpu_metal_upload_retained(sixel_gpu_metal_cached_buffer_t *cache,
 static id<MTLBuffer>
 sixel_gpu_metal_wrap_dest_buffer(void *bytes, NSUInteger length)
 {
-    NSUInteger requested_length;
-
-    requested_length = length > 0U ? length : 1U;
     if (bytes == NULL || g_sixel_gpu_metal_device == nil) {
+        return nil;
+    }
+    /* Metal requires a page-aligned region for a no-copy buffer. A caller's
+     * heap allocation may share a page with unrelated objects. Leave such
+     * destinations to the ordinary Metal buffer and copy-back path. */
+    if (length == 0U || (uintptr_t)bytes % vm_page_size != 0U ||
+            length % vm_page_size != 0U) {
         return nil;
     }
 
     return [g_sixel_gpu_metal_device
         newBufferWithBytesNoCopy:bytes
-                           length:requested_length
+                           length:length
                           options:MTLResourceStorageModeShared
                       deallocator:nil];
 }
