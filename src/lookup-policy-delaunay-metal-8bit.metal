@@ -20,49 +20,66 @@ kernel void sixel_gpu_delaunay_bounds(constant uchar *palette [[buffer(2)]],
             constant Params &params [[buffer(6)]],
             device uint *table [[buffer(15)]],
             uint row [[threadgroup_position_in_grid]],
-            uint lane [[thread_index_in_threadgroup]])
+            uint lane [[thread_index_in_threadgroup]],
+            uint threads [[threads_per_threadgroup]],
+            uint simd_lane [[thread_index_in_simdgroup]],
+            uint simd_group [[simdgroup_index_in_threadgroup]],
+            uint simd_groups [[simdgroups_per_threadgroup]])
 {
     device int4 *bounds = (device int4 *)(table + 135424u);
+    threadgroup int3 group_lo[32];
+    threadgroup int3 group_hi[32];
     int3 lo, hi, nextlo, nexthi, point, other, normal;
     int limit, rest, numerator, denominator, quotient, remainder;
-    uint pass, k, axis, u, v;
+    uint k, axis, u, v;
 
     if (row >= params.ncolors) return;
     lo = int3(0);
     hi = int3(255);
+    nextlo = lo;
+    nexthi = hi;
     point = delaunay_color(palette, row);
-    for (pass = 0; pass < 1u; ++pass) {
-        nextlo = lo;
-        nexthi = hi;
-        for (k = lane; k < params.ncolors; k += 32) {
-            other = delaunay_color(palette, k);
-            normal = 2 * (other - point);
-            limit = int(delaunay_distance(other, int3(0)))
-                - int(delaunay_distance(point, int3(0)));
-            for (axis = 0; axis < 3; ++axis) {
-                denominator = normal[axis];
-                if (denominator == 0)
-                    continue;
-                u = (axis + 1) % 3;
-                v = (axis + 2) % 3;
-                rest = normal[u] * (normal[u] >= 0 ? lo[u] : hi[u])
-                    + normal[v] * (normal[v] >= 0 ? lo[v] : hi[v]);
-                numerator = limit - rest;
-                quotient = numerator / denominator;
-                remainder = numerator % denominator;
-                if (denominator > 0) {
-                    quotient += remainder > 0;
-                    nexthi[axis] = min(nexthi[axis], quotient);
-                } else {
-                    quotient -= remainder > 0;
-                    nextlo[axis] = max(nextlo[axis], quotient);
-                }
+    for (k = lane; k < params.ncolors; k += threads) {
+        other = delaunay_color(palette, k);
+        normal = 2 * (other - point);
+        limit = int(delaunay_distance(other, int3(0)))
+            - int(delaunay_distance(point, int3(0)));
+        for (axis = 0; axis < 3; ++axis) {
+            denominator = normal[axis];
+            if (denominator == 0)
+                continue;
+            u = (axis + 1) % 3;
+            v = (axis + 2) % 3;
+            rest = normal[u] * (normal[u] >= 0 ? lo[u] : hi[u])
+                + normal[v] * (normal[v] >= 0 ? lo[v] : hi[v]);
+            numerator = limit - rest;
+            quotient = numerator / denominator;
+            remainder = numerator % denominator;
+            if (denominator > 0) {
+                quotient += remainder > 0;
+                nexthi[axis] = min(nexthi[axis], quotient);
+            } else {
+                quotient -= remainder > 0;
+                nextlo[axis] = max(nextlo[axis], quotient);
             }
         }
-        lo = int3(simd_max(nextlo.x), simd_max(nextlo.y),
-                  simd_max(nextlo.z));
-        hi = int3(simd_min(nexthi.x), simd_min(nexthi.y),
-                  simd_min(nexthi.z));
+    }
+    lo = simd_max(nextlo);
+    hi = simd_min(nexthi);
+    /* The host dispatches 32 threads, which can span several SIMD groups.
+     * Intersect all subgroup boxes to preserve the workgroup bounds. */
+    if (simd_groups > 1u) {
+        if (simd_lane == 0u) {
+            group_lo[simd_group] = lo;
+            group_hi[simd_group] = hi;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (lane == 0u) {
+            for (k = 1u; k < simd_groups; ++k) {
+                lo = max(lo, group_lo[k]);
+                hi = min(hi, group_hi[k]);
+            }
+        }
     }
     if (lane == 0) {
         bounds[row * 2] = int4(lo, 0);
@@ -79,12 +96,15 @@ kernel void sixel_gpu_delaunay_sort(constant uchar *palette [[buffer(2)]],
            device uint *table [[buffer(15)]],
            uint row [[threadgroup_position_in_grid]],
            uint lane [[thread_index_in_threadgroup]],
-           uint threads [[threads_per_threadgroup]])
+           uint threads [[threads_per_threadgroup]],
+           uint simd_lane [[thread_index_in_simdgroup]],
+           uint simd_group [[simdgroup_index_in_threadgroup]],
+           uint simd_groups [[simdgroups_per_threadgroup]])
 {
     device const int4 *bounds =
         (device const int4 *)(table + 135424u);
     threadgroup uint keys[256];
-    threadgroup uint totals[8];
+    threadgroup uint totals[256];
     threadgroup uint count;
     int3 point, other_point, lo, hi, normal, lower, upper;
     int limit;
@@ -112,12 +132,14 @@ kernel void sixel_gpu_delaunay_sort(constant uchar *palette [[buffer(2)]],
     }
     keys[lane] = key;
     sum = simd_sum(keep);
-    if ((lane & 31) == 0)
-        totals[lane >> 5] = sum;
+    /* The row length includes all SIMDs, including padded lanes whose
+     * keys sort to the end. Use the shader's actual subgroup geometry. */
+    if (simd_lane == 0u)
+        totals[simd_group] = sum;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (lane == 0) {
         sum = 0;
-        for (k = 0; k < threads / 32; ++k)
+        for (k = 0; k < simd_groups; ++k)
             sum += totals[k];
         count = sum;
         table[131072u + row] = sum;

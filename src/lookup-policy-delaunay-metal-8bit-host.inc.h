@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 
+enum { delaunay_metal_bounds_threads = 32 };
+
 /* Delaunay has independent storage and identity: alternating lookup policies
  * must not reuse rows built for another palette or construction method. */
 static id<MTLComputePipelineState> g_sixel_gpu_metal_delaunay_bounds = nil;
@@ -96,9 +98,8 @@ delaunay_metal_prepare_builders(char const *const *chunks,
     while (sort_width < (NSUInteger)colors)
         sort_width <<= 1;
     return builders[2] != nil &&
-        [builders[0] threadExecutionWidth] == 32U &&
-        [builders[1] threadExecutionWidth] == 32U &&
-        [builders[0] maxTotalThreadsPerThreadgroup] >= 32U &&
+        [builders[0] maxTotalThreadsPerThreadgroup] >=
+            delaunay_metal_bounds_threads &&
         [builders[1] maxTotalThreadsPerThreadgroup] >= sort_width;
 }
 
@@ -140,7 +141,6 @@ delaunay_metal_prepare(gpu_metal_lookup_run_t *run,
     (void)params;
     if (request->method_for_diffuse != SIXEL_DIFFUSE_NONE)
         return delaunay_metal_prepare_voxels(run, request);
-    /* Bounds and sorted adjacency assume 32-lane SIMD groups. */
     if (!delaunay_metal_prepare_builders(delaunay_metal_chunks, run->dither,
                                         builders, request->ncolors, 0)) {
         sixel_helper_set_additional_message(
@@ -199,7 +199,8 @@ delaunay_metal_record_build(id<MTLCommandBuffer> command,
         [encoder setBuffer:palette offset:0 atIndex:2];
         [encoder setBuffer:params offset:0 atIndex:6];
         [encoder setBuffer:table offset:0 atIndex:15];
-        threads_per_group = build_stage == 0U ? 32U : sort_width;
+        threads_per_group = build_stage == 0U ?
+            delaunay_metal_bounds_threads : sort_width;
         groups = (NSUInteger)colors;
         if (build_stage == 2U) {
             threads_per_group = [builders[2]
