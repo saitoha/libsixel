@@ -36,7 +36,7 @@ The Metal RGB888 `none` and Blockcull matrix kernels support 8-, 16-, and 32-lan
 
 Metal FP32 Blockcull keeps the image tiles and repair words at fixed logical sizes. Hardware SIMD groups calculate bounds and contribute repair bits for their part of each tile. Forced playback tests probe the lookup pipeline before encoding. Playback failures after a successful probe still fail the test.
 
-Metal can apply an FP32 OKLab palette to opaque full-update frames with a supported lookup and dither. A transparent output margin affects SIXEL placement only. Each rectangle paints independently without allocating a retained display plane. Forced Metal FP32 Delta validates the [FHEDT settings for the working space](../../encoder/palette-application/lookup-policy/fhedt.md) before frame output.
+Metal can apply an FP32 palette in linear sRGB, OKLab, CIELAB D65, or DIN99d to opaque full-update frames with a supported lookup and dither. A transparent output margin affects SIXEL placement only. Each rectangle paints independently without allocating a retained display plane. Forced Metal FP32 Delta validates the [FHEDT settings for the working space](../../encoder/palette-application/lookup-policy/fhedt.md) before frame output.
 
 The Metal SIXEL body encoder uses manual reference counting. Each body context takes ownership of the device, command queue, pipelines, and buffers returned by the Create and new methods. It releases those references when the context is destroyed, including after a partial initialization. A leaked queue can make IOGPU print a diagnostic to standard error. In an interactive terminal the diagnostic’s newline can scroll the displayed image.
 

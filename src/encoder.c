@@ -1407,11 +1407,10 @@ sixel_encoder_workspace_metal_apply(sixel_encoder_t const *encoder)
 {
 #if defined(HAVE_METAL)
     /* Named workspaces promote AUTO to FP32. Retained updates require a
-     * playback owner. Full OKLab application has no destination history. */
+     * playback owner. Full frames use the same Metal palette provider. */
     if ((encoder->sixdelta_enabled && !encoder->playback_attached) ||
             (!encoder->sixdelta_enabled &&
-             (encoder->working->space != SIXEL_COLORSPACE_OKLAB ||
-              encoder->ormode || encoder->fdrcs || encoder->fuse_macro ||
+             (encoder->ormode || encoder->fdrcs || encoder->fuse_macro ||
               encoder->macro_number >= 0 || encoder->output_is_png)) ||
             encoder->precision_requested == SIXEL_OPTION_PRECISION_8BIT ||
             !encoder->prefer_float32 ||

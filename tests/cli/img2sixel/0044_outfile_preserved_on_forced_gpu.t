@@ -1,5 +1,5 @@
 #!/bin/sh
-# Reject forced GPU application in linear RGB before truncation.
+# Preserve an existing file when forced GPU application rejects the palette.
 set -eux
 
 test "${HAVE_IMG2SIXEL-}" = 1 || {
@@ -20,14 +20,14 @@ dd if="$fixture" of="$target" 2>/dev/null || {
 }
 status=0
 trace=$(set +xv; ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -7 '-Lbuiltin!' \
-    -o "$target" -Gforce -Wsrgb-linear "$fixture" \
+    -o "$target" -Gforce -Wsrgb -Xoklab "$fixture" \
     2>&1 >"${ARTIFACT_LOCAL_DIR}/stdout") || status=$?
 test "$status" -eq 2 && test ! -s "${ARTIFACT_LOCAL_DIR}/stdout" || {
     printf '\n%s\n' 'not ok 1 - expected rejection before output'
     exit 0
 }
 case "$trace" in
-    *"forced GPU palette application requires -W srgb."*) true ;;
+    *"forced GPU palette application cannot use a native float palette from -X"*) true ;;
     *) false ;;
 esac || {
     printf '\n%s\n' 'not ok 1 - expected rejection diagnostic missing'

@@ -1509,7 +1509,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         if (space && *(uint32_t const *)[uncertain contents] != 0u) {
             status = SIXEL_FEATURE_ERROR;
             sixel_helper_set_additional_message(
-                "Metal OKLab delta: invalid palette or query.");
+                "Metal FP32 palette application: invalid palette or query.");
             goto end;
         }
         if (body_ready && sixel_body_metal_copy(g_retained_body,

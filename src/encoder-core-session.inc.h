@@ -797,7 +797,6 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     /* Exact palettes can resolve a positional dither to NONE. */
     workspace = sixel_pixelformat_get_colorspace(dither->pixelformat);
     native_workspace = request->source != NULL &&
-        (session != NULL || workspace == SIXEL_COLORSPACE_OKLAB) &&
         SIXEL_WORKFORMAT_IS_FLOAT32(dither->pixelformat) &&
         sixel_gpu_retained_metal_float32_supports_workspace(
             workspace, dither->lut_policy, dither->method_for_diffuse);
