@@ -38,55 +38,53 @@ kernel void sixel_gpu_palette_rgbf32_blockcull(
     device const packed_float3 *tail [[buffer(1)]],
     constant packed_float3 *palette [[buffer(2)]],
     device uchar *indexes [[buffer(3)]],
-    device uint *repairs [[buffer(4)]],
+    device atomic_uint *repairs [[buffer(4)]],
     constant BlockcullFP32Params &params [[buffer(5)]],
     uint grid_group [[threadgroup_position_in_grid]],
+    uint local [[thread_index_in_threadgroup]],
     uint lane [[thread_index_in_simdgroup]],
-    uint group [[simdgroup_index_in_threadgroup]],
-    uint simd_width [[threads_per_simdgroup]])
+    uint group [[simdgroup_index_in_threadgroup]])
 {
-    threadgroup uchar candidates[4][256];
+    threadgroup uchar candidates[BLOCKCULL_FP32_DIFFUSION_GROUPS][256];
     /* Share the box and palette reads across two samples per lane.
      * Short palettes go straight to the point scan. */
     bool cull = params.colors > 32U;
-    uint tile = grid_group * 4U + group;
-    if (tile >= (cull ? params.tiles : (params.count - 1U) / simd_width + 1U)) {
+    uint tile = grid_group * 4u + local / BLOCKCULL_FP32_TILE_THREADS;
+    uint position = local % BLOCKCULL_FP32_TILE_THREADS;
+    if (tile >= (cull ? params.tiles :
+            (params.count - 1u) / BLOCKCULL_FP32_TILE_THREADS + 1u)) {
         return;
     }
     uint2 origin = blockcull_fp32_tile_origin(tile % params.tiles_x,
-        tile / params.tiles_x, simd_width);
-    uint primary = cull ? blockcull_fp32_tile_index(params, origin, lane)
-                        : tile * simd_width + lane;
+                                              tile / params.tiles_x);
+    uint primary = cull ? blockcull_fp32_tile_index(params, origin, position)
+                        : tile * BLOCKCULL_FP32_TILE_THREADS + position;
     uint secondary = cull ? blockcull_fp32_tile_index(params, origin,
-        lane + simd_width) : params.count;
+        position + BLOCKCULL_FP32_TILE_THREADS) : params.count;
     float3 q = blockcull_fp32_sample(pixels, tail, params, primary);
     float3 r = cull ? blockcull_fp32_sample(pixels, tail, params, secondary)
                     : float3(INFINITY);
     uint2 match = lookup_rgbf32_tile_pair(q, 0.0f, r, 0.0f, palette,
                                            params.colors, candidates[group],
                                            lane);
-    bool repair = primary < params.count &&
-        match.x >= params.colors;
-    uint mask = simd_sum(repair ? (1U << lane) : 0U);
+    bool repair = primary < params.count && match.x >= params.colors;
+    uint mask = simd_sum(repair ? (1u << position) : 0u);
     if (primary < params.count) {
         indexes[primary] = uchar(match.x);
     }
-    if (!cull) {
-        if (lane == 0 && primary < params.count) {
-            repairs[tile] = mask;
-        }
-        return;
+    /* Narrower groups supply disjoint bits of the same repair word. */
+    if (lane == 0u && mask != 0u) {
+        atomic_fetch_or_explicit(repairs + (cull ? 2u * tile : tile),
+                                 mask, memory_order_relaxed);
     }
-    if (lane == 0) {
-        repairs[2U * tile] = mask;
-    }
-    repair = secondary < params.count &&
-        match.y >= params.colors;
-    mask = simd_sum(repair ? (1U << lane) : 0U);
+    if (!cull) return;
+    repair = secondary < params.count && match.y >= params.colors;
+    mask = simd_sum(repair ? (1u << position) : 0u);
     if (secondary < params.count) {
         indexes[secondary] = uchar(match.y);
     }
-    if (lane == 0) {
-        repairs[2U * tile + 1U] = mask;
+    if (lane == 0u && mask != 0u) {
+        atomic_fetch_or_explicit(repairs + 2u * tile + 1u, mask,
+                                 memory_order_relaxed);
     }
 }

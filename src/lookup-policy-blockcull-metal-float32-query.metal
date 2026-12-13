@@ -5,10 +5,26 @@ using namespace metal;
 
 #define SIXEL_RGBF32_TILE_LOOKUP 1
 
-/* Each SIMD group takes two pixels per lane in an eight-column tile. */
-static uint2 blockcull_fp32_tile_origin(uint column, uint row, uint width)
+/* Host dispatch has 32 logical positions per tile: two pixels per thread.
+ * Subgroups share bounds over their part of the tile at the actual width. */
+enum {
+    BLOCKCULL_FP32_TILE_THREADS = 32u,
+    BLOCKCULL_FP32_DIFFUSION_GROUPS = 128u / 8u,
+    BLOCKCULL_FP32_POSITIONAL_GROUPS = 256u / 8u
+};
+
+static uint2 blockcull_fp32_tile_origin(uint column, uint row)
 {
-    return uint2(column * 8U, row * (width / 4U));
+    return uint2(column * 8u, row * 8u);
+}
+
+static uint2 blockcull_fp32_position(uint2 group, uint local, uint threads)
+{
+    uint tile = group.x * (threads / BLOCKCULL_FP32_TILE_THREADS)
+        + local / BLOCKCULL_FP32_TILE_THREADS;
+    uint position = local % BLOCKCULL_FP32_TILE_THREADS;
+    return blockcull_fp32_tile_origin(tile, group.y)
+        + uint2(position % 8u, position / 8u);
 }
 
 struct BlockcullFP32Best {

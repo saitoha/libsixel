@@ -145,7 +145,7 @@ blockcull_fp32_prepare(int report_error)
     simd_width = [blockcull_fp32_pipeline threadExecutionWidth];
     max_threads = [blockcull_fp32_pipeline maxTotalThreadsPerThreadgroup];
     if (!sixel_gpu_metal_blockcull_width(simd_width) ||
-            max_threads < simd_width * blockcull_fp32_groups_per_threadgroup) {
+            max_threads < 32U * blockcull_fp32_groups_per_threadgroup) {
         [blockcull_fp32_pipeline release];
         blockcull_fp32_pipeline = nil;
         (void)snprintf(blockcull_fp32_geometry_error,
@@ -275,13 +275,14 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
         if (status != SIXEL_OK) {
             goto end;
         }
-        simd_width = [blockcull_fp32_pipeline threadExecutionWidth];
+        /* Each repair word describes 32 logical positions on every GPU. */
+        simd_width = 32U;
         group_width = simd_width * blockcull_fp32_groups_per_threadgroup;
         tile_rows = 2U * simd_width / blockcull_fp32_tile_edge;
         params.tiles = (uint32_t)(params.tiles_x *
             (((size_t)height - 1U) / tile_rows + 1U));
         if (cull) {
-            /* Each SIMD group owns one tile and two repair masks. */
+            /* Two repair masks cover each logical tile. */
             masks_count = (size_t)params.tiles * 2U;
             groups = ((size_t)params.tiles - 1U) /
                 blockcull_fp32_groups_per_threadgroup + 1U;
@@ -317,6 +318,8 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
             }
         }
 
+        memset([blockcull_fp32_masks contents], 0,
+               masks_count * sizeof(*masks));
         command = [blockcull_fp32_queue commandBuffer];
         compute = [command computeCommandEncoder];
         [compute setComputePipelineState:blockcull_fp32_pipeline];

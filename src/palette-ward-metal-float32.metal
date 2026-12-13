@@ -3,8 +3,8 @@
 using namespace metal;
 
 #define WARD_CAPACITY 768
-// The host admits merge pipelines with SIMD width 16 or greater.
-#define WARD_GROUP_CAPACITY ((WARD_CAPACITY + 15u) / 16u)
+// One minimum per SIMD group, including 8-lane SIMD groups.
+#define WARD_GROUP_CAPACITY ((WARD_CAPACITY + 7u) / 8u)
 
 struct WardParameters {
     uint count;
@@ -47,8 +47,11 @@ ward_rows(device const float4 *centers [[buffer(0)]],
           constant WardParameters &params [[buffer(2)]],
           uint row [[threadgroup_position_in_grid]],
           uint lane [[thread_index_in_simdgroup]],
-          uint width [[threads_per_simdgroup]])
+          uint group [[simdgroup_index_in_threadgroup]])
 {
+    // The reported width can launch multiple groups for a single row.
+    if (group != 0u) return;
+    uint width = simd_sum(1u);
     const float4 center = centers[row];
     RowMinimum best = {INFINITY, UINT_MAX};
     if (center.w > 0.0f) {
@@ -103,7 +106,7 @@ ward_merge(device const float4 *centers [[buffer(0)]],
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
         if (group == 0) {
-            // A width-16 pipeline can have up to 48 group minima.
+            // Fold every group minimum even when there are more than eight.
             RowMinimum group_candidate = {INFINITY, UINT_MAX};
             for (uint index = lane; index < groups; index += width)
                 group_candidate = choose(group_candidate,

@@ -31,12 +31,14 @@ kernel void delaunay_f32_build_bounds(
     constant uint &colors [[buffer(1)]],
     device DelaunayFloat32Table &table [[buffer(2)]],
     uint row [[threadgroup_position_in_grid]],
-    uint lane [[thread_index_in_threadgroup]],
-    uint threads [[threads_per_threadgroup]])
+    uint lane [[thread_index_in_simdgroup]],
+    uint group [[simdgroup_index_in_threadgroup]])
 {
+    // One real SIMD group owns the cell, even if the dispatch spans more.
+    if (group != 0u) return;
+    uint threads = simd_sum(1u);
     float3 site = float3(palette[row]);
     float3 lo(0.0f), hi(1.0f);
-    // The host dispatches one SIMD group per site.
     for (uint i = lane; i < colors; i += threads) {
         float3 gap = float3(palette[i]) - site;
         float3 normal = 2.0f * gap;

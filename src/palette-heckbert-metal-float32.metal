@@ -224,8 +224,11 @@ kernel void heckbert_native_prune(constant HBOklabParams &p [[buffer(4)]],
     device atomic_uint *levels [[buffer(11)]],
     device atomic_uint *ranks [[buffer(13)]],
     uint lane [[thread_index_in_simdgroup]],
-    uint simd_width [[threads_per_simdgroup]])
+    uint group [[simdgroup_index_in_threadgroup]])
 {
+    // One actual SIMD group walks the histogram and publishes the cutoff.
+    if (group != 0u) return;
+    uint simd_width = simd_sum(1u);
     uint stride = hb_native_rank_bins / simd_width;
     uint top = hb_native_rank_bins - lane * stride;
     uint bottom = top - stride;

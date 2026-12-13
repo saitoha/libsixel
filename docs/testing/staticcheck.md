@@ -38,6 +38,12 @@ This distinction is especially important for the test suite itself. Running ever
 
 Static comparison also cannot prove that synchronized prose is clear, that an option is a good design, or that a C `setopt` implementation produces the intended image. Structural parity prevents accidental divergence; focused behavioral tests and review establish meaning.
 
+## Metal SIMD width support
+
+Metal kernels must work at 8, 16, and 32 lanes. Compute SIMD-dependent indexing and reductions from the shader built-ins. Size subgroup scratch storage for the smallest supported width. A fixed logical tile is allowed when every hardware subgroup contributes to the tile. Native matrix instructions need a width check in the shader and portable matrix scores for other devices and widths.
+
+The [Metal SIMD staticcheck](../../tests/_static/sh/staticcheck-metal-simd-widths.sh) scans shader and host sources for fixed-width admission checks, lane addressing without runtime geometry, and known unsupported scratch layouts or matrix paths. Its negative controls exercise those rules. Use GPU index and mask comparisons to verify the behavior of changed kernels.
+
 ## CLI option propagation as a staticcheck contract
 
 The [CLI design policy](../cli/design-policy.md#cli-driven-contract-propagation) treats a public converter option as the change origin for several representations. `staticcheck` turns the mechanically observable portion of that policy into a chain of invariants:

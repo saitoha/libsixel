@@ -6,8 +6,8 @@ set -v
 
 awk '
 FILENAME == ARGV[1] {
-    if (/\(\(count \+ width - 1u\) \/ width\) \* width/) aligned = 1
-    if (/width < 16u \|\| width > limit/) minimum = 1
+    if (/\(\(count \+ 31u\) \/ 32u\) \* 32u/) aligned = 1
+    if (/width < 8u \|\| width > limit/) minimum = 1
 }
 FILENAME == ARGV[2] {
     if (/lanes = sixel_ward_metal_merge_lanes\(count,/) direct = 1
@@ -29,7 +29,7 @@ FILENAME == ARGV[3] {
 }
 FILENAME == ARGV[4] {
     if (/^ward_merge\(/) merge = 1
-    if (/^#define WARD_GROUP_CAPACITY .*\/ 16u/) capacity = 1
+    if (/^#define WARD_GROUP_CAPACITY .*\/ 8u/) capacity = 1
     if (/minima\[WARD_GROUP_CAPACITY\]/) minima = 1
     if (/peers\[WARD_GROUP_CAPACITY\]/) peers = 1
     if (merge && /width \[\[threads_per_simdgroup\]\]/) shader_width = 1

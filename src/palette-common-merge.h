@@ -90,16 +90,18 @@ typedef enum sixel_ward_gpu_status {
 } sixel_ward_gpu_status_t;
 
 #if defined(HAVE_METAL)
-/* The shader reserves one partial minimum per group at width 16 or wider. */
+/* The shader reserves one partial minimum per group down to eight lanes. */
 static inline unsigned int
 sixel_ward_metal_merge_lanes(unsigned int count, unsigned int width,
                             unsigned int limit)
 {
     unsigned int lanes;
 
-    if (width < 16u || width > limit)
+    if (width < 8u || width > limit)
         return 0;
-    lanes = ((count + width - 1u) / width) * width;
+    /* Align to the largest supported width to keep the final group full,
+     * even if the shader and pipeline report different widths. */
+    lanes = ((count + 31u) / 32u) * 32u;
     return lanes <= limit ? lanes : 0u;
 }
 

@@ -478,6 +478,7 @@ sixel_a_rgbf32_apply_to(
             pipeline = g_a_rgbf32_lookup_pipeline;
         }
         simd_width = [pipeline threadExecutionWidth];
+        if (tile_edge != 0 && params.colors > 32U) simd_width = 32U;
         group = simd_width;
         state = nil;
         tiles = 0U;

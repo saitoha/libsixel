@@ -32,7 +32,9 @@ The undithered RGB888 Delaunay graph builders use the SIMD group indexes and cou
 
 Metal 8-bit Blockcull diffusion uses the shader's actual SIMD width for inline fractional lookup. An 8-, 16-, or 32-lane group has its own ordered candidate list, even when the pipeline reports a different width. The dither workgroup keeps its fixed dispatch geometry.
 
-Metal FP32 blockcull supports 8-, 16-, and 32-lane SIMD groups. Dispatches size the threadgroup from each compiled pipeline and keep a separate palette candidate list for each SIMD group. Forced playback tests probe the lookup pipeline before encoding. Playback failures after a successful probe still fail the test.
+The Metal RGB888 `none` and Blockcull matrix kernels support 8-, 16-, and 32-lane SIMD groups. Apple7 devices use native SIMD matrix instructions when the shader runs with 32 lanes. Portable matrix scores use ordinary Metal operations on Intel and with narrower SIMD groups.
+
+Metal FP32 Blockcull keeps the image tiles and repair words at fixed logical sizes. Hardware SIMD groups calculate bounds and contribute repair bits for their part of each tile. Forced playback tests probe the lookup pipeline before encoding. Playback failures after a successful probe still fail the test.
 
 Metal can apply an FP32 OKLab palette to opaque full-update frames with a supported lookup and dither. A transparent output margin affects SIXEL placement only. Each rectangle paints independently without allocating a retained display plane. Forced Metal FP32 Delta validates the [FHEDT settings for the working space](../../encoder/palette-application/lookup-policy/fhedt.md) before frame output.
 

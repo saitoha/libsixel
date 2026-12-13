@@ -177,7 +177,7 @@ sixel_gpu_palette_rgbf32_fs(
 #endif
 {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
-    threadgroup uchar candidates[4][256];
+    threadgroup uchar candidates[BLOCKCULL_FP32_DIFFUSION_GROUPS][256];
 #endif
     if (p.colors == 0u ||
         (p.exact_limit != 0u && p.original_count <= p.exact_limit))
@@ -191,7 +191,7 @@ sixel_gpu_palette_rgbf32_fs(
     if (initialize) {
 #if defined(SIXEL_RGBF32_TILE_LOOKUP)
         if (p.colors > 32u) {
-            /* Give each SIMD group a compact 8x4 source rectangle. */
+            /* Map 32 logical positions to a compact 8x4 source rectangle. */
             uint columns = (p.width + 7u) / 8u;
             uint tile = lane / 32u;
             x = (tile % columns) * 8u + lane % 8u;

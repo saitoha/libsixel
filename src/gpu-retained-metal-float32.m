@@ -1406,6 +1406,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             goto end;
         }
         if (program != NULL && program->tile_edge != 0 && params.colors > 32) {
+            lanes = 32U;
             if (lanes * 4U > pipeline.maxTotalThreadsPerThreadgroup) {
                 sixel_helper_set_additional_message(
                     "gpu retain: Metal FP32 blockcull dispatch unavailable.");

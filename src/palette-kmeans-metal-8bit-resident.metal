@@ -487,8 +487,11 @@ kernel void heckbert_histogram_compact(device float4 *points ARG(0),
     constant uint &total ARG(19), constant uchar *tones ARG(20),
     uint tile [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_simdgroup]],
-    uint width [[threads_per_simdgroup]])
+    uint group [[simdgroup_index_in_threadgroup]])
 {
+    // The first actual SIMD group owns this tile's output range.
+    if (group != 0u) return;
+    uint width = simd_sum(1u);
     uint out = tiles[tile];
     uint end = min(total, (tile + 1u) * HB_TILE);
     for (uint base = tile * HB_TILE; base < end; base += width) {

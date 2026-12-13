@@ -1306,6 +1306,10 @@ run_case_tap "staticcheck-metal-heckbert" \
     sh "$src_root/tests/_static/sh/staticcheck-metal-heckbert.sh" \
     "$src_root" || fail_and_exit $?
 
+run_case_tap "staticcheck-metal-simd-widths" \
+    sh "$src_root/tests/_static/sh/staticcheck-metal-simd-widths.sh" \
+    "$src_root" || fail_and_exit $?
+
 run_case_tap "staticcheck-metal-ward-simd" \
     sh "$src_root/tests/_static/sh/staticcheck-metal-ward-simd.sh" \
     "$src_root" || fail_and_exit $?
