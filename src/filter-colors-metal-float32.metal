@@ -81,16 +81,33 @@ kernel void colors_srgb_float32(device const float *source [[buffer(0)]],
     constant srgb_params &p [[buffer(4)]],
     constant srgb_repair_entry *exact [[buffer(5)]],
     uint id [[thread_position_in_grid]],
-    uint lane [[thread_index_in_simdgroup]])
+    uint thread_index [[thread_index_in_threadgroup]],
+    uint group [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint simd_group [[simdgroup_index_in_threadgroup]],
+    uint simd_groups [[simdgroups_per_threadgroup]])
 {
+    threadgroup uint partial[32];
     bool uncertain = false;
     if (id < p.count) {
         const uint bits = as_type<uint>(source[id]);
         destination[id] = as_type<float>(srgb_transfer(bits, table, exact,
             p.first, p.entries, uncertain));
     }
-    const uint mask = simd_sum(uncertain ? 1u << lane : 0u);
-    if (lane == 0u) repair[id >> 5u] = mask;
+    // The CPU reads one mask per 32-thread workgroup. Some Intel pipelines
+    // report a width of 32 to the host but run several SIMD groups.
+    const uint mask = simd_or(uncertain ? 1u << thread_index : 0u);
+    if (simd_groups == 1u) {
+        if (lane == 0u) repair[group] = mask;
+        return;
+    }
+    if (lane == 0u) partial[simd_group] = mask;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (thread_index == 0u) {
+        uint combined = 0u;
+        for (uint i = 0u; i < simd_groups; ++i) combined |= partial[i];
+        repair[group] = combined;
+    }
 }
 #endif
 #endif

@@ -24,6 +24,7 @@ enum {
     SRGB_BLOCK_SHIFT = 12,
     SRGB_FIRST = 118u << (23 - SRGB_BLOCK_SHIFT),
     SRGB_ENTRIES = 13u << (23 - SRGB_BLOCK_SHIFT),
+    SRGB_REPAIR_BITS = 32,
     SRGB_REPAIR_CACHE_SIZE = 256
 };
 
@@ -101,7 +102,8 @@ colors_srgb_prepare(id<MTLDevice> device)
         [function release];
         [library release];
     }
-    if ([colors_srgb_pipeline threadExecutionWidth] != 32u ||
+    if ([colors_srgb_pipeline maxTotalThreadsPerThreadgroup] <
+            SRGB_REPAIR_BITS ||
             [colors_srgb_pipeline device] != device)
         return 0;
     return 1;
@@ -154,7 +156,7 @@ colors_srgb_prepare_tables(id<MTLDevice> device)
 
 static int
 colors_srgb_encode(id<MTLCommandBuffer> command, id<MTLBuffer> input,
-    id<MTLBuffer> output, uint32_t count)
+    id<MTLBuffer> output, uint32_t count, size_t groups)
 {
     id<MTLComputeCommandEncoder> compute;
     colors_srgb_params_t p;
@@ -172,8 +174,9 @@ colors_srgb_encode(id<MTLCommandBuffer> command, id<MTLBuffer> input,
     [compute setBuffer:colors_srgb_repairs offset:0 atIndex:3];
     [compute setBytes:&p length:sizeof(p) atIndex:4];
     [compute setBuffer:colors_srgb_exact offset:0 atIndex:5];
-    [compute dispatchThreadgroups:MTLSizeMake((count + 31u) / 32u, 1, 1)
-        threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+    /* The repair bitmap has one word per workgroup. */
+    [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(SRGB_REPAIR_BITS, 1, 1)];
     [compute endEncoding];
     return 1;
 }
@@ -256,13 +259,14 @@ sixel_filter_colors_metal_float32(void *source, float const *linear,
     int trace;
     double start, submitted, complete;
 
-    if (count == 0u || count > UINT32_MAX - 32u || source == NULL ||
-            destination == NULL || linear == NULL || gamma == NULL ||
+    if (count == 0u || count > UINT32_MAX - SRGB_REPAIR_BITS ||
+            source == NULL || destination == NULL ||
+            linear == NULL || gamma == NULL ||
             pthread_mutex_trylock(&colors_srgb_lock) != 0)
         return SIXEL_FALSE;
     input = (__bridge id<MTLBuffer>)source;
     output = (__bridge id<MTLBuffer>)destination;
-    groups = (count + 31u) / 32u;
+    groups = (count - 1u) / SRGB_REPAIR_BITS + 1u;
     bytes = groups * sizeof(*repairs);
     status = SIXEL_FALSE;
     trace = sixel_trace_topic_is_enabled("workspace");
@@ -284,7 +288,8 @@ sixel_filter_colors_metal_float32(void *source, float const *linear,
         if (colors_srgb_queue == nil)
             colors_srgb_queue = [device newCommandQueue];
         command = [colors_srgb_queue commandBuffer];
-        if (!colors_srgb_encode(command, input, output, (uint32_t)count))
+        if (!colors_srgb_encode(command, input, output, (uint32_t)count,
+                                groups))
             goto end;
         submitted = trace ? sixel_timer_monotonic() : 0.0;
         [command commit];
@@ -300,7 +305,8 @@ sixel_filter_colors_metal_float32(void *source, float const *linear,
          * results by source bits for repeated values in later commands. */
         for (i = 0; i < groups; ++i) {
             for (mask = repairs[i]; mask != 0u; mask &= mask - 1u) {
-                index = i * 32u + (unsigned)sixel_bit_scan_forward64(mask);
+                index = i * SRGB_REPAIR_BITS +
+                    (unsigned)sixel_bit_scan_forward64(mask);
                 memcpy(&key, linear + index, sizeof(key));
                 if ((key & 0x7f800000u) == 0x7f800000u)
                     goto end;
