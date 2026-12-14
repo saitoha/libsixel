@@ -157,7 +157,7 @@ p3_grid_invalid(void)
         goto end;
     }
     source[1] = (double)NAN;
-    ok = SIXEL_FAILED(sixel_snap_grid_target(grid, 1030301U, actual)) &&
+    ok = SIXEL_FAILED(sixel_snap_grid_target(grid, 1030301u, actual)) &&
         SIXEL_FAILED(sixel_snap_grid_project(grid, source, 1, .85, actual)) &&
         memcmp(saved, actual, sizeof(saved)) == 0;
     source[1] = 0.0;
@@ -186,7 +186,7 @@ p3_grid_seed(int pca)
 
     allocator = NULL;
     ok = 0;
-    rng = 1U;
+    rng = 1u;
     memset(&options, 0, sizeof(options));
     options.policy_override = options.timing_override = 1;
     options.policy = SIXEL_PALETTE_SNAP_POLICY_NEAREST;

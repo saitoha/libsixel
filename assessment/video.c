@@ -308,7 +308,7 @@ lsqa_video_percentile(double *values, size_t count)
     double pivot;
     double swap;
 
-    rank = count - count / 20U - 1U; /* ceil(0.95 * count) - 1 */
+    rank = count - count / 20u - 1u; /* ceil(0.95 * count) - 1 */
     lo = 0;
     hi = count;
     while (hi - lo > 1) {
@@ -365,12 +365,12 @@ lsqa_video_map(lsqa_video_state_t *v)
 #if defined(HAVE_MSVC)
 # pragma warning(pop)
 #endif
-    if ((uint64_t)v->pixels > (UINT64_MAX - v->map_bytes) / 4U) {
+    if ((uint64_t)v->pixels > (UINT64_MAX - v->map_bytes) / 4u) {
         return SIXEL_BAD_INPUT;
     }
     for (i = 0; i < v->pixels; i += count) {
         count = v->pixels - i;
-        if (count > sizeof(block) / 4U) { count = sizeof(block) / 4U; }
+        if (count > sizeof(block) / 4u) { count = sizeof(block) / 4u; }
         for (j = 0; j < count; ++j) {
             value = (float)v->errors[i + j];
             if (!isfinite(value)) {
@@ -382,11 +382,11 @@ lsqa_video_map(lsqa_video_state_t *v)
             block[j * 4 + 2] = (unsigned char)(bits >> 16);
             block[j * 4 + 3] = (unsigned char)(bits >> 24);
         }
-        if (fwrite(block, 4U, count, v->maps) != count) {
+        if (fwrite(block, 4u, count, v->maps) != count) {
             return SIXEL_RUNTIME_ERROR;
         }
     }
-    v->map_bytes += (uint64_t)v->pixels * 4U;
+    v->map_bytes += (uint64_t)v->pixels * 4u;
     return SIXEL_OK;
 }
 
@@ -467,11 +467,11 @@ lsqa_video_measure(sixel_frame_t *reference, lsqa_video_state_t *v,
     }
     if (v->pixels == 0) {
         v->pixels = (size_t)v->width * (size_t)v->height;
-        if (v->pixels > SIZE_MAX / (3U * sizeof(float))
+        if (v->pixels > SIZE_MAX / (3u * sizeof(float))
                 || v->pixels > SIZE_MAX / sizeof(double)) {
             return SIXEL_BAD_ALLOCATION;
         }
-        v->rgb = malloc(v->pixels * 3U * sizeof(float));
+        v->rgb = malloc(v->pixels * 3u * sizeof(float));
         if (v->report != NULL) {
             v->errors = malloc(v->pixels * sizeof(double));
             v->scratch = malloc(v->pixels * sizeof(double));
@@ -593,7 +593,7 @@ lsqa_video_measure(sixel_frame_t *reference, lsqa_video_state_t *v,
         if (v->maps != NULL) {
             fprintf(v->report, ",\"error_map\":{\"offset\":%llu,"
                 "\"bytes\":%llu}", (unsigned long long)v->map_bytes,
-                (unsigned long long)v->pixels * 4U);
+                (unsigned long long)v->pixels * 4u);
         }
         fputs("}\n", v->report);
         if (ferror(v->report)) { status = SIXEL_RUNTIME_ERROR; goto cleanup; }
@@ -922,9 +922,9 @@ lsqa_video_run(lsqa_video_options_t const *options,
                 : options->signal_bytes ? "8bit" : "float32",
             options->grayscale ? "true" : "false", options->region_window,
             options->reference_fps,
-            options->background == NULL ? 0U : options->background[0],
-            options->background == NULL ? 0U : options->background[1],
-            options->background == NULL ? 0U : options->background[2]);
+            options->background == NULL ? 0u : options->background[0],
+            options->background == NULL ? 0u : options->background[1],
+            options->background == NULL ? 0u : options->background[2]);
         if (options->timeline != NULL) {
             fputs(",\"timeline\":", v.report);
             lsqa_video_string(v.report, options->timeline);

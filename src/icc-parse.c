@@ -231,7 +231,7 @@ sixel_icc_trace_tags(unsigned char const *data, size_t size)
             "|type=%08lx|reason=%s",
             (unsigned long)sixel_icc_read_be32(entry),
             payload != NULL
-                ? (unsigned long)sixel_icc_read_be32(payload) : 0ul,
+                ? (unsigned long)sixel_icc_read_be32(payload) : 0uL,
             reason);
         ++emitted;
     }

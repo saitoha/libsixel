@@ -477,7 +477,7 @@ diffusion_submit(diffusion_plan_t *plan, unsigned char const *rgb,
 
     x = (size_t)plan->output.origin_x;
     y = (size_t)plan->output.origin_y;
-    history = prior->rgb ? prior->rgb + y * prior->rgb_stride + 3U * x : NULL;
+    history = prior->rgb ? prior->rgb + y * prior->rgb_stride + 3u * x : NULL;
     valid = prior->valid ? prior->valid + y * prior->valid_stride + x : NULL;
     if (!sixel_webgpu_available()) return 0;
     diffusion_install();
@@ -561,18 +561,18 @@ diffusion_run_impl(diffusion_plan_t *plan,
     }
 #if SIXEL_ENABLE_THREADS
     if (mode != DIFFUSION_RUN) {
-        params.format = plan->output.keycolor < 0 ? 1U :
-            plan->weights == NULL ? 2U : 3U;
+        params.format = plan->output.keycolor < 0 ? 1u :
+            plan->weights == NULL ? 2u : 3u;
         params.mask = plan->has_mask;
     }
     if (mode == DIFFUSION_RESOLVE_ONLY && !params.delta) {
         memcpy(request->result->indexes, plan->portable, pixels);
         memset(request->result->skip, 0, pixels);
         if (params.mask) {
-            mask_words = plan->portable + plan->portable_size / 4U -
-                (pixels + 31U) / 32U;
+            mask_words = plan->portable + plan->portable_size / 4u -
+                (pixels + 31u) / 32u;
             for (i = 0; i < pixels; ++i) {
-                if ((mask_words[i / 32U] >> (i % 32U)) & 1U) {
+                if ((mask_words[i / 32u] >> (i % 32u)) & 1u) {
                     request->result->indexes[i] =
                         (unsigned char)params.keycolor;
                     request->result->skip[i] = 1;
@@ -595,12 +595,12 @@ diffusion_run_impl(diffusion_plan_t *plan,
         /* JS device handles are worker-local. A deferred solution can be
          * resolved or released on another worker, using the shared heap. */
         if (mode == DIFFUSION_SOLVE) {
-            words = (pixels + 3U) / 4U;
+            words = (pixels + 3u) / 4u;
             params.mask = plan->has_mask;
-            bytes = params.format == 1U ? 4U * words :
-                params.format == 2U ? 20U * words :
-                8U * words + 12U * pixels;
-            if (params.mask) bytes += ((pixels + 31U) / 32U) * 4U;
+            bytes = params.format == 1u ? 4u * words :
+                params.format == 2u ? 20u * words :
+                8u * words + 12u * pixels;
+            if (params.mask) bytes += ((pixels + 31u) / 32u) * 4u;
             if (bytes > plan->portable_size) {
                 data = sixel_allocator_malloc(plan->allocator, bytes);
                 if (data == NULL) return SIXEL_BAD_ALLOCATION;
@@ -847,7 +847,7 @@ sixel_diffusion_webgpu_prepare(sixel_allocator_t *allocator,
         return SIXEL_FEATURE_ERROR;
     }
     pixels = (uint64_t)request->output.width * request->output.height;
-    if (pixels > UINT32_MAX / 16U) {
+    if (pixels > UINT32_MAX / 16u) {
         return SIXEL_BAD_ARGUMENT;
     }
     status = sixel_wire_palette_get_view(request->output.palette, &wire);
@@ -919,7 +919,7 @@ sixel_diffusion_webgpu_prepare(sixel_allocator_t *allocator,
     if (status != SIXEL_OK) goto end;
     if (plan->view.ncolors != lookup_request.ncolors ||
             memcmp(plan->view.palette, colors,
-                lookup_request.ncolors * 3U) != 0) {
+                lookup_request.ncolors * 3u) != 0) {
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
@@ -951,7 +951,7 @@ sixel_diffusion_webgpu_prepare(sixel_allocator_t *allocator,
     }
     if (weights != NULL) {
         plan->weights = sixel_allocator_malloc(allocator,
-            256U * 8U * sizeof(float));
+            256u * 8u * sizeof(float));
         if (plan->weights == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;

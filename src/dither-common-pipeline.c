@@ -101,7 +101,7 @@ sixel_dither_pipeline_apply_keycolor_row(sixel_dither_t *dither, int row_index)
     }
 
     width = (size_t)dither->pipeline_image_width;
-    if (width == 0U) {
+    if (width == 0u) {
         return;
     }
 
@@ -115,7 +115,7 @@ sixel_dither_pipeline_apply_keycolor_row(sixel_dither_t *dither, int row_index)
     }
 
     for (cursor = row_start; cursor < row_end; ++cursor) {
-        if (dither->pipeline_transparent_mask[cursor] != 0U) {
+        if (dither->pipeline_transparent_mask[cursor] != 0u) {
             dither->pipeline_index_buffer[cursor] = (sixel_index_t)keycolor;
         }
     }

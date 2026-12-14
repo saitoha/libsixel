@@ -576,18 +576,18 @@ sixel_palette_count_unique_within_limit(unsigned char const *data,
 
     status = SIXEL_BAD_ARGUMENT;
     table = NULL;
-    table_size = 0U;
-    mask = 0U;
-    pixel_count = 0U;
-    index = 0U;
-    base = 0U;
-    slot = 0U;
-    unique = 0U;
-    color = 0U;
+    table_size = 0u;
+    mask = 0u;
+    pixel_count = 0u;
+    index = 0u;
+    base = 0u;
+    slot = 0u;
+    unique = 0u;
+    color = 0u;
     limited = 0;
 
     if (unique_count != NULL) {
-        *unique_count = 0U;
+        *unique_count = 0u;
     }
     if (within_limit != NULL) {
         *within_limit = 0;
@@ -595,15 +595,15 @@ sixel_palette_count_unique_within_limit(unsigned char const *data,
     if (data == NULL || allocator == NULL) {
         return status;
     }
-    if (channels != 3U && channels != 4U) {
+    if (channels != 3u && channels != 4u) {
         return status;
     }
-    if (limit == 0U) {
+    if (limit == 0u) {
         return status;
     }
 
     pixel_count = length / channels;
-    if (pixel_count == 0U) {
+    if (pixel_count == 0u) {
         status = SIXEL_OK;
         if (within_limit != NULL) {
             *within_limit = 1;
@@ -611,37 +611,37 @@ sixel_palette_count_unique_within_limit(unsigned char const *data,
         return status;
     }
 
-    table_size = 1U;
-    while (table_size < limit * 2U) {
-        table_size <<= 1U;
+    table_size = 1u;
+    while (table_size < limit * 2u) {
+        table_size <<= 1u;
     }
-    if (table_size < 8U) {
-        table_size = 8U;
+    if (table_size < 8u) {
+        table_size = 8u;
     }
-    mask = table_size - 1U;
+    mask = table_size - 1u;
 
     table = (uint32_t *)sixel_allocator_malloc(
         allocator, (size_t)table_size * sizeof(uint32_t));
     if (table == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }
-    for (index = 0U; index < table_size; ++index) {
-        table[index] = 0xffffffffU;
+    for (index = 0u; index < table_size; ++index) {
+        table[index] = 0xffffffffu;
     }
 
     limited = 1;
-    for (index = 0U; index < pixel_count; ++index) {
+    for (index = 0u; index < pixel_count; ++index) {
         base = index * channels;
-        if (channels == 4U && data[base + 3U] == 0U) {
+        if (channels == 4u && data[base + 3u] == 0u) {
             continue;
         }
         color = ((uint32_t)data[base] << 16)
-              | ((uint32_t)data[base + 1U] << 8)
-              | (uint32_t)data[base + 2U];
+              | ((uint32_t)data[base + 1u] << 8)
+              | (uint32_t)data[base + 2u];
         slot = (unsigned int)(
-            (uint32_t)((uint64_t)0x9e3779b9U * color) & mask);
-        while (table[slot] != 0xffffffffU && table[slot] != color) {
-            slot = (slot + 1U) & mask;
+            (uint32_t)((uint64_t)0x9e3779b9u * color) & mask);
+        while (table[slot] != 0xffffffffu && table[slot] != color) {
+            slot = (slot + 1u) & mask;
         }
         if (table[slot] == color) {
             continue;
@@ -650,7 +650,7 @@ sixel_palette_count_unique_within_limit(unsigned char const *data,
         ++unique;
         if (unique > limit) {
             limited = 0;
-            unique = limit + 1U;
+            unique = limit + 1u;
             break;
         }
     }
@@ -1669,44 +1669,44 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     telemetry = request->telemetry;
     channels = depth;
     pixel_stride = depth;
-    pixel_count = 0U;
-    sample_cap = 0U;
-    valid_seen = 0U;
-    sample_count = 0U;
-    work_sample_count = 0U;
-    k = 0U;
-    index = 0U;
-    channel = 0U;
-    center_index = 0U;
-    sample_index = 0U;
-    max_iterations = 0U;
-    iteration = 0U;
-    restart_count = 1U;
-    restart_index = 0U;
-    hamerly_initialized = 0U;
-    elkan_initialized = 0U;
-    refine_hamerly_initialized = 0U;
-    refine_elkan_initialized = 0U;
-    min_iterations = 0U;
-    iter_override = 0U;
-    iter_cap = 0U;
-    polish_iterations = 0U;
-    feedback_slots = 1U;
-    feedback_interval = 1U;
-    best_index = 0U;
-    old_cluster = 0U;
-    farthest_index = 0U;
-    fill = 0U;
-    source = 0U;
-    swap_temp = 0U;
-    base = 0U;
-    binbits = 0U;
+    pixel_count = 0u;
+    sample_cap = 0u;
+    valid_seen = 0u;
+    sample_count = 0u;
+    work_sample_count = 0u;
+    k = 0u;
+    index = 0u;
+    channel = 0u;
+    center_index = 0u;
+    sample_index = 0u;
+    max_iterations = 0u;
+    iteration = 0u;
+    restart_count = 1u;
+    restart_index = 0u;
+    hamerly_initialized = 0u;
+    elkan_initialized = 0u;
+    refine_hamerly_initialized = 0u;
+    refine_elkan_initialized = 0u;
+    min_iterations = 0u;
+    iter_override = 0u;
+    iter_cap = 0u;
+    polish_iterations = 0u;
+    feedback_slots = 1u;
+    feedback_interval = 1u;
+    best_index = 0u;
+    old_cluster = 0u;
+    farthest_index = 0u;
+    fill = 0u;
+    source = 0u;
+    swap_temp = 0u;
+    base = 0u;
+    binbits = 0u;
     removed_component = 0.0;
     sample_weight = 0.0;
     old_weight = 0.0;
     cluster_weight = 0.0;
     farthest_sample_weight = 0.0;
-    unique_colors = 0U;
+    unique_colors = 0u;
     membership = NULL;
     best_membership = NULL;
     order = NULL;
@@ -1736,7 +1736,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     distance = 0.0;
     diff = 0.0;
     update = 0.0;
-    farthest_base = 0U;
+    farthest_base = 0u;
     delta = 0.0;
     center_move_sq = 0.0;
     max_center_shift = 0.0;
@@ -1750,8 +1750,8 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     resolved_merge = SIXEL_FINAL_MERGE_NONE;
     iter_enabled = 0;
     seed_enabled = 0;
-    overshoot = 0U;
-    refine_iterations = 0U;
+    overshoot = 0u;
+    refine_iterations = 0u;
     cluster_total = 0;
     unique_within = 0;
     input_is_float32 = 0;
@@ -1771,18 +1771,18 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     merge_stop = wall_start;
     export_start = wall_start;
     export_stop = wall_start;
-    lloyd_iterations = 0U;
-    merge_iterations = 0U;
+    lloyd_iterations = 0u;
+    merge_iterations = 0u;
     seed_value = 0u;
     restart_seed = 0u;
     rng_state_ptr = NULL;
     sixel_weighted_point_set_init(&point_set);
-    float32_channel_scale[0U] = 0.0;
-    float32_channel_scale[1U] = 0.0;
-    float32_channel_scale[2U] = 0.0;
-    float32_channel_offset[0U] = 0.0;
-    float32_channel_offset[1U] = 0.0;
-    float32_channel_offset[2U] = 0.0;
+    float32_channel_scale[0u] = 0.0;
+    float32_channel_scale[1u] = 0.0;
+    float32_channel_scale[2u] = 0.0;
+    float32_channel_offset[0u] = 0.0;
+    float32_channel_offset[1u] = 0.0;
+    float32_channel_offset[2u] = 0.0;
     float32_lloyd_scale = 0.0;
     float_palette = NULL;
     float_palette_new = NULL;
@@ -1808,10 +1808,10 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
         *result_float32 = NULL;
     }
     if (ncolors != NULL) {
-        *ncolors = 0U;
+        *ncolors = 0u;
     }
     if (origcolors != NULL) {
-        *origcolors = 0U;
+        *origcolors = 0u;
     }
     if (allocator == NULL) {
         goto end;
@@ -1828,7 +1828,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     input_is_float32 = (treat_input_as_float32
                            && SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat));
     if (input_is_float32) {
-        for (channel = 0U; channel < 3U; ++channel) {
+        for (channel = 0u; channel < 3u; ++channel) {
             float_minimum = sixel_pixelformat_float_channel_min(
                 pixelformat, (int)channel);
             float_maximum = sixel_pixelformat_float_channel_max(
@@ -1846,20 +1846,20 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                 float32_lloyd_scale = float32_channel_scale[channel];
             }
         }
-        if (depth == 0U || depth % (unsigned int)sizeof(float) != 0U) {
+        if (depth == 0u || depth % (unsigned int)sizeof(float) != 0u) {
             goto end;
         }
         channels = depth / (unsigned int)sizeof(float);
         pixel_stride = channels * (unsigned int)sizeof(float);
     }
-    if (channels != 3U && channels != 4U) {
+    if (channels != 3u && channels != 4u) {
         goto end;
     }
-    if (pixel_stride == 0U) {
+    if (pixel_stride == 0u) {
         goto end;
     }
     pixel_count = length / pixel_stride;
-    if (pixel_count == 0U) {
+    if (pixel_count == 0u) {
         status = SIXEL_OK;
         goto end;
     }
@@ -1872,27 +1872,27 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
      */
     sample_cap = pixel_count;
     samples = (double *)sixel_allocator_malloc(
-        allocator, (size_t)sample_cap * 3U * sizeof(double));
+        allocator, (size_t)sample_cap * 3u * sizeof(double));
     if (samples == NULL) {
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
 
-    valid_seen = 0U;
-    sample_count = 0U;
-    for (index = 0U; index < pixel_count; ++index) {
+    valid_seen = 0u;
+    sample_count = 0u;
+    for (index = 0u; index < pixel_count; ++index) {
         base = index * pixel_stride;
         if (input_is_float32) {
             fpixels = (float const *)(void const *)(data + base);
-            if (channels == 4U
+            if (channels == 4u
                 && !sixel_kmeans_float32_alpha_visible(
-                       (double)fpixels[3U])) {
+                       (double)fpixels[3u])) {
                 continue;
             }
             /* A typed float error must not reach distance arithmetic or
              * be hidden by a later byte projection. Transparent samples
              * remain excluded by the visibility contract above. */
-            for (channel = 0U; channel < 3U; ++channel) {
+            for (channel = 0u; channel < 3u; ++channel) {
                 if (!isfinite(fpixels[channel])) {
                     status = SIXEL_BAD_INPUT;
                     goto end;
@@ -1900,20 +1900,20 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
             }
             ++valid_seen;
             if (sample_count < sample_cap) {
-                for (channel = 0U; channel < 3U; ++channel) {
-                    samples[sample_count * 3U + channel] =
+                for (channel = 0u; channel < 3u; ++channel) {
+                    samples[sample_count * 3u + channel] =
                         (double)fpixels[channel];
                 }
                 ++sample_count;
             }
         } else {
-            if (channels == 4U && data[base + 3U] == 0U) {
+            if (channels == 4u && data[base + 3u] == 0u) {
                 continue;
             }
             ++valid_seen;
             if (sample_count < sample_cap) {
-                for (channel = 0U; channel < 3U; ++channel) {
-                    samples[sample_count * 3U + channel] =
+                for (channel = 0u; channel < 3u; ++channel) {
+                    samples[sample_count * 3u + channel] =
                         (double)data[base + channel];
                 }
                 ++sample_count;
@@ -1924,12 +1924,12 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     if (origcolors != NULL) {
         *origcolors = valid_seen;
     }
-    if (sample_count == 0U) {
+    if (sample_count == 0u) {
         goto end;
     }
 
-    if (reqcolors == 0U) {
-        reqcolors = 1U;
+    if (reqcolors == 0u) {
+        reqcolors = 1u;
     }
     binbits = sixel_get_kmeans_binbits();
     mapping_mode = sixel_get_kmeans_mapping_mode();
@@ -2048,18 +2048,18 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
         overshoot = work_sample_count;
     }
     k = overshoot;
-    if (k == 0U) {
+    if (k == 0u) {
         goto end;
     }
 
     centers = (double *)sixel_allocator_malloc(
-        allocator, (size_t)k * 3U * sizeof(double));
+        allocator, (size_t)k * 3u * sizeof(double));
     distance_cache = (double *)sixel_allocator_malloc(
         allocator, (size_t)work_sample_count * sizeof(double));
     cluster_weights = (double *)sixel_allocator_malloc(
         allocator, (size_t)k * sizeof(double));
     accum = (double *)sixel_allocator_malloc(
-        allocator, (size_t)k * 3U * sizeof(double));
+        allocator, (size_t)k * 3u * sizeof(double));
     membership = (unsigned int *)sixel_allocator_malloc(
         allocator, (size_t)work_sample_count * sizeof(unsigned int));
     if (centers == NULL || distance_cache == NULL || cluster_weights == NULL
@@ -2082,24 +2082,24 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
 
     switch (quality_mode) {
     case SIXEL_QUALITY_LOW:
-        max_iterations = 6U;
+        max_iterations = 6u;
         break;
     case SIXEL_QUALITY_HIGH:
-        max_iterations = 24U;
+        max_iterations = 24u;
         break;
     case SIXEL_QUALITY_FULL:
-        max_iterations = 48U;
+        max_iterations = 48u;
         break;
     case SIXEL_QUALITY_HIGHCOLOR:
-        max_iterations = 24U;
+        max_iterations = 24u;
         break;
     case SIXEL_QUALITY_AUTO:
     default:
-        max_iterations = 12U;
+        max_iterations = 12u;
         break;
     }
-    if (max_iterations == 0U) {
-        max_iterations = 1U;
+    if (max_iterations == 0u) {
+        max_iterations = 1u;
     }
     if (iter_enabled) {
         max_iterations = iter_override;
@@ -2108,8 +2108,8 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
         if (max_iterations > iter_cap) {
             max_iterations = iter_cap;
         }
-        if (max_iterations == 0U) {
-            max_iterations = 1U;
+        if (max_iterations == 0u) {
+            max_iterations = 1u;
         }
     }
     if (polish_iterations > 0u) {
@@ -2835,20 +2835,20 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
          * reduction without replacing the populations by rounded counts.
          */
         merge_sums = (double *)sixel_allocator_malloc(
-            allocator, (size_t)k * 3U * sizeof(double));
+            allocator, (size_t)k * 3u * sizeof(double));
         merge_weights = (double *)sixel_allocator_malloc(
             allocator, (size_t)k * sizeof(double));
         if (merge_sums == NULL || merge_weights == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
-        for (index = 0U; index < k; ++index) {
+        for (index = 0u; index < k; ++index) {
             cluster_weight = cluster_weights[index];
             if (cluster_weight <= 0.0) {
                 merge_weights[index] = input_is_float32 ? 0.0 : 1.0;
-                merge_sums[index * 3U + 0U] = 0.0;
-                merge_sums[index * 3U + 1U] = 0.0;
-                merge_sums[index * 3U + 2U] = 0.0;
+                merge_sums[index * 3u + 0u] = 0.0;
+                merge_sums[index * 3u + 1u] = 0.0;
+                merge_sums[index * 3u + 2u] = 0.0;
                 continue;
             }
             /* Soft bins carry fractional populations. Preserve them with
@@ -2865,8 +2865,8 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                     }
                 }
             }
-            for (channel = 0U; channel < 3U; ++channel) {
-                merge_component = accum[index * 3U + channel] / cluster_weight;
+            for (channel = 0u; channel < 3u; ++channel) {
+                merge_component = accum[index * 3u + channel] / cluster_weight;
                 if (input_is_float32) {
                     merge_component = sixel_palette_kmeans_sum_float_to_byte(
                         merge_component,
@@ -2881,13 +2881,13 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                 if (!input_is_float32 && merge_component > 255.0) {
                     merge_component = 255.0;
                 }
-                merge_sums[index * 3U + channel]
+                merge_sums[index * 3u + channel]
                     = merge_component * (double)merge_weights[index];
             }
         }
         cluster_total = sixel_palette_merge_weighted(merge_weights,
                                                   merge_sums,
-                                                  3U,
+                                                  3u,
                                                   request->gpu_policy,
                                                   (int)k,
                                                   (int)reqcolors,
@@ -2907,17 +2907,17 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
             cluster_total = (int)reqcolors;
         }
         k = (unsigned int)cluster_total;
-        if (k == 0U) {
-            k = 1U;
+        if (k == 0u) {
+            k = 1u;
         }
-        for (index = 0U; index < k; ++index) {
+        for (index = 0u; index < k; ++index) {
             cluster_weight = merge_weights[index];
             if (cluster_weight <= 0.0) {
                 cluster_weight = 1.0;
             }
             cluster_weights[index] = cluster_weight;
-            for (channel = 0U; channel < 3U; ++channel) {
-                restored_component = merge_sums[index * 3U + channel];
+            for (channel = 0u; channel < 3u; ++channel) {
+                restored_component = merge_sums[index * 3u + channel];
                 if (input_is_float32) {
                     restored_component = sixel_palette_kmeans_sum_byte_to_float(
                         restored_component,
@@ -2926,22 +2926,22 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                         float32_channel_scale,
                         float32_channel_offset);
                 }
-                accum[index * 3U + channel] = restored_component;
+                accum[index * 3u + channel] = restored_component;
             }
         }
         sixel_allocator_free(allocator, merge_sums);
         merge_sums = NULL;
         sixel_allocator_free(allocator, merge_weights);
         merge_weights = NULL;
-        for (center_index = 0U; center_index < k; ++center_index) {
+        for (center_index = 0u; center_index < k; ++center_index) {
             cluster_weight = cluster_weights[center_index];
             if (cluster_weight <= 0.0) {
                 cluster_weight = 1.0;
                 cluster_weights[center_index] = cluster_weight;
             }
-            channel_sum = accum + (size_t)center_index * 3U;
-            for (channel = 0U; channel < 3U; ++channel) {
-                centers[center_index * 3U + channel] =
+            channel_sum = accum + (size_t)center_index * 3u;
+            for (channel = 0u; channel < 3u; ++channel) {
+                centers[center_index * 3u + channel] =
                     (double)channel_sum[channel]
                     / cluster_weight;
             }
@@ -2969,14 +2969,14 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
         memset(membership, 0, (size_t)work_sample_count * sizeof(*membership));
         refine_hamerly_initialized = 0u;
         refine_elkan_initialized = 0u;
-        for (iteration = 0U; iteration < refine_iterations; ++iteration) {
+        for (iteration = 0u; iteration < refine_iterations; ++iteration) {
             /* Return revoked loans before the next solver job. */
             sixel_thread_work_checkpoint();
             ++merge_iterations;
-            for (index = 0U; index < k; ++index) {
+            for (index = 0u; index < k; ++index) {
                 cluster_weights[index] = 0.0;
             }
-            for (index = 0U; index < k * 3U; ++index) {
+            for (index = 0u; index < k * 3u; ++index) {
                 accum[index] = 0.0;
             }
             if (yinyang_active) {
@@ -3110,7 +3110,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                     centers, k, work_samples, work_weights, work_sample_count,
                     membership, distance_cache, cluster_weights, accum);
             } else {
-                for (sample_index = 0U; sample_index < work_sample_count;
+                for (sample_index = 0u; sample_index < work_sample_count;
                         ++sample_index) {
                     sample_weight = 1.0;
                     if (work_weights != NULL) {
@@ -3118,26 +3118,26 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                     }
                     if (sample_weight <= 0.0) {
                         distance_cache[sample_index] = 0.0;
-                        membership[sample_index] = 0U;
+                        membership[sample_index] = 0u;
                         continue;
                     }
-                    best_index = iteration == 0U
-                        ? 0U : membership[sample_index];
+                    best_index = iteration == 0u
+                        ? 0u : membership[sample_index];
                     best_distance = 0.0;
-                    for (channel = 0U; channel < 3U; ++channel) {
+                    for (channel = 0u; channel < 3u; ++channel) {
                         diff =
-                            (double)work_samples[sample_index * 3U + channel]
-                            - centers[best_index * 3U + channel];
+                            (double)work_samples[sample_index * 3u + channel]
+                            - centers[best_index * 3u + channel];
                         best_distance += diff * diff;
                     }
-                    for (center_index = 0U; center_index < k;
+                    for (center_index = 0u; center_index < k;
                             ++center_index) {
                         distance = 0.0;
-                        for (channel = 0U; channel < 3U; ++channel) {
+                        for (channel = 0u; channel < 3u; ++channel) {
                             diff =
                                 (double)work_samples[
-                                    sample_index * 3U + channel]
-                                - centers[center_index * 3U + channel];
+                                    sample_index * 3u + channel]
+                                - centers[center_index * 3u + channel];
                             distance += diff * diff;
                         }
                         if (distance < best_distance) {
@@ -3149,31 +3149,31 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                     distance_cache[sample_index]
                         = best_distance * sample_weight;
                     cluster_weights[best_index] += sample_weight;
-                    channel_sum = accum + (size_t)best_index * 3U;
-                    for (channel = 0U; channel < 3U; ++channel) {
+                    channel_sum = accum + (size_t)best_index * 3u;
+                    for (channel = 0u; channel < 3u; ++channel) {
                         channel_sum[channel] +=
-                            work_samples[sample_index * 3U + channel]
+                            work_samples[sample_index * 3u + channel]
                             * sample_weight;
                     }
                 }
             }
             donor_cache.previous = work_sample_count;
-            for (center_index = 0U; center_index < k; ++center_index) {
+            for (center_index = 0u; center_index < k; ++center_index) {
                 if (cluster_weights[center_index] > 0.0) {
                     continue;
                 }
                 farthest_index = sixel_kmeans_find_donor(
                     &donor_cache, distance_cache, work_sample_count);
                 old_cluster = membership[farthest_index];
-                farthest_base = (size_t)farthest_index * 3U;
+                farthest_base = (size_t)farthest_index * 3u;
                 farthest_sample_weight = 1.0;
                 if (work_weights != NULL) {
                     farthest_sample_weight = work_weights[farthest_index];
                 }
                 old_weight = cluster_weights[old_cluster];
                 if (old_weight > 0.0) {
-                    channel_sum = accum + (size_t)old_cluster * 3U;
-                    for (channel = 0U; channel < 3U; ++channel) {
+                    channel_sum = accum + (size_t)old_cluster * 3u;
+                    for (channel = 0u; channel < 3u; ++channel) {
                         removed_component =
                             work_samples[farthest_base + channel]
                             * farthest_sample_weight;
@@ -3191,8 +3191,8 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                 }
                 membership[farthest_index] = center_index;
                 cluster_weights[center_index] = farthest_sample_weight;
-                channel_sum = accum + (size_t)center_index * 3U;
-                for (channel = 0U; channel < 3U; ++channel) {
+                channel_sum = accum + (size_t)center_index * 3u;
+                for (channel = 0u; channel < 3u; ++channel) {
                     channel_sum[channel] =
                         work_samples[farthest_base + channel]
                         * farthest_sample_weight;
@@ -3219,13 +3219,13 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                 }
             }
             delta = 0.0;
-            for (center_index = 0U; center_index < k; ++center_index) {
+            for (center_index = 0u; center_index < k; ++center_index) {
                 cluster_weight = cluster_weights[center_index];
                 if (cluster_weight <= 0.0) {
                     continue;
                 }
-                channel_sum = accum + (size_t)center_index * 3U;
-                for (channel = 0U; channel < 3U; ++channel) {
+                channel_sum = accum + (size_t)center_index * 3u;
+                for (channel = 0u; channel < 3u; ++channel) {
                     snapped_center[channel] = channel_sum[channel]
                         / cluster_weight;
                 }
@@ -3236,11 +3236,11 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                         use_reversible, pixelformat,
                         SIXEL_PALETTE_SNAP_STAGE_FINAL_MERGE_ITER);
                 }
-                for (channel = 0U; channel < 3U; ++channel) {
+                for (channel = 0u; channel < 3u; ++channel) {
                     update = snapped_center[channel];
-                    diff = centers[center_index * 3U + channel] - update;
+                    diff = centers[center_index * 3u + channel] - update;
                     delta += diff * diff;
-                    centers[center_index * 3U + channel] = update;
+                    centers[center_index * 3u + channel] = update;
                 }
             }
             if (feedback_mode == SIXEL_PALETTE_KMEANS_FEEDBACK_ON
@@ -3268,9 +3268,9 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                 }
             }
             if (yinyang_active) {
-                for (center_index = 0U; center_index < k; ++center_index) {
+                for (center_index = 0u; center_index < k; ++center_index) {
                     center_move_sq = 0.0;
-                    for (channel = 0U; channel < 3U; ++channel) {
+                    for (channel = 0u; channel < 3u; ++channel) {
                         diff =
                             bounds.center_prev[
                                 (size_t)center_index * 3u + channel]
@@ -3292,9 +3292,9 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                                                    bounds.center_shift,
                                                    bounds.yinyang_group_shift);
             } else if (elkan_active) {
-                for (center_index = 0U; center_index < k; ++center_index) {
+                for (center_index = 0u; center_index < k; ++center_index) {
                     center_move_sq = 0.0;
-                    for (channel = 0U; channel < 3U; ++channel) {
+                    for (channel = 0u; channel < 3u; ++channel) {
                         diff =
                             bounds.center_prev[
                                 (size_t)center_index * 3u + channel]
@@ -3313,9 +3313,9 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                                                  bounds.center_shift);
             } else if (hamerly_active) {
                 max_center_shift = 0.0;
-                for (center_index = 0U; center_index < k; ++center_index) {
+                for (center_index = 0u; center_index < k; ++center_index) {
                     center_move_sq = 0.0;
-                    for (channel = 0U; channel < 3U; ++channel) {
+                    for (channel = 0u; channel < 3u; ++channel) {
                         diff =
                             bounds.center_prev[
                                 (size_t)center_index * 3u + channel]
@@ -3327,7 +3327,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                         max_center_shift = bounds.center_shift[center_index];
                     }
                 }
-                for (sample_index = 0U; sample_index < work_sample_count;
+                for (sample_index = 0u; sample_index < work_sample_count;
                         ++sample_index) {
                     sample_weight = 1.0;
                     if (work_weights != NULL) {
@@ -3380,27 +3380,27 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                                                 "export");
 
     palette = (unsigned char *)sixel_allocator_malloc(
-        allocator, (size_t)k * 3U);
+        allocator, (size_t)k * 3u);
     if (palette == NULL) {
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
-    if (result_float32 != NULL && input_is_float32 && k > 0U) {
+    if (result_float32 != NULL && input_is_float32 && k > 0u) {
         float_palette = (float *)sixel_allocator_malloc(
-            allocator, (size_t)k * 3U * sizeof(float));
+            allocator, (size_t)k * 3u * sizeof(float));
         if (float_palette == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
     }
 
-    for (center_index = 0U; center_index < k; ++center_index) {
-        for (channel = 0U; channel < 3U; ++channel) {
-            update = centers[center_index * 3U + channel];
+    for (center_index = 0u; center_index < k; ++center_index) {
+        for (channel = 0u; channel < 3u; ++channel) {
+            update = centers[center_index * 3u + channel];
             if (float_palette != NULL) {
                 /* Typed centers remain authoritative. The byte view below
                  * is a separate compatibility projection. */
-                float_palette[center_index * 3U + channel] = (float)update;
+                float_palette[center_index * 3u + channel] = (float)update;
             }
             if (input_is_float32) {
                 update = (double)sixel_pixelformat_float_channel_to_byte(
@@ -3414,30 +3414,30 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
             if (update > 255.0) {
                 update = 255.0;
             }
-            palette[center_index * 3U + channel] =
+            palette[center_index * 3u + channel] =
                 (unsigned char)(update + 0.5);
         }
     }
 
     if (force_palette && k < reqcolors) {
         new_palette = (unsigned char *)sixel_allocator_malloc(
-            allocator, (size_t)reqcolors * 3U);
+            allocator, (size_t)reqcolors * 3u);
         if (new_palette == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
         if (float_palette != NULL) {
             float_palette_new = (float *)sixel_allocator_malloc(
-                allocator, (size_t)reqcolors * 3U * sizeof(float));
+                allocator, (size_t)reqcolors * 3u * sizeof(float));
             if (float_palette_new == NULL) {
                 status = SIXEL_BAD_ALLOCATION;
                 goto end;
             }
-            for (index = 0U; index < k * 3U; ++index) {
+            for (index = 0u; index < k * 3u; ++index) {
                 float_palette_new[index] = float_palette[index];
             }
         }
-        for (index = 0U; index < k * 3U; ++index) {
+        for (index = 0u; index < k * 3u; ++index) {
             new_palette[index] = palette[index];
         }
         order = (unsigned int *)sixel_allocator_malloc(
@@ -3446,11 +3446,11 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
-        for (index = 0U; index < k; ++index) {
+        for (index = 0u; index < k; ++index) {
             order[index] = index;
         }
-        for (index = 0U; index < k; ++index) {
-            for (center_index = index + 1U; center_index < k;
+        for (index = 0u; index < k; ++index) {
+            for (center_index = index + 1u; center_index < k;
                     ++center_index) {
                 if (cluster_weights[order[center_index]]
                         > cluster_weights[order[index]]) {
@@ -3461,25 +3461,25 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
             }
         }
         fill = k;
-        source = 0U;
-        while (fill < reqcolors && k > 0U) {
+        source = 0u;
+        while (fill < reqcolors && k > 0u) {
             center_index = order[source];
-            for (channel = 0U; channel < 3U; ++channel) {
-                new_palette[fill * 3U + channel] =
-                    palette[center_index * 3U + channel];
+            for (channel = 0u; channel < 3u; ++channel) {
+                new_palette[fill * 3u + channel] =
+                    palette[center_index * 3u + channel];
             }
             if (float_palette_new != NULL) {
-                float_palette_new[fill * 3U + 0U] =
-                    float_palette[center_index * 3U + 0U];
-                float_palette_new[fill * 3U + 1U] =
-                    float_palette[center_index * 3U + 1U];
-                float_palette_new[fill * 3U + 2U] =
-                    float_palette[center_index * 3U + 2U];
+                float_palette_new[fill * 3u + 0u] =
+                    float_palette[center_index * 3u + 0u];
+                float_palette_new[fill * 3u + 1u] =
+                    float_palette[center_index * 3u + 1u];
+                float_palette_new[fill * 3u + 2u] =
+                    float_palette[center_index * 3u + 2u];
             }
             ++fill;
             ++source;
             if (source >= k) {
-                source = 0U;
+                source = 0u;
             }
         }
         sixel_allocator_free(allocator, palette);
@@ -3725,12 +3725,12 @@ sixel_palette_build_kmeans_internal(
     work_allocator = allocator;
     entries = NULL;
     entries_float32 = NULL;
-    ncolors = 0U;
-    origcolors = 0U;
-    input_depth = 0U;
-    entry_depth = 0U;
+    ncolors = 0u;
+    origcolors = 0u;
+    input_depth = 0u;
+    entry_depth = 0u;
     depth_result = 0;
-    payload_size = 0U;
+    payload_size = 0u;
     memset(&build_request, 0, sizeof(build_request));
 
     if (palette == NULL) {
@@ -3814,7 +3814,7 @@ sixel_palette_build_kmeans_internal(
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    if (payload_size > 0U && SIXEL_PALETTE_STORAGE(palette)->entries != NULL) {
+    if (payload_size > 0u && SIXEL_PALETTE_STORAGE(palette)->entries != NULL) {
         memcpy(SIXEL_PALETTE_STORAGE(palette)->entries, entries, payload_size);
     }
     SIXEL_PALETTE_STORAGE(palette)->entry_count = ncolors;
@@ -3826,7 +3826,7 @@ sixel_palette_build_kmeans_internal(
             palette,
             entries_float32,
             ncolors,
-            (int)(3U * (unsigned int)sizeof(float)),
+            (int)(3u * (unsigned int)sizeof(float)),
             work_allocator);
         if (SIXEL_FAILED(status)) {
             goto end;
@@ -3834,7 +3834,7 @@ sixel_palette_build_kmeans_internal(
     } else {
         status = sixel_palette_set_entries_float32(palette,
                                                    NULL,
-                                                   0U,
+                                                   0u,
                                                    0,
                                                    work_allocator);
         if (SIXEL_FAILED(status)) {

@@ -14,7 +14,7 @@ test_palette_0048_snap_partial(int argc, char **argv)
 {
     sixel_palette_snap_options_t options;
     float value[3] = { 0.5f, 0.5f, 0.5f };
-    unsigned char packed[3] = { 128U, 128U, 128U };
+    unsigned char packed[3] = { 128u, 128u, 128u };
     double expected;
     int channel;
     int valid;
@@ -27,14 +27,14 @@ test_palette_0048_snap_partial(int argc, char **argv)
     options.approach_rate_override = 1;
     options.approach_rate = 0.25;
     sixel_set_palette_snap_override(&options);
-    sixel_palette_snap_entries(packed, value, 1U,
+    sixel_palette_snap_entries(packed, value, 1u,
                                SIXEL_PIXELFORMAT_RGBFLOAT32);
     /* Nearest fixed tone to 0.5 is 128/255; do not round before blending. */
     expected = 0.5 + (128.0 / 255.0 - 0.5) * 0.25;
     valid = !sixel_palette_snap_is_exact();
     for (channel = 0; channel < 3; ++channel) {
         if (fabs((double)value[channel] - expected) > 0.0000001
-                || packed[channel] != 128U) {
+                || packed[channel] != 128u) {
             valid = 0;
         }
     }

@@ -134,7 +134,7 @@ sixel_pixbuf_begin_load(GdkPixbufModuleSizeFunc size_func,
 
     (void) error;
 
-    context = g_new0(SixelPixbufContext, 1U);
+    context = g_new0(SixelPixbufContext, 1u);
     if (context == NULL) {
         return NULL;
     }

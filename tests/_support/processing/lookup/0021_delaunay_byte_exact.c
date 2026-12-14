@@ -40,33 +40,33 @@ test_dl21_sample(unsigned int q, unsigned int *state,
     unsigned int local;
     int i, j, c, v, offset;
 
-    if (q < 4913U) {
+    if (q < 4913u) {
         for (c = 0; c < 3; ++c) {
-            v = (int)(q % 17U) * 16;
+            v = (int)(q % 17u) * 16;
             pixel[c] = (unsigned char)(v < 256 ? v : 255);
-            q /= 17U;
+            q /= 17u;
         }
-    } else if (q < 9009U) {
-        *state = (unsigned int)((uint64_t)*state * 1664525U
-            + 1013904223U);
+    } else if (q < 9009u) {
+        *state = (unsigned int)((uint64_t)*state * 1664525u
+            + 1013904223u);
         for (c = 0; c < 3; ++c) {
             pixel[c] = (unsigned char)(*state >> (8 * c));
         }
-    } else if (q < 9009U + 27U * (unsigned int)n) {
-        local = q - 9009U;
-        i = (int)(local / 27U);
-        local %= 27U;
+    } else if (q < 9009u + 27u * (unsigned int)n) {
+        local = q - 9009u;
+        i = (int)(local / 27u);
+        local %= 27u;
         for (c = 0; c < 3; ++c) {
-            v = palette[i * 3 + c] + (int)(local % 3U) - 1;
+            v = palette[i * 3 + c] + (int)(local % 3u) - 1;
             pixel[c] = (unsigned char)(v < 0 ? 0 : v > 255 ? 255 : v);
-            local /= 3U;
+            local /= 3u;
         }
     } else {
-        local = q - 9009U - 27U * (unsigned int)n;
-        i = (int)(local / 21U);
-        j = (int)(local / 7U % 3U);
+        local = q - 9009u - 27u * (unsigned int)n;
+        i = (int)(local / 21u);
+        j = (int)(local / 7u % 3u);
         j = (i + (j == 0 ? 1 : j == 1 ? n / 2 : n - 1)) % n;
-        offset = (int)(local % 7U);
+        offset = (int)(local % 7u);
         for (c = 0; c < 3; ++c) {
             v = (palette[i * 3 + c] + palette[j * 3 + c]) / 2;
             if (offset != 0 && (offset - 1) / 2 == c) {
@@ -95,9 +95,9 @@ test_lookup_0021_delaunay_byte_exact(int argc, char **argv)
     kind = argc > 2 ? atoi(argv[2]) : 0;
     method = argc > 4 ? argv[4] : "map";
     sampled = argc <= 3 || strcmp(argv[3], "sample") == 0;
-    limit = sampled ? 9009U + 48U * (unsigned int)n :
+    limit = sampled ? 9009u + 48u * (unsigned int)n :
         (unsigned int)strtoul(argv[3], NULL, 0);
-    if (n < 1 || n > 300 || limit == 0 || limit > (1U << 24)) {
+    if (n < 1 || n > 300 || limit == 0 || limit > (1u << 24)) {
         return EXIT_FAILURE;
     }
     if (strcmp(method, "map") != 0 && strcmp(method, "scalar") != 0 &&
@@ -115,11 +115,11 @@ test_lookup_0021_delaunay_byte_exact(int argc, char **argv)
     if (squares == NULL) {
         return EXIT_FAILURE;
     }
-    state = 1841U;
+    state = 1841u;
     for (i = 0; i < n; ++i) {
         for (c = 0; c < 3; ++c) {
-            state = (unsigned int)((uint64_t)state * 1664525U
-                + 1013904223U);
+            state = (unsigned int)((uint64_t)state * 1664525u
+                + 1013904223u);
             palette[i * 3 + c] = (unsigned char)(state >> 24);
             if (kind == 1 && i >= 40) {
                 palette[i * 3 + c] = palette[(i % 40) * 3 + c];
@@ -167,7 +167,7 @@ test_lookup_0021_delaunay_byte_exact(int argc, char **argv)
                 expected = i;
             }
         }
-        center = graph->pal2u[(q * 37U) % (unsigned int)n];
+        center = graph->pal2u[(q * 37u) % (unsigned int)n];
         /* Each TAP file selects one consumer. In particular, a stale-hint
          * lookup must not inherit memo entries from an earlier map check. */
         if (strcmp(method, "scalar") == 0) {

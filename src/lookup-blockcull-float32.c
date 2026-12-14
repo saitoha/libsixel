@@ -73,7 +73,7 @@ sixel_blockcull_float_distance(sixel_lookup_blockcull_float32_t const *lookup,
     double diff;
     int c;
 
-    entry = lookup->palette + (size_t)index * 3U;
+    entry = lookup->palette + (size_t)index * 3u;
     distance = 0.0;
     for (c = 0; c < 3; ++c) {
         diff = (double)pixel[c] - entry[c];
@@ -211,7 +211,7 @@ sixel_blockcull_float_candidates(
     }
     bound = DBL_MAX;
     for (i = 0; i < lookup->count; ++i) {
-        entry = lookup->palette + (size_t)i * 3U;
+        entry = lookup->palette + (size_t)i * 3u;
         farthest_distance = 0.0;
         for (c = 0; c < 3; ++c) {
             a = entry[c] - low[c];
@@ -229,7 +229,7 @@ sixel_blockcull_float_candidates(
     }
     count = 0;
     for (i = 0; i < lookup->count; ++i) {
-        entry = lookup->palette + (size_t)i * 3U;
+        entry = lookup->palette + (size_t)i * 3u;
         nearest_distance = 0.0;
         for (c = 0; c < 3; ++c) {
             gap = 0.0;
@@ -260,10 +260,10 @@ sixel_lookup_blockcull_float32_map_pixels(
     size_t i;
     size_t n;
 
-    if (lookup == NULL || count == 0U) {
+    if (lookup == NULL || count == 0u) {
         return;
     }
-    done = 0U;
+    done = 0u;
     while (done < count) {
         n = count - done;
         if (n > SIXEL_BLOCKCULL_FLOAT_RUN) {
@@ -275,7 +275,7 @@ sixel_lookup_blockcull_float32_map_pixels(
         do {
             memcpy(samples[i], pixels, sizeof(samples[i]));
             /* Do not form a pointer before the buffer after a reverse row. */
-            if (done + i + 1U < count) {
+            if (done + i + 1u < count) {
                 pixels += pixel_stride;
             }
         } while (++i < n);
@@ -290,7 +290,7 @@ sixel_lookup_blockcull_float32_map_pixels(
                                              lookup->count)
                 : sixel_blockcull_float_scan(lookup, samples[i], candidates,
                                              ncandidates));
-            if (done + i + 1U < count) {
+            if (done + i + 1u < count) {
                 result += result_stride;
             }
         }

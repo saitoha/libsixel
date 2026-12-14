@@ -103,7 +103,7 @@ sixel_lookup_policy_gridlut_ref(sixel_lookup_policy_interface_t *policy)
         return;
     }
     object = sixel_lookup_policy_gridlut_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -116,7 +116,7 @@ sixel_lookup_policy_gridlut_unref(sixel_lookup_policy_interface_t *policy)
         return;
     }
     object = sixel_lookup_policy_gridlut_from_base(policy);
-    if (sixel_atomic_fetch_sub_u32(&object->ref, 1U) == 1U) {
+    if (sixel_atomic_fetch_sub_u32(&object->ref, 1u) == 1u) {
         sixel_lookup_policy_gridlut_reset(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -374,7 +374,7 @@ sixel_lookup_policy_gridlut_new(
     }
     memset(object, 0, sizeof(*object));
     object->base.vtbl = vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

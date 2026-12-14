@@ -53,7 +53,7 @@ sixel_palette_cover_metal_float32_prepare(id<MTLDevice> device,
                                          error:NULL];
         [options release];
     }
-    passes = soft ? (gather ? 3U : 2U) : 1U;
+    passes = soft ? (gather ? 3u : 2u) : 1u;
     if (library.device != device || library == nil)
         goto failed;
     for (i = 0; i < passes; ++i) {
@@ -67,7 +67,7 @@ sixel_palette_cover_metal_float32_prepare(id<MTLDevice> device,
         if (pipelines[i] == nil)
             goto failed;
     }
-    if (pipelines[0].maxTotalThreadsPerThreadgroup < 256U)
+    if (pipelines[0].maxTotalThreadsPerThreadgroup < 256u)
         goto failed;
     cover->repair = pipelines[0];
     cover->score = soft ? pipelines[1] : nil;

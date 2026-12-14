@@ -327,7 +327,7 @@ check_allocator_limit(int historical)
     static size_t const sizes[] = {
         134217728, 134217729, 1343225856, 1343225857
     };
-    size_t limit = historical ? 1343225856UL : 134217728UL;
+    size_t limit = historical ? 1343225856uL : 134217728uL;
     sixel_allocator_t *allocator = NULL;
     size_t i;
     size_t expected;

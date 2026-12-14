@@ -396,8 +396,8 @@ png_crc32_update(unsigned int crc, unsigned char const *data,
         octet = data[index];
         crc ^= (unsigned int)octet;
         for (bit = 0; bit < 8; ++bit) {
-            if (crc & 1U) {
-                crc = (crc >> 1) ^ 0xedb88320U;
+            if (crc & 1u) {
+                crc = (crc >> 1) ^ 0xedb88320u;
             } else {
                 crc >>= 1;
             }
@@ -413,10 +413,10 @@ png_write_u32(FILE *output_fp, unsigned int value)
     unsigned char buffer[4];
     size_t written;
 
-    buffer[0] = (unsigned char)((value >> 24) & 0xffU);
-    buffer[1] = (unsigned char)((value >> 16) & 0xffU);
-    buffer[2] = (unsigned char)((value >> 8) & 0xffU);
-    buffer[3] = (unsigned char)(value & 0xffU);
+    buffer[0] = (unsigned char)((value >> 24) & 0xffu);
+    buffer[1] = (unsigned char)((value >> 16) & 0xffu);
+    buffer[2] = (unsigned char)((value >> 8) & 0xffu);
+    buffer[3] = (unsigned char)(value & 0xffu);
 
     written = SIXEL_PNG_IO_WRITE(buffer, 1, sizeof(buffer), output_fp);
     if (written != sizeof(buffer)) {
@@ -461,7 +461,7 @@ sixel_builtin_png_write_chunk(FILE *output_fp, char const *tag,
         }
     }
 
-    crc = png_crc32_update(0U, type, sizeof(type));
+    crc = png_crc32_update(0u, type, sizeof(type));
     if (length > 0) {
         crc = png_crc32_update(crc, payload, length);
     }
@@ -531,25 +531,25 @@ sixel_writer_convert_to_rgba(
             output[0] = cursor[1];
             output[1] = cursor[2];
             output[2] = cursor[3];
-            output[3] = 0xffU;
+            output[3] = 0xffu;
             break;
         case SIXEL_PIXELFORMAT_RGBX8888:
             output[0] = cursor[0];
             output[1] = cursor[1];
             output[2] = cursor[2];
-            output[3] = 0xffU;
+            output[3] = 0xffu;
             break;
         case SIXEL_PIXELFORMAT_XBGR8888:
             output[0] = cursor[3];
             output[1] = cursor[2];
             output[2] = cursor[1];
-            output[3] = 0xffU;
+            output[3] = 0xffu;
             break;
         case SIXEL_PIXELFORMAT_BGRX8888:
             output[0] = cursor[2];
             output[1] = cursor[1];
             output[2] = cursor[0];
-            output[3] = 0xffU;
+            output[3] = 0xffu;
             break;
         default:
             status = SIXEL_BAD_ARGUMENT;
@@ -1056,7 +1056,7 @@ write_png_to_file(
         }
         /* PLTE stores the input palette's packed RGB triples verbatim. */
         if (!sixel_builtin_png_write_chunk(output_fp, "PLTE", palette,
-                                           (size_t)palette_entries * 3U)) {
+                                           (size_t)palette_entries * 3u)) {
             status = (SIXEL_LIBC_ERROR | (errno & 0xff));
             sixel_helper_set_additional_message("fwrite() failed.");
             goto end;

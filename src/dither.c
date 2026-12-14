@@ -128,9 +128,9 @@ sixel_dither_promote_rgb888_to_float32(float **out_pixels,
 
     status = SIXEL_BAD_ARGUMENT;
     buffer = NULL;
-    bytes = 0U;
-    index = 0U;
-    base = 0U;
+    bytes = 0u;
+    index = 0u;
+    base = 0u;
 
     if (out_pixels == NULL || rgb888 == NULL || allocator == NULL) {
         return status;
@@ -138,14 +138,14 @@ sixel_dither_promote_rgb888_to_float32(float **out_pixels,
 
     *out_pixels = NULL;
     status = SIXEL_OK;
-    if (pixel_total == 0U) {
+    if (pixel_total == 0u) {
         return status;
     }
 
-    if (pixel_total > SIZE_MAX / (3U * sizeof(float))) {
+    if (pixel_total > SIZE_MAX / (3u * sizeof(float))) {
         return SIXEL_BAD_INPUT;
     }
-    bytes = pixel_total * 3U * sizeof(float);
+    bytes = pixel_total * 3u * sizeof(float);
 
     buffer = (float *)sixel_allocator_malloc(allocator, bytes);
     if (buffer == NULL) {
@@ -154,11 +154,11 @@ sixel_dither_promote_rgb888_to_float32(float **out_pixels,
         return SIXEL_BAD_ALLOCATION;
     }
 
-    for (index = 0U; index < pixel_total; ++index) {
-        base = index * 3U;
-        buffer[base + 0U] = (float)rgb888[base + 0U] / 255.0f;
-        buffer[base + 1U] = (float)rgb888[base + 1U] / 255.0f;
-        buffer[base + 2U] = (float)rgb888[base + 2U] / 255.0f;
+    for (index = 0u; index < pixel_total; ++index) {
+        base = index * 3u;
+        buffer[base + 0u] = (float)rgb888[base + 0u] / 255.0f;
+        buffer[base + 1u] = (float)rgb888[base + 1u] / 255.0f;
+        buffer[base + 2u] = (float)rgb888[base + 2u] / 255.0f;
     }
 
     *out_pixels = buffer;
@@ -174,7 +174,7 @@ sixel_dither_palette_has_float_entries(
     size_t required_size;
     int required_depth;
 
-    required_size = 0U;
+    required_size = 0u;
     required_depth = 0;
     if (palette == NULL) {
         return 0;
@@ -188,7 +188,7 @@ sixel_dither_palette_has_float_entries(
         SIXEL_FAILED(palette->vtbl->get_entries_float32(palette, &view))) {
         return 0;
     }
-    if (view.entries == NULL || view.entry_count == 0U) {
+    if (view.entries == NULL || view.entry_count == 0u) {
         return 0;
     }
     required_depth = channels * (int)sizeof(float);
@@ -226,10 +226,10 @@ sixel_dither_promote_palette_rgb888_to_float32(
 
     status = SIXEL_FALSE;
     converted = NULL;
-    payload_size = 0U;
-    row_stride = 0U;
-    row_offset = 0U;
-    color = 0U;
+    payload_size = 0u;
+    row_stride = 0u;
+    row_offset = 0u;
+    color = 0u;
     channel = 0;
     channels = 0;
     memset(&view, 0, sizeof(view));
@@ -246,7 +246,7 @@ sixel_dither_promote_palette_rgb888_to_float32(
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    if (view.entries == NULL || view.entry_count == 0U) {
+    if (view.entries == NULL || view.entry_count == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
     if (!SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat)) {
@@ -281,7 +281,7 @@ sixel_dither_promote_palette_rgb888_to_float32(
         return SIXEL_BAD_ALLOCATION;
     }
 
-    for (color = 0U; color < view.entry_count; ++color) {
+    for (color = 0u; color < view.entry_count; ++color) {
         row_offset = (size_t)color * row_stride;
         for (channel = 0; channel < channels; ++channel) {
             converted[row_offset + (size_t)channel]
@@ -1173,7 +1173,7 @@ sixel_dither_apply_palette_parallel(sixel_parallel_dither_plan_t *plan,
         return SIXEL_BAD_ARGUMENT;
     }
     depth_bytes = (size_t)sixel_helper_compute_depth(plan->pixelformat);
-    if (depth_bytes == 0U) {
+    if (depth_bytes == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
     plan->row_bytes = (size_t)plan->width * depth_bytes;
@@ -1198,7 +1198,7 @@ sixel_dither_apply_palette_parallel(sixel_parallel_dither_plan_t *plan,
         queue_depth = 1;
     }
 
-    workspace_size = 0U;
+    workspace_size = 0u;
     cleanup = NULL;
     if (plan->lookup_policy == NULL
             && plan->lut_policy != SIXEL_LUT_POLICY_NONE) {
@@ -1594,7 +1594,7 @@ sixel_dither_6delta_row_try_keep_rgb888(
         dither->pipeline_accumulation_result_mask != NULL &&
         dither->pipeline_accumulation_result_mask_size > index) {
         dither->pipeline_accumulation_result_mask[index] =
-            (unsigned char)(memcmp(rgb, accumulation_pixel, 3U) ? 3U : 1U);
+            (unsigned char)(memcmp(rgb, accumulation_pixel, 3u) ? 3u : 1u);
     }
     if (accumulation_rgb_out != NULL) {
         *accumulation_rgb_out = accumulation_pixel;
@@ -1732,7 +1732,7 @@ sixel_dither_6delta_row_try_keep_after_lookup(
             return 0;
         }
         chosen_rgb = dither->pipeline_6delta_hls_bytes +
-            (size_t)chosen_index * 3U;
+            (size_t)chosen_index * 3u;
     } else if (dither->pipeline_6delta_rgb101) {
         for (channel = 0; channel < 3; ++channel) {
             wire[channel] = wire_byte[chosen_rgb[channel]];
@@ -1826,7 +1826,7 @@ sixel_dither_6delta_keep_float(
     icc = dither->icc_workspace;
     wire_palette = icc != NULL ? icc->wire_palette : dither->palette;
     wire = NULL;
-    wire_count = 0U;
+    wire_count = 0u;
     if (dither->use_rgb101_palette &&
             (SIXEL_FAILED(dither->pipeline_6delta_hls
                 ? sixel_palette_get_hls_rgb101(wire_palette,
@@ -1874,7 +1874,7 @@ sixel_dither_6delta_keep_float(
          * Cast the quotient to float so excess intermediate precision cannot
          * distinguish identical wire colors. Never round the RGB sample. */
         candidate = wire != NULL
-            ? (float)(((wire[chosen_index * 3 + n] * 255U + 50U) / 100U)
+            ? (float)(((wire[chosen_index * 3 + n] * 255u + 50u) / 100u)
                 / 255.0)
             : chosen[n];
         emitted[n] = candidate;
@@ -1932,7 +1932,7 @@ sixel_dither_6delta_keep_float(
             index < dither->pipeline_accumulation_result_mask_size) {
         dither->pipeline_accumulation_result_mask[index] =
             (unsigned char)(within && threshold > 0.0 && keep_distance > 0.0
-                ? 3U : 1U);
+                ? 3u : 1u);
     }
     return 1;
 }
@@ -1964,8 +1964,8 @@ sixel_dither_release_pipeline_accumulation_result_mask(
                              dither->pipeline_accumulation_result_mask);
     }
     dither->pipeline_accumulation_result_mask = NULL;
-    dither->pipeline_accumulation_result_mask_size = 0U;
-    dither->pipeline_accumulation_result_mask_capacity = 0U;
+    dither->pipeline_accumulation_result_mask_size = 0u;
+    dither->pipeline_accumulation_result_mask_capacity = 0u;
 }
 
 static SIXELSTATUS
@@ -1976,7 +1976,7 @@ sixel_dither_ensure_pipeline_accumulation_result_mask(
     unsigned char *resized;
 
     resized = NULL;
-    if (dither == NULL || mask_size == 0U) {
+    if (dither == NULL || mask_size == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
     if (dither->pipeline_accumulation_result_mask != NULL &&
@@ -2015,8 +2015,8 @@ sixel_dither_release_pipeline_accumulation_result_rgb(
                              dither->pipeline_accumulation_result_rgb);
     }
     dither->pipeline_accumulation_result_rgb = NULL;
-    dither->pipeline_accumulation_result_rgb_size = 0U;
-    dither->pipeline_accumulation_result_rgb_capacity = 0U;
+    dither->pipeline_accumulation_result_rgb_size = 0u;
+    dither->pipeline_accumulation_result_rgb_capacity = 0u;
 }
 
 static SIXELSTATUS
@@ -2027,7 +2027,7 @@ sixel_dither_ensure_pipeline_accumulation_result_rgb(
     unsigned char *resized;
 
     resized = NULL;
-    if (dither == NULL || rgb_size == 0U) {
+    if (dither == NULL || rgb_size == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
     if (dither->pipeline_accumulation_result_rgb != NULL &&
@@ -2069,7 +2069,7 @@ sixel_dither_prepare_delta_mask(
         return SIXEL_OK;
     }
     /* A reused dither must not expose a previous frame's active mask. */
-    dither->pipeline_accumulation_result_mask_size = 0U;
+    dither->pipeline_accumulation_result_mask_size = 0u;
     if (dither->pipeline_accumulation_result_enabled == 0) {
         return SIXEL_OK;
     }
@@ -2090,7 +2090,7 @@ sixel_dither_prepare_delta_mask(
         /* Source masks are boolean, not delta keep-reason flags. */
         for (index = 0; index < total_pixels; ++index) {
             dither->pipeline_accumulation_result_mask[index] =
-                transparent_mask[index] != 0U ? 1U : 0U;
+                transparent_mask[index] != 0u ? 1u : 0u;
         }
     } else {
         memset(dither->pipeline_accumulation_result_mask, 0, total_pixels);
@@ -2198,7 +2198,7 @@ sixel_dither_new(
         quality_mode = SIXEL_QUALITY_LOW;
     }
     headsize = sizeof(sixel_dither_t);
-    palette_bytes = 0U;
+    palette_bytes = 0u;
 
     *ppdither = (sixel_dither_t *)sixel_allocator_malloc(allocator, headsize);
     if (*ppdither == NULL) {
@@ -2209,7 +2209,7 @@ sixel_dither_new(
         goto end;
     }
 
-    (*ppdither)->ref = 1U;
+    (*ppdither)->ref = 1u;
     (*ppdither)->palette = NULL;
     (*ppdither)->icc_workspace = NULL;
     (*ppdither)->target_color = NULL;
@@ -2276,7 +2276,7 @@ sixel_dither_new(
     (*ppdither)->pipeline_6delta_rgb101 = 0;
     (*ppdither)->pipeline_6delta_hls = 0;
     (*ppdither)->pipeline_6delta_hls_bytes = NULL;
-    (*ppdither)->pipeline_6delta_hls_count = 0U;
+    (*ppdither)->pipeline_6delta_hls_count = 0u;
     (*ppdither)->allocator = allocator;
     (*ppdither)->lut_policy = SIXEL_LUT_POLICY_AUTO;
     (*ppdither)->lut_policy_override = 0;
@@ -2339,16 +2339,16 @@ sixel_dither_new(
     sixel_dither_clear_pipeline_transparent_mask_hint(*ppdither);
     sixel_dither_clear_pipeline_accumulation_buffer_hint(*ppdither);
     (*ppdither)->pipeline_accumulation_result_mask = NULL;
-    (*ppdither)->pipeline_accumulation_result_mask_size = 0U;
-    (*ppdither)->pipeline_accumulation_result_mask_capacity = 0U;
+    (*ppdither)->pipeline_accumulation_result_mask_size = 0u;
+    (*ppdither)->pipeline_accumulation_result_mask_capacity = 0u;
     (*ppdither)->pipeline_accumulation_result_rgb = NULL;
-    (*ppdither)->pipeline_accumulation_result_rgb_size = 0U;
-    (*ppdither)->pipeline_accumulation_result_rgb_capacity = 0U;
-    (*ppdither)->pipeline_accumulation_index_count = 0U;
+    (*ppdither)->pipeline_accumulation_result_rgb_size = 0u;
+    (*ppdither)->pipeline_accumulation_result_rgb_capacity = 0u;
+    (*ppdither)->pipeline_accumulation_index_count = 0u;
     (*ppdither)->pipeline_accumulation_metal = 0;
     (*ppdither)->pipeline_accumulation_result_enabled = 0;
     (*ppdither)->bluenoise_gradient_map = NULL;
-    (*ppdither)->bluenoise_gradient_map_size = 0U;
+    (*ppdither)->bluenoise_gradient_map_size = 0u;
     (*ppdither)->bluenoise_gradient_width = 0;
     (*ppdither)->bluenoise_gradient_height = 0;
     (*ppdither)->pipeline_logger = NULL;
@@ -2389,7 +2389,7 @@ sixel_dither_new(
         goto end;
     }
     palette_bytes = palette_view.entries_size;
-    if (palette_view.entries != NULL && palette_bytes > 0U) {
+    if (palette_view.entries != NULL && palette_bytes > 0u) {
         memset(palette_view.entries, 0, palette_bytes);
     }
 
@@ -2467,7 +2467,7 @@ sixel_dither_ref(
         return;
     }
 
-    (void)sixel_atomic_fetch_add_u32(&dither->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&dither->ref, 1u);
 }
 
 
@@ -2481,8 +2481,8 @@ sixel_dither_unref(
         return;
     }
 
-    previous = sixel_atomic_fetch_sub_u32(&dither->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&dither->ref, 1u);
+    if (previous == 1u) {
         sixel_dither_destroy(dither);
     }
 }
@@ -2671,7 +2671,7 @@ sixel_dither_initialize_internal(
 
     input_pixels = NULL;
     total_pixels = (size_t)width * (size_t)height;
-    payload_length = 0U;
+    payload_length = 0u;
     palette_pixelformat = SIXEL_PIXELFORMAT_RGB888;
 
     switch (pixelformat) {
@@ -2695,7 +2695,7 @@ sixel_dither_initialize_internal(
             input_pixels = data;
             palette_pixelformat = pixelformat;
             payload_length = (unsigned int)(total_pixels * (size_t)source_depth);
-            if (dither->transparent_bgcolor_valid != 0 && payload_length > 0U) {
+            if (dither->transparent_bgcolor_valid != 0 && payload_length > 0u) {
                 alpha_pixels = (unsigned char *)sixel_allocator_malloc(
                     dither->allocator,
                     payload_length);
@@ -2729,7 +2729,7 @@ sixel_dither_initialize_internal(
          * normalize below; typed float callers never use a byte adapter. */
         input_pixels = data;
         palette_pixelformat = pixelformat;
-        payload_length = (unsigned int)(total_pixels * 3U * sizeof(float));
+        payload_length = (unsigned int)(total_pixels * 3u * sizeof(float));
         break;
     default:
     normalize:
@@ -2758,8 +2758,8 @@ sixel_dither_initialize_internal(
         break;
     }
 
-    if (payload_length == 0U) {
-        payload_length = (unsigned int)(total_pixels * 3U);
+    if (payload_length == 0u) {
+        payload_length = (unsigned int)(total_pixels * 3u);
     }
 
     sixel_dither_set_method_for_largest(dither, method_for_largest);
@@ -2902,12 +2902,12 @@ sixel_dither_prepare_standalone_output(sixel_dither_t *dither)
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    if (view.entries == NULL || view.depth != 3 || view.entry_count == 0U ||
+    if (view.entries == NULL || view.depth != 3 || view.entry_count == 0u ||
             view.entry_count > SIXEL_PALETTE_MAX) {
         return SIXEL_LOGIC_ERROR;
     }
     memcpy(dither->standalone_palette_bytes, view.entries,
-        view.entry_count * 3U);
+        view.entry_count * 3u);
     dither->standalone_palette_colors = (int)view.entry_count;
     return SIXEL_OK;
 }
@@ -2948,7 +2948,7 @@ sixel_dither_initialize(
         quality_mode != SIXEL_QUALITY_HIGHCOLOR &&
         !sixel_palette_snap_is_enabled();
     if (native && (count / (size_t)width != (size_t)height ||
-            count > UINT_MAX / (3U * sizeof(float)))) {
+            count > UINT_MAX / (3u * sizeof(float)))) {
         return SIXEL_BAD_INTEGER_OVERFLOW;
     }
     dither->standalone_palette_colors = native ? -1 : 0;
@@ -3293,7 +3293,7 @@ sixel_dither_prepare_standalone_palette(sixel_dither_t *dither)
         return SIXEL_LOGIC_ERROR;
     }
     if (memcmp(view.entries, dither->standalone_palette_bytes,
-            view.entry_count * 3U) != 0) {
+            view.entry_count * 3u) != 0) {
         status = sixel_dither_use_standalone_bytes(dither);
         if (SIXEL_FAILED(status) || dither->standalone_palette_colors == 0) {
             return status;
@@ -3413,9 +3413,9 @@ sixel_dither_clear_transparent_bgcolor_hint(
         return;
     }
 
-    dither->transparent_bgcolor[0] = 0U;
-    dither->transparent_bgcolor[1] = 0U;
-    dither->transparent_bgcolor[2] = 0U;
+    dither->transparent_bgcolor[0] = 0u;
+    dither->transparent_bgcolor[1] = 0u;
+    dither->transparent_bgcolor[2] = 0u;
     dither->transparent_bgcolor_valid = 0;
 }
 
@@ -3433,9 +3433,9 @@ sixel_dither_set_transparent_bgcolor_hint(
         dither->transparent_bgcolor[1] = bgcolor[1];
         dither->transparent_bgcolor[2] = bgcolor[2];
     } else {
-        dither->transparent_bgcolor[0] = 0U;
-        dither->transparent_bgcolor[1] = 0U;
-        dither->transparent_bgcolor[2] = 0U;
+        dither->transparent_bgcolor[0] = 0u;
+        dither->transparent_bgcolor[1] = 0u;
+        dither->transparent_bgcolor[2] = 0u;
     }
     dither->transparent_bgcolor_valid = 1;
 }
@@ -3466,7 +3466,7 @@ sixel_dither_clear_bluenoise_gradient_map_hint(
                              dither->bluenoise_gradient_map);
     }
     dither->bluenoise_gradient_map = NULL;
-    dither->bluenoise_gradient_map_size = 0U;
+    dither->bluenoise_gradient_map_size = 0u;
     dither->bluenoise_gradient_width = 0;
     dither->bluenoise_gradient_height = 0;
 }
@@ -3481,7 +3481,7 @@ sixel_dither_set_bluenoise_gradient_map_hint(
 {
     size_t expected_size;
 
-    expected_size = 0U;
+    expected_size = 0u;
 
     if (dither == NULL) {
         return SIXEL_BAD_ARGUMENT;
@@ -3489,7 +3489,7 @@ sixel_dither_set_bluenoise_gradient_map_hint(
 
     sixel_dither_clear_bluenoise_gradient_map_hint(dither);
     if (gradient_map == NULL
-            || gradient_map_size == 0U
+            || gradient_map_size == 0u
             || width <= 0
             || height <= 0) {
         return SIXEL_BAD_ARGUMENT;
@@ -3570,7 +3570,7 @@ sixel_dither_clear_pipeline_accumulation_result_mask(
         return;
     }
 
-    dither->pipeline_accumulation_result_mask_size = 0U;
+    dither->pipeline_accumulation_result_mask_size = 0u;
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
@@ -3584,7 +3584,7 @@ sixel_dither_set_pipeline_accumulation_result_mask(
     }
 
     sixel_dither_release_pipeline_accumulation_result_mask(dither);
-    if (mask == NULL || mask_size == 0U) {
+    if (mask == NULL || mask_size == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
 
@@ -3601,11 +3601,11 @@ sixel_dither_get_pipeline_accumulation_result_mask(
     size_t *mask_size)
 {
     if (mask_size != NULL) {
-        *mask_size = 0U;
+        *mask_size = 0u;
     }
     if (dither == NULL ||
             dither->pipeline_accumulation_result_mask == NULL ||
-            dither->pipeline_accumulation_result_mask_size == 0U) {
+            dither->pipeline_accumulation_result_mask_size == 0u) {
         return NULL;
     }
     if (mask_size != NULL) {
@@ -3623,8 +3623,8 @@ sixel_dither_clear_pipeline_accumulation_result_rgb(
         return;
     }
 
-    dither->pipeline_accumulation_result_rgb_size = 0U;
-    dither->pipeline_accumulation_index_count = 0U;
+    dither->pipeline_accumulation_result_rgb_size = 0u;
+    dither->pipeline_accumulation_index_count = 0u;
 }
 
 SIXEL_INTERNAL_API void
@@ -3635,14 +3635,14 @@ sixel_dither_expand_pipeline_accumulation_indexes(sixel_dither_t *dither)
 
     pixels = dither->pipeline_accumulation_result_rgb;
     index = dither->pipeline_accumulation_index_count;
-    dither->pipeline_accumulation_result_rgb_size = index * 3U;
-    dither->pipeline_accumulation_index_count = 0U;
+    dither->pipeline_accumulation_result_rgb_size = index * 3u;
+    dither->pipeline_accumulation_index_count = 0u;
     /* Expand backwards in the reserved allocation so the source indexes
      * survive a failed GPU attempt without another allocation or lookup. */
     while (index != 0) {
         --index;
-        memcpy(pixels + index * 3U,
-            dither->pipeline_accumulation_wire + pixels[index] * 3U, 3U);
+        memcpy(pixels + index * 3u,
+            dither->pipeline_accumulation_wire + pixels[index] * 3u, 3u);
     }
 }
 
@@ -3660,20 +3660,20 @@ sixel_dither_set_pipeline_accumulation_result_rgb(
     size_t color_index;
 
     status = SIXEL_FALSE;
-    rgb_size = 0U;
-    index = 0U;
-    color_index = 0U;
+    rgb_size = 0u;
+    index = 0u;
+    color_index = 0u;
     if (dither == NULL || indexes == NULL || palette == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (index_count == 0U || palette_count == 0U) {
+    if (index_count == 0u || palette_count == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (index_count > SIZE_MAX / 3U) {
+    if (index_count > SIZE_MAX / 3u) {
         return SIXEL_BAD_INTEGER_OVERFLOW;
     }
 
-    rgb_size = index_count * 3U;
+    rgb_size = index_count * 3u;
     status = sixel_dither_ensure_pipeline_accumulation_result_rgb(
         dither,
         rgb_size);
@@ -3681,27 +3681,27 @@ sixel_dither_set_pipeline_accumulation_result_rgb(
         return status;
     }
 
-    dither->pipeline_accumulation_index_count = 0U;
+    dither->pipeline_accumulation_index_count = 0u;
     if (dither->pipeline_accumulation_metal &&
             palette_count <= SIXEL_PALETTE_MAX) {
         memcpy(dither->pipeline_accumulation_result_rgb, indexes, index_count);
-        memcpy(dither->pipeline_accumulation_wire, palette, palette_count * 3U);
+        memcpy(dither->pipeline_accumulation_wire, palette, palette_count * 3u);
         for (index = palette_count; index < SIXEL_PALETTE_MAX; ++index)
-            memcpy(dither->pipeline_accumulation_wire + index * 3U, palette,
-                3U);
-        dither->pipeline_accumulation_result_rgb_size = 0U;
+            memcpy(dither->pipeline_accumulation_wire + index * 3u, palette,
+                3u);
+        dither->pipeline_accumulation_result_rgb_size = 0u;
         dither->pipeline_accumulation_index_count = index_count;
         return SIXEL_OK;
     }
 
-    for (index = 0U; index < index_count; ++index) {
+    for (index = 0u; index < index_count; ++index) {
         color_index = (size_t)indexes[index];
         if (color_index >= palette_count) {
-            color_index = 0U;
+            color_index = 0u;
         }
-        memcpy(dither->pipeline_accumulation_result_rgb + index * 3U,
-               palette + color_index * 3U,
-               3U);
+        memcpy(dither->pipeline_accumulation_result_rgb + index * 3u,
+               palette + color_index * 3u,
+               3u);
     }
 
     dither->pipeline_accumulation_result_rgb_size = rgb_size;
@@ -3715,11 +3715,11 @@ sixel_dither_get_pipeline_accumulation_result_rgb(
     size_t *rgb_size)
 {
     if (rgb_size != NULL) {
-        *rgb_size = 0U;
+        *rgb_size = 0u;
     }
     if (dither == NULL ||
             dither->pipeline_accumulation_result_rgb == NULL ||
-            dither->pipeline_accumulation_result_rgb_size == 0U) {
+            dither->pipeline_accumulation_result_rgb_size == 0u) {
         return NULL;
     }
     if (rgb_size != NULL) {
@@ -3835,8 +3835,8 @@ sixel_dither_apply_record_init(sixel_dither_t *dither)
     dither->frame_context.loop_no = 0;
     dither->frame_context.multiframe = 0;
     dither->frame_context.valid = 0;
-    dither->apply_count = 0UL;
-    dither->apply_success_count = 0UL;
+    dither->apply_count = 0uL;
+    dither->apply_success_count = 0uL;
     dither->last_apply_status = SIXEL_FALSE;
     dither->last_apply_depth = 0;
 }
@@ -3923,7 +3923,7 @@ sixel_dither_extract_alpha_u8(unsigned char const *pixel, int pixelformat)
     case SIXEL_PIXELFORMAT_AG88:
         return pixel[0];
     default:
-        return 0xffU;
+        return 0xffu;
     }
 }
 
@@ -3935,10 +3935,10 @@ sixel_dither_blend_channel_u8(unsigned char source,
     unsigned int blended;
 
     blended = (unsigned int)source * (unsigned int)alpha
-            + (unsigned int)background * (255U - (unsigned int)alpha)
-            + 127U;
+            + (unsigned int)background * (255u - (unsigned int)alpha)
+            + 127u;
 
-    return (unsigned char)(blended / 255U);
+    return (unsigned char)(blended / 255u);
 }
 
 static unsigned char
@@ -3946,12 +3946,12 @@ sixel_dither_background_gray_u8(unsigned char const *background)
 {
     unsigned int luma;
 
-    luma = 299U * (unsigned int)background[0]
-         + 587U * (unsigned int)background[1]
-         + 114U * (unsigned int)background[2]
-         + 500U;
+    luma = 299u * (unsigned int)background[0]
+         + 587u * (unsigned int)background[1]
+         + 114u * (unsigned int)background[2]
+         + 500u;
 
-    return (unsigned char)(luma / 1000U);
+    return (unsigned char)(luma / 1000u);
 }
 
 static SIXELSTATUS
@@ -3969,14 +3969,14 @@ sixel_dither_preblend_alpha_inplace(unsigned char *pixels,
         return SIXEL_BAD_ARGUMENT;
     }
 
-    index = 0U;
+    index = 0u;
     bg_gray = sixel_dither_background_gray_u8(background);
     pixel = pixels;
     switch (pixelformat) {
     case SIXEL_PIXELFORMAT_RGBA8888:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[3];
-            if (alpha != 0xffU) {
+            if (alpha != 0xffu) {
                 pixel[0] = sixel_dither_blend_channel_u8(pixel[0],
                                                          background[0],
                                                          alpha);
@@ -3991,9 +3991,9 @@ sixel_dither_preblend_alpha_inplace(unsigned char *pixels,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_ARGB8888:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[0];
-            if (alpha != 0xffU) {
+            if (alpha != 0xffu) {
                 pixel[1] = sixel_dither_blend_channel_u8(pixel[1],
                                                          background[0],
                                                          alpha);
@@ -4008,9 +4008,9 @@ sixel_dither_preblend_alpha_inplace(unsigned char *pixels,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_BGRA8888:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[3];
-            if (alpha != 0xffU) {
+            if (alpha != 0xffu) {
                 pixel[0] = sixel_dither_blend_channel_u8(pixel[0],
                                                          background[2],
                                                          alpha);
@@ -4025,9 +4025,9 @@ sixel_dither_preblend_alpha_inplace(unsigned char *pixels,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_ABGR8888:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[0];
-            if (alpha != 0xffU) {
+            if (alpha != 0xffu) {
                 pixel[1] = sixel_dither_blend_channel_u8(pixel[1],
                                                          background[2],
                                                          alpha);
@@ -4042,9 +4042,9 @@ sixel_dither_preblend_alpha_inplace(unsigned char *pixels,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_GA88:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[1];
-            if (alpha != 0xffU) {
+            if (alpha != 0xffu) {
                 pixel[0] = sixel_dither_blend_channel_u8(pixel[0],
                                                          bg_gray,
                                                          alpha);
@@ -4053,9 +4053,9 @@ sixel_dither_preblend_alpha_inplace(unsigned char *pixels,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_AG88:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[0];
-            if (alpha != 0xffU) {
+            if (alpha != 0xffu) {
                 pixel[1] = sixel_dither_blend_channel_u8(pixel[1],
                                                          bg_gray,
                                                          alpha);
@@ -4088,13 +4088,13 @@ sixel_dither_composite_alpha_to_rgb(unsigned char *dst,
         return SIXEL_BAD_ARGUMENT;
     }
 
-    index = 0U;
+    index = 0u;
     bg_gray = sixel_dither_background_gray_u8(background);
     pixel = src;
     output = dst;
     switch (pixelformat) {
     case SIXEL_PIXELFORMAT_RGBA8888:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[3];
             output[0] = sixel_dither_blend_channel_u8(pixel[0],
                                                       background[0],
@@ -4110,7 +4110,7 @@ sixel_dither_composite_alpha_to_rgb(unsigned char *dst,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_ARGB8888:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[0];
             output[0] = sixel_dither_blend_channel_u8(pixel[1],
                                                       background[0],
@@ -4126,7 +4126,7 @@ sixel_dither_composite_alpha_to_rgb(unsigned char *dst,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_BGRA8888:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[3];
             output[0] = sixel_dither_blend_channel_u8(pixel[2],
                                                       background[0],
@@ -4142,7 +4142,7 @@ sixel_dither_composite_alpha_to_rgb(unsigned char *dst,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_ABGR8888:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[0];
             output[0] = sixel_dither_blend_channel_u8(pixel[3],
                                                       background[0],
@@ -4158,7 +4158,7 @@ sixel_dither_composite_alpha_to_rgb(unsigned char *dst,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_GA88:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[1];
             gray = sixel_dither_blend_channel_u8(pixel[0], bg_gray, alpha);
             output[0] = gray;
@@ -4169,7 +4169,7 @@ sixel_dither_composite_alpha_to_rgb(unsigned char *dst,
         }
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_AG88:
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             alpha = pixel[0];
             gray = sixel_dither_blend_channel_u8(pixel[1], bg_gray, alpha);
             output[0] = gray;
@@ -4331,9 +4331,9 @@ sixel_dither_icc_palette(sixel_palette_t **out, sixel_dither_t *dither)
     status = dither->palette->vtbl->get_entries_float32(dither->palette,
                                                         &view);
     if (SIXEL_FAILED(status)) return status;
-    channels = (size_t)view.entry_count * 3U;
+    channels = (size_t)view.entry_count * 3u;
     if (view.entries == NULL || view.entry_count > SIXEL_PALETTE_MAX ||
-            view.depth != (int)(3U * sizeof(float)) ||
+            view.depth != (int)(3u * sizeof(float)) ||
             view.entries_size < channels * sizeof(float)) {
         return SIXEL_BAD_INPUT;
     }
@@ -4343,7 +4343,7 @@ sixel_dither_icc_palette(sixel_palette_t **out, sixel_dither_t *dither)
     if (SIXEL_FAILED(status)) return status;
     for (i = 0; i < channels; ++i) {
         bytes[i] = sixel_pixelformat_float_channel_to_byte(
-            SIXEL_PIXELFORMAT_RGBFLOAT32, (int)(i % 3U), coords[i]);
+            SIXEL_PIXELFORMAT_RGBFLOAT32, (int)(i % 3u), coords[i]);
     }
     status = sixel_palette_create_from_factory(out, dither->allocator);
     if (SIXEL_FAILED(status)) return status;
@@ -4508,7 +4508,7 @@ sixel_dither_apply_palette(
     }
     sixel_dither_clear_pipeline_accumulation_result_mask(dither);
     sixel_dither_clear_pipeline_accumulation_result_rgb(dither);
-    dither->apply_count += 1UL;
+    dither->apply_count += 1uL;
 
     palette = dither->palette;
     if (palette == NULL) {
@@ -4535,13 +4535,13 @@ sixel_dither_apply_palette(
     }
     source_pixelformat = dither->pixelformat;
     palette_entry_limit = (int)entries_view.entry_count;
-    palette_entry_capacity = 0U;
+    palette_entry_capacity = 0u;
     if (entries_view.depth > 0) {
         palette_entry_capacity =
             entries_view.entries_size / (size_t)entries_view.depth;
     }
-    source_depth = 0U;
-    index = 0U;
+    source_depth = 0u;
+    index = 0u;
     dither_policy = NULL;
     supports_parallel_bands = 0;
     float_backend_available = 0;
@@ -4619,9 +4619,9 @@ sixel_dither_apply_palette(
         transparent_mask_owned = 0;
     } else if (dither->keycolor >= 0
             && sixel_dither_pixelformat_has_alpha(source_pixelformat)
-            && total_pixels > 0U) {
+            && total_pixels > 0u) {
         source_depth = (size_t)sixel_helper_compute_depth(source_pixelformat);
-        if (source_depth == 0U) {
+        if (source_depth == 0u) {
             sixel_helper_set_additional_message(
                 "sixel_dither_apply_palette: invalid source depth.");
             status = SIXEL_BAD_ARGUMENT;
@@ -4639,11 +4639,11 @@ sixel_dither_apply_palette(
         memset(transparent_mask, 0, total_pixels);
         transparent_mask_owned = 1;
         keycolor_for_mask = dither->keycolor;
-        for (index = 0U; index < total_pixels; ++index) {
+        for (index = 0u; index < total_pixels; ++index) {
             if (sixel_dither_extract_alpha_u8(
                     pixels + index * source_depth,
-                    source_pixelformat) == 0U) {
-                transparent_mask[index] = 1U;
+                    source_pixelformat) == 0u) {
+                transparent_mask[index] = 1u;
                 apply_transparent_mask = 1;
             }
         }
@@ -4767,7 +4767,7 @@ sixel_dither_apply_palette(
                && prefer_float_pipeline) {
         input_pixels = pixels;
     } else {
-        normalized_size = (size_t)width * (size_t)height * 3U;
+        normalized_size = (size_t)width * (size_t)height * 3u;
         normalized_pixels
             = (unsigned char *)sixel_allocator_malloc(dither->allocator,
                                                       normalized_size);
@@ -4807,7 +4807,7 @@ sixel_dither_apply_palette(
     }
     if (prefer_float_pipeline
         && pipeline_pixelformat == SIXEL_PIXELFORMAT_RGB888
-        && total_pixels > 0U) {
+        && total_pixels > 0u) {
         status = sixel_dither_promote_rgb888_to_float32(
             &float_pipeline_pixels,
             input_pixels,
@@ -4868,14 +4868,14 @@ sixel_dither_apply_palette(
         /* The frame is staged as linear sRGB. Workers may share it with
          * the next palette job, so convert only application-owned storage. */
         if (!prefer_float_pipeline || float_channels != 3 ||
-                total_pixels > SIZE_MAX / (3U * sizeof(float))) {
+                total_pixels > SIZE_MAX / (3u * sizeof(float))) {
             sixel_helper_set_additional_message(
                 "-W icc requires float32 palette application.");
             status = SIXEL_BAD_ARGUMENT;
             goto end;
         }
         if (!owns_float_pipeline) {
-            float_size = total_pixels * 3U * sizeof(float);
+            float_size = total_pixels * 3u * sizeof(float);
             float_pipeline_pixels = sixel_allocator_malloc(dither->allocator,
                                                            float_size);
             if (float_pipeline_pixels == NULL) {
@@ -4898,13 +4898,13 @@ sixel_dither_apply_palette(
              * so the offset does not include the profile's own A2B/B2A
              * asymmetry. */
             target_pixels = sixel_allocator_malloc(dither->allocator,
-                total_pixels * 3U * sizeof(float));
+                total_pixels * 3u * sizeof(float));
             if (target_pixels == NULL) {
                 status = SIXEL_BAD_ALLOCATION;
                 goto end;
             }
             memcpy(target_pixels, float_pipeline_pixels,
-                   total_pixels * 3U * sizeof(float));
+                   total_pixels * 3u * sizeof(float));
             status = sixel_target_color_map_rgbf32(dither->target_color,
                 target_pixels, total_pixels, SIXEL_COLORSPACE_SRGB_LINEAR,
                 dither->pipeline_transparent_mask,
@@ -4942,21 +4942,21 @@ sixel_dither_apply_palette(
         if (!prefer_float_pipeline ||
                 !SIXEL_WORKFORMAT_IS_FLOAT32(pipeline_pixelformat) ||
                 sixel_helper_compute_depth(pipeline_pixelformat) !=
-                    (int)(3U * sizeof(float)) ||
-                total_pixels > SIZE_MAX / (3U * sizeof(float))) {
+                    (int)(3u * sizeof(float)) ||
+                total_pixels > SIZE_MAX / (3u * sizeof(float))) {
             sixel_helper_set_additional_message(
                 "-U diffusion=aim requires RGB float32 diffusion.");
             status = SIXEL_BAD_ARGUMENT;
             goto end;
         }
         target_offset = sixel_allocator_malloc(dither->allocator,
-            total_pixels * 3U * sizeof(float));
+            total_pixels * 3u * sizeof(float));
         if (target_offset == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
         if (target_pixels != NULL) {
-            for (target_index = 0U; target_index < total_pixels * 3U;
+            for (target_index = 0u; target_index < total_pixels * 3u;
                     ++target_index) {
                 target_offset[target_index] = target_pixels[target_index]
                     - ((float const *)(void const *)input_pixels)
@@ -4980,7 +4980,7 @@ sixel_dither_apply_palette(
         if (target_nonzero) {
             /* Borrowed by every band through the execution view. */
             dither->pipeline_target_offset = target_offset;
-            dither->pipeline_target_offset_size = total_pixels * 3U;
+            dither->pipeline_target_offset_size = total_pixels * 3u;
             dither->pipeline_last_target_offset = 1;
         }
     }
@@ -5043,7 +5043,7 @@ sixel_dither_apply_palette(
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    palette_entry_capacity = 0U;
+    palette_entry_capacity = 0u;
     if (entries_view.depth > 0) {
         palette_entry_capacity =
             entries_view.entries_size / (size_t)entries_view.depth;
@@ -5108,23 +5108,23 @@ sixel_dither_apply_palette(
             gpu_request.sixdelta_comparison_palette =
                 dither->pipeline_6delta_hls_bytes;
             gpu_request.sixdelta_comparison_palette_size =
-                (size_t)dither->pipeline_6delta_hls_count * 3U;
+                (size_t)dither->pipeline_6delta_hls_count * 3u;
         } else if (dither->pipeline_6delta_rgb101 &&
                 entries_view.entries != NULL && entries_view.depth == 3 &&
                 gpu_request.ncolors > 0 &&
                 gpu_request.ncolors <= SIXEL_PALETTE_MAX &&
                 entries_view.entries_size >=
-                    (size_t)gpu_request.ncolors * 3U) {
+                    (size_t)gpu_request.ncolors * 3u) {
             for (gpu_palette_byte = 0;
-                    gpu_palette_byte < (size_t)gpu_request.ncolors * 3U;
+                    gpu_palette_byte < (size_t)gpu_request.ncolors * 3u;
                     ++gpu_palette_byte) {
                 gpu_comparison_palette[gpu_palette_byte] = (unsigned char)(
-                    (((entries_view.entries[gpu_palette_byte] * 100U + 127U)
-                        / 255U) * 255U + 50U) / 100U);
+                    (((entries_view.entries[gpu_palette_byte] * 100u + 127u)
+                        / 255u) * 255u + 50u) / 100u);
             }
             gpu_request.sixdelta_comparison_palette = gpu_comparison_palette;
             gpu_request.sixdelta_comparison_palette_size =
-                (size_t)gpu_request.ncolors * 3U;
+                (size_t)gpu_request.ncolors * 3u;
         }
         gpu_request.lut_policy = dither->lut_policy;
         status = sixel_dither_get_lookup_configuration(dither,
@@ -5145,7 +5145,7 @@ sixel_dither_apply_palette(
         gpu_request.transparent_mask =
             apply_transparent_mask != 0 ? transparent_mask : NULL;
         gpu_request.transparent_mask_size =
-            apply_transparent_mask != 0 ? total_pixels : 0U;
+            apply_transparent_mask != 0 ? total_pixels : 0u;
         gpu_request.transparent_keycolor = keycolor_for_mask;
         resolve_rgbf32_none = dither->pipeline_6delta_enabled &&
             pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
@@ -5463,8 +5463,8 @@ sixel_dither_apply_palette(
         apply_transparent_mask && transparent_mask != NULL &&
         keycolor_for_mask >= 0 &&
         keycolor_for_mask < SIXEL_PALETTE_MAX) {
-        for (index = 0U; index < total_pixels; ++index) {
-            if (transparent_mask[index] != 0U) {
+        for (index = 0u; index < total_pixels; ++index) {
+            if (transparent_mask[index] != 0u) {
                 dest[index] = (sixel_index_t)keycolor_for_mask;
             }
         }
@@ -5537,7 +5537,7 @@ end:
         }
         dither->last_apply_status = status;
         if (status == SIXEL_OK) {
-            dither->apply_success_count += 1UL;
+            dither->apply_success_count += 1uL;
         }
         if (normalized_pixels != NULL) {
             sixel_allocator_free(dither->allocator, normalized_pixels);

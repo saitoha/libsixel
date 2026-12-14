@@ -106,7 +106,7 @@ test_gpupal_0026_ordered_delta_history(int argc, char **argv)
     }
     for (phase = 0; phase < 9; ++phase) {
         ordered_state_init(&fixture, 33, phase / 3);
-        threshold = phase % 3 == 0 ? 0U : phase % 3 == 1 ? 8U : 48U;
+        threshold = phase % 3 == 0 ? 0u : phase % 3 == 1 ? 8u : 48u;
         /* Invalidating history must force a fresh paint. Subsequent
          * frames again combine guaranteed keeps with changing pixels. */
         if (phase == 5) {

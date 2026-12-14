@@ -126,7 +126,7 @@ delta_compare_pixel_test(int method, int native, int gpu, int gate)
         colors[3] -= 2;
     }
     if (gate == 4 || gate == 5) retained[0] += 2;
-    threshold = gate == 4 || gate == 5 ? 3U : 0U;
+    threshold = gate == 4 || gate == 5 ? 3u : 0u;
     if (gate >= 7) threshold = 48;
     expected_index = gate == 7 || gate == 9 ||
         gate == 2 || gate == 3 || gate == 4 ? 2 : 1;

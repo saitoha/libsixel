@@ -35,6 +35,8 @@ function report(path, line) {
          line ~ /^#!.*(^|[^[:alnum:]_])(sh|bash|dash|zsh|ksh)([[:space:]]|$)/)) {
         number = 1
         while (status > 0) {
+            # This quoted path names the bindings source directory.
+            gsub(/"\$src_root\/python"/, "", line)
             if (line !~ /^[[:space:]]*#/ &&
                 line ~ /(^|[^[:alnum:]_.-])(python([0-9]+(\.[0-9]+)*|w)?(\.exe)?|py\.exe)([^[:alnum:]_.-]|$)|\.pyw?([^[:alnum:]_.-]|$)|\$\{?[[:alnum:]_]*PYTHON[[:alnum:]_]*/)
                 report(path, ":" number)

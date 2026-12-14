@@ -30,7 +30,7 @@ test_parallel_float_0010(int argc, char **argv)
 
     (void)argc;
     (void)argv;
-    size = 131073U * 3U * sizeof(float);
+    size = 131073u * 3u * sizeof(float);
     pixels = malloc(size);
     serial = malloc(size);
     if (pixels == NULL || serial == NULL) {

@@ -9623,6 +9623,8 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/sh/staticcheck-hdr-exposure-rounding.sh \
     _static/awk/c-octal-escape-boundary.awk \
     _static/sh/staticcheck-c-octal-escape-boundary.sh \
+    _static/awk/c-unsigned-literal-suffix.awk \
+    _static/sh/staticcheck-c-unsigned-literal-suffix.sh \
     _static/awk/c-size-format.awk \
     _static/sh/staticcheck-c-size-format.sh \
     _static/awk/c-test-skip-branches.awk \

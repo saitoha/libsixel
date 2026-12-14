@@ -139,7 +139,7 @@ test_fh_aux_memory(int resolution, int refine)
      * for the object and palette. Even boundary bits exceed that margin.
      * Count allocations, not elapsed time or private structure fields. */
     grid = (size_t)resolution * resolution * resolution;
-    limit = grid * 13U + 16384U;
+    limit = grid * 13u + 16384u;
     if (sixel_allocator_new(&allocator, fh_counted_malloc, NULL, NULL, NULL)
             != SIXEL_OK ||
             sixel_lookup_fhedt_8bit_create(allocator, &lookup) != SIXEL_OK ||

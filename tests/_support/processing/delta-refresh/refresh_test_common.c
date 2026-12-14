@@ -164,7 +164,7 @@ test_delta_refresh(int mode)
     sixel_frame_t *frame;
     refresh_output_t out;
     unsigned char pixels[130 * 77 * 3];
-    size_t const paint_counts[] = {10010U, 2497U, 2502U, 2493U, 2518U};
+    size_t const paint_counts[] = {10010u, 2497u, 2502u, 2493u, 2518u};
     uint32_t seen[128];
     uint32_t cycle[4][128];
     unsigned char canary[sizeof(sixel_frame_t *)];
@@ -184,31 +184,31 @@ test_delta_refresh(int mode)
     if (mode >= 2 && mode <= 5) {
         /* A restart without valid history selects nothing; frame zero. */
         sixel_delta_refresh_prepare(&state, 128, 128, 0, 0, 4, 0);
-        DR_REQUIRE(state.selected_pixels == 0U);
-        DR_REQUIRE(state.refresh_next_frame == 0U);
+        DR_REQUIRE(state.selected_pixels == 0u);
+        DR_REQUIRE(state.refresh_next_frame == 0u);
         refresh_commit(&state);
         if (mode == 2) {
-            for (tick = 1U; tick <= 4U; ++tick) {
+            for (tick = 1u; tick <= 4u; ++tick) {
                 sixel_delta_refresh_prepare(&state, 128, 128, 0, 0, 4, 1);
                 DR_REQUIRE(state.refresh_next_frame == tick);
-                DR_REQUIRE(state.selected_pixels == 4096U);
-                for (i = 0; i < 128U; ++i) {
-                    DR_REQUIRE((seen[i] & state.mask.cells[i]) == 0U);
+                DR_REQUIRE(state.selected_pixels == 4096u);
+                for (i = 0; i < 128u; ++i) {
+                    DR_REQUIRE((seen[i] & state.mask.cells[i]) == 0u);
                     seen[i] |= state.mask.cells[i];
                 }
                 refresh_commit(&state);
             }
-            for (i = 0; i < 128U; ++i) DR_REQUIRE(seen[i] == UINT32_MAX);
+            for (i = 0; i < 128u; ++i) DR_REQUIRE(seen[i] == UINT32_MAX);
         } else if (mode == 3) {
             /* The second period repeats the first period's phase order. */
-            for (tick = 1U; tick <= 8U; ++tick) {
+            for (tick = 1u; tick <= 8u; ++tick) {
                 sixel_delta_refresh_prepare(&state, 128, 128, 0, 0, 4, 1);
-                DR_REQUIRE(state.selected_pixels == 4096U);
-                if (tick <= 4U)
-                    memcpy(cycle[tick - 1U], state.mask.cells,
+                DR_REQUIRE(state.selected_pixels == 4096u);
+                if (tick <= 4u)
+                    memcpy(cycle[tick - 1u], state.mask.cells,
                         sizeof(cycle[0]));
                 else
-                    DR_REQUIRE(memcmp(cycle[tick - 5U], state.mask.cells,
+                    DR_REQUIRE(memcmp(cycle[tick - 5u], state.mask.cells,
                         sizeof(cycle[0])) == 0);
                 refresh_commit(&state);
             }
@@ -217,8 +217,8 @@ test_delta_refresh(int mode)
             sixel_delta_refresh_prepare(&state, 128, 128, 0, 0, 4, 1);
             memcpy(cycle[0], state.mask.cells, sizeof(cycle[0]));
             sixel_delta_refresh_prepare(&state, 128, 128, 0, 0, 4, 1);
-            DR_REQUIRE(state.refresh_next_frame == 1U);
-            DR_REQUIRE(state.selected_pixels == 4096U);
+            DR_REQUIRE(state.refresh_next_frame == 1u);
+            DR_REQUIRE(state.selected_pixels == 4096u);
             DR_REQUIRE(memcmp(cycle[0], state.mask.cells,
                 sizeof(cycle[0])) == 0);
         } else {
@@ -226,11 +226,11 @@ test_delta_refresh(int mode)
             refresh_commit(&state);
             /* Moving the rectangle restarts against valid history. */
             sixel_delta_refresh_prepare(&state, 128, 128, 1, 0, 4, 1);
-            DR_REQUIRE(state.refresh_next_frame == 0U);
-            DR_REQUIRE(state.selected_pixels == 16384U);
+            DR_REQUIRE(state.refresh_next_frame == 0u);
+            DR_REQUIRE(state.selected_pixels == 16384u);
             refresh_commit(&state);
             sixel_delta_refresh_prepare(&state, 128, 128, 1, 0, 4, 1);
-            DR_REQUIRE(state.selected_pixels == 4096U);
+            DR_REQUIRE(state.selected_pixels == 4096u);
         }
         ok = 1;
         goto end;
@@ -243,13 +243,13 @@ test_delta_refresh(int mode)
     DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_GPU_POLICY,
         mode == 7 ? "force" : "off") == SIXEL_OK);
     if (mode == 1) {
-        DR_REQUIRE(encoder->refresh_frames == 0U);
+        DR_REQUIRE(encoder->refresh_frames == 0u);
         DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
             "delta:T8:refresh=4") == SIXEL_OK);
-        DR_REQUIRE(encoder->refresh_frames == 4U);
+        DR_REQUIRE(encoder->refresh_frames == 4u);
         DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
             "delta:T8:J4") == SIXEL_OK);
-        DR_REQUIRE(encoder->refresh_frames == 4U);
+        DR_REQUIRE(encoder->refresh_frames == 4u);
         DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
             "delta:T8:J10001") != SIXEL_OK);
         DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
@@ -257,10 +257,10 @@ test_delta_refresh(int mode)
         /* Refresh applies to every dither, including error diffusion. */
         DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_DIFFUSION,
             "fs") == SIXEL_OK);
-        DR_REQUIRE(encoder->refresh_frames == 4U);
+        DR_REQUIRE(encoder->refresh_frames == 4u);
         DR_REQUIRE(sixel_encoder_setopt(encoder, SIXEL_OPTFLAG_UPDATE_POLICY,
             "delta") == SIXEL_OK);
-        DR_REQUIRE(encoder->refresh_frames == 0U);
+        DR_REQUIRE(encoder->refresh_frames == 0u);
         ok = 1;
         goto end;
     }
@@ -305,14 +305,14 @@ test_delta_refresh(int mode)
     }
     DR_REQUIRE(sixel_playback_options_init(&options, sizeof(options))
         == SIXEL_OK);
-    for (tick = 0U; tick <= 4U; ++tick) {
+    for (tick = 0u; tick <= 4u; ++tick) {
         memset(pixels, tick ? 108 : 102, sizeof(pixels));
         out.size = 0;
-        if (mode == 9 && tick == 1U) out.fail = 1;
+        if (mode == 9 && tick == 1u) out.fail = 1;
         status = sixel_playback_submit(playback, frame,
             SIXEL_PLAYBACK_WAIT, -1, &options);
         if (status == SIXEL_OK) status = sixel_playback_drain(playback, -1);
-        if (mode == 9 && tick == 1U) {
+        if (mode == 9 && tick == 1u) {
             DR_REQUIRE(status != SIXEL_OK);
             DR_REQUIRE(!encoder->accumulation_valid);
             DR_REQUIRE(!encoder->residual_state.refresh_valid);
@@ -322,31 +322,31 @@ test_delta_refresh(int mode)
         DR_REQUIRE(status == SIXEL_OK);
         expected = paint_counts[tick];
         DR_REQUIRE(encoder->residual_state.selected_pixels ==
-            (tick ? expected : 0U));
+            (tick ? expected : 0u));
         DR_REQUIRE(encoder->residual_state.refresh_frame == tick);
         if (mode == 11) {
             /* Check the initial paint and the refresh clock. The byte
              * palette's exact repaint pattern does not apply to RGB101. */
             DR_REQUIRE(encoder->residual_state.refresh_valid);
-            DR_REQUIRE(tick != 0U || out.painted == expected);
+            DR_REQUIRE(tick != 0u || out.painted == expected);
             continue;
         }
         DR_REQUIRE(out.painted == expected);
-        changed = 0U;
-        for (i = 0; i < 10010U; ++i) {
+        changed = 0u;
+        for (i = 0; i < 10010u; ++i) {
             /* Check positions as well as counts: a scaled tile has the same
              * histogram but leaves coherent blocks in a uniform fade. */
-            rank = sixel_bn64[(((i / 130U) + 17U) & 63U) * 64U +
-                              (((i % 130U) + 37U) & 63U)];
-            expected = rank < tick * 64U ? 107U : 102U;
-            DR_REQUIRE(encoder->accumulation_pixels[i * 3U] == expected);
-            if (encoder->accumulation_pixels[i * 3U] != 102) {
-                DR_REQUIRE(encoder->accumulation_pixels[i * 3U] == 107);
+            rank = sixel_bn64[(((i / 130u) + 17u) & 63u) * 64u +
+                              (((i % 130u) + 37u) & 63u)];
+            expected = rank < tick * 64u ? 107u : 102u;
+            DR_REQUIRE(encoder->accumulation_pixels[i * 3u] == expected);
+            if (encoder->accumulation_pixels[i * 3u] != 102) {
+                DR_REQUIRE(encoder->accumulation_pixels[i * 3u] == 107);
                 ++changed;
             }
         }
-        expected = 0U;
-        for (i = 1U; i <= tick; ++i) expected += paint_counts[i];
+        expected = 0u;
+        for (i = 1u; i <= tick; ++i) expected += paint_counts[i];
         DR_REQUIRE(changed == expected);
     }
     ok = 1;
@@ -363,9 +363,9 @@ end:
 int
 test_delta_refresh_periods(void)
 {
-    static unsigned int const periods[4] = {12U, 6U, 2U, 1U};
-    static unsigned int const invalid[4] = {10U, 6U, 2U, 1U};
-    static unsigned char const target[4] = {108U, 117U, 122U, 138U};
+    static unsigned int const periods[4] = {12u, 6u, 2u, 1u};
+    static unsigned int const invalid[4] = {10u, 6u, 2u, 1u};
+    static unsigned char const target[4] = {108u, 117u, 122u, 138u};
     sixel_encoder_t *encoder;
     sixel_output_t *output;
     sixel_frame_t *frame;
@@ -399,31 +399,31 @@ test_delta_refresh_periods(void)
     DR_REQUIRE(sixel_output_new(&output, refresh_write, &out, NULL)
         == SIXEL_OK);
     DR_REQUIRE(sixel_frame_new(&frame, NULL) == SIXEL_OK);
-    for (band = 0U; band < 4U; ++band) {
+    for (band = 0u; band < 4u; ++band) {
         DR_REQUIRE(sixel_encoder_invalidate_6delta_plane(encoder) == SIXEL_OK);
         painted[band] = 0;
-        for (tick = 0U; tick <= periods[band]; ++tick) {
-            memset(pixels, tick == 0U ? 102 : target[band], sizeof(pixels));
+        for (tick = 0u; tick <= periods[band]; ++tick) {
+            memset(pixels, tick == 0u ? 102 : target[band], sizeof(pixels));
             out.size = 0;
             DR_REQUIRE(sixel_frame_init_borrowed(frame, pixels, 64, 64,
                 SIXEL_PIXELFORMAT_RGB888, NULL, 0) == SIXEL_OK);
             DR_REQUIRE(sixel_encoder_encode_frame(encoder, frame, output)
                 == SIXEL_OK);
-            if (tick == 0U) continue;
-            if (tick == 1U && band < 2U)
+            if (tick == 0u) continue;
+            if (tick == 1u && band < 2u)
                 DR_REQUIRE(sixel_encoder_get_6delta_painted_pixels(encoder)
-                    == (band == 0U ? 384U : 704U));
+                    == (band == 0u ? 384u : 704u));
             painted[band] += sixel_encoder_get_6delta_painted_pixels(encoder);
-            for (i = 0; i < 4096U; ++i) {
+            for (i = 0; i < 4096u; ++i) {
                 if (tick == periods[band])
-                    DR_REQUIRE(encoder->accumulation_pixels[i * 3U] != 102U);
+                    DR_REQUIRE(encoder->accumulation_pixels[i * 3u] != 102u);
             }
         }
-        DR_REQUIRE(painted[band] == 4096U);
+        DR_REQUIRE(painted[band] == 4096u);
     }
     DR_REQUIRE(sixel_encoder_set_6delta_refresh_periods(encoder, NULL)
         == SIXEL_OK);
-    DR_REQUIRE(encoder->refresh_periods[3] == 0U);
+    DR_REQUIRE(encoder->refresh_periods[3] == 0u);
     ok = 1;
 end:
     sixel_frame_unref(frame);

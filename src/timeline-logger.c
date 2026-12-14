@@ -74,7 +74,7 @@ sixel_timeline_logger_thread_id(void)
 #elif SIXEL_ENABLE_THREADS
     return (unsigned long long)(uintptr_t)pthread_self();
 #else
-    return 0ULL;
+    return 0uLL;
 #endif
 }
 
@@ -90,7 +90,7 @@ sixel_timeline_logger_clear_frame_context_slots(
     for (index = 0;
          index < SIXEL_TIMELINE_LOGGER_FRAME_CONTEXT_SLOTS;
          ++index) {
-        logger->frame_contexts[index].thread_id = 0ULL;
+        logger->frame_contexts[index].thread_id = 0uLL;
         logger->frame_contexts[index].frame_no = -1;
         logger->frame_contexts[index].loop_no = -1;
         logger->frame_contexts[index].multiframe = 0;
@@ -169,7 +169,7 @@ sixel_timeline_logger_ref(sixel_timeline_logger_t *logger)
         return;
     }
     storage = (sixel_timeline_logger_storage_t *)logger;
-    (void)sixel_atomic_fetch_add_u32(&storage->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&storage->ref, 1u);
 }
 
 static void
@@ -207,8 +207,8 @@ sixel_timeline_logger_unref_vtbl(sixel_timeline_logger_t *logger)
         return;
     }
     storage = (sixel_timeline_logger_storage_t *)logger;
-    previous = sixel_atomic_fetch_sub_u32(&storage->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&storage->ref, 1u);
+    if (previous == 1u) {
         sixel_timeline_logger_destroy(storage);
     }
 }
@@ -312,7 +312,7 @@ sixel_timeline_logger_clear_frame_context_vtbl(
                                                                 thread_id,
                                                                 0);
     if (slot >= 0) {
-        storage->frame_contexts[slot].thread_id = 0ULL;
+        storage->frame_contexts[slot].thread_id = 0uLL;
         storage->frame_contexts[slot].frame_no = -1;
         storage->frame_contexts[slot].loop_no = -1;
         storage->frame_contexts[slot].multiframe = 0;
@@ -366,7 +366,7 @@ sixel_timeline_logger_new_with_writer(
     }
     memset(storage, 0, sizeof(*storage));
     storage->vtbl = &g_sixel_timeline_logger_vtbl;
-    storage->ref = 1U;
+    storage->ref = 1u;
     storage->allocator = allocator;
     sixel_allocator_ref(allocator);
     storage->writer = writer;

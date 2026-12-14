@@ -15,8 +15,8 @@ test_a_noise(unsigned int x, unsigned int y, unsigned int channel)
 {
     unsigned int phase;
 
-    phase = (x + channel * 67U + y * 236U) * 119U;
-    return 0.5f * ((float)(phase % 256U) / 128.0f - 1.0f);
+    phase = (x + channel * 67u + y * 236u) * 119u;
+    return 0.5f * ((float)(phase % 256u) / 128.0f - 1.0f);
 }
 #endif
 
@@ -67,15 +67,15 @@ test_a_dither_metal_float32_indexes(int argc, char **argv)
     for (i = 0; i < 6; ++i) {
         for (c = 0; c < 3; ++c) {
             noise = test_a_noise(i % 3, i / 3, c);
-            pixels[3U * i + c] = targets[i][c] - noise * (32.0f / 255.0f);
-            query[c] = pixels[3U * i + c] + noise * (32.0f / 255.0f);
+            pixels[3u * i + c] = targets[i][c] - noise * (32.0f / 255.0f);
+            query[c] = pixels[3u * i + c] + noise * (32.0f / 255.0f);
         }
         minimum = DBL_MAX;
         expected[i] = 0;
         for (k = 0; k < 5; ++k) {
             distance = 0.0;
             for (c = 0; c < 3; ++c) {
-                gap = (double)query[c] - (double)palette[3U * k + c];
+                gap = (double)query[c] - (double)palette[3u * k + c];
                 distance += gap * gap;
             }
             if (distance < minimum) {

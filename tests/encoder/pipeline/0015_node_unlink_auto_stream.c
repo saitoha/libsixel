@@ -10,5 +10,5 @@ test_node_unlink_0043(int argc, char **argv)
     (void)argc;
     (void)argv;
     return test_node_unlink_stream(SIXEL_ENCODEPOLICY_AUTO,
-        0xe0eb202eUL, 0x8d26026aUL);
+        0xe0eb202euL, 0x8d26026auL);
 }

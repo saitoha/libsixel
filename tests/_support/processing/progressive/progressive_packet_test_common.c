@@ -152,7 +152,7 @@ test_progressive_packet_case(int mode)
     PACKET_REQUIRE(sixel_decode_sequence_mapped(capture, capture_size, NULL,
         &decoded, &width, &height, &flags, &passes, allocator) == SIXEL_OK);
     PACKET_REQUIRE(width == request.width && height == request.height &&
-        passes == (mode == 69 ? 2U : 1U));
+        passes == (mode == 69 ? 2u : 1u));
     for (i = 0; i < count; ++i) {
         memset(expected, 0, sizeof(expected));
         if (paint[i]) {

@@ -81,7 +81,7 @@ test_vptree_metal_float32_indexes(int argc, char **argv)
         pixels[i][0] = 0.5f;
         pixels[i][1] = pixels[i][2] = 0.0f;
     }
-    rng = 7U;
+    rng = 7u;
     for (pass = 0; pass < 4; ++pass) {
         /* Overflow the repair list, cover a partial row, then check the
          * full 256-color table both after a rebuild and on reuse. */
@@ -90,13 +90,13 @@ test_vptree_metal_float32_indexes(int argc, char **argv)
         if (pass == 1 || pass == 2) {
             for (i = 0; i < max_colors; ++i) {
                 for (c = 0; c < 3; ++c) {
-                    rng = rng * 1664525U + 1013904223U;
+                    rng = rng * 1664525u + 1013904223u;
                     palette[i][c] = (float)(rng >> 8) * 0x1p-24f;
                 }
             }
             for (i = 0; i < count; ++i) {
                 for (c = 0; c < 3; ++c) {
-                    rng = rng * 1664525U + 1013904223U;
+                    rng = rng * 1664525u + 1013904223u;
                     pixels[i][c] = (float)(rng >> 8) * 0x1p-24f;
                 }
             }

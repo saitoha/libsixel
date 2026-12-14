@@ -18,7 +18,7 @@
 static float
 delaunay_test_sample(uint32_t *rng)
 {
-    *rng = *rng * 1664525U + 1013904223U;
+    *rng = *rng * 1664525u + 1013904223u;
     return (float)(*rng >> 8) * 0x1p-24f;
 }
 #endif
@@ -87,7 +87,7 @@ test_delaunay_metal_float32_indexes(int argc, char **argv)
     memset(&blue, 0, sizeof(blue));
     blue.bluenoise_size = 64;
     request.bluenoise_fp32_options = &blue;
-    rng = 37U;
+    rng = 37u;
     for (pass = 0; pass < (int)(sizeof(sizes) / sizeof(*sizes)); ++pass) {
         request.ncolors = prepare.reqcolor = sizes[pass];
         request.palette_float_size = sizeof(palette[0]) * sizes[pass];
@@ -132,7 +132,7 @@ test_delaunay_metal_float32_indexes(int argc, char **argv)
         for (method = 0; method < sizeof(methods) / sizeof(*methods);
                 ++method) {
             request.method_for_diffuse = methods[method];
-            if (method == 1U && pass != 2 && pass != 5) {
+            if (method == 1u && pass != 2 && pass != 5) {
                 /* Nonfinite colors are only admitted by the plain mapper. */
                 pixels[2][2] = 0.25f;
                 pixels[3][2] = 0.75f;

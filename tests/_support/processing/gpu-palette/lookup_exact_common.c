@@ -31,9 +31,9 @@ enum {
 static unsigned int
 gpupal_lookup_next(unsigned int *state)
 {
-    *state = (unsigned int)((uint64_t)*state * 1103515245U
-        + 12345U);
-    return (*state >> 16) & 0x7fffU;
+    *state = (unsigned int)((uint64_t)*state * 1103515245u
+        + 12345u);
+    return (*state >> 16) & 0x7fffu;
 }
 
 /* Random colors whose last entry repeats the first. */
@@ -45,13 +45,13 @@ gpupal_lookup_palette(unsigned char *palette, int ncolors, unsigned int seed)
 
     state = seed;
     for (index = 0; index < ncolors * 3; ++index) {
-        palette[index] = (unsigned char)(gpupal_lookup_next(&state) & 255U);
+        palette[index] = (unsigned char)(gpupal_lookup_next(&state) & 255u);
     }
     if (ncolors > 2) {
         memcpy(palette + (ncolors - 1) * 3, palette, 3);
     }
     if (ncolors == 129) {
-        memset(palette, 42, (size_t)ncolors * 3U);
+        memset(palette, 42, (size_t)ncolors * 3u);
     }
     memset(palette + ncolors * 3, 0, 3);
 }
@@ -84,7 +84,7 @@ gpupal_lookup_pixels(unsigned char *pixels, unsigned char const *palette,
                     break;
                 case 1:
                     pixels[pixel * 3 + channel] = (unsigned char)
-                        (gpupal_lookup_next(&state) & 255U);
+                        (gpupal_lookup_next(&state) & 255u);
                     break;
                 case 2:
                     pixels[pixel * 3 + channel] = palette[a * 3 + channel];
@@ -151,7 +151,7 @@ gpupal_lookup_apply(sixel_allocator_t *allocator,
     memset(&hooks, 0, sizeof(hooks));
     indexes = NULL;
     mask = NULL;
-    mask_size = 0U;
+    mask_size = 0u;
     status = sixel_dither_new(&dither, keep ? ncolors + 1 : ncolors,
                               allocator);
     if (SIXEL_FAILED(status)) {
@@ -175,10 +175,10 @@ gpupal_lookup_apply(sixel_allocator_t *allocator,
         sixel_dither_set_transparent(dither, ncolors);
         dither->keycolor_reserved = 1;
         sixel_dither_set_pipeline_accumulation_buffer_hint(dither,
-            retained, (size_t)GPUPAL_LOOKUP_PIXELS * 3U,
+            retained, (size_t)GPUPAL_LOOKUP_PIXELS * 3u,
             valid, (size_t)GPUPAL_LOOKUP_PIXELS,
             GPUPAL_LOOKUP_WIDTH, GPUPAL_LOOKUP_HEIGHT, 0, 0,
-            GPUPAL_LOOKUP_WIDTH, GPUPAL_LOOKUP_HEIGHT, ncolors, 1, 8U,
+            GPUPAL_LOOKUP_WIDTH, GPUPAL_LOOKUP_HEIGHT, ncolors, 1, 8u,
             SIXEL_6DELTA_ERROR_DIFFUSE);
         sixel_dither_set_pipeline_accumulation_result_enabled(dither, 1);
     }
@@ -230,10 +230,10 @@ gpupal_lookup_native_vptree(unsigned char const *palette, int ncolors,
             output->vtbl->shared_memory(output, &dest) != SIXEL_OK) {
         goto end;
     }
-    source = sixel_gpu_metal_allocate_frame_pixels(GPUPAL_LOOKUP_PIXELS * 3U,
+    source = sixel_gpu_metal_allocate_frame_pixels(GPUPAL_LOOKUP_PIXELS * 3u,
                                                    &storage, 1);
     if (source == NULL) goto end;
-    memcpy(source, pixels, GPUPAL_LOOKUP_PIXELS * 3U);
+    memcpy(source, pixels, GPUPAL_LOOKUP_PIXELS * 3u);
     memset(&request, 0, sizeof(request));
     request.policy = SIXEL_GPU_POLICY_FORCE;
     request.lut_policy = SIXEL_LUT_POLICY_VPTREE;
@@ -243,7 +243,7 @@ gpupal_lookup_native_vptree(unsigned char const *palette, int ncolors,
     request.height = GPUPAL_LOOKUP_HEIGHT;
     request.pixel_count = GPUPAL_LOOKUP_PIXELS;
     request.palette = palette;
-    request.palette_size = (size_t)ncolors * 3U;
+    request.palette_size = (size_t)ncolors * 3u;
     request.palette_depth = 3;
     request.ncolors = ncolors;
     request.method_for_diffuse = method;
@@ -315,7 +315,7 @@ gpu_lookup_exact_test(int argc, char **argv, int lookup)
     state = (unsigned int)ncolors;
     for (pixel = 0; pixel < GPUPAL_LOOKUP_PIXELS; ++pixel) {
         valid[pixel] = (unsigned char)
-            (gpupal_lookup_next(&state) % 4U != 0U);
+            (gpupal_lookup_next(&state) % 4u != 0u);
         if (pixel % 3 == 0) {
             memcpy(retained + pixel * 3, pixels + pixel * 3, 3);
         } else {

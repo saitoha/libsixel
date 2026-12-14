@@ -42,7 +42,7 @@ test_filter_0024_filter_dither_6delta_bluenoise(int argc, char **argv)
     dither = NULL;
     indexes = NULL;
     result_mask = NULL;
-    result_mask_size = 0U;
+    result_mask_size = 0u;
     result_value = -1;
     ok = 0;
     palette[0] = 255u;
@@ -117,7 +117,7 @@ test_filter_0024_filter_dither_6delta_bluenoise(int argc, char **argv)
     result_mask = sixel_dither_get_pipeline_accumulation_result_mask(
         dither,
         &result_mask_size);
-    if (result_mask != NULL && result_mask_size == 1U) {
+    if (result_mask != NULL && result_mask_size == 1u) {
         result_value = (int)result_mask[0];
     }
     if (indexes[0] != 0 || result_value != 1) {

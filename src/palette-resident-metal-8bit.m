@@ -498,18 +498,18 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
         }
         /* All sampling and application dispatches read the same input.
          * A different device or CPU view still uses the shared upload. */
-        rgb_bytes = 3U * (size_t)pixels;
+        rgb_bytes = 3u * (size_t)pixels;
         rgb_input = (__bridge id<MTLBuffer>)metal_input;
         if ([rgb_input device] != sixel_km_resident_device ||
                 [rgb_input contents] != rgb || [rgb_input length] < rgb_bytes)
             rgb_input = nil;
-        upload_bytes = rgb_input == nil ? rgb_bytes : 0U;
+        upload_bytes = rgb_input == nil ? rgb_bytes : 0u;
         status = SIXEL_BAD_ALLOCATION;
         if (!sixel_km_resident_storage(samples, pixels, geometry.colors,
-                heckbert, ward, body != NULL, upload_bytes != 0U))
+                heckbert, ward, body != NULL, upload_bytes != 0u))
             goto end;
         uploaded = 0.0;
-        if (upload_bytes != 0U) {
+        if (upload_bytes != 0u) {
             rgb_input = buffers[KM_RGB];
             uploaded = trace ? sixel_timer_monotonic() : 0.0;
             memcpy([rgb_input contents], rgb, upload_bytes);
@@ -734,7 +734,7 @@ sixel_palette_metal_resident(sixel_palette_resident_request_t const *request,
             *colors = result[0];
             memcpy(palette, result+2, 3*result[0]);
             memcpy(indices, buffers[KM_INDICES].contents, pixels);
-            result_bytes = (size_t)pixels + 3U * result[0];
+            result_bytes = (size_t)pixels + 3u * result[0];
         }
         if (trace) {
             sixel_trace_topic_message("palette_resident",

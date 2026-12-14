@@ -70,13 +70,13 @@ test_decoder_0007_decoder_ormode_parallel_request(int argc, char **argv)
         1,
         1,
         g_ormode_parallel_payload,
-        (int)(sizeof(g_ormode_parallel_payload) - 1U),
+        (int)(sizeof(g_ormode_parallel_payload) - 1u),
         g_ormode_parallel_payload,
         image,
         1,
         image->palette,
         NULL,
-        0U,
+        0u,
         NULL,
         NULL);
     if (status != SIXEL_FALSE) {
@@ -92,7 +92,7 @@ test_decoder_0007_decoder_ormode_parallel_request(int argc, char **argv)
             goto end;
         }
     }
-    for (n = 0; n < (size_t)image->width * (size_t)image->height * 4U; ++n) {
+    for (n = 0; n < (size_t)image->width * (size_t)image->height * 4u; ++n) {
         if (image->pixels.in_bytes[n] != 0) {
             fprintf(stderr, "declined request changed output byte %lu\n",
                     (unsigned long)n);

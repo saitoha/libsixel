@@ -389,8 +389,8 @@ sixel_lookup_fhedt_mix_u32_float32(uint32_t state, uint32_t value)
 {
     uint32_t mixed;
 
-    mixed = 0U;
-    mixed = sixel_lookup_fhedt_add_u32_low_float32(value, 0x9e3779b9U);
+    mixed = 0u;
+    mixed = sixel_lookup_fhedt_add_u32_low_float32(value, 0x9e3779b9u);
     mixed = sixel_lookup_fhedt_add_u32_low_float32(mixed, state << 6);
     mixed = sixel_lookup_fhedt_add_u32_low_float32(mixed, state >> 2);
     state ^= mixed;
@@ -478,7 +478,7 @@ sixel_lookup_fhedt_cache_hash_float32(size_t offset)
      */
     offset64 = (uint64_t)offset;
 
-    state = sixel_lookup_fhedt_mix_u32_float32(0x811c9dc5U,
+    state = sixel_lookup_fhedt_mix_u32_float32(0x811c9dc5u,
                                       (uint32_t)offset64);
     state = sixel_lookup_fhedt_mix_u32_float32(state,
                                       (uint32_t)(offset64 >> 32));
@@ -492,11 +492,11 @@ sixel_lookup_fhedt_cache_clear_float32(sixel_lookup_fhedt_cache_float32_t *cache
     size_t set;
     size_t way;
 
-    cache->signature = 0U;
+    cache->signature = 0u;
     cache->shared = NULL;
-    for (set = 0U; set < 16U; ++set) {
-        cache->sets[set].hand = 0U;
-        for (way = 0U; way < 4U; ++way) {
+    for (set = 0u; set < 16u; ++set) {
+        cache->sets[set].hand = 0u;
+        for (way = 0u; way < 4u; ++way) {
             cache->sets[set].key[way] = UINT32_MAX;
             cache->sets[set].value[way] = -1;
         }
@@ -693,8 +693,8 @@ sixel_lookup_fhedt_cache_get_float32(sixel_lookup_fhedt_cache_float32_t *cache,
     size_t way;
 
     key = sixel_lookup_fhedt_cache_hash_float32(offset);
-    set = (size_t)(key & 15U);
-    for (way = 0U; way < 4U; ++way) {
+    set = (size_t)(key & 15u);
+    for (way = 0u; way < 4u; ++way) {
         if (cache->sets[set].key[way] == key) {
             *value_out = cache->sets[set].value[way];
 
@@ -715,11 +715,11 @@ sixel_lookup_fhedt_cache_put_float32(sixel_lookup_fhedt_cache_float32_t *cache,
     size_t way;
 
     key = sixel_lookup_fhedt_cache_hash_float32(offset);
-    set = (size_t)(key & 15U);
+    set = (size_t)(key & 15u);
     way = cache->sets[set].hand;
     cache->sets[set].key[way] = key;
     cache->sets[set].value[way] = value;
-    cache->sets[set].hand = (uint8_t)((way + 1U) & 3U);
+    cache->sets[set].hand = (uint8_t)((way + 1u) & 3u);
 }
 
 uint32_t
@@ -738,7 +738,7 @@ sixel_lookup_fhedt_float32_signature(float const *palette,
     size_t total;
     size_t index;
 
-    hash = 0x811c9dc5U;
+    hash = 0x811c9dc5u;
     hash = sixel_lookup_fhedt_mix_u32_float32(hash, (uint32_t)resolution);
     hash = sixel_lookup_fhedt_mix_u32_float32(hash, (uint32_t)refine);
     hash = sixel_lookup_fhedt_mix_u32_float32(hash, (uint32_t)ncolors);
@@ -752,7 +752,7 @@ sixel_lookup_fhedt_float32_signature(float const *palette,
 
     hash = sixel_lookup_fhedt_mix_u32_float32(hash, (uint32_t)pixelformat);
     total = (size_t)ncolors * (size_t)depth;
-    for (index = 0U; index < total; ++index) {
+    for (index = 0u; index < total; ++index) {
         /* Extended values must not alias the clipped palette in caches. */
         memcpy(&bits, &palette[index], sizeof(bits));
         hash = sixel_lookup_fhedt_mix_u32_float32(hash, bits);
@@ -766,7 +766,7 @@ sixel_lookup_fhedt_float32_shared_signature(
     sixel_lookup_fhedt_shared_float32_t const *shared)
 {
     if (shared == NULL) {
-        return 0U;
+        return 0u;
     }
 
     return shared->signature;
@@ -846,8 +846,8 @@ sixel_lookup_fhedt_shared_unref_float32(sixel_allocator_t *allocator,
         return;
     }
 
-    previous = sixel_atomic_fetch_sub_u32(&shared->refcount, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&shared->refcount, 1u);
+    if (previous == 1u) {
         sixel_fence_acquire();
         sixel_lookup_fhedt_shared_destroy_float32(allocator, shared);
     }
@@ -860,7 +860,7 @@ sixel_lookup_fhedt_shared_ref_float32(sixel_lookup_fhedt_shared_float32_t *share
         return;
     }
 
-    sixel_atomic_fetch_add_u32(&shared->refcount, 1U);
+    sixel_atomic_fetch_add_u32(&shared->refcount, 1u);
 }
 
 static int
@@ -1563,7 +1563,7 @@ sixel_lookup_fhedt_create_pool_float32(
 
     request.threads = threads;
     request.queue_size = queue_depth;
-    request.workspace_size = 0U;
+    request.workspace_size = 0u;
     request.worker = worker;
     request.userdata = userdata;
     request.workspace_cleanup = NULL;
@@ -1825,8 +1825,8 @@ sixel_lookup_fhedt_mark_boundaries_float32(
     plane = (size_t)res * (size_t)res;
     total = (size_t)res * plane;
 
-    for (offset = 0; offset < (total + 7U) / 8U; ++offset) {
-        shared->boundary[offset] = 0U;
+    for (offset = 0; offset < (total + 7u) / 8u; ++offset) {
+        shared->boundary[offset] = 0u;
     }
 
     for (z = 0; z < res; ++z) {
@@ -1845,10 +1845,10 @@ sixel_lookup_fhedt_mark_boundaries_float32(
                     neighbor = sources[neighbor_offset];
                     if (neighbor != current) {
                         bit_index = offset;
-                        byte_index = bit_index / 8U;
+                        byte_index = bit_index / 8u;
                         shared->boundary[byte_index]
-                            |= (unsigned char)(1U
-                                               << (bit_index % 8U));
+                            |= (unsigned char)(1u
+                                               << (bit_index % 8u));
                         break;
                     }
                 }
@@ -1861,10 +1861,10 @@ sixel_lookup_fhedt_mark_boundaries_float32(
                     neighbor = sources[neighbor_offset];
                     if (neighbor != current) {
                         bit_index = offset;
-                        byte_index = bit_index / 8U;
+                        byte_index = bit_index / 8u;
                         shared->boundary[byte_index]
-                            |= (unsigned char)(1U
-                                               << (bit_index % 8U));
+                            |= (unsigned char)(1u
+                                               << (bit_index % 8u));
                         break;
                     }
                 }
@@ -1872,15 +1872,15 @@ sixel_lookup_fhedt_mark_boundaries_float32(
                     if (x + dx < 0 || x + dx >= res) {
                         continue;
                     }
-                    neighbor_offset = dx < 0 ? offset - 1U
-                                             : offset + 1U;
+                    neighbor_offset = dx < 0 ? offset - 1u
+                                             : offset + 1u;
                     neighbor = sources[neighbor_offset];
                     if (neighbor != current) {
                         bit_index = offset;
-                        byte_index = bit_index / 8U;
+                        byte_index = bit_index / 8u;
                         shared->boundary[byte_index]
-                            |= (unsigned char)(1U
-                                               << (bit_index % 8U));
+                            |= (unsigned char)(1u
+                                               << (bit_index % 8u));
                         break;
                     }
                 }
@@ -1928,7 +1928,7 @@ sixel_lookup_fhedt_float32_build(sixel_lookup_fhedt_float32_t *fhedt,
         return SIXEL_BAD_ALLOCATION;
     }
 
-    shared->refcount = 1U;
+    shared->refcount = 1u;
     shared->resolution = resolution;
     shared->refine = refine;
     shared->use_dist2 = use_dist2;
@@ -2005,7 +2005,7 @@ sixel_lookup_fhedt_float32_build(sixel_lookup_fhedt_float32_t *fhedt,
      * neighbor scan and allocation when that optional lookup is disabled. */
     if (refine != 0) {
         shared->boundary = (unsigned char *)sixel_allocator_malloc(
-            fhedt->allocator, (total + 7U) / 8U);
+            fhedt->allocator, (total + 7u) / 8u);
     }
     if ((shared->use_u16 && shared->indices16 == NULL)
         || (!shared->use_u16 && shared->indices8 == NULL)
@@ -2077,7 +2077,7 @@ sixel_lookup_fhedt_float32_build(sixel_lookup_fhedt_float32_t *fhedt,
         sixel_lookup_fhedt_mark_boundaries_float32(shared, sources);
     }
     if (shared->dist2 != NULL) {
-        for (offset = 0U; offset < total; ++offset) {
+        for (offset = 0u; offset < total; ++offset) {
             shared->dist2[offset] =
                 (float)*sixel_fhedt_distance_at(&distances, offset);
         }
@@ -2216,7 +2216,7 @@ sixel_lookup_fhedt_float32_configure(sixel_lookup_fhedt_float32_t *fhedt,
             || wcomp1 <= 0 || wcomp2 <= 0 || wcomp3 <= 0) {
         return SIXEL_BAD_ARGUMENT;
     }
-    for (index = 0; index < (size_t)ncolors * 3U; ++index) {
+    for (index = 0; index < (size_t)ncolors * 3u; ++index) {
         if (!isfinite(palette[index])) {
             return SIXEL_BAD_ARGUMENT;
         }
@@ -2310,10 +2310,10 @@ sixel_lookup_fhedt_boundary_bit_float32(
     size_t byte_index;
     size_t bit_index;
 
-    byte_index = offset / 8U;
-    bit_index = offset % 8U;
+    byte_index = offset / 8u;
+    bit_index = offset % 8u;
 
-    return (shared->boundary[byte_index] >> bit_index) & 1U;
+    return (shared->boundary[byte_index] >> bit_index) & 1u;
 }
 
 static int

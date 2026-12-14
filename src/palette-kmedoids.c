@@ -1759,7 +1759,7 @@ sixel_kmedoids_pair_seen_or_insert(uint64_t pair_key,
         return 0;
     }
     pair_state = sixel_kmedoids_mul_low64(pair_key,
-                                          11400714819323198485ULL);
+                                          11400714819323198485uLL);
     pair_slot = (unsigned int)(pair_state & (uint64_t)pair_mask);
     for (;;) {
         if (seen_generation[pair_slot] != seen_generation_id) {
@@ -2034,7 +2034,7 @@ sixel_kmedoids_insert_unique_hash_value(unsigned int value,
     }
 
     hash_state = sixel_kmedoids_mul_low64((uint64_t)value,
-                                          11400714819323198485ULL);
+                                          11400714819323198485uLL);
     hash_slot = (unsigned int)(hash_state & (uint64_t)mask);
     for (;;) {
         if (hash_table[hash_slot] == UINT_MAX) {
@@ -4256,9 +4256,9 @@ sixel_kmedoids_mul_low64(uint64_t left, uint64_t right)
     uint64_t cross;
     uint64_t high;
 
-    left_lo = left & 0xffffffffULL;
+    left_lo = left & 0xffffffffuLL;
     left_hi = left >> 32;
-    right_lo = right & 0xffffffffULL;
+    right_lo = right & 0xffffffffuLL;
     right_hi = right >> 32;
     low = left_lo * right_lo;
     cross = (uint64_t)(uint32_t)(left_lo * right_hi)
@@ -4284,13 +4284,13 @@ sixel_kmedoids_hash_keys(uint64_t key0,
 {
     uint64_t h;
 
-    h = 1469598103934665603ULL;
+    h = 1469598103934665603uLL;
     h ^= key0;
-    h = sixel_kmedoids_mul_low64(h, 1099511628211ULL);
+    h = sixel_kmedoids_mul_low64(h, 1099511628211uLL);
     h ^= key1;
-    h = sixel_kmedoids_mul_low64(h, 1099511628211ULL);
+    h = sixel_kmedoids_mul_low64(h, 1099511628211uLL);
     h ^= key2;
-    h = sixel_kmedoids_mul_low64(h, 1099511628211ULL);
+    h = sixel_kmedoids_mul_low64(h, 1099511628211uLL);
     return h;
 }
 
@@ -8508,7 +8508,7 @@ sixel_kmedoids_pick_sample_indices(unsigned int point_count,
         pick = sixel_kmedoids_rng_bounded(rng_state, index + 1u);
         exists = 0;
         hash_state = sixel_kmedoids_mul_low64((uint64_t)pick,
-                                              11400714819323198485ULL);
+                                              11400714819323198485uLL);
         hash_slot = (unsigned int)(hash_state & (uint64_t)mask);
         for (;;) {
             if (table[hash_slot] == UINT_MAX) {
@@ -8529,7 +8529,7 @@ sixel_kmedoids_pick_sample_indices(unsigned int point_count,
         indices[slot] = value;
 
         hash_state = sixel_kmedoids_mul_low64((uint64_t)value,
-                                              11400714819323198485ULL);
+                                              11400714819323198485uLL);
         hash_slot = (unsigned int)(hash_state & (uint64_t)mask);
         for (;;) {
             if (table[hash_slot] == UINT_MAX || table[hash_slot] == value) {
@@ -11198,7 +11198,7 @@ sixel_kmedoids_run_banditpam(double const *points,
             pair_key = ((uint64_t)slot << 32u) | (uint64_t)candidate;
             pair_state = sixel_kmedoids_mul_low64(
                 pair_key,
-                11400714819323198485ULL);
+                11400714819323198485uLL);
             pair_slot = (unsigned int)(pair_state & (uint64_t)pair_mask);
             pair_seen = 0;
             probe_count = 0u;
@@ -12416,7 +12416,7 @@ build_palette_kmedoids(unsigned char **result,
         for (slot = 0u; slot < k; ++slot) {
             weight_value = cluster_weights[slot];
             if (weight_value <= 0.0) {
-                merge_weights[slot] = 1ul;
+                merge_weights[slot] = 1uL;
                 merge_sums[slot * 3u + 0u] = 0.0;
                 merge_sums[slot * 3u + 1u] = 0.0;
                 merge_sums[slot * 3u + 2u] = 0.0;
@@ -12426,8 +12426,8 @@ build_palette_kmedoids(unsigned char **result,
                 merge_weights[slot] = ULONG_MAX;
             } else {
                 merge_weights[slot] = (unsigned long)(weight_value + 0.5);
-                if (merge_weights[slot] == 0ul) {
-                    merge_weights[slot] = 1ul;
+                if (merge_weights[slot] == 0uL) {
+                    merge_weights[slot] = 1uL;
                 }
             }
             for (channel = 0u; channel < 3u; ++channel) {

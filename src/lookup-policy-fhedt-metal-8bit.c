@@ -120,7 +120,7 @@ fhedt_metal_8bit_borrow(fhedt_metal_8bit_plan_t *plan)
                 plan->vulkan_constants,
                 sizeof(plan->vulkan_constants)) == 0 &&
             memcmp(fhedt_metal_8bit_idle.palette, plan->palette,
-                plan->count*3U) == 0;
+                plan->count*3u) == 0;
         device = fhedt_metal_8bit_idle.device;
         fhedt_metal_8bit_idle.device = NULL;
         fhedt_metal_8bit_idle.workspace = NULL;
@@ -153,7 +153,7 @@ fhedt_metal_8bit_recycle(fhedt_metal_8bit_plan_t *plan)
         sizeof(plan->constants));
     memcpy(fhedt_metal_8bit_idle.vulkan_constants, plan->vulkan_constants,
         sizeof(plan->vulkan_constants));
-    memcpy(fhedt_metal_8bit_idle.palette, plan->palette, plan->count*3U);
+    memcpy(fhedt_metal_8bit_idle.palette, plan->palette, plan->count*3u);
     plan->workspace = NULL;
     plan->valid = 0;
     (void)pthread_mutex_unlock(&fhedt_metal_8bit_idle_gate);
@@ -205,7 +205,7 @@ fhedt_metal_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
         view->program_format = "metal.lookup-native-rgb8.v1";
         view->logical_name = "fhedt";
         view->palette = plan->palette;
-        view->palette_size = plan->count * 3U;
+        view->palette_size = plan->count * 3u;
         view->ncolors = plan->count;
         view->constants = &plan->metal;
         view->constants_size = sizeof(plan->metal);
@@ -218,11 +218,11 @@ fhedt_metal_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunks = plan->chunks;
     view->chunk_count = sizeof(plan->chunks)/sizeof(*plan->chunks);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->workspace_size = plan->workspace_size;
     view->constants = &plan->fractional;
-    view->constants_size = plan->constants[0] == 0U
+    view->constants_size = plan->constants[0] == 0u
         ? sizeof(plan->fractional)
         : offsetof(fhedt_metal_8bit_metal_fractional_params_t, ordered_labels);
     view->build_passes = plan->passes;
@@ -334,7 +334,7 @@ fhedt_metal_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &fhedt_metal_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     fhedt_metal_8bit_plan_ref(self);
@@ -407,7 +407,7 @@ fhedt_metal_8bit_metal_fractional_build_compact(fhedt_metal_8bit_plan_t *plan,
     }
     params->planes = (uint32_t)planes;
     active = r * r * planes;
-    pack = params->refine != 0U;
+    pack = params->refine != 0u;
     /* After Y completes, Z can reuse the first grid for the packed flags. */
     first = pack && cells / 2 > active ? cells / 2 : active;
     plan->workspace_size = (r * planes + 256 + first + active)
@@ -454,7 +454,7 @@ fhedt_metal_8bit_metal_fractional_layout(fhedt_metal_8bit_plan_t *plan,
     for (i = 0; i < sizeof(fhedt_metal_8bit_chunks)
         / sizeof(*fhedt_metal_8bit_chunks); ++i)
         plan->chunks[i + 1] = fhedt_metal_8bit_chunks[i];
-    if (r != 256U) {
+    if (r != 256u) {
         fhedt_metal_8bit_metal_fractional_build_compact(plan, r, cells);
         return;
     }
@@ -464,7 +464,7 @@ fhedt_metal_8bit_metal_fractional_layout(fhedt_metal_8bit_plan_t *plan,
         ordered[i] = ((uint32_t)(plan->palette[3 * i + 2] >> shift) << 24) |
                      ((uint32_t)(plan->palette[3 * i + 1] >> shift) << 16) |
                      ((uint32_t)(plan->palette[3 * i] >> shift) << 8) |
-                     (uint32_t)(255U - i);
+                     (uint32_t)(255u - i);
     }
     qsort(ordered, plan->count, sizeof(*ordered),
           fhedt_metal_8bit_metal_fractional_seed_order);
@@ -478,7 +478,7 @@ fhedt_metal_8bit_metal_fractional_layout(fhedt_metal_8bit_plan_t *plan,
             previous = z;
         }
         params->ordered_labels[i] =
-            (unsigned char)(255U - (ordered[i] & 255U));
+            (unsigned char)(255u - (ordered[i] & 255u));
     }
     params->plane_offsets[planes] = (uint16_t)plan->count;
     params->planes = (uint32_t)planes;
@@ -530,7 +530,7 @@ fhedt_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (fhedt_metal_8bit_preparer_t *)self;
@@ -544,7 +544,7 @@ fhedt_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -559,7 +559,7 @@ fhedt_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &fhedt_metal_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -574,7 +574,7 @@ fhedt_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->constants[0] = r == 64 ? 2 : r == 128 ? 1 : 0;
         plan->constants[1] = (uint32_t)plan->configuration.fhedt_refine;
         plan->constants[2] = (uint32_t)plan->configuration.fhedt_use_dist2;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         if (plan->query_kind != SIXEL_GPU_LOOKUP_QUERY_BYTE)
             fhedt_metal_8bit_metal_fractional_layout(plan, r, cells);
         else if (plan->query_kind == SIXEL_GPU_LOOKUP_QUERY_BYTE)
@@ -635,7 +635,7 @@ sixel_lookup_policy_fhedt_metal_8bit_new(sixel_allocator_t *allocator, void
     }
 #endif
     preparer->iface.vtbl = &fhedt_metal_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

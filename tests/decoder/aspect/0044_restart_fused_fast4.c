@@ -80,7 +80,7 @@ test_decoder_aspect_0044(int argc, char **argv)
     if (status != SIXEL_OK) {
         return EXIT_FAILURE;
     }
-    reference = malloc(512U * 144U * 3U);
+    reference = malloc(512u * 144u * 3u);
     ok = reference != NULL;
     if (ok) {
         status = sixel_dequantize_k_undither_fast4_rows(indexed, 512, 144,
@@ -96,16 +96,16 @@ test_decoder_aspect_0044(int argc, char **argv)
             restart_fused_pixel_size = direct ? 4 : 3;
             restart_fused_allocations = 0;
             status = sixel_decode_kundither_fast4_with_options(stream,
-                (int)(p - stream), direct, 0, 0U, &flags,
+                (int)(p - stream), direct, 0, 0u, &flags,
                 &pixels, &width, &height, allocator);
             /* One final output allocation plus a discarded fused output
              * when workers are available proves the speculative route. */
             ok = status == SIXEL_OK && width == 512 && height == 144 &&
-                flags == 0U &&
+                flags == 0u &&
                 restart_fused_allocations == (threads > 1 ? 2 : 1);
             for (pos = 0; pos < 512 * 144 && ok; ++pos) {
                 ok = memcmp(pixels + pos * (direct ? 4 : 3),
-                            reference + pos * 3, 3U) == 0;
+                            reference + pos * 3, 3u) == 0;
                 if (direct && ok) {
                     ok = pixels[pos * 4 + 3] == 255;
                 }

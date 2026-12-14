@@ -313,8 +313,8 @@ sixel_lookup_policy_eytzinger_prepare_float_palette(
     float const *float_cursor;
     int expected_float_depth;
 
-    total = 0U;
-    offset = 0U;
+    total = 0u;
+    offset = 0u;
     index = 0;
     component = 0;
     cursor = NULL;
@@ -354,7 +354,7 @@ sixel_lookup_policy_eytzinger_prepare_float_palette(
         }
         /* Preserve binary32 coordinates exactly, widening once rather
          * than in every candidate comparison. The byte view is unused. */
-        for (offset = 0U; offset < total; ++offset) {
+        for (offset = 0u; offset < total; ++offset) {
             cursor[offset] = float_cursor[offset];
         }
         return SIXEL_OK;
@@ -552,7 +552,7 @@ sixel_lookup_policy_eytzinger_configure_float32_1d(
     status = SIXEL_BAD_ALLOCATION;
     eytz = NULL;
     pairs = NULL;
-    bytes = 0U;
+    bytes = 0u;
     count = 0;
     index = 0;
     rank = 0;
@@ -609,7 +609,7 @@ sixel_lookup_policy_eytzinger_configure_float32_1d(
         pairs[index].key =
             sixel_lookup_policy_eytzinger_float32_project_palette(lut, index);
         error = sixel_lookup_policy_eytzinger_key_error(
-            lut, lut->palette + (size_t)index * 3U);
+            lut, lut->palette + (size_t)index * 3u);
         if (error > eytz->key_error) {
             eytz->key_error = error;
         }
@@ -903,7 +903,7 @@ sixel_lookup_policy_eytzinger_ref_float32(sixel_lookup_policy_interface_t
     }
 
     object = sixel_lookup_policy_eytzinger_from_base_float32(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -915,15 +915,15 @@ sixel_lookup_policy_eytzinger_unref_float32(sixel_lookup_policy_interface_t
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_lookup_policy_eytzinger_from_base_float32(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         sixel_lookup_policy_eytzinger_reset_state_float32(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -1088,7 +1088,7 @@ sixel_lookup_policy_eytzinger_float32_new(
 
     memset(object, 0, sizeof(*object));
     object->base.vtbl = &g_sixel_lookup_policy_eytzinger_float32_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

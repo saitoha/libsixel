@@ -247,7 +247,7 @@ int kmgpu_contract_ties(int mode)
             return 1;
     }
     for (i = 0; i < 6; ++i) {
-        if (membership[i] != (i == 0 ? 0U : 1U))
+        if (membership[i] != (i == 0 ? 0u : 1u))
             return 1;
     }
     return 0;

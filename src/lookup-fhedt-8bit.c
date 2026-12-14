@@ -312,8 +312,8 @@ sixel_lookup_fhedt_mix_u32_8bit(uint32_t state, uint32_t value)
 {
     uint32_t mixed;
 
-    mixed = 0U;
-    mixed = sixel_lookup_fhedt_add_u32_low_8bit(value, 0x9e3779b9U);
+    mixed = 0u;
+    mixed = sixel_lookup_fhedt_add_u32_low_8bit(value, 0x9e3779b9u);
     mixed = sixel_lookup_fhedt_add_u32_low_8bit(mixed, state << 6);
     mixed = sixel_lookup_fhedt_add_u32_low_8bit(mixed, state >> 2);
     state ^= mixed;
@@ -442,7 +442,7 @@ sixel_lookup_fhedt_cache_hash_8bit(size_t offset)
      */
     offset64 = (uint64_t)offset;
 
-    state = sixel_lookup_fhedt_mix_u32_8bit(0x811c9dc5U,
+    state = sixel_lookup_fhedt_mix_u32_8bit(0x811c9dc5u,
                                       (uint32_t)offset64);
     state = sixel_lookup_fhedt_mix_u32_8bit(state,
                                       (uint32_t)(offset64 >> 32));
@@ -456,11 +456,11 @@ sixel_lookup_fhedt_cache_clear_8bit(sixel_lookup_fhedt_cache_8bit_t *cache)
     size_t set;
     size_t way;
 
-    cache->signature = 0U;
+    cache->signature = 0u;
     cache->shared = NULL;
-    for (set = 0U; set < 16U; ++set) {
-        cache->sets[set].hand = 0U;
-        for (way = 0U; way < 4U; ++way) {
+    for (set = 0u; set < 16u; ++set) {
+        cache->sets[set].hand = 0u;
+        for (way = 0u; way < 4u; ++way) {
             cache->sets[set].key[way] = UINT32_MAX;
             cache->sets[set].value[way] = -1;
         }
@@ -676,8 +676,8 @@ sixel_lookup_fhedt_cache_get_8bit(sixel_lookup_fhedt_cache_8bit_t *cache,
     size_t way;
 
     key = sixel_lookup_fhedt_cache_hash_8bit(offset);
-    set = (size_t)(key & 15U);
-    for (way = 0U; way < 4U; ++way) {
+    set = (size_t)(key & 15u);
+    for (way = 0u; way < 4u; ++way) {
         if (cache->sets[set].key[way] == key) {
             *value_out = cache->sets[set].value[way];
 
@@ -698,11 +698,11 @@ sixel_lookup_fhedt_cache_put_8bit(sixel_lookup_fhedt_cache_8bit_t *cache,
     size_t way;
 
     key = sixel_lookup_fhedt_cache_hash_8bit(offset);
-    set = (size_t)(key & 15U);
+    set = (size_t)(key & 15u);
     way = cache->sets[set].hand;
     cache->sets[set].key[way] = key;
     cache->sets[set].value[way] = value;
-    cache->sets[set].hand = (uint8_t)((way + 1U) & 3U);
+    cache->sets[set].hand = (uint8_t)((way + 1u) & 3u);
 }
 
 uint32_t
@@ -719,7 +719,7 @@ sixel_lookup_fhedt_8bit_signature(unsigned char const *palette,
     size_t total;
     size_t index;
 
-    hash = 0x811c9dc5U;
+    hash = 0x811c9dc5u;
     hash = sixel_lookup_fhedt_mix_u32_8bit(hash, (uint32_t)resolution);
     hash = sixel_lookup_fhedt_mix_u32_8bit(hash, (uint32_t)refine);
     hash = sixel_lookup_fhedt_mix_u32_8bit(hash, (uint32_t)ncolors);
@@ -729,7 +729,7 @@ sixel_lookup_fhedt_8bit_signature(unsigned char const *palette,
     hash = sixel_lookup_fhedt_mix_u32_8bit(hash, (uint32_t)wcomp3);
 
     total = (size_t)ncolors * (size_t)depth;
-    for (index = 0U; index < total; ++index) {
+    for (index = 0u; index < total; ++index) {
         hash = sixel_lookup_fhedt_mix_u32_8bit(hash, (uint32_t)palette[index]);
     }
 
@@ -741,7 +741,7 @@ sixel_lookup_fhedt_8bit_shared_signature(
     sixel_lookup_fhedt_shared_8bit_t const *shared)
 {
     if (shared == NULL) {
-        return 0U;
+        return 0u;
     }
 
     return shared->signature;
@@ -816,8 +816,8 @@ sixel_lookup_fhedt_shared_unref_8bit(sixel_allocator_t *allocator,
         return;
     }
 
-    previous = sixel_atomic_fetch_sub_u32(&shared->refcount, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&shared->refcount, 1u);
+    if (previous == 1u) {
         sixel_fence_acquire();
         sixel_lookup_fhedt_shared_destroy_8bit(allocator, shared);
     }
@@ -830,7 +830,7 @@ sixel_lookup_fhedt_shared_ref_8bit(sixel_lookup_fhedt_shared_8bit_t *shared)
         return;
     }
 
-    sixel_atomic_fetch_add_u32(&shared->refcount, 1U);
+    sixel_atomic_fetch_add_u32(&shared->refcount, 1u);
 }
 
 static int
@@ -1206,8 +1206,8 @@ sixel_lookup_fhedt_pass_x_worker_8bit(sixel_thread_pool_job_t job,
             column = (size_t)z * (size_t)plan->res + (size_t)y;
             /* Empty seed columns remain empty after the X transform.
              * Their initialized sentinels are already the exact output. */
-            if ((plan->seeded_columns[column / 8U]
-                    & (1U << (column % 8U))) != 0U) {
+            if ((plan->seeded_columns[column / 8u]
+                    & (1u << (column % 8u))) != 0u) {
                 if (y + 1 < plan->res) {
                     next_offset = offset + plan->stride_y;
                     sixel_lookup_fhedt_prefetch_line_8bit(plan->distances,
@@ -1551,7 +1551,7 @@ sixel_lookup_fhedt_create_pool_8bit(
 
     request.threads = threads;
     request.queue_size = queue_depth;
-    request.workspace_size = 0U;
+    request.workspace_size = 0u;
     request.worker = worker;
     request.userdata = userdata;
     request.workspace_cleanup = NULL;
@@ -1769,7 +1769,7 @@ sixel_lookup_fhedt_apply_edt_8bit(sixel_lookup_fhedt_shared_8bit_t *shared,
     for (i = 0; i < shared->ncolors; ++i) {
         column = (size_t)shared->palette[i * shared->depth + 1]
             + (size_t)shared->palette[i * shared->depth + 2] * (size_t)res;
-        seeded_columns[column / 8U] |= (unsigned char)(1U << (column % 8U));
+        seeded_columns[column / 8u] |= (unsigned char)(1u << (column % 8u));
     }
     sixel_lookup_fhedt_dispatcher_init_8bit(&dispatcher, threads,
                                             pin_threads);
@@ -1943,7 +1943,7 @@ sixel_lookup_fhedt_mark_boundaries_8bit(sixel_lookup_fhedt_shared_8bit_t *shared
                 flags[x - 1] |= (unsigned char)bit;
             }
             for (x = 0; x < res; x += 8) {
-                packed = 0U;
+                packed = 0u;
                 for (bit = 0; bit < 8; ++bit) {
                     packed |= (unsigned int)flags[x + bit] << bit;
                 }
@@ -1997,7 +1997,7 @@ sixel_lookup_fhedt_build_8bit(sixel_lookup_fhedt_8bit_t *fhedt,
         return SIXEL_BAD_ALLOCATION;
     }
 
-    shared->refcount = 1U;
+    shared->refcount = 1u;
     shared->resolution = resolution;
     shared->refine = refine;
     shared->use_dist2 = use_dist2;
@@ -2063,7 +2063,7 @@ sixel_lookup_fhedt_build_8bit(sixel_lookup_fhedt_8bit_t *fhedt,
     /* Only approximate refined grids consult boundaries and distances. */
     if (needs_refine) {
         shared->boundary = (unsigned char *)sixel_allocator_malloc(
-            fhedt->allocator, (total + 7U) / 8U);
+            fhedt->allocator, (total + 7u) / 8u);
     }
     if ((shared->use_u16 && shared->indices16 == NULL)
         || (!shared->use_u16 && shared->indices8 == NULL)
@@ -2134,7 +2134,7 @@ sixel_lookup_fhedt_build_8bit(sixel_lookup_fhedt_8bit_t *fhedt,
         sixel_lookup_fhedt_mark_boundaries_8bit(shared, sources);
     }
     if (shared->dist2 != NULL) {
-        for (offset = 0U; offset < total; ++offset) {
+        for (offset = 0u; offset < total; ++offset) {
             shared->dist2[offset] =
                 (float)*sixel_fhedt_distance_at(&distances, offset);
         }
@@ -2345,10 +2345,10 @@ sixel_lookup_fhedt_boundary_bit_8bit(
     size_t byte_index;
     size_t bit_index;
 
-    byte_index = offset / 8U;
-    bit_index = offset % 8U;
+    byte_index = offset / 8u;
+    bit_index = offset % 8u;
 
-    return (shared->boundary[byte_index] >> bit_index) & 1U;
+    return (shared->boundary[byte_index] >> bit_index) & 1u;
 }
 
 static int

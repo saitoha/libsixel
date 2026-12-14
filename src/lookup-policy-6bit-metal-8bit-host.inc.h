@@ -3,7 +3,7 @@
 /* The parent's Metal mutex guards this 6bit-only immutable table.
  * Every cell has a deterministic representative, unlike CPU memoization.
  * Publish identity only after the build and application command completes. */
-static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_lookup6 = { nil, 0U };
+static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_lookup6 = { nil, 0u };
 static id<MTLComputePipelineState> g_sixel_gpu_lookup_6bit_build = nil;
 static unsigned char g_sixel_gpu_lookup6_palette[SIXEL_PALETTE_MAX * 3];
 static int g_sixel_gpu_lookup6_colors;
@@ -60,10 +60,10 @@ sixel_gpu_lookup6_encode(id<MTLCommandBuffer> command,
     encoder = [command computeCommandEncoder];
     if (encoder == nil) return SIXEL_RUNTIME_ERROR;
     palette_count = (uint32_t)colors;
-    count = 262144U;
+    count = 262144u;
     width = [g_sixel_gpu_lookup_6bit_build maxTotalThreadsPerThreadgroup];
-    if (width > 128U) width = 128U;
-    if (width == 0U) width = 1U;
+    if (width > 128u) width = 128u;
+    if (width == 0u) width = 1u;
     [encoder setComputePipelineState:g_sixel_gpu_lookup_6bit_build];
     [encoder setBuffer:table offset:0 atIndex:0];
     [encoder setBuffer:palette offset:0 atIndex:1];
@@ -72,8 +72,8 @@ sixel_gpu_lookup6_encode(id<MTLCommandBuffer> command,
     else
         [encoder setBytes:&palette_count length:sizeof(palette_count)
                   atIndex:2];
-    [encoder dispatchThreadgroups:MTLSizeMake((count + width - 1U) / width,
-        1U, 1U) threadsPerThreadgroup:MTLSizeMake(width, 1U, 1U)];
+    [encoder dispatchThreadgroups:MTLSizeMake((count + width - 1u) / width,
+        1u, 1u) threadsPerThreadgroup:MTLSizeMake(width, 1u, 1u)];
     [encoder endEncoding];
     return SIXEL_OK;
 }
@@ -97,13 +97,13 @@ lookup6_metal_prepare(gpu_metal_lookup_run_t *run,
         return status;
     }
     run->buffers[5] = sixel_gpu_metal_ensure_buffer(
-        &g_sixel_gpu_lookup6, 262144U);
+        &g_sixel_gpu_lookup6, 262144u);
     run->rebuild =
         g_sixel_gpu_lookup6_colors != request->ncolors ||
         memcmp(g_sixel_gpu_lookup6_palette, request->palette,
-            (size_t)request->ncolors * 3U) != 0;
+            (size_t)request->ncolors * 3u) != 0;
     if (request->test_hooks != NULL) {
-        request->test_hooks->lookup_table_bytes = 262144U;
+        request->test_hooks->lookup_table_bytes = 262144u;
     }
     run->kernel = "6bit";
     run->kernel_id = 8;
@@ -122,7 +122,7 @@ lookup6_metal_build(gpu_metal_lookup_run_t *run,
 {
     (void)params;
     return sixel_gpu_lookup6_encode(command, palette, run->buffers[5],
-        request->ncolors, nil, 0U);
+        request->ncolors, nil, 0u);
 }
 
 /* Identity publication follows successful GPU completion, including every
@@ -135,7 +135,7 @@ lookup6_metal_finish(gpu_metal_lookup_run_t *run,
     g_sixel_gpu_lookup6_colors = status == SIXEL_OK ? request->ncolors : 0;
     if (status != SIXEL_OK) return;
     memcpy(g_sixel_gpu_lookup6_palette, request->palette,
-        (size_t)request->ncolors * 3U);
+        (size_t)request->ncolors * 3u);
 }
 
 static gpu_metal_lookup_t const lookup6_metal = {

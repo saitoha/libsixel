@@ -81,7 +81,7 @@ test_blue_indexes(int lut_policy)
 
     for (i = 0; i < count; ++i)
         for (c = 0; c < 3; ++c)
-            pixels[3U * i + c] = samples[i % 5][c];
+            pixels[3u * i + c] = samples[i % 5][c];
     /* The first red tap pair produces a negative shift at this phase.
      * Full attenuation keeps the first query on the higher red entry. */
     pixels[0] = 0.505f;
@@ -89,13 +89,13 @@ test_blue_indexes(int lut_policy)
     /* Palette application consumes its gradient hint. Install the same
      * map for both backends after measuring the unattenuated CPU result. */
     for (pass = 0; pass < 3; ++pass) {
-        if (pass != 0U) {
+        if (pass != 0u) {
             gradient = sixel_allocator_malloc(allocator,
                 map_width * map_height);
             if (gradient == NULL) goto end;
             for (i = 0; i < map_width * map_height; ++i)
-                gradient[i] = (unsigned char)((i * 47U) & 255U);
-            gradient[0] = 255U;
+                gradient[i] = (unsigned char)((i * 47u) & 255u);
+            gradient[0] = 255u;
             if (sixel_dither_set_bluenoise_gradient_map_hint(dither, gradient,
                     map_width * map_height, map_width, map_height) !=
                         SIXEL_OK) {

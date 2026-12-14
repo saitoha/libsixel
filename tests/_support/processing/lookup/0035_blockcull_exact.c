@@ -38,8 +38,8 @@ enum {
 static unsigned int
 blockcull_exact_next(unsigned int *state)
 {
-    *state = (unsigned int)((uint64_t)*state * 1664525U
-        + 1013904223U);
+    *state = (unsigned int)((uint64_t)*state * 1664525u
+        + 1013904223u);
     return *state >> 8;
 }
 
@@ -54,7 +54,7 @@ blockcull_exact_palette(unsigned char *palette, int ncolors,
 
     state = seed;
     for (i = 0; i < ncolors * 3; ++i) {
-        palette[i] = (unsigned char)(blockcull_exact_next(&state) & 255U);
+        palette[i] = (unsigned char)(blockcull_exact_next(&state) & 255u);
     }
     for (i = 5; i < ncolors; i += 5) {
         memcpy(palette + i * 3, palette + (i - 5) * 3, 3);
@@ -83,7 +83,7 @@ blockcull_exact_pixels(unsigned char *pixels, unsigned char const *palette,
                 break;
             case 1:
                 pixels[q * 3 + c] = (unsigned char)
-                    (blockcull_exact_next(&state) & 255U);
+                    (blockcull_exact_next(&state) & 255u);
                 break;
             case 2:
                 pixels[q * 3 + c] = palette[a * 3 + c];
@@ -215,9 +215,9 @@ blockcull_exact_run(sixel_allocator_t *allocator, char const *class_name,
             goto end;
         }
     }
-    blockcull_exact_palette(palette, ncolors, (unsigned int)ncolors * 7U);
+    blockcull_exact_palette(palette, ncolors, (unsigned int)ncolors * 7u);
     blockcull_exact_pixels(pixels, palette, ncolors,
-                           (unsigned int)ncolors * 13U + 1U);
+                           (unsigned int)ncolors * 13u + 1u);
     for (i = 0; i < ncolors * 3; ++i) {
         palette_float[i] = (float)palette[i] / 255.0f;
     }
@@ -445,7 +445,7 @@ test_lookup_0035_blockcull_exact(int argc, char **argv)
             }
 #endif
         } else if (SIXEL_FAILED(sixel_option_apply_runtime_policy_argument(
-                       argv[2], SIXEL_OPTION_SCOPE_ENCODER, NULL, 0U))) {
+                       argv[2], SIXEL_OPTION_SCOPE_ENCODER, NULL, 0u))) {
             return EXIT_FAILURE;
         }
     }

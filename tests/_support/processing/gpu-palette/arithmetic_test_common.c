@@ -84,13 +84,13 @@ test_gpu_arithmetic(int xor_pattern, int mode)
                 x = i % 65; y = i / 65;
                 for (d = 0; d < 3; ++d) {
                     if (xor_pattern) {
-                        phase = (((unsigned long long)x + d * 29U) ^
-                            ((unsigned long long)y * 149U)) * 1234U;
-                        noise = (float)(phase % 512U) / 256.0f - 1.0f;
+                        phase = (((unsigned long long)x + d * 29u) ^
+                            ((unsigned long long)y * 149u)) * 1234u;
+                        noise = (float)(phase % 512u) / 256.0f - 1.0f;
                     } else {
-                        phase = ((unsigned long long)x + d * 67U +
-                            (unsigned long long)y * 236U) * 119U;
-                        noise = (float)(phase % 256U) / 128.0f - 1.0f;
+                        phase = ((unsigned long long)x + d * 67u +
+                            (unsigned long long)y * 236u) * 119u;
+                        noise = (float)(phase % 256u) / 128.0f - 1.0f;
                     }
                     candidate[d] = source[i * 3 + d] +
                         (int)((noise * strength) * 32.0f);

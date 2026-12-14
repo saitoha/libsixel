@@ -64,7 +64,7 @@ test_none_metal_rgbf32_indexes(int argc, char **argv)
      * the fifth query differs only in FP64, and the last overflows FP32. */
     dither = object;
     status = dither->vtbl->apply(dither, pixels, sizeof(expected), palette,
-        (int)(sizeof(palette) / (3U * sizeof(float))), indexes);
+        (int)(sizeof(palette) / (3u * sizeof(float))), indexes);
     dither->vtbl->unref(dither);
     if (status != SIXEL_OK) {
         fprintf(stderr, "%s\n", sixel_helper_get_additional_message());

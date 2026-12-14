@@ -152,7 +152,7 @@ test_palette_factory_component(void)
     allocator = NULL;
 
     entries_request.entries = entries;
-    entries_request.colors = 2U;
+    entries_request.colors = 2u;
     entries_request.depth = 3;
     status = palette->vtbl->init_entries(palette, &entries_request);
     if (SIXEL_FAILED(status)) {
@@ -163,7 +163,7 @@ test_palette_factory_component(void)
         goto end;
     }
     if (entries_view.entries == NULL ||
-        entries_view.entry_count != 2U ||
+        entries_view.entry_count != 2u ||
         entries_view.depth != 3 ||
         entries_view.entries_size < sizeof(entries) ||
         memcmp(entries_view.entries, entries, sizeof(entries)) != 0) {
@@ -172,7 +172,7 @@ test_palette_factory_component(void)
     }
 
     float32_request.entries = entries_float32;
-    float32_request.colors = 2U;
+    float32_request.colors = 2u;
     float32_request.depth = 3 * (int)sizeof(float);
     status = palette->vtbl->init_entries_float32(palette,
                                                  &float32_request);
@@ -184,7 +184,7 @@ test_palette_factory_component(void)
         goto end;
     }
     if (float32_view.entries == NULL ||
-        float32_view.entry_count != 2U ||
+        float32_view.entry_count != 2u ||
         float32_view.depth != 3 * (int)sizeof(float) ||
         float32_view.entries_size < sizeof(entries_float32) ||
         memcmp(float32_view.entries,
@@ -198,8 +198,8 @@ test_palette_factory_component(void)
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    if (metadata.entry_count != 2U ||
-        metadata.requested_colors != 2U ||
+    if (metadata.entry_count != 2u ||
+        metadata.requested_colors != 2u ||
         metadata.depth != 3 ||
         metadata.float_depth != 3 * (int)sizeof(float)) {
         status = SIXEL_BAD_ARGUMENT;

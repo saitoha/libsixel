@@ -48,14 +48,14 @@ sixel_lookup_rgb8_dotprod(unsigned char const *pixels, size_t n,
             pixels += pixel_stride;
         }
     }
-    for (; (i & 3U) != 0U; ++i) {
+    for (; (i & 3u) != 0u; ++i) {
         words[i] = words[n - 1];
     }
     for (i = 0; i < n; i += 4) {
         query = vreinterpretq_u8_u32(vld1q_u32(words + i));
         minimum = vdupq_n_u32(UINT32_MAX);
         for (j = 0; j < ncandidates; ++j) {
-            color = vreinterpretq_u8_u32(vdupq_n_u32(colors[j] & 0xffffffU));
+            color = vreinterpretq_u8_u32(vdupq_n_u32(colors[j] & 0xffffffu));
             delta = vabdq_u8(query, color);
             distance = vdotq_u32(vdupq_n_u32(0), delta, delta);
             score = vsliq_n_u32(vdupq_n_u32(colors[j] >> 24), distance, 8);
@@ -65,7 +65,7 @@ sixel_lookup_rgb8_dotprod(unsigned char const *pixels, size_t n,
         tail = n - i < 4 ? n - i : 4;
         for (lane = 0; lane < tail; ++lane) {
             indexes[(ptrdiff_t)(i + lane) * result_stride] =
-                (sixel_index_t)(best[lane] & 255U);
+                (sixel_index_t)(best[lane] & 255u);
         }
     }
 }
@@ -107,7 +107,7 @@ sixel_lookup_rgb8_i8mm(unsigned char const *pixels, size_t n,
             pixels += pixel_stride;
         }
     }
-    for (; (i & 3U) != 0U; ++i) {
+    for (; (i & 3u) != 0u; ++i) {
         words[i] = words[n - 1];
     }
     for (i = 0; i < n; i += 4) {
@@ -132,7 +132,7 @@ sixel_lookup_rgb8_i8mm(unsigned char const *pixels, size_t n,
         tail = n - i < 4 ? n - i : 4;
         for (lane = 0; lane < tail; ++lane) {
             indexes[(ptrdiff_t)(i + lane) * result_stride] =
-                (sixel_index_t)(best[lane] & 255U);
+                (sixel_index_t)(best[lane] & 255u);
         }
     }
 }

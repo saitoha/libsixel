@@ -332,9 +332,9 @@ sixel_lookup_vptree_8bit_prepare_rgb_neighbors(sixel_lookup_vptree_8bit_t *tree)
                                  row_palette);
         /* A duplicate can precede the center at distance zero. The first
          * key other than the center supplies the same radius as a scan. */
-        nearest_pos = (keys[0] & 255U) == (uint32_t)index;
+        nearest_pos = (keys[0] & 255u) == (uint32_t)index;
         tree->safe_dist2[index] = tree->ncolors == 1
-            ? 0 : (int)((keys[nearest_pos] >> 8) / 4U);
+            ? 0 : (int)((keys[nearest_pos] >> 8) / 4u);
         if (tree->rgb_neighbors != NULL) {
             /* Keep bounds and packed colors in contiguous streams. Omit the
              * center, which is already scored by refinement. */
@@ -343,7 +343,7 @@ sixel_lookup_vptree_8bit_prepare_rgb_neighbors(sixel_lookup_vptree_8bit_t *tree)
             packed_position = 0;
             for (other = 0; other < tree->ncolors; ++other) {
                 key = keys[other];
-                candidate = (int)(key & 255U);
+                candidate = (int)(key & 255u);
                 if (candidate == index) {
                     continue;
                 }
@@ -357,7 +357,7 @@ sixel_lookup_vptree_8bit_prepare_rgb_neighbors(sixel_lookup_vptree_8bit_t *tree)
             list = tree->neighbors + (size_t)index * (size_t)tree->ncolors;
             for (other = 0; other < tree->ncolors; ++other) {
                 list[other].distance = (int)(keys[other] >> 8);
-                list[other].index = (int)(keys[other] & 255U);
+                list[other].index = (int)(keys[other] & 255u);
             }
         }
     }
@@ -477,7 +477,7 @@ sixel_lookup_vptree_8bit_refine_dotprod(
     uint32_t const *bounds, uint32_t const *colors, int ncolors,
     uint32_t key, uint32_t limit, uint32_t best, int *position)
 {
-    static uint32_t const lane_flags[4] = {0, 1U << 30, 2U << 30, 3U << 30};
+    static uint32_t const lane_flags[4] = {0, 1u << 30, 2u << 30, 3u << 30};
     uint8x16_t query, delta;
     uint32x4_t packed, distances, scores, improving, first;
     uint32_t minimum, center_distance;
@@ -491,7 +491,7 @@ sixel_lookup_vptree_8bit_refine_dotprod(
         packed = vld1q_u32(colors + at);
         delta = vabdq_u8(vreinterpretq_u8_u32(packed), query);
         delta = vreinterpretq_u8_u32(vandq_u32(
-            vreinterpretq_u32_u8(delta), vdupq_n_u32(0xffffffU)));
+            vreinterpretq_u32_u8(delta), vdupq_n_u32(0xffffffu)));
         distances = vdotq_u32(vdupq_n_u32(0), delta, delta);
         scores = vsliq_n_u32(vshrq_n_u32(packed, 24), distances, 8);
         minimum = vminvq_u32(scores);
@@ -502,7 +502,7 @@ sixel_lookup_vptree_8bit_refine_dotprod(
             first = vbslq_u32(improving,
                 vorrq_u32(scores, vld1q_u32(lane_flags)),
                 vdupq_n_u32(UINT32_MAX));
-            return vminvq_u32(first) & 0x3fffffffU;
+            return vminvq_u32(first) & 0x3fffffffu;
         }
         if (minimum < best) {
             best = minimum;
@@ -526,8 +526,8 @@ sixel_lookup_vptree_8bit_refine_rgb(
     int r, g, b, dr, dg, db, position, count;
 
     r = (int)(key >> 16);
-    g = (int)((key >> 8) & 255U);
-    b = (int)(key & 255U);
+    g = (int)((key >> 8) & 255u);
+    b = (int)(key & 255u);
     rgb = tree->palette + 3 * start;
     dr = r - rgb[0];
     dg = g - rgb[1];
@@ -549,9 +549,9 @@ sixel_lookup_vptree_8bit_refine_rgb(
     }
     count = tree->ncolors - 1;
     for (;;) {
-        center = best & 255U;
+        center = best & 255u;
         center_distance = best >> 8;
-        limit = 4U * center_distance;
+        limit = 4u * center_distance;
         bounds = tree->rgb_neighbors + (size_t)center * tree->ncolors * 2;
         colors = bounds + tree->ncolors;
         position = 0;
@@ -574,9 +574,9 @@ sixel_lookup_vptree_8bit_refine_rgb(
                 break;
             }
             color = colors[position];
-            dr = r - (int)((color >> 16) & 255U);
-            dg = g - (int)((color >> 8) & 255U);
-            db = b - (int)(color & 255U);
+            dr = r - (int)((color >> 16) & 255u);
+            dg = g - (int)((color >> 8) & 255u);
+            db = b - (int)(color & 255u);
             distance = (uint32_t)(dr * dr + dg * dg + db * db);
             /* Sorting by the packed score preserves the lowest-index tie. */
             score = (distance << 8) | (color >> 24);
@@ -588,7 +588,7 @@ sixel_lookup_vptree_8bit_refine_rgb(
             }
         }
         if ((best >> 8) == center_distance) {
-            return (int)(best & 255U);
+            return (int)(best & 255u);
         }
     }
 }
@@ -837,11 +837,11 @@ sixel_lookup_vptree_8bit_i8mm_key(uint32_t rgb, int index)
     uint32_t r, g, b;
 
     r = rgb >> 16;
-    g = (rgb >> 8) & 255U;
-    b = rgb & 255U;
+    g = (rgb >> 8) & 255u;
+    b = rgb & 255u;
     /* The query norm is constant across colors. The offset keeps the
      * unsigned score nonnegative, with the palette index in its low byte. */
-    return ((3U * 255U * 255U + r * r + g * g + b * b) << 8)
+    return ((3u * 255u * 255u + r * r + g * g + b * b) << 8)
         | (uint32_t)index;
 }
 
@@ -1073,18 +1073,18 @@ sixel_lookup_vptree_8bit_map(sixel_lookup_vptree_8bit_t const *tree,
         return 0;
     }
 
-    key = 0U;
-    slot = 0U;
+    key = 0u;
+    slot = 0u;
     if (tree->memo != NULL) {
         key = ((unsigned int)pixel[0] << 16)
             | ((unsigned int)pixel[1] << 8)
             | (unsigned int)pixel[2];
-        slot = (uint32_t)((uint64_t)key * 2654435761U)
+        slot = (uint32_t)((uint64_t)key * 2654435761u)
             >> (32 - SIXEL_LOOKUP_VPTREE_8BIT_MEMO_BITS);
         entry = (unsigned int)sixel_atomic_load_relaxed_i32(&tree->memo[slot]);
         if ((entry >> 8) == key
                 && entry != (unsigned int)SIXEL_LOOKUP_VPTREE_8BIT_MEMO_EMPTY) {
-            return (int)(entry & 0xffU);
+            return (int)(entry & 0xffu);
         }
     }
 
@@ -1092,8 +1092,8 @@ sixel_lookup_vptree_8bit_map(sixel_lookup_vptree_8bit_t const *tree,
     seed = -1;
     cell = NULL;
     if (tree->cell_seeds != NULL) {
-        cell = &tree->cell_seeds[((key >> 12) & 0xf00U)
-            | ((key >> 8) & 0xf0U) | ((key >> 4) & 0xfU)];
+        cell = &tree->cell_seeds[((key >> 12) & 0xf00u)
+            | ((key >> 8) & 0xf0u) | ((key >> 4) & 0xfu)];
         seed = sixel_atomic_load_relaxed_i32(cell);
     }
     if (best_index < 0 || best_index >= tree->ncolors) {
@@ -1168,7 +1168,7 @@ sixel_lookup_vptree_8bit_map_cold8_i8mm(
         best2 = vminq_u32(best2, vsubq_u32(offset, vshlq_n_u32(d2, 9)));
         best3 = vminq_u32(best3, vsubq_u32(offset, vshlq_n_u32(d3, 9)));
     }
-    index_mask = vdupq_n_u32(255U);
+    index_mask = vdupq_n_u32(255u);
     vst1q_s32(indexes, vreinterpretq_s32_u32(
         vandq_u32(vpminq_u32(best0, best1), index_mask)));
     vst1q_s32(indexes + 4, vreinterpretq_s32_u32(
@@ -1266,8 +1266,8 @@ sixel_lookup_vptree_8bit_map_cold8(
     }
     for (j = 0; j < 8; ++j) {
         red[j] = (int16_t)(keys[j] >> 16);
-        green[j] = (int16_t)((keys[j] >> 8) & 255U);
-        blue[j] = (int16_t)(keys[j] & 255U);
+        green[j] = (int16_t)((keys[j] >> 8) & 255u);
+        blue[j] = (int16_t)(keys[j] & 255u);
     }
 #if defined(SIXEL_VPTREE_USE_NEON)
     r = vld1q_s16(red);
@@ -1364,7 +1364,7 @@ sixel_lookup_vptree_8bit_map_pixels(
     unsigned char pixel[3];
 #endif
 
-    previous = 0x1000000U;
+    previous = 0x1000000u;
     hint = -1;
 #if defined(SIXEL_VPTREE_USE_NEON) || defined(SIXEL_VPTREE_USE_SSE2)
     pending = 0;
@@ -1374,12 +1374,12 @@ sixel_lookup_vptree_8bit_map_pixels(
             | ((unsigned int)pixels[1] << 8) | pixels[2];
 #if defined(SIXEL_VPTREE_USE_NEON) || defined(SIXEL_VPTREE_USE_SSE2)
         if (tree->simd_batch && tree->memo != NULL && key != previous) {
-            slot = (uint32_t)((uint64_t)key * 2654435761U)
+            slot = (uint32_t)((uint64_t)key * 2654435761u)
                 >> (32 - SIXEL_LOOKUP_VPTREE_8BIT_MEMO_BITS);
             entry = (unsigned int)sixel_atomic_load_relaxed_i32(
                 &tree->memo[slot]);
             if ((entry >> 8) == key && entry != (unsigned int)-1) {
-                hint = (int)(entry & 255U);
+                hint = (int)(entry & 255u);
                 previous = key;
                 *result = (sixel_index_t)hint;
             } else {

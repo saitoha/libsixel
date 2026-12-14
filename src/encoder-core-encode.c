@@ -1572,8 +1572,8 @@ sixel_band_compose_gpu(sixel_encode_work_t *work,
         /* Emission addresses the span by absolute column. */
         np->map = (char *)gpu->map + span->map_offset - span->sx;
         np->next = NULL;
-        work->column_starts[span->sx / 64U] |=
-            UINT64_C(1) << (span->sx % 64U);
+        work->column_starts[span->sx / 64u] |=
+            UINT64_C(1) << (span->sx % 64u);
         rank = first_seen[span->pal];
         column_head = work->columns[span->sx];
         if (column_head == NULL || column_head->mx < np->mx ||
@@ -2595,7 +2595,7 @@ sixel_compose_next_column(uint64_t const *occupancy, size_t words,
         }
         *bits = occupancy[*word_index];
     }
-    column = (int)(*word_index * 64U) +
+    column = (int)(*word_index * 64u) +
         sixel_bit_scan_forward64(*bits);
     *bits &= *bits - UINT64_C(1);
     return column;
@@ -3199,7 +3199,7 @@ sixel_output_palette_channel_to_pct(unsigned char const *palette,
     float value;
     int percent;
 
-    index = (size_t)n * 3U + (size_t)channel;
+    index = (size_t)n * 3u + (size_t)channel;
     if (palette_float != NULL) {
         value = palette_float[index];
         if (value < 0.0f) {
@@ -3243,7 +3243,7 @@ sixel_output_palette_channel_to_float(unsigned char const *palette,
     size_t index;
     double value;
 
-    index = (size_t)n * 3U + (size_t)channel;
+    index = (size_t)n * 3u + (size_t)channel;
     value = 0.0;
     if (palette_float != NULL) {
         value = palette_float[index];
@@ -3272,7 +3272,7 @@ sixel_encode_hls_history(unsigned char *emitted,
     unsigned char codes[3];
     double rgb[3];
 
-    for (i = 0U; i < count; ++i) {
+    for (i = 0u; i < count; ++i) {
         for (channel = 0; channel < 3; ++channel) {
             rgb[channel] = sixel_output_palette_channel_to_float(palette,
                 palette_float, (int)i, channel);
@@ -3280,8 +3280,8 @@ sixel_encode_hls_history(unsigned char *emitted,
         sixel_color_rgb_to_hls(hls, rgb);
         sixel_color_hls_to_rgb101(codes, hls);
         for (channel = 0; channel < 3; ++channel) {
-            emitted[i * 3U + channel] =
-                (unsigned char)((codes[channel] * 255U + 50U) / 100U);
+            emitted[i * 3u + channel] =
+                (unsigned char)((codes[channel] * 255u + 50u) / 100u);
         }
     }
 }
@@ -3315,9 +3315,9 @@ sixel_encode_capture_delta(sixel_dither_t *dither,
             sixel_encode_hls_history(emitted, palette, palette_float,
                 palette_count);
         } else {
-            for (i = 0U; i < palette_count * 3U; ++i) {
+            for (i = 0u; i < palette_count * 3u; ++i) {
                 percent = sixel_output_palette_channel_to_pct(palette,
-                    palette_float, (int)(i / 3U), (int)(i % 3U));
+                    palette_float, (int)(i / 3u), (int)(i % 3u));
                 emitted[i] = (unsigned char)((percent * 255 + 50) / 100);
             }
         }
@@ -3486,7 +3486,7 @@ sixel_encode_work_allocate(sixel_encode_work_t *work,
     /* Color occupancy is independent of the six row bits in map. One extra
      * plane records nonempty node buckets; it borrows the same allocation
      * but has its own lifetime, ending only when all nodes are retired. */
-    occupancy_words = ((size_t)width + 63U) / 64U;
+    occupancy_words = ((size_t)width + 63u) / 64u;
     if (occupancy_words >
             SIZE_MAX / sizeof(uint64_t) / ((size_t)ncolors + 1)) {
         sixel_helper_set_additional_message(
@@ -3751,7 +3751,7 @@ sixel_band_finish(sixel_encode_work_t *work, sixel_band_state_t *state,
         while (occupied[word] == 0) {
             word++;
         }
-        begin = (size_t)c * width + word * 64U;
+        begin = (size_t)c * width + word * 64u;
         /* Merge adjacent active color planes into one clear, including their
          * internal zero padding. Never cross an inactive color plane. This
          * bounds the work to used colors without a small memset per node or
@@ -3765,7 +3765,7 @@ sixel_band_finish(sixel_encode_work_t *work, sixel_band_state_t *state,
         while (occupied[word - 1] == 0) {
             word--;
         }
-        edge = word * 64U;
+        edge = word * 64u;
         if (edge > (size_t)width) {
             edge = (size_t)width;
         }
@@ -3987,8 +3987,8 @@ sixel_band_classify(sixel_encode_work_t *work,
                             target_x = offset_left + selected_x;
                             map[pix * map_width + target_x] |= (1 << row_bit);
                             occupancy[(size_t)pix * occupancy_words +
-                                (size_t)target_x / 64U] |=
-                                UINT64_C(1) << ((unsigned int)target_x % 64U);
+                                (size_t)target_x / 64u] |=
+                                UINT64_C(1) << ((unsigned int)target_x % 64u);
                         }
                         if (active_colors[pix] == 0) {
                             active_colors[pix] = 1;
@@ -4022,8 +4022,8 @@ sixel_band_classify(sixel_encode_work_t *work,
                     target_x = offset_left + x;
                     map[pix * map_width + target_x] |= (1 << row_bit);
                     occupancy[(size_t)pix * occupancy_words +
-                        (size_t)target_x / 64U] |=
-                        UINT64_C(1) << ((unsigned int)target_x % 64U);
+                        (size_t)target_x / 64u] |=
+                        UINT64_C(1) << ((unsigned int)target_x % 64u);
                 }
                 if (active_colors[pix] == 0) {
                     active_colors[pix] = 1;
@@ -4051,8 +4051,8 @@ sixel_band_classify(sixel_encode_work_t *work,
             color_rows = sixel_band_color_mask(word, (unsigned int)pix) & rows;
             map[pix * map_width + target_x] = (char)color_rows;
             occupancy[(size_t)pix * occupancy_words +
-                (size_t)target_x / 64U] |=
-                UINT64_C(1) << ((unsigned int)target_x % 64U);
+                (size_t)target_x / 64u] |=
+                UINT64_C(1) << ((unsigned int)target_x % 64u);
             rows &= ~color_rows;
         }
     }
@@ -4108,7 +4108,7 @@ sixel_band_compose(sixel_encode_work_t *work,
         bits = occupancy[0];
         sx = sixel_compose_next_column(occupancy, work->occupancy_words,
                                        &word_index, &bits, width);
-        first_word = (size_t)(unsigned int)sx / 64U;
+        first_word = (size_t)(unsigned int)sx / 64u;
         last_column = sx;
         while (sx < width) {
             mx = sx + 1;
@@ -4138,8 +4138,8 @@ sixel_band_compose(sixel_encode_work_t *work,
             np->map = (char *)row;
             np->next = NULL;
 
-            work->column_starts[(unsigned int)sx / 64U] |=
-                UINT64_C(1) << ((unsigned int)sx % 64U);
+            work->column_starts[(unsigned int)sx / 64u] |=
+                UINT64_C(1) << ((unsigned int)sx % 64u);
             column_head = work->columns[sx];
             /* Preserve the exact list order: farther ends first, with the
              * most recently inserted node first for equal spans. */
@@ -4162,8 +4162,8 @@ sixel_band_compose(sixel_encode_work_t *work,
         /* Every set bit lies between the first and last occupied column. */
         if (last_column < width) {
             memset(occupancy + first_word, 0,
-                   ((size_t)(unsigned int)last_column / 64U - first_word
-                    + 1U) * sizeof(uint64_t));
+                   ((size_t)(unsigned int)last_column / 64u - first_word
+                    + 1u) * sizeof(uint64_t));
         }
     }
 
@@ -4184,14 +4184,14 @@ sixel_band_next_start(sixel_encode_work_t const *work, int first, int width)
     uint64_t bits;
 
     if (first >= width) return width;
-    word = (size_t)first / 64U;
+    word = (size_t)first / 64u;
     bits = work->column_starts[word] &
-        (~UINT64_C(0) << ((unsigned int)first % 64U));
+        (~UINT64_C(0) << ((unsigned int)first % 64u));
     while (bits == 0) {
         if (++word >= work->occupancy_words) return width;
         bits = work->column_starts[word];
     }
-    return (int)(word * 64U) + sixel_bit_scan_forward64(bits);
+    return (int)(word * 64u) + sixel_bit_scan_forward64(bits);
 }
 
 static SIXELSTATUS
@@ -4247,8 +4247,8 @@ sixel_band_emit(sixel_encode_work_t *work,
              * in the bucket; clear its bit only when the last node leaves. */
             work->columns[sx] = node->next;
             if (node->next == NULL) {
-                work->column_starts[(unsigned int)sx / 64U] &=
-                    ~(UINT64_C(1) << ((unsigned int)sx % 64U));
+                work->column_starts[(unsigned int)sx / 64u] &=
+                    ~(UINT64_C(1) << ((unsigned int)sx % 64u));
             }
             if (!state->spans_rewritten) {
                 node->next = output->node_free;
@@ -5080,13 +5080,13 @@ sixel_encode_dither(
     unsigned char *palette_entries = NULL;
     float *palette_entries_float32 = NULL;
     sixel_palette_t *palette_obj = NULL;
-    size_t palette_count = 0U;
-    size_t palette_float_count = 0U;
-    size_t palette_bytes = 0U;
-    size_t palette_float_bytes = 0U;
-    size_t palette_channels = 0U;
-    size_t palette_index = 0U;
-    size_t pixel_count = 0U;
+    size_t palette_count = 0u;
+    size_t palette_float_count = 0u;
+    size_t palette_bytes = 0u;
+    size_t palette_float_bytes = 0u;
+    size_t palette_channels = 0u;
+    size_t palette_index = 0u;
+    size_t pixel_count = 0u;
     int palette_source_colorspace;
     int palette_float_pixelformat;
     int output_float_pixelformat;
@@ -5121,11 +5121,11 @@ sixel_encode_dither(
     dither->pipeline_6delta_rgb101 = 0;
     dither->pipeline_6delta_hls = 0;
     dither->pipeline_6delta_hls_bytes = NULL;
-    dither->pipeline_6delta_hls_count = 0U;
+    dither->pipeline_6delta_hls_count = 0u;
     output_rgb101 = NULL;
     output_rgb_float = NULL;
     ormode_palette_float = NULL;
-    output_rgb101_count = 0U;
+    output_rgb101_count = 0u;
     use_rgb101_palette = dither->use_rgb101_palette != 0;
     output->transparent_mask = NULL;
 
@@ -5262,7 +5262,7 @@ sixel_encode_dither(
                 goto end;
             }
             memcpy(hls_bytes, palette_view.entries,
-                (size_t)palette_view.entry_count * 3U);
+                (size_t)palette_view.entry_count * 3u);
             /* Exact snap, if requested, also runs on the writer's copy.
              * Do not change the lookup table or enable snap implicitly. */
             if (dither->palette_snap_exact) {
@@ -5293,7 +5293,8 @@ sixel_encode_dither(
     case SIXEL_PIXELFORMAT_G1:
     case SIXEL_PIXELFORMAT_G2:
     case SIXEL_PIXELFORMAT_G4:
-        bufsize = (sizeof(sixel_index_t) * (size_t)width * (size_t)height * 3UL);
+        bufsize = (sizeof(sixel_index_t) * (size_t)width *
+                   (size_t)height * 3uL);
         paletted_pixels = (sixel_index_t *)sixel_allocator_malloc(dither->allocator, bufsize);
         if (paletted_pixels == NULL) {
             sixel_helper_set_additional_message(
@@ -5420,14 +5421,14 @@ sixel_encode_dither(
 
     status = palette_obj->vtbl->get_entries(palette_obj, &palette_view);
     if (SIXEL_FAILED(status) || palette_view.entries == NULL ||
-            palette_view.depth != 3 || palette_view.entry_count == 0U) {
+            palette_view.depth != 3 || palette_view.entry_count == 0u) {
         sixel_helper_set_additional_message(
             "sixel_encode_dither: palette view failed.");
         status = SIXEL_RUNTIME_ERROR;
         goto end;
     }
     palette_count = palette_view.entry_count;
-    palette_bytes = palette_count * 3U;
+    palette_bytes = palette_count * 3u;
     palette_entries = (unsigned char *)sixel_allocator_malloc(
         dither->allocator,
         palette_bytes);
@@ -5493,13 +5494,13 @@ sixel_encode_dither(
          * RGB before rounding its own fields. The byte copy models painted
          * RGB, including the decoded percentage approximation for HLS delta.
          * Explicit ICC evaluated the matching fields before lookup. */
-        for (palette_index = 0U; palette_index < palette_count * 3U;
+        for (palette_index = 0u; palette_index < palette_count * 3u;
                 ++palette_index) {
             palette_entries_float32[palette_index] =
                 output_rgb_float != NULL ? output_rgb_float[palette_index] :
                 (float)output_rgb101[palette_index] / 100.0f;
             palette_entries[palette_index] = (unsigned char)(
-                (output_rgb101[palette_index] * 255U + 50U) / 100U);
+                (output_rgb101[palette_index] * 255u + 50u) / 100u);
         }
     }
     /* OR shares the destination view selected above, never working RGB.
@@ -5507,10 +5508,10 @@ sixel_encode_dither(
     if (use_rgb101_palette) {
         ormode_palette_float = palette_entries_float32;
     }
-    if (!use_rgb101_palette && palette_entries != NULL && palette_count > 0U
+    if (!use_rgb101_palette && palette_entries != NULL && palette_count > 0u
             && output != NULL
             && output->source_colorspace != output->colorspace) {
-        palette_bytes = palette_count * 3U;
+        palette_bytes = palette_count * 3u;
         if (palette_entries_float32 != NULL
                 && palette_float_count == palette_count) {
             /*
@@ -5535,12 +5536,12 @@ sixel_encode_dither(
             output_float_pixelformat =
                 sixel_palette_float_pixelformat_for_colorspace(
                     output->colorspace);
-            palette_channels = palette_count * 3U;
-            for (palette_index = 0U; palette_index < palette_channels;
+            palette_channels = palette_count * 3u;
+            for (palette_index = 0u; palette_index < palette_channels;
                     ++palette_index) {
                 int channel;
 
-                channel = (int)(palette_index % 3U);
+                channel = (int)(palette_index % 3u);
                 palette_entries[palette_index] =
                     sixel_pixelformat_float_channel_to_byte(
                         output_float_pixelformat,
@@ -5666,7 +5667,7 @@ end:
     dither->pipeline_6delta_rgb101 = 0;
     dither->pipeline_6delta_hls = 0;
     dither->pipeline_6delta_hls_bytes = NULL;
-    dither->pipeline_6delta_hls_count = 0U;
+    dither->pipeline_6delta_hls_count = 0u;
     if (image_started != 0 && SIXEL_FAILED(status)) {
         /*
          * Keep terminals from staying in DCS/SIXEL string state after a
@@ -6069,7 +6070,7 @@ sixel_indexed_packet_advance(sixel_indexed_packet_t *packet,
                 index = packet->remap[request->indices[position]];
                 x = (int)(packet->cursor % request->width);
                 packet->map[(size_t)index * request->width + x] |=
-                    (unsigned char)(1U << (packet->cursor / request->width));
+                    (unsigned char)(1u << (packet->cursor / request->width));
                 if (x > packet->maximum[index]) {
                     packet->maximum[index] = x;
                 }

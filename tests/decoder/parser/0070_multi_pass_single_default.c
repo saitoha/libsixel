@@ -13,6 +13,6 @@ int test_sequence_0061(int argc, char **argv)
 
     (void)argc;
     (void)argv;
-    return test_multi_pass_capture(stream, sizeof(stream) - 1U,
-        expected, 3, 1, 0U, "single");
+    return test_multi_pass_capture(stream, sizeof(stream) - 1u,
+        expected, 3, 1, 0u, "single");
 }

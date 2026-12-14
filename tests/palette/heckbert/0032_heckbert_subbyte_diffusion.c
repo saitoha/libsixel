@@ -45,7 +45,7 @@ test_heckbert_native_0032(int argc, char **argv)
                 NULL, NULL))) {
         goto end;
     }
-    for (i = 0U; i < sizeof(options) / sizeof(options[0]); ++i) {
+    for (i = 0u; i < sizeof(options) / sizeof(options[0]); ++i) {
         if (SIXEL_FAILED(sixel_encoder_setopt(encoder, options[i].flag,
                 options[i].value))) {
             goto end;

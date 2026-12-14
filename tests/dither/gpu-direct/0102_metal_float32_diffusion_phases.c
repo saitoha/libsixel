@@ -70,7 +70,7 @@ static const phased_test_method_t phased_test_methods[] = {
 static unsigned int
 phased_test_phase(int x, int y)
 {
-    return sixel_bn64[((y + 7) & 63) * 64 + ((x + 43) & 63)] / 64U;
+    return sixel_bn64[((y + 7) & 63) * 64 + ((x + 43) & 63)] / 64u;
 }
 
 static sixel_index_t
@@ -114,7 +114,7 @@ phased_test_reference(float const *pixels, float const *palette,
         for (i = 0; i < phased_test_count; ++i) {
             x = i % phased_test_width;
             y = i / phased_test_width;
-            if (pass >= 0 && phased_test_phase(x, y) != (unsigned int)pass % 4U)
+            if (pass >= 0 && phased_test_phase(x, y) != (unsigned int)pass % 4u)
                 continue;
             for (c = 0; c < 3; ++c) {
                 q[c] = 0.0f;
@@ -131,9 +131,9 @@ phased_test_reference(float const *pixels, float const *palette,
                             floorf(fabsf(error) * 255.0f + 0.5f), 255.0f);
                         weight = (float)lso2_gpu_ratios[row][tap] /
                             (float)lso2_gpu_ratios[row][6];
-                        if (attenuate && row < 32U) {
-                            gain = row < 8U ? 0.6 :
-                                0.6 + 0.4 * (double)(row - 8U) / 24.0;
+                        if (attenuate && row < 32u) {
+                            gain = row < 8u ? 0.6 :
+                                0.6 + 0.4 * (double)(row - 8u) / 24.0;
                             weight = (float)((double)weight * gain);
                         }
                     }
@@ -147,7 +147,7 @@ phased_test_reference(float const *pixels, float const *palette,
         }
         for (i = 0; i < phased_test_count; ++i) {
             if (pass < 0 || phased_test_phase(i % phased_test_width,
-                    i / phased_test_width) == (unsigned int)pass % 4U) {
+                    i / phased_test_width) == (unsigned int)pass % 4u) {
                 memcpy(state[i], next[i], sizeof(state[i]));
             }
         }
@@ -248,15 +248,15 @@ phased_test_run(int policy)
     request.sierra3_fp32_options = &options;
     request.lso2_fp32_options = &options;
     hash = 1;
-    for (i = 0; i < phased_test_count * 3U; ++i) {
-        hash = hash * 1664525U + 1013904223U;
+    for (i = 0; i < phased_test_count * 3u; ++i) {
+        hash = hash * 1664525u + 1013904223u;
         pixels[i] = (float)(hash >> 8) * 0x1.4p-24f - 0.125f;
     }
 
     memcpy(palette, initial_palette, sizeof(initial_palette));
-    for (i = phased_test_colors * 3U; i < sizeof(palette) / sizeof(*palette);
+    for (i = phased_test_colors * 3u; i < sizeof(palette) / sizeof(*palette);
             ++i) {
-        hash = hash * 1664525U + 1013904223U;
+        hash = hash * 1664525u + 1013904223u;
         palette[i] = (float)(hash >> 8) * 0x1p-24f;
     }
 
@@ -269,7 +269,7 @@ phased_test_run(int policy)
         return 1;
     }
     passes = (blockcull || cell) ?
-        sizeof(tile_sizes) / sizeof(*tile_sizes) : 1U;
+        sizeof(tile_sizes) / sizeof(*tile_sizes) : 1u;
     for (pass = 0; pass < passes; ++pass) {
         request.ncolors = ordered ? 33 : (blockcull || cell)
             ? tile_sizes[pass] : phased_test_colors;
@@ -277,7 +277,7 @@ phased_test_run(int policy)
                 sizeof(*phased_test_methods); ++d) {
             method = phased_test_methods + d;
             if ((policy == SIXEL_LUT_POLICY_CERTLUT || point) &&
-                    pass == 0U && !phased_test_cell_rounding(policy,
+                    pass == 0u && !phased_test_cell_rounding(policy,
                         method->method, &options)) {
                 fprintf(stderr, "Lookup %d changes an FP32 nearest tie "
                     "for method %d\n", policy, method->method);
@@ -294,7 +294,7 @@ phased_test_run(int policy)
                     }
                     request.method_for_scan = scans[scan];
                     phased_test_reference(pixels, palette, request.ncolors,
-                                           scan != 0U, method, gain != 0,
+                                           scan != 0u, method, gain != 0,
                                            expect);
                     status = sixel_gpu_palette_apply(&request);
                     if (status != SIXEL_OK) {

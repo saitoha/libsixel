@@ -54,8 +54,8 @@ test_parallel_float_0012(int argc, char **argv)
     }
     /* Seventeen chunks exceed all eight execution slots after 4 -> 8
      * donation. Repeated calls also change the source/target pair. */
-    count = 262145U;
-    pixels = (float *)malloc(count * 3U * sizeof(float));
+    count = 262145u;
+    pixels = (float *)malloc(count * 3u * sizeof(float));
     if (pixels == NULL) {
         return EXIT_FAILURE;
     }
@@ -71,9 +71,9 @@ test_parallel_float_0012(int argc, char **argv)
                 expected[color][channel] = (float)output[channel];
             }
         }
-        for (i = 0U; i < count; ++i) {
-            color = (int)((i / 16384U + i / 127U) % 4U);
-            memcpy(pixels + i * 3U, colors[color], sizeof(colors[0]));
+        for (i = 0u; i < count; ++i) {
+            color = (int)((i / 16384u + i / 127u) % 4u);
+            memcpy(pixels + i * 3u, colors[color], sizeof(colors[0]));
         }
         polls = 0;
         sixel_set_encoder_threads(8);
@@ -84,9 +84,9 @@ test_parallel_float_0012(int argc, char **argv)
             spaces[pair][0], spaces[pair][1]);
         sixel_thread_budget_leave(&scope);
         ok &= polls == 2 && SIXEL_SUCCEEDED(status);
-        for (i = 0U; i < count && ok; ++i) {
-            color = (int)((i / 16384U + i / 127U) % 4U);
-            ok &= memcmp(pixels + i * 3U, expected[color],
+        for (i = 0u; i < count && ok; ++i) {
+            color = (int)((i / 16384u + i / 127u) % 4u);
+            ok &= memcmp(pixels + i * 3u, expected[color],
                 sizeof(expected[0])) == 0;
         }
     }

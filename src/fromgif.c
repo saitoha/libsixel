@@ -89,7 +89,7 @@ typedef struct
 #define GIF_LZW_MAX 0xFFF  /* 0b1111_1111_1111 */
 #define GIF_RGB_STRIDE 3
 #define GIF_RGBA_STRIDE 4
-#define GIF_HASH_EMPTY_KEY 0xffffffffU
+#define GIF_HASH_EMPTY_KEY 0xffffffffu
 #define GIF_HISTORY_BITS_PER_BYTE 8u
 #define GIF_TRACE_TOPIC "gif_decode"
 #define GIF_FRAME_CACHE_MAX_BYTES_DEFAULT \

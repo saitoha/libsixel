@@ -105,7 +105,7 @@ typedef struct sixel_gpu_vulkan_chunk {
     unsigned int sequence;
 } sixel_gpu_vulkan_chunk_t;
 
-#define SIXEL_VK_LOCAL_SIZE 64U
+#define SIXEL_VK_LOCAL_SIZE 64u
 #define SIXEL_VK_BINDINGS 13
 #define SIXEL_VK_PROGRAM_CACHE 8
 
@@ -186,7 +186,7 @@ sixel_gpu_vulkan_buffer_ref(sixel_gpu_buffer_interface_t *self)
     sixel_gpu_vulkan_native_buffer_t *buffer;
 
     buffer = (sixel_gpu_vulkan_native_buffer_t *)self;
-    (void)sixel_atomic_fetch_add_u32(&buffer->refs, 1U);
+    (void)sixel_atomic_fetch_add_u32(&buffer->refs, 1u);
 }
 
 static void
@@ -195,7 +195,7 @@ sixel_gpu_vulkan_buffer_unref(sixel_gpu_buffer_interface_t *self)
     sixel_gpu_vulkan_native_buffer_t *buffer;
 
     buffer = (sixel_gpu_vulkan_native_buffer_t *)self;
-    if (sixel_atomic_fetch_sub_u32(&buffer->refs, 1U) != 1U) {
+    if (sixel_atomic_fetch_sub_u32(&buffer->refs, 1u) != 1u) {
         return;
     }
     /* Leases end only after their submissions completed, so no command
@@ -279,7 +279,7 @@ sixel_gpu_vulkan_device_buffer(sixel_gpu_device_interface_t *self,
         return status;
     }
     buffer->iface.vtbl = &g_sixel_vk_buffer_vtbl;
-    buffer->refs = 1U;
+    buffer->refs = 1u;
     buffer->runtime = runtime;
     buffer->size = bytes;
     *result = &buffer->iface;
@@ -319,7 +319,7 @@ sixel_gpu_vulkan_buffer_idle(sixel_gpu_buffer_interface_t *iface)
     sixel_gpu_vulkan_native_buffer_t *buffer;
 
     buffer = (sixel_gpu_vulkan_native_buffer_t *)iface;
-    return sixel_atomic_fetch_add_u32(&buffer->refs, 0U) == 1U;
+    return sixel_atomic_fetch_add_u32(&buffer->refs, 0u) == 1u;
 }
 
 SIXELSTATUS
@@ -350,7 +350,7 @@ sixel_gpu_vulkan_create_rgb_buffer(size_t bytes,
         return status;
     }
     buffer->iface.vtbl = &g_sixel_vk_buffer_vtbl;
-    buffer->refs = 1U;
+    buffer->refs = 1u;
     buffer->runtime = runtime;
     buffer->size = bytes;
     *out = &buffer->iface;
@@ -473,7 +473,7 @@ sixel_gpu_vulkan_builders_create(sixel_vk_runtime_t *runtime,
     for (index = 0; index < view->build_pass_count; ++index) {
         pass = &view->build_passes[index];
         /* tools/gen-vulkan-programs.sh appends the identical text. */
-        text = (char *)malloc(strlen(pass->entry_point) + 32U);
+        text = (char *)malloc(strlen(pass->entry_point) + 32u);
         if (text == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             break;
@@ -506,7 +506,7 @@ sixel_gpu_vulkan_builders_create(sixel_vk_runtime_t *runtime,
             status = SIXEL_RUNTIME_ERROR;
             break;
         }
-        builders->count = index + 1U;
+        builders->count = index + 1u;
     }
     if (SIXEL_FAILED(status)) {
         sixel_gpu_vulkan_builders_destroy(runtime, builders);
@@ -578,9 +578,9 @@ sixel_gpu_vulkan_view_check(sixel_gpu_lookup_program_view_t const *view,
     }
     if (view->palette == NULL || view->ncolors < 1 ||
             view->ncolors > SIXEL_PALETTE_MAX ||
-            view->palette_size < view->ncolors * 3U ||
+            view->palette_size < view->ncolors * 3u ||
             view->workspace_size == 0 || view->chunks == NULL ||
-            view->chunk_count == 0 || view->constants_size % 4U != 0 ||
+            view->chunk_count == 0 || view->constants_size % 4u != 0 ||
             (view->constants_size != 0 && view->constants == NULL) ||
             (view->build_pass_count != 0 && view->build_passes == NULL)) {
         return SIXEL_BAD_ARGUMENT;
@@ -739,7 +739,7 @@ sixel_gpu_device_create_frame_buffer(sixel_gpu_device_interface_t *device,
         return status;
     }
     buffer->iface.vtbl = &g_sixel_vk_buffer_vtbl;
-    buffer->refs = 1U;
+    buffer->refs = 1u;
     buffer->runtime = runtime;
     buffer->size = bytes;
     *result = &buffer->iface;
@@ -809,7 +809,7 @@ sixel_gpu_vulkan_program_key(sixel_gpu_lookup_program_view_t const *view,
         length += strlen(view->chunks[index]);
     }
     for (index = 0; index < view->build_pass_count; ++index) {
-        length += strlen(view->build_passes[index].entry_point) + 80U;
+        length += strlen(view->build_passes[index].entry_point) + 80u;
     }
     key = (char *)malloc(length);
     if (key == NULL) {
@@ -1005,16 +1005,16 @@ sixel_gpu_vulkan_groups(sixel_vk_runtime_t const *runtime, uint64_t count,
     uint64_t groups;
     uint32_t limit;
 
-    groups = (count + SIXEL_VK_LOCAL_SIZE - 1U) / SIXEL_VK_LOCAL_SIZE;
+    groups = (count + SIXEL_VK_LOCAL_SIZE - 1u) / SIXEL_VK_LOCAL_SIZE;
     if (groups == 0) {
         groups = 1;
     }
     limit = runtime->properties.limits.maxComputeWorkGroupCount[0];
-    if (limit > 65535U) {
-        limit = 65535U;
+    if (limit > 65535u) {
+        limit = 65535u;
     }
     *groups_x = (uint64_t)limit > groups ? (uint32_t)groups : limit;
-    groups = (groups + *groups_x - 1U) / *groups_x;
+    groups = (groups + *groups_x - 1u) / *groups_x;
     if (groups > runtime->properties.limits.maxComputeWorkGroupCount[1]) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -1041,7 +1041,7 @@ sixel_gpu_vulkan_fill_params(sixel_gpu_vulkan_params_t *params,
     if (request->transparent_mask != NULL &&
             request->transparent_keycolor >= 0 &&
             request->transparent_keycolor < SIXEL_PALETTE_MAX) {
-        params->has_transparent = 1U;
+        params->has_transparent = 1u;
         params->transparent_size = (uint32_t)request->transparent_mask_size;
         params->transparent_keycolor =
             (uint32_t)request->transparent_keycolor;
@@ -1050,15 +1050,15 @@ sixel_gpu_vulkan_fill_params(sixel_gpu_vulkan_params_t *params,
             request->accumulation_pixels != NULL &&
             request->accumulation_keycolor >= 0 &&
             request->accumulation_keycolor < SIXEL_PALETTE_MAX) {
-        params->has_6delta = 1U;
+        params->has_6delta = 1u;
         params->accumulation_pixel_count = request->retained_rgb != NULL
-            ? (uint32_t)(request->accumulation_pixels_size / 3U)
+            ? (uint32_t)(request->accumulation_pixels_size / 3u)
             : (uint32_t)request->pixel_count;
         params->accumulation_valid_mask_size =
             request->accumulation_valid_mask != NULL
                 ? (request->retained_rgb != NULL
                     ? (uint32_t)request->accumulation_valid_mask_size
-                    : (uint32_t)request->pixel_count) : 0U;
+                    : (uint32_t)request->pixel_count) : 0u;
         params->accumulation_keycolor =
             (uint32_t)request->accumulation_keycolor;
         params->sixdelta_threshold = (uint32_t)request->sixdelta_threshold;
@@ -1072,7 +1072,7 @@ sixel_gpu_vulkan_fill_params(sixel_gpu_vulkan_params_t *params,
             params->residual_variable = request->residual_mask->variable;
             sixel_delta_pack_levels(params->residual_levels,
                 request->residual_mask->variable
-                    ? request->residual_mask->levels : NULL, 4096U);
+                    ? request->residual_mask->levels : NULL, 4096u);
             memcpy(params->residual_cells, request->residual_mask->cells,
                 sizeof(params->residual_cells));
         }
@@ -1081,14 +1081,14 @@ sixel_gpu_vulkan_fill_params(sixel_gpu_vulkan_params_t *params,
         memcpy(params->sixdelta_palette,
             request->sixdelta_comparison_palette != NULL
                 ? request->sixdelta_comparison_palette : request->palette,
-            (size_t)request->ncolors * 3U);
+            (size_t)request->ncolors * 3u);
     }
     params->bluenoise_strength = request->bluenoise_strength;
     params->bluenoise_gradient_factor = request->bluenoise_gradient_factor;
     params->bluenoise_phase_x = (int32_t)request->bluenoise_phase_x;
     params->bluenoise_phase_y = (int32_t)request->bluenoise_phase_y;
     params->bluenoise_channel_rgb =
-        request->bluenoise_channel_rgb != 0 ? 1U : 0U;
+        request->bluenoise_channel_rgb != 0 ? 1u : 0u;
     params->gradient_size = (uint32_t)request->bluenoise_gradient_map_size;
     params->gradient_width = (uint32_t)request->bluenoise_gradient_width;
     params->gradient_height = (uint32_t)request->bluenoise_gradient_height;
@@ -1207,7 +1207,7 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
     if ((size_t)request->ncolors != view->ncolors ||
             request->palette == NULL ||
             memcmp(request->palette, view->palette,
-                (size_t)view->ncolors * 3U) != 0) {
+                (size_t)view->ncolors * 3u) != 0) {
         return SIXEL_BAD_ARGUMENT;
     }
     pixel_count = request->pixel_count;
@@ -1274,7 +1274,7 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
 
     /* Shared frame planes take the results by transfer copies. */
     frame_source = sixel_gpu_vulkan_frame_buffer(request->source_buffer,
-        request->pixels, pixel_count * 3U);
+        request->pixels, pixel_count * 3u);
     frame_dest = sixel_gpu_vulkan_frame_buffer(request->dest_buffer,
         request->dest, pixel_count);
     frame_accumulation = request->accumulation_result_mask != NULL
@@ -1285,18 +1285,18 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
         &state->buffers[SIXEL_VK_RESULT], pixel_count);
     if (SIXEL_SUCCEEDED(status) && frame_source == NULL) {
         status = sixel_gpu_vulkan_upload(runtime, SIXEL_VK_PIXELS,
-            request->pixels, pixel_count * 3U);
+            request->pixels, pixel_count * 3u);
     }
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_gpu_vulkan_upload(runtime, SIXEL_VK_PALETTE,
-            view->palette, (size_t)view->ncolors * 3U);
+            view->palette, (size_t)view->ncolors * 3u);
     }
     if (SIXEL_SUCCEEDED(status)) {
         /* A zero constant size binds a harmless zero word. */
         status = sixel_gpu_vulkan_upload(runtime, SIXEL_VK_CONSTANTS,
             view->constants_size != 0 ? view->constants
                 : (void const *)state->dummy.mapped,
-            view->constants_size != 0 ? view->constants_size : 4U);
+            view->constants_size != 0 ? view->constants_size : 4u);
     }
     if (SIXEL_SUCCEEDED(status)) {
         /* One cleared validation word per ring slot; a reused slot clears
@@ -1329,12 +1329,12 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
     if (SIXEL_SUCCEEDED(status) && has_accumulation &&
             request->retained_rgb == NULL) {
         status = sixel_vk_buffer_reserve(runtime,
-            &state->buffers[SIXEL_VK_ACCUMULATION], pixel_count * 3U, 1);
+            &state->buffers[SIXEL_VK_ACCUMULATION], pixel_count * 3u, 1);
         if (SIXEL_SUCCEEDED(status)) {
             sixel_gpu_vulkan_pack_retained(
                 state->buffers[SIXEL_VK_ACCUMULATION].mapped,
-                request->accumulation_pixels, request, 3U);
-            state->upload[SIXEL_VK_ACCUMULATION] = pixel_count * 3U;
+                request->accumulation_pixels, request, 3u);
+            state->upload[SIXEL_VK_ACCUMULATION] = pixel_count * 3u;
         }
     }
     if (SIXEL_SUCCEEDED(status) && has_valid &&
@@ -1344,7 +1344,7 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
         if (SIXEL_SUCCEEDED(status)) {
             sixel_gpu_vulkan_pack_retained(
                 state->buffers[SIXEL_VK_ACCUMULATION_VALID].mapped,
-                request->accumulation_valid_mask, request, 1U);
+                request->accumulation_valid_mask, request, 1u);
             state->upload[SIXEL_VK_ACCUMULATION_VALID] = pixel_count;
         }
     }
@@ -1535,8 +1535,8 @@ sixel_gpu_palette_vulkan_apply(sixel_gpu_palette_request_t const *request)
              * partial chunks neither revisit nor omit any published row. */
             status = sixel_gpu_vulkan_groups(runtime,
                 view->batch != NULL
-                    ? (((uint64_t)request->width + 7U) / 8U) *
-                        (((uint64_t)chunk->rows + 7U) / 8U) * 64U
+                    ? (((uint64_t)request->width + 7u) / 8u) *
+                        (((uint64_t)chunk->rows + 7u) / 8u) * 64u
                     : (uint64_t)length, &groups_x, &groups_y);
             if (SIXEL_FAILED(status)) {
                 goto end;

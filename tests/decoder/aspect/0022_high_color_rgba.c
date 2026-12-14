@@ -23,7 +23,7 @@ test_decoder_aspect_0022(int argc, char **argv)
     memset(&options, 0, sizeof(options));
     memset(&result, 0, sizeof(result));
     options.preferred_pixelformat = SIXEL_PIXELFORMAT_RGBA8888;
-    status = sixel_decode_pixels(stream, sizeof(stream) - 1U,
+    status = sixel_decode_pixels(stream, sizeof(stream) - 1u,
                                 &options, &result, NULL);
     ok = status == SIXEL_OK && result.width == 1 && result.height == 4 &&
         memcmp(result.pixels, expected, sizeof(expected)) == 0;

@@ -42,7 +42,7 @@ img2sixel_color_number(char const *bytes, size_t size, unsigned long *out)
     unsigned long digit;
     size_t i;
 
-    value = 0ul;
+    value = 0uL;
     if (size == 0u) {
         return 0;
     }
@@ -51,10 +51,10 @@ img2sixel_color_number(char const *bytes, size_t size, unsigned long *out)
             return 0;
         }
         digit = (unsigned long)(bytes[i] - '0');
-        if (value > (9998ul - digit) / 10ul) {
+        if (value > (9998uL - digit) / 10uL) {
             return 0;
         }
-        value = value * 10ul + digit;
+        value = value * 10uL + digit;
     }
     *out = value;
     return 1;
@@ -79,7 +79,7 @@ img2sixel_color_params(char const *bytes, size_t size,
             return 0;
         }
         if (end == start && (empty_mask & (1u << *count)) != 0u) {
-            values[*count] = 0ul;
+            values[*count] = 0uL;
         } else if (!img2sixel_color_number(bytes + start, end - start,
                                           values + *count)) {
             return 0;
@@ -99,7 +99,7 @@ img2sixel_color_other_target(char const *bytes, size_t size)
     for (end = 0u; end < size && bytes[end] != ';'; ++end) {
         /* Find only the first parameter, before validating this target. */
     }
-    return img2sixel_color_number(bytes, end, &target) && target != 1ul;
+    return img2sixel_color_number(bytes, end, &target) && target != 1uL;
 }
 
 static img2sixel_color_result_t
@@ -124,12 +124,12 @@ img2sixel_color_capability(img2sixel_color_parser_t *parser)
     if (!img2sixel_color_params(parser->header, size - 3u, values,
                                &count, 10u, (1u << 4) | (1u << 8) |
                                (1u << 9)) ||
-        count < 4u || values[0] != 1ul ||
-        values[1] > 1ul || values[2] > 1ul || values[3] > 1ul) {
+        count < 4u || values[0] != 1uL ||
+        values[1] > 1uL || values[2] > 1uL || values[3] > 1uL) {
         return IMG2SIXEL_COLOR_INVALID;
     }
-    if (count == 4u || values[4] == 0ul) {
-        values[4] = 3ul;
+    if (count == 4u || values[4] == 0uL) {
+        values[4] = 3uL;
     }
     /*
      * Simple RGB carries three mandatory base-9999 gamma limbs, followed
@@ -137,54 +137,54 @@ img2sixel_color_capability(img2sixel_color_parser_t *parser)
      * Bound each Horner step before multiplying: unsigned long can be
      * 32-bit, and arbitrary valid limbs need more than 32 bits together.
      */
-    if (values[4] == 1ul) {
+    if (values[4] == 1uL) {
         if (count < 8u || parser->payload_size != 0u) {
             return IMG2SIXEL_COLOR_INVALID;
         }
-        gamma = 0ul;
+        gamma = 0uL;
         for (limb = 5u; limb < 8u; ++limb) {
-            if (gamma > (2147483647ul - values[limb]) / 9999ul) {
+            if (gamma > (2147483647uL - values[limb]) / 9999uL) {
                 return IMG2SIXEL_COLOR_INVALID;
             }
-            gamma = gamma * 9999ul + values[limb];
+            gamma = gamma * 9999uL + values[limb];
         }
-        if (gamma == 0ul) {
+        if (gamma == 0uL) {
             return IMG2SIXEL_COLOR_INVALID;
         }
-        if (count < 9u || values[8] == 0ul) {
-            values[8] = 1ul;
+        if (count < 9u || values[8] == 0uL) {
+            values[8] = 1uL;
         }
-        if (count < 10u || values[9] == 0ul) {
-            values[9] = 1ul;
+        if (count < 10u || values[9] == 0uL) {
+            values[9] = 1uL;
         }
-        if (values[8] > 3ul || values[9] > 3ul) {
+        if (values[8] > 3uL || values[9] > 3uL) {
             return IMG2SIXEL_COLOR_INVALID;
         }
     } else if (count > 5u) {
         return IMG2SIXEL_COLOR_INVALID;
     }
     /* A=0, or both optional policies absent, requires the empty sRGB form. */
-    if (values[1] == 0ul || (values[2] == 0ul && values[3] == 0ul)) {
-        if (values[2] != 0ul || values[3] != 0ul || values[4] != 3ul ||
+    if (values[1] == 0uL || (values[2] == 0uL && values[3] == 0uL)) {
+        if (values[2] != 0uL || values[3] != 0uL || values[4] != 3uL ||
             parser->payload_size != 0u) {
             return IMG2SIXEL_COLOR_INVALID;
         }
     }
-    if ((values[4] == 3ul || values[4] == 4ul || values[4] == 5ul) &&
+    if ((values[4] == 3uL || values[4] == 4uL || values[4] == 5uL) &&
         parser->payload_size != 0u) {
         return IMG2SIXEL_COLOR_INVALID;
     }
     /* Nonempty ICC bytes remain unvalidated: this pilot only drains them. */
-    if (values[4] == 2ul && parser->payload_size == 0u) {
+    if (values[4] == 2uL && parser->payload_size == 0u) {
         return IMG2SIXEL_COLOR_INVALID;
     }
     parser->s2 = values[2];
     parser->s3 = values[3];
     parser->definition = values[4];
-    if (values[1] == 0ul) {
+    if (values[1] == 0uL) {
         return IMG2SIXEL_COLOR_UNAVAILABLE;
     }
-    if (values[4] != 3ul && values[4] != 4ul) {
+    if (values[4] != 3uL && values[4] != 4uL) {
         return IMG2SIXEL_COLOR_UNSUPPORTED;
     }
     return IMG2SIXEL_COLOR_AVAILABLE;
@@ -204,10 +204,10 @@ img2sixel_color_policy(img2sixel_color_parser_t *parser)
     }
     if (parser->header_overflow ||
         !img2sixel_color_number(parser->header, size - 2u, &status) ||
-        status > 1ul) {
+        status > 1uL) {
         return IMG2SIXEL_COLOR_INVALID;
     }
-    if (status == 0ul) {
+    if (status == 0uL) {
         return parser->payload_size == 0u ? IMG2SIXEL_COLOR_POLICY_FAILURE
                                          : IMG2SIXEL_COLOR_INVALID;
     }
@@ -224,7 +224,7 @@ img2sixel_color_policy(img2sixel_color_parser_t *parser)
     }
     if (!img2sixel_color_params(parser->body, size - 3u, values,
                                &count, 2u, 0u) || count != 2u ||
-        values[0] != 1ul || values[1] > 3ul) {
+        values[0] != 1uL || values[1] > 3uL) {
         return IMG2SIXEL_COLOR_INVALID;
     }
     parser->policy = values[1];

@@ -20,7 +20,7 @@ int test_sequence_0083(int argc, char **argv)
     (void)argc;
     (void)argv;
     decoder = NULL;
-    input_passes = 0U;
+    input_passes = 0u;
     memset(&result, 0, sizeof(result));
     status = sixel_decoder_new(&decoder, NULL);
     if (SIXEL_FAILED(status)) {
@@ -32,16 +32,16 @@ int test_sequence_0083(int argc, char **argv)
         SIXEL_OPTFLAG_DECODE_INPUT_MODE, "6delta-progressive");
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_decoder_decode_mapped_with_pass_count(decoder, first,
-            sizeof(first) - 1U, NULL, NULL, &result, &input_passes);
+            sizeof(first) - 1u, NULL, NULL, &result, &input_passes);
     }
     ok = SIXEL_SUCCEEDED(status) && result.pixels != NULL &&
-        input_passes == 1U;
+        input_passes == 1u;
     sixel_allocator_free(decoder->allocator, result.pixels);
     result.pixels = NULL;
     status = sixel_decoder_decode_mapped_with_pass_count(decoder, second,
-        sizeof(second) - 1U, NULL, NULL, &result, &input_passes);
+        sizeof(second) - 1u, NULL, NULL, &result, &input_passes);
     ok = ok && SIXEL_FAILED(status) && result.pixels == NULL &&
-        input_passes == 0U;
+        input_passes == 0u;
     sixel_allocator_free(decoder->allocator, result.pixels);
     sixel_decoder_unref(decoder);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;

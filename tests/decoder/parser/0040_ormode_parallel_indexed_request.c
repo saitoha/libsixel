@@ -70,13 +70,13 @@ test_or_dec_0038(int argc, char **argv)
         0,
         1,
         g_or_indexed_payload,
-        (int)(sizeof(g_or_indexed_payload) - 1U),
+        (int)(sizeof(g_or_indexed_payload) - 1u),
         g_or_indexed_payload,
         image,
         1,
         image->palette,
         NULL,
-        0U,
+        0u,
         NULL,
         NULL);
     if (status != SIXEL_FALSE) {

@@ -39,7 +39,7 @@ direct_parity_write(char *bytes, int size, void *context)
     stream = context;
     if (size < 0) return -1;
     if ((size_t)size > stream->capacity - stream->size) {
-        capacity = stream->capacity * 2U + (size_t)size;
+        capacity = stream->capacity * 2u + (size_t)size;
         grown = realloc(stream->bytes, capacity);
         if (grown == NULL) return -1;
         stream->bytes = grown;
@@ -53,8 +53,8 @@ direct_parity_write(char *bytes, int size, void *context)
 static unsigned int
 direct_parity_next(unsigned int *state)
 {
-    *state = *state * 1103515245U + 12345U;
-    return (*state >> 16) & 0x7fffU;
+    *state = *state * 1103515245u + 12345u;
+    return (*state >> 16) & 0x7fffu;
 }
 
 static int
@@ -122,10 +122,10 @@ direct_parity_run(int method, int ncolors, unsigned int seed,
 
     /* Smooth gradients exercise positional noise; the LCG term adds ties
      * and near-ties so index order in the scan is observable. */
-    state = seed + (unsigned int)method * 97U + (unsigned int)ncolors;
+    state = seed + (unsigned int)method * 97u + (unsigned int)ncolors;
     for (y = 0; y < DIRECT_PARITY_HEIGHT; ++y) {
         for (x = 0; x < DIRECT_PARITY_WIDTH; ++x) {
-            pixel = pixels + ((size_t)y * DIRECT_PARITY_WIDTH + x) * 3U;
+            pixel = pixels + ((size_t)y * DIRECT_PARITY_WIDTH + x) * 3u;
             pixel[0] = (unsigned char)(x * 4 + direct_parity_next(&state) % 5);
             pixel[1] = (unsigned char)(y * 5 + direct_parity_next(&state) % 5);
             pixel[2] = (unsigned char)((x + y) * 2 +
@@ -134,7 +134,7 @@ direct_parity_run(int method, int ncolors, unsigned int seed,
     }
     if (lookup->fhedt_resolution == 0) {
         for (i = 0; i < ncolors * 3; ++i) {
-            palette[i] = (unsigned char)(direct_parity_next(&state) & 0xffU);
+            palette[i] = (unsigned char)(direct_parity_next(&state) & 0xffu);
         }
     } else {
         /* Like a quantizer's output, colors sampled from the image cluster
@@ -142,7 +142,7 @@ direct_parity_run(int method, int ncolors, unsigned int seed,
          * more than uniformly random colors do. */
         for (i = 0; i < ncolors; ++i) {
             pixel = pixels + (size_t)(direct_parity_next(&state) %
-                (DIRECT_PARITY_WIDTH * DIRECT_PARITY_HEIGHT)) * 3U;
+                (DIRECT_PARITY_WIDTH * DIRECT_PARITY_HEIGHT)) * 3u;
             memcpy(palette + i * 3, pixel, 3);
         }
     }
@@ -175,7 +175,7 @@ test_gpu_direct_parity(int method, int ncolors)
     direct_parity_lookup_t lookup;
 
     memset(&lookup, 0, sizeof(lookup));
-    return direct_parity_run(method, ncolors, 0x5eed1234U, &lookup, NULL);
+    return direct_parity_run(method, ncolors, 0x5eed1234u, &lookup, NULL);
 }
 
 /* Byte FHEDT at one resolution. A repeated seed repeats the palette, so a
@@ -186,7 +186,7 @@ test_gpu_direct_parity_fhedt(int method, int ncolors, int resolution,
     int refine, int use_dist2)
 {
     static unsigned int const seeds[] = {
-        0x5eed1234U, 0x5eed1234U, 0x0badf00dU, 0x5eed1234U
+        0x5eed1234u, 0x5eed1234u, 0x0badf00du, 0x5eed1234u
     };
     direct_parity_lookup_t lookup;
     direct_parity_stream_t references[2];

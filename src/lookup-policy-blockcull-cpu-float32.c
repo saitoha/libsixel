@@ -105,7 +105,7 @@ sixel_lookup_policy_blockcull_ref_float32(sixel_lookup_policy_interface_t
         return;
     }
     object = sixel_lookup_policy_blockcull_from_base_float32(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -119,7 +119,7 @@ sixel_lookup_policy_blockcull_unref_float32(sixel_lookup_policy_interface_t
         return;
     }
     object = sixel_lookup_policy_blockcull_from_base_float32(policy);
-    if (sixel_atomic_fetch_sub_u32(&object->ref, 1U) == 1U) {
+    if (sixel_atomic_fetch_sub_u32(&object->ref, 1u) == 1u) {
         sixel_lookup_policy_blockcull_reset_float32(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -257,7 +257,7 @@ sixel_lookup_policy_blockcull_map_pixels_float32(
 {
     sixel_lookup_policy_blockcull_object_t_float32 const *object;
 
-    if (policy == NULL || count == 0U) {
+    if (policy == NULL || count == 0u) {
         return;
     }
     object = sixel_lookup_policy_blockcull_from_base_const_float32(policy);
@@ -312,7 +312,7 @@ sixel_lookup_policy_blockcull_new_float32(
     }
     memset(object, 0, sizeof(*object));
     object->base.vtbl = vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

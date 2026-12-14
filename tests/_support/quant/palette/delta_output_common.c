@@ -794,8 +794,8 @@ test_delta_output_work_frames(int space, int target, int workers,
             pixels[i] = (float)output_native[0].entries[color][i % 3];
         }
         for (i = 0; i < 3; ++i) {
-            expected[i] = (unsigned char)((255U *
-                output_native[0].wire[target][color][i] + 50U) / 100U);
+            expected[i] = (unsigned char)((255u *
+                output_native[0].wire[target][color][i] + 50u) / 100u);
         }
         if (pass == 4) {
             sixel_encoder_invalidate_6delta_plane(encoder);

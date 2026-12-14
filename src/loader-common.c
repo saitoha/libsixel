@@ -411,7 +411,7 @@ loader_background_unlock(void)
 #define SIXEL_LOADER_TIMELINE_OPT_COLORSPACE (1u << 0)
 #define SIXEL_LOADER_TIMELINE_OPT_BACKGROUND (1u << 1)
 #define SIXEL_LOADER_TIMELINE_OPT_ICC        (1u << 2)
-#define SIXEL_LOADER_TIMELINE_CB_MAGIC       0x534c544dU
+#define SIXEL_LOADER_TIMELINE_CB_MAGIC       0x534c544du
 
 SIXEL_INTERNAL_API sixel_loader_suboptions_t const *
 sixel_loader_activate_suboptions(

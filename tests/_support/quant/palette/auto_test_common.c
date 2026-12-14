@@ -159,7 +159,7 @@ test_auto_palette(int mode, int space)
         status = sixel_encoder_encode_frame(encoder, frame, output);
         if (reject) {
             /* A later solver rejection must not masquerade as preflight. */
-            ok = SIXEL_FAILED(status) && capture.size == 0U &&
+            ok = SIXEL_FAILED(status) && capture.size == 0u &&
                 strstr(sixel_helper_get_additional_message(),
                     "display-p3 does not support K-means feedback") != NULL;
             goto end;

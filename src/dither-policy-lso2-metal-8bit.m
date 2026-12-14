@@ -93,9 +93,9 @@ sixel_lso2_metal_8bit_prepare_residuals(int width, int height)
 
     if (@available(macOS 15.0, iOS 18.0, *)) {
         if (width < 1 || height < 1 || (size_t)width >
-                (80U * 1024U * 1024U) / (32U * (size_t)height))
+                (80u * 1024u * 1024u) / (32u * (size_t)height))
             return 0;
-        bytes = (size_t)width * (size_t)height * 16U;
+        bytes = (size_t)width * (size_t)height * 16u;
         ready = 0;
         (void)pthread_mutex_lock(&lso2_gpu_scratch_gate);
         if (!lso2_gpu_first_owner &&
@@ -163,7 +163,7 @@ lso2_gpu_recycle(lso2_gpu_plan_t *plan)
 
     bytes = 0;
     for (i = 0; i < 19; ++i) bytes += [plan->buffers[i] length];
-    if (plan->queue == nil || bytes > 128U*1024U*1024U) return;
+    if (plan->queue == nil || bytes > 128u*1024u*1024u) return;
     (void)pthread_mutex_lock(&lso2_gpu_scratch_gate);
     /* Fill an empty slot first. Replacing a held bundle while another slot
      * is empty frees memory that the next plan would allocate again. */
@@ -301,13 +301,13 @@ lso2_gpu_compile(id<MTLDevice> device,
         pipelines = [NSMutableArray array];
         constants = [MTLFunctionConstantValues new];
         for (i = 0; i < view->build_pass_count +
-                (view->batch != NULL ? 6U : 7U); ++i) {
+                (view->batch != NULL ? 6u : 7u); ++i) {
             opaque = view->batch == NULL &&
-                i >= view->build_pass_count + 5U;
+                i >= view->build_pass_count + 5u;
             entry = opaque
                 ? @[@"lso2_gpu_initialize", @"lso2_gpu_iterate"][
-                    i - view->build_pass_count - 5U]
-                : i == view->build_pass_count + 5U
+                    i - view->build_pass_count - 5u]
+                : i == view->build_pass_count + 5u
                 ? @(view->batch->entry_point)
                 : i < view->build_pass_count
                 ? @(view->build_passes[i].entry_point)
@@ -315,7 +315,7 @@ lso2_gpu_compile(id<MTLDevice> device,
                     @"lso2_gpu_finish", @"lso2_gpu_solve_tail",
                     @"lso2_gpu_resolve"][i-view->build_pass_count];
             if (i == view->build_pass_count ||
-                    i == view->build_pass_count + 1U || opaque) {
+                    i == view->build_pass_count + 1u || opaque) {
                 [constants setConstantValue:&opaque type:MTLDataTypeBool
                                     atIndex:0];
                 function = [library newFunctionWithName:entry
@@ -335,8 +335,8 @@ lso2_gpu_compile(id<MTLDevice> device,
                 goto end;
             }
             if (inline_lookup && i >= view->build_pass_count &&
-                    (i < view->build_pass_count + 2U || opaque) &&
-                    [pipeline maxTotalThreadsPerThreadgroup] < 32U) {
+                    (i < view->build_pass_count + 2u || opaque) &&
+                    [pipeline maxTotalThreadsPerThreadgroup] < 32u) {
                 [pipeline release];
                 if (opaque) break;
                 goto end;
@@ -608,7 +608,7 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
             (size_t)params.columns * params.rows);
     pixels = (size_t)params.width*params.height;
     prefix = nil;
-    input_bytes = 0U;
+    input_bytes = 0u;
     params.source_split = (uint32_t)pixels;
     if (mode != 2) {
         status = sixel_frame_get_work_pixels(request->source, &source);
@@ -705,31 +705,31 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
     commands = [plan->queue commandBuffer];
     if (commands == nil) { status = SIXEL_BAD_ALLOCATION; goto end; }
     if (mode != 2) {
-        borrowed = 0U;
+        borrowed = 0u;
         /* The deferred solve only reads source pixels in this command.
          * Resolve consumes the solved state without accessing the source. */
         if (transparency.transparent_mask == NULL) {
             prefix = sixel_frame_get_metal_input(request->source,
                                                   source.pixels);
             if (prefix != nil && [prefix device] == [commands device] &&
-                    [prefix length] >= pixels * 3U) {
+                    [prefix length] >= pixels * 3u) {
                 [prefix retain];
-                borrowed = pixels * 3U;
+                borrowed = pixels * 3u;
             } else {
                 /* Borrow complete pages when the frame has no Metal buffer. */
                 prefix = sixel_gpu_metal_borrow_pages([commands device],
-                    source.pixels, pixels * 3U, 3U, &borrowed);
+                    source.pixels, pixels * 3u, 3u, &borrowed);
             }
-            if (prefix != nil) params.source_split = (uint32_t)(borrowed / 3U);
+            if (prefix != nil) params.source_split = (uint32_t)(borrowed / 3u);
         }
-        input_bytes = pixels * 3U - borrowed;
-        if (input_bytes != 0U) {
+        input_bytes = pixels * 3u - borrowed;
+        if (input_bytes != 0u) {
             memcpy([plan->buffers[0] contents], source.pixels + borrowed,
                    input_bytes);
         }
     }
     ncolors = params.ncolors;
-    if (binding_view.needs_build && plan->view.build_pass_count != 0U) {
+    if (binding_view.needs_build && plan->view.build_pass_count != 0u) {
         encoder = [commands computeCommandEncoder];
         if (encoder == nil) {
             status = SIXEL_BAD_ALLOCATION;
@@ -755,15 +755,15 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
     /* Point dispatches share a serial encoder. Batch lookup still
      * ends each stage before handing the query plane to another encoder. */
     encoder = nil;
-    for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9U : 10U); ++i) {
+    for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9u : 10u); ++i) {
         pipeline = plan->pipelines[plan->view.build_pass_count+
             (i == 0 ? 0 : i == 9 ? (mode == 0 ? 2 :
                 mode == 1 ? 3 : 4) : 1)];
-        if (i < 9U && params.fused_output && params.opaque &&
+        if (i < 9u && params.fused_output && params.opaque &&
                 params.source_split == pixels && plan->view.batch == NULL &&
-                [plan->pipelines count] == plan->view.build_pass_count + 7U) {
+                [plan->pipelines count] == plan->view.build_pass_count + 7u) {
             pipeline = plan->pipelines[plan->view.build_pass_count +
-                                       (i == 0 ? 5U : 6U)];
+                                       (i == 0 ? 5u : 6u)];
         }
         params.step = i == 0 ? 0 : (uint32_t)(i-1);
         stages = plan->view.batch != NULL && mode != 2 ? 2 : 1;
@@ -791,7 +791,7 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
                         [encoder setBuffer:plan->buffers[y] offset:0 atIndex:y];
                     }
                 }
-                if (i < 9U)
+                if (i < 9u)
                     [encoder setBuffer:plan->buffers[0] offset:0 atIndex:19];
             }
             [encoder setComputePipelineState:pipeline];
@@ -802,9 +802,9 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
             if (threads > 128) threads = 128;
             if (plan->inline_lookup && i < 9) {
                 /* Full SIMD groups participate even at the image edge. */
-                threads -= threads % 32U;
+                threads -= threads % 32u;
                 [encoder dispatchThreadgroups:
-                    MTLSizeMake((count - 1U) / threads + 1U, 1, 1)
+                    MTLSizeMake((count - 1u) / threads + 1u, 1, 1)
                     threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
             } else {
                 [encoder dispatchThreads:MTLSizeMake(count, 1, 1)
@@ -822,7 +822,7 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
     }
     [encoder endEncoding];
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
-    submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+    submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
     [commands commit];
     [commands waitUntilCompleted];
     if (trace_wait) {
@@ -1145,7 +1145,7 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     if (status != SIXEL_OK) goto end;
     memset(lengths, 0, sizeof(lengths));
     lengths[0] = pixels*3; lengths[1] = plan->view.palette_size;
-    lengths[2] = lengths[3] = pixels * 4U * sizeof(uint32_t);
+    lengths[2] = lengths[3] = pixels * 4u * sizeof(uint32_t);
     lengths[18] = 1024 * sizeof(uint32_t);
     lengths[5] = sizeof(phase); lengths[6] = sizeof(positions);
     lengths[7] = sizeof(weights); lengths[8] = pixels;
@@ -1171,8 +1171,8 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
 #if __has_include(<Metal/MTLResidencySet.h>)
     if (@available(macOS 15.0, iOS 18.0, *)) {
         if (plan->residual_residency == nil &&
-                [plan->buffers[2] length] <= 40U * 1024U * 1024U &&
-                [plan->buffers[3] length] <= 40U * 1024U * 1024U) {
+                [plan->buffers[2] length] <= 40u * 1024u * 1024u &&
+                [plan->buffers[3] length] <= 40u * 1024u * 1024u) {
             /* Request residency while the indexed plan is being prepared. */
             plan->residual_residency =
                 sixel_gpu_metal_new_residency_set(device);
@@ -1185,27 +1185,27 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
 #endif
     memset(counts, 0, sizeof(counts));
     for (i = 0; i < 4096; ++i) {
-        if (plan->view.batch == NULL && lookup_request.ncolors > 32U) {
+        if (plan->view.batch == NULL && lookup_request.ncolors > 32u) {
             /* Visit Morton-ordered 8x8 tiles within each phase so the
              * lookup bounds cover nearby pixels of the same generation. */
-            tile = i / 64U;
-            tile_x = (tile & 1U) | ((tile >> 1U) & 2U) |
-                     ((tile >> 2U) & 4U);
-            tile_y = ((tile >> 1U) & 1U) | ((tile >> 2U) & 2U) |
-                     ((tile >> 3U) & 4U);
-            x = tile_x * 8U + i % 8U;
-            y = tile_y * 8U + (i / 8U) % 8U;
+            tile = i / 64u;
+            tile_x = (tile & 1u) | ((tile >> 1u) & 2u) |
+                     ((tile >> 2u) & 4u);
+            tile_y = ((tile >> 1u) & 1u) | ((tile >> 2u) & 2u) |
+                     ((tile >> 3u) & 4u);
+            x = tile_x * 8u + i % 8u;
+            y = tile_y * 8u + (i / 8u) % 8u;
         } else {
-            x = i % 64U;
-            y = i / 64U;
+            x = i % 64u;
+            y = i / 64u;
         }
-        bucket = sixel_bn64[((y + 7) & 63U) * 64U + ((x + 43) & 63U)] / 64U;
+        bucket = sixel_bn64[((y + 7) & 63u) * 64u + ((x + 43) & 63u)] / 64u;
         if (counts[bucket] >= 1024) {
             status = SIXEL_LOGIC_ERROR;
             goto end;
         }
-        phase[y * 64U + x] = (unsigned char)bucket;
-        packed = (uint32_t)(y * 64U + x);
+        phase[y * 64u + x] = (unsigned char)bucket;
+        packed = (uint32_t)(y * 64u + x);
         /* The rank tile repeats on even boundaries, so the sender
          * phase and serpentine direction depend only on this position. */
         for (tap = 0; tap < sizeof(offsets) / sizeof(*offsets); ++tap) {
@@ -1213,11 +1213,11 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
             direction = (sy & 1) ? -1 : 1;
             sx = (int)x - direction * offsets[tap][0];
             sender_bucket = sixel_bn64[
-                ((((unsigned int)sy + 7U) & 63U) * 64U) +
-                (((unsigned int)sx + 43U) & 63U)] / 64U;
-            if (sender_bucket < bucket) packed |= 1U << (12U + tap);
+                ((((unsigned int)sy + 7u) & 63u) * 64u) +
+                (((unsigned int)sx + 43u) & 63u)] / 64u;
+            if (sender_bucket < bucket) packed |= 1u << (12u + tap);
         }
-        positions[bucket * 1024U + counts[bucket]++] = packed;
+        positions[bucket * 1024u + counts[bucket]++] = packed;
     }
     memset(weights, 0, sizeof(weights));
     k = 0;
@@ -1236,7 +1236,7 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
             /* Preserve the measured float ratio, then one double gain and
              * one float rounding. No coefficient row is edited by hand. */
             ratio = (float)lso2_gpu_ratios[i][j]/(float)lso2_gpu_ratios[i][6];
-            weights[j * 256U + i] = (float)((double)ratio * gain);
+            weights[j * 256u + i] = (float)((double)ratio * gain);
         }
     }
     memcpy([plan->buffers[1] contents], plan->view.palette,

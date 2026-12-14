@@ -38,9 +38,9 @@ static unsigned int
 d_bluenoise_metal_hash32(unsigned int value)
 {
     value ^= value >> 16;
-    value = (unsigned int)((unsigned long long)value * 0x7feb352dU);
+    value = (unsigned int)((unsigned long long)value * 0x7feb352du);
     value ^= value >> 15;
-    value = (unsigned int)((unsigned long long)value * 0x846ca68bU);
+    value = (unsigned int)((unsigned long long)value * 0x846ca68bu);
     value ^= value >> 16;
     return value;
 }
@@ -53,7 +53,7 @@ d_bluenoise_metal_bluenoise_conf_init(d_bluenoise_metal_conf_t *conf,
     unsigned int hash;
 
     seed = 0;
-    hash = 0U;
+    hash = 0u;
     if (conf == NULL) {
         return;
     }
@@ -122,8 +122,8 @@ d_bluenoise_metal_bluenoise_conf_init(d_bluenoise_metal_conf_t *conf,
                 bluenoise_seed_override),
             &seed)) {
         hash = d_bluenoise_metal_hash32((unsigned int)seed);
-        conf->phase_x = (int)(hash & 63U);
-        conf->phase_y = (int)((hash >> 8) & 63U);
+        conf->phase_x = (int)(hash & 63u);
+        conf->phase_y = (int)((hash >> 8) & 63u);
     }
 }
 
@@ -134,7 +134,7 @@ d_bluenoise_metal_apply_bluenoise_overrides(
 {
     unsigned int hash;
 
-    hash = 0U;
+    hash = 0u;
     if (conf == NULL || request == NULL) {
         return;
     }
@@ -163,8 +163,8 @@ d_bluenoise_metal_apply_bluenoise_overrides(
     } else if (request->bluenoise_seed_override != 0) {
         hash = d_bluenoise_metal_hash32(
             (unsigned int)request->bluenoise_seed);
-        conf->phase_x = (int)(hash & 63U);
-        conf->phase_y = (int)((hash >> 8) & 63U);
+        conf->phase_x = (int)(hash & 63u);
+        conf->phase_y = (int)((hash >> 8) & 63u);
     }
 }
 

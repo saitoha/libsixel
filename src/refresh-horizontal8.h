@@ -10,8 +10,8 @@ static inline unsigned int
 sixel_refresh_h8_cell(unsigned int x, unsigned int y,
     int origin_x, int origin_y)
 {
-    return ((y + (unsigned int)origin_y + 17U) & 63U) * 8U +
-        (((x + (unsigned int)origin_x + 37U) & 63U) / 8U);
+    return ((y + (unsigned int)origin_y + 17u) & 63u) * 8u +
+        (((x + (unsigned int)origin_x + 37u) & 63u) / 8u);
 }
 
 static unsigned char const sixel_refresh_h8_base[512] = {

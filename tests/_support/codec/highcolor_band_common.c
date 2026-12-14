@@ -76,8 +76,8 @@ test_highcolor_band(int scenario, int width, int height)
     format = scenario == 43 ? SIXEL_PIXELFORMAT_RGBFLOAT32 :
         SIXEL_PIXELFORMAT_RGB888;
     stream = calloc(1, sizeof(*stream));
-    source = malloc((size_t)width * (size_t)height * 3U);
-    samples = malloc((size_t)width * (size_t)height * 3U * sizeof(float));
+    source = malloc((size_t)width * (size_t)height * 3u);
+    samples = malloc((size_t)width * (size_t)height * 3u * sizeof(float));
     if (stream == NULL || source == NULL || samples == NULL) {
         goto end;
     }
@@ -154,7 +154,7 @@ test_highcolor_band(int scenario, int width, int height)
         }
     }
     if (scenario != 47 &&
-            (flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) == 0U) {
+            (flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) == 0u) {
         fprintf(stderr, "fixture did not redefine palette registers\n");
         goto end;
     }

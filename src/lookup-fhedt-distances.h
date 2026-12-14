@@ -6,7 +6,7 @@
 #include <sixel.h>
 
 /* A limited heap can still fit the R=256 grid in two 64 MiB slabs. */
-#define SIXEL_FHEDT_DISTANCE_SLAB (64U * 1024U * 1024U / sizeof(double))
+#define SIXEL_FHEDT_DISTANCE_SLAB (64u * 1024u * 1024u / sizeof(double))
 
 typedef struct sixel_fhedt_distances {
     double *slab[2];

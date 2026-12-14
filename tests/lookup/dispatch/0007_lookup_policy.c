@@ -618,7 +618,7 @@ test_lookup_policy_all_named_classes_are_polymorphic(void)
     memset(&select_request, 0, sizeof(select_request));
     memset(&request, 0, sizeof(request));
     lookup_policy = NULL;
-    for (i = 0U; i < sizeof(vtbls) / sizeof(vtbls[0]); ++i) {
+    for (i = 0u; i < sizeof(vtbls) / sizeof(vtbls[0]); ++i) {
         vtbls[i] = NULL;
     }
     memset(palette, 0, sizeof(palette));
@@ -627,8 +627,8 @@ test_lookup_policy_all_named_classes_are_polymorphic(void)
     memset(pixel_float, 0, sizeof(pixel_float));
     mapped_pixel = NULL;
     class_count = sizeof(class_names) / sizeof(class_names[0]);
-    i = 0U;
-    j = 0U;
+    i = 0u;
+    j = 0u;
     mapped = -1;
     is_float_class = 0;
 
@@ -667,7 +667,7 @@ test_lookup_policy_all_named_classes_are_polymorphic(void)
                                NULL,
                                allocator);
 
-    for (i = 0U; i < class_count; ++i) {
+    for (i = 0u; i < class_count; ++i) {
         is_float_class = strstr(class_names[i], ".float32") != NULL;
         request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
         mapped_pixel = pixel;
@@ -700,8 +700,8 @@ test_lookup_policy_all_named_classes_are_polymorphic(void)
         safe_unref_lookup_policy(&lookup_policy);
     }
 
-    for (i = 0U; i < class_count; ++i) {
-        for (j = i + 1U; j < class_count; ++j) {
+    for (i = 0u; i < class_count; ++i) {
+        for (j = i + 1u; j < class_count; ++j) {
             if (vtbls[i] == vtbls[j]) {
                 status = SIXEL_BAD_ARGUMENT;
                 goto cleanup;

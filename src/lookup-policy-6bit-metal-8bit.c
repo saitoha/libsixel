@@ -93,7 +93,7 @@ lookup6_metal_8bit_borrow(lookup6_metal_8bit_plan_t *plan)
         plan->valid = lookup6_metal_8bit_idle.valid
             && lookup6_metal_8bit_idle.count == plan->count &&
             memcmp(lookup6_metal_8bit_idle.palette, plan->palette,
-                plan->count*3U) == 0;
+                plan->count*3u) == 0;
         device = lookup6_metal_8bit_idle.device;
         lookup6_metal_8bit_idle.device = NULL;
         lookup6_metal_8bit_idle.workspace = NULL;
@@ -122,7 +122,7 @@ lookup6_metal_8bit_recycle(lookup6_metal_8bit_plan_t *plan)
     lookup6_metal_8bit_idle.workspace = plan->workspace;
     lookup6_metal_8bit_idle.count = plan->count;
     lookup6_metal_8bit_idle.valid = plan->valid;
-    memcpy(lookup6_metal_8bit_idle.palette, plan->palette, plan->count*3U);
+    memcpy(lookup6_metal_8bit_idle.palette, plan->palette, plan->count*3u);
     plan->workspace = NULL;
     plan->valid = 0;
     (void)pthread_mutex_unlock(&lookup6_metal_8bit_idle_gate);
@@ -174,7 +174,7 @@ lookup6_metal_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
         view->program_format = "metal.lookup-native-rgb8.v1";
         view->logical_name = "6bit";
         view->palette = plan->palette;
-        view->palette_size = plan->count * 3U;
+        view->palette_size = plan->count * 3u;
         view->ncolors = plan->count;
         view->constants = &plan->metal;
         view->constants_size = sizeof(plan->metal);
@@ -188,7 +188,7 @@ lookup6_metal_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunk_count = sizeof(lookup6_metal_8bit_chunks)
         / sizeof(lookup6_metal_8bit_chunks[0]);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->workspace_size = plan->workspace_size;
     view->constants = plan->constants;
@@ -304,7 +304,7 @@ lookup6_metal_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &lookup6_metal_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     lookup6_metal_8bit_plan_ref(self);
@@ -382,7 +382,7 @@ lookup6_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     sixel_mutex_lock(&preparer->gate);
@@ -390,7 +390,7 @@ lookup6_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -405,7 +405,7 @@ lookup6_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &lookup6_metal_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -416,14 +416,14 @@ lookup6_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->metal.implementation = sixel_lookup_6bit_gpu_metal();
         plan->configuration = preparer->configuration;
         /* 64 cells per channel; no other policy can resize this table. */
-        plan->workspace_size = 262144U;
+        plan->workspace_size = 262144u;
         plan->pass_count = 1;
         plan->passes[0].entry_point = "lookup_6bit_fractional_build";
         plan->passes[0].groups[0] = plan->workspace_size/128;
         plan->passes[0].threads[0] = 128;
         plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
         plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         if (preparer->cached != NULL) {
             lookup6_metal_8bit_plan_unref(&preparer->cached->iface);
         }
@@ -480,7 +480,7 @@ sixel_lookup_policy_6bit_metal_8bit_new(sixel_allocator_t *allocator, void
     }
 #endif
     preparer->iface.vtbl = &lookup6_metal_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

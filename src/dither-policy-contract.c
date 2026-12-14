@@ -150,7 +150,7 @@ sixel_dither_policy_capture_execution(sixel_dither_t const *dither,
         dither->pipeline_residual_mask.variable
         ? dither->pipeline_residual_mask.levels : NULL;
     execution->selection.cell_threshold_count =
-        dither->pipeline_residual_mask.variable ? 4096U : 0U;
+        dither->pipeline_residual_mask.variable ? 4096u : 0u;
     execution->selection.columns = dither->pipeline_residual_mask.columns;
     execution->selection.rows = dither->pipeline_residual_mask.rows;
     execution->selection.width = dither->pipeline_residual_mask.width;

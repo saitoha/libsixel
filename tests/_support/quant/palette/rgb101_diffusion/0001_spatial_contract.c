@@ -113,7 +113,7 @@ spatial_encoder(spatial_method_t const *method, int p3, int linear)
     }
     memset(&capture, 0, sizeof(capture));
     if (!linear) {
-        for (n = 0U; n < 6U; ++n) {
+        for (n = 0u; n < 6u; ++n) {
             pixels[n] = (float)spatial_gamma(pixels[n]);
         }
     }
@@ -122,7 +122,7 @@ spatial_encoder(spatial_method_t const *method, int p3, int linear)
                 &capture, NULL))) {
         goto end;
     }
-    for (n = 0U; n < sizeof(options) / sizeof(options[0]); ++n) {
+    for (n = 0u; n < sizeof(options) / sizeof(options[0]); ++n) {
         if (SIXEL_FAILED(sixel_encoder_setopt(encoder, options[n].flag,
                 options[n].value))) {
             goto end;
@@ -271,11 +271,11 @@ spatial_residual(spatial_method_t const *method, int p3, int space)
     }
     policy = object;
     br.entries = original_bytes;
-    br.colors = 1U;
+    br.colors = 1u;
     br.depth = 3;
     fr.entries = original;
-    fr.colors = 1U;
-    fr.depth = 3U * sizeof(float);
+    fr.colors = 1u;
+    fr.depth = 3u * sizeof(float);
     if (SIXEL_FAILED(dither->palette->vtbl->init_entries(
             dither->palette, &br)) ||
             SIXEL_FAILED(dither->palette->vtbl->init_entries_float32(
@@ -284,7 +284,7 @@ spatial_residual(spatial_method_t const *method, int p3, int space)
                 colorspace, p3 ? SIXEL_PALETTE_OUTPUT_DISPLAY_P3
                                : SIXEL_PALETTE_OUTPUT_LEGACY)) ||
             SIXEL_FAILED(sixel_palette_get_rgb101(dither->palette,
-                &wire, &count)) || count != 1U ||
+                &wire, &count)) || count != 1u ||
             SIXEL_FAILED(dither->palette->vtbl->get_entries(
                 dither->palette, &bytes))) {
         goto end;
@@ -366,7 +366,7 @@ test_rgb101_spatial(int argc, char **argv)
         : strcmp(argv[3], "oklab") == 0 ? 2
         : strcmp(argv[3], "cielab") == 0 ? 3
         : strcmp(argv[3], "din99d") == 0 ? 4 : 0;
-    for (n = 0U; n < sizeof(spatial_methods) / sizeof(spatial_methods[0]);
+    for (n = 0u; n < sizeof(spatial_methods) / sizeof(spatial_methods[0]);
             ++n) {
         if (strcmp(argv[4], spatial_methods[n].name) == 0) {
             return strcmp(argv[1], "wire") == 0

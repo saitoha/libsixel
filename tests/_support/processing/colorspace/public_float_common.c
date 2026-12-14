@@ -49,7 +49,7 @@ public_float_values(int mode)
     double value;
     double tolerance;
 
-    count = mode == 17 ? 257U : 1U;
+    count = mode == 17 ? 257u : 1u;
     src = SIXEL_COLORSPACE_SRGB_LINEAR;
     dst = SIXEL_COLORSPACE_SRGB;
     format = SIXEL_PIXELFORMAT_LINEARRGBFLOAT32;
@@ -149,7 +149,7 @@ public_float_failure(int mode)
         dst = SIXEL_COLORSPACE_DIN99D;
         break;
     case 15: dst = -1; break;
-    case 16: size -= 1U; break;
+    case 16: size -= 1u; break;
     default: return EXIT_FAILURE;
     }
     memcpy(original, pixels, sizeof(pixels));

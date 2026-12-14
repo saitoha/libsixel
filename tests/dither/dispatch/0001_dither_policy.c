@@ -231,7 +231,7 @@ test_dither_policy_named_classes_contract(void)
         return 0;
     }
     palette_request.entries = palette;
-    palette_request.colors = 2U;
+    palette_request.colors = 2u;
     palette_request.depth = 3;
     status = dither->palette->vtbl->init_entries(dither->palette,
                                                  &palette_request);

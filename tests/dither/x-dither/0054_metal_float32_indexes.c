@@ -20,8 +20,8 @@ test_x_noise(unsigned int x, unsigned int y, unsigned int channel)
 {
     unsigned int phase;
 
-    phase = ((x + channel * 29U) ^ (y * 149U)) * 1234U;
-    return 0.5f * ((float)(phase % 512U) / 256.0f - 1.0f);
+    phase = ((x + channel * 29u) ^ (y * 149u)) * 1234u;
+    return 0.5f * ((float)(phase % 512u) / 256.0f - 1.0f);
 }
 
 static int
@@ -60,7 +60,7 @@ test_x_frame(sixel_allocator_t *allocator,
 
     stride = (unsigned int)width;
     count = stride * (unsigned int)height;
-    pixel_bytes = (size_t)count * 3U * sizeof(*pixels);
+    pixel_bytes = (size_t)count * 3u * sizeof(*pixels);
     pixels = mmap(NULL, pixel_bytes, PROT_READ | PROT_WRITE,
         MAP_PRIVATE | MAP_ANON, -1, 0);
     if (pixels == MAP_FAILED) return 1;
@@ -73,19 +73,19 @@ test_x_frame(sixel_allocator_t *allocator,
     memcpy(palette, edge_palette, sizeof(edge_palette));
     /* Large palettes exercise the fine cell grid and register 255. */
     for (i = 5; i < (unsigned int)colors; ++i) {
-        palette[3U * i] = (float)i / 255.0f;
-        palette[3U * i + 1U] = (float)((i * 17U) % 256U) / 255.0f;
-        palette[3U * i + 2U] = (float)((i * 67U) % 256U) / 255.0f;
+        palette[3u * i] = (float)i / 255.0f;
+        palette[3u * i + 1u] = (float)((i * 17u) % 256u) / 255.0f;
+        palette[3u * i + 2u] = (float)((i * 67u) % 256u) / 255.0f;
     }
     for (i = 0; i < count; ++i) {
         for (c = 0; c < 3; ++c) {
             sample = targets[i % 6][c];
             if (colors > 5) {
-                sample = i == 0U ? palette[3U * 255U + c] :
-                    (float)((i * 43U + c * 31U) % 1024U) / 1023.0f;
+                sample = i == 0u ? palette[3u * 255u + c] :
+                    (float)((i * 43u + c * 31u) % 1024u) / 1023.0f;
             }
             noise = test_x_noise(i % stride, i / stride, c);
-            pixels[3U * i + c] = sample - noise * (32.0f / 255.0f);
+            pixels[3u * i + c] = sample - noise * (32.0f / 255.0f);
         }
     }
     status = sixel_dither_new(&cpu, colors, allocator);
@@ -143,7 +143,7 @@ test_x_frame(sixel_allocator_t *allocator,
             goto end;
         }
     }
-    if (!scratch && view != NULL && count > 4096U) {
+    if (!scratch && view != NULL && count > 4096u) {
         /* A failed exact repair must leave caller-owned storage intact. */
         pixels[0] = NAN;
         memset(indexes, 17, count);
@@ -151,7 +151,7 @@ test_x_frame(sixel_allocator_t *allocator,
             palette, colors, 0.5f, 1, view, indexes);
         if (status == SIXEL_OK) goto end;
         for (i = 0; i < count; ++i) {
-            if (indexes[i] != 17U) goto end;
+            if (indexes[i] != 17u) goto end;
         }
     }
     result = 0;

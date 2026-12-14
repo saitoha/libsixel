@@ -26,7 +26,7 @@ body_api_results_match(sixel_decode_result_t const *left,
 {
     size_t bytes;
 
-    bytes = 0U;
+    bytes = 0u;
 
     if (left == NULL || right == NULL) {
         return 0;
@@ -70,7 +70,7 @@ test_decoder_0020_decoder_pixels_body_api(int argc, char **argv)
     }
 
     status = sixel_decode_pixels(g_full_payload,
-                                 sizeof(g_full_payload) - 1U,
+                                 sizeof(g_full_payload) - 1u,
                                  &options,
                                  &full,
                                  allocator);
@@ -80,7 +80,7 @@ test_decoder_0020_decoder_pixels_body_api(int argc, char **argv)
     }
 
     status = sixel_decode_pixels_body(g_body_payload,
-                                      sizeof(g_body_payload) - 1U,
+                                      sizeof(g_body_payload) - 1u,
                                       g_dcs_params,
                                       sizeof(g_dcs_params) /
                                           sizeof(g_dcs_params[0]),

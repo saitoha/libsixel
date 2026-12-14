@@ -106,7 +106,7 @@ test_palette_0051_p3_contract(int argc, char **argv)
     object = NULL;
     result = EXIT_FAILURE;
     wire = NULL;
-    count = 0U;
+    count = 0u;
     memset(&request, 0, sizeof(request));
     memset(&lookup_request, 0, sizeof(lookup_request));
     if (argc != 2) {

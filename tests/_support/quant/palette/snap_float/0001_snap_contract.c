@@ -219,9 +219,9 @@ native_snap_encode(int model, int space, int policy, int mode)
                 !dither->use_rgb101_palette ||
                 SIXEL_FAILED(dither->palette->vtbl->get_entries_float32(
                     dither->palette, &view)) || view.entries == NULL ||
-                view.entry_count != 1U ||
+                view.entry_count != 1u ||
                 SIXEL_FAILED(sixel_palette_get_rgb101(dither->palette,
-                    &wire, &count)) || count != 1U ||
+                    &wire, &count)) || count != 1u ||
                 memcmp(wire, p3_snap_wire[0][space][policy - 1][0], 3) != 0) {
             goto end;
         }

@@ -68,7 +68,7 @@ test_residual_gate(int cells, int blue)
         dither->gpu_policy = pass ? SIXEL_GPU_POLICY_FORCE
                                  : SIXEL_GPU_POLICY_OFF;
         sixel_dither_set_pipeline_accumulation_buffer_hint(dither,
-            acc, (size_t)width * 3U, valid, (size_t)width,
+            acc, (size_t)width * 3u, valid, (size_t)width,
             width, 1, 0, 0, width, 1, 3, 1, 8, SIXEL_6DELTA_ERROR_SKIP);
         dither->pipeline_6delta_metric = SIXEL_DELTA_METRIC_RGB241;
         if (cells) {

@@ -15733,8 +15733,8 @@ test_runner_run_windows_ctrl_break(int argc, char **argv)
 
     delay_token = NULL;
     timeout_token = NULL;
-    parsed_delay = 0ul;
-    parsed_timeout = 0ul;
+    parsed_delay = 0uL;
+    parsed_timeout = 0uL;
     delay_end = NULL;
     timeout_end = NULL;
     command_tokens = NULL;
@@ -15887,7 +15887,7 @@ test_runner_run_windows_ctrl_break(int argc, char **argv)
         goto cleanup;
     }
 
-    if (parsed_delay > 0ul) {
+    if (parsed_delay > 0uL) {
         Sleep((DWORD)parsed_delay);
     }
 
@@ -15908,7 +15908,7 @@ test_runner_run_windows_ctrl_break(int argc, char **argv)
         goto cleanup;
     }
 
-    if (parsed_timeout > 0ul) {
+    if (parsed_timeout > 0uL) {
         wait_timeout = (DWORD)parsed_timeout;
     }
     wait_result = WaitForSingleObject(process_info.hProcess,
@@ -15981,8 +15981,8 @@ test_runner_sleep_milliseconds(unsigned long milliseconds)
     remain.tv_nsec = 0L;
     sleep_status = 0;
 
-    delay.tv_sec = (time_t)(milliseconds / 1000ul);
-    delay.tv_nsec = (long)(milliseconds % 1000ul) * 1000000L;
+    delay.tv_sec = (time_t)(milliseconds / 1000uL);
+    delay.tv_nsec = (long)(milliseconds % 1000uL) * 1000000L;
     for (;;) {
         sleep_status = nanosleep(&delay, &remain);
         if (sleep_status == 0) {
@@ -16078,8 +16078,8 @@ test_runner_run_posix_sigint(int argc, char **argv)
 
     delay_token = NULL;
     timeout_token = NULL;
-    parsed_delay = 0ul;
-    parsed_timeout = 0ul;
+    parsed_delay = 0uL;
+    parsed_timeout = 0uL;
     delay_end = NULL;
     timeout_end = NULL;
     program = NULL;
@@ -16088,8 +16088,8 @@ test_runner_run_posix_sigint(int argc, char **argv)
     wait_pid = (pid_t)0;
     wait_status = 0;
     child_running = 1;
-    elapsed_ms = 0ul;
-    poll_interval_ms = 10ul;
+    elapsed_ms = 0uL;
+    poll_interval_ms = 10uL;
     send_result = 0;
     kill_result = 0;
 
@@ -16144,7 +16144,7 @@ test_runner_run_posix_sigint(int argc, char **argv)
                 sixel_compat_strerror(errno, error_text, sizeof(error_text)));
     }
 
-    if (parsed_delay > 0ul
+    if (parsed_delay > 0uL
         && test_runner_sleep_milliseconds(parsed_delay) != 0) {
         fprintf(stderr, "test_runner: nanosleep failed: %s\n",
                 sixel_compat_strerror(errno, error_text, sizeof(error_text)));
@@ -16157,7 +16157,7 @@ test_runner_run_posix_sigint(int argc, char **argv)
                 sixel_compat_strerror(errno, error_text, sizeof(error_text)));
     }
 
-    if (parsed_timeout > 0ul && poll_interval_ms > parsed_timeout) {
+    if (parsed_timeout > 0uL && poll_interval_ms > parsed_timeout) {
         poll_interval_ms = parsed_timeout;
     }
 
@@ -16176,7 +16176,7 @@ test_runner_run_posix_sigint(int argc, char **argv)
                         sizeof(error_text)));
             goto timeout_cleanup;
         }
-        if (parsed_timeout > 0ul && elapsed_ms >= parsed_timeout) {
+        if (parsed_timeout > 0uL && elapsed_ms >= parsed_timeout) {
             fprintf(stderr,
                     "test_runner: timeout waiting child after SIGINT\n");
             goto timeout_cleanup;
@@ -16187,7 +16187,7 @@ test_runner_run_posix_sigint(int argc, char **argv)
                         sizeof(error_text)));
             goto timeout_cleanup;
         }
-        if (parsed_timeout > 0ul) {
+        if (parsed_timeout > 0uL) {
             if (elapsed_ms > parsed_timeout - poll_interval_ms) {
                 elapsed_ms = parsed_timeout;
             } else {
@@ -16331,7 +16331,7 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
 
     needle_token = NULL;
     timeout_token = NULL;
-    parsed_timeout = 0ul;
+    parsed_timeout = 0uL;
     timeout_end = NULL;
     program = NULL;
     program_argv = NULL;
@@ -16349,8 +16349,8 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
     wait_pid = (pid_t)0;
     wait_status = 0;
     child_running = 1;
-    elapsed_ms = 0ul;
-    poll_interval_ms = 10ul;
+    elapsed_ms = 0uL;
+    poll_interval_ms = 10uL;
     send_result = 0;
     kill_result = 0;
     signal_sent = 0;
@@ -16371,8 +16371,8 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
     sleep_status = 0;
     read_progress = 0;
     token_matched = 0;
-    resend_interval_ms = 200ul;
-    resend_elapsed_ms = 0ul;
+    resend_interval_ms = 200uL;
+    resend_elapsed_ms = 0uL;
 #if HAVE_SIGNAL_H
     memset(&sync_action, 0, sizeof(sync_action));
     memset(&sync_old_action, 0, sizeof(sync_old_action));
@@ -16550,7 +16550,7 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
         (void)fcntl(stderr_pipe[0], F_SETFL, fd_flags | O_NONBLOCK);
     }
 
-    if (parsed_timeout > 0ul && poll_interval_ms > parsed_timeout) {
+    if (parsed_timeout > 0uL && poll_interval_ms > parsed_timeout) {
         poll_interval_ms = parsed_timeout;
     }
 
@@ -16575,8 +16575,8 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
                      * and post-SIGINT shutdown so slow trace startup does not
                      * consume the child-exit grace window.
                      */
-                    elapsed_ms = 0ul;
-                    resend_elapsed_ms = 0ul;
+                    elapsed_ms = 0uL;
+                    resend_elapsed_ms = 0uL;
                     break;
                 }
                 if (sync_read_size == 0) {
@@ -16612,8 +16612,8 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
              * and post-SIGINT shutdown so slow trigger setup does not
              * consume the child-exit grace window.
              */
-            elapsed_ms = 0ul;
-            resend_elapsed_ms = 0ul;
+            elapsed_ms = 0uL;
+            resend_elapsed_ms = 0uL;
         }
 #endif
         wait_pid = waitpid(child_pid, &wait_status, WNOHANG);
@@ -16684,8 +16684,8 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
                          * startup does not consume the child-exit grace
                          * window.
                          */
-                        elapsed_ms = 0ul;
-                        resend_elapsed_ms = 0ul;
+                        elapsed_ms = 0uL;
+                        resend_elapsed_ms = 0uL;
                     }
                 }
 
@@ -16751,9 +16751,9 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
                         sixel_compat_strerror(errno, error_text,
                             sizeof(error_text)));
             }
-            resend_elapsed_ms = 0ul;
+            resend_elapsed_ms = 0uL;
         }
-        if (parsed_timeout > 0ul && elapsed_ms >= parsed_timeout) {
+        if (parsed_timeout > 0uL && elapsed_ms >= parsed_timeout) {
             if (found_trigger == 0) {
                 fprintf(stderr,
                         "test_runner: timeout waiting for trigger token\n");
@@ -16771,7 +16771,7 @@ test_runner_run_posix_sigint_until(int argc, char **argv)
                         sizeof(error_text)));
             goto timeout_cleanup;
         }
-        if (parsed_timeout > 0ul) {
+        if (parsed_timeout > 0uL) {
             if (elapsed_ms > parsed_timeout - poll_interval_ms) {
                 elapsed_ms = parsed_timeout;
             } else {
@@ -17135,8 +17135,8 @@ main(int argc, char **argv)
         }
         return test_runner_process_exit_status(
             sixel_gpu_palette_policy_claims_apply_stage(
-                SIXEL_GPU_POLICY_AUTO, 0U, SIXEL_LUT_POLICY_NONE,
-                SIXEL_DIFFUSE_NONE, SIXEL_SCAN_RASTER, 1U) &&
+                SIXEL_GPU_POLICY_AUTO, 0u, SIXEL_LUT_POLICY_NONE,
+                SIXEL_DIFFUSE_NONE, SIXEL_SCAN_RASTER, 1u) &&
             sixel_gpu_palette_lookup_available(require_lookup)
                 ? EXIT_SUCCESS : 77);
     }
@@ -17181,8 +17181,8 @@ main(int argc, char **argv)
         if (strcmp(requested, test_entries[index].name) == 0) {
             if (require_gpu_palette &&
                     !sixel_gpu_palette_policy_claims_apply_stage(
-                        SIXEL_GPU_POLICY_AUTO, 0U, SIXEL_LUT_POLICY_NONE,
-                        SIXEL_DIFFUSE_NONE, SIXEL_SCAN_RASTER, 1U)) {
+                        SIXEL_GPU_POLICY_AUTO, 0u, SIXEL_LUT_POLICY_NONE,
+                        SIXEL_DIFFUSE_NONE, SIXEL_SCAN_RASTER, 1u)) {
                 return test_runner_process_exit_status(77);
             }
             if (require_gpu_palette == 1 &&

@@ -34,9 +34,9 @@ test_refresh_horizontal_cadence(unsigned int period, unsigned int curve)
     origin_y = 51;
     s.refresh_origin_x = origin_x;
     s.refresh_origin_y = origin_y;
-    spans[0] = period * (curve ? 8U : 1U);
-    spans[1] = period * (curve ? 4U : 1U);
-    spans[2] = period * (curve ? 2U : 1U);
+    spans[0] = period * (curve ? 8u : 1u);
+    spans[1] = period * (curve ? 4u : 1u);
+    spans[2] = period * (curve ? 2u : 1u);
     spans[3] = period;
     errors[0] = 8;
     errors[1] = 16;
@@ -52,7 +52,7 @@ test_refresh_horizontal_cadence(unsigned int period, unsigned int curve)
             for (x = 0; x < 65; ++x) {
                 p = y * 65 + x;
                 t = sixel_delta_mask_threshold(&s.mask, x, y, 255);
-                if (x && ((x + origin_x + 37) & 7U))
+                if (x && ((x + origin_x + 37) & 7u))
                     H8_REQUIRE(t == sixel_delta_mask_threshold(&s.mask,
                         x - 1, y, 255));
                 previous = 0;
@@ -99,7 +99,7 @@ test_refresh_bluenoise_unchanged(unsigned int curve)
         sixel_delta_refresh_prepare(&s, 64, 64, 0, 0, 5, f != 0);
         sixel_delta_refresh_adapt(&s, 0, 0, 5, 0, curve, NULL);
         for (band = 0; band < 4; ++band) {
-            multiples[band] = 1U << ((3U - band) * curve);
+            multiples[band] = 1u << ((3u - band) * curve);
             residues[band] = f ? ((f - 1) / 5) % multiples[band] : 0;
         }
         for (y = 0; y < 64; ++y) {
@@ -144,9 +144,9 @@ h8_spatial_cadence(unsigned int strength)
 {
     sixel_delta_residual_t state;
     uint32_t active[128];
-    unsigned char const gray[3] = {128U, 128U, 128U};
+    unsigned char const gray[3] = {128u, 128u, 128u};
     unsigned int last[2][64 * 64];
-    unsigned int spans[2], limits[2] = {8U, 16U};
+    unsigned int spans[2], limits[2] = {8u, 16u};
     unsigned int frame, x, y, cell, threshold, band;
 
     memset(&state, 0, sizeof(state));
@@ -156,16 +156,16 @@ h8_spatial_cadence(unsigned int strength)
     state.width = state.height = 64;
     state.refresh_origin_x = 29;
     state.refresh_origin_y = 51;
-    spans[0] = strength == 2U ? 32U : 16U;
-    spans[1] = strength >= 3U ? 8U : 4U;
-    for (frame = 0; frame <= spans[0] * 2U; ++frame) {
+    spans[0] = strength == 2u ? 32u : 16u;
+    spans[1] = strength >= 3u ? 8u : 4u;
+    for (frame = 0; frame <= spans[0] * 2u; ++frame) {
         sixel_delta_refresh_prepare(&state, 64, 64, 29, 51, 1, frame != 0);
         sixel_delta_refresh_adapt(&state, 29, 51, 1, 4, 1, NULL);
         sixel_refresh_spatial_apply(&state, active, 1, strength, NULL);
         for (y = 0; y < 64; ++y) {
             for (x = 0; x < 64; ++x) {
-                cell = y * 64U + x;
-                if (x && ((x + 29U + 37U) & 7U))
+                cell = y * 64u + x;
+                if (x && ((x + 29u + 37u) & 7u))
                     H8_REQUIRE(state.mask.levels[cell] ==
                         state.mask.levels[cell - 1]);
                 /* Zero signed luma difference activates G4's middle band. */
@@ -183,9 +183,9 @@ h8_spatial_cadence(unsigned int strength)
         state.refresh_frame = state.refresh_next_frame;
         state.refresh_valid = state.refresh_next_valid;
     }
-    for (cell = 0; cell < 4096U; ++cell) {
+    for (cell = 0; cell < 4096u; ++cell) {
         for (band = 0; band < 2; ++band)
-            H8_REQUIRE(last[band][cell] > frame - 1U - spans[band]);
+            H8_REQUIRE(last[band][cell] > frame - 1u - spans[band]);
     }
     return 0;
 }

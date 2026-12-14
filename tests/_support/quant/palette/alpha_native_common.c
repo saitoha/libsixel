@@ -38,7 +38,7 @@ static void *
 an_malloc(size_t size)
 {
     /* The fixture has exactly three visible three-channel float samples. */
-    if (an_fail_samples && size == 9U * sizeof(float)) {
+    if (an_fail_samples && size == 9u * sizeof(float)) {
         an_fail_samples = 0;
         an_failed_samples = 1;
         return NULL;
@@ -314,16 +314,16 @@ test_alpha_native_run(int space, int mode, int animated)
             /* A failed pre-build allocation must not install this encoder's
              * seed=1 over a caller's independent override. Retry below with
              * the same encoder/frame after the one-shot allocation fault. */
-            sixel_set_kmeans_seed_override(1, 271828U);
+            sixel_set_kmeans_seed_override(1, 271828u);
             an_fail_samples = 1;
             an_failed_samples = 0;
             if (sixel_encoder_encode_frame(encoder, frame, output) !=
                     SIXEL_BAD_ALLOCATION || !an_failed_samples ||
                     capture.size != 0 ||
-                    sixel_get_kmeans_seed() != 271828U) {
+                    sixel_get_kmeans_seed() != 271828u) {
                 goto end;
             }
-            sixel_set_kmeans_seed_override(0, 0U);
+            sixel_set_kmeans_seed_override(0, 0u);
         }
         if (animated) {
             sixel_frame_set_multiframe(frame, 1);
@@ -451,7 +451,7 @@ test_alpha_native_run(int space, int mode, int animated)
 end:
     if (mode == 26) {
         an_fail_samples = 0;
-        sixel_set_kmeans_seed_override(0, 0U);
+        sixel_set_kmeans_seed_override(0, 0u);
     }
     if (!ok) {
         fprintf(stderr, "native alpha: space=%d mode=%d pass=%d\n",

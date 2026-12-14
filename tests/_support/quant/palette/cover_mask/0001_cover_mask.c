@@ -55,12 +55,12 @@ cm_capacity(unsigned int capacity, unsigned int initial, int grow, int hard)
     }
     /* At the ceiling, merge-funded placement must still place every target.
      * These literals also reject accidental clipping of the soft anchor. */
-    for (anchor = 0; anchor < (hard ? 8U : 1U); ++anchor) {
+    for (anchor = 0; anchor < (hard ? 8u : 1u); ++anchor) {
         found = 0;
         for (i = 0; i < count; ++i) {
             for (j = 0; j < 3; ++j) {
                 if (entries[i * 3 + j] != (hard ?
-                        (float)((anchor >> j) & 1U) : j == 0 ? 2.f : 0.f)) {
+                        (float)((anchor >> j) & 1u) : j == 0 ? 2.f : 0.f)) {
                     break;
                 }
             }

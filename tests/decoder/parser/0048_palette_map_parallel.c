@@ -29,7 +29,7 @@ int test_pmap_0046(int argc, char **argv)
         row,
         64,
         24,
-        1U,
+        1u,
         1,
         0,
         0,

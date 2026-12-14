@@ -241,8 +241,8 @@ sixel_cpu_detect_native(void)
          */
 #  if defined(HAVE_IMMINTRIN_H)
 #   if defined(ENABLE_XSAVE_PROBE)
-        osxsave = (ecx & (1U << 27)) != 0;
-        avx_capable = (ecx & (1U << 28)) != 0;
+        osxsave = (ecx & (1u << 27)) != 0;
+        avx_capable = (ecx & (1u << 28)) != 0;
         /*
          * The XGETBV probe is optional. It is only enabled when the
          * toolchain can emit the intrinsic without extra target flags (see
@@ -257,7 +257,7 @@ sixel_cpu_detect_native(void)
                  * state. */
                 if (__get_cpuid_max(0, NULL) >= 7) {
                     __cpuid_count(7, 0, eax, ebx, ecx, edx);
-                    if ((ebx & (1U << 5)) != 0) {
+                    if ((ebx & (1u << 5)) != 0) {
                         level = SIXEL_SIMD_LEVEL_AVX2;
                     }
                 }
@@ -266,7 +266,7 @@ sixel_cpu_detect_native(void)
 #   endif
 #  endif
         if (level == SIXEL_SIMD_LEVEL_SCALAR &&
-            (edx & (1U << 26)) != 0) {
+            (edx & (1u << 26)) != 0) {
             level = SIXEL_SIMD_LEVEL_SSE2;
         }
     }

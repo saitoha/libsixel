@@ -329,8 +329,8 @@ icco_feedback_pixels(int hls, int first, int second)
     ok = SIXEL_SUCCEEDED(sixel_decode_direct(icco_bytes, (int)icco_size,
              &decoded, &width, &height, NULL)) && width == 2 && height == 1;
     if (ok) {
-        ok = memcmp(decoded, expected[hls][first], 4U) == 0 &&
-            memcmp(decoded + 4, expected[hls][second], 4U) == 0;
+        ok = memcmp(decoded, expected[hls][first], 4u) == 0 &&
+            memcmp(decoded + 4, expected[hls][second], 4u) == 0;
         if (!ok) {
             fprintf(stderr, "feedback: got (%u,%u,%u), (%u,%u,%u); "
                     "expected palette entries %d,%d (HLS=%d)\n",
@@ -472,7 +472,7 @@ icco_delta_threshold(char const *path, int outside)
     dither = NULL;
     profile = NULL;
     ok = 0;
-    threshold = outside ? 0U : 1U;
+    threshold = outside ? 0u : 1u;
     if (outside) {
         memcpy(query, entries, sizeof(query));
         history[0] = 151;
@@ -512,7 +512,7 @@ icco_delta_threshold(char const *path, int outside)
     }
     sixel_dither_set_pipeline_accumulation_buffer_hint(dither,
         history, sizeof(history), valid, sizeof(valid),
-        1, 1, 0, 0, 1, 1, 2, 1, threshold + 1U, SIXEL_6DELTA_ERROR_DIFFUSE);
+        1, 1, 0, 0, 1, 1, 2, 1, threshold + 1u, SIXEL_6DELTA_ERROR_DIFFUSE);
     if (!sixel_dither_6delta_keep_float(dither, 0, 0, 0,
             SIXEL_PIXELFORMAT_LINEARRGBFLOAT32, query, entries, 0, 0,
             retained)) {

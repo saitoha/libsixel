@@ -77,7 +77,7 @@ indexed_gpu_lookup_preparation_test(int mode, int lookup)
         dither[pass]->gpu_policy = pass == 1 || mode == 3
             ? SIXEL_GPU_POLICY_OFF : mode == 0
             ? SIXEL_GPU_POLICY_FORCE : SIXEL_GPU_POLICY_AUTO;
-        dither[pass]->gpu_palette_threshold = mode == 2 ? 1000000U : 0U;
+        dither[pass]->gpu_palette_threshold = mode == 2 ? 1000000u : 0u;
         status = sixel_encode(pixels, 16, 16, 3, dither[pass], output[pass]);
         /* CPU certlut defaults to per-worker mutable instances, so its
          * parallel fallback deliberately keeps the legacy adapter. */

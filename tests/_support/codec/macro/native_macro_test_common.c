@@ -136,7 +136,7 @@ macro_native_contract(int scenario)
         if (!byte) {
             if (SIXEL_FAILED(dither->palette->vtbl->get_entries_float32(
                     dither->palette, &view)) || view.entries == NULL ||
-                    view.entry_count != (scenario == 4 ? 2U : 1U)) {
+                    view.entry_count != (scenario == 4 ? 2u : 1u)) {
                 goto end;
             }
             /* A few float storage ULPs are allowed. Byte reconstruction,

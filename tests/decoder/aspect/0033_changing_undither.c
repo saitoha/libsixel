@@ -51,13 +51,13 @@ test_decoder_aspect_0033(int argc, char **argv)
         ok = status == SIXEL_OK;
         for (direct = 0; direct < 2 && ok; ++direct) {
             status = sixel_decode_kundither_fast4_with_options(stream,
-                sizeof(stream) - 1, direct, 0, 0U, &flags,
+                sizeof(stream) - 1, direct, 0, 0u, &flags,
                 &pixels, &width, &height, allocator);
             ok = status == SIXEL_OK && width == 16 && height == 18 &&
-                flags == 0U;
+                flags == 0u;
             for (pos = 0; pos < 16 * 18 && ok; ++pos) {
                 ok = memcmp(pixels + pos * (direct ? 4 : 3),
-                            reference + pos * 3, 3U) == 0;
+                            reference + pos * 3, 3u) == 0;
                 if (direct && ok) {
                     ok = pixels[pos * 4 + 3] == 255;
                 }

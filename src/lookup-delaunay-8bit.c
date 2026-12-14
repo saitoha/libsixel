@@ -166,9 +166,9 @@ sixel_lookup_delaunay_8bit_configure(sixel_lookup_delaunay_8bit_t *graph,
     graph->uindex = sixel_allocator_malloc(graph->allocator,
                                          (size_t)ncolors * sizeof(int));
     graph->points = sixel_allocator_malloc(graph->allocator,
-                                (size_t)ncolors * 3U * sizeof(int32_t));
+                                (size_t)ncolors * 3u * sizeof(int32_t));
     wide = sixel_allocator_malloc(graph->allocator,
-                                 (size_t)ncolors * 3U * sizeof(double));
+                                 (size_t)ncolors * 3u * sizeof(double));
     if (!graph->pal2u || !graph->uindex || !graph->points || !wide) {
         goto end;
     }
@@ -209,9 +209,9 @@ sixel_lookup_delaunay_8bit_configure(sixel_lookup_delaunay_8bit_t *graph,
         goto end;
     }
     graph->offsets = sixel_allocator_malloc(graph->allocator,
-                              ((size_t)graph->count + 1U) * sizeof(int));
+                              ((size_t)graph->count + 1u) * sizeof(int));
     graph->blocks = sixel_allocator_malloc(graph->allocator,
-                              ((size_t)blocks + 1U) * sizeof(*block));
+                              ((size_t)blocks + 1u) * sizeof(*block));
     if (!graph->offsets || !graph->blocks) {
         goto end;
     }
@@ -517,14 +517,14 @@ sixel_lookup_delaunay_8bit_map(sixel_lookup_delaunay_8bit_t const *graph,
     }
     key = ((unsigned int)pixel[0] << 16)
         | ((unsigned int)pixel[1] << 8) | pixel[2];
-    slot = (uint32_t)((uint64_t)key * 2654435761U)
+    slot = (uint32_t)((uint64_t)key * 2654435761u)
             >> (32 - SIXEL_DELAUNAY_BYTE_MEMO_BITS);
     /* A complete RGB key and index share one relaxed atomic word. The
      * all-ones sentinel (white -> index 255) must never be published. */
     if (graph->memo != NULL) {
         entry = (unsigned int)sixel_atomic_load_relaxed_i32(&graph->memo[slot]);
         if (entry != (unsigned int)-1 && (entry >> 8) == key) {
-            return (int)(entry & 255U);
+            return (int)(entry & 255u);
         }
     }
     center = hint >= 0 && hint < graph->ncolors ? graph->pal2u[hint]
@@ -579,8 +579,8 @@ sixel_lookup_delaunay_8bit_map_cold8(
 
     for (j = 0; j < 8; ++j) {
         red[j] = (int16_t)(keys[j] >> 16);
-        green[j] = (int16_t)((keys[j] >> 8) & 255U);
-        blue[j] = (int16_t)(keys[j] & 255U);
+        green[j] = (int16_t)((keys[j] >> 8) & 255u);
+        blue[j] = (int16_t)(keys[j] & 255u);
     }
 #if SIXEL_SIMD_NEON_A64
     r = vld1q_s16(red);
@@ -704,7 +704,7 @@ sixel_lookup_delaunay_8bit_map_pixels(
     unsigned char pixel[3];
 #endif
 
-    previous = 0x1000000U;
+    previous = 0x1000000u;
     hint = -1;
 #if SIXEL_DL8_SIMD
     pending = 0;
@@ -714,12 +714,12 @@ sixel_lookup_delaunay_8bit_map_pixels(
             | ((unsigned int)pixels[1] << 8) | pixels[2];
 #if SIXEL_DL8_SIMD
         if (graph != NULL && graph->memo != NULL && key != previous) {
-            slot = (uint32_t)((uint64_t)key * 2654435761U)
+            slot = (uint32_t)((uint64_t)key * 2654435761u)
                 >> (32 - SIXEL_DELAUNAY_BYTE_MEMO_BITS);
             entry = (unsigned int)sixel_atomic_load_relaxed_i32(
                 &graph->memo[slot]);
             if ((entry >> 8) == key && entry != (unsigned int)-1) {
-                hint = (int)(entry & 255U);
+                hint = (int)(entry & 255u);
                 previous = key;
                 *result = (sixel_index_t)hint;
             } else {

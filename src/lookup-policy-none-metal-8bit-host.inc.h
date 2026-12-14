@@ -19,9 +19,9 @@ none_metal_tiles(unsigned char const *palette,
     float b;
 
     tile_count = (NSUInteger)((ncolors + 7) / 8);
-    memset(tiles, 0, tile_count * 64U * sizeof(float));
+    memset(tiles, 0, tile_count * 64u * sizeof(float));
     for (index = 0; index < (int)tile_count * 8; ++index) {
-        tile = tiles + (size_t)(index / 8) * 64U;
+        tile = tiles + (size_t)(index / 8) * 64u;
         column = index % 8;
         if (index < ncolors) {
             r = (float)palette[index * 3 + 0];
@@ -35,10 +35,10 @@ none_metal_tiles(unsigned char const *palette,
             tile[3 * 8 + column] = 1.0e30f;
         }
     }
-    return tile_count * 64U * (NSUInteger)sizeof(float);
+    return tile_count * 64u * (NSUInteger)sizeof(float);
 }
 
-static sixel_gpu_metal_cached_buffer_t none_tiles = { nil, 0U };
+static sixel_gpu_metal_cached_buffer_t none_tiles = { nil, 0u };
 static char const *const none_metal_chunks[] = {
 #include <generated-metal/lookup-policy-none-metal-8bit-apply-shader.inc.h>
 NULL
@@ -75,19 +75,19 @@ none_metal_prepare(gpu_metal_lookup_run_t *run,
     native = [g_sixel_gpu_metal_device supportsFamily:MTLGPUFamilyApple7];
     pipeline = native ? gpu_metal_lookup_pipeline(none_native_matrix_chunks,
         run->dither, entry) : nil;
-    if (pipeline == nil || [pipeline maxTotalThreadsPerThreadgroup] < 32U) {
+    if (pipeline == nil || [pipeline maxTotalThreadsPerThreadgroup] < 32u) {
         native = 0;
         pipeline = gpu_metal_lookup_pipeline(none_matrix_chunks,
             run->dither, entry);
     }
-    if (pipeline == nil || [pipeline maxTotalThreadsPerThreadgroup] < 32U)
+    if (pipeline == nil || [pipeline maxTotalThreadsPerThreadgroup] < 32u)
         return SIXEL_OK;
     length = none_metal_tiles(request->palette, request->ncolors, tiles);
     run->buffers[3] = sixel_gpu_metal_upload_buffer(&none_tiles, tiles, length);
     if (run->buffers[3] == nil) return SIXEL_BAD_ALLOCATION;
     run->pipeline = pipeline;
-    run->thread_multiple = 32U;
-    run->fixed_threads = 0U;
+    run->thread_multiple = 32u;
+    run->fixed_threads = 0u;
     run->kernel = native ? "gemm" : "gemm-portable";
     run->kernel_id = 2;
     return SIXEL_OK;

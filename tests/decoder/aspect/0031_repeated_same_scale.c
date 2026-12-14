@@ -14,9 +14,9 @@ test_decoder_aspect_0031(int argc, char **argv)
     (void)argc;
     (void)argv;
     if (test_decoder_aspect_pixels(single, 2, 6, "R.R.R..G.G.G",
-                                   0U, 0U) != EXIT_SUCCESS) {
+                                   0u, 0u) != EXIT_SUCCESS) {
         return EXIT_FAILURE;
     }
     return test_decoder_aspect_pixels(repeated, 2, 6, "R.R.R..G.G.G",
-                                      0U, 0U);
+                                      0u, 0u);
 }

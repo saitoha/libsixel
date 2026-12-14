@@ -114,14 +114,14 @@ test_partial_refresh(int mode, int gpu)
         options.origin_y = step ? oy : 0;
         if (step == 2 && mode == 9) out.fail = 1;
         if (step == 2 && mode == 11) {
-            mask = sixel_allocator_malloc(allocator, 32U * 24U);
+            mask = sixel_allocator_malloc(allocator, 32u * 24u);
             PR_REQUIRE(mask != NULL);
-            memset(mask, 0, 32U * 24U);
+            memset(mask, 0, 32u * 24u);
             mask[0] = 1;
             memset(&transparency, 0, sizeof(transparency));
             transparency.transparent = -1;
             transparency.transparent_mask = mask;
-            transparency.transparent_mask_size = 32U * 24U;
+            transparency.transparent_mask_size = 32u * 24u;
             frame_if = sixel_frame_as_interface(frame);
             PR_REQUIRE(frame_if->vtbl->set_transparency(frame_if, &transparency)
                 == SIXEL_OK);
@@ -152,7 +152,7 @@ test_partial_refresh(int mode, int gpu)
             selected = x >= ox && x < ox + width &&
                 y >= oy && y < oy + height;
             rank = sixel_bn64[((y + 17) & 63) * 64 + ((x + 37) & 63)];
-            if (mode <= 3) selected = selected && rank < 64U;
+            if (mode <= 3) selected = selected && rank < 64u;
             if (mode == 3 && x >= ox && x < ox + width &&
                     y >= oy && y < oy + height) {
                 /* Latest may still carry the earlier all-102 palette. The
@@ -160,10 +160,10 @@ test_partial_refresh(int mode, int gpu)
                  * when the available palette has no improving candidate. */
                 PR_REQUIRE(sixel_delta_mask_threshold(
                     &encoder->residual_state.mask, x - ox, y - oy, 8) ==
-                    (rank < 64U ? 0U : 8U));
+                    (rank < 64u ? 0u : 8u));
             }
             expected = selected ? 107 : 102;
-            pos = ((size_t)y * 96U + (size_t)x) * 3U;
+            pos = ((size_t)y * 96u + (size_t)x) * 3u;
             for (i = 0; i < 3; ++i) {
                 if (mode == 3 && selected &&
                         encoder->accumulation_pixels[pos + i] == 102)

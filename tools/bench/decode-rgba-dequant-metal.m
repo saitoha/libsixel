@@ -429,7 +429,7 @@ similarity_weight(unsigned char const *palette,
     unsigned int min_diff;
 
     if (index1 == index2) {
-        return 7U;
+        return 7u;
     }
     if (bias < 1) {
         bias = 1;
@@ -446,48 +446,48 @@ similarity_weight(unsigned char const *palette,
 
     distance = similarity_diff(avg, p1);
     scaled_distance = (unsigned long long)distance
-                    * (unsigned long long)bias + 50ULL;
-    base_distance = (unsigned int)(scaled_distance / 100ULL);
-    if (base_distance == 0U) {
-        base_distance = 1U;
+                    * (unsigned long long)bias + 50uLL;
+    base_distance = (unsigned int)(scaled_distance / 100uLL);
+    if (base_distance == 0u) {
+        base_distance = 1u;
     }
 
     min_diff = similarity_min_diff(palette, ncolors, index1, index2, avg);
     if (min_diff == UINT_MAX) {
-        min_diff = base_distance * 2U;
+        min_diff = base_distance * 2u;
     }
 
-    if (min_diff >= base_distance * 2U) {
-        return 5U;
+    if (min_diff >= base_distance * 2u) {
+        return 5u;
     }
     if (min_diff >= base_distance) {
-        return 8U;
+        return 8u;
     }
-    if ((unsigned long long)min_diff * 6ULL
-            >= (unsigned long long)base_distance * 5ULL) {
-        return 7U;
+    if ((unsigned long long)min_diff * 6uLL
+            >= (unsigned long long)base_distance * 5uLL) {
+        return 7u;
     }
-    if ((unsigned long long)min_diff * 4ULL
-            >= (unsigned long long)base_distance * 3ULL) {
-        return 7U;
+    if ((unsigned long long)min_diff * 4uLL
+            >= (unsigned long long)base_distance * 3uLL) {
+        return 7u;
     }
-    if ((unsigned long long)min_diff * 3ULL
-            >= (unsigned long long)base_distance * 2ULL) {
-        return 5U;
+    if ((unsigned long long)min_diff * 3uLL
+            >= (unsigned long long)base_distance * 2uLL) {
+        return 5u;
     }
-    if ((unsigned long long)min_diff * 5ULL
-            >= (unsigned long long)base_distance * 3ULL) {
-        return 7U;
+    if ((unsigned long long)min_diff * 5uLL
+            >= (unsigned long long)base_distance * 3uLL) {
+        return 7u;
     }
-    if ((unsigned long long)min_diff * 2ULL
+    if ((unsigned long long)min_diff * 2uLL
             >= (unsigned long long)base_distance) {
-        return 4U;
+        return 4u;
     }
-    if ((unsigned long long)min_diff * 3ULL
+    if ((unsigned long long)min_diff * 3uLL
             >= (unsigned long long)base_distance) {
-        return 2U;
+        return 2u;
     }
-    return 0U;
+    return 0u;
 }
 
 static int
@@ -536,7 +536,7 @@ build_weights(bench_image_t *image, int bias)
         for (x = 0; x < image->width; ++x) {
             if (image->mask != NULL &&
                     image->mask[(size_t)y * (size_t)image->width
-                                + (size_t)x] == 0U) {
+                                + (size_t)x] == 0u) {
                 continue;
             }
             center = image->indexed[(size_t)y * (size_t)image->width
@@ -554,7 +554,7 @@ build_weights(bench_image_t *image, int bias)
                 }
                 if (image->mask != NULL &&
                         image->mask[(size_t)ny * (size_t)image->width
-                                    + (size_t)nx] == 0U) {
+                                    + (size_t)nx] == 0u) {
                     continue;
                 }
                 neighbor = image->indexed[(size_t)ny * (size_t)image->width
@@ -625,9 +625,9 @@ count_palette_duplicate_colors(bench_image_t const *image)
 
     duplicates = 0;
     for (i = 0; i < image->ncolors; ++i) {
-        a = image->palette + (size_t)i * 3U;
+        a = image->palette + (size_t)i * 3u;
         for (j = 0; j < i; ++j) {
-            b = image->palette + (size_t)j * 3U;
+            b = image->palette + (size_t)j * 3u;
             if (a[0] == b[0] && a[1] == b[1] && a[2] == b[2]) {
                 ++duplicates;
                 break;
@@ -657,7 +657,7 @@ decode_direct_once(bench_image_t *image, sixel_allocator_t *allocator)
     height = 0;
     status = sixel_decode_direct_with_options(work,
                                               (int)image->data_size,
-                                              0U,
+                                              0u,
                                               &rgba,
                                               &width,
                                               &height,
@@ -699,7 +699,7 @@ decode_once(bench_image_t *image, sixel_allocator_t *allocator)
     memcpy(work, image->data, image->data_size);
     status = sixel_decode_raw_with_options_mask(work,
                                                 (int)image->data_size,
-                                                0U,
+                                                0u,
                                                 &image->indexed,
                                                 &image->mask,
                                                 &image->width,
@@ -748,7 +748,7 @@ bench_decode_raw(bench_image_t const *image,
         start = now_ms();
         status = sixel_decode_raw_with_options_mask(work,
                                                     (int)image->data_size,
-                                                    0U,
+                                                    0u,
                                                     &indexed,
                                                     &mask,
                                                     &width,
@@ -795,7 +795,7 @@ bench_decode_direct(bench_image_t const *image,
         start = now_ms();
         status = sixel_decode_direct_with_options(work,
                                                   (int)image->data_size,
-                                                  0U,
+                                                  0u,
                                                   &rgba,
                                                   &width,
                                                   &height,
@@ -940,7 +940,7 @@ new_shared_buffer(id<MTLDevice> device, void const *data, size_t size)
     if (buffer == nil) {
         return nil;
     }
-    if (data != NULL && size > 0U) {
+    if (data != NULL && size > 0u) {
         memcpy([buffer contents], data, size);
     }
     return buffer;
@@ -957,27 +957,27 @@ metal_buffers_init(bench_metal_t const *metal,
 
     memset(buffers, 0, sizeof(*buffers));
     pixels = (size_t)image->width * (size_t)image->height;
-    dummy_mask = 0xffU;
+    dummy_mask = 0xffu;
     params.pixel_count = (uint32_t)pixels;
     params.width = (uint32_t)image->width;
     params.height = (uint32_t)image->height;
     params.ncolors = (uint32_t)image->ncolors;
-    params.has_mask = image->mask != NULL ? 1U : 0U;
+    params.has_mask = image->mask != NULL ? 1u : 0u;
 
-    buffers->result = new_shared_buffer(metal->device, NULL, pixels * 4U);
+    buffers->result = new_shared_buffer(metal->device, NULL, pixels * 4u);
     buffers->indexed = new_shared_buffer(metal->device,
                                          image->indexed,
                                          pixels);
     buffers->rgba = new_shared_buffer(metal->device,
                                       image->rgba,
-                                      pixels * 4U);
+                                      pixels * 4u);
     buffers->mask = new_shared_buffer(metal->device,
                                       image->mask != NULL
                                           ? image->mask : &dummy_mask,
-                                      image->mask != NULL ? pixels : 1U);
+                                      image->mask != NULL ? pixels : 1u);
     buffers->palette = new_shared_buffer(metal->device,
                                          image->palette,
-                                         (size_t)image->ncolors * 3U);
+                                         (size_t)image->ncolors * 3u);
     buffers->weights = new_shared_buffer(
         metal->device,
         image->weights,
@@ -1026,8 +1026,8 @@ metal_run_once(bench_metal_t const *metal,
     [encoder setBuffer:buffers->weights offset:0 atIndex:5];
     [encoder setBuffer:buffers->params offset:0 atIndex:6];
     width = [pipeline threadExecutionWidth];
-    if (width < 1U) {
-        width = 64U;
+    if (width < 1u) {
+        width = 64u;
     }
     grid = MTLSizeMake(((bench_params_t *)[buffers->params contents])
                            ->pixel_count,
@@ -1082,13 +1082,13 @@ compare_rgba(unsigned char const *expected,
     size_t mismatch;
     size_t i;
 
-    max_diff = 0U;
-    mismatch = 0U;
+    max_diff = 0u;
+    mismatch = 0u;
     for (i = 0; i < bytes; ++i) {
         diff = expected[i] > actual[i]
              ? (unsigned int)expected[i] - (unsigned int)actual[i]
              : (unsigned int)actual[i] - (unsigned int)expected[i];
-        if (diff != 0U) {
+        if (diff != 0u) {
             ++mismatch;
             if (diff > max_diff) {
                 max_diff = diff;
@@ -1096,7 +1096,7 @@ compare_rgba(unsigned char const *expected,
         }
     }
     *max_abs_diff = max_diff;
-    return mismatch == 0U ? 0 : -1;
+    return mismatch == 0u ? 0 : -1;
 }
 
 static void
@@ -1172,7 +1172,7 @@ bench_path(char const *path,
         goto end;
     }
     pixels = (size_t)image.width * (size_t)image.height;
-    rgba_bytes = pixels * 4U;
+    rgba_bytes = pixels * 4u;
     readback = (unsigned char *)malloc(rgba_bytes);
     if (readback == NULL) {
         fprintf(stderr, "%s: rgba allocation failed\n", path);

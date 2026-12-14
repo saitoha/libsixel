@@ -1328,8 +1328,8 @@ expand_gray8(unsigned char *restrict dst, unsigned char const *restrict src,
              int width, int height, int bits)
 {
     int const group = 8 / bits;
-    unsigned int const mask = (1U << bits) - 1U;
-    unsigned int const scale = 255U / mask;
+    unsigned int const mask = (1u << bits) - 1u;
+    unsigned int const scale = 255u / mask;
     unsigned int byte;
     int x, y, i;
 
@@ -1340,9 +1340,9 @@ expand_gray8(unsigned char *restrict dst, unsigned char const *restrict src,
                 /* Four explicit lanes let GCC vectorize interleaved stores
                  * across input bytes as well as unroll this single byte. */
                 dst[0] = (unsigned char)((byte >> 6) * scale);
-                dst[1] = (unsigned char)(((byte >> 4) & 3U) * scale);
-                dst[2] = (unsigned char)(((byte >> 2) & 3U) * scale);
-                dst[3] = (unsigned char)((byte & 3U) * scale);
+                dst[1] = (unsigned char)(((byte >> 4) & 3u) * scale);
+                dst[2] = (unsigned char)(((byte >> 2) & 3u) * scale);
+                dst[3] = (unsigned char)((byte & 3u) * scale);
             } else {
                 for (i = 0; i < group; ++i) {
                     dst[i] = (unsigned char)(

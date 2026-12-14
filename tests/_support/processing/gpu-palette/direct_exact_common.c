@@ -34,9 +34,9 @@ enum {
 static unsigned int
 gpupal_direct_next(unsigned int *state)
 {
-    *state = (unsigned int)((uint64_t)*state * 1103515245U
-        + 12345U);
-    return (*state >> 16) & 0x7fffU;
+    *state = (unsigned int)((uint64_t)*state * 1103515245u
+        + 12345u);
+    return (*state >> 16) & 0x7fffu;
 }
 
 /* Palette of ncolors entries; the last entry repeats the first so equal
@@ -51,7 +51,7 @@ gpupal_direct_palette(unsigned char *palette, int ncolors,
 
     state = seed;
     for (index = 0; index < ncolors * 3; ++index) {
-        palette[index] = (unsigned char)(gpupal_direct_next(&state) & 255U);
+        palette[index] = (unsigned char)(gpupal_direct_next(&state) & 255u);
     }
     if (ncolors > 2) {
         memcpy(palette + (ncolors - 1) * 3, palette, 3);
@@ -80,7 +80,7 @@ gpupal_direct_pixels(unsigned char *pixels, unsigned char const *palette,
             switch (pixel % 3) {
             case 0:
                 pixels[pixel * 3 + channel] = (unsigned char)
-                    (gpupal_direct_next(&state) & 255U);
+                    (gpupal_direct_next(&state) & 255u);
                 break;
             case 1:
                 pixels[pixel * 3 + channel] = palette[a * 3 + channel];
@@ -117,7 +117,7 @@ gpupal_direct_apply(sixel_allocator_t *allocator,
     dither = NULL;
     indexes = NULL;
     mask = NULL;
-    mask_size = 0U;
+    mask_size = 0u;
     status = sixel_dither_new(&dither, keep ? ncolors + 1 : ncolors,
                               allocator);
     if (SIXEL_FAILED(status)) {
@@ -135,10 +135,10 @@ gpupal_direct_apply(sixel_allocator_t *allocator,
         sixel_dither_set_transparent(dither, ncolors);
         dither->keycolor_reserved = 1;
         sixel_dither_set_pipeline_accumulation_buffer_hint(dither,
-            retained, (size_t)GPUPAL_DIRECT_PIXELS * 3U,
+            retained, (size_t)GPUPAL_DIRECT_PIXELS * 3u,
             valid, (size_t)GPUPAL_DIRECT_PIXELS,
             GPUPAL_DIRECT_WIDTH, GPUPAL_DIRECT_HEIGHT, 0, 0,
-            GPUPAL_DIRECT_WIDTH, GPUPAL_DIRECT_HEIGHT, ncolors, 1, 8U,
+            GPUPAL_DIRECT_WIDTH, GPUPAL_DIRECT_HEIGHT, ncolors, 1, 8u,
             SIXEL_6DELTA_ERROR_DIFFUSE);
         sixel_dither_set_pipeline_accumulation_result_enabled(dither, 1);
     }
@@ -204,7 +204,7 @@ test_direct_exact_case(int ncolors, int keep)
     state = (unsigned int)ncolors;
     for (pixel = 0; pixel < GPUPAL_DIRECT_PIXELS; ++pixel) {
         valid[pixel] = (unsigned char)
-            (gpupal_direct_next(&state) % 4U != 0U);
+            (gpupal_direct_next(&state) % 4u != 0u);
         if (pixel % 3 == 0) {
             memcpy(retained + pixel * 3, pixels + pixel * 3, 3);
         } else {

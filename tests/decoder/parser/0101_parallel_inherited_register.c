@@ -65,7 +65,7 @@ test_decoder_0091(int argc, char **argv)
             status = sixel_decoder_parallel_request_start(
                 depth == 4, 0, payload, (int)sizeof(payload) - 1,
                 payload, image, 2, image->palette, NULL,
-                0U, &outside, NULL);
+                0u, &outside, NULL);
             if (status != SIXEL_OK || outside != 0) {
                 fprintf(stderr, "parallel status=%04x outside=%d\n",
                         status, outside);

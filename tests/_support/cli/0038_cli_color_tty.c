@@ -639,7 +639,7 @@ static int color_tty_child(char const *name, int command, int report)
     } else {
         if (result != IMG2SIXEL_COLOR_IO_OK ||
             exchange.parser.result != IMG2SIXEL_COLOR_AVAILABLE ||
-            exchange.parser.definition != 4ul ||
+            exchange.parser.definition != 4uL ||
             exchange.request_written != sizeof(COLOR_TTY_QUERY) - 1u) {
             return color_tty_error("capability exchange");
         }
@@ -664,7 +664,7 @@ static int color_tty_child(char const *name, int command, int report)
                                           COLOR_TTY_REPLY_TIMEOUT_MS,
                                           &exchange) != IMG2SIXEL_COLOR_IO_OK ||
                 exchange.parser.result != IMG2SIXEL_COLOR_SAVED_POLICY ||
-                exchange.parser.policy != 0ul) {
+                exchange.parser.policy != 0uL) {
                 return color_tty_error("second phase policy query");
             }
         }

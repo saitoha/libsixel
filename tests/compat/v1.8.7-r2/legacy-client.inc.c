@@ -114,16 +114,16 @@ make_source(pixel_fixture_t const *fixture, unsigned char *pixels)
     size_t y;
     size_t x;
 
-    row_bytes = ((size_t)fixture->bits_per_pixel * fixture_width + 7U) / 8U;
-    depth = (size_t)fixture->bits_per_pixel / 8U;
+    row_bytes = ((size_t)fixture->bits_per_pixel * fixture_width + 7u) / 8u;
+    depth = (size_t)fixture->bits_per_pixel / 8u;
     for (y = 0; y < fixture_height; ++y) {
         if (depth == 0) {
-            memcpy(pixels + y * row_bytes, fixture->source[y % 2U], row_bytes);
+            memcpy(pixels + y * row_bytes, fixture->source[y % 2u], row_bytes);
             continue;
         }
         for (x = 0; x < fixture_width; ++x) {
             memcpy(pixels + y * row_bytes + x * depth,
-                   fixture->source[(x + y) % 2U], depth);
+                   fixture->source[(x + y) % 2u], depth);
         }
     }
     return row_bytes * fixture_height;
@@ -250,7 +250,7 @@ check_frame(pixel_fixture_t const *fixture, int crop, int historical)
 
     size = make_source(fixture, source);
     colors = palette_size(fixture);
-    colors_size = colors < 0 ? 0U : (size_t)colors * 3U;
+    colors_size = colors < 0 ? 0u : (size_t)colors * 3u;
     pixels = malloc(size);
     if (pixels == NULL) {
         goto end;
@@ -319,7 +319,7 @@ check_fixture_normalization(pixel_fixture_t const *fixture)
     } else {
         expected_format = SIXEL_PIXELFORMAT_RGB888;
     }
-    depth = expected_format == SIXEL_PIXELFORMAT_RGB888 ? 3U : 1U;
+    depth = expected_format == SIXEL_PIXELFORMAT_RGB888 ? 3u : 1u;
     memset(actual, 0xff, sizeof(actual));
     status = sixel_helper_normalize_pixelformat(actual, &format, source,
         fixture->format, fixture_width, fixture_height);
@@ -331,7 +331,7 @@ check_fixture_normalization(pixel_fixture_t const *fixture)
         return 1;
     }
     for (i = 0; i < fixture_pixels; ++i) {
-        if (memcmp(actual + i * depth, fixture->normalized[i % 2U], depth)
+        if (memcmp(actual + i * depth, fixture->normalized[i % 2u], depth)
                 != 0) {
             fprintf(stderr, "unexpected normalized bytes at pixel %zu\n", i);
             return 1;
@@ -389,8 +389,8 @@ decoded_rgb_channel(unsigned int sample)
     unsigned int percent;
 
     /* SIXEL RGB registers store integral percentages. */
-    percent = (sample * 100U + 127U) / 255U;
-    return (percent * 255U + 50U) / 100U;
+    percent = (sample * 100u + 127u) / 255u;
+    return (percent * 255u + 50u) / 100u;
 }
 
 
@@ -403,11 +403,11 @@ expected_rgb(pixel_fixture_t const *fixture, size_t parity,
     unsigned int gray;
 
     if (palette_size(fixture) > 0) {
-        sample = fixture_palette + (size_t)sample[0] * 3U;
+        sample = fixture_palette + (size_t)sample[0] * 3u;
     }
     if (fixture->bits_per_pixel < 8 && palette_size(fixture) < 0) {
-        gray = sample[0] * 255U /
-            ((1U << (unsigned int)fixture->bits_per_pixel) - 1U);
+        gray = sample[0] * 255u /
+            ((1u << (unsigned int)fixture->bits_per_pixel) - 1u);
         gray = decoded_rgb_channel(gray);
         for (channel = 0; channel < 3; ++channel) {
             channels[channel] = gray;
@@ -433,8 +433,8 @@ first_wrong_pixel(pixel_fixture_t const *fixture,
         if ((int)indices[i] >= colors) {
             return i;
         }
-        rgb = palette + (size_t)indices[i] * 3U;
-        expected_rgb(fixture, i % 2U, expected);
+        rgb = palette + (size_t)indices[i] * 3u;
+        expected_rgb(fixture, i % 2u, expected);
         if (rgb[0] != expected[0] || rgb[1] != expected[1] ||
                 rgb[2] != expected[2]) {
             return i;
@@ -740,16 +740,16 @@ check_pal8(int partial_band, int historical)
 
     /* Palette register numbering may change. Compare the resolved colors
      * with the literal source-order oracle. */
-    for (i = 0; i < (size_t)leading_rows * 3U; ++i) {
-        if (indices[i] != 255U) {
+    for (i = 0; i < (size_t)leading_rows * 3u; ++i) {
+        if (indices[i] != 255u) {
             fprintf(stderr, "unexpected paint in the blank leading band\n");
             goto end;
         }
     }
-    for (i = (size_t)leading_rows * 3U; i < (size_t)height * 3U; ++i) {
+    for (i = (size_t)leading_rows * 3u; i < (size_t)height * 3u; ++i) {
         if ((int)indices[i] >= colors ||
-                memcmp(palette + (size_t)indices[i] * 3U,
-                       expected[i - (size_t)leading_rows * 3U], 3) != 0) {
+                memcmp(palette + (size_t)indices[i] * 3u,
+                       expected[i - (size_t)leading_rows * 3u], 3) != 0) {
             fprintf(stderr, "PAL8 RGB differs at pixel %zu (register %u)\n",
                     i, (unsigned int)indices[i]);
             goto end;

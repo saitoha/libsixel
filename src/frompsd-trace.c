@@ -90,9 +90,9 @@ sixel_builtin_psd_trace_mul_low64(uint64_t left, uint64_t right)
     uint64_t cross;
     uint64_t high;
 
-    left_lo = left & 0xffffffffULL;
+    left_lo = left & 0xffffffffuLL;
     left_hi = left >> 32;
-    right_lo = right & 0xffffffffULL;
+    right_lo = right & 0xffffffffuLL;
     right_hi = right >> 32;
     low = left_lo * right_lo;
     cross = (uint64_t)(uint32_t)(left_lo * right_hi)
@@ -136,10 +136,10 @@ sixel_builtin_psd_trace_seen(char const *message)
     if (message == NULL) {
         return 0;
     }
-    hash = 1469598103934665603ull;
+    hash = 1469598103934665603uLL;
     for (; message[i] != '\0'; ++i) {
         hash ^= (uint64_t)(unsigned char)message[i];
-        hash = sixel_builtin_psd_trace_mul_low64(hash, 1099511628211ull);
+        hash = sixel_builtin_psd_trace_mul_low64(hash, 1099511628211uLL);
     }
     i = 0u;
     for (i = 0u; i < sixel_builtin_psd_trace_seen_count; ++i) {

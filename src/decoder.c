@@ -230,7 +230,7 @@ sixel_decoder_new(
            sizeof((*ppdecoder)->threading));
     (*ppdecoder)->resident     = NULL;
     resident_status = sixel_decoder_resident_new(&(*ppdecoder)->resident);
-    (*ppdecoder)->ref          = 1U;
+    (*ppdecoder)->ref          = 1u;
     (*ppdecoder)->output       = strdup_with_allocator("-", allocator);
     (*ppdecoder)->input        = strdup_with_allocator("-", allocator);
     (*ppdecoder)->allocator    = allocator;
@@ -352,7 +352,7 @@ sixel_decoder_ref(sixel_decoder_t *decoder)
         return;
     }
 
-    (void)sixel_atomic_fetch_add_u32(&decoder->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&decoder->ref, 1u);
 }
 
 
@@ -366,8 +366,8 @@ sixel_decoder_unref(sixel_decoder_t *decoder)
         return;
     }
 
-    previous = sixel_atomic_fetch_sub_u32(&decoder->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&decoder->ref, 1u);
+    if (previous == 1u) {
         sixel_decoder_destroy(decoder);
     }
 }
@@ -716,10 +716,10 @@ sixel_similarity_compare(sixel_similarity_t *similarity,
     }
     scaled_distance = (unsigned long long)distance
                     * (unsigned long long)bias
-                    + 50ULL;
-    base_distance = (unsigned int)(scaled_distance / 100ULL);
-    if (base_distance == 0U) {
-        base_distance = 1U;
+                    + 50uLL;
+    base_distance = (unsigned int)(scaled_distance / 100uLL);
+    if (base_distance == 0u) {
+        base_distance = 1u;
     }
 
 #if defined(SIXEL_KUNDITHER_USE_NEON)
@@ -748,33 +748,33 @@ sixel_similarity_compare(sixel_similarity_t *similarity,
 #endif
 
     if (min_diff == UINT_MAX) {
-        min_diff = base_distance * 2U;
+        min_diff = base_distance * 2u;
     }
 
-    if (min_diff >= base_distance * 2U) {
-        result = 5U;
+    if (min_diff >= base_distance * 2u) {
+        result = 5u;
     } else if (min_diff >= base_distance) {
-        result = 8U;
-    } else if ((unsigned long long)min_diff * 6ULL
-               >= (unsigned long long)base_distance * 5ULL) {
-        result = 7U;
-    } else if ((unsigned long long)min_diff * 4ULL
-               >= (unsigned long long)base_distance * 3ULL) {
-        result = 7U;
-    } else if ((unsigned long long)min_diff * 3ULL
-               >= (unsigned long long)base_distance * 2ULL) {
-        result = 5U;
-    } else if ((unsigned long long)min_diff * 5ULL
-               >= (unsigned long long)base_distance * 3ULL) {
-        result = 7U;
-    } else if ((unsigned long long)min_diff * 2ULL
-               >= (unsigned long long)base_distance * 1ULL) {
-        result = 4U;
-    } else if ((unsigned long long)min_diff * 3ULL
-               >= (unsigned long long)base_distance * 1ULL) {
-        result = 2U;
+        result = 8u;
+    } else if ((unsigned long long)min_diff * 6uLL
+               >= (unsigned long long)base_distance * 5uLL) {
+        result = 7u;
+    } else if ((unsigned long long)min_diff * 4uLL
+               >= (unsigned long long)base_distance * 3uLL) {
+        result = 7u;
+    } else if ((unsigned long long)min_diff * 3uLL
+               >= (unsigned long long)base_distance * 2uLL) {
+        result = 5u;
+    } else if ((unsigned long long)min_diff * 5uLL
+               >= (unsigned long long)base_distance * 3uLL) {
+        result = 7u;
+    } else if ((unsigned long long)min_diff * 2uLL
+               >= (unsigned long long)base_distance * 1uLL) {
+        result = 4u;
+    } else if ((unsigned long long)min_diff * 3uLL
+               >= (unsigned long long)base_distance * 1uLL) {
+        result = 2u;
     } else {
-        result = 0U;
+        result = 0u;
     }
 
     similarity->cache[cache_pos] = (signed char)result;
@@ -844,7 +844,7 @@ sixel_similarity_prepare_image_order_offsets(
     for (y = 0; y < height; ++y) {
         for (x = 0; x < width; ++x) {
             if (paint_mask != NULL &&
-                    paint_mask[y * width + x] == 0U) {
+                    paint_mask[y * width + x] == 0u) {
                 continue;
             }
             palette_index = indexed_pixels[y * width + x];
@@ -862,7 +862,7 @@ sixel_similarity_prepare_image_order_offsets(
                     continue;
                 }
                 if (paint_mask != NULL &&
-                        paint_mask[ny * width + nx] == 0U) {
+                        paint_mask[ny * width + nx] == 0u) {
                     continue;
                 }
 
@@ -917,11 +917,11 @@ sixel_similarity_cached_compare(sixel_similarity_t *similarity,
     signed char cached;
 
     if (similarity == NULL || similarity->cache == NULL) {
-        return 0U;
+        return 0u;
     }
     if (index1 < 0 || index1 >= similarity->ncolors ||
         index2 < 0 || index2 >= similarity->ncolors) {
-        return 0U;
+        return 0u;
     }
 
     if (index1 <= index2) {
@@ -1004,9 +1004,9 @@ sixel_prewitt_value(const int *gray, int width, int height, int x, int y)
     }
 
     magnitude = ux * ux + uy * uy;
-    magnitude /= 256ULL;
-    if (magnitude > 65535ULL) {
-        magnitude = 65535ULL;
+    magnitude /= 256uLL;
+    if (magnitude > 65535uLL) {
+        magnitude = 65535uLL;
     }
     return (unsigned short)magnitude;
 }
@@ -1028,7 +1028,7 @@ sixel_get_gray_masked(const int *gray,
     cx = sixel_clamp(x, 0, width - 1);
     cy = sixel_clamp(y, 0, height - 1);
     center = center_y * width + center_x;
-    if (paint_mask != NULL && paint_mask[cy * width + cx] == 0U) {
+    if (paint_mask != NULL && paint_mask[cy * width + cx] == 0u) {
         return gray[center];
     }
     return gray[cy * width + cx];
@@ -1090,9 +1090,9 @@ sixel_prewitt_value_masked(const int *gray,
     }
 
     magnitude = ux * ux + uy * uy;
-    magnitude /= 256ULL;
-    if (magnitude > 65535ULL) {
-        magnitude = 65535ULL;
+    magnitude /= 256uLL;
+    if (magnitude > 65535uLL) {
+        magnitude = 65535uLL;
     }
     return (unsigned short)magnitude;
 }
@@ -1107,11 +1107,11 @@ sixel_scale_threshold(unsigned short base, int percent)
         percent = 1;
     }
 
-    numerator = (unsigned long long)base * 100ULL
-              + (unsigned long long)percent / 2ULL;
+    numerator = (unsigned long long)base * 100uLL
+              + (unsigned long long)percent / 2uLL;
     scaled = numerator / (unsigned long long)percent;
-    if (scaled == 0ULL) {
-        scaled = 1ULL;
+    if (scaled == 0uLL) {
+        scaled = 1uLL;
     }
     if (scaled > USHRT_MAX) {
         scaled = USHRT_MAX;
@@ -1167,12 +1167,12 @@ sixel_kundither_filter_noedge_range_offsets(
         for (x = 0; x < width; ++x) {
             pixel_pos = (size_t)y * (size_t)width + (size_t)x;
             out_index = pixel_pos * (size_t)pixel_size;
-            if (paint_mask != NULL && paint_mask[pixel_pos] == 0U) {
-                pixels[out_index + 0U] = 0U;
-                pixels[out_index + 1U] = 0U;
-                pixels[out_index + 2U] = 0U;
+            if (paint_mask != NULL && paint_mask[pixel_pos] == 0u) {
+                pixels[out_index + 0u] = 0u;
+                pixels[out_index + 1u] = 0u;
+                pixels[out_index + 2u] = 0u;
                 if (pixel_size == 4) {
-                    pixels[out_index + 3U] = 0U;
+                    pixels[out_index + 3u] = 0u;
                 }
                 continue;
             }
@@ -1183,10 +1183,10 @@ sixel_kundither_filter_noedge_range_offsets(
             }
 
             color = palette + palette_index * 3;
-            accum_r = (unsigned int)color[0] * 8U;
-            accum_g = (unsigned int)color[1] * 8U;
-            accum_b = (unsigned int)color[2] * 8U;
-            total_weight = 8U;
+            accum_r = (unsigned int)color[0] * 8u;
+            accum_g = (unsigned int)color[1] * 8u;
+            accum_b = (unsigned int)color[2] * 8u;
+            total_weight = 8u;
 
             for (neighbor = 0; neighbor < neighbor_count; ++neighbor) {
                 nx = x + neighbor_offsets[neighbor][0];
@@ -1199,7 +1199,7 @@ sixel_kundither_filter_noedge_range_offsets(
                 }
 
                 pixel_pos = (size_t)ny * (size_t)width + (size_t)nx;
-                if (paint_mask != NULL && paint_mask[pixel_pos] == 0U) {
+                if (paint_mask != NULL && paint_mask[pixel_pos] == 0u) {
                     continue;
                 }
 
@@ -1214,7 +1214,7 @@ sixel_kundither_filter_noedge_range_offsets(
                     neighbor_index,
                     numerator,
                     denominator);
-                if (weight == 0U) {
+                if (weight == 0u) {
                     continue;
                 }
 
@@ -1227,14 +1227,14 @@ sixel_kundither_filter_noedge_range_offsets(
 
             out_index = ((size_t)y * (size_t)width + (size_t)x) *
                 (size_t)pixel_size;
-            pixels[out_index + 0U] =
+            pixels[out_index + 0u] =
                 (unsigned char)(accum_r / total_weight);
-            pixels[out_index + 1U] =
+            pixels[out_index + 1u] =
                 (unsigned char)(accum_g / total_weight);
-            pixels[out_index + 2U] =
+            pixels[out_index + 2u] =
                 (unsigned char)(accum_b / total_weight);
             if (pixel_size == 4) {
-                pixels[out_index + 3U] = 0xffU;
+                pixels[out_index + 3u] = 0xffu;
             }
         }
     }
@@ -1305,7 +1305,7 @@ sixel_kundither_filter_noedge_parallel_offsets(
     status = SIXEL_FALSE;
     failed = 0;
 
-    if (threads < 2 || num_pixels < 65536U) {
+    if (threads < 2 || num_pixels < 65536u) {
         return SIXEL_FALSE;
     }
     if (neighbor_offsets == NULL || neighbor_count <= 0) {
@@ -1480,8 +1480,8 @@ sixel_dequantize_k_undither_scalar_common(
 
     memset(&similarity, 0, sizeof(sixel_similarity_t));
 
-    strong_threshold = sixel_scale_threshold(256U, edge_strength);
-    detail_threshold = sixel_scale_threshold(160U, edge_strength);
+    strong_threshold = sixel_scale_threshold(256u, edge_strength);
+    detail_threshold = sixel_scale_threshold(160u, edge_strength);
     if (strong_threshold < detail_threshold) {
         strong_threshold = detail_threshold;
     }
@@ -1541,12 +1541,12 @@ sixel_dequantize_k_undither_scalar_common(
         for (x = 0; x < width; ++x) {
             pixel_pos = (size_t)y * (size_t)width + (size_t)x;
             out_index = pixel_pos * (size_t)pixel_size;
-            if (paint_mask != NULL && paint_mask[pixel_pos] == 0U) {
-                pixels[out_index + 0U] = 0U;
-                pixels[out_index + 1U] = 0U;
-                pixels[out_index + 2U] = 0U;
+            if (paint_mask != NULL && paint_mask[pixel_pos] == 0u) {
+                pixels[out_index + 0u] = 0u;
+                pixels[out_index + 1u] = 0u;
+                pixels[out_index + 2u] = 0u;
                 if (pixel_size == 4) {
-                    pixels[out_index + 3U] = 0U;
+                    pixels[out_index + 3u] = 0u;
                 }
                 if (edge_strength > 0) {
                     gray[pixel_pos] = 0;
@@ -1560,11 +1560,11 @@ sixel_dequantize_k_undither_scalar_common(
             }
 
             color = palette + palette_index * 3;
-            pixels[out_index + 0U] = color[0];
-            pixels[out_index + 1U] = color[1];
-            pixels[out_index + 2U] = color[2];
+            pixels[out_index + 0u] = color[0];
+            pixels[out_index + 1u] = color[1];
+            pixels[out_index + 2u] = color[2];
             if (pixel_size == 4) {
-                pixels[out_index + 3U] = 0xffU;
+                pixels[out_index + 3u] = 0xffu;
             }
 
             if (edge_strength > 0) {
@@ -1585,8 +1585,8 @@ sixel_dequantize_k_undither_scalar_common(
         for (y = 0; y < height; ++y) {
             for (x = 0; x < width; ++x) {
                 pixel_pos = (size_t)y * (size_t)width + (size_t)x;
-                if (paint_mask != NULL && paint_mask[pixel_pos] == 0U) {
-                    prewitt[pixel_pos] = 0U;
+                if (paint_mask != NULL && paint_mask[pixel_pos] == 0u) {
+                    prewitt[pixel_pos] = 0u;
                 } else if (paint_mask != NULL) {
                     prewitt[pixel_pos] = sixel_prewitt_value_masked(
                         gray,
@@ -1611,7 +1611,7 @@ sixel_dequantize_k_undither_scalar_common(
         for (x = 0; x < width; ++x) {
             pixel_pos = (size_t)y * (size_t)width + (size_t)x;
             out_index = pixel_pos * (size_t)pixel_size;
-            if (paint_mask != NULL && paint_mask[pixel_pos] == 0U) {
+            if (paint_mask != NULL && paint_mask[pixel_pos] == 0u) {
                 continue;
             }
 
@@ -1627,19 +1627,19 @@ sixel_dequantize_k_undither_scalar_common(
                 }
 
                 if (gradient > detail_threshold) {
-                    center_weight = 24U;
+                    center_weight = 24u;
                 } else {
-                    center_weight = 8U;
+                    center_weight = 8u;
                 }
             } else {
-                center_weight = 8U;
+                center_weight = 8u;
             }
 
-            accum_r = (unsigned int)pixels[out_index + 0U] *
+            accum_r = (unsigned int)pixels[out_index + 0u] *
                 center_weight;
-            accum_g = (unsigned int)pixels[out_index + 1U] *
+            accum_g = (unsigned int)pixels[out_index + 1u] *
                 center_weight;
-            accum_b = (unsigned int)pixels[out_index + 2U] *
+            accum_b = (unsigned int)pixels[out_index + 2u] *
                 center_weight;
             total_weight = center_weight;
 
@@ -1659,7 +1659,7 @@ sixel_dequantize_k_undither_scalar_common(
                 }
 
                 pixel_pos = (size_t)ny * (size_t)width + (size_t)nx;
-                if (paint_mask != NULL && paint_mask[pixel_pos] == 0U) {
+                if (paint_mask != NULL && paint_mask[pixel_pos] == 0u) {
                     continue;
                 }
 
@@ -1687,14 +1687,14 @@ sixel_dequantize_k_undither_scalar_common(
                 }
             }
 
-            if (total_weight > 0U) {
+            if (total_weight > 0u) {
                 out_index = ((size_t)y * (size_t)width + (size_t)x) *
                     (size_t)pixel_size;
-                pixels[out_index + 0U] =
+                pixels[out_index + 0u] =
                     (unsigned char)(accum_r / total_weight);
-                pixels[out_index + 1U] =
+                pixels[out_index + 1u] =
                     (unsigned char)(accum_g / total_weight);
-                pixels[out_index + 2U] =
+                pixels[out_index + 2u] =
                     (unsigned char)(accum_b / total_weight);
             }
         }
@@ -1791,7 +1791,7 @@ sixel_dequantize_k_undither(unsigned char *indexed_pixels,
         (size_t)width <= ((size_t)-1 / (size_t)height)) {
         num_pixels = (size_t)width * (size_t)height;
         parallel_threads = sixel_dequantize_threads();
-        if (parallel_threads >= 2 && num_pixels >= 65536U) {
+        if (parallel_threads >= 2 && num_pixels >= 65536u) {
             rgb = (unsigned char *)sixel_allocator_malloc(
                 allocator,
                 num_pixels * 3);
@@ -1879,7 +1879,7 @@ sixel_dequantize_k_undither_rgba(unsigned char *indexed_pixels,
         (size_t)width <= ((size_t)-1 / (size_t)height)) {
         num_pixels = (size_t)width * (size_t)height;
         parallel_threads = sixel_dequantize_threads();
-        if (parallel_threads >= 2 && num_pixels >= 65536U) {
+        if (parallel_threads >= 2 && num_pixels >= 65536u) {
             if (num_pixels > ((size_t)-1 / 4u)) {
                 return SIXEL_BAD_ALLOCATION;
             }
@@ -2060,7 +2060,7 @@ sixel_dequantize_k_undither_fast4_rgba(unsigned char *indexed_pixels,
 
 #if SIXEL_ENABLE_THREADS
     parallel_threads = sixel_dequantize_threads();
-    if (parallel_threads >= 2 && num_pixels >= 65536U) {
+    if (parallel_threads >= 2 && num_pixels >= 65536u) {
         parallel_status = sixel_kundither_filter_noedge_parallel_offsets(
             indexed_pixels,
             paint_mask,
@@ -2166,7 +2166,7 @@ sixel_dequantize_k_undither_fast4(unsigned char *indexed_pixels,
 
 #if SIXEL_ENABLE_THREADS
     parallel_threads = sixel_dequantize_threads();
-    if (parallel_threads >= 2 && num_pixels >= 65536U) {
+    if (parallel_threads >= 2 && num_pixels >= 65536u) {
         parallel_status = sixel_kundither_filter_noedge_parallel_offsets(
             indexed_pixels,
             NULL,
@@ -2308,7 +2308,7 @@ sixel_dequantize_selective_blur_common(
         for (x = 0; x < width; ++x) {
             pixel_pos = (size_t)y * (size_t)width + (size_t)x;
             out_index = pixel_pos * (size_t)pixel_size;
-            if (paint_mask != NULL && paint_mask[pixel_pos] == 0U) {
+            if (paint_mask != NULL && paint_mask[pixel_pos] == 0u) {
                 pixels[out_index + 0u] = 0u;
                 pixels[out_index + 1u] = 0u;
                 pixels[out_index + 2u] = 0u;
@@ -2343,7 +2343,7 @@ sixel_dequantize_selective_blur_common(
                 }
 
                 neighbor_pos = (size_t)ny * (size_t)width + (size_t)nx;
-                if (paint_mask != NULL && paint_mask[neighbor_pos] == 0U) {
+                if (paint_mask != NULL && paint_mask[neighbor_pos] == 0u) {
                     continue;
                 }
                 neighbor_index = indexed_pixels[neighbor_pos];
@@ -2854,7 +2854,7 @@ static SIXELSTATUS sixel_decoder_decode_pixels_gpu_fast4_try(
     palette = NULL;
     dequant_pixels = NULL;
     buffer = NULL;
-    pixel_count = 0U;
+    pixel_count = 0u;
     ncolors = 0;
     memset(&request, 0, sizeof(request));
 
@@ -2866,7 +2866,7 @@ static SIXELSTATUS sixel_decoder_decode_pixels_gpu_fast4_try(
 
     buffer = (unsigned char *)(void const *)data;
     status = sixel_decode_direct_mapped(
-        buffer, (int)size, decode_flags, transform, 0, NULL, 0U, &direct_pixels,
+        buffer, (int)size, decode_flags, transform, 0, NULL, 0u, &direct_pixels,
         out_width, out_height, &palette, &ncolors, result_flags,
         decoder->allocator);
     if (SIXEL_FAILED(status)) {
@@ -2884,13 +2884,13 @@ static SIXELSTATUS sixel_decoder_decode_pixels_gpu_fast4_try(
         goto end;
     }
     pixel_count = (size_t)*out_width * (size_t)*out_height;
-    if (pixel_count > ((size_t)-1 / 4U)) {
+    if (pixel_count > ((size_t)-1 / 4u)) {
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
     dequant_pixels = (unsigned char *)sixel_allocator_malloc(
         decoder->allocator,
-        pixel_count * 4U);
+        pixel_count * 4u);
     if (dequant_pixels == NULL) {
         sixel_helper_set_additional_message(
             "sixel_decoder_decode_pixels: GPU dequant allocation failed.");
@@ -2907,7 +2907,7 @@ static SIXELSTATUS sixel_decoder_decode_pixels_gpu_fast4_try(
     request.height = *out_height;
     request.pixelformat = SIXEL_PIXELFORMAT_RGBA8888;
     request.palette = palette;
-    request.palette_size = (size_t)ncolors * 3U;
+    request.palette_size = (size_t)ncolors * 3u;
     request.palette_depth = 3;
     request.ncolors = ncolors;
     request.similarity_bias = decoder->dequantize_similarity_bias;
@@ -2954,7 +2954,7 @@ static SIXELSTATUS sixel_decoder_decode_pixels_dequant_try(
     *out_pixels = NULL;
     *out_width = 0;
     *out_height = 0;
-    *result_flags = 0U;
+    *result_flags = 0u;
     if (size == 0 || size > (size_t)(INT_MAX - 2)) {
         sixel_helper_set_additional_message(
             "sixel_decoder_decode_pixels: invalid input size.");
@@ -3008,7 +3008,7 @@ static SIXELSTATUS sixel_decoder_decode_pixels_dequant_try(
      * direct color image anyway; report the reason and let the caller decode
      * it through the plain RGBA path.
      */
-    if ((*result_flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) != 0U) {
+    if ((*result_flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) != 0u) {
         status = SIXEL_FALSE;
         goto end;
     }
@@ -3075,13 +3075,13 @@ static SIXELSTATUS sixel_decoder_decode_pixels_dequant_terminated_attempts(
     unsigned int second_flags;
     unsigned int third_flags;
 
-    second_flags = 0U;
-    third_flags = 0U;
+    second_flags = 0u;
+    third_flags = 0u;
 
     /* Retry with a synthetic BEL terminator for truncated streams. */
-    workbuf[size] = 0x07U;
+    workbuf[size] = 0x07u;
     status = sixel_decoder_decode_pixels_dequant_try(
-        decoder, workbuf, size + 1U, decode_flags, transform, out_pixels,
+        decoder, workbuf, size + 1u, decode_flags, transform, out_pixels,
         out_width, out_height, &second_flags);
     if (status == SIXEL_OK) {
         *result_flags = second_flags;
@@ -3089,10 +3089,10 @@ static SIXELSTATUS sixel_decoder_decode_pixels_dequant_terminated_attempts(
     }
 
     /* Retry with ESC \ (ST) in case BEL is not accepted. */
-    workbuf[size] = 0x1bU;
-    workbuf[size + 1U] = '\\';
+    workbuf[size] = 0x1bu;
+    workbuf[size + 1u] = '\\';
     status = sixel_decoder_decode_pixels_dequant_try(
-        decoder, workbuf, size + 2U, decode_flags, transform, out_pixels,
+        decoder, workbuf, size + 2u, decode_flags, transform, out_pixels,
         out_width, out_height, &third_flags);
     if (status == SIXEL_OK) {
         *result_flags = third_flags;
@@ -3162,7 +3162,7 @@ decoder_decode_mapped(
     SIXELSTATUS status;
     unsigned char *workbuf;
     unsigned char *rgba_pixels;
-    unsigned char const default_bg[3] = { 0U, 0U, 0U };
+    unsigned char const default_bg[3] = { 0u, 0u, 0u };
     unsigned char const *bg;
     unsigned int decode_flags;
     unsigned int result_flags;
@@ -3175,15 +3175,15 @@ decoder_decode_mapped(
     workbuf = NULL;
     rgba_pixels = NULL;
     bg = default_bg;
-    decode_flags = 0U;
-    result_flags = 0U;
-    first_flags = 0U;
+    decode_flags = 0u;
+    result_flags = 0u;
+    first_flags = 0u;
     pixelformat = SIXEL_PIXELFORMAT_RGBA8888;
     width = 0;
     height = 0;
 
     if (input_passes != NULL) {
-        *input_passes = 0U;
+        *input_passes = 0u;
     }
     if (decoder == NULL || data == NULL || result == NULL) {
         return SIXEL_BAD_ARGUMENT;
@@ -3197,7 +3197,7 @@ decoder_decode_mapped(
     result->height = 0;
     result->pixelformat = 0;
     result->stride = 0;
-    result->flags = 0U;
+    result->flags = 0u;
     if (transform != NULL && transform->map_rgb == NULL) {
         status = SIXEL_BAD_ARGUMENT;
         goto end;
@@ -3237,7 +3237,7 @@ decoder_decode_mapped(
     }
 
     if (size == 0 || size > (size_t)(INT_MAX - 2) ||
-            size > (SIZE_MAX - 2U)) {
+            size > (SIZE_MAX - 2u)) {
         sixel_helper_set_additional_message(
             "sixel_decoder_decode_pixels: invalid input size.");
         status = SIXEL_BAD_INPUT;
@@ -3247,7 +3247,7 @@ decoder_decode_mapped(
     status = sixel_decoder_decode_pixels_dequant_try(
         decoder, data, size, decode_flags, transform, &rgba_pixels, &width,
         &height, &first_flags);
-    if ((first_flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) != 0U) {
+    if ((first_flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) != 0u) {
         /* Indexed dequantization cannot describe this stream; decode it
          * directly instead of retrying the same conversion. */
         status = sixel_decode_pixels_mapped(data, size, options, transform,
@@ -3258,7 +3258,7 @@ decoder_decode_mapped(
         result_flags = first_flags;
     } else {
         workbuf = (unsigned char *)sixel_allocator_malloc(decoder->allocator,
-                                                          size + 2U);
+                                                          size + 2u);
         if (workbuf == NULL) {
             sixel_helper_set_additional_message(
                 "sixel_decoder_decode_pixels: allocation failed for "
@@ -3411,8 +3411,8 @@ sixel_decoder_decode_to_stream(sixel_decoder_t *decoder, FILE *output_stream)
     clipboard_output_status = SIXEL_OK;
     input_fp = NULL;
     logger = NULL;
-    gpu_result_flags = 0U;
-    raw_result_flags = 0U;
+    gpu_result_flags = 0u;
+    raw_result_flags = 0u;
     dequantize_method = decoder->dequantize_method;
     (void)sixel_timeline_logger_prepare_env(decoder->allocator, &logger);
     logger_prepared = logger != NULL;
@@ -3583,7 +3583,7 @@ sixel_decoder_decode_to_stream(sixel_decoder_t *decoder, FILE *output_stream)
                                   0);
             }
             status = sixel_decoder_decode_pixels_gpu_fast4_try(
-                decoder, raw_data, (size_t)raw_len, 0U, NULL, &fast4_pixels,
+                decoder, raw_data, (size_t)raw_len, 0u, NULL, &fast4_pixels,
                 &sx, &sy, &gpu_result_flags);
             if (logger_prepared && status != SIXEL_FALSE) {
                 sixel_timeline_logger_logf(
@@ -3617,7 +3617,7 @@ sixel_decoder_decode_to_stream(sixel_decoder_t *decoder, FILE *output_stream)
                 raw_len,
                 decoder->direct_color != 0,
                 decoder->dequantize_similarity_bias,
-                0U,
+                0u,
                 &raw_result_flags,
                 &fast4_pixels,
                 &sx,
@@ -3644,7 +3644,7 @@ sixel_decoder_decode_to_stream(sixel_decoder_t *decoder, FILE *output_stream)
         status = sixel_decode_raw_with_options(
             raw_data,
             raw_len,
-            0U,
+            0u,
             &indexed_pixels,
             &sx,
             &sy,
@@ -3669,7 +3669,7 @@ sixel_decoder_decode_to_stream(sixel_decoder_t *decoder, FILE *output_stream)
      * either, so drop the request and decode the stream as it is.
      */
     if (((raw_result_flags | gpu_result_flags) &
-            SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) != 0U &&
+            SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) != 0u &&
             dequantize_method != SIXEL_DEQUANTIZE_NONE) {
         dequantize_method = SIXEL_DEQUANTIZE_NONE;
         sixel_allocator_free(decoder->allocator, fast4_pixels);
@@ -3692,7 +3692,7 @@ sixel_decoder_decode_to_stream(sixel_decoder_t *decoder, FILE *output_stream)
         } else if (indexed_pixels == NULL) {
             status = sixel_decode_raw_with_options(raw_data,
                                                    raw_len,
-                                                   0U,
+                                                   0u,
                                                    &indexed_pixels,
                                                    &sx,
                                                    &sy,

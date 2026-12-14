@@ -80,18 +80,18 @@ test_ordered_metal_rgbf32_indexes(int argc, char **argv)
     gpu_request.palette_float = palette;
     gpu_request.palette_float_size = sizeof(palette);
     gpu_request.palette_float_depth = 3 * (int)sizeof(float);
-    hash = 1U;
+    hash = 1u;
     for (i = 0; i < sizeof(palette) / sizeof(*palette); ++i) {
-        hash = hash * 1664525U + 1013904223U;
+        hash = hash * 1664525u + 1013904223u;
         palette[i] = (float)(hash >> 8) * 0x1p-24f;
     }
     for (i = 0; i < sizeof(pixels) / sizeof(*pixels); ++i) {
-        hash = hash * 1664525U + 1013904223U;
+        hash = hash * 1664525u + 1013904223u;
         pixels[i] = (float)(hash >> 8) * 0x1.8p-24f - 0.25f;
     }
     memcpy(pixels, queries, sizeof(queries));
-    memcpy(pixels + 3U * (samples - 1), palette + 3U * 255U,
-           3U * sizeof(float));
+    memcpy(pixels + 3u * (samples - 1), palette + 3u * 255u,
+           3u * sizeof(float));
     result = 1;
     /* Each palette is queried twice before changing just its float bytes.
      * Exercise short rows, non-power-of-two padding and register 255. */
@@ -108,7 +108,7 @@ test_ordered_metal_rgbf32_indexes(int argc, char **argv)
             }
             for (i = 0; i < samples; ++i) {
                 expected = (sixel_index_t)cpu->vtbl->map_pixel(cpu,
-                    (unsigned char const *)(pixels + i * 3U));
+                    (unsigned char const *)(pixels + i * 3u));
                 if (indexes[i] != expected) {
                     fprintf(stderr, "color count %d, pass %d, sample %u: "
                         "expected %u, got %u\n", sizes[j], pass,

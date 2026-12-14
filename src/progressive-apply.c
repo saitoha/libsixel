@@ -10,8 +10,8 @@
 #include "progressive-apply.h"
 #include "dither-policy-bluenoise-cpu-8bit.h"
 
-#define REPAIR_LOOKUP_LOCAL 256U
-#define REPAIR_LOOKUP_DISTANCE_QUANTUM 1048576U
+#define REPAIR_LOOKUP_LOCAL 256u
+#define REPAIR_LOOKUP_DISTANCE_QUANTUM 1048576u
 
 static SIXELSTATUS
 sixel_repair_application_query(sixel_repair_application_t const *application,

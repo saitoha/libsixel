@@ -34,7 +34,7 @@ ordered_state_init(ordered_state_fixture_t *fixture, int colors, int seed)
     request->height = ORDERED_STATE_HEIGHT;
     request->pixelformat = SIXEL_PIXELFORMAT_RGB888;
     request->palette = fixture->palette;
-    request->palette_size = (size_t)colors * 3U;
+    request->palette_size = (size_t)colors * 3u;
     request->palette_depth = 3;
     request->ncolors = colors;
     request->lut_policy = SIXEL_LUT_POLICY_ORDERED;

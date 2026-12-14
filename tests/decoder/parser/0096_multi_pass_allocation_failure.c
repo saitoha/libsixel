@@ -77,9 +77,9 @@ int test_sequence_0086(int argc, char **argv)
     (void)argv;
     allocator = NULL;
     decoder = NULL;
-    sequence_alloc_live = 0U;
-    sequence_alloc_call = 0U;
-    sequence_alloc_fail = 0U;
+    sequence_alloc_live = 0u;
+    sequence_alloc_call = 0u;
+    sequence_alloc_fail = 0u;
     status = sixel_allocator_new(&allocator, sequence_test_malloc,
         sequence_test_calloc, sequence_test_realloc, sequence_test_free);
     if (SIXEL_FAILED(status)) {
@@ -96,15 +96,15 @@ int test_sequence_0086(int argc, char **argv)
     baseline = sequence_alloc_live;
     ok = 1;
     completed = 0;
-    for (fail = 1U; fail <= 32U; ++fail) {
+    for (fail = 1u; fail <= 32u; ++fail) {
         memset(&result, 0, sizeof(result));
-        sequence_alloc_call = 0U;
+        sequence_alloc_call = 0u;
         sequence_alloc_fail = fail;
         status = sixel_decoder_decode_mapped_with_pass_count(decoder, stream,
-            sizeof(stream) - 1U, NULL, NULL, &result, &input_passes);
+            sizeof(stream) - 1u, NULL, NULL, &result, &input_passes);
         if (SIXEL_SUCCEEDED(status)) {
             completed = result.pixels != NULL &&
-                result.pixels[2] == 255 && input_passes == 2U;
+                result.pixels[2] == 255 && input_passes == 2u;
         } else if (result.pixels != NULL) {
             ok = 0;
         }
@@ -114,9 +114,9 @@ int test_sequence_0086(int argc, char **argv)
             break;
         }
     }
-    sequence_alloc_fail = 0U;
+    sequence_alloc_fail = 0u;
     sixel_decoder_unref(decoder);
     sixel_allocator_unref(allocator);
-    return ok && completed && sequence_alloc_live == 0U ?
+    return ok && completed && sequence_alloc_live == 0u ?
         EXIT_SUCCESS : EXIT_FAILURE;
 }

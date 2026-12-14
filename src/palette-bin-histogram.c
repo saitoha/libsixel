@@ -102,9 +102,9 @@ sixel_palette_bin_hash_u32(uint32_t key)
 {
     key ^= key >> 16;
     /* Keep the low 32 bits without unsigned-overflow reports. */
-    key = (uint32_t)((uint64_t)key * 0x7feb352dU);
+    key = (uint32_t)((uint64_t)key * 0x7feb352du);
     key ^= key >> 15;
-    key = (uint32_t)((uint64_t)key * 0x846ca68bU);
+    key = (uint32_t)((uint64_t)key * 0x846ca68bu);
     key ^= key >> 16;
 
     return key;

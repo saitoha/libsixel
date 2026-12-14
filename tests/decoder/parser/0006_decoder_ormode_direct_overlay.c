@@ -53,7 +53,7 @@ test_decoder_0004_decoder_ormode_direct_overlay(int argc, char **argv)
     }
 
     status = sixel_decode_direct(g_ormode_direct_payload,
-                                 (int)(sizeof(g_ormode_direct_payload) - 1U),
+                                 (int)(sizeof(g_ormode_direct_payload) - 1u),
                                  &pixels,
                                  &width,
                                  &height,

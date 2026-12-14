@@ -39,18 +39,18 @@ reserved_frame(int composite, int floating)
     frame = NULL;
     width = composite ? 32 : 17;
     height = composite ? 24 : 13;
-    pixels = malloc((size_t)width * height * 3U);
+    pixels = malloc((size_t)width * height * 3u);
     if (pixels == NULL) {
         return NULL;
     }
-    memset(pixels, 128, (size_t)width * height * 3U);
+    memset(pixels, 128, (size_t)width * height * 3u);
     if (composite) {
         for (y = 0; y < height; ++y) {
             for (x = 0; x < width; ++x) {
                 p = pixels + (y * width + x) * 3;
                 color = x / 8;
                 if (color < 3) {
-                    memcpy(p, fixed_rgb + color * 3, 3U);
+                    memcpy(p, fixed_rgb + color * 3, 3u);
                 } else {
                     p[0] = p[1] = 0;
                     p[2] = 255;

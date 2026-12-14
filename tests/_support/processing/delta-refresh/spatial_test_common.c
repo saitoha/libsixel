@@ -25,8 +25,8 @@ spatial_cadence_for_period(int active, unsigned int strength,
     memset(&s, 0, sizeof(s));
     memset(last, 0, sizeof(last));
     memset(bits, active ? 255 : 0, sizeof(bits));
-    step = period * (active ? 8U << strength : 8U);
-    span = step * 2U;
+    step = period * (active ? 8u << strength : 8u);
+    span = step * 2u;
     s.width = s.height = 64;
     s.refresh_valid = 1;
     s.refresh_origin_x = 9;
@@ -61,8 +61,8 @@ spatial_cadence_for_period(int active, unsigned int strength,
 int
 test_refresh_spatial_cadence(int active, unsigned int strength)
 {
-    RS_CHECK(spatial_cadence_for_period(active, strength, 1U) == 0);
-    RS_CHECK(spatial_cadence_for_period(active, strength, 5U) == 0);
+    RS_CHECK(spatial_cadence_for_period(active, strength, 1u) == 0);
+    RS_CHECK(spatial_cadence_for_period(active, strength, 5u) == 0);
     return 0;
 }
 
@@ -82,7 +82,7 @@ test_refresh_spatial_map(int textured)
     }
     sixel_refresh_spatial_build(rgb, 64, 64, scratch, bits);
     for (x = 0; x < 128; ++x)
-        RS_CHECK(bits[x] == (textured ? UINT32_MAX : 0U));
+        RS_CHECK(bits[x] == (textured ? UINT32_MAX : 0u));
     return 0;
 }
 
@@ -234,8 +234,8 @@ test_refresh_spatial_defaults(int disable)
     spatial = encoder->refresh_spatial;
     sixel_encoder_unref(encoder);
     RS_CHECK(status == SIXEL_OK);
-    RS_CHECK(frames == (disable ? 0U : 1U));
-    RS_CHECK(floor == 4U && curve == 1U && spatial == 1U);
+    RS_CHECK(frames == (disable ? 0u : 1u));
+    RS_CHECK(floor == 4u && curve == 1u && spatial == 1u);
     return 0;
 }
 #undef RS_CHECK

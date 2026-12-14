@@ -53,7 +53,7 @@ test_decoder_aspect_0043(int argc, char **argv)
         ok = status == SIXEL_OK;
         pixels = palette = NULL;
         status = sixel_decode_direct_with_options(stream, (int)(p - stream),
-            0U, &pixels, &width, &height, &palette, &ncolors, &flags, NULL);
+            0u, &pixels, &width, &height, &palette, &ncolors, &flags, NULL);
         ok = ok && status == SIXEL_OK && width == 512 && height == 144 &&
             flags == SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED;
         for (pos = 0; pos < 512 * 144 && ok; ++pos) {

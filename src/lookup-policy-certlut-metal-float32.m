@@ -22,10 +22,10 @@
 #include "loader-common.h"
 
 enum {
-    certlut_fp32_cell_bytes = 80U,
-    certlut_fp32_coarse_cells = 4096U,
-    certlut_fp32_passes = 3U,
-    certlut_fp32_repair_limit = 4096U
+    certlut_fp32_cell_bytes = 80u,
+    certlut_fp32_coarse_cells = 4096u,
+    certlut_fp32_passes = 3u,
+    certlut_fp32_repair_limit = 4096u
 };
 
 typedef struct certlut_fp32_params {
@@ -258,8 +258,8 @@ certlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     sixel_index_t *indexes, repaired;
 
     (void)self;
-    if (pixels == NULL || palette == NULL || dest == NULL || count == 0U ||
-        count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (pixels == NULL || palette == NULL || dest == NULL || count == 0u ||
+        count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
         colors < 1 || colors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -268,27 +268,27 @@ certlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     params.colors = (uint32_t)colors;
     params.input_tail = params.count;
     params.output_tail = params.count;
-    params.bounded_palette = 1U;
-    params.bits = colors > 32 ? 5U : 4U;
-    cells = params.bits == 5U ? 32768U : 0U;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    params.bounded_palette = 1u;
+    params.bits = colors > 32 ? 5u : 4u;
+    cells = params.bits == 5u ? 32768u : 0u;
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!isfinite(palette[i])) {
             /* A nonfinite pivot changes the CPU tree's traversal. */
             for (c = 0; c < colors; ++c) repair_order[c] = c;
             certlut_fp32_order(palette, repair_order, colors, 0);
             for (i = 0; i < count; ++i)
-                dest[i] = certlut_fp32_exact(pixels + 3U * i, palette,
+                dest[i] = certlut_fp32_exact(pixels + 3u * i, palette,
                                              repair_order, colors);
             return SIXEL_OK;
         }
         if (fabsf(palette[i]) > 0x1p40f) {
             /* Wide palettes use an exhaustive device scan.
              * Any ambiguous or unrepresentable distance is repaired. */
-            params.bounded_palette = 0U;
+            params.bounded_palette = 0u;
         }
     }
-    bytes = count * 3U * sizeof(float);
-    palette_bytes = (size_t)colors * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
+    palette_bytes = (size_t)colors * 3u * sizeof(float);
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = nil;
     direct = nil;
@@ -313,7 +313,7 @@ certlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             prefix = sixel_gpu_metal_borrow_pages(certlut_fp32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         upload = bytes - borrowed;
         if (scratch) {
@@ -337,7 +337,7 @@ certlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         }
         input = prefix == nil ? certlut_fp32_upload : prefix;
         tail = input;
-        if (upload != 0U) {
+        if (upload != 0u) {
             memcpy([certlut_fp32_upload contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
@@ -362,11 +362,11 @@ certlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         [compute setBytes:palette length:palette_bytes atIndex:0];
         [compute setBuffer:certlut_fp32_table offset:0 atIndex:1];
         [compute setBytes:&params length:sizeof(params) atIndex:2];
-        for (pass = rebuild ? 0U : 2U; pass < certlut_fp32_passes; ++pass) {
-            if (pass == 1U && cells == 0U) continue;
+        for (pass = rebuild ? 0u : 2u; pass < certlut_fp32_passes; ++pass) {
+            if (pass == 1u && cells == 0u) continue;
             pipeline = certlut_fp32_pipeline[pass];
             [compute setComputePipelineState:pipeline];
-            if (pass == 2U) {
+            if (pass == 2u) {
                 [compute setBuffer:input offset:0 atIndex:3];
                 [compute setBuffer:tail offset:0 atIndex:4];
                 [compute setBuffer:output offset:0 atIndex:5];
@@ -374,17 +374,17 @@ certlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
                 [compute setBuffer:certlut_fp32_counter offset:0 atIndex:7];
                 [compute setBuffer:certlut_fp32_repairs offset:0 atIndex:8];
             }
-            lanes = pass == 0U ? certlut_fp32_coarse_cells :
-                (pass == 1U ? cells : count);
-            group = [pipeline threadExecutionWidth] * (pass == 2U ? 8U : 4U);
+            lanes = pass == 0u ? certlut_fp32_coarse_cells :
+                (pass == 1u ? cells : count);
+            group = [pipeline threadExecutionWidth] * (pass == 2u ? 8u : 4u);
             if (group > [pipeline maxTotalThreadsPerThreadgroup])
                 group = [pipeline threadExecutionWidth];
             [compute dispatchThreadgroups:
-                MTLSizeMake((lanes - 1U) / group + 1U, 1, 1)
+                MTLSizeMake((lanes - 1u) / group + 1u, 1, 1)
                 threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         }
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait) {
@@ -404,19 +404,19 @@ certlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         /* A bounded sparse repair list avoids scanning the output plane. */
         indexes = [certlut_fp32_indexes contents];
         repairs_count = *counter;
-        if (repairs_count != 0U) {
+        if (repairs_count != 0u) {
             for (c = 0; c < colors; ++c) repair_order[c] = c;
             certlut_fp32_order(palette, repair_order, colors, 0);
         }
         if (repairs_count > certlut_fp32_repair_limit) {
             for (i = 0; i < count; ++i)
-                dest[i] = certlut_fp32_exact(pixels + 3U * i, palette,
+                dest[i] = certlut_fp32_exact(pixels + 3u * i, palette,
                                              repair_order, colors);
         } else {
             repairs = [certlut_fp32_repairs contents];
             for (pass = 0; pass < repairs_count; ++pass) {
                 i = repairs[pass];
-                repaired = certlut_fp32_exact(pixels + 3U * i, palette,
+                repaired = certlut_fp32_exact(pixels + 3u * i, palette,
                                               repair_order, colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -473,8 +473,8 @@ certlut_fp32_describe(sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
     view->chunks = certlut_fp32_lookup_source;
     view->chunk_count = sizeof(certlut_fp32_lookup_source) /
         sizeof(*certlut_fp32_lookup_source);
-    view->build_groups = ncolors <= 32 ? 32U : 256U;
-    view->build_threads = 128U;
+    view->build_groups = ncolors <= 32 ? 32u : 256u;
+    view->build_threads = 128u;
     view->workspace_size = view->build_groups * view->build_threads *
         certlut_fp32_cell_bytes;
     view->build_entry = "certlut_float32_build_lookup";

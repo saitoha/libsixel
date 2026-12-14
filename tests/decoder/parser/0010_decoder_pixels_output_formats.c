@@ -38,43 +38,43 @@ static decoder_pixels_format_case_t const g_output_format_cases[] = {
     { SIXEL_PIXELFORMAT_RGB888,
       3,
       "RGB888",
-      { 0xccU, 0x66U, 0x33U, 0x00U } },
+      { 0xccu, 0x66u, 0x33u, 0x00u } },
     { SIXEL_PIXELFORMAT_BGR888,
       3,
       "BGR888",
-      { 0x33U, 0x66U, 0xccU, 0x00U } },
+      { 0x33u, 0x66u, 0xccu, 0x00u } },
     { SIXEL_PIXELFORMAT_RGBA8888,
       4,
       "RGBA8888",
-      { 0xccU, 0x66U, 0x33U, 0xffU } },
+      { 0xccu, 0x66u, 0x33u, 0xffu } },
     { SIXEL_PIXELFORMAT_ARGB8888,
       4,
       "ARGB8888",
-      { 0xffU, 0xccU, 0x66U, 0x33U } },
+      { 0xffu, 0xccu, 0x66u, 0x33u } },
     { SIXEL_PIXELFORMAT_BGRA8888,
       4,
       "BGRA8888",
-      { 0x33U, 0x66U, 0xccU, 0xffU } },
+      { 0x33u, 0x66u, 0xccu, 0xffu } },
     { SIXEL_PIXELFORMAT_ABGR8888,
       4,
       "ABGR8888",
-      { 0xffU, 0x33U, 0x66U, 0xccU } },
+      { 0xffu, 0x33u, 0x66u, 0xccu } },
     { SIXEL_PIXELFORMAT_XRGB8888,
       4,
       "XRGB8888",
-      { 0xffU, 0xccU, 0x66U, 0x33U } },
+      { 0xffu, 0xccu, 0x66u, 0x33u } },
     { SIXEL_PIXELFORMAT_RGBX8888,
       4,
       "RGBX8888",
-      { 0xccU, 0x66U, 0x33U, 0xffU } },
+      { 0xccu, 0x66u, 0x33u, 0xffu } },
     { SIXEL_PIXELFORMAT_XBGR8888,
       4,
       "XBGR8888",
-      { 0xffU, 0x33U, 0x66U, 0xccU } },
+      { 0xffu, 0x33u, 0x66u, 0xccu } },
     { SIXEL_PIXELFORMAT_BGRX8888,
       4,
       "BGRX8888",
-      { 0x33U, 0x66U, 0xccU, 0xffU } }
+      { 0x33u, 0x66u, 0xccu, 0xffu } }
 };
 
 static char const *const g_output_format_dequantize_cases[] = {
@@ -116,7 +116,7 @@ decoder_pixels_check_dequantize(char const *dequantize,
     status = sixel_decoder_decode_pixels(
         decoder,
         g_output_formats_payload,
-        sizeof(g_output_formats_payload) - 1U,
+        sizeof(g_output_formats_payload) - 1u,
         &options,
         &result);
     if (SIXEL_FAILED(status)) {
@@ -140,14 +140,14 @@ decoder_pixels_check_dequantize(char const *dequantize,
         goto end;
     }
     if (result.pixels == NULL ||
-            result.pixels[0] != 0x00U ||
-            result.pixels[1] != 0x00U ||
-            result.pixels[2] != 0xffU ||
-            result.pixels[3] != 0xffU) {
+            result.pixels[0] != 0x00u ||
+            result.pixels[1] != 0x00u ||
+            result.pixels[2] != 0xffu ||
+            result.pixels[3] != 0xffu) {
         fprintf(stderr, "%s first pixel is not BGRX red\n", dequantize);
         goto end;
     }
-    if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) == 0U) {
+    if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) == 0u) {
         fprintf(stderr, "%s did not report opaque alpha\n", dequantize);
         goto end;
     }
@@ -197,7 +197,7 @@ decoder_pixels_check_dequantize_alpha(char const *dequantize,
     status = sixel_decoder_decode_pixels(
         decoder,
         g_output_formats_alpha_payload,
-        sizeof(g_output_formats_alpha_payload) - 1U,
+        sizeof(g_output_formats_alpha_payload) - 1u,
         &options,
         &result);
     if (SIXEL_FAILED(status)) {
@@ -214,19 +214,19 @@ decoder_pixels_check_dequantize_alpha(char const *dequantize,
                 result.stride);
         goto end;
     }
-    if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) != 0U) {
+    if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) != 0u) {
         fprintf(stderr,
                 "%s alpha decode incorrectly reported opaque"
                 " flags=%08x a0=%u a1=%u\n",
                 dequantize,
                 result.flags,
-                result.pixels == NULL ? 0U : (unsigned int)result.pixels[3],
-                result.pixels == NULL ? 0U : (unsigned int)result.pixels[7]);
+                result.pixels == NULL ? 0u : (unsigned int)result.pixels[3],
+                result.pixels == NULL ? 0u : (unsigned int)result.pixels[7]);
         goto end;
     }
     if (result.pixels == NULL ||
-            result.pixels[3] != 0xffU ||
-            result.pixels[7] != 0x00U) {
+            result.pixels[3] != 0xffu ||
+            result.pixels[7] != 0x00u) {
         fprintf(stderr, "%s alpha decode did not preserve alpha mask\n",
                 dequantize);
         goto end;
@@ -278,7 +278,7 @@ decoder_pixels_check_dequantize_transparent_neighbor(
     status = sixel_decoder_decode_pixels(
         decoder,
         g_output_formats_transparent_neighbor_payload,
-        sizeof(g_output_formats_transparent_neighbor_payload) - 1U,
+        sizeof(g_output_formats_transparent_neighbor_payload) - 1u,
         &options,
         &result);
     if (SIXEL_FAILED(status)) {
@@ -296,33 +296,33 @@ decoder_pixels_check_dequantize_transparent_neighbor(
         goto end;
     }
     if (result.pixels == NULL ||
-            result.pixels[0] != 0x00U ||
-            result.pixels[1] != 0x00U ||
-            result.pixels[2] != 0x00U ||
-            result.pixels[3] != 0x00U ||
-            result.pixels[4] != 0xffU ||
-            result.pixels[5] != 0x00U ||
-            result.pixels[6] != 0x00U ||
-            result.pixels[7] != 0xffU) {
+            result.pixels[0] != 0x00u ||
+            result.pixels[1] != 0x00u ||
+            result.pixels[2] != 0x00u ||
+            result.pixels[3] != 0x00u ||
+            result.pixels[4] != 0xffu ||
+            result.pixels[5] != 0x00u ||
+            result.pixels[6] != 0x00u ||
+            result.pixels[7] != 0xffu) {
         fprintf(stderr,
                 "%s transparent neighbor influenced dequantize"
                 " rgba=%u,%u,%u,%u %u,%u,%u,%u\n",
                 dequantize,
-                result.pixels == NULL ? 0U :
+                result.pixels == NULL ? 0u :
                     (unsigned int)result.pixels[0],
-                result.pixels == NULL ? 0U :
+                result.pixels == NULL ? 0u :
                     (unsigned int)result.pixels[1],
-                result.pixels == NULL ? 0U :
+                result.pixels == NULL ? 0u :
                     (unsigned int)result.pixels[2],
-                result.pixels == NULL ? 0U :
+                result.pixels == NULL ? 0u :
                     (unsigned int)result.pixels[3],
-                result.pixels == NULL ? 0U :
+                result.pixels == NULL ? 0u :
                     (unsigned int)result.pixels[4],
-                result.pixels == NULL ? 0U :
+                result.pixels == NULL ? 0u :
                     (unsigned int)result.pixels[5],
-                result.pixels == NULL ? 0U :
+                result.pixels == NULL ? 0u :
                     (unsigned int)result.pixels[6],
-                result.pixels == NULL ? 0U :
+                result.pixels == NULL ? 0u :
                     (unsigned int)result.pixels[7]);
         goto end;
     }
@@ -355,7 +355,7 @@ test_decoder_0008_decoder_pixels_output_formats(int argc, char **argv)
     (void)argv;
 
     allocator = NULL;
-    i = 0U;
+    i = 0u;
     cases = sizeof(g_output_format_cases) / sizeof(g_output_format_cases[0]);
     dequantize_cases = sizeof(g_output_format_dequantize_cases) /
         sizeof(g_output_format_dequantize_cases[0]);
@@ -368,17 +368,17 @@ test_decoder_0008_decoder_pixels_output_formats(int argc, char **argv)
         goto end;
     }
 
-    for (i = 0U; i < cases; ++i) {
-        options.flags = 0U;
+    for (i = 0u; i < cases; ++i) {
+        options.flags = 0u;
         options.preferred_pixelformat = g_output_format_cases[i].pixelformat;
-        options.bgcolor[0] = 0U;
-        options.bgcolor[1] = 0U;
-        options.bgcolor[2] = 0U;
+        options.bgcolor[0] = 0u;
+        options.bgcolor[1] = 0u;
+        options.bgcolor[2] = 0u;
         memset(&result, 0, sizeof(result));
 
         status = sixel_decode_pixels(
             g_output_formats_order_payload,
-            sizeof(g_output_formats_order_payload) - 1U,
+            sizeof(g_output_formats_order_payload) - 1u,
             &options,
             &result,
             allocator);
@@ -411,7 +411,7 @@ test_decoder_0008_decoder_pixels_output_formats(int argc, char **argv)
                     g_output_format_cases[i].name);
             goto end;
         }
-        if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) == 0U) {
+        if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) == 0u) {
             fprintf(stderr, "%s did not report opaque alpha\n",
                     g_output_format_cases[i].name);
             goto end;
@@ -420,7 +420,7 @@ test_decoder_0008_decoder_pixels_output_formats(int argc, char **argv)
         sixel_allocator_free(allocator, result.pixels);
         result.pixels = NULL;
     }
-    for (i = 0U; i < dequantize_cases; ++i) {
+    for (i = 0u; i < dequantize_cases; ++i) {
         if (!decoder_pixels_check_dequantize(
                 g_output_format_dequantize_cases[i],
                 allocator)) {

@@ -22,8 +22,8 @@
 #include "loader-common.h"
 
 enum {
-    gridlut_fp32_table_bytes = 4096U * 80U,
-    gridlut_fp32_repair_limit = 4096U
+    gridlut_fp32_table_bytes = 4096u * 80u,
+    gridlut_fp32_repair_limit = 4096u
 };
 
 typedef struct gridlut_fp32_params {
@@ -81,7 +81,7 @@ gridlut_fp32_prepare(int report)
     library = [gridlut_fp32_device newLibraryWithSource:source
         options:options error:&error];
     [options release];
-    for (i = 0; i < 2U; ++i) {
+    for (i = 0; i < 2u; ++i) {
         function = [library newFunctionWithName:entries[i]];
         if (function != nil) {
             gridlut_fp32_pipeline[i] = [gridlut_fp32_device
@@ -91,10 +91,10 @@ gridlut_fp32_prepare(int report)
         if (gridlut_fp32_pipeline[i] == nil) break;
     }
     [library release];
-    if (i == 2U) return 1;
+    if (i == 2u) return 1;
 
 fail:
-    for (i = 0; i < 2U; ++i) {
+    for (i = 0; i < 2u; ++i) {
         [gridlut_fp32_pipeline[i] release];
         gridlut_fp32_pipeline[i] = nil;
     }
@@ -187,8 +187,8 @@ gridlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     sixel_index_t *indexes, repaired;
 
     (void)self;
-    if (pixels == NULL || palette == NULL || dest == NULL || count == 0U ||
-        count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (pixels == NULL || palette == NULL || dest == NULL || count == 0u ||
+        count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
         colors < 1 || colors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -197,17 +197,17 @@ gridlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     params.colors = (uint32_t)colors;
     params.input_tail = params.count;
     params.output_tail = params.count;
-    params.bounded_palette = 1U;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    params.bounded_palette = 1u;
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!isfinite(palette[i]) || fabsf(palette[i]) > 0x1p40f) {
             /* Wide or nonfinite palettes use an exhaustive device scan.
              * Any ambiguous or unrepresentable distance is repaired. */
-            params.bounded_palette = 0U;
+            params.bounded_palette = 0u;
             break;
         }
     }
-    bytes = count * 3U * sizeof(float);
-    palette_bytes = (size_t)colors * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
+    palette_bytes = (size_t)colors * 3u * sizeof(float);
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = nil;
     direct = nil;
@@ -232,7 +232,7 @@ gridlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             prefix = sixel_gpu_metal_borrow_pages(gridlut_fp32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         upload = bytes - borrowed;
         if (scratch) {
@@ -256,7 +256,7 @@ gridlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         }
         input = prefix == nil ? gridlut_fp32_upload : prefix;
         tail = input;
-        if (upload != 0U) {
+        if (upload != 0u) {
             memcpy([gridlut_fp32_upload contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
@@ -281,10 +281,10 @@ gridlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         [compute setBytes:palette length:palette_bytes atIndex:0];
         [compute setBuffer:gridlut_fp32_table offset:0 atIndex:1];
         [compute setBytes:&params length:sizeof(params) atIndex:2];
-        for (pass = rebuild ? 0U : 1U; pass < 2U; ++pass) {
+        for (pass = rebuild ? 0u : 1u; pass < 2u; ++pass) {
             pipeline = gridlut_fp32_pipeline[pass];
             [compute setComputePipelineState:pipeline];
-            if (pass == 1U) {
+            if (pass == 1u) {
                 [compute setBuffer:input offset:0 atIndex:3];
                 [compute setBuffer:tail offset:0 atIndex:4];
                 [compute setBuffer:output offset:0 atIndex:5];
@@ -292,16 +292,16 @@ gridlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
                 [compute setBuffer:gridlut_fp32_counter offset:0 atIndex:7];
                 [compute setBuffer:gridlut_fp32_repairs offset:0 atIndex:8];
             }
-            lanes = pass == 0U ? 4096U : count;
-            group = [pipeline threadExecutionWidth] * (pass == 1U ? 8U : 4U);
+            lanes = pass == 0u ? 4096u : count;
+            group = [pipeline threadExecutionWidth] * (pass == 1u ? 8u : 4u);
             if (group > [pipeline maxTotalThreadsPerThreadgroup])
                 group = [pipeline threadExecutionWidth];
             [compute dispatchThreadgroups:
-                MTLSizeMake((lanes - 1U) / group + 1U, 1, 1)
+                MTLSizeMake((lanes - 1u) / group + 1u, 1, 1)
                 threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         }
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait) {
@@ -323,12 +323,12 @@ gridlut_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         repairs_count = *counter;
         if (repairs_count > gridlut_fp32_repair_limit) {
             for (i = 0; i < count; ++i)
-                dest[i] = gridlut_fp32_exact(pixels + 3U * i, palette, colors);
+                dest[i] = gridlut_fp32_exact(pixels + 3u * i, palette, colors);
         } else {
             repairs = [gridlut_fp32_repairs contents];
             for (pass = 0; pass < repairs_count; ++pass) {
                 i = repairs[pass];
-                repaired = gridlut_fp32_exact(pixels + 3U * i, palette,
+                repaired = gridlut_fp32_exact(pixels + 3u * i, palette,
                                              colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -384,11 +384,11 @@ gridlut_fp32_describe(sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
     view->logical_name = "gridlut";
     view->chunks = gridlut_fp32_source;
     view->chunk_count = sizeof(gridlut_fp32_source) /
-        sizeof(*gridlut_fp32_source) - 1U;
+        sizeof(*gridlut_fp32_source) - 1u;
     view->workspace_size = gridlut_fp32_table_bytes;
     view->build_entry = "gridlut_float32_build_lookup";
-    view->build_groups = 32U;
-    view->build_threads = 128U;
+    view->build_groups = 32u;
+    view->build_threads = 128u;
     view->tile_edge = 0;
     return SIXEL_OK;
 }

@@ -3655,7 +3655,7 @@ sixel_assessment_new(sixel_assessment_t **ppassessment,
         return SIXEL_BAD_ALLOCATION;
     }
 
-    assessment->refcount = 1U;
+    assessment->refcount = 1u;
     assessment->allocator = allocator;
     assessment->results_ready = 0;
     assessment->last_error = SIXEL_OK;
@@ -3684,7 +3684,7 @@ sixel_assessment_new(sixel_assessment_t **ppassessment,
     assessment->grayscale = 0;
     assessment->ppd = SIXEL_QA_PPD_DEFAULT;
     assessment->scielab_map = NULL;
-    assessment->scielab_map_capacity = 0U;
+    assessment->scielab_map_capacity = 0u;
     assessment->region_window = 16;
     assessment->region_count = 0;
     memset(assessment->current_space, 0, sizeof(assessment->current_space));
@@ -3708,7 +3708,7 @@ sixel_assessment_ref(sixel_assessment_t *assessment)
     if (assessment == NULL) {
         return;
     }
-    (void)sixel_atomic_fetch_add_u32(&assessment->refcount, 1U);
+    (void)sixel_atomic_fetch_add_u32(&assessment->refcount, 1u);
 }
 
 void
@@ -3719,8 +3719,8 @@ sixel_assessment_unref(sixel_assessment_t *assessment)
     if (assessment == NULL) {
         return;
     }
-    previous = sixel_atomic_fetch_sub_u32(&assessment->refcount, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&assessment->refcount, 1u);
+    if (previous == 1u) {
         sixel_allocator_t *allocator;
 
         allocator = assessment->allocator;

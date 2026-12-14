@@ -138,9 +138,9 @@ sixel_aborttrace_strlen(char const *text)
 {
     size_t length;
 
-    length = 0U;
+    length = 0u;
     while (text[length] != '\0') {
-        length += 1U;
+        length += 1u;
     }
 
     return length;
@@ -152,7 +152,7 @@ sixel_aborttrace_write_count(char const *text, size_t length)
 {
     size_t written;
 
-    written = 0U;
+    written = 0u;
     while (written < length) {
         unsigned int chunk;
         int rc;
@@ -177,7 +177,7 @@ sixel_aborttrace_write_count(char const *text, size_t length)
 {
     size_t written;
 
-    written = 0U;
+    written = 0u;
     while (written < length) {
         ssize_t rc;
 
@@ -207,7 +207,7 @@ sixel_aborttrace_write_string(char const *text)
 static void
 sixel_aborttrace_write_newline(void)
 {
-    sixel_aborttrace_write_count("\n", 1U);
+    sixel_aborttrace_write_count("\n", 1u);
 }
 
 static void
@@ -216,25 +216,25 @@ sixel_aborttrace_write_pointer(void *pointer)
     uintptr_t value;
     unsigned int digits;
     unsigned int index;
-    char buffer[2U + sizeof(void *) * 2U];
+    char buffer[2u + sizeof(void *) * 2u];
     size_t length;
 
     value = (uintptr_t)pointer;
-    digits = (unsigned int)(sizeof(void *) * 2U);
+    digits = (unsigned int)(sizeof(void *) * 2u);
 
     buffer[0] = '0';
     buffer[1] = 'x';
-    length = 2U;
+    length = 2u;
 
-    for (index = 0U; index < digits; ++index) {
+    for (index = 0u; index < digits; ++index) {
         unsigned int shift;
         unsigned int nibble;
 
-        shift = (digits - 1U - index) * 4U;
-        nibble = (unsigned int)((value >> shift) & 0xFU);
-        buffer[length] = (char)(nibble < 10U ? ('0' + (char)nibble)
-                                             : ('a' + (char)(nibble - 10U)));
-        length += 1U;
+        shift = (digits - 1u - index) * 4u;
+        nibble = (unsigned int)((value >> shift) & 0xFu);
+        buffer[length] = (char)(nibble < 10u ? ('0' + (char)nibble)
+                                             : ('a' + (char)(nibble - 10u)));
+        length += 1u;
     }
 
     sixel_aborttrace_write_count(buffer, length);
@@ -246,19 +246,19 @@ sixel_aborttrace_write_unsigned(unsigned int value)
     char buffer[16];
     unsigned int digits;
 
-    digits = 0U;
+    digits = 0u;
     do {
         unsigned int remainder;
 
-        remainder = value % 10U;
+        remainder = value % 10u;
         buffer[digits] = (char)('0' + remainder);
-        digits += 1U;
-        value /= 10U;
-    } while (value > 0U && digits < sizeof(buffer));
+        digits += 1u;
+        value /= 10u;
+    } while (value > 0u && digits < sizeof(buffer));
 
-    while (digits > 0U) {
-        digits -= 1U;
-        sixel_aborttrace_write_count(buffer + digits, 1U);
+    while (digits > 0u) {
+        digits -= 1u;
+        sixel_aborttrace_write_count(buffer + digits, 1u);
     }
 }
 #endif
@@ -380,12 +380,12 @@ sixel_aborttrace_dump_frames(void)
     }
 #endif
 
-    if (depth == 0U) {
+    if (depth == 0u) {
         sixel_aborttrace_write_string(
             "  CaptureStackBackTrace() returned no frames\n");
     }
 
-    for (index = 0U; index < depth; ++index) {
+    for (index = 0u; index < depth; ++index) {
         sixel_aborttrace_write_string("  frame ");
         sixel_aborttrace_write_unsigned(index);
         sixel_aborttrace_write_string(": ");
@@ -394,7 +394,7 @@ sixel_aborttrace_dump_frames(void)
             DWORD64 address;
 
             address = (DWORD64)(uintptr_t)frames[index];
-            displacement = 0U;
+            displacement = 0u;
             if (SymFromAddr(process, address, &displacement, symbol)) {
                 sixel_aborttrace_write_string(symbol->Name);
                 sixel_aborttrace_write_string(" @ ");

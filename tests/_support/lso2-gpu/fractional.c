@@ -279,7 +279,7 @@ lso2_gpu_fractional_config_check(
     seed = 7;
     for (i = 0; i < 128; ++i) {
         for (c = 0; c < 3; ++c) {
-            seed = seed*1664525U+1013904223U;
+            seed = seed*1664525u+1013904223u;
             q[c] = (double)((seed>>8)%1021)/4;
             if (i < 32) q[c] = i*8+(c == 0 ? 7.75 : c == 1 ? 0 : 4.25);
             if (q[c] > 255) q[c] = 255;

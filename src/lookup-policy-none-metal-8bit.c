@@ -86,7 +86,7 @@ none_m8_describe(sixel_gpu_lookup_plan_interface_t const *self,
         view->program_format = "metal.lookup-native-rgb8.v1";
         view->logical_name = "none";
         view->palette = plan->palette;
-        view->palette_size = plan->count * 3U;
+        view->palette_size = plan->count * 3u;
         view->ncolors = plan->count;
         view->constants = &plan->metal;
         view->constants_size = sizeof(plan->metal);
@@ -99,7 +99,7 @@ none_m8_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunks = none_m8_chunks;
     view->chunk_count = sizeof(none_m8_chunks) / sizeof(none_m8_chunks[0]);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->workspace_size = 1;
     view->build_pass_count = 0;
@@ -205,7 +205,7 @@ none_m8_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &none_m8_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     none_m8_plan_ref(self);
@@ -276,7 +276,7 @@ none_m8_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (none_m8_preparer_t *)self;
@@ -285,7 +285,7 @@ none_m8_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -300,7 +300,7 @@ none_m8_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &none_m8_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -311,7 +311,7 @@ none_m8_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->metal.implementation = sixel_lookup_none_gpu_metal();
         plan->configuration.kind = SIXEL_LUT_POLICY_NONE;
         plan->configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         if (preparer->cached != NULL) {
             none_m8_plan_unref(&preparer->cached->iface);
         }
@@ -348,7 +348,7 @@ sixel_lookup_policy_none_metal_8bit_new(sixel_allocator_t *allocator,
     }
 #endif
     preparer->iface.vtbl = &none_m8_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

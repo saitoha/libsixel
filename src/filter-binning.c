@@ -134,11 +134,11 @@ sixel_heckbert_alloc_table(sixel_heckbert_tuple_t ***result,
 
     mainTableSize = size * sizeof(sixel_heckbert_tuple_t *);
     /* The tuple pool must remain double-aligned on 32-bit hosts too. */
-    if (mainTableSize > UINT_MAX - (sizeof(double) - 1U)) {
+    if (mainTableSize > UINT_MAX - (sizeof(double) - 1u)) {
         status = SIXEL_BAD_INTEGER_OVERFLOW;
         goto end;
     }
-    mainTableSize = (mainTableSize + sizeof(double) - 1U)
+    mainTableSize = (mainTableSize + sizeof(double) - 1u)
         / sizeof(double) * sizeof(double);
     if ((UINT_MAX - mainTableSize) / sizeof(sixel_heckbert_tuple_t) < size) {
         nwrite = sixel_compat_snprintf(message,
@@ -153,7 +153,7 @@ sixel_heckbert_alloc_table(sixel_heckbert_tuple_t ***result,
     }
 
     tupleIntSize = sizeof(sixel_heckbert_tuple_t)
-                 + (depth - 1U) * sizeof(double);
+                 + (depth - 1u) * sizeof(double);
     if ((UINT_MAX - mainTableSize) / tupleIntSize < size) {
         nwrite = sixel_compat_snprintf(message,
                                        sizeof(message),
@@ -182,7 +182,7 @@ sixel_heckbert_alloc_table(sixel_heckbert_tuple_t ***result,
     }
     tbl = (sixel_heckbert_tuple_t **)pool;
 
-    for (i = 0U; i < size; ++i) {
+    for (i = 0u; i < size; ++i) {
         tbl[i] = (sixel_heckbert_tuple_t *)((char *)pool
             + mainTableSize + i * tupleIntSize);
     }
@@ -223,14 +223,14 @@ histogram_dense_size(unsigned int depth,
     unsigned int exponent;
     unsigned int i;
 
-    size = 1U;
+    size = 1u;
     exponent = depth * control->channel_bits;
-    for (i = 0U; i < exponent; ++i) {
-        if (size > SIZE_MAX / 2U) {
+    for (i = 0u; i < exponent; ++i) {
+        if (size > SIZE_MAX / 2u) {
             size = SIZE_MAX;
             break;
         }
-        size <<= 1U;
+        size <<= 1u;
     }
 
     return size;
@@ -247,24 +247,24 @@ histogram_control_make_for_policy(unsigned int depth, int lut_policy)
     struct histogram_control control;
 
     control.reversible_rounding = 0;
-    control.channel_shift = 2U;
-    if (depth > 3U) {
-        control.channel_shift = 3U;
+    control.channel_shift = 2u;
+    if (depth > 3u) {
+        control.channel_shift = 3u;
     }
     if (lut_policy == SIXEL_LUT_POLICY_5BIT) {
-        control.channel_shift = 3U;
+        control.channel_shift = 3u;
     } else if (lut_policy == SIXEL_LUT_POLICY_6BIT) {
-        control.channel_shift = 2U;
-        if (depth > 3U) {
-            control.channel_shift = 3U;
+        control.channel_shift = 2u;
+        if (depth > 3u) {
+            control.channel_shift = 3u;
         }
     } else if (lut_policy == SIXEL_LUT_POLICY_NONE) {
-        control.channel_shift = 0U;
+        control.channel_shift = 0u;
     } else if (lut_policy == SIXEL_LUT_POLICY_CERTLUT) {
-        control.channel_shift = 2U;
+        control.channel_shift = 2u;
     }
-    control.channel_bits = 8U - control.channel_shift;
-    control.channel_mask = (1U << control.channel_bits) - 1U;
+    control.channel_bits = 8u - control.channel_shift;
+    control.channel_mask = (1u << control.channel_bits) - 1u;
 
     return control;
 }
@@ -283,13 +283,13 @@ histogram_quantize(unsigned int sample8,
 
     shift = control->channel_shift;
     mask = control->channel_mask;
-    if (shift == 0U) {
+    if (shift == 0u) {
         quantized = sample8;
     } else {
         if (control->reversible_rounding) {
-            rounding = 1U << shift;
+            rounding = 1u << shift;
         } else {
-            rounding = 1U << (shift - 1U);
+            rounding = 1u << (shift - 1u);
         }
         quantized = (sample8 + rounding) >> shift;
         if (quantized > mask) {
@@ -310,7 +310,7 @@ histogram_build_quantize_lut(struct histogram_control const *control,
 {
     unsigned int sample8;
 
-    for (sample8 = 0U; sample8 < 256U; ++sample8) {
+    for (sample8 = 0u; sample8 < 256u; ++sample8) {
         quantized_lut[sample8] = histogram_quantize(sample8, control);
     }
 }
@@ -328,14 +328,14 @@ histogram_build_fast_pack_lut(unsigned int depth,
     unsigned int sample8;
     unsigned int shift;
 
-    for (plane = 0U; plane < 4U; ++plane) {
-        for (sample8 = 0U; sample8 < 256U; ++sample8) {
-            packed_lut[plane][sample8] = 0U;
+    for (plane = 0u; plane < 4u; ++plane) {
+        for (sample8 = 0u; sample8 < 256u; ++sample8) {
+            packed_lut[plane][sample8] = 0u;
         }
     }
-    for (plane = 0U; plane < depth; ++plane) {
-        shift = (depth - 1U - plane) * bits;
-        for (sample8 = 0U; sample8 < 256U; ++sample8) {
+    for (plane = 0u; plane < depth; ++plane) {
+        shift = (depth - 1u - plane) * bits;
+        for (sample8 = 0u; sample8 < 256u; ++sample8) {
             packed_lut[plane][sample8]
                 = (uint32_t)quantized_lut[sample8] << shift;
         }
@@ -375,17 +375,17 @@ histogram_pack_color(unsigned char const *data,
     unsigned int sample8;
     unsigned int bits;
 
-    packed = 0U;
+    packed = 0u;
     bits = control->channel_bits;
-    if (control->channel_shift == 0U) {
-        for (n = 0U; n < depth; ++n) {
-            packed |= (uint32_t)data[depth - 1U - n] << (n * bits);
+    if (control->channel_shift == 0u) {
+        for (n = 0u; n < depth; ++n) {
+            packed |= (uint32_t)data[depth - 1u - n] << (n * bits);
         }
         return packed;
     }
 
-    for (n = 0U; n < depth; ++n) {
-        sample8 = (unsigned int)data[depth - 1U - n];
+    for (n = 0u; n < depth; ++n) {
+        sample8 = (unsigned int)data[depth - 1u - n];
         packed |= histogram_quantize(sample8, control) << (n * bits);
     }
 
@@ -406,9 +406,9 @@ histogram_pack_color_from_lut(unsigned char const *data,
     uint32_t packed;
     unsigned int sample8;
 
-    packed = 0U;
-    for (n = 0U; n < depth; ++n) {
-        sample8 = (unsigned int)data[depth - 1U - n];
+    packed = 0u;
+    for (n = 0u; n < depth; ++n) {
+        sample8 = (unsigned int)data[depth - 1u - n];
         packed |= (uint32_t)quantized_lut[sample8] << (n * bits);
     }
 
@@ -432,9 +432,9 @@ histogram_add_slot(uint64_t **moments,
     size_t stride;
     uint64_t *replacement;
 
-    stride = (size_t)depth + 1U;
+    stride = (size_t)depth + 1u;
     if ((size_t)slot == *capacity) {
-        grown = *capacity == 0U ? 256U : *capacity * 2U;
+        grown = *capacity == 0u ? 256u : *capacity * 2u;
         if (grown > limit) {
             grown = limit;
         }
@@ -514,20 +514,20 @@ sixel_lut_build_histogram(unsigned char const *data,
     status = SIXEL_FALSE;
     slotmap = NULL;
     moments = NULL;
-    capacity = 0U;
-    slots = 0U;
+    capacity = 0u;
+    slots = 0u;
     bucket_input = NULL;
     if (colorfreqtable == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
     colorfreqtable->preserve_extended = 0;
-    colorfreqtable->size = 0U;
+    colorfreqtable->size = 0u;
     colorfreqtable->table = NULL;
 
-    if (depth == 0U || data == NULL) {
+    if (depth == 0u || data == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (pixel_stride == 0U || pixel_stride % depth != 0U) {
+    if (pixel_stride == 0u || pixel_stride % depth != 0u) {
         sixel_helper_set_additional_message(
             "sixel_lut_build_histogram: invalid pixel stride.");
         return SIXEL_BAD_ARGUMENT;
@@ -539,7 +539,7 @@ sixel_lut_build_histogram(unsigned char const *data,
     }
 
     channel_stride = pixel_stride / depth;
-    if (SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) || channel_stride != 1U) {
+    if (SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) || channel_stride != 1u) {
         sixel_helper_set_additional_message(
             "sixel_lut_build_histogram: requires byte input.");
         return SIXEL_BAD_ARGUMENT;
@@ -564,7 +564,7 @@ sixel_lut_build_histogram(unsigned char const *data,
     histogram_build_quantize_lut(&control, quantized_lut);
     bits = control.channel_bits;
     use_fast_pack = 0;
-    if (channel_stride == 1U && (depth_u == 3U || depth_u == 4U)) {
+    if (channel_stride == 1u && (depth_u == 3u || depth_u == 4u)) {
         histogram_build_fast_pack_lut(depth_u,
                                       bits,
                                       quantized_lut,
@@ -633,14 +633,14 @@ sixel_lut_build_histogram(unsigned char const *data,
         limit = hist_size;
     }
 
-    if (limit == 0U) {
+    if (limit == 0u) {
         goto export_histogram;
     }
     /* Reserve the first occupied-cell block before entering the hot loops.
      * Slot insertion still initializes only the cells actually visited. */
-    capacity = limit < 256U ? limit : 256U;
+    capacity = limit < 256u ? limit : 256u;
     moments = sixel_allocator_malloc(allocator,
-        capacity * (depth_u + 1U) * sizeof(*moments));
+        capacity * (depth_u + 1u) * sizeof(*moments));
     if (moments == NULL) {
         status = SIXEL_BAD_ALLOCATION;
         goto cleanup;
@@ -652,12 +652,12 @@ sixel_lut_build_histogram(unsigned char const *data,
      */
     if (!use_reversible
             && use_fast_pack
-            && depth_u == 3U) {
-        for (i = 0U; i < length - length % pixel_stride; i += step) {
+            && depth_u == 3u) {
+        for (i = 0u; i < length - length % pixel_stride; i += step) {
             bucket_index = histogram_pack_color_fast_rgb(data + i,
                                                          packed_lut);
             slot = slotmap[bucket_index];
-            if (slot == 0U) {
+            if (slot == 0u) {
                 status = histogram_add_slot(&moments, &capacity, slots,
                     depth_u, limit, allocator);
                 if (SIXEL_FAILED(status)) {
@@ -666,20 +666,20 @@ sixel_lut_build_histogram(unsigned char const *data,
                 slot = ++slots;
                 slotmap[bucket_index] = slot;
             }
-            moment = moments + (size_t)(slot - 1U) * 4U;
+            moment = moments + (size_t)(slot - 1u) * 4u;
             ++moment[0];
-            moment[1] += data[i + 0U];
-            moment[2] += data[i + 1U];
-            moment[3] += data[i + 2U];
+            moment[1] += data[i + 0u];
+            moment[2] += data[i + 1u];
+            moment[3] += data[i + 2u];
         }
     } else if (!use_reversible
                && use_fast_pack
-               && depth_u == 4U) {
-        for (i = 0U; i < length - length % pixel_stride; i += step) {
+               && depth_u == 4u) {
+        for (i = 0u; i < length - length % pixel_stride; i += step) {
             bucket_index = histogram_pack_color_fast_rgba(data + i,
                                                           packed_lut);
             slot = slotmap[bucket_index];
-            if (slot == 0U) {
+            if (slot == 0u) {
                 status = histogram_add_slot(&moments, &capacity, slots,
                     depth_u, limit, allocator);
                 if (SIXEL_FAILED(status)) {
@@ -688,30 +688,30 @@ sixel_lut_build_histogram(unsigned char const *data,
                 slot = ++slots;
                 slotmap[bucket_index] = slot;
             }
-            moment = moments + (size_t)(slot - 1U) * 5U;
+            moment = moments + (size_t)(slot - 1u) * 5u;
             ++moment[0];
-            moment[1] += data[i + 0U];
-            moment[2] += data[i + 1U];
-            moment[3] += data[i + 2U];
-            moment[4] += data[i + 3U];
+            moment[1] += data[i + 0u];
+            moment[2] += data[i + 1u];
+            moment[3] += data[i + 2u];
+            moment[4] += data[i + 3u];
         }
     } else {
-        for (i = 0U; i < length - length % pixel_stride; i += step) {
+        for (i = 0u; i < length - length % pixel_stride; i += step) {
             bucket_input = data + i;
             if (use_reversible) {
-                for (plane = 0U; plane < depth_u; ++plane) {
+                for (plane = 0u; plane < depth_u; ++plane) {
                     reversible_pixel[plane]
                         = sixel_palette_reversible_value(bucket_input[plane]);
                 }
                 bucket_input = reversible_pixel;
             }
-            if (use_fast_pack && depth_u == 3U) {
+            if (use_fast_pack && depth_u == 3u) {
                 bucket_index = histogram_pack_color_fast_rgb(bucket_input,
                                                              packed_lut);
-            } else if (use_fast_pack && depth_u == 4U) {
+            } else if (use_fast_pack && depth_u == 4u) {
                 bucket_index = histogram_pack_color_fast_rgba(bucket_input,
                                                               packed_lut);
-            } else if (control.channel_shift == 0U) {
+            } else if (control.channel_shift == 0u) {
                 bucket_index = histogram_pack_color(bucket_input,
                                                     depth_u,
                                                     &control);
@@ -722,7 +722,7 @@ sixel_lut_build_histogram(unsigned char const *data,
                                                              quantized_lut);
             }
             slot = slotmap[bucket_index];
-            if (slot == 0U) {
+            if (slot == 0u) {
                 status = histogram_add_slot(&moments, &capacity, slots,
                     depth_u, limit, allocator);
                 if (SIXEL_FAILED(status)) {
@@ -731,10 +731,10 @@ sixel_lut_build_histogram(unsigned char const *data,
                 slot = ++slots;
                 slotmap[bucket_index] = slot;
             }
-            moment = moments + (size_t)(slot - 1U) * (depth_u + 1U);
+            moment = moments + (size_t)(slot - 1u) * (depth_u + 1u);
             ++moment[0];
-            for (plane = 0U; plane < depth_u; ++plane) {
-                moment[plane + 1U] += bucket_input[plane];
+            for (plane = 0u; plane < depth_u; ++plane) {
+                moment[plane + 1u] += bucket_input[plane];
             }
         }
     }
@@ -746,13 +746,13 @@ export_histogram:
     if (SIXEL_FAILED(status)) {
         goto cleanup;
     }
-    for (i = 0U; i < slots; ++i) {
-        moment = moments + (size_t)i * (depth_u + 1U);
+    for (i = 0u; i < slots; ++i) {
+        moment = moments + (size_t)i * (depth_u + 1u);
         colorfreqtable->table[i]->value = moment[0] > UINT32_MAX
             ? UINT32_MAX : (unsigned int)moment[0];
-        for (n = 0U; n < depth; ++n) {
+        for (n = 0u; n < depth; ++n) {
             colorfreqtable->table[i]->components[n]
-                = (double)moment[n + 1U] / (double)moment[0];
+                = (double)moment[n + 1u] / (double)moment[0];
             if (use_reversible) {
                 /* Average the snapped input, then restore its tone grid.
                  * Rounding here is part of reversible mapping only. */

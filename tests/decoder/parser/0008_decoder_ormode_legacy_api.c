@@ -71,7 +71,7 @@ test_decoder_0006_decoder_ormode_legacy_api(int argc, char **argv)
 
     LSQA_BEGIN_DEPRECATED_DECLARATIONS;
     status = sixel_decode(g_ormode_legacy_payload,
-                          (int)(sizeof(g_ormode_legacy_payload) - 1U),
+                          (int)(sizeof(g_ormode_legacy_payload) - 1u),
                           &pixels,
                           &width,
                           &height,

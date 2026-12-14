@@ -117,7 +117,7 @@ sixel_lookup_policy_blockcull_ref(sixel_lookup_policy_interface_t *policy)
         return;
     }
     object = sixel_lookup_policy_blockcull_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -130,7 +130,7 @@ sixel_lookup_policy_blockcull_unref(sixel_lookup_policy_interface_t *policy)
         return;
     }
     object = sixel_lookup_policy_blockcull_from_base(policy);
-    if (sixel_atomic_fetch_sub_u32(&object->ref, 1U) == 1U) {
+    if (sixel_atomic_fetch_sub_u32(&object->ref, 1u) == 1u) {
         sixel_lookup_policy_blockcull_reset(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -426,7 +426,7 @@ sixel_lookup_policy_blockcull_map_pixels_8bit(
     int c;
 
     (void)workspace;
-    if (policy == NULL || count == 0U) {
+    if (policy == NULL || count == 0u) {
         return;
     }
     object = sixel_lookup_policy_blockcull_from_base_const(policy);
@@ -435,7 +435,7 @@ sixel_lookup_policy_blockcull_map_pixels_8bit(
             pixel_stride, result, result_stride, workspace);
         return;
     }
-    done = 0U;
+    done = 0u;
     while (done < count) {
         n = count - done;
         if (n > SIXEL_LOOKUP_RGB8_RUN) {
@@ -456,7 +456,7 @@ sixel_lookup_policy_blockcull_map_pixels_8bit(
                 }
             }
             /* Do not form a pointer before the buffer after a reverse row. */
-            if (done + i + 1U < count) {
+            if (done + i + 1u < count) {
                 pixels += pixel_stride;
             }
         }
@@ -466,7 +466,7 @@ sixel_lookup_policy_blockcull_map_pixels_8bit(
             object, samples, n, candidates, ncandidates, indexes);
         for (i = 0; i < n; ++i) {
             *result = indexes[i];
-            if (done + i + 1U < count) {
+            if (done + i + 1u < count) {
                 result += result_stride;
             }
         }
@@ -516,7 +516,7 @@ sixel_lookup_policy_blockcull_new(
     }
     memset(object, 0, sizeof(*object));
     object->base.vtbl = vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

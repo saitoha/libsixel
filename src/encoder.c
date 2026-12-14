@@ -1810,14 +1810,14 @@ sixel_encoder_heckbert_quality_oversplit_factor(int reqcolors)
 {
     unsigned int count;
 
-    count = reqcolors > 0 ? (unsigned int)reqcolors : 256U;
-    if (count <= 32U) {
+    count = reqcolors > 0 ? (unsigned int)reqcolors : 256u;
+    if (count <= 32u) {
         return 2.0;
     }
-    if (count <= 64U) {
+    if (count <= 64u) {
         return 1.8;
     }
-    if (count <= 128U) {
+    if (count <= 128u) {
         return 1.6;
     }
 
@@ -2116,8 +2116,8 @@ sixel_encoder_test_sigint_sync_notify_dispatch_start(void)
     sync_event = NULL;
     sync_pid_text = NULL;
     sync_fd_text = NULL;
-    parsed_pid = 0ul;
-    parsed_fd = 0ul;
+    parsed_pid = 0uL;
+    parsed_fd = 0uL;
     sync_end = NULL;
     sync_fd_end = NULL;
     notify_result = -1;
@@ -2155,7 +2155,7 @@ sixel_encoder_test_sigint_sync_notify_dispatch_start(void)
             if (errno == 0
                     && sync_fd_end != sync_fd_text
                     && *sync_fd_end == '\0'
-                    && parsed_fd > 0ul
+                    && parsed_fd > 0uL
                     && parsed_fd <= (unsigned long)INT_MAX) {
                 sync_fd = (int)parsed_fd;
             }
@@ -2167,7 +2167,7 @@ sixel_encoder_test_sigint_sync_notify_dispatch_start(void)
             if (errno == 0
                     && sync_end != sync_pid_text
                     && *sync_end == '\0'
-                    && parsed_pid != 0ul
+                    && parsed_pid != 0uL
                     && parsed_pid <= (unsigned long)LONG_MAX) {
                 sync_pid = (pid_t)parsed_pid;
             }
@@ -2429,7 +2429,7 @@ static SIXELSTATUS sixel_encoder_output_with_macro(
 
 #endif /* _WIN32 */
 
-#define SIXEL_ENCODER_DELAY_POLL_SLICE_USEC 10000U
+#define SIXEL_ENCODER_DELAY_POLL_SLICE_USEC 10000u
 
 static unsigned int
 sixel_encoder_compute_remaining_delay_usec(
@@ -2445,15 +2445,15 @@ sixel_encoder_compute_remaining_delay_usec(
         *elapsed_usec_out = 0;
     }
     if (target_usec_out != NULL) {
-        *target_usec_out = 0U;
+        *target_usec_out = 0u;
     }
     if (output == NULL || delay_cs <= 0) {
-        return 0U;
+        return 0u;
     }
 
     status = sixel_output_compute_frame_delay(output, delay_cs, &delay);
     if (SIXEL_FAILED(status)) {
-        return 0U;
+        return 0u;
     }
 
     if (target_usec_out != NULL) {
@@ -2550,13 +2550,13 @@ sixel_encoder_wait_delay_with_cancel(sixel_encoder_t *encoder,
     unsigned int remaining_usec;
     unsigned int sleep_slice_usec;
 
-    remaining_usec = 0U;
-    sleep_slice_usec = 0U;
+    remaining_usec = 0u;
+    sleep_slice_usec = 0u;
 
     if (encoder == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (delay_usec == 0U) {
+    if (delay_usec == 0u) {
         return SIXEL_OK;
     }
 
@@ -2566,7 +2566,7 @@ sixel_encoder_wait_delay_with_cancel(sixel_encoder_t *encoder,
      * can stop promptly after Ctrl-C.
      */
     remaining_usec = delay_usec;
-    while (remaining_usec > 0U) {
+    while (remaining_usec > 0u) {
         if (sixel_encoder_is_cancel_requested(encoder) != 0) {
             return SIXEL_INTERRUPTED;
         }
@@ -3059,14 +3059,14 @@ sixel_encoder_pixel_alpha_is_zero(unsigned char const *pixels,
     switch (pixelformat) {
     case SIXEL_PIXELFORMAT_RGBA8888:
     case SIXEL_PIXELFORMAT_BGRA8888:
-        return pixel[3] == 0U ? 1 : 0;
+        return pixel[3] == 0u ? 1 : 0;
     case SIXEL_PIXELFORMAT_ARGB8888:
     case SIXEL_PIXELFORMAT_ABGR8888:
-        return pixel[0] == 0U ? 1 : 0;
+        return pixel[0] == 0u ? 1 : 0;
     case SIXEL_PIXELFORMAT_GA88:
-        return pixel[1] == 0U ? 1 : 0;
+        return pixel[1] == 0u ? 1 : 0;
     case SIXEL_PIXELFORMAT_AG88:
-        return pixel[0] == 0U ? 1 : 0;
+        return pixel[0] == 0u ? 1 : 0;
     default:
         return 0;
     }
@@ -3122,27 +3122,27 @@ sixel_encoder_residual_defaults(sixel_encoder_t *encoder)
     encoder->sixdelta_compare_override = 0;
     encoder->residual_threshold = 1.5;
     encoder->residual_threshold_override = 0;
-    encoder->residual_keep_threshold = 0U;
+    encoder->residual_keep_threshold = 0u;
     encoder->residual_keep_override = 0;
-    encoder->residual_frames = 3U;
+    encoder->residual_frames = 3u;
     encoder->residual_frames_override = 0;
-    encoder->refresh_frames = 0U;
+    encoder->refresh_frames = 0u;
     encoder->refresh_frames_override = 0;
     encoder->refresh_mask = SIXEL_REFRESH_MASK_BLUENOISE;
     encoder->refresh_mask_override = 0;
     memset(encoder->refresh_periods, 0, sizeof(encoder->refresh_periods));
-    encoder->refresh_floor = 0U;
+    encoder->refresh_floor = 0u;
     encoder->refresh_floor_override = 0;
-    encoder->refresh_curve = 0U;
+    encoder->refresh_curve = 0u;
     encoder->refresh_curve_override = 0;
-    encoder->refresh_spatial = 0U;
+    encoder->refresh_spatial = 0u;
     encoder->refresh_spatial_override = 0;
 }
 
 static int
 sixel_encoder_refresh_enabled(sixel_encoder_t const *encoder)
 {
-    return encoder->refresh_frames != 0U || encoder->refresh_periods[3] != 0U;
+    return encoder->refresh_frames != 0u || encoder->refresh_periods[3] != 0u;
 }
 
 /* Spatial analysis measures the target in the legacy sRGB output domain. */
@@ -3171,15 +3171,15 @@ sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
     int needs_float;
 
 #if SIXEL_ENABLE_THREADS
-    spatial_supported = encoder->refresh_floor == 4U &&
-        (encoder->refresh_curve == 1U || encoder->refresh_periods[3] != 0U);
+    spatial_supported = encoder->refresh_floor == 4u &&
+        (encoder->refresh_curve == 1u || encoder->refresh_periods[3] != 0u);
 #else
     spatial_supported = 0;
 #endif
     if (encoder->refresh_mask == SIXEL_REFRESH_MASK_HORIZONTAL8 &&
             sixel_encoder_refresh_enabled(encoder) &&
-            (encoder->refresh_curve > 1U ||
-             encoder->refresh_periods[3] != 0U)) {
+            (encoder->refresh_curve > 1u ||
+             encoder->refresh_periods[3] != 0u)) {
         sixel_helper_set_additional_message(
             "refresh_mask=horizontal8 requires A0/A1 and "
             "option-selected periods.");
@@ -3370,7 +3370,7 @@ sixel_encoder_prepare_residual(sixel_encoder_t *encoder,
     if (threshold && sixel_encoder_6delta_accumulation_active(encoder) &&
             encoder->accumulation_width == width &&
             encoder->accumulation_height == height &&
-            encoder->accumulation_pixels_size >= count * 3U &&
+            encoder->accumulation_pixels_size >= count * 3u &&
             encoder->accumulation_valid_mask_size >= count) {
         acc = encoder->accumulation_pixels;
         valid = encoder->accumulation_valid_mask;
@@ -3460,7 +3460,7 @@ sixel_encoder_frame_mask_covers_pixel(
         return 0;
     }
 
-    return transparency->transparent_mask[index] != 0U ? 1 : 0;
+    return transparency->transparent_mask[index] != 0u ? 1 : 0;
 }
 
 static int
@@ -4086,13 +4086,13 @@ sixel_encoder_update_accumulation_from_frame(
             index = (size_t)row * (size_t)view.width + (size_t)column;
             plane_index = plane_row_base + (size_t)column;
             keep_previous =
-                (keep_mask != NULL && keep_mask[index] != 0U) ||
-                (covered_mask != NULL && covered_mask[index] != 0U) ||
+                (keep_mask != NULL && keep_mask[index] != 0u) ||
+                (covered_mask != NULL && covered_mask[index] != 0u) ||
                 (alpha_test && sixel_encoder_pixel_alpha_is_zero(
                     view.pixels, view.pixelformat, index));
             if (keep_previous != 0) {
                 if (encoded_mask != NULL && encoded_mask_size > index &&
-                        (encoded_mask[index] & 2U) != 0U) {
+                        (encoded_mask[index] & 2u) != 0u) {
                     approximate = 1;
                 }
                 continue;
@@ -4428,22 +4428,22 @@ sixel_encoder_convert_palette_colorspace(sixel_palette_t *palette,
     }
 
     palette_count = entries_view.entry_count;
-    if (palette_count == 0U) {
+    if (palette_count == 0u) {
         palette_count = float32_view.entry_count;
     }
-    if (palette_count == 0U) {
+    if (palette_count == 0u) {
         return SIXEL_OK;
     }
 
-    palette_channels = palette_count * 3U;
-    if (palette_channels / 3U != palette_count) {
+    palette_channels = palette_count * 3u;
+    if (palette_channels / 3u != palette_count) {
         return SIXEL_BAD_INPUT;
     }
 
     if (float32_view.entries != NULL && float32_view.depth > 0) {
         palette_float_bytes =
             palette_count * (size_t)float32_view.depth;
-        if ((size_t)float32_view.depth == 0U
+        if ((size_t)float32_view.depth == 0u
                 || palette_float_bytes / (size_t)float32_view.depth
                     != palette_count) {
             return SIXEL_BAD_INPUT;
@@ -4469,8 +4469,8 @@ sixel_encoder_convert_palette_colorspace(sixel_palette_t *palette,
 
         float_pixelformat =
             sixel_pixelformat_for_colorspace(target_colorspace, 1);
-        for (index = 0U; index < palette_channels; ++index) {
-            channel = (int)(index % 3U);
+        for (index = 0u; index < palette_channels; ++index) {
+            channel = (int)(index % 3u);
             entries_view.entries[index] =
                 sixel_pixelformat_float_channel_to_byte(
                     float_pixelformat,
@@ -5124,13 +5124,13 @@ sixel_encoder_capture_palette(
             source_colorspace, 1);
         use_float = float_view.entries != NULL
             && float_view.entry_count == palette_count
-            && float_view.depth == (int)(3U * sizeof(float));
+            && float_view.depth == (int)(3u * sizeof(float));
         if (export_floats == NULL) {
             export_floats = float_view.entries;
         }
         /* Match the wire path: a changed byte palette invalidates its view. */
-        for (index = 0U; use_float && index < palette_bytes; ++index) {
-            channel = (int)(index % 3U);
+        for (index = 0u; use_float && index < palette_bytes; ++index) {
+            channel = (int)(index % 3u);
             if (export_bytes[index]
                     != sixel_pixelformat_float_channel_to_byte(
                         source_format, channel, export_floats[index])) {
@@ -5139,16 +5139,16 @@ sixel_encoder_capture_palette(
         }
         if (use_float) {
             /* Keep extended coordinates until the sRGB8 file boundary. */
-            for (index = 0U; index < palette_count; ++index) {
-                memcpy(triplet, export_floats + index * 3U,
+            for (index = 0u; index < palette_count; ++index) {
+                memcpy(triplet, export_floats + index * 3u,
                        sizeof(triplet));
-                status = sixel_color_convert_rgbf32(triplet, 1U,
+                status = sixel_color_convert_rgbf32(triplet, 1u,
                     source_colorspace, SIXEL_COLORSPACE_SRGB);
                 if (SIXEL_FAILED(status)) {
                     return status;
                 }
                 for (channel = 0; channel < 3; ++channel) {
-                    encoder->capture_palette[index * 3U + (size_t)channel]
+                    encoder->capture_palette[index * 3u + (size_t)channel]
                         = sixel_pixelformat_float_channel_to_byte(
                             SIXEL_PIXELFORMAT_RGBFLOAT32,
                             channel, triplet[channel]);
@@ -5956,8 +5956,8 @@ sixel_encoder_kmeans_metal_float32_position(sixel_encoder_t const *encoder,
                 SIXEL_OPTION_SCHEMA_DIFFUSION, "bluenoise",
                 SIXEL_SUBOPTION_BINDING_ID_2(bluenoise_strength,
                     bluenoise_strength_override), &request->strength);
-        request->phase_x = (unsigned int)options.bluenoise_phase_x & 63U;
-        request->phase_y = (unsigned int)options.bluenoise_phase_y & 63U;
+        request->phase_x = (unsigned int)options.bluenoise_phase_x & 63u;
+        request->phase_y = (unsigned int)options.bluenoise_phase_y & 63u;
         request->channel_rgb = options.bluenoise_channel_rgb != 0;
     } else if (method == SIXEL_DIFFUSE_A_DITHER) {
         request->strength = encoder->a_dither_strength;
@@ -6008,7 +6008,7 @@ sixel_encoder_kmeans_metal_float32_request(
             encoder->quantize_model_kmeans_init_type !=
                 SIXEL_PALETTE_KMEANS_INIT_PCA ||
             !encoder->quantize_model_kmeans_binbits_override ||
-            encoder->quantize_model_kmeans_binbits != 5U ||
+            encoder->quantize_model_kmeans_binbits != 5u ||
             !encoder->quantize_model_kmeans_iter_override)
         return 0;
 
@@ -6023,10 +6023,10 @@ sixel_encoder_kmeans_metal_float32_request(
                 SIXEL_PALETTE_KMEANS_MAPPING_UNIFORM &&
         (encoder->quantize_model_kmeans_restarts_override ?
             encoder->quantize_model_kmeans_restarts :
-            sixel_get_kmeans_restarts()) <= 1U &&
+            sixel_get_kmeans_restarts()) <= 1u &&
         (encoder->quantize_model_kmeans_polish_iter_override ?
             encoder->quantize_model_kmeans_polish_iter :
-            sixel_get_kmeans_polish_iter()) == 0U &&
+            sixel_get_kmeans_polish_iter()) == 0u &&
         (encoder->quantize_model_kmeans_feedback_override ?
             encoder->quantize_model_kmeans_feedback_mode :
             (int)sixel_get_kmeans_feedback_mode()) ==
@@ -6048,7 +6048,7 @@ sixel_encoder_kmeans_metal_float32_request(
     request->threshold = (float)(threshold / (255.0 * 255.0));
     merge_mode = sixel_resolve_final_merge_mode(encoder->final_merge_mode);
     if (merge_mode == SIXEL_FINAL_MERGE_WARD &&
-            request->colors > 0U && request->colors <= SIXEL_PALETTE_MAX) {
+            request->colors > 0u && request->colors <= SIXEL_PALETTE_MAX) {
         sixel_set_final_merge_target_factor_override(
             encoder->merge_policy_oversplit_override,
             encoder->merge_policy_oversplit);
@@ -6059,7 +6059,7 @@ sixel_encoder_kmeans_metal_float32_request(
         request->ward_iterations =
             sixel_final_merge_lloyd_iterations(merge_mode);
         sixel_set_final_merge_target_factor_override(0, 0.0);
-        sixel_set_final_merge_lloyd_iterations_override(0, 0U);
+        sixel_set_final_merge_lloyd_iterations_override(0, 0u);
     }
     sixel_encoder_quantize_override_lock_release(option_lock);
     request->lookup = encoder->lut_policy;
@@ -6135,9 +6135,9 @@ sixel_encoder_resident_float32_cover(sixel_encoder_t const *encoder,
     sixel_set_palette_cover_override(1, &cover);
     anchors = sixel_palette_cover_float_budget(sixel_palette_cover_policy(),
                                                 encoder->reqcolors);
-    *soft = anchors != 0U &&
+    *soft = anchors != 0u &&
         sixel_palette_cover_mode() == SIXEL_PALETTE_COVER_MODE_SOFT;
-    *grow = anchors != 0U && sixel_palette_cover_grow_enabled();
+    *grow = anchors != 0u && sixel_palette_cover_grow_enabled();
     sixel_set_palette_cover_override(0, NULL);
     sixel_encoder_quantize_override_lock_release(option_lock);
     return (int)anchors;
@@ -6352,7 +6352,7 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
     width = sixel_frame_get_width(context->frame);
     height = sixel_frame_get_height(context->frame);
     if (width <= 0 || height <= 0 ||
-            (unsigned int)width > UINT_MAX / 12U / (unsigned int)height ||
+            (unsigned int)width > UINT_MAX / 12u / (unsigned int)height ||
             encoder->reqcolors <= 0 || encoder->reqcolors > SIXEL_PALETTE_MAX ||
             (encoder->palette_sample_override &&
              !encoder->palette_sample_target))
@@ -6380,7 +6380,7 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
             (unsigned int)encoder->reqcolors, merge_mode);
         ward.lloyd = sixel_final_merge_lloyd_iterations(merge_mode);
         sixel_set_final_merge_target_factor_override(0, 0.0);
-        sixel_set_final_merge_lloyd_iterations_override(0, 0U);
+        sixel_set_final_merge_lloyd_iterations_override(0, 0u);
         sixel_encoder_quantize_override_lock_release(option_lock);
         ward.representative = encoder->method_for_rep;
         if (ward.representative == SIXEL_REP_AUTO) {
@@ -6449,7 +6449,7 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
     dither = NULL;
     indexes = sixel_allocator_malloc(encoder->allocator,
                                      (size_t)width * (size_t)height);
-    bytes = sixel_allocator_malloc(encoder->allocator, 3U * SIXEL_PALETTE_MAX);
+    bytes = sixel_allocator_malloc(encoder->allocator, 3u * SIXEL_PALETTE_MAX);
     status = SIXEL_BAD_ALLOCATION;
     if (indexes == NULL || bytes == NULL)
         goto end;
@@ -6510,7 +6510,7 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
         status = sixel_palette_policy_mark_executed(&state.quantizer);
     if (status == SIXEL_OK && !kmeans)
         status = sixel_palette_binning_resolve(&state.binning,
-            SIXEL_PALETTE_BINNING_NONE, 0U, SIXEL_PALETTE_BINNING_GRID_NONE,
+            SIXEL_PALETTE_BINNING_NONE, 0u, SIXEL_PALETTE_BINNING_GRID_NONE,
             SIXEL_PALETTE_BINNING_KERNEL_NONE,
             SIXEL_PALETTE_BINNING_BACKEND_DIRECT, grid.count,
             state.binning.policy.requested == SIXEL_PALETTE_BINNING_AUTO
@@ -6518,7 +6518,7 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
                 : SIXEL_PALETTE_RESOLUTION_EXPLICIT);
     if (status == SIXEL_OK && kmeans)
         status = sixel_palette_binning_resolve(&state.binning,
-            SIXEL_PALETTE_BINNING_HARD, 5U, SIXEL_PALETTE_BINNING_GRID_UNIFORM,
+            SIXEL_PALETTE_BINNING_HARD, 5u, SIXEL_PALETTE_BINNING_GRID_UNIFORM,
             SIXEL_PALETTE_BINNING_KERNEL_NONE,
             SIXEL_PALETTE_BINNING_BACKEND_COMPACT_SPARSE, grid.count,
             SIXEL_PALETTE_RESOLUTION_EXPLICIT);
@@ -6547,9 +6547,9 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
             kmeans ? SIXEL_PLANNER_PALETTE_METAL_KMEANS_FLOAT32 :
                 SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32);
 
-    for (i = 0; i < 3U * colors; ++i) {
+    for (i = 0; i < 3u * colors; ++i) {
         bytes[i] = sixel_pixelformat_float_channel_to_byte(
-            SIXEL_PIXELFORMAT_RGBFLOAT32, (int)(i % 3U), palette[i]);
+            SIXEL_PIXELFORMAT_RGBFLOAT32, (int)(i % 3u), palette[i]);
     }
     status = sixel_dither_new(&dither, (int)colors, encoder->allocator);
     if (status != SIXEL_OK)
@@ -6904,7 +6904,7 @@ sixel_encoder_gpu_resident(sixel_encode_dag_context_t *context)
     if (status != SIXEL_OK)
         return status;
     samples = grid.count;
-    if (samples == 0U || samples > 32768u)
+    if (samples == 0u || samples > 32768u)
         return SIXEL_FALSE;
 #if defined(HAVE_METAL)
     route = sixel_encoding_planner_select_metal_palette(context->planner,
@@ -7167,7 +7167,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
-        workspace_bound = 0U;
+        workspace_bound = 0u;
         if (sixel_encoder_fhedt_metal_configuration(context->encoder,
                 &feedback_settings) == SIXEL_OK) {
             workspace_bound =
@@ -7197,7 +7197,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
-        workspace_bound = 0U;
+        workspace_bound = 0u;
         if (sixel_encoder_fhedt_metal_configuration(context->encoder,
                 &feedback_settings) == SIXEL_OK) {
             workspace_bound =
@@ -7224,7 +7224,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_STUCKI &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
-        workspace_bound = 0U;
+        workspace_bound = 0u;
         if (sixel_encoder_fhedt_metal_configuration(context->encoder,
                 &feedback_settings) == SIXEL_OK) {
             workspace_bound =
@@ -7251,7 +7251,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_BURKES &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
-        workspace_bound = 0U;
+        workspace_bound = 0u;
         if (sixel_encoder_fhedt_metal_configuration(context->encoder,
                 &feedback_settings) == SIXEL_OK) {
             workspace_bound =
@@ -7269,7 +7269,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
-        workspace_bound = 0U;
+        workspace_bound = 0u;
         if (sixel_encoder_fhedt_metal_configuration(context->encoder,
                 &feedback_settings) == SIXEL_OK) {
             workspace_bound =
@@ -7287,7 +7287,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
-        workspace_bound = 0U;
+        workspace_bound = 0u;
         if (sixel_encoder_fhedt_metal_configuration(context->encoder,
                 &feedback_settings) == SIXEL_OK) {
             workspace_bound =
@@ -7305,7 +7305,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
-        workspace_bound = 0U;
+        workspace_bound = 0u;
         if (sixel_encoder_fhedt_metal_configuration(context->encoder,
                 &feedback_settings) == SIXEL_OK) {
             workspace_bound =
@@ -7367,7 +7367,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
     if (!context->lso2_residual_lease &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_LSO2 &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
-        workspace_bound = 0U;
+        workspace_bound = 0u;
         if (context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
                 sixel_encoder_fhedt_metal_configuration(context->encoder,
                     &feedback_settings) == SIXEL_OK) {
@@ -8006,7 +8006,7 @@ sixel_encode_dag_node_palette_bind(sixel_encode_dag_context_t *context)
                (!context->latest || context->palette_sequence ==
                     context->sequence) &&
                context->palette_source == NULL &&
-               context->encoder->reserved_palette_count == 0U &&
+               context->encoder->reserved_palette_count == 0u &&
                histogram_colors >= 0 &&
                histogram_colors <= context->encoder->reqcolors) {
         /*
@@ -9087,16 +9087,16 @@ sixel_encoder_import_srgb_palette(sixel_encoder_t *encoder,
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    if (view.entries == NULL || view.entry_count > 256U || view.depth != 3) {
+    if (view.entries == NULL || view.entry_count > 256u || view.depth != 3) {
         return SIXEL_BAD_INPUT;
     }
-    for (index = 0U; index < view.entry_count * 3U; ++index) {
+    for (index = 0u; index < view.entry_count * 3u; ++index) {
         entries[index] = (float)view.entries[index] / 255.0f;
     }
     memset(&request, 0, sizeof(request));
     request.entries = entries;
     request.colors = view.entry_count;
-    request.depth = (int)(3U * sizeof(float));
+    request.depth = (int)(3u * sizeof(float));
     status = dither->palette->vtbl->init_entries_float32(dither->palette,
                                                          &request);
     if (SIXEL_FAILED(status)) {
@@ -9624,7 +9624,7 @@ sixel_encoder_set_output_gpu_body_threshold(sixel_output_t *output,
     options.gpu_body_threshold =
         encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD
-        ? 0U : encoder->gpu_body_threshold;
+        ? 0u : encoder->gpu_body_threshold;
     if (sixel_trace_topic_is_enabled("gpu_contract")) {
         fprintf(stderr,
                 "LSXGPU1|consumer=body|policy=%d|threshold=%" SIXEL_PRI_SIZE
@@ -9795,9 +9795,9 @@ sixel_encoder_attach_alpha_keycolor(unsigned char const *bgcolor,
 
     status = SIXEL_FALSE;
     expanded = NULL;
-    base_colors = 0U;
-    key_index = 0U;
-    bytes = 0U;
+    base_colors = 0u;
+    key_index = 0u;
+    bytes = 0u;
     memset(&entries_request, 0, sizeof(entries_request));
     memset(&entries_view, 0, sizeof(entries_view));
     memset(&float32_request, 0, sizeof(float32_request));
@@ -9819,12 +9819,12 @@ sixel_encoder_attach_alpha_keycolor(unsigned char const *bgcolor,
     }
 
     base_colors = (unsigned int)dither->ncolors;
-    if (base_colors == 0U || base_colors >= (unsigned int)SIXEL_PALETTE_MAX) {
+    if (base_colors == 0u || base_colors >= (unsigned int)SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_INPUT;
     }
 
     key_index = base_colors;
-    bytes = (size_t)(base_colors + 1U) * 3U;
+    bytes = (size_t)(base_colors + 1u) * 3u;
     expanded = (unsigned char *)sixel_allocator_malloc(dither->allocator, bytes);
     if (expanded == NULL) {
         sixel_helper_set_additional_message(
@@ -9832,15 +9832,15 @@ sixel_encoder_attach_alpha_keycolor(unsigned char const *bgcolor,
         return SIXEL_BAD_ALLOCATION;
     }
 
-    memcpy(expanded, entries_view.entries, (size_t)base_colors * 3U);
+    memcpy(expanded, entries_view.entries, (size_t)base_colors * 3u);
     if (bgcolor != NULL) {
-        expanded[key_index * 3U + 0U] = bgcolor[0];
-        expanded[key_index * 3U + 1U] = bgcolor[1];
-        expanded[key_index * 3U + 2U] = bgcolor[2];
+        expanded[key_index * 3u + 0u] = bgcolor[0];
+        expanded[key_index * 3u + 1u] = bgcolor[1];
+        expanded[key_index * 3u + 2u] = bgcolor[2];
     } else {
-        expanded[key_index * 3U + 0U] = 0U;
-        expanded[key_index * 3U + 1U] = 0U;
-        expanded[key_index * 3U + 2U] = 0U;
+        expanded[key_index * 3u + 0u] = 0u;
+        expanded[key_index * 3u + 1u] = 0u;
+        expanded[key_index * 3u + 2u] = 0u;
     }
 
     if (dither->use_rgb101_palette != 0) {
@@ -9848,7 +9848,7 @@ sixel_encoder_attach_alpha_keycolor(unsigned char const *bgcolor,
             dither->palette, &float_view);
         if (SIXEL_FAILED(status) || float_view.entries == NULL ||
                 float_view.entry_count != base_colors ||
-                float_view.depth != (int)(3U * sizeof(float))) {
+                float_view.depth != (int)(3u * sizeof(float))) {
             sixel_allocator_free(dither->allocator, expanded);
             return SIXEL_BAD_INPUT;
         }
@@ -9857,8 +9857,8 @@ sixel_encoder_attach_alpha_keycolor(unsigned char const *bgcolor,
          * compatibility bytes would lose both gamut and sub-byte precision.
          * Only the key's background hint starts in independent sRGB bytes. */
         memcpy(native_entries, float_view.entries,
-            (size_t)base_colors * 3U * sizeof(float));
-        for (channel = 0U; channel < 3U; ++channel) {
+            (size_t)base_colors * 3u * sizeof(float));
+        for (channel = 0u; channel < 3u; ++channel) {
             key_source[channel] = bgcolor != NULL
                 ? bgcolor[channel] / 255.0 : 0.0;
         }
@@ -9867,14 +9867,14 @@ sixel_encoder_attach_alpha_keycolor(unsigned char const *bgcolor,
             sixel_allocator_free(dither->allocator, expanded);
             return SIXEL_BAD_INPUT;
         }
-        for (channel = 0U; channel < 3U; ++channel) {
-            native_entries[key_index * 3U + channel] =
+        for (channel = 0u; channel < 3u; ++channel) {
+            native_entries[key_index * 3u + channel] =
                 (float)key_work[channel];
         }
     }
 
     entries_request.entries = expanded;
-    entries_request.colors = base_colors + 1U;
+    entries_request.colors = base_colors + 1u;
     entries_request.depth = 3;
     status = dither->palette->vtbl->init_entries(dither->palette,
                                                  &entries_request);
@@ -9884,19 +9884,19 @@ sixel_encoder_attach_alpha_keycolor(unsigned char const *bgcolor,
     }
 
     float32_request.entries = NULL;
-    float32_request.colors = 0U;
+    float32_request.colors = 0u;
     float32_request.depth = 0;
     if (dither->use_rgb101_palette != 0) {
         float32_request.entries = native_entries;
-        float32_request.colors = base_colors + 1U;
-        float32_request.depth = (int)(3U * sizeof(float));
+        float32_request.colors = base_colors + 1u;
+        float32_request.depth = (int)(3u * sizeof(float));
     }
     status = dither->palette->vtbl->init_entries_float32(dither->palette,
                                                        &float32_request);
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    dither->ncolors = (int)(base_colors + 1U);
+    dither->ncolors = (int)(base_colors + 1u);
     dither->keycolor = (int)key_index;
     /*
      * The appended entry exists only to carry transparency.  Mark it so the
@@ -10750,16 +10750,16 @@ sixel_encoder_visible_palette_pixels(sixel_frame_t *frame,
         return SIXEL_BAD_INPUT;
     }
     depth = sixel_helper_compute_depth(sixel_frame_format(frame));
-    if (depth != (int)(3U * sizeof(float)) &&
+    if (depth != (int)(3u * sizeof(float)) &&
             sixel_frame_format(frame) != SIXEL_PIXELFORMAT_RGB888) {
         return SIXEL_BAD_INPUT;
     }
-    visible = 0U;
-    for (index = 0U; index < total; ++index) {
-        visible += transparency.transparent_mask[index] == 0U;
+    visible = 0u;
+    for (index = 0u; index < total; ++index) {
+        visible += transparency.transparent_mask[index] == 0u;
     }
-    if (visible == 0U) {
-        visible = 1U;
+    if (visible == 0u) {
+        visible = 1u;
     }
     if (visible > INT_MAX || visible > UINT_MAX / (unsigned int)depth) {
         return SIXEL_BAD_INTEGER_OVERFLOW;
@@ -10769,15 +10769,15 @@ sixel_encoder_visible_palette_pixels(sixel_frame_t *frame,
         return SIXEL_BAD_ALLOCATION;
     }
     source = sixel_frame_get_pixels(frame);
-    offset = 0U;
-    for (index = 0U; index < total; ++index) {
-        if (transparency.transparent_mask[index] == 0U) {
+    offset = 0u;
+    for (index = 0u; index < total; ++index) {
+        if (transparency.transparent_mask[index] == 0u) {
             memcpy(pixels + offset, source + index * (size_t)depth,
                 (size_t)depth);
             offset += (size_t)depth;
         }
     }
-    if (offset == 0U) {
+    if (offset == 0u) {
         memset(pixels, 0, (size_t)depth);
     }
     *pixels_out = pixels;
@@ -11200,12 +11200,12 @@ sixel_encoder_validate_reserved_palette(sixel_encoder_t const *encoder,
     unsigned int capacity;
 
     capacity = (unsigned int)sixel_encoder_palette_capacity(encoder);
-    if (count == 0U) {
+    if (count == 0u) {
         return SIXEL_OK;
     }
     if (encoder->color_option != SIXEL_COLOR_OPTION_DEFAULT ||
             count >= capacity ||
-            (encoder->sixdelta_enabled && count + 1U >= capacity)) {
+            (encoder->sixdelta_enabled && count + 1u >= capacity)) {
         sixel_helper_set_additional_message(
             "reserved colors require a generated palette with room for "
             "one image color and any omission key.");
@@ -11232,7 +11232,7 @@ sixel_encoder_attach_reserved_palette(
     SIXELSTATUS status;
 
     count = request->reserved_palette_count;
-    if (count == 0U) {
+    if (count == 0u) {
         return SIXEL_OK;
     }
     total = (unsigned int)dither->ncolors + count;
@@ -11248,36 +11248,36 @@ sixel_encoder_attach_reserved_palette(
     if (status != SIXEL_OK) {
         return status;
     }
-    memcpy(entries + count * 3U, bytes.entries,
-        (size_t)dither->ncolors * 3U);
+    memcpy(entries + count * 3u, bytes.entries,
+        (size_t)dither->ncolors * 3u);
     if (floats.entries != NULL) {
         if (floats.entry_count != (unsigned int)dither->ncolors ||
                 floats.depth != 3 * (int)sizeof(float)) {
             return SIXEL_BAD_INPUT;
         }
-        memcpy(native + count * 3U, floats.entries,
-            (size_t)dither->ncolors * 3U * sizeof(float));
+        memcpy(native + count * 3u, floats.entries,
+            (size_t)dither->ncolors * 3u * sizeof(float));
     }
     format = sixel_geometry_format(request->working, 1);
-    for (i = 0U; i < count; ++i) {
-        for (c = 0U; c < 3U; ++c) {
-            source[c] = request->reserved_palette[i * 3U + c] / 255.0;
+    for (i = 0u; i < count; ++i) {
+        for (c = 0u; c < 3u; ++c) {
+            source[c] = request->reserved_palette[i * 3u + c] / 255.0;
         }
         if (!sixel_color_convert(working, source, SIXEL_COLORSPACE_SRGB,
                                 request->working->space)) {
             return SIXEL_BAD_INPUT;
         }
-        for (c = 0U; c < 3U; ++c) {
-            native[i * 3U + c] = (float)working[c];
-            entries[i * 3U + c] = sixel_pixelformat_float_channel_to_byte(
-                format, (int)c, native[i * 3U + c]);
+        for (c = 0u; c < 3u; ++c) {
+            native[i * 3u + c] = (float)working[c];
+            entries[i * 3u + c] = sixel_pixelformat_float_channel_to_byte(
+                format, (int)c, native[i * 3u + c]);
         }
     }
     byte_request.entries = entries;
     byte_request.colors = total;
     byte_request.depth = 3;
     float_request.entries = floats.entries != NULL ? native : NULL;
-    float_request.colors = floats.entries != NULL ? total : 0U;
+    float_request.colors = floats.entries != NULL ? total : 0u;
     float_request.depth = floats.entries != NULL ? 3 * (int)sizeof(float) : 0;
     status = dither->palette->vtbl->init_entries(dither->palette,
                                                  &byte_request);
@@ -11448,7 +11448,7 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
         goto end;
     }
     build_attempt.reserved_colors = request->reserved_palette_count +
-        (reserve_alpha_key ? 1U : 0U);
+        (reserve_alpha_key ? 1u : 0u);
     effective_method_for_largest = SIXEL_LARGE_NORM;
     if (effective_quantize_model == SIXEL_QUANTIZE_MODEL_MEDIANCUT) {
         /*
@@ -12571,7 +12571,7 @@ end:
         if (SIXEL_SUCCEEDED(status) && encoder->output_icc != NULL) {
             status = sixel_palette_apply_icc_registers((*dither)->palette,
                 encoder->working->space, encoder->working->space,
-                NULL, encoder->palette_type, 0U, 0U);
+                NULL, encoder->palette_type, 0u, 0u);
         }
         sixel_dither_set_optimize_palette(*dither, 0);
     }
@@ -12771,7 +12771,7 @@ sixel_encoder_apply_lut_filter(sixel_dither_t *dither,
         return status;
     }
     if (entries_view.entries == NULL || entries_view.depth <= 0
-            || entries_view.entry_count == 0U) {
+            || entries_view.entry_count == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
 
@@ -12905,7 +12905,7 @@ sixel_palette_snapshot_take(sixel_palette_snapshot_t **out,
             return SIXEL_BAD_ALLOCATION;
         }
     }
-    snapshot->ref = 1U;
+    snapshot->ref = 1u;
     snapshot->built = *built;
     snapshot->icc_workspace = request->icc_workspace;
     snapshot->profile.working = request->working;
@@ -12932,7 +12932,7 @@ void
 sixel_palette_snapshot_ref(sixel_palette_snapshot_t *snapshot)
 {
     if (snapshot != NULL) {
-        (void)sixel_atomic_fetch_add_u32(&snapshot->ref, 1U);
+        (void)sixel_atomic_fetch_add_u32(&snapshot->ref, 1u);
     }
 }
 
@@ -12942,7 +12942,7 @@ sixel_palette_snapshot_unref(sixel_palette_snapshot_t *snapshot)
     sixel_dither_t *built;
 
     if (snapshot == NULL ||
-            sixel_atomic_fetch_sub_u32(&snapshot->ref, 1U) != 1U) {
+            sixel_atomic_fetch_sub_u32(&snapshot->ref, 1u) != 1u) {
         return;
     }
     built = snapshot->built;
@@ -13308,7 +13308,7 @@ sixel_encoder_output_without_macro(
 
     if (encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT) {
         if (encoder->force_palette || dither->use_rgb101_palette ||
-                encoder->reserved_palette_count != 0U) {
+                encoder->reserved_palette_count != 0u) {
             /* Keep every explicitly requested palette slot available. */
             sixel_dither_set_optimize_palette(dither, 0);
         } else {
@@ -13452,7 +13452,7 @@ sixel_encoder_output_without_macro(
             loop_no,
             dulation,
             target_delay);
-        if (remaining_delay > 0U) {
+        if (remaining_delay > 0u) {
             sixel_trace_topic_message(
                 "lifecycle",
                 "frame delay sleep: frame_no=%d loop_no=%d sleep_usec=%u",
@@ -13787,7 +13787,7 @@ sixel_encoder_output_with_macro(
                 loop_no,
                 dulation,
                 target_delay);
-            if (remaining_delay > 0U) {
+            if (remaining_delay > 0u) {
                 sixel_trace_topic_message(
                     "lifecycle",
                     "frame delay sleep: frame_no=%d loop_no=%d sleep_usec=%u",
@@ -13852,7 +13852,7 @@ sixel_encoder_frame_job_prepare(
     if (encoder == NULL || frame == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (encoder->reserved_palette_count != 0U &&
+    if (encoder->reserved_palette_count != 0u &&
             (sixel_frame_format(frame) &
                 SIXEL_FORMATTYPE_PALETTE) != 0) {
         sixel_helper_set_additional_message(
@@ -15015,7 +15015,7 @@ sixel_encoder_prepare_repair(sixel_encoder_t *encoder,
         goto end;
     }
     if (view.width <= 0 || view.height <= 0 ||
-            (size_t)view.width > SIZE_MAX / (size_t)view.height / 12U) {
+            (size_t)view.width > SIZE_MAX / (size_t)view.height / 12u) {
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
@@ -15049,7 +15049,7 @@ sixel_encoder_prepare_repair(sixel_encoder_t *encoder,
         status = SIXEL_LOGIC_ERROR;
         goto end;
     }
-    for (i = 0; i < count * 3U; ++i) {
+    for (i = 0; i < count * 3u; ++i) {
         if (!isfinite(view.pixels_float32[i])) {
             status = SIXEL_BAD_INPUT;
             goto end;
@@ -15138,9 +15138,9 @@ sixel_encoder_new(
     (*ppencoder)->progressive_context = NULL;
     memset(&(*ppencoder)->threading, 0,
            sizeof((*ppencoder)->threading));
-    (*ppencoder)->ref                   = 1U;
+    (*ppencoder)->ref                   = 1u;
     (*ppencoder)->reqcolors             = (-1);
-    (*ppencoder)->reserved_palette_count = 0U;
+    (*ppencoder)->reserved_palette_count = 0u;
     memset((*ppencoder)->reserved_palette, 0,
         sizeof((*ppencoder)->reserved_palette));
     (*ppencoder)->palette_sampling_policy = SIXEL_PALETTE_SAMPLING_AUTO;
@@ -15472,7 +15472,7 @@ sixel_encoder_new(
     sixel_encoder_residual_defaults(*ppencoder);
     memset(&(*ppencoder)->residual_state, 0,
            sizeof((*ppencoder)->residual_state));
-    (*ppencoder)->sixdelta_threshold_limit = 255U;
+    (*ppencoder)->sixdelta_threshold_limit = 255u;
     (*ppencoder)->sixdelta_refinement_needed = 0;
     (*ppencoder)->sixdelta_painted_pixels = 0u;
     (*ppencoder)->sixdelta_threshold_override = 0;
@@ -15837,7 +15837,7 @@ sixel_encoder_ref(sixel_encoder_t *encoder)
         return;
     }
 
-    (void)sixel_atomic_fetch_add_u32(&encoder->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&encoder->ref, 1u);
 }
 
 
@@ -15851,8 +15851,8 @@ sixel_encoder_unref(sixel_encoder_t *encoder)
         return;
     }
 
-    previous = sixel_atomic_fetch_sub_u32(&encoder->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&encoder->ref, 1u);
+    if (previous == 1u) {
         sixel_encoder_destroy(encoder);
     }
 }
@@ -16034,7 +16034,7 @@ static SIXELSTATUS
 sixel_encoder_set_6delta_threshold_limit_owned(sixel_encoder_t *encoder,
                                         unsigned int threshold)
 {
-    if (encoder == NULL || threshold > 255U) {
+    if (encoder == NULL || threshold > 255u) {
         return SIXEL_BAD_ARGUMENT;
     }
     encoder->sixdelta_threshold_limit = threshold;
@@ -17146,9 +17146,9 @@ sixel_encoder_set_cell_probe_error(
 
     /* Reserve the terminator before measuring either copy. */
     prefix_length = sixel_encoder_bounded_strlen(prefix_message,
-                                                sizeof(message) - 1U);
+                                                sizeof(message) - 1u);
     detail_length = sixel_encoder_bounded_strlen(
-        detail, sizeof(message) - 1U - prefix_length);
+        detail, sizeof(message) - 1u - prefix_length);
     memcpy(message, prefix_message, prefix_length);
     memcpy(message + prefix_length, detail, detail_length);
     message[prefix_length + detail_length] = '\0';
@@ -17397,16 +17397,16 @@ sixel_encoder_apply_update_policy_option(
     status = sixel_encoder_apply_bound_suboptions(encoder, schema, &resolution);
     if (SIXEL_SUCCEEDED(status)) {
         encoder->update_policy = resolution.resolved_base_value;
-        if (encoder->refresh_spatial != 0U) {
+        if (encoder->refresh_spatial != 0u) {
             /* Spatial refresh is a complete frame-based policy. Supply its
              * defaults only for fields absent from the environment and
              * argument. In particular, J0 still explicitly disables it. */
             if (!encoder->refresh_frames_override)
-                encoder->refresh_frames = 1U;
+                encoder->refresh_frames = 1u;
             if (!encoder->refresh_floor_override)
-                encoder->refresh_floor = 4U;
+                encoder->refresh_floor = 4u;
             if (!encoder->refresh_curve_override)
-                encoder->refresh_curve = 1U;
+                encoder->refresh_curve = 1u;
         }
         if (encoder->update_policy == SIXEL_UPDATE_POLICY_PROGRESSIVE) {
             encoder->progressive_enabled = 1;
@@ -23553,12 +23553,12 @@ sixel_encoder_set_reserved_palette(sixel_encoder_t *encoder,
     SIXELSTATUS status;
     unsigned int i, j;
 
-    if (count >= SIXEL_PALETTE_MAX || (count != 0U && rgb == NULL)) {
+    if (count >= SIXEL_PALETTE_MAX || (count != 0u && rgb == NULL)) {
         return SIXEL_BAD_ARGUMENT;
     }
-    for (i = 0U; i < count; ++i) {
-        for (j = 0U; j < i; ++j) {
-            if (memcmp(rgb + i * 3U, rgb + j * 3U, 3U) == 0) {
+    for (i = 0u; i < count; ++i) {
+        for (j = 0u; j < i; ++j) {
+            if (memcmp(rgb + i * 3u, rgb + j * 3u, 3u) == 0) {
                 return SIXEL_BAD_ARGUMENT;
             }
         }
@@ -23569,8 +23569,8 @@ sixel_encoder_set_reserved_palette(sixel_encoder_t *encoder,
     }
     status = sixel_encoder_validate_reserved_palette(encoder, count);
     if (status == SIXEL_OK) {
-        if (count != 0U) {
-            memcpy(encoder->reserved_palette, rgb, (size_t)count * 3U);
+        if (count != 0u) {
+            memcpy(encoder->reserved_palette, rgb, (size_t)count * 3u);
         }
         encoder->reserved_palette_count = count;
         sixel_encoder_clear_dither_cache(encoder);
@@ -23716,8 +23716,8 @@ sixel_encoder_set_6delta_refresh_periods(sixel_encoder_t *encoder,
     memset(proposed, 0, sizeof(proposed));
     if (periods != NULL) {
         for (i = 0; i < 4; ++i) {
-            if (periods[i] == 0U || periods[i] > 10000U ||
-                    (i != 0U && periods[i - 1U] % periods[i] != 0U)) {
+            if (periods[i] == 0u || periods[i] > 10000u ||
+                    (i != 0u && periods[i - 1u] % periods[i] != 0u)) {
                 sixel_helper_set_additional_message(
                     "delta refresh periods must be nested in 1..10000.");
                 return SIXEL_BAD_ARGUMENT;
@@ -23729,7 +23729,7 @@ sixel_encoder_set_6delta_refresh_periods(sixel_encoder_t *encoder,
     status = sixel_encoder_operation_enter(encoder, 0);
     if (status != SIXEL_OK) return status;
     if (periods != NULL &&
-            (encoder->refresh_frames != 0U || encoder->refresh_curve != 0U)) {
+            (encoder->refresh_frames != 0u || encoder->refresh_curve != 0u)) {
         sixel_helper_set_additional_message(
             "caller-selected delta refresh periods require J0:A0.");
         status = SIXEL_BAD_ARGUMENT;

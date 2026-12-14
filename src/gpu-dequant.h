@@ -33,7 +33,7 @@
 extern "C" {
 #endif
 
-#define SIXEL_GPU_DEQUANT_AUTO_THRESHOLD_DEFAULT 262144U
+#define SIXEL_GPU_DEQUANT_AUTO_THRESHOLD_DEFAULT 262144u
 
 /*
  * GPU fast4 dequantization request.

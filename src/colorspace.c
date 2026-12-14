@@ -403,7 +403,7 @@ sixel_colorspace_apply_neon(unsigned char *pixels,
 
     offset = 0;
     remaining = size;
-    while (remaining >= 16U) {
+    while (remaining >= 16u) {
         uint8x16_t input = vld1q_u8(pixels + offset);
         uint8x16_t converted;
         uint8x16_t preserved;
@@ -412,19 +412,19 @@ sixel_colorspace_apply_neon(unsigned char *pixels,
         preserved = vbslq_u8(mask, input, converted);
         vst1q_u8(pixels + offset, preserved);
 
-        offset += 16U;
-        remaining -= 16U;
+        offset += 16u;
+        remaining -= 16u;
     }
 
-    while (remaining > 0U) {
+    while (remaining > 0u) {
         unsigned char original;
         unsigned char mapped;
         size_t mask_index;
 
-        mask_index = offset % 16U;
+        mask_index = offset % 16u;
         original = pixels[offset];
         mapped = lut[original];
-        if (mask_buffer[mask_index] == 0U) {
+        if (mask_buffer[mask_index] == 0u) {
             pixels[offset] = mapped;
         }
 
@@ -529,9 +529,9 @@ sixel_colorspace_apply_sse2(unsigned char *pixels,
     mask128 = sixel_colorspace_alpha_mask_sse2(pixelformat);
     _mm_storeu_si128((__m128i *)mask_buffer, mask128);
 
-    offset = 0U;
+    offset = 0u;
     remaining = size;
-    while (remaining >= 16U) {
+    while (remaining >= 16u) {
         __m128i input;
         __m128i mapped;
         __m128i preserved;
@@ -549,19 +549,19 @@ sixel_colorspace_apply_sse2(unsigned char *pixels,
 
         _mm_storeu_si128((__m128i *)(pixels + offset), preserved);
 
-        offset += 16U;
-        remaining -= 16U;
+        offset += 16u;
+        remaining -= 16u;
     }
 
-    while (remaining > 0U) {
+    while (remaining > 0u) {
         unsigned char original;
         unsigned char mapped_scalar;
         size_t mask_index;
 
-        mask_index = offset % 16U;
+        mask_index = offset % 16u;
         original = pixels[offset];
         mapped_scalar = lut[original];
-        if (mask_buffer[mask_index] == 0U) {
+        if (mask_buffer[mask_index] == 0u) {
             pixels[offset] = mapped_scalar;
         }
 
@@ -587,7 +587,7 @@ sixel_colorspace_convert_sse2(unsigned char *pixels,
     switch (pixelformat) {
     case SIXEL_PIXELFORMAT_RGB888:
     case SIXEL_PIXELFORMAT_BGR888:
-        if (size % 3U != 0U) {
+        if (size % 3u != 0u) {
             return SIXEL_BAD_INPUT;
         }
         sixel_colorspace_apply_sse2(pixels, size, pixelformat, lut);
@@ -596,7 +596,7 @@ sixel_colorspace_convert_sse2(unsigned char *pixels,
     case SIXEL_PIXELFORMAT_BGRA8888:
     case SIXEL_PIXELFORMAT_ARGB8888:
     case SIXEL_PIXELFORMAT_ABGR8888:
-        if (size % 4U != 0U) {
+        if (size % 4u != 0u) {
             return SIXEL_BAD_INPUT;
         }
         sixel_colorspace_apply_sse2(pixels, size, pixelformat, lut);
@@ -606,7 +606,7 @@ sixel_colorspace_convert_sse2(unsigned char *pixels,
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_GA88:
     case SIXEL_PIXELFORMAT_AG88:
-        if (size % 2U != 0U) {
+        if (size % 2u != 0u) {
             return SIXEL_BAD_INPUT;
         }
         sixel_colorspace_apply_sse2(pixels, size, pixelformat, lut);
@@ -658,7 +658,7 @@ sixel_colorspace_convert_neon(unsigned char *pixels,
     switch (pixelformat) {
     case SIXEL_PIXELFORMAT_RGB888:
     case SIXEL_PIXELFORMAT_BGR888:
-        if (size % 3U != 0U) {
+        if (size % 3u != 0u) {
             return SIXEL_BAD_INPUT;
         }
         sixel_colorspace_apply_neon(pixels, size, pixelformat, lut);
@@ -667,7 +667,7 @@ sixel_colorspace_convert_neon(unsigned char *pixels,
     case SIXEL_PIXELFORMAT_BGRA8888:
     case SIXEL_PIXELFORMAT_ARGB8888:
     case SIXEL_PIXELFORMAT_ABGR8888:
-        if (size % 4U != 0U) {
+        if (size % 4u != 0u) {
             return SIXEL_BAD_INPUT;
         }
         sixel_colorspace_apply_neon(pixels, size, pixelformat, lut);
@@ -677,7 +677,7 @@ sixel_colorspace_convert_neon(unsigned char *pixels,
         return SIXEL_OK;
     case SIXEL_PIXELFORMAT_GA88:
     case SIXEL_PIXELFORMAT_AG88:
-        if (size % 2U != 0U) {
+        if (size % 2u != 0u) {
             return SIXEL_BAD_INPUT;
         }
         sixel_colorspace_apply_neon(pixels, size, pixelformat, lut);
@@ -1678,7 +1678,7 @@ sixel_convert_pixels_via_linear_chunk(unsigned char *pixels,
     double g_lin;
     double b_lin;
 
-    processed = 0U;
+    processed = 0u;
 
     for (pixel_index = processed; pixel_index < pixel_total; ++pixel_index) {
         offset = pixel_index * (size_t)layout->step;
@@ -1841,9 +1841,9 @@ sixel_colorspace_parallel_worker_bytes(sixel_thread_pool_job_t job,
 
     ctx = (sixel_colorspace_parallel_byte_context_t *)userdata;
     logger = NULL;
-    start = 0U;
-    remaining = 0U;
-    end = 0U;
+    start = 0u;
+    remaining = 0u;
+    end = 0u;
     start_row = 0;
     end_row = 0;
     status = SIXEL_OK;
@@ -1995,7 +1995,7 @@ sixel_convert_pixels_via_linear(unsigned char *pixels,
         return SIXEL_BAD_INPUT;
     }
 
-    if (size % (size_t)layout.step != 0U) {
+    if (size % (size_t)layout.step != 0u) {
         return SIXEL_BAD_INPUT;
     }
 
@@ -2034,9 +2034,9 @@ sixel_convert_pixels_via_linear(unsigned char *pixels,
     if (pixel_total >= sixel_colorspace_parallel_min_pixels_cached()) {
         threads = sixel_threads_resolve_fanout();
         if (threads > 1) {
-            chunk_pixels = (pixel_total + (size_t)threads - 1U)
+            chunk_pixels = (pixel_total + (size_t)threads - 1u)
                 / (size_t)threads;
-            if (chunk_pixels == 0U) {
+            if (chunk_pixels == 0u) {
                 chunk_pixels = pixel_total;
             }
 
@@ -2049,7 +2049,7 @@ sixel_convert_pixels_via_linear(unsigned char *pixels,
             ctx.logger = logger_ref;
 
             queue_depth = threads * 3;
-            job_count = (pixel_total + chunk_pixels - 1U) / chunk_pixels;
+            job_count = (pixel_total + chunk_pixels - 1u) / chunk_pixels;
             if (queue_depth > (int)job_count) {
                 queue_depth = (int)job_count;
             }
@@ -2080,9 +2080,9 @@ sixel_convert_pixels_via_linear(unsigned char *pixels,
                 threads,
                 queue_depth,
                 sixel_colorspace_parallel_worker_bytes,
-                &ctx, 0U, NULL);
+                &ctx, 0u, NULL);
             if (rc == SIXEL_OK && pool != NULL) {
-                for (job_index = 0U; job_index < job_count; ++job_index) {
+                for (job_index = 0u; job_index < job_count; ++job_index) {
                     job.band_index = (int)job_index;
                     rc = pool->vtbl->push(pool, job);
                     if (rc != SIXEL_OK) {
@@ -2228,8 +2228,8 @@ end:
 /* Cache only exact float triplets, including all sign bits. Each execution
  * slot owns its table for one conversion, so hits and replacement need no
  * synchronization. The valid flag distinguishes an empty slot from zero. */
-#define SIXEL_FLOAT_MEMO_SIZE 16384U
-#define SIXEL_FLOAT_MEMO_MIN_PIXELS 1024U
+#define SIXEL_FLOAT_MEMO_SIZE 16384u
+#define SIXEL_FLOAT_MEMO_MIN_PIXELS 1024u
 typedef struct sixel_float_memo_entry {
     uint32_t key[3];
     float value[3];
@@ -2276,7 +2276,7 @@ sixel_float_memo_slot(uint32_t const key[3])
     hash ^= (uint32_t)((uint64_t)key[1] * UINT32_C(0x85ebca77));
     hash ^= (uint32_t)((uint64_t)key[2] * UINT32_C(0xc2b2ae3d));
     hash ^= hash >> 16;
-    return (size_t)(hash & (SIXEL_FLOAT_MEMO_SIZE - 1U));
+    return (size_t)(hash & (SIXEL_FLOAT_MEMO_SIZE - 1u));
 }
 
 static double
@@ -2333,21 +2333,21 @@ sixel_convert_pixels_via_linear_float_chunk(float *pixels,
     if (colorspace_src == SIXEL_COLORSPACE_SRGB) {
         sixel_colorspace_init_tables();
     }
-    for (index = 0U; index < pixel_total; ++index) {
+    for (index = 0u; index < pixel_total; ++index) {
         entry = NULL;
         if (memo != NULL) {
-            memcpy(key, pixels + index * 3U, sizeof(key));
+            memcpy(key, pixels + index * 3u, sizeof(key));
             entry = memo + sixel_float_memo_slot(key);
             if (entry->valid && memcmp(entry->key, key, sizeof(key)) == 0) {
                 if (converted_pixels != NULL) {
-                    memcpy(converted_pixels + index * 3U, entry->value,
+                    memcpy(converted_pixels + index * 3u, entry->value,
                         sizeof(entry->value));
                 }
                 continue;
             }
         }
         /* Keep each component's initialization visible to GCC's analyzer. */
-        pixel = pixels + index * 3U;
+        pixel = pixels + index * 3u;
         input[0] = pixel[0];
         input[1] = pixel[1];
         input[2] = pixel[2];
@@ -2394,7 +2394,7 @@ sixel_convert_pixels_via_linear_float_chunk(float *pixels,
         }
         if (converted_pixels != NULL) {
             for (channel = 0; channel < 3; ++channel) {
-                converted_pixels[index * 3U + channel] = (float)output[channel];
+                converted_pixels[index * 3u + channel] = (float)output[channel];
             }
         }
     }
@@ -2420,8 +2420,8 @@ sixel_convert_pixels_via_linear_float_serial(float *pixels,
      * publish only after the whole frame succeeds. Allocation failure
      * keeps the bounded-memory, two-pass implementation available. */
     if (pixel_total > SIXEL_FLOAT_MEMO_SIZE &&
-            pixel_total <= SIZE_MAX / (3U * sizeof(float))) {
-        bytes = pixel_total * 3U * sizeof(float);
+            pixel_total <= SIZE_MAX / (3u * sizeof(float))) {
+        bytes = pixel_total * 3u * sizeof(float);
         converted = malloc(bytes);
         if (converted != NULL) {
             status = sixel_convert_pixels_via_linear_float_chunk(pixels,
@@ -2471,9 +2471,9 @@ sixel_colorspace_parallel_worker(sixel_thread_pool_job_t job,
 
     ctx = (sixel_colorspace_parallel_context_t *)userdata;
     logger = NULL;
-    start = 0U;
-    remaining = 0U;
-    end = 0U;
+    start = 0u;
+    remaining = 0u;
+    end = 0u;
     status = SIXEL_OK;
     start_row = 0;
     end_row = 0;
@@ -2524,11 +2524,11 @@ sixel_colorspace_parallel_worker(sixel_thread_pool_job_t job,
         memo = state->memo;
     }
     status = sixel_convert_pixels_via_linear_float_chunk(
-        ctx->pixels + start * 3U,
+        ctx->pixels + start * 3u,
         remaining,
         ctx->colorspace_src,
         ctx->colorspace_dst,
-        ctx->converted + start * 3U, memo);
+        ctx->converted + start * 3u, memo);
     ctx->results[job.band_index] = status;
 
     if (logger != NULL) {
@@ -2584,10 +2584,10 @@ sixel_convert_pixels_via_linear_float(float *pixels,
     if (colorspace_src == colorspace_dst) {
         return SIXEL_OK;
     }
-    if (size % (3U * sizeof(float)) != 0U) {
+    if (size % (3u * sizeof(float)) != 0u) {
         return SIXEL_BAD_INPUT;
     }
-    pixel_total = size / (3U * sizeof(float));
+    pixel_total = size / (3u * sizeof(float));
     logger = NULL;
     (void)sixel_timeline_logger_prepare_env(NULL, &logger);
     sixel_timeline_logger_logf(logger, "controller", "colorspace",
@@ -2601,8 +2601,8 @@ sixel_convert_pixels_via_linear_float(float *pixels,
         ? 1 : sixel_threads_ceiling();
     /* Small and standalone conversions retain one chunk per execution slot.
      * Only a live donation needs finer chunks and caller-side polling. */
-    adaptive = ceiling > threads && pixel_total > 16384U;
-    if ((threads > 1 || adaptive) && pixel_total > 1U &&
+    adaptive = ceiling > threads && pixel_total > 16384u;
+    if ((threads > 1 || adaptive) && pixel_total > 1u &&
             pixel_total >= sixel_colorspace_parallel_min_pixels_cached()) {
         if ((size_t)threads > pixel_total) {
             threads = (int)pixel_total;
@@ -2611,26 +2611,26 @@ sixel_convert_pixels_via_linear_float(float *pixels,
         memset(&controller, 0, sizeof(controller));
         ctx.pixels = pixels;
         ctx.pixel_total = pixel_total;
-        ctx.chunk_pixels = (pixel_total + (size_t)threads - 1U)
+        ctx.chunk_pixels = (pixel_total + (size_t)threads - 1u)
             / (size_t)threads;
         if (adaptive) {
             /* band_index is signed even on 64-bit pixel-address builds. */
-            ctx.chunk_pixels = pixel_total / (size_t)INT_MAX + 1U;
-            if (ctx.chunk_pixels < 16384U) {
-                ctx.chunk_pixels = 16384U;
+            ctx.chunk_pixels = pixel_total / (size_t)INT_MAX + 1u;
+            if (ctx.chunk_pixels < 16384u) {
+                ctx.chunk_pixels = 16384u;
             }
         }
         ctx.colorspace_src = colorspace_src;
         ctx.colorspace_dst = colorspace_dst;
         ctx.logger = logger;
-        job_count = (pixel_total + ctx.chunk_pixels - 1U) / ctx.chunk_pixels;
+        job_count = (pixel_total + ctx.chunk_pixels - 1u) / ctx.chunk_pixels;
         converted = (float *)malloc(size);
         results = (SIXELSTATUS *)calloc(job_count, sizeof(*results));
         ctx.converted = converted;
         ctx.results = results;
         pool = NULL;
         status = SIXEL_BAD_ALLOCATION;
-        if (converted != NULL && results != NULL && job_count > 1U) {
+        if (converted != NULL && results != NULL && job_count > 1u) {
             status = SIXEL_OK;
             if (threads > 1) {
                 status = sixel_colorspace_create_pool(&pool,
@@ -2648,7 +2648,7 @@ sixel_convert_pixels_via_linear_float(float *pixels,
                 " jobs=%" SIXEL_PRI_SIZE, threads,
                 SIXEL_PRINTF_SIZE(ctx.chunk_pixels),
                 SIXEL_PRINTF_SIZE(job_count));
-            job_index = 0U;
+            job_index = 0u;
             if (adaptive) {
                 /* Keep a bounded queue and make the controller compute one
                  * chunk per batch. It can reclaim the donor even when the
@@ -2673,7 +2673,7 @@ sixel_convert_pixels_via_linear_float(float *pixels,
                             "threads=%d", threads);
                     }
                     for (submitted = 1; pool != NULL && submitted < threads
-                            && job_index + 1U < job_count; ++submitted) {
+                            && job_index + 1u < job_count; ++submitted) {
                         job.band_index = (int)job_index;
                         if (pool->vtbl->push(pool, job) != SIXEL_OK) {
                             break;
@@ -2686,7 +2686,7 @@ sixel_convert_pixels_via_linear_float(float *pixels,
                 }
             }
             /* Only a live pool accepts jobs; the caller handles any suffix. */
-            for (; pool != NULL && job_index + 1U < job_count; ++job_index) {
+            for (; pool != NULL && job_index + 1u < job_count; ++job_index) {
                 job.band_index = (int)job_index;
                 status = pool->vtbl->push(pool, job);
                 if (status != SIXEL_OK) {
@@ -2706,13 +2706,13 @@ sixel_convert_pixels_via_linear_float(float *pixels,
                 status = pool->vtbl->get_error(pool);
                 pool->vtbl->unref(pool);
             }
-            for (job_index = 0U; job_index < job_count; ++job_index) {
+            for (job_index = 0u; job_index < job_count; ++job_index) {
                 if (SIXEL_FAILED(results[job_index])) {
                     /* Revalidate only the earliest failing chunk on the
                      * caller to preserve the serial diagnostic in its
                      * thread-local message store. No pixels were changed. */
                     status = sixel_convert_pixels_via_linear_float_chunk(
-                        pixels + job_index * ctx.chunk_pixels * 3U,
+                        pixels + job_index * ctx.chunk_pixels * 3u,
                         pixel_total - job_index * ctx.chunk_pixels,
                         colorspace_src, colorspace_dst, NULL, NULL);
                     break;
@@ -3356,14 +3356,14 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_color_convert_frame_rgbf32(float *pixels, size_t count,
                                  int source, int target)
 {
-    if (pixels == NULL || count == 0U) {
+    if (pixels == NULL || count == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (count > SIZE_MAX / (3U * sizeof(float))) {
+    if (count > SIZE_MAX / (3u * sizeof(float))) {
         return SIXEL_BAD_INTEGER_OVERFLOW;
     }
     return sixel_convert_pixels_via_linear_float(pixels,
-        count * 3U * sizeof(float), source, target);
+        count * 3u * sizeof(float), source, target);
 }
 
 /* emacs Local Variables:      */

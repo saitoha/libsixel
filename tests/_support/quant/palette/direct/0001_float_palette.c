@@ -242,7 +242,7 @@ direct_perceptual_entries(sixel_dither_t *dither, float const *expected)
                     fabs(view.entries[i * 3 + c] - expected[j * 3 + c])
                         < 2e-6;
             }
-            if (match) { seen |= 1U << j; }
+            if (match) { seen |= 1u << j; }
         }
     }
     return seen == 3;
@@ -626,7 +626,7 @@ test_palette_direct_float(int argc, char **argv)
                             extended[j * 3 + 1]) < 1e-7 &&
                         fabs(view.entries[i * 3 + 2] -
                             extended[j * 3 + 2]) < 1e-7) {
-                    seen |= 1U << j;
+                    seen |= 1u << j;
                 }
             }
         }

@@ -114,9 +114,9 @@ assert_incremental_load(void)
     g_assert_nonnull(context);
     g_assert_no_error(error);
 
-    offset = 0U;
+    offset = 0u;
     while (offset < incremental_sixel_size) {
-        chunk = 32U;
+        chunk = 32u;
         if (offset + chunk > incremental_sixel_size) {
             chunk = incremental_sixel_size - offset;
         }

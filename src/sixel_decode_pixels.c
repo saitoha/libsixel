@@ -93,8 +93,8 @@ sixel_decode_pixels_alpha_is_opaque(unsigned char const *rgba,
 {
     size_t i;
 
-    for (i = 0U; i < total; ++i) {
-        if (rgba[i * 4U + 3U] != 0xffU) {
+    for (i = 0u; i < total; ++i) {
+        if (rgba[i * 4u + 3u] != 0xffu) {
             return 0;
         }
     }
@@ -108,7 +108,7 @@ sixel_decode_pixels_blend(unsigned char src,
                           unsigned int alpha)
 {
     return (unsigned char)(((unsigned int)src * alpha +
-                            (unsigned int)bg * (255U - alpha)) / 255U);
+                            (unsigned int)bg * (255u - alpha)) / 255u);
 }
 
 static void
@@ -169,7 +169,7 @@ sixel_decode_pixels_store(unsigned char *dst,
         dst[3] = r;
         break;
     case SIXEL_PIXELFORMAT_XRGB8888:
-        dst[0] = 0xffU;
+        dst[0] = 0xffu;
         dst[1] = r;
         dst[2] = g;
         dst[3] = b;
@@ -178,10 +178,10 @@ sixel_decode_pixels_store(unsigned char *dst,
         dst[0] = r;
         dst[1] = g;
         dst[2] = b;
-        dst[3] = 0xffU;
+        dst[3] = 0xffu;
         break;
     case SIXEL_PIXELFORMAT_XBGR8888:
-        dst[0] = 0xffU;
+        dst[0] = 0xffu;
         dst[1] = b;
         dst[2] = g;
         dst[3] = r;
@@ -190,7 +190,7 @@ sixel_decode_pixels_store(unsigned char *dst,
         dst[0] = b;
         dst[1] = g;
         dst[2] = r;
-        dst[3] = 0xffU;
+        dst[3] = 0xffu;
         break;
     default:
         break;
@@ -220,8 +220,8 @@ sixel_decode_pixels_convert(unsigned char *decoded,
     converted = NULL;
     src = NULL;
     dst = NULL;
-    total = 0U;
-    i = 0U;
+    total = 0u;
+    i = 0u;
     depth = 0;
     alpha_opaque = 0;
 
@@ -247,9 +247,9 @@ sixel_decode_pixels_convert(unsigned char *decoded,
     }
 
     if ((*result_flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_KNOWN_INTERNAL) !=
-            0U) {
+            0u) {
         alpha_opaque = (*result_flags &
-            SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE_INTERNAL) != 0U;
+            SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE_INTERNAL) != 0u;
     } else {
         alpha_opaque = sixel_decode_pixels_alpha_is_opaque(decoded, total);
     }
@@ -273,7 +273,7 @@ sixel_decode_pixels_convert(unsigned char *decoded,
 
     src = decoded;
     dst = converted;
-    for (i = 0U; i < total; ++i) {
+    for (i = 0u; i < total; ++i) {
         sixel_decode_pixels_store(dst, src, pixelformat, bg);
         src += 4;
         dst += depth;
@@ -297,7 +297,7 @@ sixel_decode_pixels_finish_rgba(unsigned char **decoded,
 {
     SIXELSTATUS status;
     unsigned char *converted;
-    unsigned char const default_bg[3] = { 0U, 0U, 0U };
+    unsigned char const default_bg[3] = { 0u, 0u, 0u };
     unsigned char const *output_bg;
     int depth;
 
@@ -370,7 +370,7 @@ sixel_decode_pixels_finish_columns(unsigned char **decoded, int width,
 
     flags = result_flags & ~SIXEL_DECODE_PIXELS_RESULT_INTERNAL_MASK;
     if ((result_flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE_INTERNAL) !=
-            0U) {
+            0u) {
         flags |= SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE;
     }
     result->pixels = *decoded;
@@ -463,7 +463,7 @@ static SIXELSTATUS sixel_decode_pixels_try(
      */
     buffer = (unsigned char *)(void const *)data;
     status = sixel_decode_direct_prescanned(
-        buffer, (int)size, decode_flags, transform, 0, NULL, 0U, out_pixels,
+        buffer, (int)size, decode_flags, transform, 0, NULL, 0u, out_pixels,
         out_width, out_height, NULL, NULL, result_flags, allocator, plan);
 
     return status;
@@ -479,12 +479,12 @@ static SIXELSTATUS sixel_decode_pixels_terminated_attempts(
     unsigned int second_flags;
     unsigned int third_flags;
 
-    second_flags = 0U;
-    third_flags = 0U;
+    second_flags = 0u;
+    third_flags = 0u;
 
     /* Retry with a synthetic BEL terminator for truncated streams. */
-    workbuf[size] = 0x07U;
-    status = sixel_decode_pixels_try(workbuf, size + 1U, decode_flags,
+    workbuf[size] = 0x07u;
+    status = sixel_decode_pixels_try(workbuf, size + 1u, decode_flags,
                                      transform, out_pixels, out_width,
                                      out_height, &second_flags, allocator, NULL);
     if (status == SIXEL_OK) {
@@ -493,9 +493,9 @@ static SIXELSTATUS sixel_decode_pixels_terminated_attempts(
     }
 
     /* Retry with ESC \ (ST) in case BEL is not accepted. */
-    workbuf[size] = 0x1bU;
-    workbuf[size + 1U] = '\\';
-    status = sixel_decode_pixels_try(workbuf, size + 2U, decode_flags,
+    workbuf[size] = 0x1bu;
+    workbuf[size + 1u] = '\\';
+    status = sixel_decode_pixels_try(workbuf, size + 2u, decode_flags,
                                      transform, out_pixels, out_width,
                                      out_height, &third_flags, allocator, NULL);
     if (status == SIXEL_OK) {
@@ -517,7 +517,7 @@ sixel_decode_pixels_mapped_prescan(
     sixel_allocator_t *work_allocator;
     unsigned char *workbuf;
     unsigned char *decoded;
-    unsigned char const default_bg[3] = { 0U, 0U, 0U };
+    unsigned char const default_bg[3] = { 0u, 0u, 0u };
     unsigned char const *bg;
     unsigned int decode_flags;
     unsigned int result_flags;
@@ -532,9 +532,9 @@ sixel_decode_pixels_mapped_prescan(
     workbuf = NULL;
     decoded = NULL;
     bg = default_bg;
-    decode_flags = 0U;
-    result_flags = 0U;
-    first_flags = 0U;
+    decode_flags = 0u;
+    result_flags = 0u;
+    first_flags = 0u;
     width = 0;
     height = 0;
     pixelformat = SIXEL_PIXELFORMAT_RGBA8888;
@@ -549,7 +549,7 @@ sixel_decode_pixels_mapped_prescan(
     result->height = 0;
     result->pixelformat = 0;
     result->stride = 0;
-    result->flags = 0U;
+    result->flags = 0u;
     if (transform != NULL && transform->map_rgb == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -570,7 +570,7 @@ sixel_decode_pixels_mapped_prescan(
     }
 
     if (size == 0 || size > (size_t)(INT_MAX - 2) ||
-            size > (SIZE_MAX - 2U)) {
+            size > (SIZE_MAX - 2u)) {
         sixel_helper_set_additional_message(
             "sixel_decode_pixels: invalid input size.");
         return SIXEL_BAD_INPUT;
@@ -597,7 +597,7 @@ sixel_decode_pixels_mapped_prescan(
         result_flags = first_flags;
     } else {
         workbuf = (unsigned char *)sixel_allocator_malloc(work_allocator,
-                                                          size + 2U);
+                                                          size + 2u);
         if (workbuf == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             sixel_helper_set_additional_message(
@@ -615,7 +615,7 @@ sixel_decode_pixels_mapped_prescan(
     }
 
     if ((result_flags & SIXEL_DECODE_PIXELS_RESULT_BANDCOLUMNS_INTERNAL) !=
-            0U) {
+            0u) {
         sixel_decode_pixels_finish_columns(&decoded, width, height,
                                            result_flags, result);
         status = SIXEL_OK;
@@ -673,7 +673,7 @@ sixel_decode_pixels_body_mapped(
     unsigned char *decoded;
     unsigned char *buffer;
     unsigned char empty_body;
-    unsigned char const default_bg[3] = { 0U, 0U, 0U };
+    unsigned char const default_bg[3] = { 0u, 0u, 0u };
     unsigned char const *bg;
     unsigned int decode_flags;
     unsigned int result_flags;
@@ -686,17 +686,17 @@ sixel_decode_pixels_body_mapped(
     work_allocator = allocator;
     decoded = NULL;
     buffer = NULL;
-    empty_body = 0U;
+    empty_body = 0u;
     bg = default_bg;
-    decode_flags = 0U;
-    result_flags = 0U;
+    decode_flags = 0u;
+    result_flags = 0u;
     width = 0;
     height = 0;
     pixelformat = SIXEL_PIXELFORMAT_RGBA8888;
     depth = 0;
 
-    if ((body == NULL && body_size != 0U) || result == NULL ||
-            (params == NULL && nparams != 0U)) {
+    if ((body == NULL && body_size != 0u) || result == NULL ||
+            (params == NULL && nparams != 0u)) {
         return SIXEL_BAD_ARGUMENT;
     }
 
@@ -705,7 +705,7 @@ sixel_decode_pixels_body_mapped(
     result->height = 0;
     result->pixelformat = 0;
     result->stride = 0;
-    result->flags = 0U;
+    result->flags = 0u;
     if (transform != NULL && transform->map_rgb == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -745,7 +745,8 @@ sixel_decode_pixels_body_mapped(
         }
     }
 
-    buffer = body_size == 0U ? &empty_body : (unsigned char *)(void const *)body;
+    buffer = body_size == 0u ?
+        &empty_body : (unsigned char *)(void const *)body;
     status = sixel_decode_direct_mapped(
         buffer, (int)body_size, decode_flags, transform, 1, params, nparams,
         &decoded, &width, &height, NULL, NULL, &result_flags, work_allocator);
@@ -754,7 +755,7 @@ sixel_decode_pixels_body_mapped(
     }
 
     if ((result_flags & SIXEL_DECODE_PIXELS_RESULT_BANDCOLUMNS_INTERNAL) !=
-            0U) {
+            0u) {
         sixel_decode_pixels_finish_columns(&decoded, width, height,
                                            result_flags, result);
         status = SIXEL_OK;

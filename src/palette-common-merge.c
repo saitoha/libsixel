@@ -86,8 +86,8 @@ static SIXEL_TLS double sixel_final_merge_channel_factor_override_value
 #undef SIXEL_TLS
 
 static float env_final_merge_target_factor = 1.81f;
-static unsigned int env_final_merge_additional_lloyd = 3U;
-static unsigned int env_kmeans_iter_max = 20U;
+static unsigned int env_final_merge_additional_lloyd = 3u;
+static unsigned int env_kmeans_iter_max = 20u;
 static double env_kmeans_threshold = 0.125;
 static double env_final_merge_channel_factor_l = 1.0 / 3.0;
 static int env_final_merge_additional_lloyd_overridden = 0;
@@ -275,15 +275,15 @@ sixel_final_merge_rep_stats(sixel_palette_rep_stats_t *lhs,
 {
     unsigned int plane;
 
-    if (lhs == NULL || rhs == NULL || rhs->colors == 0U) {
+    if (lhs == NULL || rhs == NULL || rhs->colors == 0u) {
         return;
     }
-    if (lhs->colors == 0U) {
+    if (lhs->colors == 0u) {
         *lhs = *rhs;
         return;
     }
     lhs->colors += rhs->colors;
-    for (plane = 0U; plane < 4U; ++plane) {
+    for (plane = 0u; plane < 4u; ++plane) {
         lhs->sums[plane] += rhs->sums[plane];
         if (rhs->min[plane] < lhs->min[plane]) {
             lhs->min[plane] = rhs->min[plane];
@@ -585,7 +585,7 @@ sixel_final_merge_lloyd_iterations(int merge_mode)
         return env_final_merge_additional_lloyd;
     }
 
-    return 3U;
+    return 3u;
 }
 
 static double
@@ -986,13 +986,13 @@ sixel_final_merge_ward_refresh_row(double const *cost_matrix,
     int min_index;
 
     col = 0;
-    row_base = 0U;
+    row_base = 0u;
     cost = 0.0;
     min_cost = DBL_MAX;
     min_index = -1;
     if (cost_matrix == NULL || active_map == NULL || best_index == NULL
             || best_cost == NULL || nclusters <= 0 || row < 0
-            || row >= nclusters || active_map[(size_t)row] == 0U) {
+            || row >= nclusters || active_map[(size_t)row] == 0u) {
         if (best_index != NULL) {
             *best_index = -1;
         }
@@ -1003,7 +1003,7 @@ sixel_final_merge_ward_refresh_row(double const *cost_matrix,
     }
     row_base = (size_t)row * nclusters_u;
     for (col = 0; col < nclusters; ++col) {
-        if (col == row || active_map[(size_t)col] == 0U) {
+        if (col == row || active_map[(size_t)col] == 0u) {
             continue;
         }
         cost = cost_matrix[row_base + (size_t)col];
@@ -1061,9 +1061,9 @@ sixel_final_merge_ward_matrix(sixel_final_merge_cluster_t *clusters,
     best_cost = DBL_MAX;
     cost = 0.0;
     new_cost = 0.0;
-    nclusters_u = 0U;
-    matrix_cells = 0U;
-    row_base = 0U;
+    nclusters_u = 0u;
+    matrix_cells = 0u;
+    row_base = 0u;
     active_map = NULL;
     cost_matrix = NULL;
     row_best_index = NULL;
@@ -1113,8 +1113,8 @@ sixel_final_merge_ward_matrix(sixel_final_merge_cluster_t *clusters,
     }
 
     for (i = 0; i < nclusters; ++i) {
-        active_map[(size_t)i] = (clusters[i].count > 0.0) ? 1U : 0U;
-        if (active_map[(size_t)i] != 0U) {
+        active_map[(size_t)i] = (clusters[i].count > 0.0) ? 1u : 0u;
+        if (active_map[(size_t)i] != 0u) {
             ++active;
         }
         row_base = (size_t)i * nclusters_u;
@@ -1141,12 +1141,12 @@ sixel_final_merge_ward_matrix(sixel_final_merge_cluster_t *clusters,
     }
 
     for (i = 0; i < nclusters; ++i) {
-        if (active_map[(size_t)i] == 0U) {
+        if (active_map[(size_t)i] == 0u) {
             continue;
         }
         row_base = (size_t)i * nclusters_u;
         for (j = i + 1; j < nclusters; ++j) {
-            if (active_map[(size_t)j] == 0U) {
+            if (active_map[(size_t)j] == 0u) {
                 continue;
             }
             cost = sixel_final_merge_ward_pair_cost(
@@ -1156,7 +1156,7 @@ sixel_final_merge_ward_matrix(sixel_final_merge_cluster_t *clusters,
         }
     }
     for (i = 0; i < nclusters; ++i) {
-        if (active_map[(size_t)i] == 0U) {
+        if (active_map[(size_t)i] == 0u) {
             continue;
         }
         sixel_final_merge_ward_refresh_row(cost_matrix,
@@ -1173,13 +1173,13 @@ sixel_final_merge_ward_matrix(sixel_final_merge_cluster_t *clusters,
         best_j = -1;
         best_cost = DBL_MAX;
         for (i = 0; i < nclusters; ++i) {
-            if (active_map[(size_t)i] == 0U) {
+            if (active_map[(size_t)i] == 0u) {
                 continue;
             }
             row_peer = row_best_index[(size_t)i];
             if (row_peer < 0 || row_peer >= nclusters
                     || row_peer == i
-                    || active_map[(size_t)row_peer] == 0U) {
+                    || active_map[(size_t)row_peer] == 0u) {
                 sixel_final_merge_ward_refresh_row(
                     cost_matrix,
                     active_map,
@@ -1206,7 +1206,7 @@ sixel_final_merge_ward_matrix(sixel_final_merge_cluster_t *clusters,
         }
 
         sixel_final_merge_ward_join(clusters, best_i, best_j, pixelformat);
-        active_map[(size_t)best_j] = 0U;
+        active_map[(size_t)best_j] = 0u;
         row_best_index[(size_t)best_j] = -1;
         row_best_cost[(size_t)best_j] = DBL_MAX;
         --active;
@@ -1218,7 +1218,7 @@ sixel_final_merge_ward_matrix(sixel_final_merge_cluster_t *clusters,
         }
         row_base = (size_t)best_i * nclusters_u;
         for (k = 0; k < nclusters; ++k) {
-            if (k == best_i || active_map[(size_t)k] == 0U) {
+            if (k == best_i || active_map[(size_t)k] == 0u) {
                 cost_matrix[row_base + (size_t)k] = DBL_MAX;
                 cost_matrix[(size_t)k * nclusters_u + (size_t)best_i]
                     = DBL_MAX;
@@ -1237,13 +1237,13 @@ sixel_final_merge_ward_matrix(sixel_final_merge_cluster_t *clusters,
                                            &row_best_index[(size_t)best_i],
                                            &row_best_cost[(size_t)best_i]);
         for (k = 0; k < nclusters; ++k) {
-            if (k == best_i || active_map[(size_t)k] == 0U) {
+            if (k == best_i || active_map[(size_t)k] == 0u) {
                 continue;
             }
             row_peer = row_best_index[(size_t)k];
             if (row_peer == best_i || row_peer == best_j || row_peer < 0
                     || row_peer >= nclusters
-                    || active_map[(size_t)row_peer] == 0U) {
+                    || active_map[(size_t)row_peer] == 0u) {
                 sixel_final_merge_ward_refresh_row(
                     cost_matrix,
                     active_map,
@@ -1314,8 +1314,8 @@ sixel_final_merge_target(unsigned int reqcolors, int final_merge_mode)
     if (scaled <= reqcolors) {
         scaled = reqcolors;
     }
-    if (scaled < 1U) {
-        scaled = 1U;
+    if (scaled < 1u) {
+        scaled = 1u;
     }
 
     return scaled;
@@ -1391,17 +1391,17 @@ sixel_palette_merge_impl(unsigned long *weights,
         component_r = 0.0;
         component_g = 0.0;
         component_b = 0.0;
-        if (depth > 0U) {
+        if (depth > 0u) {
             component_r = sums[(size_t)index * (size_t)depth] / weight;
         }
-        if (depth > 1U) {
-            component_g = sums[(size_t)index * (size_t)depth + 1U] / weight;
+        if (depth > 1u) {
+            component_g = sums[(size_t)index * (size_t)depth + 1u] / weight;
         } else {
             component_g = component_r;
         }
-        if (depth > 2U) {
-            component_b = sums[(size_t)index * (size_t)depth + 2U] / weight;
-        } else if (depth > 1U) {
+        if (depth > 2u) {
+            component_b = sums[(size_t)index * (size_t)depth + 2u] / weight;
+        } else if (depth > 1u) {
             component_b = component_g;
         } else {
             component_b = component_r;
@@ -1444,8 +1444,8 @@ sixel_palette_merge_impl(unsigned long *weights,
                 weight = 1.0;
             }
             weights[result] = (unsigned long)(weight + 0.5);
-            if (weights[result] == 0UL) {
-                weights[result] = 1UL;
+            if (weights[result] == 0uL) {
+                weights[result] = 1uL;
             }
             used_weight = (double)weights[result];
         }
@@ -1483,8 +1483,8 @@ sixel_palette_merge_impl(unsigned long *weights,
                 weight = 1.0;
             }
             weights[0] = (unsigned long)(weight + 0.5);
-            if (weights[0] == 0UL) {
-                weights[0] = 1UL;
+            if (weights[0] == 0uL) {
+                weights[0] = 1uL;
             }
             used_weight = (double)weights[0];
         }
@@ -1516,7 +1516,7 @@ sixel_palette_merge_impl(unsigned long *weights,
         if (populations != NULL) {
             populations[index] = 0.0;
         } else {
-            weights[index] = 0UL;
+            weights[index] = 0uL;
         }
         for (plane = 0; plane < (int)depth; ++plane) {
             sums[(size_t)index * (size_t)depth + (size_t)plane] = 0.0;

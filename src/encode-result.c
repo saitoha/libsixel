@@ -93,7 +93,7 @@ sixel_wire_palette_new(sixel_wire_palette_t **result,
         }
         for (channel = 0; channel < 3; ++channel) {
             wire->colors[i].emitted_rgb[channel] =
-                (unsigned char)((codes[channel] * 255U + 50U) / 100U);
+                (unsigned char)((codes[channel] * 255u + 50u) / 100u);
         }
     }
     *result = wire;

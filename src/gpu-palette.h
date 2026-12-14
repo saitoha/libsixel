@@ -53,7 +53,7 @@ sixel_frame_metal_pixels(sixel_frame_t const *frame, void const *pixels);
 SIXEL_INTERNAL_API void *
 sixel_frame_get_metal_input(sixel_frame_interface_t const *frame,
     void const *pixels);
-#define SIXEL_GPU_PALETTE_AUTO_THRESHOLD_DEFAULT 262144U
+#define SIXEL_GPU_PALETTE_AUTO_THRESHOLD_DEFAULT 262144u
 
 /* Per-request fault/observation seam for backend integration tests. It is
  * never configured by an option or environment variable. The caller owns

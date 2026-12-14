@@ -63,7 +63,7 @@ test_gpupal_0024_ordered_cache_transitions(int argc, char **argv)
             return EXIT_FAILURE;
         }
     }
-    a.palette[0] ^= 255U;
+    a.palette[0] ^= 255u;
     return ordered_state_check(&a) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 

@@ -55,23 +55,23 @@ test_palette_0040_palette_build_attempt_isolation(int argc, char **argv)
     object = NULL;
     memset(&active_context, 0, sizeof(active_context));
     memset(&generate_request, 0, sizeof(generate_request));
-    pixel[0] = 0U;
-    pixel[1] = 0U;
-    pixel[2] = 0U;
+    pixel[0] = 0u;
+    pixel[1] = 0u;
+    pixel[2] = 0u;
     sixel_palette_binning_state_init(
         &first_attempt.binning,
         SIXEL_PALETTE_BINNING_HARD,
         SIXEL_PALETTE_POLICY_ORIGIN_EXPLICIT);
     first_attempt.quantize_model = SIXEL_QUANTIZE_MODEL_KMEANS;
-    first_attempt.quantizer_retry_count = 0U;
-    first_attempt.reserved_colors = 1U;
+    first_attempt.quantizer_retry_count = 0u;
+    first_attempt.reserved_colors = 1u;
     sixel_palette_binning_state_init(
         &second_attempt.binning,
         SIXEL_PALETTE_BINNING_SOFT,
         SIXEL_PALETTE_POLICY_ORIGIN_AUTO);
     second_attempt.quantize_model = SIXEL_QUANTIZE_MODEL_AUTO;
-    second_attempt.quantizer_retry_count = 0U;
-    second_attempt.reserved_colors = 0U;
+    second_attempt.quantizer_retry_count = 0u;
+    second_attempt.reserved_colors = 0u;
 
     status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
     if (SIXEL_FAILED(status)) {
@@ -108,7 +108,7 @@ test_palette_0040_palette_build_attempt_isolation(int argc, char **argv)
     if (SIXEL_FAILED(status) ||
             !attempt_matches(&result,
                              SIXEL_PALETTE_BINNING_SOFT,
-                             SIXEL_QUANTIZE_MODEL_AUTO, 0U)) {
+                             SIXEL_QUANTIZE_MODEL_AUTO, 0u)) {
         status = SIXEL_LOGIC_ERROR;
         goto cleanup;
     }
@@ -116,7 +116,7 @@ test_palette_0040_palette_build_attempt_isolation(int argc, char **argv)
     if (SIXEL_FAILED(status) ||
             !attempt_matches(&result,
                              SIXEL_PALETTE_BINNING_HARD,
-                             SIXEL_QUANTIZE_MODEL_KMEANS, 1U)) {
+                             SIXEL_QUANTIZE_MODEL_KMEANS, 1u)) {
         status = SIXEL_LOGIC_ERROR;
         goto cleanup;
     }
@@ -131,7 +131,7 @@ test_palette_0040_palette_build_attempt_isolation(int argc, char **argv)
     generate_request.data = pixel;
     generate_request.length = sizeof(pixel);
     generate_request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
-    generate_request.requested_colors = 1U;
+    generate_request.requested_colors = 1u;
     generate_request.quantize_model = SIXEL_QUANTIZE_MODEL_MEDIANCUT;
     status = first->vtbl->generate(first, &generate_request);
     if (status != SIXEL_LOGIC_ERROR ||

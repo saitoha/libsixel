@@ -131,7 +131,7 @@ sixel_allocator_ref(
      * retain the allocator without racing against a release in another
      * thread.
      */
-    previous = sixel_atomic_fetch_add_u32(&allocator->ref, 1U);
+    previous = sixel_atomic_fetch_add_u32(&allocator->ref, 1u);
     (void)previous;
 }
 
@@ -149,9 +149,9 @@ sixel_allocator_unref(
          * whether this thread dropped the last reference, which drives the
          * destruction path below.
          */
-        previous = sixel_atomic_fetch_sub_u32(&allocator->ref, 1U);
-        assert(previous > 0U);
-        if (previous == 1U) {
+        previous = sixel_atomic_fetch_sub_u32(&allocator->ref, 1u);
+        assert(previous > 0u);
+        if (previous == 1u) {
             sixel_allocator_destroy(allocator);
         }
     }

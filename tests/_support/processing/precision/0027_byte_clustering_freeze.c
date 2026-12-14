@@ -91,7 +91,7 @@ freeze_install_palette(sixel_dither_t *dither)
     memset(&request, 0, sizeof(request));
     request.entries = freeze_floats;
     request.colors = FREEZE_COLORS;
-    request.depth = (int)(3U * sizeof(float));
+    request.depth = (int)(3u * sizeof(float));
     return SIXEL_SUCCEEDED(dither->palette->vtbl->init_entries_float32(
         dither->palette, &request));
 }
@@ -183,13 +183,13 @@ freeze_frame_pixels(int seed)
     int x;
     int y;
 
-    pixels = malloc((size_t)FREEZE_WIDTH * FREEZE_HEIGHT * 3U);
+    pixels = malloc((size_t)FREEZE_WIDTH * FREEZE_HEIGHT * 3u);
     if (pixels == NULL) {
         return NULL;
     }
     for (y = 0; y < FREEZE_HEIGHT; ++y) {
         for (x = 0; x < FREEZE_WIDTH; ++x) {
-            pixel = pixels + ((size_t)y * FREEZE_WIDTH + (size_t)x) * 3U;
+            pixel = pixels + ((size_t)y * FREEZE_WIDTH + (size_t)x) * 3u;
             pixel[0] = (unsigned char)((x * 3 + seed * 7) & 0xff);
             pixel[1] = (unsigned char)((y * 5 + seed * 11) & 0xff);
             pixel[2] = (unsigned char)(((x ^ y) * 2 + seed * 3) & 0xff);
@@ -289,7 +289,7 @@ freeze_playback_case(void)
         goto end;
     }
     if (state.completed != FREEZE_FRAMES || state.failed != 0 ||
-            state.written == 0U) {
+            state.written == 0u) {
         goto end;
     }
     ok = 1;

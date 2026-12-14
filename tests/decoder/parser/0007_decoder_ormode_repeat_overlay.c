@@ -50,7 +50,7 @@ test_decoder_0005_decoder_ormode_repeat_overlay(int argc, char **argv)
     }
 
     status = sixel_decode_raw(g_ormode_repeat_payload,
-                              (int)(sizeof(g_ormode_repeat_payload) - 1U),
+                              (int)(sizeof(g_ormode_repeat_payload) - 1u),
                               &pixels,
                               &width,
                               &height,

@@ -393,7 +393,7 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
     source_pixel = NULL;
     quantized_float = 0.0f;
     palette_value_float = 0.0f;
-    palette_value = 0U;
+    palette_value = 0u;
     error = 0.0f;
     serpentine = 0;
     method_for_scan = SIXEL_SCAN_RASTER;
@@ -405,7 +405,7 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
     direction = 0;
     x = 0;
     pos = 0;
-    base = 0U;
+    base = 0u;
     depth = 0;
     channel_count = 0;
     n = 0;
@@ -418,11 +418,11 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
     lookup_pixel = NULL;
     have_palette_float = 0;
     transparent_mask = NULL;
-    transparent_mask_size = 0U;
+    transparent_mask_size = 0u;
     transparent_keycolor = -1;
     use_transparent_fence = 0;
     is_transparent = 0;
-    absolute_index = 0U;
+    absolute_index = 0u;
 
     if (dither == NULL || context == NULL) {
         return SIXEL_BAD_ARGUMENT;
@@ -482,7 +482,7 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
                 absolute_index = (size_t)absolute_y * (size_t)context->width
                     + (size_t)x;
                 if (absolute_index < transparent_mask_size
-                        && transparent_mask[absolute_index] != 0U) {
+                        && transparent_mask[absolute_index] != 0u) {
                     is_transparent = 1;
                 }
             }
@@ -662,7 +662,7 @@ sixel_dither_policy_lso2_ref_float32(sixel_dither_policy_interface_t *policy)
     }
 
     object = sixel_dither_policy_lso2_from_base_float32(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -673,15 +673,15 @@ sixel_dither_policy_lso2_unref_float32(sixel_dither_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_dither_policy_lso2_from_base_float32(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         allocator = object->allocator;
         object->allocator = NULL;
         if (allocator != NULL) {
@@ -887,7 +887,7 @@ sixel_dither_policy_lso2_float32_new(
     }
 
     object->base.vtbl = &g_sixel_dither_policy_lso2_float32_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     object->prepared = 0;
     sixel_allocator_ref(allocator);

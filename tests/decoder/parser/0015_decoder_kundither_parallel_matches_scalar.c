@@ -64,7 +64,7 @@ kundither_parallel_init_mask(unsigned char *paint_mask)
     for (y = 0; y < KUNDITHER_PARALLEL_HEIGHT; ++y) {
         for (x = 0; x < KUNDITHER_PARALLEL_WIDTH; ++x) {
             paint_mask[y * KUNDITHER_PARALLEL_WIDTH + x] =
-                ((x * 3 + y * 5) % 11) == 0 ? 0x00U : 0xffU;
+                ((x * 3 + y * 5) % 11) == 0 ? 0x00u : 0xffu;
         }
     }
 }

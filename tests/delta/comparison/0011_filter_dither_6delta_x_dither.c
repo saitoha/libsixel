@@ -50,8 +50,8 @@ test_filter_0023_filter_dither_6delta_x_dither(int argc, char **argv)
     result_mask = NULL;
     strength_env = NULL;
     saved_strength = NULL;
-    result_mask_size = 0U;
-    saved_strength_size = 0U;
+    result_mask_size = 0u;
+    saved_strength_size = 0u;
     result_value = -1;
     strength_overridden = 0;
     ok = 0;
@@ -72,7 +72,7 @@ test_filter_0023_filter_dither_6delta_x_dither(int argc, char **argv)
     strength_env = sixel_compat_getenv(
         "SIXEL_DITHER_X_DITHER_STRENGTH");
     if (strength_env != NULL) {
-        saved_strength_size = strlen(strength_env) + 1U;
+        saved_strength_size = strlen(strength_env) + 1u;
         saved_strength = (char *)malloc(saved_strength_size);
         if (saved_strength == NULL) {
             fprintf(stderr, "X-dither strength save allocation failed\n");
@@ -133,7 +133,7 @@ test_filter_0023_filter_dither_6delta_x_dither(int argc, char **argv)
     result_mask = sixel_dither_get_pipeline_accumulation_result_mask(
         dither,
         &result_mask_size);
-    if (result_mask != NULL && result_mask_size == 1U) {
+    if (result_mask != NULL && result_mask_size == 1u) {
         result_value = (int)result_mask[0];
     }
     if (indexes[0] != 0 || result_value != 1) {

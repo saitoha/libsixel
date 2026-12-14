@@ -27,7 +27,7 @@ test_delaunay_gpu_cache(int argc, char **argv)
     }
     rebuild = 0;
     if (transition == 1) {
-        a.palette[0] ^= 255U;
+        a.palette[0] ^= 255u;
         rebuild = 1;
     } else if (transition == 2) {
         a.request.ncolors = 2;

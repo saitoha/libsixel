@@ -93,12 +93,12 @@ certlut_metal_8bit_metal_borrow(certlut_metal_8bit_plan_t *plan)
 
     if (plan->workspace != NULL) return;
     device = NULL;
-    idle = &certlut_metal_8bit_metal_idle[plan->fractional != 0U];
+    idle = &certlut_metal_8bit_metal_idle[plan->fractional != 0u];
     (void)pthread_mutex_lock(&certlut_metal_8bit_metal_idle_gate);
     if (idle->device == plan->device) {
         plan->workspace = idle->workspace;
         plan->valid = idle->count == plan->count &&
-            memcmp(idle->palette, plan->palette, plan->count * 3U) == 0;
+            memcmp(idle->palette, plan->palette, plan->count * 3u) == 0;
         device = idle->device;
         idle->device = NULL;
         idle->workspace = NULL;
@@ -116,14 +116,14 @@ certlut_metal_8bit_metal_recycle(certlut_metal_8bit_plan_t *plan)
 
     if (!plan->valid) return;
     plan->device->vtbl->ref(plan->device);
-    idle = &certlut_metal_8bit_metal_idle[plan->fractional != 0U];
+    idle = &certlut_metal_8bit_metal_idle[plan->fractional != 0u];
     (void)pthread_mutex_lock(&certlut_metal_8bit_metal_idle_gate);
     device = idle->device;
     workspace = idle->workspace;
     idle->device = plan->device;
     idle->workspace = plan->workspace;
     idle->count = plan->count;
-    memcpy(idle->palette, plan->palette, plan->count * 3U);
+    memcpy(idle->palette, plan->palette, plan->count * 3u);
     plan->workspace = NULL;
     plan->valid = 0;
     (void)pthread_mutex_unlock(&certlut_metal_8bit_metal_idle_gate);
@@ -174,7 +174,7 @@ certlut_metal_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunk_count = sizeof(certlut_metal_8bit_chunks) /
         sizeof(certlut_metal_8bit_chunks[0]);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->query_kind = plan->query_kind;
     view->constants = &plan->fractional;
@@ -294,7 +294,7 @@ certlut_metal_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &certlut_metal_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     certlut_metal_8bit_plan_ref(self);
@@ -364,7 +364,7 @@ certlut_metal_8bit_metal_byte_precompile(void *context)
 
     method = (int)(uintptr_t)context;
     memset(&plan, 0, sizeof(plan));
-    plan.count = 1U;
+    plan.count = 1u;
     plan.query_kind = SIXEL_GPU_LOOKUP_QUERY_BYTE;
     certlut_metal_8bit_set_build_passes(&plan);
     if (certlut_metal_8bit_describe(&plan.iface, &view) == SIXEL_OK) {
@@ -427,7 +427,7 @@ certlut_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (certlut_metal_8bit_preparer_t *)self;
@@ -436,7 +436,7 @@ certlut_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -451,7 +451,7 @@ certlut_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &certlut_metal_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -462,7 +462,7 @@ certlut_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
          * independent of C enum storage. */
         plan->fractional = request->query_kind ==
             SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         certlut_metal_8bit_set_build_passes(plan);
         if (preparer->cached != NULL) {
             certlut_metal_8bit_plan_unref(&preparer->cached->iface);
@@ -503,7 +503,7 @@ sixel_lookup_policy_certlut_metal_8bit_new(sixel_allocator_t *allocator, void
     }
 #endif
     preparer->iface.vtbl = &certlut_metal_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

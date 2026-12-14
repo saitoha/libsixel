@@ -78,7 +78,7 @@ test_rbc_metal_float32_indexes(int argc, char **argv)
     memset(&blue, 0, sizeof(blue));
     blue.bluenoise_size = 64;
     request.bluenoise_fp32_options = &blue;
-    rng = 37U;
+    rng = 37u;
     for (pass = 0; pass < 4; ++pass) {
         request.ncolors = prepare.reqcolor =
             pass == 0 ? 1 : pass == 1 ? 33 : colors;
@@ -98,13 +98,13 @@ test_rbc_metal_float32_indexes(int argc, char **argv)
         } else if (pass != 3) {
             for (i = 0; i < colors; ++i) {
                 for (c = 0; c < 3; ++c) {
-                    rng = rng * 1664525U + 1013904223U;
+                    rng = rng * 1664525u + 1013904223u;
                     palette[i][c] = (float)(rng >> 8) * 0x1p-24f;
                 }
             }
             for (i = 0; i < count; ++i) {
                 for (c = 0; c < 3; ++c) {
-                    rng = rng * 1664525U + 1013904223U;
+                    rng = rng * 1664525u + 1013904223u;
                     pixels[i][c] = (float)(rng >> 8) * 0x1p-24f;
                 }
             }

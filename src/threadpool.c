@@ -233,7 +233,7 @@ sixel_thread_pool_storage_create(int nthreads,
     pool->policy.budget = 1;
     pool->policy.work_worker = 1;
     pool->vtbl = sixel_thread_pool_get_vtbl();
-    pool->ref = 1U;
+    pool->ref = 1u;
     pool->nthreads = nthreads;
     pool->qsize = qsize;
     pool->workspace_size = workspace_size;
@@ -643,7 +643,7 @@ sixel_thread_pool_ref(sixel_thread_pool_t *self)
     if (pool == NULL) {
         return;
     }
-    (void)sixel_atomic_fetch_add_u32(&pool->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&pool->ref, 1u);
 }
 
 static void
@@ -656,8 +656,8 @@ sixel_thread_pool_unref(sixel_thread_pool_t *self)
     if (pool == NULL) {
         return;
     }
-    previous = sixel_atomic_fetch_sub_u32(&pool->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&pool->ref, 1u);
+    if (previous == 1u) {
         sixel_thread_pool_storage_destroy(pool);
     }
 }

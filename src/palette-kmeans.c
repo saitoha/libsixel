@@ -1155,7 +1155,7 @@ sixel_kmeans_compute_mean(double const *samples,
     double weight_sum;
     double accum[3];
 
-    index = 0U;
+    index = 0u;
     weight = 1.0;
     weight_sum = 0.0;
     accum[0] = 0.0;
@@ -1164,7 +1164,7 @@ sixel_kmeans_compute_mean(double const *samples,
     if (samples == NULL || mean == NULL || total_weight == NULL) {
         return 1;
     }
-    for (index = 0U; index < sample_count; ++index) {
+    for (index = 0u; index < sample_count; ++index) {
         if (weights != NULL) {
             weight = weights[index];
         }
@@ -1172,9 +1172,9 @@ sixel_kmeans_compute_mean(double const *samples,
             continue;
         }
         weight_sum += weight;
-        accum[0] += samples[index * 3U + 0U] * weight;
-        accum[1] += samples[index * 3U + 1U] * weight;
-        accum[2] += samples[index * 3U + 2U] * weight;
+        accum[0] += samples[index * 3u + 0u] * weight;
+        accum[1] += samples[index * 3u + 1u] * weight;
+        accum[2] += samples[index * 3u + 2u] * weight;
     }
     if (weight_sum <= 0.0) {
         return 1;
@@ -1202,9 +1202,9 @@ sixel_kmeans_compute_covariance(double const *samples,
     double weight_sum;
     double centered[3];
 
-    index = 0U;
-    row = 0U;
-    col = 0U;
+    index = 0u;
+    row = 0u;
+    col = 0u;
     weight = 1.0;
     weight_sum = 0.0;
     centered[0] = 0.0;
@@ -1213,24 +1213,24 @@ sixel_kmeans_compute_covariance(double const *samples,
     if (samples == NULL || covariance == NULL || mean == NULL) {
         return 1;
     }
-    for (row = 0U; row < 3U; ++row) {
-        for (col = 0U; col < 3U; ++col) {
+    for (row = 0u; row < 3u; ++row) {
+        for (col = 0u; col < 3u; ++col) {
             covariance[row][col] = 0.0;
         }
     }
 
-    for (index = 0U; index < sample_count; ++index) {
+    for (index = 0u; index < sample_count; ++index) {
         if (weights != NULL) {
             weight = weights[index];
         }
         if (weight <= 0.0) {
             continue;
         }
-        centered[0] = samples[index * 3U + 0U] - mean[0];
-        centered[1] = samples[index * 3U + 1U] - mean[1];
-        centered[2] = samples[index * 3U + 2U] - mean[2];
-        for (row = 0U; row < 3U; ++row) {
-            for (col = row; col < 3U; ++col) {
+        centered[0] = samples[index * 3u + 0u] - mean[0];
+        centered[1] = samples[index * 3u + 1u] - mean[1];
+        centered[2] = samples[index * 3u + 2u] - mean[2];
+        for (row = 0u; row < 3u; ++row) {
+            for (col = row; col < 3u; ++col) {
                 covariance[row][col]
                     += centered[row] * centered[col] * weight;
             }
@@ -1240,8 +1240,8 @@ sixel_kmeans_compute_covariance(double const *samples,
     if (weight_sum <= 0.0) {
         return 1;
     }
-    for (row = 0U; row < 3U; ++row) {
-        for (col = row; col < 3U; ++col) {
+    for (row = 0u; row < 3u; ++row) {
+        for (col = row; col < 3u; ++col) {
             covariance[row][col] /= weight_sum;
             if (row != col) {
                 covariance[col][row] = covariance[row][col];
@@ -1269,7 +1269,7 @@ sixel_kmeans_power_iteration(double covariance[3][3],
     next[1] = 0.0;
     next[2] = 0.0;
     norm = 0.0;
-    for (iter = 0U; iter < iterations; ++iter) {
+    for (iter = 0u; iter < iterations; ++iter) {
         next[0] = covariance[0][0] * vector[0]
             + covariance[0][1] * vector[1]
             + covariance[0][2] * vector[2];
@@ -1318,9 +1318,9 @@ sixel_kmeans_seed_pca(double *centers,
     double bucket_weight = 0.0;
     double cumulative = 0.0;
     double sum[3] = { 0.0, 0.0, 0.0 };
-    unsigned int bucket = 0U;
-    unsigned int cursor = 0U;
-    unsigned int channel = 0U;
+    unsigned int bucket = 0u;
+    unsigned int cursor = 0u;
+    unsigned int channel = 0u;
     int status;
 
     status = sixel_kmeans_compute_mean(samples,
@@ -1339,7 +1339,7 @@ sixel_kmeans_seed_pca(double *centers,
     if (status != 0) {
         return 1;
     }
-    status = sixel_kmeans_power_iteration(covariance, axis, 16U);
+    status = sixel_kmeans_power_iteration(covariance, axis, 16u);
     if (status != 0) {
         return 1;
     }
@@ -1350,7 +1350,7 @@ sixel_kmeans_seed_pca(double *centers,
     if (projections == NULL) {
         return 1;
     }
-    for (cursor = 0U; cursor < sample_count; ++cursor) {
+    for (cursor = 0u; cursor < sample_count; ++cursor) {
         double weight;
 
         weight = 1.0;
@@ -1358,9 +1358,9 @@ sixel_kmeans_seed_pca(double *centers,
             weight = weights[cursor];
         }
         projections[cursor].projection
-            = samples[cursor * 3U + 0U] * axis[0]
-            + samples[cursor * 3U + 1U] * axis[1]
-            + samples[cursor * 3U + 2U] * axis[2];
+            = samples[cursor * 3u + 0u] * axis[0]
+            + samples[cursor * 3u + 1u] * axis[1]
+            + samples[cursor * 3u + 2u] * axis[2];
         projections[cursor].weight = weight;
         projections[cursor].index = cursor;
     }
@@ -1370,10 +1370,10 @@ sixel_kmeans_seed_pca(double *centers,
           sixel_kmeans_projection_compare);
 
     cumulative = 0.0;
-    cursor = 0U;
-    for (bucket = 0U; bucket < k; ++bucket) {
+    cursor = 0u;
+    for (bucket = 0u; bucket < k; ++bucket) {
         bucket_start = total_weight * (double)bucket / (double)k;
-        bucket_end = total_weight * (double)(bucket + 1U)
+        bucket_end = total_weight * (double)(bucket + 1u)
             / (double)k;
         bucket_weight = 0.0;
         sum[0] = 0.0;
@@ -1395,29 +1395,29 @@ sixel_kmeans_seed_pca(double *centers,
                 continue;
             }
             bucket_weight += weight;
-            sum[0] += samples[sample_index * 3U + 0U] * weight;
-            sum[1] += samples[sample_index * 3U + 1U] * weight;
-            sum[2] += samples[sample_index * 3U + 2U] * weight;
+            sum[0] += samples[sample_index * 3u + 0u] * weight;
+            sum[1] += samples[sample_index * 3u + 1u] * weight;
+            sum[2] += samples[sample_index * 3u + 2u] * weight;
             cumulative += weight;
             ++cursor;
         }
         if (bucket_weight <= 0.0) {
             unsigned int fallback;
 
-            fallback = 0U;
-            if (cursor > 0U) {
-                fallback = projections[cursor - 1U].index;
+            fallback = 0u;
+            if (cursor > 0u) {
+                fallback = projections[cursor - 1u].index;
             }
             bucket_weight = 1.0;
-            sum[0] = samples[fallback * 3U + 0U];
-            sum[1] = samples[fallback * 3U + 1U];
-            sum[2] = samples[fallback * 3U + 2U];
+            sum[0] = samples[fallback * 3u + 0u];
+            sum[1] = samples[fallback * 3u + 1u];
+            sum[2] = samples[fallback * 3u + 2u];
         }
-        for (channel = 0U; channel < 3U; ++channel) {
-            centers[bucket * 3U + channel] = sum[channel] / bucket_weight;
+        for (channel = 0u; channel < 3u; ++channel) {
+            centers[bucket * 3u + channel] = sum[channel] / bucket_weight;
         }
         if (use_reversible || !SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat)) {
-            sixel_palette_snap_triple(&centers[bucket * 3U],
+            sixel_palette_snap_triple(&centers[bucket * 3u],
                                       use_reversible,
                                       pixelformat,
                                       SIXEL_PALETTE_SNAP_STAGE_INITIAL_SEED);
@@ -1483,21 +1483,21 @@ sixel_kmeans_seed_legacy(double *centers,
     double sample_weight;
     double random_unit;
 
-    channel = 0U;
-    index = 0U;
-    sample_index = 0U;
-    center_index = 0U;
-    replace = 0U;
-    first_index = 0U;
+    channel = 0u;
+    index = 0u;
+    sample_index = 0u;
+    center_index = 0u;
+    replace = 0u;
+    first_index = 0u;
     total_weight = 0.0;
     random_point = 0.0;
     distance = 0.0;
     diff = 0.0;
     sample_weight = 1.0;
     random_unit = 0.0;
-    replace = 0U;
+    replace = 0u;
     if (weights != NULL) {
-        for (sample_index = 0U; sample_index < sample_count; ++sample_index) {
+        for (sample_index = 0u; sample_index < sample_count; ++sample_index) {
             sample_weight = weights[sample_index];
             if (sample_weight > 0.0) {
                 total_weight += sample_weight;
@@ -1510,8 +1510,8 @@ sixel_kmeans_seed_legacy(double *centers,
                 random_unit = (double)rand() / ((double)RAND_MAX + 1.0);
             }
             random_point = random_unit * total_weight;
-            first_index = 0U;
-            while (first_index + 1U < sample_count) {
+            first_index = 0u;
+            while (first_index + 1u < sample_count) {
                 sample_weight = weights[first_index];
                 if (sample_weight > 0.0) {
                     if (random_point <= sample_weight) {
@@ -1536,21 +1536,21 @@ sixel_kmeans_seed_legacy(double *centers,
             replace = (unsigned int)((unsigned long)rand() % sample_count);
         }
     }
-    for (channel = 0U; channel < 3U; ++channel) {
-        centers[channel] = (double)samples[replace * 3U + channel];
+    for (channel = 0u; channel < 3u; ++channel) {
+        centers[channel] = (double)samples[replace * 3u + channel];
     }
-    for (sample_index = 0U; sample_index < sample_count; ++sample_index) {
+    for (sample_index = 0u; sample_index < sample_count; ++sample_index) {
         distance = 0.0;
-        for (channel = 0U; channel < 3U; ++channel) {
-            diff = (double)samples[sample_index * 3U + channel]
+        for (channel = 0u; channel < 3u; ++channel) {
+            diff = (double)samples[sample_index * 3u + channel]
                 - centers[channel];
             distance += diff * diff;
         }
         distance_cache[sample_index] = distance;
     }
-    for (center_index = 1U; center_index < k; ++center_index) {
+    for (center_index = 1u; center_index < k; ++center_index) {
         total_weight = 0.0;
-        for (sample_index = 0U; sample_index < sample_count;
+        for (sample_index = 0u; sample_index < sample_count;
                 ++sample_index) {
             sample_weight = 1.0;
             if (weights != NULL) {
@@ -1570,8 +1570,8 @@ sixel_kmeans_seed_legacy(double *centers,
             }
             random_point = random_unit * total_weight;
         }
-        sample_index = 0U;
-        while (sample_index + 1U < sample_count &&
+        sample_index = 0u;
+        while (sample_index + 1u < sample_count &&
                random_point > 0.0) {
             sample_weight = 1.0;
             if (weights != NULL) {
@@ -1582,15 +1582,15 @@ sixel_kmeans_seed_legacy(double *centers,
             }
             ++sample_index;
         }
-        for (channel = 0U; channel < 3U; ++channel) {
-            centers[center_index * 3U + channel]
-                = (double)samples[sample_index * 3U + channel];
+        for (channel = 0u; channel < 3u; ++channel) {
+            centers[center_index * 3u + channel]
+                = (double)samples[sample_index * 3u + channel];
         }
-        for (index = 0U; index < sample_count; ++index) {
+        for (index = 0u; index < sample_count; ++index) {
             distance = 0.0;
-            for (channel = 0U; channel < 3U; ++channel) {
-                diff = (double)samples[index * 3U + channel]
-                    - centers[center_index * 3U + channel];
+            for (channel = 0u; channel < 3u; ++channel) {
+                diff = (double)samples[index * 3u + channel]
+                    - centers[center_index * 3u + channel];
                 distance += diff * diff;
             }
             if (distance < distance_cache[index]) {
@@ -1628,7 +1628,7 @@ sixel_kmeans_choose_initial_centroids(double *centers,
     if (centers == NULL || samples == NULL || allocator == NULL) {
         return status;
     }
-    if (k == 0U || sample_count == 0U) {
+    if (k == 0u || sample_count == 0u) {
         return status;
     }
     if (resolved == SIXEL_PALETTE_KMEANS_INIT_PCA) {
@@ -1674,18 +1674,18 @@ sixel_kmeans_choose_initial_centroids(double *centers,
      */
     if (SIXEL_SUCCEEDED(status) &&
             (use_reversible || !SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat))) {
-        for (center_index = 0U; center_index < k; ++center_index) {
-            for (channel = 0U; channel < 3U; ++channel) {
+        for (center_index = 0u; center_index < k; ++center_index) {
+            for (channel = 0u; channel < 3u; ++channel) {
                 snapped[channel]
-                    = centers[center_index * 3U + channel];
+                    = centers[center_index * 3u + channel];
             }
             sixel_palette_snap_triple(
                 snapped,
                 use_reversible,
                 pixelformat,
                 SIXEL_PALETTE_SNAP_STAGE_INITIAL_SEED);
-            for (channel = 0U; channel < 3U; ++channel) {
-                centers[center_index * 3U + channel] = snapped[channel];
+            for (channel = 0u; channel < 3u; ++channel) {
+                centers[center_index * 3u + channel] = snapped[channel];
             }
         }
     }

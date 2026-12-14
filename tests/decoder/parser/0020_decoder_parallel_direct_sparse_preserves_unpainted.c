@@ -89,7 +89,7 @@ test_decoder_0018_direct_sparse_unpainted(
         1,
         image->palette,
         NULL,
-        0U,
+        0u,
         NULL,
         NULL);
     if (status != SIXEL_OK) {

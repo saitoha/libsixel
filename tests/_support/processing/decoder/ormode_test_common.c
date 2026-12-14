@@ -116,7 +116,7 @@ ormode_dequantize_check(char const *method, sixel_allocator_t *allocator)
     status = sixel_decoder_decode_pixels(
         decoder,
         g_ormode_dequantize_payload,
-        sizeof(g_ormode_dequantize_payload) - 1U,
+        sizeof(g_ormode_dequantize_payload) - 1u,
         &options,
         &result);
     if (SIXEL_FAILED(status)) {
@@ -143,7 +143,7 @@ ormode_dequantize_check(char const *method, sixel_allocator_t *allocator)
             goto end;
         }
     }
-    if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) == 0U) {
+    if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) == 0u) {
         fprintf(stderr, "%s: ALPHA_OPAQUE was not reported\n", method);
         goto end;
     }

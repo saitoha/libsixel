@@ -1183,7 +1183,7 @@ sixel_compat_gettimeofday(struct timeval *tv)
 #if defined(_WIN32)
     FILETIME file_time;
     ULARGE_INTEGER ticks;
-    const ULONGLONG epoch_offset = 116444736000000000ULL;
+    const ULONGLONG epoch_offset = 116444736000000000uLL;
 #elif defined(HAVE_GETTIMEOFDAY)
     /* storage not needed for this branch */
 #elif defined(HAVE_CLOCK_GETTIME)
@@ -1207,8 +1207,8 @@ sixel_compat_gettimeofday(struct timeval *tv)
         return status;
     }
     ticks.QuadPart -= epoch_offset;
-    tv->tv_sec = (long)(ticks.QuadPart / 10000000ULL);
-    tv->tv_usec = (long)((ticks.QuadPart / 10ULL) % 1000000ULL);
+    tv->tv_sec = (long)(ticks.QuadPart / 10000000uLL);
+    tv->tv_usec = (long)((ticks.QuadPart / 10uLL) % 1000000uLL);
     return 0;
 #elif defined(HAVE_GETTIMEOFDAY)
     status = gettimeofday(tv, NULL);

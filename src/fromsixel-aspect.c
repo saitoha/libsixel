@@ -34,7 +34,7 @@ sixel_aspect_enable_ormode(image_buffer_t *image,
     if (context->aspect_ormode != NULL) {
         return SIXEL_OK;
     }
-    indices = sixel_allocator_calloc(allocator, 1U, sizeof(*indices));
+    indices = sixel_allocator_calloc(allocator, 1u, sizeof(*indices));
     if (indices == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }

@@ -83,14 +83,14 @@ test_lookup_0032_delaunay_float_bulk(int argc, char **argv)
     pixels[4][0] = -FLT_MAX;
     sixel_delaunay_float_memo_key(pixels[23], key);
     slot = sixel_delaunay_float_memo_slot(key);
-    for (collision = 1; collision < 1000000U; ++collision) {
+    for (collision = 1; collision < 1000000u; ++collision) {
         pixels[24][0] = (float)collision / 1024;
         sixel_delaunay_float_memo_key(pixels[24], key);
         if (sixel_delaunay_float_memo_slot(key) == slot) {
             break;
         }
     }
-    if (collision == 1000000U) {
+    if (collision == 1000000u) {
         goto cleanup;
     }
     for (size = 0; size < 5; ++size) {

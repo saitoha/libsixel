@@ -18,17 +18,17 @@ int test_pmap_0048(int argc, char **argv)
     memset(&transform, 0, sizeof(transform));
     memset(&result, 0, sizeof(result));
     decoder = NULL;
-    status = sixel_decode_pixels_mapped(stream, sizeof(stream) - 1U, NULL,
+    status = sixel_decode_pixels_mapped(stream, sizeof(stream) - 1u, NULL,
                                         &transform, &result, NULL);
     ok = status == SIXEL_BAD_ARGUMENT && result.pixels == NULL;
     status = sixel_decode_pixels_body_mapped(
-        stream, sizeof(stream) - 1U, NULL, 0U, NULL, &transform, &result, NULL);
+        stream, sizeof(stream) - 1u, NULL, 0u, NULL, &transform, &result, NULL);
     ok &= status == SIXEL_BAD_ARGUMENT && result.pixels == NULL;
     status = sixel_decoder_new(&decoder, NULL);
     if (SIXEL_FAILED(status)) {
         return EXIT_FAILURE;
     }
-    status = sixel_decoder_decode_mapped(decoder, stream, sizeof(stream) - 1U,
+    status = sixel_decoder_decode_mapped(decoder, stream, sizeof(stream) - 1u,
                                          NULL, &transform, &result);
     ok &= status == SIXEL_BAD_ARGUMENT && result.pixels == NULL;
     sixel_decoder_unref(decoder);

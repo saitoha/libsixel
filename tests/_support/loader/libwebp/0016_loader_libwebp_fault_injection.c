@@ -294,7 +294,7 @@ webpfi_sixel_allocator_malloc(sixel_allocator_t *allocator, size_t nbytes)
  * EXIF rotation behavior, so the shims preserve callback sequencing and WebP
  * signature checks while leaving unrelated features inert.
  */
-#define SIXEL_TESTONLY_LOADER_TIMELINE_CB_MAGIC 0x534c544dU
+#define SIXEL_TESTONLY_LOADER_TIMELINE_CB_MAGIC 0x534c544du
 
 static void
 testonly_sixel_trace_topic_message(char const *topic, char const *format, ...)

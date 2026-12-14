@@ -184,13 +184,13 @@ sixel_palette_reversible_tuple(sample *tuple_values,
     double components[3];
     unsigned int plane;
 
-    if (tuple_values == NULL || depth == 0U) {
+    if (tuple_values == NULL || depth == 0u) {
         return;
     }
-    for (plane = 0U; plane < 3U; ++plane) {
+    for (plane = 0u; plane < 3u; ++plane) {
         components[plane] = 0.0;
     }
-    for (plane = 0U; plane < depth && plane < 3U; ++plane) {
+    for (plane = 0u; plane < depth && plane < 3u; ++plane) {
         if (SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat)) {
             /* Typed histograms use zero-origin, nominal-span scaling. */
             components[plane] = tuple_values[plane] / 255.0
@@ -204,7 +204,7 @@ sixel_palette_reversible_tuple(sample *tuple_values,
                               1,
                               pixelformat,
                               SIXEL_PALETTE_SNAP_STAGE_QUANTIZER_ITER);
-    for (plane = 0U; plane < depth && plane < 3U; ++plane) {
+    for (plane = 0u; plane < depth && plane < 3u; ++plane) {
         if (SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat)) {
             tuple_values[plane] = components[plane] * 255.0
                 / sixel_pixelformat_float_channel_range(
@@ -314,54 +314,54 @@ sixel_pca_select_weighted_median(struct sixel_pca_sort_entry cache[],
     struct sixel_pca_sort_entry pivot;
     int cmp;
 
-    left = 0U;
+    left = 0u;
     right = boxSize;
-    lt = 0U;
-    gt = 0U;
-    i = 0U;
-    less_count = 0U;
-    equal_count = 0U;
-    prefix_count = 0U;
+    lt = 0u;
+    gt = 0u;
+    i = 0u;
+    less_count = 0u;
+    equal_count = 0u;
+    prefix_count = 0u;
     target = half;
-    index = 0U;
-    lower = 0U;
-    less_weight = 0U;
-    equal_weight = 0U;
-    prefix_weight = 0U;
-    iteration_limit = 0U;
-    weight = 0U;
+    index = 0u;
+    lower = 0u;
+    less_weight = 0u;
+    equal_weight = 0u;
+    prefix_weight = 0u;
+    iteration_limit = 0u;
+    weight = 0u;
     pivot.entry = NULL;
     pivot.key = 0.0;
     cmp = 0;
 
     if (medianIndex == NULL || lowerSum == NULL || cache == NULL
-            || boxSize == 0U) {
+            || boxSize == 0u) {
         if (medianIndex != NULL) {
-            *medianIndex = 0U;
+            *medianIndex = 0u;
         }
         if (lowerSum != NULL) {
-            *lowerSum = 0U;
+            *lowerSum = 0u;
         }
         return;
     }
-    if (boxSize == 1U) {
-        *medianIndex = 1U;
-        *lowerSum = cache[0U].weight;
+    if (boxSize == 1u) {
+        *medianIndex = 1u;
+        *lowerSum = cache[0u].weight;
         return;
     }
-    if (target == 0U) {
-        target = 1U;
+    if (target == 0u) {
+        target = 1u;
     }
-    iteration_limit = boxSize * 8U + 32U;
+    iteration_limit = boxSize * 8u + 32u;
 
-    while (left < right && iteration_limit > 0U) {
+    while (left < right && iteration_limit > 0u) {
         if (prefix_weight >= target) {
             *medianIndex = prefix_count;
             *lowerSum = prefix_weight;
             return;
         }
         --iteration_limit;
-        pivot = cache[left + (right - left) / 2U];
+        pivot = cache[left + (right - left) / 2u];
         lt = left;
         gt = right;
         i = left;
@@ -382,17 +382,17 @@ sixel_pca_select_weighted_median(struct sixel_pca_sort_entry cache[],
         }
         less_count = lt - left;
         equal_count = gt - lt;
-        less_weight = 0U;
+        less_weight = 0u;
         for (i = left; i < lt; ++i) {
             less_weight += cache[i].weight;
         }
-        if (less_count > 0U && prefix_weight + less_weight >= target) {
+        if (less_count > 0u && prefix_weight + less_weight >= target) {
             right = lt;
             continue;
         }
         lower = prefix_weight + less_weight;
         index = prefix_count + less_count;
-        equal_weight = 0U;
+        equal_weight = 0u;
         for (i = lt; i < gt; ++i) {
             weight = cache[i].weight;
             equal_weight += weight;
@@ -416,9 +416,9 @@ sixel_pca_select_weighted_median(struct sixel_pca_sort_entry cache[],
           boxSize,
           sizeof(struct sixel_pca_sort_entry),
           compareplanePcaCached);
-    index = 1U;
-    lower = cache[0U].weight;
-    while (index < boxSize - 1U && lower < target) {
+    index = 1u;
+    lower = cache[0u].weight;
+    while (index < boxSize - 1u && lower < target) {
         lower += cache[index].weight;
         ++index;
     }
@@ -438,7 +438,7 @@ compareplane_lexicographic(sixel_heckbert_tuple_t const *lhs,
     if (lhs == NULL || rhs == NULL) {
         return 0;
     }
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         lhs_value = lhs->components[plane];
         rhs_value = rhs->components[plane];
         if (lhs_value < rhs_value) {
@@ -473,7 +473,7 @@ compareplanePca(const void *arg1, const void *arg2)
 
     lhs = 0.0;
     rhs = 0.0;
-    for (plane = 0U; plane < compareplanePcaDimensions; ++plane) {
+    for (plane = 0u; plane < compareplanePcaDimensions; ++plane) {
         lhs += (double)(*comparandPP)->components[plane]
                * compareplanePcaAxis[plane];
         rhs += (double)(*comparatorPP)->components[plane]
@@ -570,40 +570,40 @@ sixel_palette_heckbert_reposition_box(boxVector bv,
     unsigned int middle;
     struct box moved;
 
-    if (bv == NULL || count < 2U || index >= count) {
+    if (bv == NULL || count < 2u || index >= count) {
         return;
     }
     /* The other boxes are in sumcompare order, and box indices differ, so
      * the order is total: binary search finds the slot the former stepwise
      * swaps reached, and one memmove shifts the boxes in between. */
     moved = bv[index];
-    if (index > 0U && sumcompare(&bv[index - 1U], &moved) > 0) {
-        low = 0U;
-        high = index - 1U;
+    if (index > 0u && sumcompare(&bv[index - 1u], &moved) > 0) {
+        low = 0u;
+        high = index - 1u;
         while (low < high) {
-            middle = low + (high - low) / 2U;
+            middle = low + (high - low) / 2u;
             if (sumcompare(&bv[middle], &moved) > 0) {
                 high = middle;
             } else {
-                low = middle + 1U;
+                low = middle + 1u;
             }
         }
-        memmove(&bv[low + 1U], &bv[low], (index - low) * sizeof(*bv));
+        memmove(&bv[low + 1u], &bv[low], (index - low) * sizeof(*bv));
         bv[low] = moved;
         return;
     }
-    if (index + 1U < count && sumcompare(&moved, &bv[index + 1U]) > 0) {
-        low = index + 1U;
-        high = count - 1U;
+    if (index + 1u < count && sumcompare(&moved, &bv[index + 1u]) > 0) {
+        low = index + 1u;
+        high = count - 1u;
         while (low < high) {
-            middle = low + (high - low + 1U) / 2U;
+            middle = low + (high - low + 1u) / 2u;
             if (sumcompare(&moved, &bv[middle]) > 0) {
                 low = middle;
             } else {
-                high = middle - 1U;
+                high = middle - 1u;
             }
         }
-        memmove(&bv[index], &bv[index + 1U], (low - index) * sizeof(*bv));
+        memmove(&bv[index], &bv[index + 1u], (low - index) * sizeof(*bv));
         bv[low] = moved;
     }
 }
@@ -619,17 +619,17 @@ newColorMap(unsigned int newcolors,
 
     status = SIXEL_FALSE;
     colormap.preserve_extended = 0;
-    colormap.size = 0U;
+    colormap.size = 0u;
     status = sixel_heckbert_alloc_table(&colormap.table, depth, newcolors,
                                        allocator);
     if (SIXEL_FAILED(status)) {
         return colormap;
     }
     if (colormap.table != NULL) {
-        for (i = 0U; i < newcolors; ++i) {
+        for (i = 0u; i < newcolors; ++i) {
             unsigned int plane;
 
-            for (plane = 0U; plane < depth; ++plane) {
+            for (plane = 0u; plane < depth; ++plane) {
                 colormap.table[i]->components[plane] = 0;
             }
         }
@@ -656,7 +656,7 @@ newBoxVector(unsigned int colors,
         return NULL;
     }
 
-    bv[0].ind = 0U;
+    bv[0].ind = 0u;
     bv[0].colors = colors;
     bv[0].sum = sum;
     bv[0].priority = (double)sum;
@@ -670,11 +670,11 @@ sixel_palette_heckbert_entry_weight(sixel_heckbert_tuple_t const *entry)
     unsigned long weight;
 
     if (entry == NULL) {
-        return 1U;
+        return 1u;
     }
     weight = entry->value;
-    if (weight == 0UL) {
-        return 1U;
+    if (weight == 0uL) {
+        return 1u;
     }
     if (weight > (unsigned long)UINT_MAX) {
         return UINT_MAX;
@@ -715,12 +715,12 @@ findBoxBoundariesAndWeightNeon3(tupletable2 const colorfreqtable,
     entry = colorfreqtable.table[boxStart];
     low_min = low_max = vld1q_f64(entry->components);
     high_min = high_max = entry->components[2];
-    weight = 0UL;
+    weight = 0uL;
     if (axis_count != NULL) {
-        memset(axis_count, 0, 3U * sizeof(axis_count[0]));
+        memset(axis_count, 0, 3u * sizeof(axis_count[0]));
     }
-    last_bin = vdupq_n_u64(sixel_palette_heckbert_axis_bins - 1U);
-    for (i = 0U; i < boxSize; ++i) {
+    last_bin = vdupq_n_u64(sixel_palette_heckbert_axis_bins - 1u);
+    for (i = 0u; i < boxSize; ++i) {
         entry = colorfreqtable.table[boxStart + i];
         weight += (unsigned long)sixel_palette_heckbert_entry_weight(entry);
         low = vld1q_f64(entry->components);
@@ -734,11 +734,11 @@ findBoxBoundariesAndWeightNeon3(tupletable2 const colorfreqtable,
             bins = vbslq_u64(vcgtq_u64(bins, last_bin), last_bin, bins);
             high_bin = (unsigned int)value;
             if (high_bin >= sixel_palette_heckbert_axis_bins) {
-                high_bin = sixel_palette_heckbert_axis_bins - 1U;
+                high_bin = sixel_palette_heckbert_axis_bins - 1u;
             }
-            axis_count[0][vgetq_lane_u64(bins, 0)] += 1U;
-            axis_count[1][vgetq_lane_u64(bins, 1)] += 1U;
-            axis_count[2][high_bin] += 1U;
+            axis_count[0][vgetq_lane_u64(bins, 0)] += 1u;
+            axis_count[1][vgetq_lane_u64(bins, 1)] += 1u;
+            axis_count[2][high_bin] += 1u;
         }
     }
     vst1q_f64(minval, low_min);
@@ -781,12 +781,12 @@ findBoxBoundariesAndWeightAvx2(tupletable2 const colorfreqtable,
     mask = _mm256_set_epi64x(0, -1, -1, -1);
     entry = colorfreqtable.table[boxStart];
     low = high = _mm256_maskload_pd(entry->components, mask);
-    last_bin = _mm256_set1_pd(sixel_palette_heckbert_axis_bins - 1U);
-    weight = 0UL;
+    last_bin = _mm256_set1_pd(sixel_palette_heckbert_axis_bins - 1u);
+    weight = 0uL;
     if (axis_count != NULL) {
-        memset(axis_count, 0, 3U * sizeof(axis_count[0]));
+        memset(axis_count, 0, 3u * sizeof(axis_count[0]));
     }
-    for (i = 0U; i < boxSize; ++i) {
+    for (i = 0u; i < boxSize; ++i) {
         entry = colorfreqtable.table[boxStart + i];
         weight += (unsigned long)sixel_palette_heckbert_entry_weight(entry);
         value = _mm256_maskload_pd(entry->components, mask);
@@ -796,9 +796,9 @@ findBoxBoundariesAndWeightAvx2(tupletable2 const colorfreqtable,
             _mm256_cmp_pd(value, high, _CMP_GT_OQ));
         if (axis_count != NULL) {
             bins = _mm256_cvttpd_epi32(_mm256_min_pd(value, last_bin));
-            axis_count[0][_mm_cvtsi128_si32(bins)] += 1U;
-            axis_count[1][_mm_extract_epi32(bins, 1)] += 1U;
-            axis_count[2][_mm_extract_epi32(bins, 2)] += 1U;
+            axis_count[0][_mm_cvtsi128_si32(bins)] += 1u;
+            axis_count[1][_mm_extract_epi32(bins, 1)] += 1u;
+            axis_count[2][_mm_extract_epi32(bins, 2)] += 1u;
         }
     }
     _mm256_maskstore_pd(minval, mask, low);
@@ -833,7 +833,7 @@ findBoxBoundariesAndWeight(tupletable2 const colorfreqtable,
     sample value;
 
 #if SIXEL_SIMD_AVX2
-    if (depth == 3U
+    if (depth == 3u
             && sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_AVX2) {
         findBoxBoundariesAndWeightAvx2(colorfreqtable, boxStart, boxSize,
             minval, maxval, total_weight, axis_count);
@@ -841,35 +841,35 @@ findBoxBoundariesAndWeight(tupletable2 const colorfreqtable,
     }
 #endif
 #if SIXEL_SIMD_NEON_A64
-    if (depth == 3U) {
+    if (depth == 3u) {
         findBoxBoundariesAndWeightNeon3(colorfreqtable, boxStart, boxSize,
                                         minval, maxval, total_weight,
                                         axis_count);
         return;
     }
 #endif
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         minval[plane] = colorfreqtable.table[boxStart]->components[plane];
         maxval[plane] = minval[plane];
     }
     if (total_weight != NULL) {
-        *total_weight = 0UL;
+        *total_weight = 0uL;
     }
     if (axis_count != NULL) {
-        for (plane = 0U; plane < depth; ++plane) {
-            for (i = 0U; i < sixel_palette_heckbert_axis_bins; ++i) {
-                axis_count[plane][i] = 0U;
+        for (plane = 0u; plane < depth; ++plane) {
+            for (i = 0u; i < sixel_palette_heckbert_axis_bins; ++i) {
+                axis_count[plane][i] = 0u;
             }
         }
     }
 
-    for (i = 0U; i < boxSize; ++i) {
+    for (i = 0u; i < boxSize; ++i) {
         entry = colorfreqtable.table[boxStart + i];
         if (total_weight != NULL) {
             weight = sixel_palette_heckbert_entry_weight(entry);
             *total_weight += (unsigned long)weight;
         }
-        for (plane = 0U; plane < depth; ++plane) {
+        for (plane = 0u; plane < depth; ++plane) {
             value = entry->components[plane];
             if (value < minval[plane]) {
                 minval[plane] = value;
@@ -880,9 +880,9 @@ findBoxBoundariesAndWeight(tupletable2 const colorfreqtable,
             if (axis_count != NULL) {
                 axis_value = (unsigned int)value;
                 if (axis_value >= sixel_palette_heckbert_axis_bins) {
-                    axis_value = sixel_palette_heckbert_axis_bins - 1U;
+                    axis_value = sixel_palette_heckbert_axis_bins - 1u;
                 }
-                axis_count[plane][axis_value] += 1U;
+                axis_count[plane][axis_value] += 1u;
             }
         }
     }
@@ -903,11 +903,11 @@ sortAxisFractions(tupletable entries, unsigned int count, unsigned int axis)
     sixel_heckbert_tuple_t *entry;
     int differs;
 
-    if (count < 2U) {
+    if (count < 2u) {
         return;
     }
     differs = 0;
-    for (i = 1U; i < count; ++i) {
+    for (i = 1u; i < count; ++i) {
         if (entries[i]->components[axis] != entries[0]->components[axis]) {
             differs = 1;
             break;
@@ -916,10 +916,10 @@ sortAxisFractions(tupletable entries, unsigned int count, unsigned int axis)
     if (!differs) {
         return;
     }
-    start = count / 2U;
+    start = count / 2u;
     end = count;
-    while (end > 1U) {
-        if (start > 0U) {
+    while (end > 1u) {
+        if (start > 0u) {
             --start;
             entry = entries[start];
         } else {
@@ -928,10 +928,10 @@ sortAxisFractions(tupletable entries, unsigned int count, unsigned int axis)
             entries[end] = entries[0];
         }
         root = start;
-        while (root < end / 2U) {
-            child = root * 2U + 1U;
-            if (child + 1U < end && entries[child]->components[axis]
-                    < entries[child + 1U]->components[axis]) {
+        while (root < end / 2u) {
+            child = root * 2u + 1u;
+            if (child + 1u < end && entries[child]->components[axis]
+                    < entries[child + 1u]->components[axis]) {
                 ++child;
             }
             if (entry->components[axis] >= entries[child]->components[axis]) {
@@ -984,18 +984,18 @@ sortBoxByAxisBuckets(tupletable2 const colorfreqtable,
             "Internal error: invalid split axis in sortBoxByAxisBuckets.");
         return SIXEL_BAD_ARGUMENT;
     }
-    for (bucket = 0U; bucket < sixel_palette_heckbert_axis_bins; ++bucket) {
-        bucket_count[bucket] = 0U;
-        bucket_next[bucket] = 0U;
-        bucket_end[bucket] = 0U;
+    for (bucket = 0u; bucket < sixel_palette_heckbert_axis_bins; ++bucket) {
+        bucket_count[bucket] = 0u;
+        bucket_next[bucket] = 0u;
+        bucket_end[bucket] = 0u;
     }
     /* Read each bucket once. The permutation below then moves the keys with
      * the entries instead of loading every entry again. */
-    for (index = 0U; index < boxSize; ++index) {
+    for (index = 0u; index < boxSize; ++index) {
         entry = colorfreqtable.table[boxStart + index];
         axis_value = (unsigned int)entry->components[axis];
         if (axis_value >= sixel_palette_heckbert_axis_bins) {
-            axis_value = sixel_palette_heckbert_axis_bins - 1U;
+            axis_value = sixel_palette_heckbert_axis_bins - 1u;
         }
         keys[index] = (unsigned char)axis_value;
     }
@@ -1004,20 +1004,20 @@ sortBoxByAxisBuckets(tupletable2 const colorfreqtable,
         min_bucket = (unsigned int)minval[axis];
         max_bucket = (unsigned int)maxval[axis];
         if (min_bucket >= sixel_palette_heckbert_axis_bins) {
-            min_bucket = sixel_palette_heckbert_axis_bins - 1U;
+            min_bucket = sixel_palette_heckbert_axis_bins - 1u;
         }
         if (max_bucket >= sixel_palette_heckbert_axis_bins) {
-            max_bucket = sixel_palette_heckbert_axis_bins - 1U;
+            max_bucket = sixel_palette_heckbert_axis_bins - 1u;
         }
         for (bucket = min_bucket; bucket <= max_bucket; ++bucket) {
             bucket_count[bucket] = axis_count[axis][bucket];
         }
     } else {
-        min_bucket = sixel_palette_heckbert_axis_bins - 1U;
-        max_bucket = 0U;
-        for (index = 0U; index < boxSize; ++index) {
+        min_bucket = sixel_palette_heckbert_axis_bins - 1u;
+        max_bucket = 0u;
+        for (index = 0u; index < boxSize; ++index) {
             axis_value = keys[index];
-            bucket_count[axis_value] += 1U;
+            bucket_count[axis_value] += 1u;
             if (axis_value < min_bucket) {
                 min_bucket = axis_value;
             }
@@ -1026,7 +1026,7 @@ sortBoxByAxisBuckets(tupletable2 const colorfreqtable,
             }
         }
     }
-    if (boxSize < 2U) {
+    if (boxSize < 2u) {
         return SIXEL_OK;
     }
 
@@ -1042,7 +1042,7 @@ sortBoxByAxisBuckets(tupletable2 const colorfreqtable,
             index = bucket_next[bucket];
             key = keys[index - boxStart];
             if (key == bucket) {
-                bucket_next[bucket] += 1U;
+                bucket_next[bucket] += 1u;
                 continue;
             }
             target = bucket_next[key];
@@ -1051,7 +1051,7 @@ sortBoxByAxisBuckets(tupletable2 const colorfreqtable,
             colorfreqtable.table[index] = entry;
             keys[index - boxStart] = keys[target - boxStart];
             keys[target - boxStart] = key;
-            bucket_next[key] += 1U;
+            bucket_next[key] += 1u;
         }
     }
 
@@ -1094,7 +1094,7 @@ sixel_heckbert_axis_weights(int pixelformat, int method,
         }
     }
     maximum = 0.0;
-    for (plane = 0U; plane < 3U; ++plane) {
+    for (plane = 0u; plane < 3u; ++plane) {
         ranges[plane] = SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat)
             ? sixel_pixelformat_float_channel_range(pixelformat, (int)plane)
             : 1.0;
@@ -1105,7 +1105,7 @@ sixel_heckbert_axis_weights(int pixelformat, int method,
             maximum = ratios[plane];
         }
     }
-    for (plane = 0U; plane < 3U; ++plane) {
+    for (plane = 0u; plane < 3u; ++plane) {
         weights[plane] = ratios[plane] / maximum * ranges[plane];
     }
     /* Keep RGB luminosity multiplication bit-identical to its legacy form. */
@@ -1125,9 +1125,9 @@ largestByWeights(sample minval[], sample maxval[], unsigned int depth,
     double largest;
     double spread;
 
-    largest_dimension = 0U;
+    largest_dimension = 0u;
     largest = 0.0;
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         spread = (maxval[plane] - minval[plane]) * weights[plane];
         if (spread > largest) {
             largest_dimension = plane;
@@ -1173,7 +1173,7 @@ computePcaAxis(tupletable2 const colorfreqtable,
     sixel_heckbert_tuple_t *entry;
     double weight;
 
-    dims = depth < 3U ? depth : 3U;
+    dims = depth < 3u ? depth : 3u;
     weight_sum = 0.0;
     alignment = 0.0;
     variance_total = 0.0;
@@ -1181,17 +1181,17 @@ computePcaAxis(tupletable2 const colorfreqtable,
     normalized_second = 0.0;
     cov_value = 0.0;
     projected = 0.0;
-    for (plane = 0U; plane < 3U; ++plane) {
+    for (plane = 0u; plane < 3u; ++plane) {
         mean[plane] = 0.0;
         tuple_value[plane] = 0.0;
         vec[plane] = (plane < dims) ? 1.0 : 0.0;
         axis[plane] = 0.0;
-        for (other = 0U; other < 3U; ++other) {
+        for (other = 0u; other < 3u; ++other) {
             cov[plane][other] = 0.0;
             second_moment[plane][other] = 0.0;
         }
     }
-    if (dims == 0U || boxSize < 2U) {
+    if (dims == 0u || boxSize < 2u) {
         return 0;
     }
 
@@ -1200,18 +1200,18 @@ computePcaAxis(tupletable2 const colorfreqtable,
      * Native tuples add a centered covariance pass below: subtracting large,
      * nearly equal moments can erase a small but meaningful spread.
      */
-    for (i = 0U; i < boxSize; ++i) {
+    for (i = 0u; i < boxSize; ++i) {
         entry = colorfreqtable.table[boxStart + i];
         weight = (double)entry->value;
         if (weight == 0.0) {
             weight = 1.0;
         }
         weight_sum += weight;
-        for (plane = 0U; plane < dims; ++plane) {
+        for (plane = 0u; plane < dims; ++plane) {
             tuple_value[plane] = (double)entry->components[plane];
             mean[plane] += weight * tuple_value[plane];
         }
-        for (plane = 0U; plane < dims; ++plane) {
+        for (plane = 0u; plane < dims; ++plane) {
             for (other = plane; other < dims; ++other) {
                 second_moment[plane][other]
                     += weight * tuple_value[plane] * tuple_value[other];
@@ -1221,18 +1221,18 @@ computePcaAxis(tupletable2 const colorfreqtable,
     if (weight_sum <= 0.0) {
         return 0;
     }
-    for (plane = 0U; plane < dims; ++plane) {
+    for (plane = 0u; plane < dims; ++plane) {
         mean[plane] /= weight_sum;
     }
     if (colorfreqtable.preserve_extended) {
         memset(second_moment, 0, sizeof(second_moment));
-        for (i = 0U; i < boxSize; ++i) {
+        for (i = 0u; i < boxSize; ++i) {
             entry = colorfreqtable.table[boxStart + i];
             weight = (double)entry->value;
-            for (plane = 0U; plane < dims; ++plane) {
+            for (plane = 0u; plane < dims; ++plane) {
                 tuple_value[plane] = entry->components[plane] - mean[plane];
             }
-            for (plane = 0U; plane < dims; ++plane) {
+            for (plane = 0u; plane < dims; ++plane) {
                 for (other = plane; other < dims; ++other) {
                     second_moment[plane][other] += weight
                         * tuple_value[plane] * tuple_value[other];
@@ -1240,7 +1240,7 @@ computePcaAxis(tupletable2 const colorfreqtable,
             }
         }
     }
-    for (plane = 0U; plane < dims; ++plane) {
+    for (plane = 0u; plane < dims; ++plane) {
         for (other = plane; other < dims; ++other) {
             normalized_second = second_moment[plane][other] / weight_sum;
             cov_value = colorfreqtable.preserve_extended ? normalized_second
@@ -1257,17 +1257,17 @@ computePcaAxis(tupletable2 const colorfreqtable,
         return 0;
     }
 
-    for (iter = 0U; iter < 12U; ++iter) {
-        for (plane = 0U; plane < 3U; ++plane) {
+    for (iter = 0u; iter < 12u; ++iter) {
+        for (plane = 0u; plane < 3u; ++plane) {
             next[plane] = 0.0;
         }
-        for (plane = 0U; plane < dims; ++plane) {
-            for (other = 0U; other < dims; ++other) {
+        for (plane = 0u; plane < dims; ++plane) {
+            for (other = 0u; other < dims; ++other) {
                 next[plane] += cov[plane][other] * vec[other];
             }
         }
         norm = 0.0;
-        for (plane = 0U; plane < dims; ++plane) {
+        for (plane = 0u; plane < dims; ++plane) {
             norm += next[plane] * next[plane];
         }
         norm = sqrt(norm);
@@ -1275,14 +1275,14 @@ computePcaAxis(tupletable2 const colorfreqtable,
             return 0;
         }
         alignment = 0.0;
-        for (plane = 0U; plane < dims; ++plane) {
+        for (plane = 0u; plane < dims; ++plane) {
             next[plane] /= norm;
             alignment += next[plane] * vec[plane];
         }
         if (alignment < 0.0) {
             alignment = -alignment;
         }
-        for (plane = 0U; plane < 3U; ++plane) {
+        for (plane = 0u; plane < 3u; ++plane) {
             vec[plane] = (plane < dims) ? next[plane] : 0.0;
         }
         if (1.0 - alignment <= 1.0e-6) {
@@ -1290,9 +1290,9 @@ computePcaAxis(tupletable2 const colorfreqtable,
         }
     }
     lambda = 0.0;
-    for (plane = 0U; plane < dims; ++plane) {
+    for (plane = 0u; plane < dims; ++plane) {
         projected = 0.0;
-        for (other = 0U; other < dims; ++other) {
+        for (other = 0u; other < dims; ++other) {
             projected += cov[plane][other] * vec[other];
         }
         lambda += vec[plane] * projected;
@@ -1301,14 +1301,14 @@ computePcaAxis(tupletable2 const colorfreqtable,
         return 0;
     }
     norm = 0.0;
-    for (plane = 0U; plane < dims; ++plane) {
+    for (plane = 0u; plane < dims; ++plane) {
         norm += vec[plane] * vec[plane];
     }
     norm = sqrt(norm);
     if (norm <= 0.0) {
         return 0;
     }
-    for (plane = 0U; plane < 3U; ++plane) {
+    for (plane = 0u; plane < 3u; ++plane) {
         axis[plane] = vec[plane] / norm;
     }
     if (explained != NULL && variance_total > 0.0) {
@@ -1341,8 +1341,8 @@ sortBoxByPcaProjection(tupletable2 const colorfreqtable,
 
     cache = NULL;
     owned_cache = NULL;
-    i = 0U;
-    plane = 0U;
+    i = 0u;
+    plane = 0u;
     entry = NULL;
     key = 0.0;
     if (workspace != NULL && workspace_capacity >= boxSize) {
@@ -1357,10 +1357,10 @@ sortBoxByPcaProjection(tupletable2 const colorfreqtable,
     }
 
     compareplaneTieDepth = depth;
-    for (i = 0U; i < boxSize; ++i) {
+    for (i = 0u; i < boxSize; ++i) {
         entry = colorfreqtable.table[boxStart + i];
         key = 0.0;
-        for (plane = 0U; plane < dimensions; ++plane) {
+        for (plane = 0u; plane < dimensions; ++plane) {
             key += (double)entry->components[plane] * axis[plane];
         }
         cache[i].entry = entry;
@@ -1371,7 +1371,7 @@ sortBoxByPcaProjection(tupletable2 const colorfreqtable,
           boxSize,
           sizeof(struct sixel_pca_sort_entry),
           compareplanePcaCached);
-    for (i = 0U; i < boxSize; ++i) {
+    for (i = 0u; i < boxSize; ++i) {
         colorfreqtable.table[boxStart + i] = cache[i].entry;
     }
     free(owned_cache);
@@ -1408,22 +1408,22 @@ partitionBoxByPcaMedian(tupletable2 const colorfreqtable,
 
     cache = NULL;
     owned_cache = NULL;
-    i = 0U;
-    plane = 0U;
+    i = 0u;
+    plane = 0u;
     entry = NULL;
     key = 0.0;
-    index = 0U;
-    lower = 0U;
+    index = 0u;
+    lower = 0u;
     if (medianIndex == NULL || lowerSum == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (boxSize == 0U) {
-        *medianIndex = 0U;
-        *lowerSum = 0U;
+    if (boxSize == 0u) {
+        *medianIndex = 0u;
+        *lowerSum = 0u;
         return SIXEL_OK;
     }
-    if (boxSize == 1U) {
-        *medianIndex = 1U;
+    if (boxSize == 1u) {
+        *medianIndex = 1u;
         *lowerSum = sixel_palette_heckbert_entry_weight(
             colorfreqtable.table[boxStart]);
         return SIXEL_OK;
@@ -1440,10 +1440,10 @@ partitionBoxByPcaMedian(tupletable2 const colorfreqtable,
     }
 
     compareplaneTieDepth = depth;
-    for (i = 0U; i < boxSize; ++i) {
+    for (i = 0u; i < boxSize; ++i) {
         entry = colorfreqtable.table[boxStart + i];
         key = 0.0;
-        for (plane = 0U; plane < dimensions; ++plane) {
+        for (plane = 0u; plane < dimensions; ++plane) {
             key += (double)entry->components[plane] * axis[plane];
         }
         cache[i].entry = entry;
@@ -1452,21 +1452,21 @@ partitionBoxByPcaMedian(tupletable2 const colorfreqtable,
     }
     sixel_pca_select_weighted_median(cache,
                                      boxSize,
-                                     sum / 2U,
+                                     sum / 2u,
                                      medianIndex,
                                      lowerSum);
     index = *medianIndex;
-    if (index == 0U) {
-        index = 1U;
+    if (index == 0u) {
+        index = 1u;
     }
     if (index >= boxSize) {
-        index = boxSize - 1U;
+        index = boxSize - 1u;
     }
-    lower = 0U;
-    for (i = 0U; i < index; ++i) {
+    lower = 0u;
+    for (i = 0u; i < index; ++i) {
         lower += cache[i].weight;
     }
-    for (i = 0U; i < boxSize; ++i) {
+    for (i = 0u; i < boxSize; ++i) {
         colorfreqtable.table[boxStart + i] = cache[i].entry;
     }
     if (owned_cache != NULL) {
@@ -1494,10 +1494,10 @@ centerBox(unsigned int boxStart,
     sample v;
     unsigned int i;
 
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         minval = colorfreqtable.table[boxStart]->components[plane];
         maxval = minval;
-        for (i = 1U; i < boxSize; ++i) {
+        for (i = 1u; i < boxSize; ++i) {
             v = colorfreqtable.table[boxStart + i]->components[plane];
             if (v < minval) {
                 minval = v;
@@ -1524,16 +1524,16 @@ averageColors(unsigned int boxStart,
     sample sum;
     unsigned int i;
 
-    if (boxSize == 0U) {
-        for (plane = 0U; plane < depth; ++plane) {
+    if (boxSize == 0u) {
+        for (plane = 0u; plane < depth; ++plane) {
             newTuple[plane] = 0;
         }
         return;
     }
 
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         sum = 0;
-        for (i = 0U; i < boxSize; ++i) {
+        for (i = 0u; i < boxSize; ++i) {
             sum += colorfreqtable.table[boxStart + i]->components[plane];
         }
         newTuple[plane] = sum / boxSize;
@@ -1555,18 +1555,18 @@ averagePixels(unsigned int boxStart,
     unsigned int i;
     sample sum;
 
-    n = 0U;
-    for (i = 0U; i < boxSize; ++i) {
+    n = 0u;
+    for (i = 0u; i < boxSize; ++i) {
         n += (unsigned int)colorfreqtable.table[boxStart + i]->value;
     }
 
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         sum = 0;
-        for (i = 0U; i < boxSize; ++i) {
+        for (i = 0u; i < boxSize; ++i) {
             sum += colorfreqtable.table[boxStart + i]->components[plane]
                 * (unsigned int)colorfreqtable.table[boxStart + i]->value;
         }
-        if (n != 0U) {
+        if (n != 0u) {
             newTuple[plane] = sum / n;
             if (!colorfreqtable.preserve_extended) {
                 newTuple[plane] = floor(newTuple[plane] + 0.5);
@@ -1592,11 +1592,11 @@ colormapFromBv(unsigned int newcolors,
     unsigned int bi;
 
     colormap = newColorMap(newcolors, depth, allocator);
-    if (colormap.size == 0U) {
+    if (colormap.size == 0u) {
         return colormap;
     }
 
-    for (bi = 0U; bi < boxes; ++bi) {
+    for (bi = 0u; bi < boxes; ++bi) {
         switch (methodForRep) {
         case SIXEL_REP_AUTO:
         case SIXEL_REP_CENTER_BOX:
@@ -1694,7 +1694,7 @@ force_palette_completion(tupletable2 *colormapP,
         goto end;
     }
 
-    if (colorfreqtable.size > 0U) {
+    if (colorfreqtable.size > 0u) {
         order = (unsigned int *)sixel_allocator_malloc(
             allocator,
             colorfreqtable.size * sizeof(unsigned int));
@@ -1702,7 +1702,7 @@ force_palette_completion(tupletable2 *colormapP,
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
-        for (candidate = 0U; candidate < colorfreqtable.size; ++candidate) {
+        for (candidate = 0u; candidate < colorfreqtable.size; ++candidate) {
             order[candidate] = candidate;
         }
         force_palette_source = &colorfreqtable;
@@ -1713,15 +1713,15 @@ force_palette_completion(tupletable2 *colormapP,
         force_palette_source = NULL;
     }
 
-    for (fill = 0U; fill < current; ++fill) {
+    for (fill = 0u; fill < current; ++fill) {
         new_table[fill]->value = colormapP->table[fill]->value;
-        for (plane = 0U; plane < depth; ++plane) {
+        for (plane = 0u; plane < depth; ++plane) {
             new_table[fill]->components[plane]
                 = colormapP->table[fill]->components[plane];
         }
     }
 
-    candidate = 0U;
+    candidate = 0u;
     fill = current;
     if (order != NULL) {
         while (fill < reqColors && candidate < colorfreqtable.size) {
@@ -1729,7 +1729,7 @@ force_palette_completion(tupletable2 *colormapP,
 
             index = order[candidate];
             new_table[fill]->value = colorfreqtable.table[index]->value;
-            for (plane = 0U; plane < depth; ++plane) {
+            for (plane = 0u; plane < depth; ++plane) {
                 new_table[fill]->components[plane]
                     = colorfreqtable.table[index]->components[plane];
             }
@@ -1738,25 +1738,25 @@ force_palette_completion(tupletable2 *colormapP,
         }
     }
 
-    if (fill < reqColors && fill == 0U) {
-        new_table[fill]->value = 0U;
-        for (plane = 0U; plane < depth; ++plane) {
-            new_table[fill]->components[plane] = 0U;
+    if (fill < reqColors && fill == 0u) {
+        new_table[fill]->value = 0u;
+        for (plane = 0u; plane < depth; ++plane) {
+            new_table[fill]->components[plane] = 0u;
         }
         ++fill;
     }
 
-    source = 0U;
+    source = 0u;
     while (fill < reqColors) {
         new_table[fill]->value = new_table[source]->value;
-        for (plane = 0U; plane < depth; ++plane) {
+        for (plane = 0u; plane < depth; ++plane) {
             new_table[fill]->components[plane] =
                 new_table[source]->components[plane];
         }
         ++fill;
         ++source;
         if (source >= fill) {
-            source = 0U;
+            source = 0u;
         }
     }
 
@@ -1793,13 +1793,13 @@ sixel_heckbert_rep_add(sixel_palette_rep_stats_t *stats,
     if (stats == NULL) {
         return;
     }
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         value = entry->components[plane];
         stats->sums[plane] += value;
-        if (stats->colors == 0U || value < stats->min[plane]) {
+        if (stats->colors == 0u || value < stats->min[plane]) {
             stats->min[plane] = value;
         }
-        if (stats->colors == 0U || value > stats->max[plane]) {
+        if (stats->colors == 0u || value > stats->max[plane]) {
             stats->max[plane] = value;
         }
     }
@@ -1857,30 +1857,30 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
     entry2 = 0.0;
     entry3 = 0.0;
     weighted_value = 0.0;
-    iteration = 0U;
-    cluster_index = 0U;
-    component = 0U;
-    entry_index = 0U;
-    best_cluster = 0U;
-    weight = 0UL;
-    value = 0UL;
-    offset = 0U;
-    local_offset = 0U;
-    output_offset = 0U;
+    iteration = 0u;
+    cluster_index = 0u;
+    component = 0u;
+    entry_index = 0u;
+    best_cluster = 0u;
+    weight = 0uL;
+    value = 0uL;
+    offset = 0u;
+    local_offset = 0u;
+    output_offset = 0u;
     assignment = NULL;
-    previous_cluster = 0U;
+    previous_cluster = 0u;
     has_assignment_history = 0;
     assignment_changed = 0;
     center_changed = 0;
     previous_center = 0.0;
-    executed = 0U;
+    executed = 0u;
     entry = NULL;
     if (executed_iterations != NULL) {
-        *executed_iterations = 0U;
+        *executed_iterations = 0u;
     }
-    if (iterations == 0U || cluster_count == 0U || depth == 0U
+    if (iterations == 0u || cluster_count == 0u || depth == 0u
         || cluster_weight == NULL || cluster_sums == NULL
-        || colorfreqtable.table == NULL || colorfreqtable.size == 0U) {
+        || colorfreqtable.table == NULL || colorfreqtable.size == 0u) {
         return;
     }
     /*
@@ -1918,7 +1918,7 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
     assignment = (unsigned int *)malloc((size_t)colorfreqtable.size
                                         * sizeof(unsigned int));
     if (assignment != NULL) {
-        for (entry_index = 0U; entry_index < colorfreqtable.size;
+        for (entry_index = 0u; entry_index < colorfreqtable.size;
                 ++entry_index) {
             assignment[entry_index] = UINT_MAX;
         }
@@ -1926,23 +1926,23 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
     memset(cluster_weight_local, 0, sizeof(cluster_weight_local));
     memset(cluster_sums_local, 0, sizeof(cluster_sums_local));
     memset(centers, 0, sizeof(centers));
-    for (cluster_index = 0U; cluster_index < cluster_count;
+    for (cluster_index = 0u; cluster_index < cluster_count;
             ++cluster_index) {
         local_offset = (size_t)cluster_index * (size_t)SIXEL_MAX_CHANNELS;
         output_offset = (size_t)cluster_index * (size_t)depth;
         weight = cluster_weight[cluster_index];
         cluster_weight_local[cluster_index] = weight;
-        for (component = 0U; component < depth; ++component) {
+        for (component = 0u; component < depth; ++component) {
             cluster_sums_local[local_offset + (size_t)component]
                 = cluster_sums[output_offset + (size_t)component];
-            if (weight > 0UL) {
+            if (weight > 0uL) {
                 centers[local_offset + (size_t)component]
                     = cluster_sums_local[local_offset + (size_t)component]
                     / (double)weight;
             }
         }
     }
-    for (iteration = 0U; iteration < iterations; ++iteration) {
+    for (iteration = 0u; iteration < iterations; ++iteration) {
         /* Return revoked loans before the next solver job. */
         sixel_thread_work_checkpoint();
         if (stats != NULL) {
@@ -1953,17 +1953,17 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
         /* Reset cluster accumulators in one contiguous pass. */
         memset(cluster_weight_local, 0, sizeof(cluster_weight_local));
         memset(cluster_sums_local, 0, sizeof(cluster_sums_local));
-        for (entry_index = 0U; entry_index < colorfreqtable.size;
+        for (entry_index = 0u; entry_index < colorfreqtable.size;
                 ++entry_index) {
             entry = colorfreqtable.table[entry_index];
             if (entry == NULL) {
                 continue;
             }
             value = (unsigned long)entry->value;
-            if (value == 0UL) {
+            if (value == 0uL) {
                 continue;
             }
-            best_cluster = 0U;
+            best_cluster = 0u;
             previous_cluster = UINT_MAX;
             if (assignment != NULL) {
                 previous_cluster = assignment[entry_index];
@@ -1977,37 +1977,37 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
              * every offset uses a cluster id within [0, cluster_count).
              */
             if (best_cluster >= cluster_count) {
-                best_cluster = 0U;
+                best_cluster = 0u;
             }
             /*
              * Most inputs are RGB/RGBA. Keep dedicated hot paths to avoid
              * the per-component loop overhead in the nearest-center search.
              */
-            if (depth == 3U) {
-                entry0 = (double)entry->components[0U];
-                entry1 = (double)entry->components[1U];
-                entry2 = (double)entry->components[2U];
+            if (depth == 3u) {
+                entry0 = (double)entry->components[0u];
+                entry1 = (double)entry->components[1u];
+                entry2 = (double)entry->components[2u];
                 offset = (size_t)best_cluster * (size_t)SIXEL_MAX_CHANNELS;
-                diff = entry0 - centers[offset + 0U];
+                diff = entry0 - centers[offset + 0u];
                 best_distance = diff * diff;
-                diff = entry1 - centers[offset + 1U];
+                diff = entry1 - centers[offset + 1u];
                 best_distance += diff * diff;
-                diff = entry2 - centers[offset + 2U];
+                diff = entry2 - centers[offset + 2u];
                 best_distance += diff * diff;
-                for (cluster_index = 0U; cluster_index < cluster_count;
+                for (cluster_index = 0u; cluster_index < cluster_count;
                         ++cluster_index) {
                     if (cluster_index == best_cluster) {
                         continue;
                     }
                     offset = (size_t)cluster_index
                         * (size_t)SIXEL_MAX_CHANNELS;
-                    diff = entry0 - centers[offset + 0U];
+                    diff = entry0 - centers[offset + 0u];
                     distance = diff * diff;
                     if (distance <= best_distance) {
-                        diff = entry1 - centers[offset + 1U];
+                        diff = entry1 - centers[offset + 1u];
                         distance += diff * diff;
                         if (distance <= best_distance) {
-                            diff = entry2 - centers[offset + 2U];
+                            diff = entry2 - centers[offset + 2u];
                             distance += diff * diff;
                         }
                     }
@@ -2018,37 +2018,37 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
                         best_cluster = cluster_index;
                     }
                 }
-            } else if (depth == 4U) {
-                entry0 = (double)entry->components[0U];
-                entry1 = (double)entry->components[1U];
-                entry2 = (double)entry->components[2U];
-                entry3 = (double)entry->components[3U];
+            } else if (depth == 4u) {
+                entry0 = (double)entry->components[0u];
+                entry1 = (double)entry->components[1u];
+                entry2 = (double)entry->components[2u];
+                entry3 = (double)entry->components[3u];
                 offset = (size_t)best_cluster * (size_t)SIXEL_MAX_CHANNELS;
-                diff = entry0 - centers[offset + 0U];
+                diff = entry0 - centers[offset + 0u];
                 best_distance = diff * diff;
-                diff = entry1 - centers[offset + 1U];
+                diff = entry1 - centers[offset + 1u];
                 best_distance += diff * diff;
-                diff = entry2 - centers[offset + 2U];
+                diff = entry2 - centers[offset + 2u];
                 best_distance += diff * diff;
-                diff = entry3 - centers[offset + 3U];
+                diff = entry3 - centers[offset + 3u];
                 best_distance += diff * diff;
-                for (cluster_index = 0U; cluster_index < cluster_count;
+                for (cluster_index = 0u; cluster_index < cluster_count;
                         ++cluster_index) {
                     if (cluster_index == best_cluster) {
                         continue;
                     }
                     offset = (size_t)cluster_index
                         * (size_t)SIXEL_MAX_CHANNELS;
-                    diff = entry0 - centers[offset + 0U];
+                    diff = entry0 - centers[offset + 0u];
                     distance = diff * diff;
                     if (distance <= best_distance) {
-                        diff = entry1 - centers[offset + 1U];
+                        diff = entry1 - centers[offset + 1u];
                         distance += diff * diff;
                         if (distance <= best_distance) {
-                            diff = entry2 - centers[offset + 2U];
+                            diff = entry2 - centers[offset + 2u];
                             distance += diff * diff;
                             if (distance <= best_distance) {
-                                diff = entry3 - centers[offset + 3U];
+                                diff = entry3 - centers[offset + 3u];
                                 distance += diff * diff;
                             }
                         }
@@ -2063,12 +2063,12 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
             } else {
                 best_distance = 0.0;
                 offset = (size_t)best_cluster * (size_t)SIXEL_MAX_CHANNELS;
-                for (component = 0U; component < depth; ++component) {
+                for (component = 0u; component < depth; ++component) {
                     diff = (double)entry->components[component]
                         - centers[offset + (size_t)component];
                     best_distance += diff * diff;
                 }
-                for (cluster_index = 0U; cluster_index < cluster_count;
+                for (cluster_index = 0u; cluster_index < cluster_count;
                         ++cluster_index) {
                     if (cluster_index == best_cluster) {
                         continue;
@@ -2076,7 +2076,7 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
                     distance = 0.0;
                     offset = (size_t)cluster_index
                         * (size_t)SIXEL_MAX_CHANNELS;
-                    for (component = 0U; component < depth; ++component) {
+                    for (component = 0u; component < depth; ++component) {
                         diff = (double)entry->components[component]
                             - centers[offset + (size_t)component];
                         distance += diff * diff;
@@ -2105,17 +2105,17 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
             cluster_weight_local[best_cluster] += value;
             weighted_value = (double)value;
             /* Mirror the hot-path specialization for weighted sum updates. */
-            if (depth == 3U) {
-                cluster_sums_local[offset + 0U] += entry0 * weighted_value;
-                cluster_sums_local[offset + 1U] += entry1 * weighted_value;
-                cluster_sums_local[offset + 2U] += entry2 * weighted_value;
-            } else if (depth == 4U) {
-                cluster_sums_local[offset + 0U] += entry0 * weighted_value;
-                cluster_sums_local[offset + 1U] += entry1 * weighted_value;
-                cluster_sums_local[offset + 2U] += entry2 * weighted_value;
-                cluster_sums_local[offset + 3U] += entry3 * weighted_value;
+            if (depth == 3u) {
+                cluster_sums_local[offset + 0u] += entry0 * weighted_value;
+                cluster_sums_local[offset + 1u] += entry1 * weighted_value;
+                cluster_sums_local[offset + 2u] += entry2 * weighted_value;
+            } else if (depth == 4u) {
+                cluster_sums_local[offset + 0u] += entry0 * weighted_value;
+                cluster_sums_local[offset + 1u] += entry1 * weighted_value;
+                cluster_sums_local[offset + 2u] += entry2 * weighted_value;
+                cluster_sums_local[offset + 3u] += entry3 * weighted_value;
             } else {
-                for (component = 0U; component < depth; ++component) {
+                for (component = 0u; component < depth; ++component) {
                     cluster_sums_local[offset + (size_t)component]
                         += entry->components[component] * weighted_value;
                 }
@@ -2123,19 +2123,19 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
         }
         if (assignment != NULL) {
             if (has_assignment_history && !assignment_changed) {
-                executed = iteration + 1U;
+                executed = iteration + 1u;
                 break;
             }
             has_assignment_history = 1;
         }
-        for (cluster_index = 0U; cluster_index < cluster_count;
+        for (cluster_index = 0u; cluster_index < cluster_count;
                 ++cluster_index) {
             weight = cluster_weight_local[cluster_index];
-            if (weight == 0UL) {
+            if (weight == 0uL) {
                 continue;
             }
             offset = (size_t)cluster_index * (size_t)SIXEL_MAX_CHANNELS;
-            for (component = 0U; component < depth; ++component) {
+            for (component = 0u; component < depth; ++component) {
                 previous_center = centers[offset + (size_t)component];
                 channel = cluster_sums_local[offset + (size_t)component]
                     / (double)weight;
@@ -2144,22 +2144,22 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
                 }
                 centers[offset + (size_t)component] = channel;
             }
-            if (depth == 3U && colorfreqtable.preserve_extended) {
+            if (depth == 3u && colorfreqtable.preserve_extended) {
                 sixel_palette_snap_scaled_triple(centers + offset,
                     pixelformat, SIXEL_PALETTE_SNAP_STAGE_FINAL_MERGE_ITER);
             }
         }
-        executed = iteration + 1U;
+        executed = iteration + 1u;
         if (!center_changed) {
             break;
         }
     }
-    for (cluster_index = 0U; cluster_index < cluster_count;
+    for (cluster_index = 0u; cluster_index < cluster_count;
             ++cluster_index) {
         weight = cluster_weight_local[cluster_index];
         offset = (size_t)cluster_index * (size_t)SIXEL_MAX_CHANNELS;
-        if (weight == 0UL) {
-            for (component = 0U; component < depth; ++component) {
+        if (weight == 0uL) {
+            for (component = 0u; component < depth; ++component) {
                 channel = centers[offset + (size_t)component];
                 if (!colorfreqtable.preserve_extended && channel < 0.0) {
                     channel = 0.0;
@@ -2169,15 +2169,15 @@ sixel_final_merge_lloyd_histogram(tupletable2 const colorfreqtable,
                 }
                 cluster_sums_local[offset + (size_t)component] = channel;
             }
-            cluster_weight_local[cluster_index] = 1UL;
+            cluster_weight_local[cluster_index] = 1uL;
         }
     }
-    for (cluster_index = 0U; cluster_index < cluster_count;
+    for (cluster_index = 0u; cluster_index < cluster_count;
             ++cluster_index) {
         local_offset = (size_t)cluster_index * (size_t)SIXEL_MAX_CHANNELS;
         output_offset = (size_t)cluster_index * (size_t)depth;
         cluster_weight[cluster_index] = cluster_weight_local[cluster_index];
-        for (component = 0U; component < depth; ++component) {
+        for (component = 0u; component < depth; ++component) {
             cluster_sums[output_offset + (size_t)component]
                 = cluster_sums_local[local_offset + (size_t)component];
             /* A projected representative is no longer the unconstrained
@@ -2225,23 +2225,23 @@ sixel_palette_clusters_to_colormap(unsigned long *weights,
         return status;
     }
     colormap = newColorMap(cluster_count, depth, allocator);
-    if (colormap.size == 0U) {
+    if (colormap.size == 0u) {
         return SIXEL_BAD_ALLOCATION;
     }
-    for (index = 0U; index < cluster_count; ++index) {
+    for (index = 0u; index < cluster_count; ++index) {
         weight = weights[index];
-        if (weight == 0UL) {
-            weight = 1UL;
+        if (weight == 0uL) {
+            weight = 1uL;
         }
         colormap.table[index]->value
             = (unsigned int)((weight > (unsigned long)UINT_MAX)
                                  ? UINT_MAX
                                  : weight);
-        for (plane = 0U; plane < depth; ++plane) {
+        for (plane = 0u; plane < depth; ++plane) {
             component = sums[(size_t)index * (size_t)depth + plane];
             component /= (double)weight;
             /* Empty Lloyd clusters retain the existing centroid fallback. */
-            if (stats != NULL && stats[index].colors != 0U) {
+            if (stats != NULL && stats[index].colors != 0u) {
                 if (method_for_rep == SIXEL_REP_CENTER_BOX) {
                     component = (stats[index].min[plane]
                         + stats[index].max[plane]) / 2.0;
@@ -2284,31 +2284,31 @@ sixel_palette_heckbert_compute_box_median(tupletable2 const colorfreqtable,
     unsigned int weight;
     unsigned int half;
 
-    index = 1U;
-    lowersum = 0U;
-    weight = 0U;
-    half = sum / 2U;
-    if (boxSize == 0U) {
-        *median_index = 0U;
-        *lower_sum = 0U;
+    index = 1u;
+    lowersum = 0u;
+    weight = 0u;
+    half = sum / 2u;
+    if (boxSize == 0u) {
+        *median_index = 0u;
+        *lower_sum = 0u;
         return;
     }
 
     weight = sixel_palette_heckbert_entry_weight(
         colorfreqtable.table[boxStart]);
     lowersum = weight;
-    while (index < boxSize - 1U && lowersum < half) {
+    while (index < boxSize - 1u && lowersum < half) {
         weight = sixel_palette_heckbert_entry_weight(
             colorfreqtable.table[boxStart + index]);
         lowersum += weight;
-        index += 1U;
+        index += 1u;
     }
 
-    if (index == 0U) {
-        index = 1U;
+    if (index == 0u) {
+        index = 1u;
     }
     if (index >= boxSize) {
-        index = boxSize - 1U;
+        index = boxSize - 1u;
     }
     *median_index = index;
     *lower_sum = lowersum;
@@ -2329,7 +2329,7 @@ sixel_heckbert_sse(double const sums[4], double const squares[4],
     if (population <= 0.0) {
         return 0.0;
     }
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         component = squares[plane] - sums[plane] * sums[plane] / population;
         error += component > 0.0 ? component : 0.0;
     }
@@ -2373,46 +2373,46 @@ sixel_heckbert_box_sse_neon3(tupletable2 table, unsigned int start,
     unsigned int plane;
 
     zero = vdupq_n_f64(0.0);
-    for (plane = 0U; plane < 3U; ++plane) {
+    for (plane = 0u; plane < 3u; ++plane) {
         origin[plane] = table.table[start]->components[plane];
         total[plane] = zero;
         left[plane] = zero;
     }
     population = 0.0;
-    for (i = 0U; i < size; ++i) {
+    for (i = 0u; i < size; ++i) {
         entry = table.table[start + i];
         weight = (double)sixel_palette_heckbert_entry_weight(entry);
         population += weight;
-        for (plane = 0U; plane < 3U; ++plane) {
+        for (plane = 0u; plane < 3u; ++plane) {
             value = (entry->components[plane] - origin[plane]) * weights[plane];
             factor = vsetq_lane_f64(weight * value, vdupq_n_f64(weight), 1);
             total[plane] = vfmaq_f64(total[plane], factor,
                 vdupq_n_f64(value));
         }
     }
-    for (plane = 0U; plane < 3U; ++plane) {
+    for (plane = 0u; plane < 3u; ++plane) {
         sum_list[plane] = vgetq_lane_f64(total[plane], 0);
         square_list[plane] = vgetq_lane_f64(total[plane], 1);
     }
     sum_list[3] = square_list[3] = 0.0;
     if (cut == NULL) {
-        return sixel_heckbert_sse(sum_list, square_list, population, 3U);
+        return sixel_heckbert_sse(sum_list, square_list, population, 3u);
     }
-    *cut = 0U;
-    *lower = 0U;
+    *cut = 0u;
+    *lower = 0u;
     children[0] = children[1] = 0.0;
     left_population = 0.0;
     best = -1.0;
     /* Both children hold at least one entry of weight one or more, so
      * neither population is zero here. */
-    for (i = 0U; i + 1U < size; ++i) {
+    for (i = 0u; i + 1u < size; ++i) {
         entry = table.table[start + i];
         weight = (double)sixel_palette_heckbert_entry_weight(entry);
         left_population += weight;
         populations = vsetq_lane_f64(population - left_population,
             vdupq_n_f64(left_population), 1);
         errors = zero;
-        for (plane = 0U; plane < 3U; ++plane) {
+        for (plane = 0u; plane < 3u; ++plane) {
             value = (entry->components[plane] - origin[plane]) * weights[plane];
             factor = vsetq_lane_f64(weight * value, vdupq_n_f64(weight), 1);
             left[plane] = vfmaq_f64(left[plane], factor, vdupq_n_f64(value));
@@ -2424,15 +2424,15 @@ sixel_heckbert_box_sse_neon3(tupletable2 table, unsigned int start,
             errors = vaddq_f64(errors, vmaxnmq_f64(component, zero));
         }
         score = vgetq_lane_f64(errors, 0) + vgetq_lane_f64(errors, 1);
-        if (i == 0U || score < best) {
+        if (i == 0u || score < best) {
             best = score;
-            *cut = i + 1U;
+            *cut = i + 1u;
             *lower = (unsigned int)left_population;
             children[0] = vgetq_lane_f64(errors, 0);
             children[1] = vgetq_lane_f64(errors, 1);
         }
     }
-    return sixel_heckbert_sse(sum_list, square_list, population, 3U);
+    return sixel_heckbert_sse(sum_list, square_list, population, 3u);
 }
 #endif
 
@@ -2499,10 +2499,10 @@ sixel_heckbert_box_sse_avx2(tupletable2 table, unsigned int start,
     unsigned int i;
 
     /* Empty boxes have no origin tuple to load. */
-    if (size == 0U) {
+    if (size == 0u) {
         if (cut != NULL) {
-            *cut = 0U;
-            *lower = 0U;
+            *cut = 0u;
+            *lower = 0u;
             children[0] = children[1] = 0.0;
         }
         return 0.0;
@@ -2513,7 +2513,7 @@ sixel_heckbert_box_sse_avx2(tupletable2 table, unsigned int start,
     sums = squares = _mm256_setzero_pd();
     left_sums = left_squares = _mm256_setzero_pd();
     population = 0.0;
-    for (i = 0U; i < size; ++i) {
+    for (i = 0u; i < size; ++i) {
         entry = table.table[start + i];
         weight = (double)sixel_palette_heckbert_entry_weight(entry);
         population += weight;
@@ -2526,12 +2526,12 @@ sixel_heckbert_box_sse_avx2(tupletable2 table, unsigned int start,
     if (cut == NULL) {
         return sixel_heckbert_error_avx2(&sums, &squares, population);
     }
-    *cut = 0U;
-    *lower = 0U;
+    *cut = 0u;
+    *lower = 0u;
     children[0] = children[1] = 0.0;
     left_population = 0.0;
     best = -1.0;
-    for (i = 0U; i + 1U < size; ++i) {
+    for (i = 0u; i + 1u < size; ++i) {
         entry = table.table[start + i];
         weight = (double)sixel_palette_heckbert_entry_weight(entry);
         left_population += weight;
@@ -2547,9 +2547,9 @@ sixel_heckbert_box_sse_avx2(tupletable2 table, unsigned int start,
             left_population);
         errors[1] = sixel_heckbert_error_avx2(&right_sums, &right_squares,
             population - left_population);
-        if (i == 0U || errors[0] + errors[1] < best) {
+        if (i == 0u || errors[0] + errors[1] < best) {
             best = errors[0] + errors[1];
-            *cut = i + 1U;
+            *cut = i + 1u;
             *lower = (unsigned int)left_population;
             children[0] = errors[0];
             children[1] = errors[1];
@@ -2581,14 +2581,14 @@ sixel_heckbert_box_sse(tupletable2 table, unsigned int start,
     unsigned int plane;
 
 #if SIXEL_SIMD_AVX2 && HAVE_DOUBLE_EVAL_NO_EXCESS
-    if (depth == 3U
+    if (depth == 3u
             && sixel_cpu_simd_level() == SIXEL_SIMD_LEVEL_AVX2) {
         return sixel_heckbert_box_sse_avx2(table, start, size, weights,
             cut, lower, children);
     }
 #endif
 #if SIXEL_SIMD_NEON_A64
-    if (depth == 3U) {
+    if (depth == 3u) {
         return sixel_heckbert_box_sse_neon3(table, start, size, weights,
                                             cut, lower, children);
     }
@@ -2600,11 +2600,11 @@ sixel_heckbert_box_sse(tupletable2 table, unsigned int start,
     population = 0.0;
     left_population = 0.0;
     best = -1.0;
-    for (i = 0U; i < size; ++i) {
+    for (i = 0u; i < size; ++i) {
         weight = (double)sixel_palette_heckbert_entry_weight(
             table.table[start + i]);
         population += weight;
-        for (plane = 0U; plane < depth; ++plane) {
+        for (plane = 0u; plane < depth; ++plane) {
             value = (table.table[start + i]->components[plane]
                 - table.table[start]->components[plane]) * weights[plane];
             sums[plane] += weight * value;
@@ -2615,14 +2615,14 @@ sixel_heckbert_box_sse(tupletable2 table, unsigned int start,
         return sixel_heckbert_sse(sums, squares, population, depth);
     }
     /* An unsplittable box reports an empty cut to the caller. */
-    *cut = 0U;
-    *lower = 0U;
+    *cut = 0u;
+    *lower = 0u;
     children[0] = children[1] = 0.0;
-    for (i = 0U; i + 1U < size; ++i) {
+    for (i = 0u; i + 1u < size; ++i) {
         weight = (double)sixel_palette_heckbert_entry_weight(
             table.table[start + i]);
         left_population += weight;
-        for (plane = 0U; plane < depth; ++plane) {
+        for (plane = 0u; plane < depth; ++plane) {
             value = (table.table[start + i]->components[plane]
                 - table.table[start]->components[plane]) * weights[plane];
             left_sums[plane] += weight * value;
@@ -2634,9 +2634,9 @@ sixel_heckbert_box_sse(tupletable2 table, unsigned int start,
             left_population, depth);
         errors[1] = sixel_heckbert_sse(right_sums, right_squares,
             population - left_population, depth);
-        if (i == 0U || errors[0] + errors[1] < best) {
+        if (i == 0u || errors[0] + errors[1] < best) {
             best = errors[0] + errors[1];
-            *cut = i + 1U;
+            *cut = i + 1u;
             *lower = (unsigned int)left_population;
             children[0] = errors[0];
             children[1] = errors[1];
@@ -2655,17 +2655,17 @@ sixel_palette_heckbert_split_is_degenerate(unsigned int boxSize,
                                            unsigned int lowersum,
                                            unsigned int sum)
 {
-    if (boxSize < 2U) {
+    if (boxSize < 2u) {
         return 1;
     }
-    if (medianIndex == 0U || medianIndex >= boxSize) {
+    if (medianIndex == 0u || medianIndex >= boxSize) {
         return 1;
     }
-    if (lowersum == 0U || lowersum >= sum) {
+    if (lowersum == 0u || lowersum >= sum) {
         return 1;
     }
-    if (boxSize >= 4U
-            && (medianIndex <= 1U || medianIndex >= boxSize - 1U)) {
+    if (boxSize >= 4u
+            && (medianIndex <= 1u || medianIndex >= boxSize - 1u)) {
         return 1;
     }
 
@@ -2707,8 +2707,8 @@ sixel_palette_heckbert_split_attempt(
     int use_pca;
 
     status = SIXEL_FALSE;
-    axis = 0U;
-    i = 0U;
+    axis = 0u;
+    i = 0u;
     use_pca = 0;
     if (pca_ratio != NULL) {
         *pca_ratio = 0.0;
@@ -2726,7 +2726,7 @@ sixel_palette_heckbert_split_attempt(
         }
         compareplanePcaDimensions = dimensions;
         compareplaneTieDepth = depth;
-        for (i = 0U; i < 3U; ++i) {
+        for (i = 0u; i < 3u; ++i) {
             compareplanePcaAxis[i] = pca_axis[i];
         }
         if (cut_sse) {
@@ -2778,13 +2778,13 @@ sixel_palette_heckbert_split_attempt(
             return status;
         }
         if (axis_used != NULL) {
-            *axis_used = 0U;
+            *axis_used = 0u;
         }
         return SIXEL_OK;
     } else {
         axis = largestByWeights(minval, maxval, depth, weights);
         if (colorfreqtable.preserve_extended) {
-            for (i = 0U; i < 3U; ++i) {
+            for (i = 0u; i < 3u; ++i) {
                 pca_axis[i] = i == axis ? 1.0 : 0.0;
             }
             if (axis_used != NULL) {
@@ -2880,14 +2880,14 @@ splitBox(boxVector bv,
     boxStart = bv[bi].ind;
     boxSize = bv[bi].colors;
     sm = bv[bi].sum;
-    dimensions = (depth < 3U) ? depth : 3U;
-    total_weight = 0UL;
-    axis_used = 0U;
+    dimensions = (depth < 3u) ? depth : 3u;
+    total_weight = 0uL;
+    axis_used = 0u;
     pca_ratio = 0.0;
     split_ok = 0;
-    split_method_count = 0U;
-    split_attempt = 0U;
-    old_boxes = 0U;
+    split_method_count = 0u;
+    split_attempt = 0u;
+    old_boxes = 0u;
     axis_count_ptr = NULL;
     split_method = methodForLargest;
     degenerate = 0;
@@ -2911,7 +2911,7 @@ splitBox(boxVector bv,
                                maxval,
                                &total_weight,
                                axis_count_ptr);
-    if (total_weight == 0UL) {
+    if (total_weight == 0uL) {
         sixel_helper_set_additional_message(
             "Internal error: empty histogram in splitBox.");
         status = SIXEL_BAD_ARGUMENT;
@@ -2932,13 +2932,13 @@ splitBox(boxVector bv,
         split_methods[split_method_count++] = SIXEL_LARGE_LUM;
     }
 
-    medianIndex = 1U;
-    lowersum = 1U;
+    medianIndex = 1u;
+    lowersum = 1u;
     /*
      * Try preferred strategy first, then fallback strategies when the split is
      * too imbalanced.  This avoids pathological one-color-vs-rest partitions.
      */
-    for (split_attempt = 0U; split_attempt < split_method_count;
+    for (split_attempt = 0u; split_attempt < split_method_count;
             ++split_attempt) {
         split_method = (int)split_methods[split_attempt];
         if (!colorfreqtable.preserve_extended &&
@@ -3010,13 +3010,13 @@ splitBox(boxVector bv,
         /* A singleton outlier can be the SSE optimum; reject only empty
          * children, not an intentionally unbalanced minimum-error cut. */
         if (options->cut_sse) {
-            degenerate = medianIndex == 0U || medianIndex >= boxSize ||
-                lowersum == 0U || lowersum >= sm;
+            degenerate = medianIndex == 0u || medianIndex >= boxSize ||
+                lowersum == 0u || lowersum >= sm;
         }
         if (!degenerate) {
             break;
         }
-        if (split_attempt + 1U < split_method_count) {
+        if (split_attempt + 1u < split_method_count) {
             sixel_debugf("box %u: split imbalance on method=%d; fallback",
                          bi,
                          split_method);
@@ -3054,15 +3054,15 @@ splitBox(boxVector bv,
         if (ward && colorfreqtable.preserve_extended) {
             /* A singleton has zero SSE. Avoid sorting Ward inputs by
              * cancellation residuals left by the prefix/suffix sums. */
-            if (medianIndex == 1U)
+            if (medianIndex == 1u)
                 children[0] = 0.0;
-            if (boxSize - medianIndex == 1U)
+            if (boxSize - medianIndex == 1u)
                 children[1] = 0.0;
         }
         bv[bi].priority = children[0];
         bv[old_boxes].priority = children[1];
     }
-    *boxesP = old_boxes + 1U;
+    *boxesP = old_boxes + 1u;
     sixel_palette_heckbert_reposition_box(bv, old_boxes, bi);
     sixel_palette_heckbert_reposition_box(bv, *boxesP, old_boxes);
     status = SIXEL_OK;
@@ -3160,10 +3160,10 @@ sixel_palette_heckbert_solve_gpu(tupletable2 const colorfreqtable,
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
-    for (i = 0U; i < count; ++i) {
-        tuples[i * 3U + 0U] = colorfreqtable.table[i]->components[0];
-        tuples[i * 3U + 1U] = colorfreqtable.table[i]->components[1];
-        tuples[i * 3U + 2U] = colorfreqtable.table[i]->components[2];
+    for (i = 0u; i < count; ++i) {
+        tuples[i * 3u + 0u] = colorfreqtable.table[i]->components[0];
+        tuples[i * 3u + 1u] = colorfreqtable.table[i]->components[1];
+        tuples[i * 3u + 2u] = colorfreqtable.table[i]->components[2];
         weights[i] = sixel_palette_heckbert_entry_weight(
             colorfreqtable.table[i]);
     }
@@ -3181,18 +3181,18 @@ sixel_palette_heckbert_solve_gpu(tupletable2 const colorfreqtable,
     request.order = order;
     request.box_start = box_fields;
     request.box_size = box_fields + working_colors;
-    request.box_sum = box_fields + 2U * working_colors;
+    request.box_sum = box_fields + 2u * working_colors;
     request.box_priority = box_priority;
     request.box_count = &box_count;
     status = solver->vtbl->solve(solver, &request);
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    for (i = 0U; i < count; ++i) {
+    for (i = 0u; i < count; ++i) {
         entries[i] = colorfreqtable.table[order[i]];
     }
     memcpy(colorfreqtable.table, entries, (size_t)count * sizeof(*entries));
-    for (i = 0U; i < box_count; ++i) {
+    for (i = 0u; i < box_count; ++i) {
         bv[i].ind = request.box_start[i];
         bv[i].colors = request.box_size[i];
         bv[i].sum = request.box_sum[i];
@@ -3272,10 +3272,10 @@ mediancut(tupletable2 const colorfreqtable,
     working_colors = newcolors;
     resolved_merge = sixel_resolve_final_merge_mode(final_merge_mode);
     apply_merge = (resolved_merge == SIXEL_FINAL_MERGE_WARD);
-    iteration_limit = 0U;
-    iteration_actual = 0U;
-    boxes_before = 0U;
-    boxes_after = 0U;
+    iteration_limit = 0u;
+    iteration_actual = 0u;
+    boxes_before = 0u;
+    boxes_after = 0u;
     iteration_wall_start = 0.0;
     iteration_wall_stop = 0.0;
     job_iteration = -1;
@@ -3284,10 +3284,10 @@ mediancut(tupletable2 const colorfreqtable,
     merge_wall_stop = 0.0;
     log_detail[0] = '\0';
     pca_workspace = NULL;
-    pca_workspace_capacity = 0U;
+    pca_workspace_capacity = 0u;
     axis_keys = NULL;
-    sum = 0U;
-    for (i = 0U; i < colorfreqtable.size; ++i) {
+    sum = 0u;
+    for (i = 0u; i < colorfreqtable.size; ++i) {
         sum += colorfreqtable.table[i]->value;
     }
 
@@ -3299,8 +3299,8 @@ mediancut(tupletable2 const colorfreqtable,
         }
         sixel_debugf("overshoot: %u", working_colors);
     }
-    if (working_colors == 0U) {
-        working_colors = 1U;
+    if (working_colors == 0u) {
+        working_colors = 1u;
     }
 
     bv = newBoxVector(colorfreqtable.size, sum, working_colors, allocator);
@@ -3308,7 +3308,7 @@ mediancut(tupletable2 const colorfreqtable,
         goto end;
     }
     if ((methodForLargest == SIXEL_LARGE_PCA ||
-            colorfreqtable.preserve_extended) && colorfreqtable.size > 1U) {
+            colorfreqtable.preserve_extended) && colorfreqtable.size > 1u) {
         pca_workspace = (struct sixel_pca_sort_entry *)sixel_allocator_malloc(
             allocator,
             colorfreqtable.size * sizeof(struct sixel_pca_sort_entry));
@@ -3324,8 +3324,8 @@ mediancut(tupletable2 const colorfreqtable,
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
-    boxes = 1U;
-    multicolorBoxesExist = (colorfreqtable.size > 1U);
+    boxes = 1u;
+    multicolorBoxesExist = (colorfreqtable.size > 1u);
     /* Policy tests drive mediancut without a palette object. */
     gpu_policy = request->palette != NULL
         ? SIXEL_PALETTE_CONTEXT(request->palette)->gpu_policy
@@ -3338,11 +3338,11 @@ mediancut(tupletable2 const colorfreqtable,
      * offload's headroom step always chooses the device. */
 #if defined(HAVE_METAL) || defined(HAVE_VULKAN)
     if (gpu_policy != SIXEL_GPU_POLICY_OFF && multicolorBoxesExist &&
-            depth == 3U && !colorfreqtable.preserve_extended &&
+            depth == 3u && !colorfreqtable.preserve_extended &&
             !apply_merge && !use_reversible &&
             methodForLargest == SIXEL_LARGE_NORM &&
             options->cut_sse && options->order_sse &&
-            working_colors <= 256U
+            working_colors <= 256u
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
             && (gpu_policy == SIXEL_GPU_POLICY_FORCE ||
                 sixel_palette_heckbert_vulkan_8bit_choose(gpu_policy))
@@ -3368,7 +3368,7 @@ mediancut(tupletable2 const colorfreqtable,
                                                          request->engine_name,
                                                          "palette/iterate",
                                                          "iterate");
-        for (bi = 0U; bi < boxes && bv[bi].colors < 2U; ++bi) {
+        for (bi = 0u; bi < boxes && bv[bi].colors < 2u; ++bi) {
             ;
         }
         if (bi >= boxes) {
@@ -3391,7 +3391,7 @@ mediancut(tupletable2 const colorfreqtable,
                         (iteration_wall_stop - iteration_wall_start) * 1000.0;
                 }
                 if (request->iterate_count != NULL) {
-                    *request->iterate_count += 1U;
+                    *request->iterate_count += 1u;
                 }
                 (void)snprintf(log_detail,
                                sizeof(log_detail),
@@ -3414,7 +3414,7 @@ mediancut(tupletable2 const colorfreqtable,
                            * 1000.0;
         }
         if (request->iterate_count != NULL) {
-            *request->iterate_count += 1U;
+            *request->iterate_count += 1u;
         }
         (void)snprintf(log_detail,
                        sizeof(log_detail),
@@ -3454,43 +3454,43 @@ mediancut(tupletable2 const colorfreqtable,
                 status = SIXEL_BAD_ALLOCATION;
                 goto end;
             }
-            for (bi = 0U; bi < boxes; ++bi) {
-                for (i = 0U; i < bv[bi].colors; ++i) {
+            for (bi = 0u; bi < boxes; ++bi) {
+                for (i = 0u; i < bv[bi].colors; ++i) {
                     sixel_heckbert_rep_add(rep_stats + bi,
                         colorfreqtable.table[bv[bi].ind + i], depth);
                 }
             }
         }
-        for (bi = 0U; bi < boxes; ++bi) {
+        for (bi = 0u; bi < boxes; ++bi) {
             offset = bv[bi].ind;
             size = bv[bi].colors;
-            if (size == 0U) {
-                cluster_weight[bi] = 0UL;
-                for (plane = 0U; plane < depth; ++plane) {
+            if (size == 0u) {
+                cluster_weight[bi] = 0uL;
+                for (plane = 0u; plane < depth; ++plane) {
                     cluster_sums[(size_t)bi * (size_t)depth + plane]
                         = 0.0;
                 }
                 continue;
             }
-            if (size == 1U) {
+            if (size == 1u) {
                 entry = colorfreqtable.table[offset];
                 value = (unsigned long)entry->value;
                 cluster_weight[bi] = value;
-                for (plane = 0U; plane < depth; ++plane) {
+                for (plane = 0u; plane < depth; ++plane) {
                     cluster_sums[(size_t)bi * (size_t)depth + plane]
                         = (double)entry->components[plane] * (double)value;
                 }
                 continue;
             }
-            cluster_weight[bi] = 0UL;
-            for (plane = 0U; plane < depth; ++plane) {
+            cluster_weight[bi] = 0uL;
+            for (plane = 0u; plane < depth; ++plane) {
                 cluster_sums[(size_t)bi * (size_t)depth + plane] = 0.0;
             }
-            for (i = 0U; i < size; ++i) {
+            for (i = 0u; i < size; ++i) {
                 entry = colorfreqtable.table[offset + i];
                 value = (unsigned long)entry->value;
                 cluster_weight[bi] += value;
-                for (plane = 0U; plane < depth; ++plane) {
+                for (plane = 0u; plane < depth; ++plane) {
                     cluster_sums[(size_t)bi * (size_t)depth + plane]
                         += (double)entry->components[plane] * (double)value;
                 }
@@ -3537,7 +3537,7 @@ mediancut(tupletable2 const colorfreqtable,
             sixel_final_merge_load_env();
             iteration_limit
                 = sixel_final_merge_lloyd_iterations(resolved_merge);
-            if (iteration_limit > 0U) {
+            if (iteration_limit > 0u) {
                 sixel_final_merge_lloyd_histogram(colorfreqtable,
                                                   depth,
                                                   (unsigned int)cluster_total,
@@ -3591,7 +3591,7 @@ mediancut(tupletable2 const colorfreqtable,
                                     use_reversible,
                                     pixelformat,
                                     allocator);
-        if (colorfreqtable.preserve_extended && colormapP->size == 0U) {
+        if (colorfreqtable.preserve_extended && colormapP->size == 0u) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
@@ -3664,7 +3664,7 @@ sixel_palette_heckbert_colormap(
     pixelformat = request->pixelformat;
     allocator = request->allocator;
 
-    colormapP->size = 0U;
+    colormapP->size = 0u;
     colormapP->table = NULL;
     colorfreqtable = *request->histogram;
     if (origcolors != NULL) {
@@ -3682,9 +3682,9 @@ sixel_palette_heckbert_colormap(
         if (SIXEL_FAILED(status)) {
             goto end;
         }
-        for (i = 0U; i < colorfreqtable.size; ++i) {
+        for (i = 0u; i < colorfreqtable.size; ++i) {
             colormapP->table[i]->value = colorfreqtable.table[i]->value;
-            for (n = 0U; n < depth; ++n) {
+            for (n = 0u; n < depth; ++n) {
                 colormapP->table[i]->components[n]
                     = colorfreqtable.table[i]->components[n];
             }
@@ -3791,8 +3791,8 @@ sixel_palette_build_heckbert(sixel_palette_t *palette,
     export_stop = wall_start;
     iterate_ms = 0.0;
     merge_ms = 0.0;
-    iterate_count = 0U;
-    merge_iterate_count = 0U;
+    iterate_count = 0u;
+    merge_iterate_count = 0u;
     merge_mode = SIXEL_FINAL_MERGE_NONE;
     job_init = -1;
     job_export = -1;
@@ -3805,9 +3805,9 @@ sixel_palette_build_heckbert(sixel_palette_t *palette,
                                                 "init");
 
     colormap.preserve_extended = 0;
-    colormap.size = 0U;
+    colormap.size = 0u;
     colormap.table = NULL;
-    origcolors = 0U;
+    origcolors = 0u;
     input_is_float32 = SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat);
     float_entries = NULL;
     float_stride = 0;
@@ -3860,7 +3860,7 @@ sixel_palette_build_heckbert(sixel_palette_t *palette,
         goto end;
     }
 
-    if (input_is_float32 && colormap.size > 0U && depth > 0U) {
+    if (input_is_float32 && colormap.size > 0u && depth > 0u) {
         float_stride = (int)((size_t)depth * (size_t)sizeof(float));
         if (float_stride <= 0) {
             sixel_helper_set_additional_message(
@@ -3884,10 +3884,10 @@ sixel_palette_build_heckbert(sixel_palette_t *palette,
     }
 
     payload_size = (size_t)colormap.size * (size_t)depth;
-    if (payload_size > 0U && SIXEL_PALETTE_STORAGE(palette)->entries != NULL
+    if (payload_size > 0u && SIXEL_PALETTE_STORAGE(palette)->entries != NULL
         && colormap.table != NULL) {
-        for (index = 0U; index < colormap.size; ++index) {
-            for (plane = 0U; plane < depth; ++plane) {
+        for (index = 0u; index < colormap.size; ++index) {
+            for (plane = 0u; plane < depth; ++plane) {
                 if (input_is_float32) {
                     component = colormap.table[index]->components[plane]
                         / 255.0 * sixel_pixelformat_float_channel_range(
@@ -3917,7 +3917,7 @@ sixel_palette_build_heckbert(sixel_palette_t *palette,
     } else {
         drop_status = sixel_palette_set_entries_float32(palette,
                                                         NULL,
-                                                        0U,
+                                                        0u,
                                                         0,
                                                         work_allocator);
     }

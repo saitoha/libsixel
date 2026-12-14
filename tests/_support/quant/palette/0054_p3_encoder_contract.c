@@ -122,7 +122,7 @@ test_palette_0054_p3_encoder(int argc, char **argv)
                     goto end;
                 }
                 if (phase == 0) {
-                    memcpy(first, capture.bytes, capture.size + 1U);
+                    memcpy(first, capture.bytes, capture.size + 1u);
                 } else if (strcmp(first, capture.bytes) != 0) {
                     goto end;
                 }
@@ -151,7 +151,7 @@ test_palette_0054_p3_encoder(int argc, char **argv)
             goto end;
         }
         if (phase == 0) {
-            memcpy(first, capture.bytes, capture.size + 1U);
+            memcpy(first, capture.bytes, capture.size + 1u);
         } else if (phase == 2 && strcmp(first, capture.bytes) != 0) {
             goto end;
         }

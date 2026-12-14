@@ -97,7 +97,7 @@ mahal_f32_prepare(int report)
             newComputePipelineStateWithFunction:function error:&error];
     [function release];
     [library release];
-    if ([mahal_f32_builder maxTotalThreadsPerThreadgroup] < 128U ||
+    if ([mahal_f32_builder maxTotalThreadsPerThreadgroup] < 128u ||
             mahal_f32_pipeline == nil) {
         [mahal_f32_pipeline release];
         [mahal_f32_builder release];
@@ -225,11 +225,11 @@ mahal_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     int native_input, rebuild, trace_wait;
 
     (void)self;
-    if (pixels == NULL || palette == NULL || dest == NULL || count == 0U ||
-        count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (pixels == NULL || palette == NULL || dest == NULL || count == 0u ||
+        count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
         colors < 1 || colors > SIXEL_PALETTE_MAX)
         return SIXEL_BAD_ARGUMENT;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!(palette[i] >= 0.0f && palette[i] <= 1.0f)) {
             sixel_helper_set_additional_message(
                 "GPU Mahalanobis needs palette coordinates within [0, 1].");
@@ -239,8 +239,8 @@ mahal_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     p.count = (uint32_t)count;
     p.colors = (uint32_t)colors;
     p.input_tail = p.output_tail = p.count;
-    bytes = count * 3U * sizeof(float);
-    palette_bytes = (size_t)colors * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
+    palette_bytes = (size_t)colors * 3u * sizeof(float);
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = direct = nil;
     direct_count = 0;
@@ -264,7 +264,7 @@ mahal_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             prefix = sixel_gpu_metal_borrow_pages(mahal_f32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         upload = bytes - borrowed;
         /* A caller's borrowed output must be independent of its input. */
@@ -285,11 +285,11 @@ mahal_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         }
         input = prefix == nil ? mahal_f32_upload : prefix;
         tail = input;
-        if (upload != 0U) {
+        if (upload != 0u) {
             memcpy([mahal_f32_upload contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
-                p.input_tail = (uint32_t)(borrowed / (3U * sizeof(float)));
+                p.input_tail = (uint32_t)(borrowed / (3u * sizeof(float)));
                 tail = mahal_f32_upload;
             }
         }
@@ -336,13 +336,13 @@ mahal_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         [compute setBytes:&p length:sizeof(p) atIndex:7];
         [compute setBuffer:mahal_f32_counter offset:0 atIndex:8];
         [compute setBuffer:mahal_f32_repairs offset:0 atIndex:9];
-        group = [mahal_f32_pipeline threadExecutionWidth] * 8U;
+        group = [mahal_f32_pipeline threadExecutionWidth] * 8u;
         if (group > [mahal_f32_pipeline maxTotalThreadsPerThreadgroup])
             group = [mahal_f32_pipeline threadExecutionWidth];
-        [compute dispatchThreadgroups:MTLSizeMake((count - 1U) / group + 1U,
+        [compute dispatchThreadgroups:MTLSizeMake((count - 1u) / group + 1u,
             1, 1) threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait)
@@ -360,12 +360,12 @@ mahal_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         }
         repair_count = *counter;
         indexes = [mahal_f32_result contents];
-        if (repair_count != 0U) {
+        if (repair_count != 0u) {
             mahal_f32_prepare_order(palette, order, colors);
         }
         if (repair_count > mahal_f32_repair_limit) {
             for (i = 0; i < count; ++i) {
-                repaired = mahal_f32_exact(pixels + 3U * i, palette,
+                repaired = mahal_f32_exact(pixels + 3u * i, palette,
                                             order, colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -376,7 +376,7 @@ mahal_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             repairs = [mahal_f32_repairs contents];
             for (k = 0; k < repair_count; ++k) {
                 i = repairs[k];
-                repaired = mahal_f32_exact(pixels + 3U * i, palette,
+                repaired = mahal_f32_exact(pixels + 3u * i, palette,
                                             order, colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -424,12 +424,12 @@ mahal_f32_describe(sixel_gpu_point_lookup_rgbf32_interface_t const *self,
     view->chunk_count = sizeof(mahal_f32_lookup_source) /
         sizeof(*mahal_f32_lookup_source);
     view->build_entry = "mahal_f32_build_dither";
-    view->build_threads = 128U;
-    view->build_groups = colors <= 32 ? 32U : 256U;
+    view->build_threads = 128u;
+    view->build_groups = colors <= 32 ? 32u : 256u;
     /* A final word flags palettes outside the bounded gamma cube. */
     view->workspace_size =
-        ((size_t)view->build_groups * view->build_threads + 1U) *
-        9U * sizeof(uint32_t);
+        ((size_t)view->build_groups * view->build_threads + 1u) *
+        9u * sizeof(uint32_t);
     view->prepare_repair = mahal_f32_prepare_order;
     view->repair_index = mahal_f32_exact;
     return SIXEL_OK;

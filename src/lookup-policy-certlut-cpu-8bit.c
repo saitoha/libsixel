@@ -71,7 +71,7 @@ sixel_lookup_policy_certlut_shared_instance_enabled(void)
 
 enum { SIXEL_CERTLUT_COMPONENTS = 3 };
 
-#define SIXEL_LUT_BRANCH_FLAG 0x40000000U
+#define SIXEL_LUT_BRANCH_FLAG 0x40000000u
 
 typedef struct sixel_certlut sixel_certlut_t;
 
@@ -312,7 +312,7 @@ sixel_lookup_policy_certlut_ref(sixel_lookup_policy_interface_t *policy)
     }
 
     object = sixel_lookup_policy_certlut_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -323,15 +323,15 @@ sixel_lookup_policy_certlut_unref(sixel_lookup_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_lookup_policy_certlut_from_base(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         sixel_lookup_policy_certlut_reset_state(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -494,11 +494,11 @@ sixel_certlut_init(sixel_certlut_t *lut)
     lut->lock_ready = 0;
     lut->level0 = NULL;
     lut->pool = NULL;
-    lut->pool_size = 0U;
-    lut->pool_capacity = 0U;
+    lut->pool_size = 0u;
+    lut->pool_capacity = 0u;
     for (component = 0; component < SIXEL_CERTLUT_COMPONENTS; ++component) {
         lut->weights[component] = 1;
-        lut->weights_sq[component] = 1U;
+        lut->weights_sq[component] = 1u;
         memset(lut->scales[component], 0,
                sizeof(lut->scales[component]));
         lut->weight_palette[component] = NULL;
@@ -545,8 +545,8 @@ sixel_certlut_release(sixel_certlut_t *lut)
     free(lut->kdnodes);
     lut->level0 = NULL;
     lut->pool = NULL;
-    lut->pool_size = 0U;
-    lut->pool_capacity = 0U;
+    lut->pool_size = 0u;
+    lut->pool_capacity = 0u;
     lut->kdnodes = NULL;
     lut->kdnodes_count = 0;
     lut->kdtree_root = -1;
@@ -659,7 +659,7 @@ sixel_certlut_distance_precomputed(sixel_certlut_t const *lut,
     int64_t diff;
     int component;
 
-    distance = 0U;
+    distance = 0u;
     for (component = 0; component < SIXEL_CERTLUT_COMPONENTS; ++component) {
         diff = (int64_t)scaled_components[component]
              - (int64_t)lut->weight_palette[component][index];
@@ -693,7 +693,7 @@ sixel_certlut_is_cell_safe(sixel_certlut_t const *lut, int best_idx,
      * independently and does not reuse this pair-only certificate.
      */
     delta_sq = second_dist - best_dist;
-    weight_term = 0U;
+    weight_term = 0u;
     for (component = 0; component < SIXEL_CERTLUT_COMPONENTS; ++component) {
         delta = (int64_t)lut->weight_palette[component][second_idx]
               - (int64_t)lut->weight_palette[component][best_idx];
@@ -754,32 +754,32 @@ sixel_certlut_pool_alloc(sixel_certlut_t *lut, int *status)
     uint32_t offset;
     uint8_t *resized;
 
-    offset = 0U;
+    offset = 0u;
     if (status != NULL) {
         *status = SIXEL_FALSE;
     }
     required = lut->pool_size + (uint32_t)(8 * sizeof(uint32_t));
     if (required > lut->pool_capacity) {
         next_capacity = lut->pool_capacity;
-        if (next_capacity == 0U) {
+        if (next_capacity == 0u) {
             next_capacity = (uint32_t)(8 * sizeof(uint32_t));
         }
         while (next_capacity < required) {
-            if (next_capacity > UINT32_MAX / 2U) {
-                return 0U;
+            if (next_capacity > UINT32_MAX / 2u) {
+                return 0u;
             }
-            next_capacity *= 2U;
+            next_capacity *= 2u;
         }
         resized = (uint8_t *)realloc(lut->pool, next_capacity);
         if (resized == NULL) {
-            return 0U;
+            return 0u;
         }
         lut->pool = resized;
         lut->pool_capacity = next_capacity;
     }
     offset = lut->pool_size;
     if (lut->pool == NULL) {
-        return 0U;
+        return 0u;
     }
     memset(lut->pool + offset, 0, 8 * sizeof(uint32_t));
     lut->pool_size = required;
@@ -793,13 +793,13 @@ sixel_certlut_pool_alloc(sixel_certlut_t *lut, int *status)
 static void
 sixel_certlut_assign_leaf(uint32_t *cell, int palette_index)
 {
-    *cell = 0x80000000U | (uint32_t)(palette_index & 0xff);
+    *cell = 0x80000000u | (uint32_t)(palette_index & 0xff);
 }
 
 static void
 sixel_certlut_assign_branch(uint32_t *cell, uint32_t offset)
 {
-    *cell = SIXEL_LUT_BRANCH_FLAG | (offset & 0x3fffffffU);
+    *cell = SIXEL_LUT_BRANCH_FLAG | (offset & 0x3fffffffu);
 }
 
 static int
@@ -1127,10 +1127,10 @@ sixel_certlut_fallback(sixel_certlut_t const *lut,
 
     best_idx = -1;
     second_idx = -1;
-    best_dist = 0U;
-    second_dist = 0U;
+    best_dist = 0u;
+    second_dist = 0u;
     if (lut == NULL) {
-        return 0U;
+        return 0u;
     }
     /*
      * The lazy builder may fail when allocations run out.  Fall back to a
@@ -1146,7 +1146,7 @@ sixel_certlut_fallback(sixel_certlut_t const *lut,
                                 &best_dist,
                                 &second_dist);
     if (best_idx < 0) {
-        return 0U;
+        return 0u;
     }
 
     return (uint8_t)best_idx;
@@ -1178,7 +1178,7 @@ sixel_certlut_build_cell(sixel_certlut_t *lut, uint32_t *cell,
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
-    if (*cell == 0U) {
+    if (*cell == 0u) {
 #ifdef DEBUG_LUT_TRACE
         fprintf(stderr,
                 "build_cell comp1=%d comp2=%d comp3=%d size=%d\n",
@@ -1188,7 +1188,7 @@ sixel_certlut_build_cell(sixel_certlut_t *lut, uint32_t *cell,
                 size);
 #endif
     }
-    if (*cell != 0U) {
+    if (*cell != 0u) {
         status = SIXEL_OK;
         goto end;
     }
@@ -1248,7 +1248,7 @@ sixel_certlut_build_cell(sixel_certlut_t *lut, uint32_t *cell,
     pool_before = lut->pool;
     pool_size_before = lut->pool_size;
     cell_in_pool = 0;
-    cell_offset = 0U;
+    cell_offset = 0u;
     /*
      * The pool may grow while building descendants.  Remember the caller's
      * offset so the cell pointer can be refreshed after realloc moves the
@@ -1347,10 +1347,10 @@ sixel_certlut_lookup(sixel_certlut_t *lut,
     int step;
     int locked;
 
-    result = 0U;
+    result = 0u;
     locked = 0;
     if (lut == NULL || lut->level0 == NULL) {
-        return 0U;
+        return 0u;
     }
     /*
      * Lazy cell materialization reallocates the shared pool.  Serialize the
@@ -1374,7 +1374,7 @@ sixel_certlut_lookup(sixel_certlut_t *lut,
     comp2_min = (int)(comp2 & 0xfc);
     comp3_min = (int)(comp3 & 0xfc);
     entry = *cell;
-    if (entry == 0U) {
+    if (entry == 0u) {
 #ifdef DEBUG_LUT_TRACE
         fprintf(stderr,
                 "lookup build level0 comp1=%u comp2=%u comp3=%u\n",
@@ -1398,8 +1398,8 @@ sixel_certlut_lookup(sixel_certlut_t *lut,
         entry = *cell;
     }
     shift = 1;
-    while ((entry & 0x80000000U) == 0U) {
-        offset = entry & 0x3fffffffU;
+    while ((entry & 0x80000000u) == 0u) {
+        offset = entry & 0x3fffffffu;
         children = (uint32_t *)(void *)(lut->pool + offset);
         child = (((int)(comp1 >> shift) & 1) << 2)
               | (((int)(comp2 >> shift) & 1) << 1)
@@ -1421,7 +1421,7 @@ sixel_certlut_lookup(sixel_certlut_t *lut,
         size = step;
         cell = children + (size_t)child;
         entry = *cell;
-        if (entry == 0U) {
+        if (entry == 0u) {
 #ifdef DEBUG_LUT_TRACE
             fprintf(stderr,
                     "lookup build child size=%d comp1=%d comp2=%d comp3=%d\n",
@@ -1456,7 +1456,7 @@ sixel_certlut_lookup(sixel_certlut_t *lut,
         --shift;
     }
 
-    result = (uint8_t)(entry & 0xffU);
+    result = (uint8_t)(entry & 0xffu);
 
 end:
     if (locked != 0) {
@@ -1499,7 +1499,7 @@ sixel_lookup_policy_certlut_8bit_new(
 
     memset(object, 0, sizeof(*object));
     object->base.vtbl = &g_sixel_lookup_policy_certlut_8bit_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

@@ -151,7 +151,7 @@ sixel_x_rgbf32_exact_index(float const *pixel, float const *palette,
         distance = 0.0;
         for (channel = 0; channel < 3; ++channel) {
             difference = (double)query[channel] -
-                         (double)palette[3U * i + (unsigned int)channel];
+                         (double)palette[3u * i + (unsigned int)channel];
             distance += difference * difference;
         }
         if (distance < minimum) {
@@ -296,7 +296,7 @@ sixel_x_rgbf32_apply_to(
     (void)self;
     if (samples == NULL || colors == NULL || dest == NULL ||
             width <= 0 || height <= 0 ||
-            (size_t)width > SIZE_MAX / (3U * sizeof(float)) / (size_t)height ||
+            (size_t)width > SIZE_MAX / (3u * sizeof(float)) / (size_t)height ||
             (size_t)width > UINT32_MAX / (size_t)height ||
             ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
@@ -309,10 +309,10 @@ sixel_x_rgbf32_apply_to(
                   program->workspace_size == 0 || program->build_groups == 0 ||
                   program->build_threads == 0)) ||
                 (program->tile_edge != 0 &&
-                 (program->tile_edge != 8U || program->build_entry != NULL))) {
+                 (program->tile_edge != 8u || program->build_entry != NULL))) {
             return SIXEL_BAD_ARGUMENT;
         }
-        for (i = 0; i < (size_t)ncolors * 3U; ++i) {
+        for (i = 0; i < (size_t)ncolors * 3u; ++i) {
             if (!isfinite(colors[i])) return SIXEL_BAD_INPUT;
         }
     }
@@ -329,7 +329,7 @@ sixel_x_rgbf32_apply_to(
     }
     status = SIXEL_RUNTIME_ERROR;
     count = (size_t)width * (size_t)height;
-    pixel_bytes = count * 3U * sizeof(float);
+    pixel_bytes = count * 3u * sizeof(float);
     params.count = (uint32_t)count;
     params.colors = (uint32_t)ncolors;
     params.width = (uint32_t)width;
@@ -359,7 +359,7 @@ sixel_x_rgbf32_apply_to(
         if (!sixel_x_rgbf32_prepare_pipeline(program)) {
             goto end;
         }
-        palette_bytes = (size_t)ncolors * 3U * sizeof(float);
+        palette_bytes = (size_t)ncolors * 3u * sizeof(float);
         if (program != NULL) {
             borrowed = (id<MTLBuffer>)metal_input;
             if (borrowed != nil && [borrowed device] == g_x_rgbf32_device &&
@@ -370,14 +370,14 @@ sixel_x_rgbf32_apply_to(
                 native_source = 1;
             } else {
                 borrowed = sixel_gpu_metal_borrow_pages(g_x_rgbf32_device,
-                    samples, pixel_bytes, 3U * sizeof(float), &borrowed_bytes);
+                    samples, pixel_bytes, 3u * sizeof(float), &borrowed_bytes);
             }
         }
         upload_bytes = pixel_bytes - borrowed_bytes;
-        upload = upload_bytes == 0U ? nil :
+        upload = upload_bytes == 0u ? nil :
             sixel_x_rgbf32_reserve(&g_x_rgbf32_pixels, upload_bytes);
         pixels = borrowed == nil ? upload : borrowed;
-        tail_start = (uint32_t)(borrowed_bytes / (3U * sizeof(float)));
+        tail_start = (uint32_t)(borrowed_bytes / (3u * sizeof(float)));
         if (borrowed == nil || upload == nil) tail_start = params.count;
         palette = sixel_x_rgbf32_reserve(&g_x_rgbf32_palette, palette_bytes);
         if (program != NULL && scratch) {
@@ -385,22 +385,22 @@ sixel_x_rgbf32_apply_to(
                 dest, count, sizeof(*dest), &direct_bytes);
         }
         index_copy_bytes = count - direct_bytes;
-        staged_indexes = index_copy_bytes == 0U ? nil :
+        staged_indexes = index_copy_bytes == 0u ? nil :
             sixel_x_rgbf32_reserve(&g_x_rgbf32_indexes,
                 index_copy_bytes *
                 (program == NULL ? sizeof(*indexes) : sizeof(*dest)));
         result = direct_indexes == nil ? staged_indexes : direct_indexes;
         index_tail_start = direct_indexes == nil ? params.count :
             (uint32_t)direct_bytes;
-        if (pixels == nil || (upload_bytes != 0U && upload == nil) ||
+        if (pixels == nil || (upload_bytes != 0u && upload == nil) ||
                 palette == nil || result == nil ||
-                (index_copy_bytes != 0U && staged_indexes == nil)) {
+                (index_copy_bytes != 0u && staged_indexes == nil)) {
             sixel_helper_set_additional_message(
                 "gpu palette apply: Metal FP32 buffer allocation failed.");
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
-        if (upload_bytes != 0U) {
+        if (upload_bytes != 0u) {
             memcpy([upload contents],
                 (unsigned char const *)samples + borrowed_bytes, upload_bytes);
         }
@@ -413,7 +413,7 @@ sixel_x_rgbf32_apply_to(
         /* Native cell mapping normally repairs only a handful of indexes.
          * The overflow path also checks valid register 255; resolving it
          * again is idempotent. Keep the bitmap for other 256-color plans. */
-        sparse_rechecks = params.colors < 256U || tile_edge != 0 ||
+        sparse_rechecks = params.colors < 256u || tile_edge != 0 ||
             native_source;
         params.sparse_rechecks = (uint32_t)sparse_rechecks;
         if (tile_edge != 0) {
@@ -467,26 +467,26 @@ sixel_x_rgbf32_apply_to(
             pipeline = g_x_rgbf32_lookup_pipeline;
         }
         simd_width = [pipeline threadExecutionWidth];
-        if (tile_edge != 0 && params.colors > 32U) simd_width = 32U;
+        if (tile_edge != 0 && params.colors > 32u) simd_width = 32u;
         group = simd_width;
         state = nil;
-        tiles = 0U;
+        tiles = 0u;
         if (program != NULL) {
             if (tile_edge != 0 &&
                     (!sixel_gpu_metal_blockcull_width(simd_width) ||
-                     [pipeline maxTotalThreadsPerThreadgroup] < group * 4U)) {
+                     [pipeline maxTotalThreadsPerThreadgroup] < group * 4u)) {
                 status = SIXEL_FEATURE_ERROR;
                 goto end;
             }
-            if (tile_edge != 0 && params.colors > 32U &&
-                    group * 8U <= [pipeline maxTotalThreadsPerThreadgroup]) {
-                group *= 8U;
-            } else if (group * 4U <= [pipeline maxTotalThreadsPerThreadgroup]) {
-                group *= 4U;
+            if (tile_edge != 0 && params.colors > 32u &&
+                    group * 8u <= [pipeline maxTotalThreadsPerThreadgroup]) {
+                group *= 8u;
+            } else if (group * 4u <= [pipeline maxTotalThreadsPerThreadgroup]) {
+                group *= 4u;
             }
-            tiles = (count - 1U) / 32U + 1U;
+            tiles = (count - 1u) / 32u + 1u;
             words = sparse_rechecks
-                ? sixel_x_rgbf32_recheck_limit + 1U : tiles;
+                ? sixel_x_rgbf32_recheck_limit + 1u : tiles;
             state = sixel_x_rgbf32_reserve(&g_x_rgbf32_recheck_state,
                 words * sizeof(*flags));
             if (state == nil) {
@@ -500,22 +500,22 @@ sixel_x_rgbf32_apply_to(
                 memset(counter, 0, words * sizeof(*flags));
             }
         }
-        params.row_grid = tile_edge == 0 && params.width >= 64U &&
-            params.height <= 16384U;
-        if (params.row_grid != 0U) {
+        params.row_grid = tile_edge == 0 && params.width >= 64u &&
+            params.height <= 16384u;
+        if (params.row_grid != 0u) {
             /* One grid row per source row avoids division in each query. */
-            groups = (params.width - 1U) / group + 1U;
+            groups = (params.width - 1u) / group + 1u;
             group_rows = params.height;
-        } else if (tile_edge == 0 || params.colors <= 32U) {
-            groups = (count - 1U) / group + 1U;
-            group_rows = 1U;
+        } else if (tile_edge == 0 || params.colors <= 32u) {
+            groups = (count - 1u) / group + 1u;
+            group_rows = 1u;
         } else {
             /* Submit rows of adjacent tiles so the shader needs no
              * division to find a tile's origin. */
-            tile_columns = (params.width - 1U) / tile_edge + 1U;
-            groups = (tile_columns - 1U) / (group / simd_width) + 1U;
-            tile_rows = 2U * simd_width / tile_edge;
-            group_rows = (params.height - 1U) / tile_rows + 1U;
+            tile_columns = (params.width - 1u) / tile_edge + 1u;
+            groups = (tile_columns - 1u) / (group / simd_width) + 1u;
+            tile_rows = 2u * simd_width / tile_edge;
+            group_rows = (params.height - 1u) / tile_rows + 1u;
         }
         compute = [command computeCommandEncoder];
         if (compute == nil) {
@@ -543,7 +543,7 @@ sixel_x_rgbf32_apply_to(
         [compute dispatchThreadgroups:MTLSizeMake(groups, group_rows, 1)
                  threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait) {
@@ -574,11 +574,11 @@ sixel_x_rgbf32_apply_to(
             flags = [state contents];
             if (sparse_rechecks &&
                     flags[0] <= sixel_x_rgbf32_recheck_limit) {
-                for (slot = 1U; slot <= flags[0]; ++slot) {
+                for (slot = 1u; slot <= flags[0]; ++slot) {
                     i = flags[slot];
                     entry = i < index_tail_start ? packed_indexes + i :
                         packed_tail + (i - index_tail_start);
-                    index = sixel_x_rgbf32_exact_index(samples + 3U * i,
+                    index = sixel_x_rgbf32_exact_index(samples + 3u * i,
                         colors, &params, i, repair, repair_order);
                     if (index < 0) goto invalid;
                     *entry = (sixel_index_t)index;
@@ -590,8 +590,8 @@ sixel_x_rgbf32_apply_to(
                 for (i = 0; i < count; ++i) {
                     entry = i < index_tail_start ? packed_indexes + i :
                         packed_tail + (i - index_tail_start);
-                    if (*entry != 255U) continue;
-                    index = sixel_x_rgbf32_exact_index(samples + 3U * i,
+                    if (*entry != 255u) continue;
+                    index = sixel_x_rgbf32_exact_index(samples + 3u * i,
                         colors, &params, i, repair, repair_order);
                     if (index < 0) goto invalid;
                     *entry = (sixel_index_t)index;
@@ -601,11 +601,11 @@ sixel_x_rgbf32_apply_to(
                 for (tile = 0; tile < tiles; ++tile) {
                     mask = flags[tile];
                     while (mask != 0) {
-                        i = tile * 32U + sixel_bit_scan_forward64(mask);
-                        mask &= mask - 1U;
+                        i = tile * 32u + sixel_bit_scan_forward64(mask);
+                        mask &= mask - 1u;
                         entry = i < index_tail_start ? packed_indexes + i :
                             packed_tail + (i - index_tail_start);
-                        index = sixel_x_rgbf32_exact_index(samples + 3U * i,
+                        index = sixel_x_rgbf32_exact_index(samples + 3u * i,
                             colors, &params, i, repair, repair_order);
                         if (index < 0) goto invalid;
                         *entry = (sixel_index_t)index;
@@ -613,7 +613,7 @@ sixel_x_rgbf32_apply_to(
                     }
                 }
             }
-            if (index_copy_bytes != 0U)
+            if (index_copy_bytes != 0u)
                 memcpy(dest + direct_bytes, packed_tail, index_copy_bytes);
         } else {
             indexes = [result contents];
@@ -621,7 +621,7 @@ sixel_x_rgbf32_apply_to(
                 if (indexes[i] < params.colors) {
                     continue;
                 }
-                index = sixel_x_rgbf32_exact_index(samples + 3U * i,
+                index = sixel_x_rgbf32_exact_index(samples + 3u * i,
                     colors, &params, i, repair, repair_order);
                 if (index < 0) goto invalid;
                 indexes[i] = (uint16_t)index;

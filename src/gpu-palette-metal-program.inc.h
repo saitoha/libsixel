@@ -32,7 +32,7 @@ gpu_buffer_ref(sixel_gpu_buffer_interface_t *self)
     gpu_native_buffer_t *buffer;
 
     buffer = (gpu_native_buffer_t *)self;
-    (void)__atomic_add_fetch(&buffer->refs, 1U, __ATOMIC_RELAXED);
+    (void)__atomic_add_fetch(&buffer->refs, 1u, __ATOMIC_RELAXED);
 }
 
 static void
@@ -41,7 +41,7 @@ gpu_buffer_unref(sixel_gpu_buffer_interface_t *self)
     gpu_native_buffer_t *buffer;
 
     buffer = (gpu_native_buffer_t *)self;
-    if (__atomic_sub_fetch(&buffer->refs, 1U, __ATOMIC_ACQ_REL) != 0) return;
+    if (__atomic_sub_fetch(&buffer->refs, 1u, __ATOMIC_ACQ_REL) != 0) return;
     [buffer->native release];
     free(buffer);
 }
@@ -218,7 +218,7 @@ gpu_compile(sixel_gpu_lookup_program_view_t const *view,
         strcmp(dither->name, "none") == 0;
     if (plain)
         [source appendFormat:@"\n// plain:%s\n", view->metal_plain_entry];
-    entries = view->build_pass_count + (plain ? 2U : 1U);
+    entries = view->build_pass_count + (plain ? 2u : 1u);
     compiled = gpu_compiled_cache;
     while (compiled != NULL && ![compiled->source isEqualToString:source]) {
         compiled = compiled->next;
@@ -370,7 +370,7 @@ sixel_gpu_program_prepare(sixel_gpu_device_interface_t *device,
                 [g_sixel_gpu_metal_device maxBufferLength] ||
             program->view.constants_size >
                 [g_sixel_gpu_metal_device maxBufferLength] ||
-            program->view.palette_size < program->view.ncolors * 3U ||
+            program->view.palette_size < program->view.ncolors * 3u ||
             program->view.chunks == NULL || program->view.chunk_count == 0 ||
             (program->view.constants_size != 0 &&
              program->view.constants == NULL) ||

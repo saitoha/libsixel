@@ -30,7 +30,7 @@
 /* Default minimum frame size for --gpu-policy=auto GPU body spelling. It
  * equals the palette floor, so an admitted frame keeps its indexes on the
  * device; the measured chain comparison decides above it. */
-#define SIXEL_GPU_BODY_AUTO_THRESHOLD_DEFAULT 262144U
+#define SIXEL_GPU_BODY_AUTO_THRESHOLD_DEFAULT 262144u
 
 typedef struct sixel_output_options {
     int has_gri_arg_limit;

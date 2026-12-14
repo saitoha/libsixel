@@ -413,7 +413,7 @@ sixel_dither_apply_lso2_8bit(sixel_dither_t *dither,
     }
 
     transparent_mask = NULL;
-    transparent_mask_size = 0U;
+    transparent_mask_size = 0u;
     transparent_keycolor = (-1);
     use_transparent_fence = 0;
     accumulation_pixel = NULL;
@@ -451,14 +451,14 @@ sixel_dither_apply_lso2_8bit(sixel_dither_t *dither,
             pos = y * context->width + x;
             base = (size_t)pos * (size_t)depth;
             is_transparent = 0;
-            absolute_index = 0U;
+            absolute_index = 0u;
             if (absolute_y >= 0) {
                 absolute_index = (size_t)absolute_y
                     * (size_t)context->width + (size_t)x;
             }
             if (use_transparent_fence && absolute_y >= 0) {
                 if (absolute_index < transparent_mask_size
-                        && transparent_mask[absolute_index] != 0U) {
+                        && transparent_mask[absolute_index] != 0u) {
                     is_transparent = 1;
                 }
             }
@@ -657,7 +657,7 @@ sixel_dither_policy_lso2_ref(sixel_dither_policy_interface_t *policy)
     }
 
     object = sixel_dither_policy_lso2_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -668,15 +668,15 @@ sixel_dither_policy_lso2_unref(sixel_dither_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_dither_policy_lso2_from_base(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         allocator = object->allocator;
         object->allocator = NULL;
         if (allocator != NULL) {
@@ -844,7 +844,7 @@ sixel_dither_policy_lso2_8bit_new(
     }
 
     object->base.vtbl = &g_sixel_dither_policy_lso2_8bit_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     object->prepared = 0;
     sixel_allocator_ref(allocator);

@@ -114,7 +114,7 @@ fhedt_webgpu_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
         sizeof(fhedt_webgpu_8bit_webgpu_chunks[0]);
     view->ncolors = plan->count;
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->constants = plan->constants;
     view->constants_size = sizeof(plan->constants);
     view->workspace_size = plan->webgpu_size;
@@ -216,7 +216,7 @@ fhedt_webgpu_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &fhedt_webgpu_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     fhedt_webgpu_8bit_plan_ref(self);
@@ -296,7 +296,7 @@ fhedt_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (fhedt_webgpu_8bit_preparer_t *)self;
@@ -310,7 +310,7 @@ fhedt_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -325,7 +325,7 @@ fhedt_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &fhedt_webgpu_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -338,17 +338,17 @@ fhedt_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->constants[0] = r == 64 ? 2 : r == 128 ? 1 : 0;
         plan->constants[1] = (uint32_t)plan->configuration.fhedt_refine;
         plan->constants[2] = (uint32_t)plan->configuration.fhedt_use_dist2;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
-        plan->webgpu_size = 2U * cells * sizeof(uint32_t);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
+        plan->webgpu_size = 2u * cells * sizeof(uint32_t);
         plan->pass_count = 3;
         plan->passes[0] = (sixel_gpu_lookup_build_pass_t){
-            "fhedt_x", { r * r / 32U, 1, 1 }, { 32, 1, 1 }
+            "fhedt_x", { r * r / 32u, 1, 1 }, { 32, 1, 1 }
         };
         plan->passes[1] = (sixel_gpu_lookup_build_pass_t){
-            "fhedt_y", { r * r / 32U, 1, 1 }, { 32, 1, 1 }
+            "fhedt_y", { r * r / 32u, 1, 1 }, { 32, 1, 1 }
         };
         plan->passes[2] = (sixel_gpu_lookup_build_pass_t){
-            "fhedt_z", { r * r / 32U, 1, 1 }, { 32, 1, 1 }
+            "fhedt_z", { r * r / 32u, 1, 1 }, { 32, 1, 1 }
         };
         /* Z finishes in the first half. Reuse the second half for
          * packed flags only when queries can refine the seed label.
@@ -358,7 +358,7 @@ fhedt_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
                  r != 256)) {
             plan->constants[3] = (uint32_t)cells;
             plan->passes[3] = (sixel_gpu_lookup_build_pass_t){
-                "fhedt_pack", { 2048, cells / (2048U * 128U), 1 },
+                "fhedt_pack", { 2048, cells / (2048u * 128u), 1 },
                 { 128, 1, 1 }
             };
             plan->pass_count = 4;
@@ -419,7 +419,7 @@ sixel_lookup_policy_fhedt_webgpu_8bit_new(sixel_allocator_t *allocator, void
     }
 #endif
     preparer->iface.vtbl = &fhedt_webgpu_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

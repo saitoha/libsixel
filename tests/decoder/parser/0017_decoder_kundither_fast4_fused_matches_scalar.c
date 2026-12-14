@@ -505,7 +505,7 @@ test_decoder_0015_decoder_kundither_fast4_fused_matches_scalar(
         0,
         plain_image->palette,
         NULL,
-        0U,
+        0u,
         &painted_outside,
         NULL);
     if (status != SIXEL_OK) {
@@ -536,7 +536,7 @@ test_decoder_0015_decoder_kundither_fast4_fused_matches_scalar(
         0,
         image->palette,
         NULL,
-        0U,
+        0u,
         &painted_outside,
         &undither);
     if (status != SIXEL_OK) {

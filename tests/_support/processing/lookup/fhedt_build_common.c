@@ -145,14 +145,14 @@ fhedt_build_encode(int quality, int overlap, char const *path)
     output = NULL;
     frame = NULL;
     size = overlap ? 1024 : 256;
-    pixels = malloc((size_t)size * (size_t)size * 3U);
+    pixels = malloc((size_t)size * (size_t)size * 3u);
     if (pixels == NULL) {
         return EXIT_FAILURE;
     }
-    random = 1U;
+    random = 1u;
     for (i = 0; i < size * size * 3; ++i) {
-        random = (unsigned int)((uint64_t)random * 1664525U
-            + 1013904223U);
+        random = (unsigned int)((uint64_t)random * 1664525u
+            + 1013904223u);
         pixels[i] = (unsigned char)(random >> 24);
     }
     ok = 0;

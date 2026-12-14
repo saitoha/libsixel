@@ -52,9 +52,9 @@ mul_low64(uint64_t left, uint64_t right)
     uint64_t cross;
     uint64_t high;
 
-    left_lo = left & 0xffffffffULL;
+    left_lo = left & 0xffffffffuLL;
     left_hi = left >> 32;
-    right_lo = right & 0xffffffffULL;
+    right_lo = right & 0xffffffffuLL;
     right_hi = right >> 32;
     low = left_lo * right_lo;
     cross = (uint64_t)(uint32_t)(left_lo * right_hi)
@@ -79,7 +79,7 @@ hash_bytes(uint64_t hash, void const *data, size_t length)
     bytes = (unsigned char const *)data;
     while (index < length) {
         hash ^= (uint64_t)bytes[index];
-        hash = mul_low64(hash, 1099511628211ULL);
+        hash = mul_low64(hash, 1099511628211uLL);
         ++index;
     }
 
@@ -206,7 +206,7 @@ compute_loader_digest(char const *image_path,
 
     status = SIXEL_FALSE;
     loader = NULL;
-    context.hash = 1469598103934665603ULL;
+    context.hash = 1469598103934665603uLL;
     context.frame_count = 0;
     context.status = SIXEL_OK;
     if (image_path == NULL || order == NULL ||

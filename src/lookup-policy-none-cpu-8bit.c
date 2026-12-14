@@ -126,7 +126,7 @@ sixel_lookup_policy_none_8bit_ref(sixel_lookup_policy_interface_t *policy)
     }
 
     object = sixel_lookup_policy_none_8bit_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -137,15 +137,15 @@ sixel_lookup_policy_none_8bit_unref(sixel_lookup_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_lookup_policy_none_8bit_from_base(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         allocator = object->allocator;
         object->allocator = NULL;
         if (allocator != NULL) {
@@ -248,12 +248,12 @@ sixel_lookup_policy_none_point_dotprod(unsigned char const *pixel,
         /* Clear the index byte before squaring. Put it in the final key
          * so the vector reduction preserves the first palette index at ties. */
         delta = vreinterpretq_u8_u32(vandq_u32(
-            vreinterpretq_u32_u8(delta), vdupq_n_u32(0xffffffU)));
+            vreinterpretq_u32_u8(delta), vdupq_n_u32(0xffffffu)));
         distance = vdotq_u32(vdupq_n_u32(0), delta, delta);
         keys = vsliq_n_u32(vshrq_n_u32(colors, 24), distance, 8);
         minimum = vminq_u32(minimum, keys);
     }
-    return (int)(vminvq_u32(minimum) & 255U);
+    return (int)(vminvq_u32(minimum) & 255u);
 }
 #endif
 
@@ -416,7 +416,7 @@ sixel_lookup_policy_none_8bit_new(
 
     memset(object, 0, sizeof(*object));
     object->base.vtbl = &g_sixel_lookup_policy_none_8bit_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

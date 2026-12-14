@@ -77,18 +77,18 @@ test_certlut_metal_float32_indexes(int argc, char **argv)
     blue.bluenoise_size = 64;
     request.bluenoise_fp32_options = &blue;
 
-    rng = 7U;
+    rng = 7u;
     for (pass = 0; pass < sizeof(sizes) / sizeof(*sizes); ++pass) {
         prepare.reqcolor = request.ncolors = sizes[pass];
         for (i = 0; i < request.ncolors; ++i) {
             for (c = 0; c < 3; ++c) {
-                rng = rng * 1664525U + 1013904223U;
+                rng = rng * 1664525u + 1013904223u;
                 palette[i][c] = (float)(rng >> 8) * 0x1p-24f;
             }
         }
         for (i = 0; i < count; ++i) {
             for (c = 0; c < 3; ++c) {
-                rng = rng * 1664525U + 1013904223U;
+                rng = rng * 1664525u + 1013904223u;
                 pixels[i][c] = (float)(rng >> 8) * 0x1.4p-24f - 0.125f;
             }
         }
@@ -110,7 +110,7 @@ test_certlut_metal_float32_indexes(int argc, char **argv)
 
         if (cpu->vtbl->prepare(cpu, &prepare) != SIXEL_OK) goto end;
         /* Zero strength preserves the exact bisector in the first pass. */
-        methods_count = pass < 4 ? sizeof(methods) / sizeof(*methods) : 1U;
+        methods_count = pass < 4 ? sizeof(methods) / sizeof(*methods) : 1u;
         for (method = 0; method < methods_count; ++method) {
             request.method_for_diffuse = methods[method];
             for (repeat = 0; repeat < 2; ++repeat) {

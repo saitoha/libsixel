@@ -25,9 +25,9 @@
 static unsigned int
 hint_contract_next(unsigned int *state)
 {
-    *state = (unsigned int)((uint64_t)*state * 1103515245U
-        + 12345U);
-    return (*state >> 8) & 0xffffffU;
+    *state = (unsigned int)((uint64_t)*state * 1103515245u
+        + 12345u);
+    return (*state >> 8) & 0xffffffu;
 }
 
 /*
@@ -42,7 +42,7 @@ hint_contract_palette(unsigned char *palette, float *palette_float)
     int index;
     int channel;
 
-    state = 7U;
+    state = 7u;
     for (index = 0; index < HINT_CONTRACT_COLORS; ++index) {
         for (channel = 0; channel < 3; ++channel) {
             if (index >= 4 && index % 5 == 0) {
@@ -50,7 +50,7 @@ hint_contract_palette(unsigned char *palette, float *palette_float)
                     palette[(index - 4) * 3 + channel];
             } else {
                 palette[index * 3 + channel] = (unsigned char)
-                    ((hint_contract_next(&state) % 6U) * 51U);
+                    ((hint_contract_next(&state) % 6u) * 51u);
             }
             palette_float[index * 3 + channel] =
                 (float)palette[index * 3 + channel] / 255.0f;
@@ -91,7 +91,7 @@ hint_contract_check(char const *class_name,
     memset(pixel_float, 0, sizeof(pixel_float));
     query = NULL;
     service = NULL;
-    state = 11U;
+    state = 11u;
     is_float = strstr(class_name, ".float32") != NULL;
     /* The monochrome policies serve two-color palettes only. */
     ncolors = HINT_CONTRACT_COLORS;
@@ -153,11 +153,11 @@ hint_contract_check(char const *class_name,
             case 1:
                 /* midpoints of the coarse grid: equidistant ties */
                 pixel[channel] = (unsigned char)
-                    ((hint_contract_next(&state) % 11U) * 51U / 2U);
+                    ((hint_contract_next(&state) % 11u) * 51u / 2u);
                 break;
             default:
                 pixel[channel] =
-                    (unsigned char)(hint_contract_next(&state) & 0xffU);
+                    (unsigned char)(hint_contract_next(&state) & 0xffu);
                 break;
             }
             pixel_float[channel] = (float)pixel[channel] / 255.0f;
@@ -253,7 +253,7 @@ test_lookup_0014_hint_contract(int argc, char **argv)
     (void)argv;
 
     hint_contract_palette(palette, palette_float);
-    for (index = 0U;
+    for (index = 0u;
             index < sizeof(class_names) / sizeof(class_names[0]);
             ++index) {
         if (hint_contract_check(class_names[index],

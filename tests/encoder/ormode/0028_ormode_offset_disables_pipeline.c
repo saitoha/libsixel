@@ -20,7 +20,7 @@ or_offset_write(char *data, int size, void *opaque)
 
     buffer = (char *)opaque;
     used = strlen(buffer);
-    if (size < 0 || used + (size_t)size >= 4096U) {
+    if (size < 0 || used + (size_t)size >= 4096u) {
         return -1;
     }
     memcpy(buffer + used, data, (size_t)size);

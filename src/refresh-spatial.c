@@ -317,8 +317,8 @@ sixel_refresh_spatial_build(unsigned char const *rgb, int w, int h,
         p = sixel_refresh_spatial_luma_avx2(rgb, luma, n);
 #endif
     for (; p < n; ++p)
-        luma[p] = (unsigned char)((54U * rgb[p * 3] +
-            183U * rgb[p * 3 + 1] + 19U * rgb[p * 3 + 2] + 128U) >> 8);
+        luma[p] = (unsigned char)((54u * rgb[p * 3] +
+            183u * rgb[p * 3 + 1] + 19u * rgb[p * 3 + 2] + 128u) >> 8);
     /* Edge columns clamp their neighbours; the interior needs no clamp,
      * so its loop is straight-line and vectorizes. */
     for (y = 0; y < h; ++y) {
@@ -416,7 +416,7 @@ sixel_refresh_spatial_build(unsigned char const *rgb, int w, int h,
     /* A fixed 64x64 classification bounds publication/upload to 512 bytes.
      * Take the minimum over each cell, so one busy corner cannot classify
      * its entire cell as textured. Blur can still spread across boundaries. */
-    memset(activity, 0, 128U * sizeof(*activity));
+    memset(activity, 0, 128u * sizeof(*activity));
     for (gy = 0; gy < 64; ++gy) {
         y0 = (int)((size_t)gy * sh / 64);
         y1 = (int)((size_t)(gy + 1)*sh / 64);
@@ -452,22 +452,22 @@ sixel_refresh_spatial_apply(sixel_delta_residual_t *schedule,
     frame = schedule->refresh_next_frame;
     if (!frame || !period || !strength || strength > 4) return;
     extend_middle = strength >= 3;
-    low_cycles = band_periods != NULL ? band_periods[0] / period : 8U;
-    mid_cycles = band_periods != NULL ? band_periods[1] / period : 4U;
-    low_cycles *= strength == 2 ? 4U : 2U;
-    mid_cycles *= 2U;
+    low_cycles = band_periods != NULL ? band_periods[0] / period : 8u;
+    mid_cycles = band_periods != NULL ? band_periods[1] / period : 4u;
+    low_cycles *= strength == 2 ? 4u : 2u;
+    mid_cycles *= 2u;
     /* Deadlines share their phase within the shortest band period.
      * Extend the coarse cycle without moving that spatial phase. */
-    cycle_index = (frame - 1U) / period;
+    cycle_index = (frame - 1u) / period;
     low_due = (unsigned int)(cycle_index % low_cycles);
     mid_due = (unsigned int)(cycle_index % mid_cycles);
-    schedule->mask.tiled = strength == 4 ? 3U : 2U;
+    schedule->mask.tiled = strength == 4 ? 3u : 2u;
     memcpy(schedule->mask.cells, activity, sizeof(schedule->mask.cells));
     for (y = 0; y < 64; ++y) {
         for (x = 0; x < 64; ++x) {
             cell = (size_t)y * 64 + x;
             level = schedule->mask.levels[cell];
-            if (level != 4U && (!extend_middle || level != 8U)) continue;
+            if (level != 4u && (!extend_middle || level != 8u)) continue;
             /* Extend deadlines on the same cycle used by A1. A separate
              * cycle can shorten deadlines or split a horizontal8 group. */
             if (schedule->refresh_mask == SIXEL_REFRESH_MASK_HORIZONTAL8) {
@@ -476,19 +476,19 @@ sixel_refresh_spatial_apply(sixel_delta_residual_t *schedule,
                     schedule->refresh_next_origin_y)];
             } else {
                 cycle = sixel_bn64[
-                    ((y + (unsigned)schedule->refresh_next_origin_y + 43U)
-                        & 63U)*64U +
-                    ((x + (unsigned)schedule->refresh_next_origin_x + 11U)
-                        & 63U)] >> 2;
+                    ((y + (unsigned)schedule->refresh_next_origin_y + 43u)
+                        & 63u)*64u +
+                    ((x + (unsigned)schedule->refresh_next_origin_x + 11u)
+                        & 63u)] >> 2;
             }
             flags = 0;
-            if (level == 4U && low_due != cycle % low_cycles)
-                flags = 128U;
+            if (level == 4u && low_due != cycle % low_cycles)
+                flags = 128u;
             /* A due 5..8 deadline must stay at 4. Otherwise the 9..16
              * deadline can be deferred on alternate middle-band cycles. */
-            if (extend_middle && (level == 8U || flags != 0U) &&
+            if (extend_middle && (level == 8u || flags != 0u) &&
                     mid_due != cycle % mid_cycles)
-                flags |= 64U;
+                flags |= 64u;
             schedule->mask.levels[cell] = (unsigned char)(level | flags);
         }
     }
@@ -513,8 +513,8 @@ sixel_refresh_spatial_named_rgb(unsigned char *dest, float const *source,
         }
         for (c = 0; c < 3; ++c) {
             value = out[c] * 255.0;
-            dest[3u * i + c] = !(value > 0.0) ? 0U :
-                value >= 255.0 ? 255U : (unsigned char)(value + 0.5);
+            dest[3u * i + c] = !(value > 0.0) ? 0u :
+                value >= 255.0 ? 255u : (unsigned char)(value + 0.5);
         }
     }
 }
@@ -670,7 +670,7 @@ sixel_refresh_spatial_copy(unsigned char *dest, void const *source,
 #endif
     for (; i < bytes; ++i) {
         value = (double)rgb[i] * 255.0;
-        dest[i] = !(value > 0.0) ? 0U : value >= 255.0 ? 255U
+        dest[i] = !(value > 0.0) ? 0u : value >= 255.0 ? 255u
             : (unsigned char)(value + 0.5);
     }
 }
@@ -721,7 +721,7 @@ sixel_refresh_spatial_new(sixel_refresh_spatial_t **out,
 
     *out = NULL;
     if (w <= 0 || h <= 0 || w > 100000 || h > 100000 ||
-            (size_t)w > SIZE_MAX / (size_t)h / 12U) return SIXEL_BAD_ARGUMENT;
+            (size_t)w > SIZE_MAX / (size_t)h / 12u) return SIXEL_BAD_ARGUMENT;
     n = (size_t)w * h;
     coarse_pixels = (size_t)((w + 3)/4)*((h + 3)/4);
     state = sixel_allocator_calloc(allocator, 1, sizeof(*state));
@@ -749,7 +749,7 @@ sixel_refresh_spatial_new(sixel_refresh_spatial_t **out,
     }
     /* Queue the first due frame before the worker can take the mutex.
      * The worker checks pending on entry, so no wakeup is needed. */
-    if (frame % 4U == 0U &&
+    if (frame % 4u == 0u &&
             !sixel_refresh_spatial_submit(state, rgb, native, frame)) {
         status = SIXEL_BAD_ALLOCATION;
         goto fail_buffers;
@@ -803,7 +803,7 @@ sixel_refresh_spatial_prepare_input(sixel_refresh_spatial_t **owner,
             native, schedule->mask.width, schedule->mask.height, frame, hooks);
         if (status != SIXEL_OK) return status;
         state = *owner;
-        queued = frame % 4U == 0U;
+        queued = frame % 4u == 0u;
     } else if (state->deterministic) {
         /* Consume each submitted map at the following frame boundary.
          * Waiting releases the mutex so the producer can publish it. */
@@ -817,7 +817,7 @@ sixel_refresh_spatial_prepare_input(sixel_refresh_spatial_t **owner,
             state->cached_frame = state->completed_frame;
             state->cached = 1;
         }
-        if (frame % 4U == 0U &&
+        if (frame % 4u == 0u &&
                 sixel_refresh_spatial_submit(state, rgb, native, frame)) {
             queued = 1;
             sixel_cond_signal(&state->cond);
@@ -831,7 +831,7 @@ sixel_refresh_spatial_prepare_input(sixel_refresh_spatial_t **owner,
             state->cached_frame = state->completed_frame;
             state->cached = 1;
         }
-        if (frame % 4U == 0U &&
+        if (frame % 4u == 0u &&
                 sixel_refresh_spatial_submit(state, rgb, native, frame)) {
             queued = 1;
             sixel_cond_signal(&state->cond);
@@ -839,14 +839,14 @@ sixel_refresh_spatial_prepare_input(sixel_refresh_spatial_t **owner,
         sixel_mutex_unlock(&state->mutex);
     }
     used = frame && state->cached && frame > state->cached_frame &&
-        frame - state->cached_frame <= 8U;
+        frame - state->cached_frame <= 8u;
     if (used)
         sixel_refresh_spatial_apply(schedule, state->snapshot, period,
             strength, band_periods);
     sixel_trace_topic_message("delta_refresh",
         "LSXGRAD1|frame=%llu|map=%llu|used=%d|queued=%d|strength=%u",
         (unsigned long long)frame,
-        (unsigned long long)(state->cached ? state->cached_frame : 0U),
+        (unsigned long long)(state->cached ? state->cached_frame : 0u),
         used, queued, strength);
     return SIXEL_OK;
 }

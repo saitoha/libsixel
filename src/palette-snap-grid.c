@@ -13,8 +13,8 @@
 #include "loader-common.h"
 #include "palette-snap-grid.h"
 
-#define SIXEL_SNAP_GRID_COUNT 1030301U
-#define SIXEL_SNAP_GRID_SLOTS 8192U
+#define SIXEL_SNAP_GRID_COUNT 1030301u
+#define SIXEL_SNAP_GRID_SLOTS 8192u
 
 typedef struct sixel_snap_grid_cell {
     unsigned int key;
@@ -65,9 +65,9 @@ sixel_snap_grid_direct(sixel_snap_grid_t *grid, unsigned int code,
     double rgb[3];
     double linear[3];
 
-    rgb[0] = grid->tones[code / 10201U];
-    rgb[1] = grid->tones[(code / 101U) % 101U];
-    rgb[2] = grid->tones[code % 101U];
+    rgb[0] = grid->tones[code / 10201u];
+    rgb[1] = grid->tones[(code / 101u) % 101u];
+    rgb[2] = grid->tones[code % 101u];
     ++grid->conversions;
     return sixel_cxform_apply(grid->to_linear, rgb, linear) &&
         sixel_snap_grid_coordinates(grid, linear, target);
@@ -83,9 +83,9 @@ sixel_snap_grid_table(sixel_snap_grid_t *grid, unsigned int code,
     unsigned int b;
     int channel;
 
-    r = code / 10201U;
-    g = (code / 101U) % 101U;
-    b = code % 101U;
+    r = code / 10201u;
+    g = (code / 101u) % 101u;
+    b = code % 101u;
     for (channel = 0; channel < 3; ++channel) {
         linear[channel] = grid->contribution[0][r][channel]
             + grid->contribution[1][g][channel]
@@ -102,9 +102,9 @@ sixel_snap_grid_cached(sixel_snap_grid_t *grid, unsigned int code,
 {
     sixel_snap_grid_cell_t *cell;
 
-    cell = &grid->cache[(uint32_t)((uint64_t)code * 2654435761U)
+    cell = &grid->cache[(uint32_t)((uint64_t)code * 2654435761u)
         % SIXEL_SNAP_GRID_SLOTS];
-    if (cell->key == code + 1U) {
+    if (cell->key == code + 1u) {
         ++grid->hits;
         memcpy(target, cell->value, sizeof(cell->value));
         return 1;
@@ -113,7 +113,7 @@ sixel_snap_grid_cached(sixel_snap_grid_t *grid, unsigned int code,
         return 0;
     }
     memcpy(cell->value, target, sizeof(cell->value));
-    cell->key = code + 1U;
+    cell->key = code + 1u;
     return 1;
 }
 
@@ -122,7 +122,7 @@ sixel_snap_grid_full(sixel_snap_grid_t *grid, unsigned int code,
                       double *target)
 {
     ++grid->hits;
-    memcpy(target, grid->full + (size_t)code * 3U, 3U * sizeof(double));
+    memcpy(target, grid->full + (size_t)code * 3u, 3u * sizeof(double));
     return 1;
 }
 
@@ -213,7 +213,7 @@ sixel_snap_grid_new_cluster(sixel_snap_grid_t **result, int policy,
     if (policy == SIXEL_SNAP_GRID_AUTO) {
         policy = SIXEL_SNAP_GRID_TABLE;
     }
-    grid = sixel_allocator_calloc(allocator, 1U, sizeof(*grid));
+    grid = sixel_allocator_calloc(allocator, 1u, sizeof(*grid));
     if (grid == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }
@@ -291,14 +291,14 @@ sixel_snap_grid_new_cluster(sixel_snap_grid_t **result, int policy,
     }
     if (policy == SIXEL_SNAP_GRID_FULL) {
         grid->full = sixel_allocator_malloc(allocator,
-            (size_t)SIXEL_SNAP_GRID_COUNT * 3U * sizeof(double));
+            (size_t)SIXEL_SNAP_GRID_COUNT * 3u * sizeof(double));
         if (grid->full == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
-        for (code = 0U; code < SIXEL_SNAP_GRID_COUNT; ++code) {
+        for (code = 0u; code < SIXEL_SNAP_GRID_COUNT; ++code) {
             if (!sixel_snap_grid_table(grid, code,
-                    grid->full + (size_t)code * 3U)) {
+                    grid->full + (size_t)code * 3u)) {
                 goto end;
             }
         }

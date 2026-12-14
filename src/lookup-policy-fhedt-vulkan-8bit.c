@@ -96,7 +96,7 @@ fhedt_vulkan_8bit_borrow(fhedt_vulkan_8bit_plan_t *plan)
                 plan->vulkan_constants,
                 sizeof(plan->vulkan_constants)) == 0 &&
             memcmp(fhedt_vulkan_8bit_idle.palette, plan->palette,
-                plan->count*3U) == 0;
+                plan->count*3u) == 0;
         device = fhedt_vulkan_8bit_idle.device;
         fhedt_vulkan_8bit_idle.device = NULL;
         fhedt_vulkan_8bit_idle.workspace = NULL;
@@ -125,7 +125,7 @@ fhedt_vulkan_8bit_recycle(fhedt_vulkan_8bit_plan_t *plan)
         sizeof(plan->constants));
     memcpy(fhedt_vulkan_8bit_idle.vulkan_constants, plan->vulkan_constants,
         sizeof(plan->vulkan_constants));
-    memcpy(fhedt_vulkan_8bit_idle.palette, plan->palette, plan->count*3U);
+    memcpy(fhedt_vulkan_8bit_idle.palette, plan->palette, plan->count*3u);
     plan->workspace = NULL;
     plan->valid = 0;
     (void)pthread_mutex_unlock(&fhedt_vulkan_8bit_idle_gate);
@@ -175,7 +175,7 @@ fhedt_vulkan_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunk_count = sizeof(fhedt_vulkan_8bit_vulkan_chunks) /
         sizeof(fhedt_vulkan_8bit_vulkan_chunks[0]);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->workspace_size = plan->workspace_size;
     view->constants = plan->vulkan_constants;
@@ -289,7 +289,7 @@ fhedt_vulkan_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &fhedt_vulkan_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     fhedt_vulkan_8bit_plan_ref(self);
@@ -340,10 +340,10 @@ fhedt_vulkan_8bit_vulkan_pass(sixel_gpu_lookup_build_pass_t *pass, char const
 {
     size_t groups;
 
-    groups = (count + 63U) / 64U;
+    groups = (count + 63u) / 64u;
     pass->entry_point = entry;
-    pass->groups[0] = groups < 65535U ? groups : 65535U;
-    pass->groups[1] = (groups + pass->groups[0] - 1U) / pass->groups[0];
+    pass->groups[0] = groups < 65535u ? groups : 65535u;
+    pass->groups[1] = (groups + pass->groups[0] - 1u) / pass->groups[0];
     pass->groups[2] = 1;
     pass->threads[0] = 64;
     pass->threads[1] = pass->threads[2] = 1;
@@ -369,10 +369,10 @@ fhedt_vulkan_8bit_vulkan_layout(fhedt_vulkan_8bit_plan_t *plan)
     plan->vulkan_constants[1] = (uint32_t)refine;
     plan->vulkan_constants[2] = (uint32_t)plan->configuration.fhedt_use_dist2;
     plan->vulkan_constants[3] = (uint32_t)r;
-    plan->vulkan_constants[4] = (uint32_t)(r * r + 256U +
-        ((refine || compact) ? cells : 0U));
+    plan->vulkan_constants[4] = (uint32_t)(r * r + 256u +
+        ((refine || compact) ? cells : 0u));
     plan->vulkan_constants[5] = (uint32_t)compact;
-    plan->workspace_size = (r * r + 256U + 2U * cells) * sizeof(uint32_t);
+    plan->workspace_size = (r * r + 256u + 2u * cells) * sizeof(uint32_t);
     fhedt_vulkan_8bit_vulkan_pass(&plan->passes[0], "fhedt_clear", r * r);
     fhedt_vulkan_8bit_vulkan_pass(&plan->passes[1], "fhedt_seed", plan->count);
     fhedt_vulkan_8bit_vulkan_pass(&plan->passes[2], "fhedt_x", cells);
@@ -421,7 +421,7 @@ fhedt_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (fhedt_vulkan_8bit_preparer_t *)self;
@@ -435,7 +435,7 @@ fhedt_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -450,7 +450,7 @@ fhedt_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &fhedt_vulkan_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -462,7 +462,7 @@ fhedt_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->constants[0] = r == 64 ? 2 : r == 128 ? 1 : 0;
         plan->constants[1] = (uint32_t)plan->configuration.fhedt_refine;
         plan->constants[2] = (uint32_t)plan->configuration.fhedt_use_dist2;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         fhedt_vulkan_8bit_vulkan_layout(plan);
         if (preparer->cached != NULL) {
             fhedt_vulkan_8bit_plan_unref(&preparer->cached->iface);
@@ -520,7 +520,7 @@ sixel_lookup_policy_fhedt_vulkan_8bit_new(sixel_allocator_t *allocator, void
     }
 #endif
     preparer->iface.vtbl = &fhedt_vulkan_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

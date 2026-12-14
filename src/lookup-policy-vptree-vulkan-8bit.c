@@ -16,7 +16,7 @@ static char const * const vptree_vulkan_8bit_vulkan_chunks[] = {
  * No other lookup can borrow this cache or depend on its table layout. */
 
 /* Distance rows, packed RGB rows, and the 32^3 seed grid. */
-#define VPTREE_WORKSPACE_SIZE (163840U * sizeof(uint32_t))
+#define VPTREE_WORKSPACE_SIZE (163840u * sizeof(uint32_t))
 
 typedef struct vptree_vulkan_8bit_plan {
     sixel_gpu_lookup_plan_interface_t iface;
@@ -90,7 +90,7 @@ vptree_vulkan_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunk_count = sizeof(vptree_vulkan_8bit_vulkan_chunks) /
         sizeof(vptree_vulkan_8bit_vulkan_chunks[0]);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->query_kind = plan->query_kind;
     view->workspace_size = VPTREE_WORKSPACE_SIZE;
@@ -202,7 +202,7 @@ vptree_vulkan_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &vptree_vulkan_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     vptree_vulkan_8bit_plan_ref(self);
@@ -297,7 +297,7 @@ vptree_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (vptree_vulkan_8bit_preparer_t *)self;
@@ -306,7 +306,7 @@ vptree_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -321,14 +321,14 @@ vptree_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &vptree_vulkan_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
         device->vtbl->ref(device);
         plan->count = request->ncolors;
         plan->query_kind = request->query_kind;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         vptree_vulkan_8bit_set_build_passes(plan);
         if (preparer->cached != NULL) {
             vptree_vulkan_8bit_plan_unref(&preparer->cached->iface);
@@ -369,7 +369,7 @@ sixel_lookup_policy_vptree_vulkan_8bit_new(sixel_allocator_t *allocator, void
     }
 #endif
     preparer->iface.vtbl = &vptree_vulkan_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

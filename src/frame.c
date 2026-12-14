@@ -1497,7 +1497,7 @@ sixel_frame_clone(sixel_frame_t const *frame,
             clone->ycbcr_width = view.width;
             clone->ycbcr_height = view.height;
             clone->ycbcr = frame->ycbcr;
-            (void)sixel_atomic_fetch_add_u32(&clone->ycbcr->ref, 1U);
+            (void)sixel_atomic_fetch_add_u32(&clone->ycbcr->ref, 1u);
         } else {
             status = sixel_pixelformat_buffer_bytes(view.width, view.height,
                 view.pixelformat, &pixel_bytes);
@@ -1525,10 +1525,10 @@ sixel_frame_clone(sixel_frame_t const *frame,
         if (frame->ycbcr_counts != NULL) {
             if (frame->ycbcr != NULL) {
                 (void)sixel_atomic_fetch_add_u32(
-                    &frame->ycbcr_counts->packed_copies, 1U);
+                    &frame->ycbcr_counts->packed_copies, 1u);
             } else if (SIXEL_WORKFORMAT_IS_FLOAT32(view.pixelformat)) {
                 (void)sixel_atomic_fetch_add_u32(
-                    &frame->ycbcr_counts->rgb_copies, 1U);
+                    &frame->ycbcr_counts->rgb_copies, 1u);
             }
         }
         if (frame->ycbcr != NULL) {
@@ -1710,7 +1710,7 @@ sixel_frame_new(
     }
 
     (*ppframe)->frame_interface.vtbl = &g_sixel_frame_vtbl;
-    (*ppframe)->ref = 1U;
+    (*ppframe)->ref = 1u;
     (*ppframe)->pixels.u8ptr = NULL;
     (*ppframe)->palette = NULL;
     /*
@@ -1822,7 +1822,7 @@ sixel_frame_ref(sixel_frame_t *frame)
         return;
     }
 
-    (void)sixel_atomic_fetch_add_u32(&frame->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&frame->ref, 1u);
 }
 
 
@@ -1836,8 +1836,8 @@ sixel_frame_unref(sixel_frame_t *frame)
         return;
     }
 
-    previous = sixel_atomic_fetch_sub_u32(&frame->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&frame->ref, 1u);
+    if (previous == 1u) {
         sixel_frame_destroy(frame);
     }
 }
@@ -2238,7 +2238,7 @@ sixel_ycbcr_def_new(sixel_ycbcr_def_config_t const *config)
             free(definition);
             return NULL;
         }
-        definition->ref = 1U;
+        definition->ref = 1u;
         definition->encoding = config->encoding;
         definition->range = config->range;
         definition->chroma_x_half = config->chroma_x_half;
@@ -2268,7 +2268,7 @@ SIXELAPI void
 sixel_ycbcr_def_free(sixel_ycbcr_def_t *definition)
 {
     if (definition != NULL &&
-        sixel_atomic_fetch_sub_u32(&definition->ref, 1U) == 1U) {
+        sixel_atomic_fetch_sub_u32(&definition->ref, 1u) == 1u) {
         sixel_cdef_free(definition->rgb);
         free(definition);
     }
@@ -2436,7 +2436,7 @@ sixel_frame_init_ycbcr_borrowed(sixel_frame_t *frame,
     /* The descriptor can reside in storage released by installation. */
     saved = *view;
     definition = (sixel_ycbcr_def_t *)saved.definition;
-    (void)sixel_atomic_fetch_add_u32(&definition->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&definition->ref, 1u);
     sixel_frame_install_pixels(frame,
         (void *)sixel_frame_ycbcr_row(&saved.planes[0], 0),
         saved.width, saved.height, saved.pixelformat, NULL, -1, 0, 0, 0, bytes);
@@ -4077,7 +4077,7 @@ sixel_frame_decode_ycbcr_into(sixel_frame_t const *frame,
             converted -= (size_t)grid->width * grid->height;
         }
         (void)sixel_atomic_fetch_add_u32(
-            &frame->ycbcr_counts->rgb_conversions, 1U);
+            &frame->ycbcr_counts->rgb_conversions, 1u);
         (void)sixel_atomic_fetch_add_u32(&frame->ycbcr_counts->rgb_pixels,
             (unsigned int)converted);
     }
@@ -4973,12 +4973,12 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
     }
 
     pixel_total = (size_t)frame->width * (size_t)frame->height;
-    if (pixel_total > SIZE_MAX / (3U * sizeof(float))) {
+    if (pixel_total > SIZE_MAX / (3u * sizeof(float))) {
         sixel_helper_set_additional_message(
             "sixel_frame_promote_to_float32: buffer too large.");
         return SIXEL_BAD_INPUT;
     }
-    bytes = pixel_total * 3U * sizeof(float);
+    bytes = pixel_total * 3u * sizeof(float);
     metal = NULL;
     float_pixels = sixel_frame_allocate_pixels(frame->allocator, bytes,
         frame->prefer_metal_pixels == SIXEL_PIXELFORMAT_RGBFLOAT32
@@ -5032,11 +5032,11 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
             float_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32) {
         /* Gamma RGB triples use the same exact normalization for each
          * byte. The contiguous loop lets the compiler vectorize it. */
-        for (index = 0U; index < pixel_total * 3U; ++index) {
+        for (index = 0u; index < pixel_total * 3u; ++index) {
             float_pixels[index] = (float)byte_pixels[index] / 255.0f;
         }
     } else {
-        for (index = 0U; index < pixel_total; ++index) {
+        for (index = 0u; index < pixel_total; ++index) {
             if (indices != NULL) {
                 pixel = sixel_frame_indexed_color(frame, palette_entries,
                                                   indices[index]);
@@ -5055,12 +5055,12 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
                 b8 = pixel[index_b];
             }
 
-            base = index * 3U;
-            float_pixels[base + 0U] =
+            base = index * 3u;
+            float_pixels[base + 0u] =
                 sixel_pixelformat_byte_to_float(float_pixelformat, 0, r8);
-            float_pixels[base + 1U] =
+            float_pixels[base + 1u] =
                 sixel_pixelformat_byte_to_float(float_pixelformat, 1, g8);
-            float_pixels[base + 2U] =
+            float_pixels[base + 2u] =
                 sixel_pixelformat_byte_to_float(float_pixelformat, 2, b8);
         }
     }
@@ -5368,9 +5368,9 @@ sixel_frame_resize_ycbcr(sixel_frame_t const *frame, sixel_frame_t *destination,
         return status;
     }
     if (frame->ycbcr_counts != NULL) {
-        (void)sixel_atomic_fetch_add_u32(&frame->ycbcr_counts->rgb_resizes, 1U);
+        (void)sixel_atomic_fetch_add_u32(&frame->ycbcr_counts->rgb_resizes, 1u);
         (void)sixel_atomic_fetch_add_u32(&frame->ycbcr_counts->rgb_conversions,
-            1U);
+            1u);
         (void)sixel_atomic_fetch_add_u32(&frame->ycbcr_counts->rgb_pixels,
             (unsigned int)(rows ? (size_t)frame->width * frame->height :
                 (size_t)width * height));

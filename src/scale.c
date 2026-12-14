@@ -1286,7 +1286,7 @@ sixel_scale_create_pool(sixel_thread_pool_t **pool,
 
     request.threads = threads;
     request.queue_size = queue_depth;
-    request.workspace_size = 0U;
+    request.workspace_size = 0u;
     request.worker = worker;
     request.userdata = userdata;
     request.workspace_cleanup = NULL;

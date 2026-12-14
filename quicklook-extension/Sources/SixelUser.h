@@ -528,7 +528,7 @@ user_operation_bound(NSString *action, NSString *directory,
     /* OSStatus/NSError values are wider than the POSIX exit byte. Preserve
      * the raw cause in the journal and diagnostics, never turn 256n into a
      * successful process exit. External command statuses remain unchanged. */
-    return status != 0 && ((unsigned int)status & 255U) == 0 ? 1 : status;
+    return status != 0 && ((unsigned int)status & 255u) == 0 ? 1 : status;
 }
 
 static int

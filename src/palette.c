@@ -156,7 +156,7 @@ sixel_palette_timeline_next_job_id(void)
      * spans and nested quantizer phases both allocate from this counter so
      * concurrent palette runs cannot reuse rows.
      */
-    job_id = sixel_atomic_fetch_add_u32(&g_sixel_palette_timeline_job_seq, 1U);
+    job_id = sixel_atomic_fetch_add_u32(&g_sixel_palette_timeline_job_seq, 1u);
     if (job_id > (unsigned int)INT_MAX) {
         return -1;
     }
@@ -580,8 +580,8 @@ sixel_palette_format_quant_message(
     iterate_ms = 0.0;
     merge_ms = 0.0;
     export_ms = 0.0;
-    iterate_count = 0U;
-    merge_iterate_count = 0U;
+    iterate_count = 0u;
+    merge_iterate_count = 0u;
     merge_name = "none";
     merge_mode = SIXEL_FINAL_MERGE_NONE;
     if (telemetry != NULL) {
@@ -594,7 +594,7 @@ sixel_palette_format_quant_message(
         merge_mode = telemetry->merge_mode;
     }
     merge_name = sixel_palette_merge_mode_name(merge_mode);
-    if (merge_ms > 0.0 || merge_iterate_count > 0U
+    if (merge_ms > 0.0 || merge_iterate_count > 0u
         || merge_mode != SIXEL_FINAL_MERGE_NONE) {
         (void)sixel_compat_snprintf(merge_desc,
                                     sizeof(merge_desc),
@@ -632,7 +632,7 @@ sixel_palette_quant_engine_lookup(int quantize_model,
 
     engine = NULL;
     total = sixel_palette_quant_engine_total();
-    for (index = 0U; index < total; ++index) {
+    for (index = 0u; index < total; ++index) {
         engine = &sixel_palette_quant_engines[index];
         if (engine->quantize_model != quantize_model) {
             continue;
@@ -828,7 +828,7 @@ sixel_palette_clear_output(sixel_palette_storage_t *storage)
     storage->output_transform.srgb = NULL;
     storage->output_transform.device = NULL;
     storage->output_transform.builtin_space = SIXEL_COLORSPACE_SRGB;
-    storage->output_rgb101_count = 0U;
+    storage->output_rgb101_count = 0u;
     storage->output_hls_ready = 0;
     storage->output_native_rgb_space = 0;
 }
@@ -859,7 +859,7 @@ sixel_palette_vtbl_ref(sixel_palette_t *palette)
     storage = NULL;
     if (palette != NULL) {
         storage = SIXEL_PALETTE_STORAGE(palette);
-        (void)sixel_atomic_fetch_add_u32(&storage->ref, 1U);
+        (void)sixel_atomic_fetch_add_u32(&storage->ref, 1u);
     }
 }
 
@@ -872,14 +872,14 @@ sixel_palette_vtbl_unref(sixel_palette_t *palette)
 
     storage = NULL;
     allocator = NULL;
-    previous = 0U;
+    previous = 0u;
     if (palette == NULL) {
         return;
     }
 
     storage = SIXEL_PALETTE_STORAGE(palette);
-    previous = sixel_atomic_fetch_sub_u32(&storage->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&storage->ref, 1u);
+    if (previous == 1u) {
         allocator = storage->allocator;
         sixel_palette_dispose(storage);
         storage->allocator = NULL;
@@ -1003,18 +1003,18 @@ sixel_palette_factory_new(sixel_allocator_t *allocator, void **object)
     }
 
     storage->palette_interface.vtbl = &g_sixel_palette_vtbl;
-    storage->ref = 1U;
+    storage->ref = 1u;
     storage->allocator = allocator;
     storage->entries = NULL;
-    storage->entries_size = 0U;
+    storage->entries_size = 0u;
     storage->entries_float32 = NULL;
-    storage->entries_float32_size = 0U;
+    storage->entries_float32_size = 0u;
 #if defined(HAVE_METAL)
     storage->metal_entries_float32 = NULL;
 #endif
-    storage->entry_count = 0U;
-    storage->requested_colors = 0U;
-    storage->original_colors = 0U;
+    storage->entry_count = 0u;
+    storage->requested_colors = 0u;
+    storage->original_colors = 0u;
     storage->depth = 0;
     storage->float_depth = 0;
     memset(&storage->build_attempt, 0, sizeof(storage->build_attempt));
@@ -1023,7 +1023,7 @@ sixel_palette_factory_new(sixel_allocator_t *allocator, void **object)
     storage->output_transform.srgb = NULL;
     storage->output_transform.device = NULL;
     storage->output_transform.builtin_space = SIXEL_COLORSPACE_SRGB;
-    storage->output_rgb101_count = 0U;
+    storage->output_rgb101_count = 0u;
     storage->output_hls_ready = 0;
     storage->output_native_rgb_space = 0;
     storage->output_icc_source = NULL;
@@ -1095,12 +1095,12 @@ sixel_palette_resize_entries(sixel_palette_t *palette,
     }
     storage = SIXEL_PALETTE_STORAGE(palette);
 
-    if (colors == 0U || depth == 0U) {
+    if (colors == 0u || depth == 0u) {
         if (storage->entries != NULL) {
             sixel_allocator_free(allocator, storage->entries);
             storage->entries = NULL;
         }
-        storage->entries_size = 0U;
+        storage->entries_size = 0u;
         return SIXEL_OK;
     }
 
@@ -1156,7 +1156,7 @@ sixel_palette_resize_entries_float32(sixel_palette_t *palette,
     }
     storage = SIXEL_PALETTE_STORAGE(palette);
 
-    if (colors == 0U || depth == 0U) {
+    if (colors == 0u || depth == 0u) {
         sixel_palette_release_float32(storage, allocator);
         return SIXEL_OK;
     }
@@ -1288,7 +1288,7 @@ sixel_palette_set_entries(sixel_palette_t *palette,
     }
 
     payload_size = (size_t)colors * (size_t)depth;
-    if (entries != NULL && storage->entries != NULL && payload_size > 0U) {
+    if (entries != NULL && storage->entries != NULL && payload_size > 0u) {
         memcpy(storage->entries, entries, payload_size);
     }
 
@@ -1325,7 +1325,7 @@ sixel_palette_set_entries_float32(sixel_palette_t *palette,
         return SIXEL_BAD_ARGUMENT;
     }
 
-    if (colors == 0U || depth == 0 || entries == NULL) {
+    if (colors == 0u || depth == 0 || entries == NULL) {
         sixel_palette_clear_output(storage);
         sixel_palette_release_float32(storage, work_allocator);
         storage->float_depth = 0;
@@ -1341,7 +1341,7 @@ sixel_palette_set_entries_float32(sixel_palette_t *palette,
     }
 
     payload_size = (size_t)colors * (size_t)depth;
-    if (payload_size > 0U && storage->entries_float32 != NULL) {
+    if (payload_size > 0u && storage->entries_float32 != NULL) {
         memcpy(storage->entries_float32, entries, payload_size);
     }
     storage->entries_float32_size = payload_size;
@@ -1402,12 +1402,12 @@ sixel_palette_repair_native(sixel_palette_t *palette,
     }
     storage = SIXEL_PALETTE_STORAGE(palette);
     if (storage->entries_float32 == NULL ||
-            storage->entries_float32_size < (size_t)*ncolors * 3U *
+            storage->entries_float32_size < (size_t)*ncolors * 3u *
                 sizeof(float)) {
         return SIXEL_BAD_ARGUMENT;
     }
     memcpy(repaired, storage->entries_float32,
-        (size_t)*ncolors * 3U * sizeof(float));
+        (size_t)*ncolors * 3u * sizeof(float));
     samples = request->data;
     if (attempt != NULL && attempt->cover_icc != NULL) {
         /* The solver uses encoded ICC RGB. Cover operates in sRGB and
@@ -1480,9 +1480,9 @@ sixel_palette_generate_internal(
     SIXELSTATUS status = SIXEL_FALSE;
     sixel_palette_storage_t *storage;
     sixel_palette_build_context_t context;
-    unsigned int ncolors = 0U;
-    unsigned int origcolors = 0U;
-    unsigned int depth = 0U;
+    unsigned int ncolors = 0u;
+    unsigned int origcolors = 0u;
+    unsigned int depth = 0u;
     int result_depth;
     int effective_quantize_model;
     unsigned int snap_component;
@@ -1565,12 +1565,12 @@ sixel_palette_generate_internal(
             goto end;
         }
         memcpy(snap_samples, request->data, request->length);
-        for (sample_index = 0U;
-                sample_index < request->length / (3U * sizeof(float));
+        for (sample_index = 0u;
+                sample_index < request->length / (3u * sizeof(float));
                 ++sample_index) {
-            for (sample_channel = 0U; sample_channel < 3U; ++sample_channel) {
+            for (sample_channel = 0u; sample_channel < 3u; ++sample_channel) {
                 sample[sample_channel] =
-                    snap_samples[sample_index * 3U + sample_channel];
+                    snap_samples[sample_index * 3u + sample_channel];
             }
             sixel_palette_snap_triple(sample, 1, request->pixelformat,
                                        SIXEL_PALETTE_SNAP_STAGE_SAMPLE);
@@ -1578,8 +1578,8 @@ sixel_palette_generate_internal(
             if (SIXEL_FAILED(status)) {
                 goto end;
             }
-            for (sample_channel = 0U; sample_channel < 3U; ++sample_channel) {
-                snap_samples[sample_index * 3U + sample_channel] =
+            for (sample_channel = 0u; sample_channel < 3u; ++sample_channel) {
+                snap_samples[sample_index * 3u + sample_channel] =
                     (float)sample[sample_channel];
             }
         }
@@ -1722,11 +1722,11 @@ success:
             if (SIXEL_FAILED(status)) {
                 goto end;
             }
-            for (snap_component = 0U; snap_component < ncolors * 3U;
+            for (snap_component = 0u; snap_component < ncolors * 3u;
                     ++snap_component) {
                 storage->entries[snap_component] =
                     sixel_pixelformat_float_channel_to_byte(
-                        request->pixelformat, (int)(snap_component % 3U),
+                        request->pixelformat, (int)(snap_component % 3u),
                         storage->entries_float32[snap_component]);
             }
         }
@@ -1943,21 +1943,21 @@ sixel_palette_reconcile_bytes(sixel_palette_t *palette, int pixelformat)
     if (storage->entries_float32 == NULL) {
         return SIXEL_OK;
     }
-    count = (size_t)storage->entry_count * 3U;
+    count = (size_t)storage->entry_count * 3u;
     if (storage->entries == NULL || storage->depth != 3 ||
-            storage->float_depth != (int)(3U * sizeof(float)) ||
-            count / 3U != storage->entry_count ||
+            storage->float_depth != (int)(3u * sizeof(float)) ||
+            count / 3u != storage->entry_count ||
             count > SIZE_MAX / sizeof(float) ||
             storage->entries_size < count ||
             storage->entries_float32_size < count * sizeof(float)) {
         return SIXEL_BAD_ARGUMENT;
     }
     changed = 0;
-    for (index = 0U; index < count; ++index) {
+    for (index = 0u; index < count; ++index) {
         if (!isfinite(storage->entries_float32[index])) {
             return SIXEL_BAD_INPUT;
         }
-        channel = (int)(index % 3U);
+        channel = (int)(index % 3u);
         if (storage->entries[index] !=
                 sixel_pixelformat_float_channel_to_byte(pixelformat,
                     channel, storage->entries_float32[index])) {
@@ -1965,9 +1965,9 @@ sixel_palette_reconcile_bytes(sixel_palette_t *palette, int pixelformat)
         }
     }
     if (changed) {
-        for (index = 0U; index < count; ++index) {
+        for (index = 0u; index < count; ++index) {
             storage->entries_float32[index] = sixel_pixelformat_byte_to_float(
-                pixelformat, (int)(index % 3U), storage->entries[index]);
+                pixelformat, (int)(index % 3u), storage->entries[index]);
         }
         sixel_palette_clear_output(storage);
     }
@@ -1994,10 +1994,10 @@ sixel_palette_round_to_bytes(sixel_palette_t *palette, int pixelformat)
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    count = (size_t)storage->entry_count * 3U;
-    for (index = 0U; index < count; ++index) {
+    count = (size_t)storage->entry_count * 3u;
+    for (index = 0u; index < count; ++index) {
         storage->entries[index] = sixel_pixelformat_float_channel_to_byte(
-            pixelformat, (int)(index % 3U), storage->entries_float32[index]);
+            pixelformat, (int)(index % 3u), storage->entries_float32[index]);
     }
     sixel_palette_clear_output(storage);
     sixel_palette_release_float32(storage, storage->allocator);
@@ -2107,12 +2107,12 @@ sixel_palette_prepare_output_definition(sixel_palette_t *palette,
     }
     storage = SIXEL_PALETTE_STORAGE(palette);
     if (storage->entries == NULL || storage->entries_float32 == NULL ||
-            storage->entry_count == 0U ||
+            storage->entry_count == 0u ||
             storage->entry_count > SIXEL_PALETTE_MAX ||
             storage->depth != 3 ||
-            storage->float_depth != (int)(3U * sizeof(float)) ||
+            storage->float_depth != (int)(3u * sizeof(float)) ||
             storage->entries_float32_size <
-                storage->entry_count * 3U * sizeof(float)) {
+                storage->entry_count * 3u * sizeof(float)) {
         return SIXEL_BAD_ARGUMENT;
     }
     status = SIXEL_BAD_ALLOCATION;
@@ -2169,9 +2169,9 @@ sixel_palette_prepare_output_definition(sixel_palette_t *palette,
         }
     }
     status = SIXEL_BAD_INPUT;
-    for (index = 0U; index < storage->entry_count; ++index) {
-        offset = index * 3U;
-        for (channel = 0U; channel < 3U; ++channel) {
+    for (index = 0u; index < storage->entry_count; ++index) {
+        offset = index * 3u;
+        for (channel = 0u; channel < 3u; ++channel) {
             source[channel] = storage->entries_float32[offset + channel];
         }
         if (!sixel_palette_transform_to_output(&transform, output, source,
@@ -2185,7 +2185,7 @@ sixel_palette_prepare_output_definition(sixel_palette_t *palette,
                                        output_rgb + offset);
         if (transform.device != NULL) {
             /* Verify that the device can evaluate the rounded register. */
-            for (channel = 0U; channel < 3U; ++channel) {
+            for (channel = 0u; channel < 3u; ++channel) {
                 output[channel] =
                     ((codes[offset + channel] * 255 + 50) / 100) / 255.0;
             }
@@ -2202,9 +2202,9 @@ sixel_palette_prepare_output_definition(sixel_palette_t *palette,
     storage->output_transform = transform;
     transform.srgb = NULL;
     transform.device = NULL;
-    memcpy(storage->output_rgb101, codes, storage->entry_count * 3U);
+    memcpy(storage->output_rgb101, codes, storage->entry_count * 3u);
     memcpy(storage->output_rgb_float, output_rgb,
-        storage->entry_count * 3U * sizeof(float));
+        storage->entry_count * 3u * sizeof(float));
     storage->output_rgb101_count = storage->entry_count;
     status = SIXEL_OK;
 end:
@@ -2316,10 +2316,10 @@ sixel_palette_apply_icc_registers(sixel_palette_t *palette, int workspace,
         return SIXEL_BAD_ARGUMENT;
     }
     storage = SIXEL_PALETTE_STORAGE(palette);
-    count = storage->output_rgb101_count * 3U;
+    count = storage->output_rgb101_count * 3u;
     if (storage->output_transform.device == NULL ||
             storage->output_icc_source != NULL ||
-            count == 0U ||
+            count == 0u ||
             storage->output_rgb101_count != storage->entry_count ||
             first > end || end > storage->entry_count) {
         return SIXEL_BAD_ARGUMENT;
@@ -2335,8 +2335,8 @@ sixel_palette_apply_icc_registers(sixel_palette_t *palette, int workspace,
         wire = codes;
     }
     format = sixel_pixelformat_for_colorspace(workspace, 1);
-    for (offset = 0U; offset < count; offset += 3U) {
-        if (wire == codes && offset / 3U >= first && offset / 3U < end) {
+    for (offset = 0u; offset < count; offset += 3u) {
+        if (wire == codes && offset / 3u >= first && offset / 3u < end) {
             for (channel = 0; channel < 3; ++channel) {
                 source[channel] = storage->entries_float32[offset + channel];
             }
@@ -2381,9 +2381,9 @@ sixel_palette_apply_icc_registers(sixel_palette_t *palette, int workspace,
      * through the generic entries setter would discard the wire cache. */
     memcpy(storage->output_rgb101, codes, count);
     memcpy(storage->entries_float32, values, count * sizeof(float));
-    for (offset = 0U; offset < count; ++offset) {
+    for (offset = 0u; offset < count; ++offset) {
         storage->entries[offset] = sixel_pixelformat_float_channel_to_byte(
-            format, (int)(offset % 3U), values[offset]);
+            format, (int)(offset % 3u), values[offset]);
     }
     return SIXEL_OK;
 }
@@ -2406,7 +2406,7 @@ sixel_palette_copy_output_cache(sixel_palette_t *destination,
     src = SIXEL_PALETTE_STORAGE_CONST(source);
     if (src->output_transform.device == NULL ||
             src->output_icc_source == NULL ||
-            src->output_rgb101_count == 0U ||
+            src->output_rgb101_count == 0u ||
             src->output_rgb101_count != dst->entry_count) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -2420,7 +2420,7 @@ sixel_palette_copy_output_cache(sixel_palette_t *destination,
         return SIXEL_BAD_ALLOCATION;
     }
     sixel_palette_clear_output(dst);
-    count = src->output_rgb101_count * 3U;
+    count = src->output_rgb101_count * 3u;
     memcpy(original->bytes, src->output_icc_source->bytes, count);
     memcpy(original->floats, src->output_icc_source->floats,
            count * sizeof(float));
@@ -2463,9 +2463,9 @@ sixel_palette_get_rgb101(sixel_palette_t const *palette,
         return SIXEL_BAD_ARGUMENT;
     }
     *entries = NULL;
-    *count = 0U;
+    *count = 0u;
     storage = SIXEL_PALETTE_STORAGE_CONST(palette);
-    if (storage->output_rgb101_count == 0U ||
+    if (storage->output_rgb101_count == 0u ||
             storage->output_rgb101_count != storage->entry_count) {
         return SIXEL_LOGIC_ERROR;
     }
@@ -2517,12 +2517,12 @@ sixel_palette_prepare_hls(sixel_palette_t *palette)
     if (!storage->output_hls_ready) {
         status = sixel_palette_materialize_output_rgb(storage);
         if (status != SIXEL_OK) return status;
-        for (i = 0U; i < count; ++i) {
+        for (i = 0u; i < count; ++i) {
             for (n = 0; n < 3; ++n) {
-                rgb[n] = storage->output_rgb_float[i * 3U + n];
+                rgb[n] = storage->output_rgb_float[i * 3u + n];
             }
             sixel_color_rgb_to_hls(hls, rgb);
-            sixel_color_hls_to_rgb101(storage->output_hls_rgb101 + i * 3U,
+            sixel_color_hls_to_rgb101(storage->output_hls_rgb101 + i * 3u,
                 hls);
         }
         storage->output_hls_ready = 1;
@@ -2542,7 +2542,7 @@ sixel_palette_get_hls_rgb101(sixel_palette_t const *palette,
         return status;
     }
     *entries = NULL;
-    *count = 0U;
+    *count = 0u;
     if (!SIXEL_PALETTE_STORAGE_CONST(palette)->output_hls_ready) {
         return SIXEL_LOGIC_ERROR;
     }
@@ -2582,7 +2582,7 @@ sixel_palette_output_is_p3(sixel_palette_t const *palette)
         return 0;
     }
     storage = SIXEL_PALETTE_STORAGE_CONST(palette);
-    return storage->output_rgb101_count != 0U &&
+    return storage->output_rgb101_count != 0u &&
         storage->output_transform.device != NULL;
 }
 
@@ -2595,7 +2595,7 @@ sixel_palette_output_is_gamma(sixel_palette_t const *palette)
         return 0;
     }
     storage = SIXEL_PALETTE_STORAGE_CONST(palette);
-    return storage->output_rgb101_count != 0U &&
+    return storage->output_rgb101_count != 0u &&
         storage->output_transform.device == NULL &&
         storage->output_transform.builtin_space == SIXEL_COLORSPACE_SRGB;
 }
@@ -2610,7 +2610,7 @@ sixel_palette_to_output(sixel_palette_t const *palette, double out[3],
         return 0;
     }
     storage = SIXEL_PALETTE_STORAGE_CONST(palette);
-    if (storage->output_rgb101_count == 0U) {
+    if (storage->output_rgb101_count == 0u) {
         return 0;
     }
     return sixel_palette_transform_to_output(&storage->output_transform,
@@ -2629,7 +2629,7 @@ sixel_palette_from_output(sixel_palette_t const *palette, double out[3],
         return 0;
     }
     storage = SIXEL_PALETTE_STORAGE_CONST(palette);
-    if (storage->output_rgb101_count == 0U) {
+    if (storage->output_rgb101_count == 0u) {
         return 0;
     }
     if (storage->output_transform.device == NULL) {
@@ -2726,8 +2726,8 @@ sixel_palette_project_output(sixel_palette_t const *palette,
         }
     }
     for (channel = 0; channel < 3; ++channel) {
-        result.rgb[channel] = (unsigned char)((codes[channel] * 255U + 50U)
-                                               / 100U);
+        result.rgb[channel] = (unsigned char)((codes[channel] * 255u + 50u)
+                                               / 100u);
     }
     if (!sixel_palette_decode_output(palette, result.rgb, workspace,
                                      result.working)) {

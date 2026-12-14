@@ -36,7 +36,7 @@ test_decoder_aspect_0021(int argc, char **argv)
     expected[0] = first;
     expected[1] = second;
     expected[2] = third;
-    status = sixel_sequence_open(&decoder, stream, sizeof(stream) - 1U,
+    status = sixel_sequence_open(&decoder, stream, sizeof(stream) - 1u,
                                  1, NULL);
     ok = status == SIXEL_OK;
     for (i = 0; i < 3 && ok; ++i) {
@@ -46,7 +46,7 @@ test_decoder_aspect_0021(int argc, char **argv)
     }
     if (ok) {
         ok = sixel_sequence_next(decoder, &rgba, &width, &height, &end) ==
-            SIXEL_FALSE && end == sizeof(stream) - 1U;
+            SIXEL_FALSE && end == sizeof(stream) - 1u;
     }
     sixel_sequence_close(decoder);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;

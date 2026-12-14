@@ -88,7 +88,7 @@ width	src/dither-policy-x-dither-vulkan-8bit.c	1
 width	src/dither.c	11
 width	src/dither.h	8
 width	src/encoder-body-device.h	1
-width	src/encoder-core-encode.c	11
+width	src/encoder-core-encode.c	10
 width	src/encoder-core-indexed.inc.h	1
 width	src/encoder-core-session.inc.h	1
 width	src/encoder-core.c	7
@@ -117,7 +117,7 @@ width	src/fromhdr.c	5
 width	src/frompnm.h	7
 width	src/frompsd-header.c	41
 width	src/frompsd.c	283
-width	src/fromsixel.c	18
+width	src/fromsixel.c	17
 width	src/gpu-retained-metal-float32.h	1
 width	src/icc-apply.c	12
 width	src/icc-parse.c	8
@@ -166,7 +166,7 @@ width	src/progressive-repair-vulkan-float32.c	1
 width	src/scale.c	15
 width	src/scale.h	7
 width	src/sixel_atomic.h	7
-width	src/sixel_decode_pixels.c	3
+width	src/sixel_decode_pixels.c	2
 width	src/status.c	10
 width	src/status.h	7
 width	src/stb_image_write.c	7

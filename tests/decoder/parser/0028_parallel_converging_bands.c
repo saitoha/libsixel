@@ -88,13 +88,13 @@ test_decoder_0026_parallel_converging_bands(int argc, char **argv)
         0,
         0,
         g_paint_overlap_payload,
-        (int)(sizeof(g_paint_overlap_payload) - 1U),
+        (int)(sizeof(g_paint_overlap_payload) - 1u),
         g_paint_overlap_payload,
         image,
         1,
         image->palette,
         NULL,
-        0U,
+        0u,
         NULL,
         NULL);
     if (status != SIXEL_OK) {

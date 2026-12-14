@@ -223,8 +223,8 @@ sixel_lookup_policy_certlut_prepare_float_palette(
     float const *float_cursor;
     int expected_float_depth;
 
-    total = 0U;
-    float_payload = 0U;
+    total = 0u;
+    float_payload = 0u;
     index = 0;
     component = 0;
     cursor = NULL;
@@ -263,7 +263,7 @@ sixel_lookup_policy_certlut_prepare_float_palette(
             return SIXEL_BAD_ARGUMENT;
         }
         float_payload = (size_t)lut->ncolors * (size_t)expected_float_depth;
-        if (float_payload > 0U) {
+        if (float_payload > 0u) {
             memcpy(cursor, float_cursor, float_payload);
             return SIXEL_OK;
         }
@@ -610,7 +610,7 @@ sixel_lookup_policy_certlut_ref_float32(sixel_lookup_policy_interface_t *policy)
     }
 
     object = sixel_lookup_policy_certlut_from_base_float32(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -622,15 +622,15 @@ sixel_lookup_policy_certlut_unref_float32(sixel_lookup_policy_interface_t
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_lookup_policy_certlut_from_base_float32(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         sixel_lookup_policy_certlut_reset_state_float32(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -802,7 +802,7 @@ sixel_lookup_policy_certlut_float32_new(
 
     memset(object, 0, sizeof(*object));
     object->base.vtbl = &g_sixel_lookup_policy_certlut_float32_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

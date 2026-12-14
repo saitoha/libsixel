@@ -174,11 +174,11 @@ test_parallel_float_0008(int argc, char **argv)
     gate_ready = 0;
     memset(&gate, 0, sizeof(gate));
     memset(&hooks, 0, sizeof(hooks));
-    pixels = malloc(1920U * 1080U * 3U);
+    pixels = malloc(1920u * 1080u * 3u);
     if (pixels == NULL) {
         return EXIT_FAILURE;
     }
-    memset(pixels, 127, 1920U * 1080U * 3U);
+    memset(pixels, 127, 1920u * 1080u * 3u);
     if (SIXEL_FAILED(sixel_encoder_new(&encoder, NULL)) ||
             SIXEL_FAILED(sixel_output_new(&output, reclaim_sink, NULL, NULL)) ||
             SIXEL_FAILED(sixel_frame_new(&frame, NULL))) {

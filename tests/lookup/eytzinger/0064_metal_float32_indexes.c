@@ -81,7 +81,7 @@ test_eytzinger_metal_float32_indexes(int argc, char **argv)
         pixels[i][0] = 0.5f;
         pixels[i][1] = pixels[i][2] = 0.0f;
     }
-    rng = 7U;
+    rng = 7u;
     for (pass = 0; pass < 3; ++pass) {
         /* Overflow the sparse repair list, then replace and reuse the
          * palette with a partial final vector in the projection search. */
@@ -89,13 +89,13 @@ test_eytzinger_metal_float32_indexes(int argc, char **argv)
         if (pass == 1) {
             for (i = 0; i < max_colors; ++i) {
                 for (c = 0; c < 3; ++c) {
-                    rng = rng * 1664525U + 1013904223U;
+                    rng = rng * 1664525u + 1013904223u;
                     palette[i][c] = (float)(rng >> 8) * 0x1p-24f;
                 }
             }
             for (i = 0; i < count; ++i) {
                 for (c = 0; c < 3; ++c) {
-                    rng = rng * 1664525U + 1013904223U;
+                    rng = rng * 1664525u + 1013904223u;
                     pixels[i][c] = (float)(rng >> 8) * 0x1p-24f;
                 }
             }

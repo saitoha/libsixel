@@ -6869,7 +6869,7 @@ sixel_cdef_rgb(double const xy[8], sixel_color_trc_t trc,
     if (definition == NULL) {
         return NULL;
     }
-    definition->ref = 1U;
+    definition->ref = 1u;
     for (i = 0; i < 3; ++i) {
         if (matrix[3 + i] <= 0.0) {
             sixel_cdef_free(definition);
@@ -7145,7 +7145,7 @@ sixel_cdef_icc(void const *bytes, size_t length)
     if (definition == NULL) {
         return NULL;
     }
-    definition->ref = 1U;
+    definition->ref = 1u;
     definition->bytes = malloc(length);
     if (definition->bytes == NULL) {
         sixel_cdef_free(definition);
@@ -7253,7 +7253,7 @@ sixel_cdef_clone(sixel_color_def_t const *definition)
 
     /* Definitions and parsed ICC tables are immutable after publication. */
     if (retained != NULL) {
-        (void)sixel_atomic_fetch_add_u32(&retained->ref, 1U);
+        (void)sixel_atomic_fetch_add_u32(&retained->ref, 1u);
     }
     return retained;
 }
@@ -7262,7 +7262,7 @@ void
 sixel_cdef_free(sixel_color_def_t *definition)
 {
     if (definition != NULL &&
-        sixel_atomic_fetch_sub_u32(&definition->ref, 1U) == 1U) {
+        sixel_atomic_fetch_sub_u32(&definition->ref, 1u) == 1u) {
         sixel_icc_profile_destroy(&definition->icc);
         free(definition->bytes);
         free(definition);
@@ -7314,7 +7314,7 @@ sixel_cdef_linearized(sixel_color_def_t const *definition)
      * kinds already store their matrices in the same D50 PCS basis. */
     linear = calloc(1, sizeof(*linear));
     if (linear != NULL) {
-        linear->ref = 1U;
+        linear->ref = 1u;
         if (definition->bytes == NULL) {
             memcpy(linear->adaptation, definition->adaptation,
                 sizeof(linear->adaptation));

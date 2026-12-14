@@ -19,7 +19,7 @@ enum { fs_test_count = fs_test_width * fs_test_height };
 static unsigned int
 fs_test_phase(int x, int y)
 {
-    return sixel_bn64[((y + 7) & 63) * 64 + ((x + 43) & 63)] / 64U;
+    return sixel_bn64[((y + 7) & 63) * 64 + ((x + 43) & 63)] / 64u;
 }
 
 static sixel_index_t
@@ -129,7 +129,7 @@ fs_test_reference(float const *pixels, float const *palette,
         offset_x = lso2_dx;
         offset_y = lso2_dy;
         knot = 0;
-        for (row = 0; row < 256U; ++row) {
+        for (row = 0; row < 256u; ++row) {
             gain = 1.0;
             if (small_gain) {
                 while (lso2_gpu_gain_knots[knot + 1][0] < row &&
@@ -154,7 +154,7 @@ fs_test_reference(float const *pixels, float const *palette,
         for (i = 0; i < fs_test_count; ++i) {
             x = i % fs_test_width;
             y = i / fs_test_width;
-            if (pass >= 0 && fs_test_phase(x, y) != (unsigned int)pass % 4U)
+            if (pass >= 0 && fs_test_phase(x, y) != (unsigned int)pass % 4u)
                 continue;
             for (c = 0; c < 3; ++c) {
                 q[c] = 0.0f;
@@ -184,7 +184,7 @@ fs_test_reference(float const *pixels, float const *palette,
         }
         for (i = 0; i < fs_test_count; ++i) {
             if (pass < 0 || fs_test_phase(i % fs_test_width,
-                    i / fs_test_width) == (unsigned int)pass % 4U) {
+                    i / fs_test_width) == (unsigned int)pass % 4u) {
                 memcpy(state[i], next[i], sizeof(state[i]));
             }
         }
@@ -225,13 +225,13 @@ fs_test_fhedt_indexes(int method)
     factory->vtbl->unref(factory);
     if (lookup == NULL) goto end;
 
-    rng = 5819U;
-    for (i = 0; i < fs_test_count * 3U; ++i) {
-        rng = rng * 1664525U + 1013904223U;
+    rng = 5819u;
+    for (i = 0; i < fs_test_count * 3u; ++i) {
+        rng = rng * 1664525u + 1013904223u;
         pixels[i] = (float)(rng >> 8) * 0x1.4p-24f - 0.125f;
     }
-    for (i = 0; i < SIXEL_PALETTE_MAX * 3U; ++i) {
-        rng = rng * 1664525U + 1013904223U;
+    for (i = 0; i < SIXEL_PALETTE_MAX * 3u; ++i) {
+        rng = rng * 1664525u + 1013904223u;
         palette[i] = (float)(rng >> 8) * 0x1p-24f;
     }
     /* Leave two native sites under the same rounded grid seed. */
@@ -284,7 +284,7 @@ fs_test_fhedt_indexes(int method)
         for (mode = 0; mode < 4; ++mode) {
             colors = mode & 1 ? 16 : 256;
             request.ncolors = prepare.reqcolor = colors;
-            request.palette_float_size = (size_t)colors * 3U * sizeof(float);
+            request.palette_float_size = (size_t)colors * 3u * sizeof(float);
             request.fhedt_refine = prepare.fhedt_refine = mode >> 1;
             request.fhedt_use_dist2 = prepare.fhedt_use_dist2 = mode & 1;
             if (lookup->vtbl->prepare(lookup, &prepare) != SIXEL_OK)
@@ -318,7 +318,7 @@ fs_test_fhedt_indexes(int method)
     prepare.reqcolor = request.ncolors = 2;
     prepare.fhedt_refine = request.fhedt_refine = 1;
     prepare.fhedt_use_dist2 = request.fhedt_use_dist2 = 0;
-    request.palette_float_size = 6U * sizeof(float);
+    request.palette_float_size = 6u * sizeof(float);
     request.width = request.height = 1;
     request.pixel_count = 1;
     pixels[0] = 0x1.000002p-12f;
@@ -495,18 +495,18 @@ fs_test_metal_float32_indexes(char const *mode)
     request.options = &options;
     request.lookup_program = NULL;
     hash = 1;
-    for (i = 0; i < fs_test_count * 3U; ++i) {
-        hash = hash * 1664525U + 1013904223U;
+    for (i = 0; i < fs_test_count * 3u; ++i) {
+        hash = hash * 1664525u + 1013904223u;
         pixels[i] = (float)(hash >> 8) * 0x1.4p-24f - 0.125f;
     }
     memcpy(palette, initial_palette, sizeof(initial_palette));
-    for (i = fs_test_colors * 3U; i < sizeof(palette) / sizeof(*palette); ++i) {
-        hash = hash * 1664525U + 1013904223U;
+    for (i = fs_test_colors * 3u; i < sizeof(palette) / sizeof(*palette); ++i) {
+        hash = hash * 1664525u + 1013904223u;
         palette[i] = (float)(hash >> 8) * 0x1p-24f;
     }
     /* Duplicate a color across scan lanes to exercise the first-index tie. */
     if (blockcull || cell) {
-        memcpy(palette + 15U * 3U, initial_palette, 3U * sizeof(float));
+        memcpy(palette + 15u * 3u, initial_palette, 3u * sizeof(float));
     }
     result = 1;
     if (lookup != NULL) {
@@ -515,7 +515,7 @@ fs_test_metal_float32_indexes(char const *mode)
         if (status != SIXEL_OK) goto end;
         request.lookup_program = &program;
     }
-    passes = blockcull || cell ? sizeof(tile_sizes) / sizeof(*tile_sizes) : 1U;
+    passes = blockcull || cell ? sizeof(tile_sizes) / sizeof(*tile_sizes) : 1u;
     for (pass = 0; pass < passes; ++pass) {
         if (tile_lookup != NULL) {
             request.ncolors = tile_sizes[pass];
@@ -546,7 +546,7 @@ fs_test_metal_float32_indexes(char const *mode)
         for (scan = 0; scan < sizeof(scans) / sizeof(scans[0]); ++scan) {
             request.scan = scans[scan];
             fs_test_reference(pixels, palette, request.ncolors,
-                              scan != 0U, expect, NULL, SIXEL_DIFFUSE_FS, 0);
+                              scan != 0u, expect, NULL, SIXEL_DIFFUSE_FS, 0);
             status = cell ?
                 fs->vtbl->apply_cells(fs, &request, NULL, 0, actual) :
                 fs->vtbl->apply(fs, &request, actual);

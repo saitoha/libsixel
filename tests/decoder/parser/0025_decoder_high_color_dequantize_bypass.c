@@ -62,7 +62,7 @@ high_color_check(char const *method, sixel_allocator_t *allocator)
     }
     status = sixel_decoder_decode_pixels(decoder,
                                          g_high_color_payload,
-                                         sizeof(g_high_color_payload) - 1U,
+                                         sizeof(g_high_color_payload) - 1u,
                                          &options,
                                          &result);
     if (SIXEL_FAILED(status)) {
@@ -78,7 +78,7 @@ high_color_check(char const *method, sixel_allocator_t *allocator)
                 result.height);
         goto end;
     }
-    if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) == 0U) {
+    if ((result.flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED) == 0u) {
         fprintf(stderr,
                 "%s: PALETTE_REDEFINED was not reported\n",
                 method == NULL ? "(none)" : method);

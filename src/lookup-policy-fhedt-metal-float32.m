@@ -91,10 +91,10 @@ sixel_lookup_fhedt_metal_float32_workspace(
     }
     view->chunks = source;
     view->chunk_count = sizeof(source) / sizeof(*source);
-    view->workspace_size = 64U * 64U * 64U + 5U * SIXEL_PALETTE_MAX + 4U;
+    view->workspace_size = 64u * 64u * 64u + 5u * SIXEL_PALETTE_MAX + 4u;
     view->build_entry = "fhedt_oklab_build";
-    view->build_threads = 128U;
-    view->build_groups = 64U * 64U * 64U / 128U;
+    view->build_threads = 128u;
+    view->build_groups = 64u * 64u * 64u / 128u;
 }
 
 /* The caller serializes use of its workspace through command completion. */
@@ -222,12 +222,12 @@ fhedt_f32_feedback_workspace(unsigned int side, unsigned int planes,
     area = (size_t)side * side;
     grid = area * side;
     xy = area * planes * sizeof(uint32_t);
-    compact = refine && side < 256U ? grid * sizeof(uint16_t) : 0U;
+    compact = refine && side < 256u ? grid * sizeof(uint16_t) : 0u;
     if (!sparse_xy && xy > compact) compact = xy;
-    labels = refine && side < 256U ? grid * sizeof(uint32_t) : grid;
-    boundary = packed_boundary ? grid / 4U : 0U;
+    labels = refine && side < 256u ? grid * sizeof(uint32_t) : grid;
+    boundary = packed_boundary ? grid / 4u : 0u;
     return xy + compact + labels + boundary +
-        6U * 20U * 20U * (sizeof(uint16_t) + SIXEL_PALETTE_MAX);
+        6u * 20u * 20u * (sizeof(uint16_t) + SIXEL_PALETTE_MAX);
 }
 
 size_t
@@ -236,8 +236,8 @@ sixel_lookup_fhedt_metal_float32_feedback_workspace_bound(int resolution,
 {
     /* Prepare only the large sparse builders that benefit from residency. */
     if (resolution != 256 || colors <= 32 || colors > SIXEL_PALETTE_MAX)
-        return 0U;
-    return fhedt_f32_feedback_workspace(256U, (unsigned int)colors,
+        return 0u;
+    return fhedt_f32_feedback_workspace(256u, (unsigned int)colors,
         refine, refine && colors >= 128, 1);
 }
 
@@ -260,7 +260,7 @@ sixel_lookup_fhedt_metal_float32_feedback(float const *palette, int colors,
     view->logical_name = "fhedt";
     view->chunks = fhedt_f32_source;
     view->chunk_count = sizeof(fhedt_f32_source) / sizeof(*fhedt_f32_source)
-        - 1U;
+        - 1u;
     /* Small R256 palettes measured lower first application with the
      * separate passes. Their extra scratch is limited to a few Z planes. */
     sparse_xy = resolution == 256 && colors > 32;
@@ -269,7 +269,7 @@ sixel_lookup_fhedt_metal_float32_feedback(float const *palette, int colors,
         : fhedt_f32_feedback_prefix[resolution == 64 ? 0 :
             resolution == 128 ? 1 : 2][refine];
     view->build_entry = "fhedt_f32_feedback_build";
-    view->build_pass_count = 7U;
+    view->build_pass_count = 7u;
     if (palette == NULL) return SIXEL_OK; /* Pipeline precompilation. */
     if (colors < 1 || colors > SIXEL_PALETTE_MAX) return SIXEL_BAD_ARGUMENT;
     memset(feedback, 0, sizeof(*feedback));
@@ -308,28 +308,28 @@ sixel_lookup_fhedt_metal_float32_feedback(float const *palette, int colors,
             config->plane_to_z[config->planes++] = (unsigned char)z;
             previous = z;
         }
-        config->ordered_labels[c] = (unsigned char)(255U - (ordered[c] & 255U));
+        config->ordered_labels[c] = (unsigned char)(255u - (ordered[c] & 255u));
     }
     config->plane_offsets[config->planes] = (uint16_t)colors;
     side = (unsigned int)resolution;
     area = side * side;
     grid = area * side;
-    lanes[0] = sparse_xy ? 0U : side * config->planes;
-    lanes[1] = sparse_xy ? 0U : (unsigned int)colors;
-    lanes[2] = sparse_xy ? 0U : area * config->planes;
+    lanes[0] = sparse_xy ? 0u : side * config->planes;
+    lanes[1] = sparse_xy ? 0u : (unsigned int)colors;
+    lanes[2] = sparse_xy ? 0u : area * config->planes;
     lanes[3] = side * config->planes;
     lanes[4] = area;
-    lanes[5] = refine && side < 256U ? grid :
-        config->packed_boundary ? grid / 4U : 0U;
+    lanes[5] = refine && side < 256u ? grid :
+        config->packed_boundary ? grid / 4u : 0u;
     /* Six 20 by 20 faces in the feedback shader's dyadic shell. */
-    lanes[6] = 6U * 20U * 20U;
+    lanes[6] = 6u * 20u * 20u;
     for (p = 0; p < view->build_pass_count; ++p) {
-        threads = p == 0 || p == 2 || p == 5 ? 128U : 32U;
-        feedback->passes[p].groups = (lanes[p] + threads - 1U) / threads;
+        threads = p == 0 || p == 2 || p == 5 ? 128u : 32u;
+        feedback->passes[p].groups = (lanes[p] + threads - 1u) / threads;
         feedback->passes[p].threads = threads;
     }
     view->workspace_size = fhedt_f32_feedback_workspace(side, config->planes,
-        refine, config->packed_boundary != 0U, sparse_xy);
+        refine, config->packed_boundary != 0u, sparse_xy);
     view->build_passes = feedback->passes;
     view->configuration = config;
     view->configuration_size = sparse_xy ? sizeof(*config) :
@@ -476,26 +476,26 @@ fhedt_f32_noise_tables(sixel_gpu_fhedt_positional_rgbf32_t const *positional,
     unsigned int i, j;
     float strength, tap0, tap1;
 
-    p->mode = p->gradient_size = 0U;
+    p->mode = p->gradient_size = 0u;
     if (positional == NULL) return 1;
     if (positional->width <= 0) return 0;
     p->width = (uint32_t)positional->width;
     strength = positional->strength;
     switch (positional->method) {
     case SIXEL_DIFFUSE_A_DITHER:
-        p->mode = 1U;
+        p->mode = 1u;
         break;
     case SIXEL_DIFFUSE_X_DITHER:
-        p->mode = 2U;
+        p->mode = 2u;
         break;
     case SIXEL_DIFFUSE_BLUENOISE_DITHER:
         options = positional->options;
         if (options == NULL || options->bluenoise_size != SIXEL_BN_W ||
                 !isfinite(options->bluenoise_gradient_factor)) return 0;
         strength = options->bluenoise_strength;
-        p->mode = 3U;
-        p->phase_x = (uint32_t)options->bluenoise_phase_x & 63U;
-        p->phase_y = (uint32_t)options->bluenoise_phase_y & 63U;
+        p->mode = 3u;
+        p->phase_x = (uint32_t)options->bluenoise_phase_x & 63u;
+        p->phase_y = (uint32_t)options->bluenoise_phase_y & 63u;
         p->channel_rgb = options->bluenoise_channel_rgb != 0;
         *length = SIXEL_BN_W * SIXEL_BN_H;
         if (options->bluenoise_gradient_factor > 0.0f &&
@@ -506,7 +506,7 @@ fhedt_f32_noise_tables(sixel_gpu_fhedt_positional_rgbf32_t const *positional,
             p->gradient_width = (uint32_t)positional->gradient_width;
             p->gradient_height = (uint32_t)positional->gradient_height;
             p->gradient_size = (uint32_t)positional->gradient_size;
-            for (i = 0; i < 256U; ++i)
+            for (i = 0; i < 256u; ++i)
                 weights[i] = 1.0f - powf((float)i / 255.0f,
                     options->bluenoise_gradient_factor);
         }
@@ -515,13 +515,13 @@ fhedt_f32_noise_tables(sixel_gpu_fhedt_positional_rgbf32_t const *positional,
         return 0;
     }
     if (!isfinite(strength)) return 0;
-    if (p->mode != 3U) {
+    if (p->mode != 3u) {
         p->strength = strength;
         return 1;
     }
     for (i = 0; i < *length; ++i) {
-        j = ((i / SIXEL_BN_W + 29U) & 63U) * SIXEL_BN_W +
-            ((i % SIXEL_BN_W + 13U) & 63U);
+        j = ((i / SIXEL_BN_W + 29u) & 63u) * SIXEL_BN_W +
+            ((i % SIXEL_BN_W + 13u) & 63u);
         tap0 = (float)sixel_bn64[i] / 127.5f - 1.0f;
         tap1 = (float)sixel_bn64[j] / 127.5f - 1.0f;
         tap0 = (tap0 + 1.0f) * 0.5f;
@@ -546,17 +546,17 @@ fhedt_f32_repair_query(float *query, float const *pixel, size_t i,
     offset = (size_t)y * p->gradient_width + x;
     if (x < p->gradient_width && y < p->gradient_height &&
             offset < p->gradient_size) weight = weights[gradient[offset]];
-    for (c = 0; c < 3U; ++c) {
-        if (p->mode == 1U) {
-            phase = ((x + y * 236U) * 119U + c * 37U) & 255U;
+    for (c = 0; c < 3u; ++c) {
+        if (p->mode == 1u) {
+            phase = ((x + y * 236u) * 119u + c * 37u) & 255u;
             shift = ((float)phase / 128.0f - 1.0f) * p->strength;
-        } else if (p->mode == 2U) {
-            phase = (((x + c * 29U) ^ (y * 149U)) * 1234U) & 511U;
+        } else if (p->mode == 2u) {
+            phase = (((x + c * 29u) ^ (y * 149u)) * 1234u) & 511u;
             shift = ((float)phase / 256.0f - 1.0f) * p->strength;
         } else {
-            offset_x = p->phase_x + p->channel_rgb * (c + 1U) * 17U;
-            offset_y = p->phase_y + p->channel_rgb * (c + 1U) * 31U;
-            phase = ((x + offset_x) & 63U) + 64U * ((y + offset_y) & 63U);
+            offset_x = p->phase_x + p->channel_rgb * (c + 1u) * 17u;
+            offset_y = p->phase_y + p->channel_rgb * (c + 1u) * 31u;
+            phase = ((x + offset_x) & 63u) + 64u * ((y + offset_y) & 63u);
             shift = noise[phase] * weight;
         }
         query[c] = pixel[c] + shift * (32.0f / 255.0f);
@@ -612,25 +612,25 @@ fhedt_f32_repair(float const *pixel, float const *palette, int colors,
         at[ch] = (unsigned int)(scaled + 0.5);
         index += at[ch] * stride[ch];
     }
-    label = fhedt_f32_cell(table, index, entry_bytes) & 255U;
+    label = fhedt_f32_cell(table, index, entry_bytes) & 255u;
     if (!refine) return (int)label;
     if (next[label] < 0) {
         if (dist2) {
             zero = entry_bytes > 1
-                ? (fhedt_f32_cell(table, index, entry_bytes) & 256U) != 0 :
-                at[0] == seeds[3U * label] &&
-                at[1] == seeds[3U * label + 1U] &&
-                at[2] == seeds[3U * label + 2U];
+                ? (fhedt_f32_cell(table, index, entry_bytes) & 256u) != 0 :
+                at[0] == seeds[3u * label] &&
+                at[1] == seeds[3u * label + 1u] &&
+                at[2] == seeds[3u * label + 2u];
             if (zero) return (int)label;
         }
         boundary = 0;
         for (ch = 0; ch < 3; ++ch) {
             boundary |= (at[ch] != 0 &&
                 (fhedt_f32_cell(table, index - stride[ch], entry_bytes) &
-                    255U) != label) ||
-                (at[ch] + 1U < (unsigned int)resolution &&
+                    255u) != label) ||
+                (at[ch] + 1u < (unsigned int)resolution &&
                 (fhedt_f32_cell(table, index + stride[ch], entry_bytes) &
-                    255U) != label);
+                    255u) != label);
         }
         if (!boundary) return (int)label;
     }
@@ -644,7 +644,7 @@ fhedt_f32_repair(float const *pixel, float const *palette, int colors,
             corner_index += coord[ch] * stride[ch];
         }
         candidate = (int)(fhedt_f32_cell(table, corner_index, entry_bytes) &
-                           255U);
+                           255u);
         do {
             distance = fhedt_f32_distance(pixel, palette + 3 * candidate);
             if (distance < minimum) {
@@ -663,7 +663,7 @@ fhedt_f32_dispatch(id<MTLComputeCommandEncoder> encoder,
 {
     if (group > [pipeline maxTotalThreadsPerThreadgroup])
         group = [pipeline threadExecutionWidth];
-    [encoder dispatchThreadgroups:MTLSizeMake((count - 1U) / group + 1U, 1, 1)
+    [encoder dispatchThreadgroups:MTLSizeMake((count - 1u) / group + 1u, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
 }
 
@@ -699,14 +699,14 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
 
     (void)self;
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
-    entered = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+    entered = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
     if (pixels == NULL || palette == NULL || dest == NULL || count == 0 ||
-            count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+            count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
             colors < 1 || colors > SIXEL_PALETTE_MAX ||
             (resolution != 64 && resolution != 128 && resolution != 256) ||
             (refine != 0 && refine != 1) || (dist2 != 0 && dist2 != 1))
         return SIXEL_BAD_ARGUMENT;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!isfinite(palette[i]) || palette[i] < 0.0f || palette[i] > 1.0f) {
             sixel_helper_set_additional_message(
                 "Metal FP32 FHEDT requires a unit-cube palette.");
@@ -721,15 +721,15 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
         }
         next[c] = (int16_t)previous;
     }
-    bytes = count * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
     span = (size_t)resolution * (size_t)resolution;
     grid = span * (size_t)resolution;
     memset(&p, 0, sizeof(p));
-    noise_length = 0U;
+    noise_length = 0u;
     if (!fhedt_f32_noise_tables(positional, &p, noise, weights, &noise_length))
         return SIXEL_BAD_ARGUMENT;
-    if (p.mode != 0U && count % p.width != 0U) return SIXEL_BAD_ARGUMENT;
-    entry_bytes = refine && resolution < 256 ? (p.mode != 0U ? 4 : 2) : 1;
+    if (p.mode != 0u && count % p.width != 0u) return SIXEL_BAD_ARGUMENT;
+    entry_bytes = refine && resolution < 256 ? (p.mode != 0u ? 4 : 2) : 1;
     table_bytes = grid * (size_t)entry_bytes;
     pipelines = fhedt_f32_pipelines[resolution == 64 ? 0 :
         resolution == 128 ? 1 : 2][refine][p.mode];
@@ -742,7 +742,7 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
         rebuild = colors != fhedt_f32_cached_colors ||
             resolution != fhedt_f32_cached_resolution ||
             (refine | (entry_bytes << 1)) != fhedt_f32_cached_refine ||
-            memcmp(fhedt_f32_cached_seeds, seeds, (size_t)colors * 3U);
+            memcmp(fhedt_f32_cached_seeds, seeds, (size_t)colors * 3u);
         planes = 0;
         if (rebuild) {
             /* Keep the original Z coordinates for the final sweep. */
@@ -756,8 +756,8 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
             }
         }
         active_bytes = span * planes * sizeof(uint32_t);
-        second_bytes = refine && resolution < 256 && grid * 2U > active_bytes
-            ? grid * 2U : active_bytes;
+        second_bytes = refine && resolution < 256 && grid * 2u > active_bytes
+            ? grid * 2u : active_bytes;
         borrowed = direct_bytes = 0;
         source = (id<MTLBuffer>)metal_input;
         if (source != nil && [source device] == fhedt_f32_device &&
@@ -766,7 +766,7 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             source = sixel_gpu_metal_borrow_pages(fhedt_f32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         input_address = (uintptr_t)pixels;
         output_address = (uintptr_t)dest;
@@ -781,7 +781,7 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
             !fhedt_f32_reserve(&fhedt_f32_output, count - direct_bytes,
                 MTLResourceStorageModeShared) ||
             !fhedt_f32_reserve(&fhedt_f32_repairs,
-                (fhedt_f32_repair_limit + 1U) * sizeof(*repairs),
+                (fhedt_f32_repair_limit + 1u) * sizeof(*repairs),
                 MTLResourceStorageModeShared) ||
             !fhedt_f32_reserve(&fhedt_f32_grid_a, active_bytes,
                 MTLResourceStorageModePrivate) ||
@@ -792,15 +792,15 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
             !fhedt_f32_reserve(&fhedt_f32_gradient, p.gradient_size,
                 MTLResourceStorageModeShared) ||
             !fhedt_f32_reserve(&fhedt_f32_exterior_cells,
-                p.mode != 0U ? 600U * (sizeof(uint16_t) + SIXEL_PALETTE_MAX)
-                             : 0U, MTLResourceStorageModePrivate) ||
+                p.mode != 0u ? 600u * (sizeof(uint16_t) + SIXEL_PALETTE_MAX)
+                             : 0u, MTLResourceStorageModePrivate) ||
             !fhedt_f32_reserve(&fhedt_f32_table, table_bytes,
                 MTLResourceStorageModeShared))
             goto end;
-        if (noise_length != 0U)
+        if (noise_length != 0u)
             memcpy([fhedt_f32_noise contents], noise,
                 noise_length * sizeof(float));
-        if (p.gradient_size != 0U)
+        if (p.gradient_size != 0u)
             memcpy([fhedt_f32_gradient contents], positional->gradient,
                 p.gradient_size);
         if (borrowed != bytes)
@@ -811,7 +811,7 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
         p.colors = (uint32_t)colors;
         p.pixels = (uint32_t)count;
         p.input_tail = source == nil ? (uint32_t)count :
-            (uint32_t)(borrowed / (3U * sizeof(float)));
+            (uint32_t)(borrowed / (3u * sizeof(float)));
         p.output_tail = direct == nil ? (uint32_t)count :
             (uint32_t)direct_bytes;
         p.axis = 0;
@@ -824,16 +824,16 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
         if (encoder == nil) goto end;
         if (rebuild) {
             fhedt_f32_cached_colors = 0;
-            for (pass = 0; pass < (refine && resolution < 256 ? 6U : 5U);
+            for (pass = 0; pass < (refine && resolution < 256 ? 6u : 5u);
                     ++pass) {
-                p.axis = pass < 3 ? 0U : (uint32_t)(pass - 2U);
+                p.axis = pass < 3 ? 0u : (uint32_t)(pass - 2u);
                 slot = pass == 5 ? 4 : pass == 4 ? 3 : pass;
                 [encoder setComputePipelineState:pipelines[slot]];
                 [encoder setBuffer:pass == 3 || pass == 5 ? fhedt_f32_grid_b :
                     fhedt_f32_grid_a offset:0 atIndex:0];
                 [encoder setBuffer:pass == 3 ? fhedt_f32_grid_a :
                     fhedt_f32_grid_b offset:0 atIndex:1];
-                [encoder setBytes:seeds length:(size_t)colors * 3U atIndex:2];
+                [encoder setBytes:seeds length:(size_t)colors * 3u atIndex:2];
                 [encoder setBuffer:fhedt_f32_table offset:0 atIndex:3];
                 [encoder setBytes:&p length:sizeof(p) atIndex:6];
                 [encoder setBytes:z_to_plane length:resolution atIndex:7];
@@ -842,16 +842,16 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
                     pass == 2 ? span * planes : pass == 5 ? grid :
                     pass == 4 ? span : (size_t)resolution * planes;
                 fhedt_f32_dispatch(encoder, pipelines[slot], work,
-                    pass == 1 || pass == 3 || pass == 4 ? 32U : 128U);
+                    pass == 1 || pass == 3 || pass == 4 ? 32u : 128u);
             }
         }
-        [encoder setBytes:palette length:(size_t)colors * 3U * sizeof(float)
+        [encoder setBytes:palette length:(size_t)colors * 3u * sizeof(float)
                    atIndex:1];
         [encoder setBytes:&p length:sizeof(p) atIndex:6];
-        if (p.mode != 0U) {
+        if (p.mode != 0u) {
             [encoder setBuffer:fhedt_f32_exterior_cells offset:0 atIndex:14];
             [encoder setComputePipelineState:pipelines[6]];
-            fhedt_f32_dispatch(encoder, pipelines[6], 600U, 32U);
+            fhedt_f32_dispatch(encoder, pipelines[6], 600u, 32u);
         }
         [encoder setComputePipelineState:pipelines[5]];
         [encoder setBuffer:source == nil ? fhedt_f32_input : source
@@ -866,11 +866,11 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
         [encoder setBytes:next length:(size_t)colors * sizeof(*next) atIndex:7];
         [encoder setBuffer:fhedt_f32_repairs offset:0 atIndex:8];
         [encoder setBuffer:fhedt_f32_repairs offset:sizeof(*repairs) atIndex:9];
-        [encoder setBytes:seeds length:(size_t)colors * 3U atIndex:10];
-        if (p.mode != 0U) {
-            [encoder setBuffer:noise_length != 0U ? fhedt_f32_noise :
+        [encoder setBytes:seeds length:(size_t)colors * 3u atIndex:10];
+        if (p.mode != 0u) {
+            [encoder setBuffer:noise_length != 0u ? fhedt_f32_noise :
                 fhedt_f32_table offset:0 atIndex:11];
-            if (p.gradient_size != 0U) {
+            if (p.gradient_size != 0u) {
                 [encoder setBuffer:fhedt_f32_gradient offset:0 atIndex:12];
                 [encoder setBytes:weights length:sizeof(weights) atIndex:13];
             } else {
@@ -878,23 +878,23 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
                 [encoder setBuffer:fhedt_f32_table offset:0 atIndex:13];
             }
         }
-        if (p.mode != 0U) {
-            [encoder dispatchThreads:MTLSizeMake(p.width, count / p.width, 1U)
-                threadsPerThreadgroup:MTLSizeMake(128U, 1U, 1U)];
+        if (p.mode != 0u) {
+            [encoder dispatchThreads:MTLSizeMake(p.width, count / p.width, 1u)
+                threadsPerThreadgroup:MTLSizeMake(128u, 1u, 1u)];
         } else {
-            fhedt_f32_dispatch(encoder, pipelines[5], count, 128U);
+            fhedt_f32_dispatch(encoder, pipelines[5], count, 128u);
         }
         [encoder endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
-        finished = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        finished = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         if (trace_wait)
             sixel_gpu_metal_trace_wait(command, "fhedt.float32", submitted,
                 finished);
         if ([command status] != MTLCommandBufferStatusCompleted) goto end;
         if (rebuild) {
-            memcpy(fhedt_f32_cached_seeds, seeds, (size_t)colors * 3U);
+            memcpy(fhedt_f32_cached_seeds, seeds, (size_t)colors * 3u);
             fhedt_f32_cached_colors = colors;
             fhedt_f32_cached_resolution = resolution;
             fhedt_f32_cached_refine = refine | (entry_bytes << 1);
@@ -902,9 +902,9 @@ fhedt_f32_map(sixel_gpu_fhedt_rgbf32_interface_t *self,
         staged = [fhedt_f32_output contents];
         work = repairs[0] > fhedt_f32_repair_limit ? count : repairs[0];
         for (i = 0; i < work; ++i) {
-            first = repairs[0] > fhedt_f32_repair_limit ? i : repairs[i + 1U];
-            repair_pixel = pixels + first * 3U;
-            if (p.mode != 0U) {
+            first = repairs[0] > fhedt_f32_repair_limit ? i : repairs[i + 1u];
+            repair_pixel = pixels + first * 3u;
+            if (p.mode != 0u) {
                 fhedt_f32_repair_query(query, repair_pixel, first, &p,
                     noise, weights, positional->gradient);
                 repair_pixel = query;

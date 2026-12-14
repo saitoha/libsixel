@@ -117,7 +117,7 @@ sixel_lookup_policy_ordered_ref(sixel_lookup_policy_interface_t *policy)
         return;
     }
     object = sixel_lookup_policy_ordered_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -130,7 +130,7 @@ sixel_lookup_policy_ordered_unref(sixel_lookup_policy_interface_t *policy)
         return;
     }
     object = sixel_lookup_policy_ordered_from_base(policy);
-    if (sixel_atomic_fetch_sub_u32(&object->ref, 1U) == 1U) {
+    if (sixel_atomic_fetch_sub_u32(&object->ref, 1u) == 1u) {
         sixel_lookup_policy_ordered_reset(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -188,19 +188,19 @@ sixel_lookup_policy_ordered_sort(uint32_t *keys, int count)
     int i;
 
     for (shift = 8; shift <= 24; shift += 8) {
-        bins = shift == 24 ? 4U : 256U;
+        bins = shift == 24 ? 4u : 256u;
         memset(offsets, 0, bins * sizeof(offsets[0]));
         for (i = 0; i < count; ++i) {
-            ++offsets[(keys[i] >> shift) & 255U];
+            ++offsets[(keys[i] >> shift) & 255u];
         }
-        total = 0U;
+        total = 0u;
         for (bin = 0; bin < bins; ++bin) {
             next = total + offsets[bin];
             offsets[bin] = total;
             total = next;
         }
         for (i = 0; i < count; ++i) {
-            bin = (keys[i] >> shift) & 255U;
+            bin = (keys[i] >> shift) & 255u;
             scratch[offsets[bin]++] = keys[i];
         }
         memcpy(keys, scratch, (size_t)count * sizeof(keys[0]));
@@ -350,12 +350,12 @@ sixel_lookup_policy_ordered_prepare_8bit(
     /* Keep an owned, immutable table; hints never substitute for identity. */
     if (object->prepared && object->ncolors == request->reqcolor
             && memcmp(object->palette, request->palette,
-                      (size_t)request->reqcolor * 3U) == 0) {
+                      (size_t)request->reqcolor * 3u) == 0) {
         return SIXEL_OK;
     }
     sixel_lookup_policy_ordered_reset(object);
     memcpy(object->palette, request->palette,
-           (size_t)request->reqcolor * 3U);
+           (size_t)request->reqcolor * 3u);
     object->ncolors = request->reqcolor;
     row_palette = NULL;
 #if SIXEL_SIMD_NEON_DOTPROD
@@ -371,7 +371,7 @@ sixel_lookup_policy_ordered_prepare_8bit(
         count = 0;
         for (i = 0; i < object->ncolors; ++i) {
             key = keys[i];
-            index = (int)(key & 255U);
+            index = (int)(key & 255u);
             if (index == row) {
                 continue;
             }
@@ -420,7 +420,7 @@ sixel_lookup_policy_ordered_scan_dotprod(
          * before squaring so the palette index contributes only at ties. */
         delta = vabdq_u8(vreinterpretq_u8_u32(packed), query);
         delta = vreinterpretq_u8_u32(vandq_u32(
-            vreinterpretq_u32_u8(delta), vdupq_n_u32(0xffffffU)));
+            vreinterpretq_u32_u8(delta), vdupq_n_u32(0xffffffu)));
         distance = vdotq_u32(vdupq_n_u32(0), delta, delta);
         scores = vorrq_u32(vshlq_n_u32(distance, 8), vshrq_n_u32(packed, 24));
         minimum = vminq_u32(minimum, scores);
@@ -468,10 +468,10 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
     /* If c is our seed and p can win or tie, |p-c| <= 2|q-c|.
      * Strict exclusion keeps boundary ties; the packed key resolves them
      * by original index even though the row is not in palette order. */
-    limit = 4U * (best >> 8);
+    limit = 4u * (best >> 8);
     /* Skip the scan when pruning excludes the entire row. */
     if (object->ncolors <= 1 || (object->keys[center][0] >> 8) > limit) {
-        return (int)(best & 255U);
+        return (int)(best & 255u);
     }
 #if SIXEL_SIMD_NEON_DOTPROD
     if (object->dotprod) {
@@ -482,7 +482,7 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
         best = sixel_lookup_policy_ordered_scan_dotprod(
             object->keys[center], object->colors[center],
             object->ncolors - 1, pixel, limit, best);
-        return (int)(best & 255U);
+        return (int)(best & 255u);
     }
 #endif
 #if SIXEL_SIMD_NEON_A64
@@ -496,7 +496,7 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
                 break;
             }
             packed = vld1q_u32(object->colors[center] + at);
-            mask = vdupq_n_u32(255U);
+            mask = vdupq_n_u32(255u);
             dr = vsubq_s32(vreinterpretq_s32_u32(vandq_u32(packed, mask)),
                           vdupq_n_s32(pixel[0]));
             dg = vsubq_s32(vreinterpretq_s32_u32(
@@ -515,7 +515,7 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
                 best = key;
             }
         }
-        return (int)(best & 255U);
+        return (int)(best & 255u);
     }
 #endif
     if (object->trace_lookup) {
@@ -528,9 +528,9 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
         }
         for (lane = 0; lane < 4; ++lane) {
             color = object->colors[center][at + lane];
-            r = (int)(color & 255U) - (int)pixel[0];
-            g = (int)((color >> 8) & 255U) - (int)pixel[1];
-            b = (int)((color >> 16) & 255U) - (int)pixel[2];
+            r = (int)(color & 255u) - (int)pixel[0];
+            g = (int)((color >> 8) & 255u) - (int)pixel[1];
+            b = (int)((color >> 16) & 255u) - (int)pixel[2];
             key = ((uint32_t)(r * r + g * g + b * b) << 8)
                 | (color >> 24);
             if (key < best) {
@@ -538,7 +538,7 @@ sixel_lookup_policy_ordered_map_pixel_hint_8bit(
             }
         }
     }
-    return (int)(best & 255U);
+    return (int)(best & 255u);
 }
 
 static int
@@ -590,7 +590,7 @@ sixel_lookup_policy_ordered_new(
     }
     memset(object, 0, sizeof(*object));
     object->base.vtbl = vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

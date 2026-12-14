@@ -258,12 +258,12 @@ kf_prepare_ward_slot(kf_ward_scratch_t *ward, unsigned int colors)
         (unsigned int)merge.threadExecutionWidth,
         (unsigned int)merge.maxTotalThreadsPerThreadgroup);
     return ward->lane_count != 0 &&
-        kf_reserve(&ward->state, 5U * sizeof(uint32_t),
+        kf_reserve(&ward->state, 5u * sizeof(uint32_t),
                    MTLResourceStorageModeShared) &&
-        kf_reserve(&ward->means, 16U * colors, MTLResourceStorageModePrivate) &&
-        kf_reserve(&ward->moments, 16U * colors,
+        kf_reserve(&ward->means, 16u * colors, MTLResourceStorageModePrivate) &&
+        kf_reserve(&ward->moments, 16u * colors,
                    MTLResourceStorageModePrivate) &&
-        kf_reserve(&ward->rows, 8U * colors, MTLResourceStorageModePrivate) &&
+        kf_reserve(&ward->rows, 8u * colors, MTLResourceStorageModePrivate) &&
         kf_reserve(&ward->pairs, sizeof(sixel_ward_pair_t) * colors,
                    MTLResourceStorageModePrivate);
 }
@@ -344,26 +344,26 @@ kf_prepare_shifts(float *shifts, unsigned int diffuse, float strength,
     float noise, tap0, tap1;
 
     if (dynamic) {
-        method = diffuse == 1U ? SIXEL_DIFFUSE_A_DITHER :
-                 diffuse == 2U ? SIXEL_DIFFUSE_X_DITHER :
+        method = diffuse == 1u ? SIXEL_DIFFUSE_A_DITHER :
+                 diffuse == 2u ? SIXEL_DIFFUSE_X_DITHER :
                                  SIXEL_DIFFUSE_BLUENOISE_DITHER;
-        for (phase = 0U; phase <= KF_MAX_COLORS; ++phase)
+        for (phase = 0u; phase <= KF_MAX_COLORS; ++phase)
             shifts[SIXEL_BN_W * SIXEL_BN_H + phase] =
                 sixel_dither_positional_auto_strength(method, (int)phase);
     }
-    if (diffuse == 1U) {
-        for (phase = 0; phase < 256U; ++phase) {
-            for (channel = 0; channel < 3U; ++channel) {
-                noise = (float)((phase + 37U * channel) & 255U) /
+    if (diffuse == 1u) {
+        for (phase = 0; phase < 256u; ++phase) {
+            for (channel = 0; channel < 3u; ++channel) {
+                noise = (float)((phase + 37u * channel) & 255u) /
                     128.0f - 1.0f;
-                shifts[phase * 3U + channel] = dynamic ? noise :
+                shifts[phase * 3u + channel] = dynamic ? noise :
                     (noise * strength) * (32.0f / 255.0f);
             }
         }
-    } else if (diffuse == 3U) {
+    } else if (diffuse == 3u) {
         for (phase = 0; phase < SIXEL_BN_W * SIXEL_BN_H; ++phase) {
-            next = ((phase / SIXEL_BN_W + 29U) % SIXEL_BN_H) * SIXEL_BN_W +
-                   (phase % SIXEL_BN_W + 13U) % SIXEL_BN_W;
+            next = ((phase / SIXEL_BN_W + 29u) % SIXEL_BN_H) * SIXEL_BN_W +
+                   (phase % SIXEL_BN_W + 13u) % SIXEL_BN_W;
             tap0 = (float)sixel_bn64[phase] / 127.5f - 1.0f;
             tap1 = (float)sixel_bn64[next] / 127.5f - 1.0f;
             noise = (tap0 + 1.0f) * 0.5f + (tap1 + 1.0f) * 0.5f - 1.0f;
@@ -410,11 +410,11 @@ kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot, unsigned int colors)
                         (unsigned char)channel);
         }
     }
-    return kf_reserve(&slot->buffers[KF_COLORS], colors * 12U,
+    return kf_reserve(&slot->buffers[KF_COLORS], colors * 12u,
                       MTLResourceStorageModeShared) &&
-        kf_reserve(&slot->buffers[KF_PARTS], 16U * KF_PART_GROUPS * colors,
+        kf_reserve(&slot->buffers[KF_PARTS], 16u * KF_PART_GROUPS * colors,
                    MTLResourceStorageModePrivate) &&
-        kf_reserve(&slot->buffers[KF_SUMS], 16U * colors,
+        kf_reserve(&slot->buffers[KF_SUMS], 16u * colors,
                    MTLResourceStorageModePrivate);
 }
 
@@ -425,7 +425,7 @@ kf_pass(id<MTLComputeCommandEncoder> encoder, unsigned int stage,
     [encoder setComputePipelineState:kf_stages[stage]];
     if (indirect) {
         [encoder dispatchThreadgroupsWithIndirectBuffer:dispatch
-            indirectBufferOffset:(indirect - 1U) * 3U * sizeof(uint32_t)
+            indirectBufferOffset:(indirect - 1u) * 3u * sizeof(uint32_t)
             threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
     } else {
         [encoder dispatchThreadgroups:MTLSizeMake((count + lanes - 1) / lanes,
@@ -478,7 +478,7 @@ kf_record_ward(id<MTLComputeCommandEncoder> encoder,
     [encoder setBuffer:ward->means offset:0 atIndex:12];
     [encoder setBuffer:ward->moments offset:0 atIndex:13];
     [encoder setComputePipelineState:kf_ward_stages[KF_WARD_SEED]];
-    [encoder dispatchThreadgroups:MTLSizeMake((g->oversplit + 31U) / 32U, 1, 1)
+    [encoder dispatchThreadgroups:MTLSizeMake((g->oversplit + 31u) / 32u, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
     [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
 
@@ -580,7 +580,7 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
             slot->buffers[KF_COLORS], slot->buffers[KF_PARAMS],
             sizeof(uint32_t), slot->buffers[KF_STATE], 2u * sizeof(uint32_t),
             g.colors, slot->snap_policy, slot->snap_rate);
-    if (slot->cover_anchors != 0U)
+    if (slot->cover_anchors != 0u)
         sixel_palette_cover_metal_float32_record(encoder, &slot->cover,
             slot->buffers[KF_COLORS], slot->buffers[KF_PARAMS],
             sizeof(uint32_t), slot->buffers[KF_STATE], 2u * sizeof(uint32_t),
@@ -594,7 +594,7 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
         [encoder setBuffer:slot->buffers[KF_PARAMS] offset:0 atIndex:1];
         [encoder setBuffer:slot->workspace offset:0 atIndex:2];
         [encoder dispatchThreadgroupsWithIndirectBuffer:dispatch
-            indirectBufferOffset:6U * sizeof(uint32_t)
+            indirectBufferOffset:6u * sizeof(uint32_t)
             threadsPerThreadgroup:MTLSizeMake(slot->builder_lanes, 1, 1)];
         [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
     }
@@ -619,7 +619,7 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
              sixel_body_metal_resident_new(&slot->body) == SIXEL_OK)) {
         body_palette = (sixel_body_metal_palette_t){
             slot->buffers[KF_COLORS], slot->buffers[KF_PARAMS],
-            slot->buffers[KF_STATE], sizeof(uint32_t), 2U * sizeof(uint32_t),
+            slot->buffers[KF_STATE], sizeof(uint32_t), 2u * sizeof(uint32_t),
             slot->buffers[KF_RECHECKS], 1
         };
         slot->body_ready = sixel_body_metal_record(slot->body, command,
@@ -701,16 +701,16 @@ sixel_palette_kmeans_metal_float32_submit(
     grid = request->grid;
     if (pixels == NULL || !grid->count || grid->count > KF_MAX_POINTS ||
             !grid->width || !grid->height || !grid->stride ||
-            grid->width > UINT32_MAX / 12U / grid->height ||
-            grid->columns != (grid->width - 1U) / grid->stride + 1U ||
-            grid->rows != (grid->height - 1U) / grid->stride + 1U ||
+            grid->width > UINT32_MAX / 12u / grid->height ||
+            grid->columns != (grid->width - 1u) / grid->stride + 1u ||
+            grid->rows != (grid->height - 1u) / grid->stride + 1u ||
             grid->count != (size_t)grid->columns * grid->rows ||
             !request->colors || request->colors > KF_MAX_COLORS ||
             (!isfinite(request->threshold) || request->threshold < 0.0f) ||
-            !request->iterations || request->iterations > 116U ||
+            !request->iterations || request->iterations > 116u ||
             (request->ward_colors && (request->ward_colors <= request->colors ||
              request->ward_colors > SIXEL_WARD_MAX_CLUSTERS ||
-             request->ward_iterations > 30U)))
+             request->ward_iterations > 30u)))
         return SIXEL_FALSE;
     memset(&g, 0, sizeof(g));
     g.width = grid->width;
@@ -729,7 +729,7 @@ sixel_palette_kmeans_metal_float32_submit(
             request->pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) ||
             (g.linear && g.byte_input))
         return SIXEL_FALSE;
-    bytes = (size_t)g.pixels * (g.byte_input ? 3U : 12U);
+    bytes = (size_t)g.pixels * (g.byte_input ? 3u : 12u);
     switch (request->diffuse) {
     case SIXEL_DIFFUSE_NONE:
         slot->diffuse = 0;
@@ -771,7 +771,7 @@ sixel_palette_kmeans_metal_float32_submit(
         request->program->logical_name : "none";
     slot->point = NULL;
     slot->builder_lanes = 0;
-    workspace = 4096U * ((slot->cover_capacity + 31U) / 32U) *
+    workspace = 4096u * ((slot->cover_capacity + 31u) / 32u) *
         sizeof(uint32_t);
     if (request->program != NULL) {
         workspace = request->program->workspace_size;
@@ -799,7 +799,7 @@ sixel_palette_kmeans_metal_float32_submit(
             slot->snap = sixel_palette_snap_metal_float32_prepare(device);
             ready = slot->snap != nil;
         }
-        if (ready && slot->cover_anchors != 0U) {
+        if (ready && slot->cover_anchors != 0u) {
             ready = sixel_palette_cover_metal_float32_prepare(device,
                 &slot->cover, request->cover_soft, 0);
         }
@@ -812,7 +812,7 @@ sixel_palette_kmeans_metal_float32_submit(
 
         if (request->cover_soft) {
             if (!kf_reserve(&slot->cover.cells,
-                            16U * SIXEL_METAL_FLOAT32_COVER_CELLS,
+                            16u * SIXEL_METAL_FLOAT32_COVER_CELLS,
                             MTLResourceStorageModePrivate))
                 return SIXEL_FALSE;
             slot->cover.histogram = slot->buffers[KF_BINS];
@@ -901,7 +901,7 @@ kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
     source = (float const *)(void const *)bytes;
     for (entry = 0; entry < count; ++entry) {
         pixel = positions[entry];
-        offset = (size_t)pixel * 3U;
+        offset = (size_t)pixel * 3u;
         x = pixel % slot->geometry.width;
         y = pixel / slot->geometry.width;
         for (channel = 0; channel < 3; ++channel) {
@@ -910,22 +910,22 @@ kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
             if (slot->geometry.linear)
                 query[channel] = (float)sixel_color_encode_srgb(query[channel]);
             shift = 0.0f;
-            if (slot->diffuse == 1U) {
-                phase = ((x + 236U * y) * 119U) & 255U;
-                shift = shifts[phase * 3U + channel];
-            } else if (slot->diffuse == 2U) {
-                phase = (((x & 511U) + channel * 29U) ^
-                    ((y & 511U) * 149U)) * 1234U;
-                noise = ((float)(phase & 511U) / 256.0f - 1.0f) *
+            if (slot->diffuse == 1u) {
+                phase = ((x + 236u * y) * 119u) & 255u;
+                shift = shifts[phase * 3u + channel];
+            } else if (slot->diffuse == 2u) {
+                phase = (((x & 511u) + channel * 29u) ^
+                    ((y & 511u) * 149u)) * 1234u;
+                noise = ((float)(phase & 511u) / 256.0f - 1.0f) *
                     strength;
                 shift = noise * (32.0f / 255.0f);
-            } else if (slot->diffuse == 3U) {
-                channel_offset = slot->channel_rgb * (channel + 1U);
-                bx = (x + slot->phase_x + 17U * channel_offset) & 63U;
-                by = (y + slot->phase_y + 31U * channel_offset) & 63U;
-                shift = shifts[by * 64U + bx];
+            } else if (slot->diffuse == 3u) {
+                channel_offset = slot->channel_rgb * (channel + 1u);
+                bx = (x + slot->phase_x + 17u * channel_offset) & 63u;
+                by = (y + slot->phase_y + 31u * channel_offset) & 63u;
+                shift = shifts[by * 64u + bx];
             }
-            if (slot->dynamic_strength && slot->diffuse != 2U)
+            if (slot->dynamic_strength && slot->diffuse != 2u)
                 shift = (shift * strength) * (32.0f / 255.0f);
             query[channel] += shift;
         }
@@ -934,7 +934,7 @@ kf_recheck(sixel_metal_float32_kmeans_slot_t const *slot,
         for (color = 0; color < colors; ++color) {
             distance = 0.0;
             for (channel = 0; channel < 3; ++channel) {
-                gap = (double)query[channel] - palette[color * 3U + channel];
+                gap = (double)query[channel] - palette[color * 3u + channel];
                 distance += gap * gap;
             }
             if (distance < minimum) {
@@ -1002,7 +1002,7 @@ sixel_palette_kmeans_metal_float32_collect(
                     "LSXKMF32WARD1|oversplit=%u|initial=%u|merges=%u|"
                     "target=%u|primary_iterations=%u|refine_iterations=%u",
                     slot->geometry.oversplit, ward[2], ward[1],
-                    slot->geometry.colors, ward[4], ward[2] ? result[1] : 0U);
+                    slot->geometry.colors, ward[4], ward[2] ? result[1] : 0u);
             }
             if (slot->trace)
                 sixel_trace_topic_message("playback_pipeline",
@@ -1020,7 +1020,7 @@ sixel_palette_kmeans_metal_float32_collect(
                         sixel_body_metal_copy(slot->body, &body->bytes,
                                               &body->size) != SIXEL_OK) {
                     memcpy(palette, [slot->buffers[KF_COLORS] contents],
-                           3U * *colors * sizeof(float));
+                           3u * *colors * sizeof(float));
                     memcpy(indexes, [slot->buffers[KF_INDEX] contents],
                            slot->geometry.pixels);
                 }

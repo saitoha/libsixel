@@ -153,7 +153,7 @@ sixel_gpu_palette_accumulation_is_supported(
     int width;
     int height;
 
-    expected_size = 0U;
+    expected_size = 0u;
     if (request == NULL) {
         return 0;
     }
@@ -191,7 +191,7 @@ sixel_gpu_palette_accumulation_is_supported(
     if (request->accumulation_pixels == NULL ||
             request->accumulation_keycolor < 0 ||
             request->accumulation_keycolor >= SIXEL_PALETTE_MAX ||
-            request->sixdelta_threshold > 255U) {
+            request->sixdelta_threshold > 255u) {
         return 0;
     }
     width = request->accumulation_width;
@@ -207,7 +207,7 @@ sixel_gpu_palette_accumulation_is_supported(
             request->accumulation_origin_y < 0 ||
             request->accumulation_origin_x > width - request->width ||
             request->accumulation_origin_y > height - request->height ||
-            (size_t)height > SIZE_MAX / 3U / (size_t)width) {
+            (size_t)height > SIZE_MAX / 3u / (size_t)width) {
         return 0;
     }
     plane_pixels = (size_t)width * (size_t)height;
@@ -216,14 +216,14 @@ sixel_gpu_palette_accumulation_is_supported(
     if (request->sixdelta_metric < SIXEL_DELTA_METRIC_AUTO ||
             request->sixdelta_metric > SIXEL_DELTA_METRIC_RGB241) return 0;
     if (request->residual_mask != NULL &&
-            request->residual_mask->columns != 0U &&
-            (request->residual_mask->columns > 64U ||
-             request->residual_mask->rows == 0U ||
-             request->residual_mask->rows > 64U ||
+            request->residual_mask->columns != 0u &&
+            (request->residual_mask->columns > 64u ||
+             request->residual_mask->rows == 0u ||
+             request->residual_mask->rows > 64u ||
              request->residual_mask->width != request->width ||
              request->residual_mask->height != request->height ||
-             request->residual_mask->threshold > 255U)) return 0;
-    expected_size = plane_pixels * 3U;
+             request->residual_mask->threshold > 255u)) return 0;
+    expected_size = plane_pixels * 3u;
     if (request->accumulation_pixels_size < expected_size) {
         return 0;
     }
@@ -261,7 +261,7 @@ sixel_gpu_palette_request_is_supported(
 {
     size_t required_palette_size;
 
-    required_palette_size = 0U;
+    required_palette_size = 0u;
     if (request == NULL || request->dest == NULL ||
             request->pixels == NULL || request->palette == NULL) {
         return 0;
@@ -269,11 +269,11 @@ sixel_gpu_palette_request_is_supported(
     if (request->pixelformat != SIXEL_PIXELFORMAT_RGB888 ||
             request->rows_per_chunk < 0 ||
             request->width <= 0 || request->height <= 0 ||
-            request->pixel_count == 0U ||
+            request->pixel_count == 0u ||
             request->pixel_count > UINT32_MAX) {
         return 0;
     }
-    if ((size_t)request->height > SIZE_MAX / 3U / (size_t)request->width ||
+    if ((size_t)request->height > SIZE_MAX / 3u / (size_t)request->width ||
             request->pixel_count !=
                 (size_t)request->width * (size_t)request->height) {
         return 0;
@@ -1206,7 +1206,7 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
             request->palette_float != NULL &&
             request->width > 0 && request->height > 0 &&
             request->pixel_count <= UINT32_MAX &&
-            (size_t)request->width <= SIZE_MAX / (3U * sizeof(float)) /
+            (size_t)request->width <= SIZE_MAX / (3u * sizeof(float)) /
                 (size_t)request->height &&
             request->pixel_count ==
                 (size_t)request->width * (size_t)request->height &&
@@ -1309,7 +1309,7 @@ sixel_gpu_palette_rows_per_chunk(int width, int height)
 
     if (width <= 0 || height < 12 ||
             (size_t)width < (SIXEL_GPU_PALETTE_AUTO_THRESHOLD_DEFAULT +
-                (size_t)height - 1U) / (size_t)height) {
+                (size_t)height - 1u) / (size_t)height) {
         return 0;
     }
     /* Aim for six groups, aligned to the consumer's six-row bands. Geometry

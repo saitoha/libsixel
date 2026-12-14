@@ -17,7 +17,7 @@ static char const * const delaunay_metal_8bit_chunks[] = {
  * No other lookup can borrow this cache or depend on its table layout. */
 
 /* Key and packed RGB rows, degrees, 16^3 seeds, and padded cell bounds. */
-#define DELAUNAY_WORKSPACE_SIZE ((135424U + 2048U) * sizeof(uint32_t))
+#define DELAUNAY_WORKSPACE_SIZE ((135424u + 2048u) * sizeof(uint32_t))
 
 typedef struct delaunay_metal_8bit_plan {
     sixel_gpu_lookup_plan_interface_t iface;
@@ -77,13 +77,13 @@ delaunay_metal_8bit_plan_unref(sixel_gpu_lookup_plan_interface_t *self)
     sixel_allocator_unref(allocator);
 }
 
-enum { DELAUNAY_METAL_FRACTIONAL_CELLS = 32768U };
+enum { DELAUNAY_METAL_FRACTIONAL_CELLS = 32768u };
 
 static size_t
 delaunay_metal_8bit_workspace_size(void)
 {
     return
-        (size_t)DELAUNAY_METAL_FRACTIONAL_CELLS * 12U * sizeof(uint32_t);
+        (size_t)DELAUNAY_METAL_FRACTIONAL_CELLS * 12u * sizeof(uint32_t);
 }
 
 static SIXELSTATUS
@@ -101,7 +101,7 @@ delaunay_metal_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
         view->program_format = "metal.lookup-native-rgb8.v1";
         view->logical_name = "delaunay";
         view->palette = plan->palette;
-        view->palette_size = plan->count * 3U;
+        view->palette_size = plan->count * 3u;
         view->ncolors = plan->count;
         view->constants = &plan->metal;
         view->constants_size = sizeof(plan->metal);
@@ -115,7 +115,7 @@ delaunay_metal_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunk_count = sizeof(delaunay_metal_8bit_chunks)
         / sizeof(delaunay_metal_8bit_chunks[0]);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->workspace_size = delaunay_metal_8bit_workspace_size();
     view->build_passes = plan->passes;
@@ -226,7 +226,7 @@ delaunay_metal_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &delaunay_metal_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     delaunay_metal_8bit_plan_ref(self);
@@ -302,7 +302,7 @@ delaunay_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (delaunay_metal_8bit_preparer_t *)self;
@@ -311,7 +311,7 @@ delaunay_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -326,7 +326,7 @@ delaunay_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &delaunay_metal_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -337,7 +337,7 @@ delaunay_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->metal.implementation = sixel_lookup_delaunay_gpu_metal();
         plan->configuration.kind = SIXEL_LUT_POLICY_DELAUNAY;
         plan->configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         width = 32;
         while (width < plan->count) width *= 2;
         plan->passes[0].entry_point = "delaunay_bounds";
@@ -356,8 +356,8 @@ delaunay_metal_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
         plan->passes[0].entry_point = "delaunay_rgb8_build_voxels";
         plan->passes[0].groups[0] = DELAUNAY_METAL_FRACTIONAL_CELLS
-            / 128U;
-        plan->passes[0].threads[0] = 128U;
+            / 128u;
+        plan->passes[0].threads[0] = 128u;
         if (preparer->cached != NULL) {
             delaunay_metal_8bit_plan_unref(&preparer->cached->iface);
         }
@@ -397,7 +397,7 @@ sixel_lookup_policy_delaunay_metal_8bit_new(sixel_allocator_t *allocator, void
     }
 #endif
     preparer->iface.vtbl = &delaunay_metal_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

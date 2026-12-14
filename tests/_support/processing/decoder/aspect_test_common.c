@@ -66,7 +66,7 @@ test_decoder_aspect_pixels(char const *stream, int width, int height,
         } else {
             status = sixel_decode_direct_body_with_options(
                 (unsigned char *)(void *)body, (int)strlen(body) - 2,
-                options, params, 3U, &pixels, &w, &h, &palette, &nc,
+                options, params, 3u, &pixels, &w, &h, &palette, &nc,
                 &flags, NULL);
         }
         ok = SIXEL_SUCCEEDED(status) && pixels != NULL &&
@@ -80,12 +80,12 @@ test_decoder_aspect_pixels(char const *stream, int width, int height,
             if (mode == 0) {
                 ok = mask != NULL && (mask[pos] != 0) == (rgb[3] != 0);
                 if (rgb[3] != 0 && ok) {
-                    sample = palette + (size_t)pixels[pos] * 3U;
-                    ok = memcmp(sample, rgb, 3U) == 0;
+                    sample = palette + (size_t)pixels[pos] * 3u;
+                    ok = memcmp(sample, rgb, 3u) == 0;
                 }
             } else {
-                sample = pixels + (size_t)pos * 4U;
-                ok = memcmp(sample, rgb, 4U) == 0;
+                sample = pixels + (size_t)pos * 4u;
+                ok = memcmp(sample, rgb, 4u) == 0;
             }
         }
         if (!ok) {

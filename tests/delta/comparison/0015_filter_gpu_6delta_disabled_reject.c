@@ -41,7 +41,7 @@ test_filter_0027_filter_gpu_6delta_disabled_reject(int argc, char **argv)
     request.policy = SIXEL_GPU_POLICY_FORCE;
     request.dest = dest;
     request.pixels = pixel;
-    request.pixel_count = 1U;
+    request.pixel_count = 1u;
     request.width = 1;
     request.height = 1;
     request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
@@ -59,7 +59,7 @@ test_filter_0027_filter_gpu_6delta_disabled_reject(int argc, char **argv)
     request.accumulation_valid_mask = valid_mask;
     request.accumulation_valid_mask_size = sizeof(valid_mask);
     request.accumulation_keycolor = 7;
-    request.sixdelta_threshold = 0U;
+    request.sixdelta_threshold = 0u;
 
     status = sixel_gpu_palette_apply(&request);
     if (status != SIXEL_BAD_ARGUMENT) {

@@ -29,9 +29,9 @@ enum {
 static unsigned int
 gpupal_grid_next(unsigned int *state)
 {
-    *state = (unsigned int)((uint64_t)*state * 1103515245U
-        + 12345U);
-    return (*state >> 16) & 0x7fffU;
+    *state = (unsigned int)((uint64_t)*state * 1103515245u
+        + 12345u);
+    return (*state >> 16) & 0x7fffu;
 }
 
 /* Random colors with a duplicate, or distinct colors in one overflow cell. */
@@ -43,7 +43,7 @@ gpupal_grid_palette(unsigned char *palette, int ncolors, unsigned int seed)
 
     state = seed;
     for (index = 0; index < ncolors * 3; ++index) {
-        palette[index] = (unsigned char)(gpupal_grid_next(&state) & 255U);
+        palette[index] = (unsigned char)(gpupal_grid_next(&state) & 255u);
     }
     if (ncolors > 2) {
         memcpy(palette + (ncolors - 1) * 3, palette, 3);
@@ -88,7 +88,7 @@ gpupal_grid_pixels(unsigned char *pixels, unsigned char const *palette,
                     break;
                 case 1:
                     pixels[pixel * 3 + channel] = (unsigned char)
-                        (gpupal_grid_next(&state) & 255U);
+                        (gpupal_grid_next(&state) & 255u);
                     break;
                 case 2:
                     pixels[pixel * 3 + channel] = palette[a * 3 + channel];
@@ -156,7 +156,7 @@ gpupal_grid_apply(sixel_allocator_t *allocator,
     dither = NULL;
     indexes = NULL;
     mask = NULL;
-    mask_size = 0U;
+    mask_size = 0u;
     status = sixel_dither_new(&dither, keep ? ncolors + 1 : ncolors,
                               allocator);
     if (SIXEL_FAILED(status)) {
@@ -174,10 +174,10 @@ gpupal_grid_apply(sixel_allocator_t *allocator,
         sixel_dither_set_transparent(dither, ncolors);
         dither->keycolor_reserved = 1;
         sixel_dither_set_pipeline_accumulation_buffer_hint(dither,
-            retained, (size_t)GPUPAL_GRID_PIXELS * 3U,
+            retained, (size_t)GPUPAL_GRID_PIXELS * 3u,
             valid, (size_t)GPUPAL_GRID_PIXELS,
             GPUPAL_GRID_WIDTH, GPUPAL_GRID_HEIGHT, 0, 0,
-            GPUPAL_GRID_WIDTH, GPUPAL_GRID_HEIGHT, ncolors, 1, 8U,
+            GPUPAL_GRID_WIDTH, GPUPAL_GRID_HEIGHT, ncolors, 1, 8u,
             SIXEL_6DELTA_ERROR_DIFFUSE);
         sixel_dither_set_pipeline_accumulation_result_enabled(dither, 1);
     }
@@ -242,7 +242,7 @@ test_grid_exact_case(int ncolors, int keep, int diffusion)
     state = (unsigned int)ncolors;
     for (pixel = 0; pixel < GPUPAL_GRID_PIXELS; ++pixel) {
         valid[pixel] = (unsigned char)
-            (gpupal_grid_next(&state) % 4U != 0U);
+            (gpupal_grid_next(&state) % 4u != 0u);
         if (pixel % 3 == 0) {
             memcpy(retained + pixel * 3, pixels + pixel * 3, 3);
         } else {
@@ -257,7 +257,7 @@ test_grid_exact_case(int ncolors, int keep, int diffusion)
     for (phase = 0; phase < 3; ++phase) {
         /* Same table, then a different palette of equal size. */
         if (phase == 2) {
-            palette[0] ^= 255U;
+            palette[0] ^= 255u;
         }
         cpu = gpupal_grid_apply(allocator, palette, ncolors,
                                 pixels,

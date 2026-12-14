@@ -19,7 +19,7 @@ static char const * const rbc_vulkan_8bit_vulkan_chunks[] = {
  * No other lookup can borrow this cache or depend on its table layout. */
 
 /* Packed members, assignments, counts, boxes, and 32^3 seeds and masks. */
-#define RBC_WORKSPACE_SIZE (69936U * sizeof(uint32_t))
+#define RBC_WORKSPACE_SIZE (69936u * sizeof(uint32_t))
 
 typedef struct rbc_vulkan_8bit_plan {
     sixel_gpu_lookup_plan_interface_t iface;
@@ -93,7 +93,7 @@ rbc_vulkan_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunk_count = sizeof(rbc_vulkan_8bit_vulkan_chunks) /
         sizeof(rbc_vulkan_8bit_vulkan_chunks[0]);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->query_kind = plan->query_kind;
     view->constants = &plan->fractional;
@@ -206,7 +206,7 @@ rbc_vulkan_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &rbc_vulkan_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     rbc_vulkan_8bit_plan_ref(self);
@@ -252,7 +252,7 @@ static void
 rbc_vulkan_8bit_set_build_passes(rbc_vulkan_8bit_plan_t *plan)
 {
     plan->passes[0].entry_point = "rbc_assign";
-    plan->passes[0].groups[0] = (plan->count + 31U) / 32U;
+    plan->passes[0].groups[0] = (plan->count + 31u) / 32u;
     plan->passes[0].threads[0] = 32;
     plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1;
     plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1;
@@ -303,7 +303,7 @@ rbc_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (rbc_vulkan_8bit_preparer_t *)self;
@@ -312,7 +312,7 @@ rbc_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -327,7 +327,7 @@ rbc_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &rbc_vulkan_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -337,7 +337,7 @@ rbc_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         /* Shader constants use uint32 words independently of enum storage. */
         plan->fractional = request->query_kind ==
             SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         rbc_vulkan_8bit_set_build_passes(plan);
         if (preparer->cached != NULL) {
             rbc_vulkan_8bit_plan_unref(&preparer->cached->iface);
@@ -375,7 +375,7 @@ sixel_lookup_policy_rbc_vulkan_8bit_new(sixel_allocator_t *allocator, void
     }
 #endif
     preparer->iface.vtbl = &rbc_vulkan_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

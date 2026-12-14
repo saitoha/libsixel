@@ -446,16 +446,16 @@ sixel_lookup_delaunay_graph_sort(unsigned long long *keys,
     for (shift = 0; shift < 48; shift += 8) {
         memset(buckets, 0, sizeof(buckets));
         for (index = 0; index < count; ++index) {
-            ++buckets[(unsigned int)(keys[index] >> shift) & 255U];
+            ++buckets[(unsigned int)(keys[index] >> shift) & 255u];
         }
-        sum = 0U;
+        sum = 0u;
         for (index = 0; index < 256; ++index) {
             value = buckets[index];
             buckets[index] = sum;
             sum += value;
         }
         for (index = 0; index < count; ++index) {
-            scratch[buckets[(unsigned int)(keys[index] >> shift) & 255U]++]
+            scratch[buckets[(unsigned int)(keys[index] >> shift) & 255u]++]
                 = keys[index];
         }
         swap = keys;
@@ -522,7 +522,7 @@ sixel_lookup_delaunay_graph_mark(
     int index;
     int k;
 
-    pi = points + (size_t)i * 3U;
+    pi = points + (size_t)i * 3u;
     for (index = 0; index < 3; ++index) {
         low[index] = box_low[index] - tolerance;
         high[index] = box_high[index] + tolerance;
@@ -545,8 +545,8 @@ sixel_lookup_delaunay_graph_mark(
                 > (reach + tolerance) * (reach + tolerance)) {
             break;
         }
-        k = (int)(order[position] & 0xffffU);
-        pk = points + (size_t)k * 3U;
+        k = (int)(order[position] & 0xffffu);
+        pk = points + (size_t)k * 3u;
         dx = pk[0] - pi[0];
         dy = pk[1] - pi[1];
         dz = pk[2] - pi[2];
@@ -600,8 +600,8 @@ sixel_lookup_delaunay_graph_mark(
                 > (reach + margin) * (reach + margin)) {
             break;
         }
-        k = (int)(order[position] & 0xffffU);
-        pk = points + (size_t)k * 3U;
+        k = (int)(order[position] & 0xffffu);
+        pk = points + (size_t)k * 3u;
         sixel_lookup_delaunay_graph_bisector(pi, pk, normal, &limit);
         if (sixel_lookup_delaunay_graph_box_support(low, high, normal, limit)
                 < -margin) {
@@ -612,7 +612,7 @@ sixel_lookup_delaunay_graph_mark(
                 + normal[1] * polytope->vertices[index].v[1]
                 + normal[2] * polytope->vertices[index].v[2] - limit;
             if (h >= -margin) {
-                candidate[k] = 1U;
+                candidate[k] = 1u;
                 break;
             }
         }
@@ -682,16 +682,16 @@ sixel_lookup_delaunay_graph_build(sixel_allocator_t *allocator,
     tolerance = extent * 4.0e-7;
     margin = extent * 4.0e-6;
 
-    faces = (size_t)count + 16U;
-    capacity = faces * 8U + 64U;
+    faces = (size_t)count + 16u;
+    capacity = faces * 8u + 64u;
     order = (unsigned long long *)sixel_allocator_malloc(
         allocator, (size_t)count * (size_t)count * sizeof(*order));
     scratch = (unsigned long long *)sixel_allocator_malloc(
         allocator, (size_t)count * sizeof(*scratch));
     candidate = (unsigned char *)sixel_allocator_calloc(
-        allocator, (size_t)count * (size_t)count, 1U);
+        allocator, (size_t)count * (size_t)count, 1u);
     offsets = (int *)sixel_allocator_malloc(
-        allocator, ((size_t)count + 1U) * sizeof(int));
+        allocator, ((size_t)count + 1u) * sizeof(int));
     polytope.capacity_faces = (int)faces;
     polytope.capacity_points = (int)capacity;
     polytope.face_start = (int *)sixel_allocator_malloc(
@@ -740,9 +740,9 @@ sixel_lookup_delaunay_graph_build(sixel_allocator_t *allocator,
             if (j == i) {
                 continue;
             }
-            dx = points[(size_t)j * 3U] - points[(size_t)i * 3U];
-            dy = points[(size_t)j * 3U + 1U] - points[(size_t)i * 3U + 1U];
-            dz = points[(size_t)j * 3U + 2U] - points[(size_t)i * 3U + 2U];
+            dx = points[(size_t)j * 3u] - points[(size_t)i * 3u];
+            dy = points[(size_t)j * 3u + 1u] - points[(size_t)i * 3u + 1u];
+            dz = points[(size_t)j * 3u + 2u] - points[(size_t)i * 3u + 2u];
             order[row + (size_t)position++] = sixel_lookup_delaunay_graph_key(
                 dx * dx + dy * dy + dz * dz, j);
         }
@@ -759,15 +759,15 @@ sixel_lookup_delaunay_graph_build(sixel_allocator_t *allocator,
     for (i = 0; i < count; ++i) {
         row = (size_t)i * (size_t)count;
         for (j = 0; j < count; ++j) {
-            if (j != i && candidate[row + (size_t)j] != 0U
+            if (j != i && candidate[row + (size_t)j] != 0u
                     && candidate[(size_t)j * (size_t)count + (size_t)i]
-                        != 0U) {
+                        != 0u) {
                 ++total;
             }
         }
     }
     neighbors = (int *)sixel_allocator_malloc(
-        allocator, ((size_t)total + 1U) * sizeof(int));
+        allocator, ((size_t)total + 1u) * sizeof(int));
     if (neighbors == NULL) {
         goto end;
     }
@@ -776,10 +776,10 @@ sixel_lookup_delaunay_graph_build(sixel_allocator_t *allocator,
         row = (size_t)i * (size_t)count;
         offsets[i] = total;
         for (position = 0; position < count - 1; ++position) {
-            j = (int)(order[row + (size_t)position] & 0xffffU);
-            if (candidate[row + (size_t)j] != 0U
+            j = (int)(order[row + (size_t)position] & 0xffffu);
+            if (candidate[row + (size_t)j] != 0u
                     && candidate[(size_t)j * (size_t)count + (size_t)i]
-                        != 0U) {
+                        != 0u) {
                 neighbors[total++] = j;
             }
         }

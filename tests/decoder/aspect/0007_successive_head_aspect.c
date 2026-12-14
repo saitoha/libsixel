@@ -28,13 +28,13 @@ test_decoder_aspect_0007(int argc, char **argv)
     (void)argc;
     (void)argv;
     if (test_decoder_aspect_pixels(stream, 2, 6, "R.R.R..G.G.G",
-            0U, 0U) != EXIT_SUCCESS) {
+            0u, 0u) != EXIT_SUCCESS) {
         return EXIT_FAILURE;
     }
     /* A head scale change without a new Pv must recompute source bounds.
      * Full sixels exceed the retained six device rows at the new scale. */
     if (test_decoder_aspect_pixels(retained_pv, 2, 12,
-            "RRRRRRRRRRRRRRRRRRRRRRRR", 0U,
+            "RRRRRRRRRRRRRRRRRRRRRRRR", 0u,
             SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER) != EXIT_SUCCESS) {
         return EXIT_FAILURE;
     }
@@ -55,7 +55,7 @@ test_decoder_aspect_0007(int argc, char **argv)
     for (budget = 0; budget < 2 && ok; ++budget) {
         ok = sixel_decoder_parallel_override_threads(budget ? "4" : "1") ==
             SIXEL_OK && test_decoder_aspect_pixels(large, 64, 192, expected,
-                0U, SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER) ==
+                0u, SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER) ==
             EXIT_SUCCESS;
         ok = ok && test_decoder_aspect_pixels(large, 64, 96, expected,
             SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE,

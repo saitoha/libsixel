@@ -81,11 +81,11 @@ sixel_palette_snap_metal_float32_record(id<MTLComputeCommandEncoder> encoder,
     tones[0].first = -INFINITY;
     tones[0].value = 0.0f;
     tones[0].tail = 0.0f;
-    n = 1U;
+    n = 1u;
     previous = sixel_safe_tones[0];
     /* The CPU evaluates boundaries in binary64. Encode the first FP32
      * query that selects each tone, including nearest's lower-tone tie. */
-    for (i = 1; i < 256U; ++i) {
+    for (i = 1; i < 256u; ++i) {
         if (sixel_safe_tones[i] == previous)
             continue;
         boundary = reversible ? (i - 0.5) / 255.0 :

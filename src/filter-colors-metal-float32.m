@@ -48,7 +48,7 @@ static size_t
 colors_srgb_exact_slot(uint32_t key)
 {
     return (key ^ (key >> 11u) ^ (key >> 21u)) &
-           (SRGB_REPAIR_CACHE_SIZE - 1U);
+           (SRGB_REPAIR_CACHE_SIZE - 1u);
 }
 
 static void
@@ -213,32 +213,32 @@ sixel_filter_colors_metal_float32_repair(sixel_metal_srgb_transfer_t *transfer,
     size_t i, slot;
     uint32_t key;
 
-    *repaired = 0U;
-    for (i = 0U; i < count; ++i) {
+    *repaired = 0u;
+    for (i = 0u; i < count; ++i) {
         key = keys[i];
-        if (key == 0U)
+        if (key == 0u)
             continue;
-        if ((key & 0x7f800000U) == 0x7f800000U)
+        if ((key & 0x7f800000u) == 0x7f800000u)
             return SIXEL_FALSE;
         slot = colors_srgb_exact_slot(key);
-        if (pending[slot] != 0U && pending[slot] != key)
+        if (pending[slot] != 0u && pending[slot] != key)
             return SIXEL_FALSE;
         pending[slot] = key;
         ++*repaired;
     }
-    if (*repaired == 0U || pthread_mutex_trylock(&colors_srgb_lock) != 0)
+    if (*repaired == 0u || pthread_mutex_trylock(&colors_srgb_lock) != 0)
         return SIXEL_FALSE;
     exact = [colors_srgb_exact contents];
-    for (i = 0U; i < count; ++i) {
+    for (i = 0u; i < count; ++i) {
         key = keys[i];
-        if (key == 0U)
+        if (key == 0u)
             continue;
         slot = colors_srgb_exact_slot(key);
         if (exact[slot].key != key)
             colors_srgb_fill_exact(exact + slot, key);
         /* Keep entries used by the first attempt even if another command
          * has since replaced them in the process-wide cache. */
-        memcpy(transfer->exact + 2U * slot, exact + slot, sizeof(*exact));
+        memcpy(transfer->exact + 2u * slot, exact + slot, sizeof(*exact));
     }
     pthread_mutex_unlock(&colors_srgb_lock);
     return SIXEL_OK;

@@ -23,11 +23,11 @@ typedef struct sixel_gpu_metal_eytzinger_pair {
 } sixel_gpu_metal_eytzinger_pair_t;
 
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_eytzinger_sorted_buffer = { nil, 0U };
+    g_sixel_gpu_metal_eytzinger_sorted_buffer = { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_eytzinger_rank_buffer = { nil, 0U };
+    g_sixel_gpu_metal_eytzinger_rank_buffer = { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_eytzinger_params_buffer = { nil, 0U };
+    g_sixel_gpu_metal_eytzinger_params_buffer = { nil, 0u };
 static int
 sixel_gpu_metal_eytzinger_compare(void const *left, void const *right)
 {
@@ -90,11 +90,11 @@ sixel_gpu_metal_eytzinger_build(
         rank_lut[key] = (uint32_t)rank;
     }
     params->count = (uint32_t)ncolors;
-    params->window = 6U;
+    params->window = 6u;
 }
 
-static sixel_gpu_metal_cached_buffer_t eytzinger_metal_tail = { nil, 0U };
-static sixel_gpu_metal_cached_buffer_t eytzinger_metal_split = { nil, 0U };
+static sixel_gpu_metal_cached_buffer_t eytzinger_metal_tail = { nil, 0u };
+static sixel_gpu_metal_cached_buffer_t eytzinger_metal_split = { nil, 0u };
 
 static char const *const eytzinger_metal_chunks[] = {
 #include <generated-metal/lookup-policy-eytzinger-metal-8bit-shader.inc.h>
@@ -123,13 +123,13 @@ eytzinger_metal_prepare_direct(gpu_metal_lookup_run_t *run,
     if (run->pipeline == nil) return SIXEL_FEATURE_ERROR;
 
     run->preserves_result_mask = 1;
-    bytes = request->pixel_count * 3U;
+    bytes = request->pixel_count * 3u;
     run->pixel_prefix = sixel_gpu_metal_borrow_pages(
-        g_sixel_gpu_metal_device, request->pixels, bytes, 3U, &prefix);
+        g_sixel_gpu_metal_device, request->pixels, bytes, 3u, &prefix);
     split = (uint32_t)request->pixel_count;
     /* When Metal cannot borrow the source, the runtime uploads it whole. */
     if (run->pixel_prefix != nil && prefix < bytes) {
-        split = (uint32_t)(prefix / 3U);
+        split = (uint32_t)(prefix / 3u);
         run->buffers[3] = sixel_gpu_metal_upload_buffer(
             &eytzinger_metal_tail, request->pixels + prefix, bytes - prefix);
         if (run->buffers[3] == nil) return SIXEL_BAD_ALLOCATION;

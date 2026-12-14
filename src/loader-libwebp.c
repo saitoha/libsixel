@@ -390,7 +390,7 @@ static unsigned int
 webp_read_u32le(unsigned char const *p)
 {
     if (p == NULL) {
-        return 0U;
+        return 0u;
     }
 
     return (unsigned int)p[0]
@@ -477,7 +477,7 @@ webp_validate_riff_container(unsigned char const *data,
     riff_size = 0u;
     riff_total_size = 0u;
     offset = 0u;
-    chunk_size_u32 = 0U;
+    chunk_size_u32 = 0u;
     chunk_size = 0u;
     chunk_total_size = 0u;
     saw_chunk = 0;
@@ -1620,24 +1620,24 @@ webp_extract_icc_profile(WebPDemuxer const *demux,
     unsigned int format_flags;
 
     chunk_iter = (WebPChunkIterator){ 0 };
-    format_flags = 0U;
+    format_flags = 0u;
 
     *icc_profile = NULL;
-    *icc_profile_length = 0U;
+    *icc_profile_length = 0u;
 
     if (demux == NULL || allocator == NULL) {
         return;
     }
 
     format_flags = WebPDemuxGetI(demux, WEBP_FF_FORMAT_FLAGS);
-    if ((format_flags & ICCP_FLAG) == 0U) {
+    if ((format_flags & ICCP_FLAG) == 0u) {
         goto cleanup;
     }
 
     if (!WebPDemuxGetChunk(demux, "ICCP", 1, &chunk_iter)) {
         goto cleanup;
     }
-    if (chunk_iter.chunk.bytes == NULL || chunk_iter.chunk.size == 0U) {
+    if (chunk_iter.chunk.bytes == NULL || chunk_iter.chunk.size == 0u) {
         goto cleanup;
     }
     if (chunk_iter.chunk.size > WEBP_MAX_ICC_PROFILE_BYTES) {
@@ -1676,7 +1676,7 @@ webp_extract_exif_orientation(WebPDemuxer const *demux, int *orientation)
     int found;
 
     chunk_iter = (WebPChunkIterator){ 0 };
-    format_flags = 0U;
+    format_flags = 0u;
     found = 0;
     if (demux == NULL || orientation == NULL) {
         return 0;
@@ -1684,7 +1684,7 @@ webp_extract_exif_orientation(WebPDemuxer const *demux, int *orientation)
 
     format_flags = WebPDemuxGetI(demux, WEBP_FF_FORMAT_FLAGS);
 #if defined(EXIF_FLAG)
-    if ((format_flags & EXIF_FLAG) == 0U) {
+    if ((format_flags & EXIF_FLAG) == 0u) {
         return 0;
     }
 #endif
@@ -1692,7 +1692,7 @@ webp_extract_exif_orientation(WebPDemuxer const *demux, int *orientation)
     if (!WebPDemuxGetChunk(demux, "EXIF", 1, &chunk_iter)) {
         return 0;
     }
-    if (chunk_iter.chunk.bytes != NULL && chunk_iter.chunk.size > 0U) {
+    if (chunk_iter.chunk.bytes != NULL && chunk_iter.chunk.size > 0u) {
         found = loader_exif_parse_orientation(chunk_iter.chunk.bytes,
                                               chunk_iter.chunk.size,
                                               orientation);
@@ -1737,12 +1737,12 @@ webp_convert_embedded_icc_to_srgb(unsigned char *pixels,
     transform = NULL;
     src_type = SIXEL_CMS_PIXELFORMAT_RGB_8;
     dst_type = SIXEL_CMS_PIXELFORMAT_RGB_8;
-    transform_flags = 0U;
+    transform_flags = 0u;
     converted = 0;
-    pixel_count = 0U;
+    pixel_count = 0u;
 
     if (pixels == NULL || width <= 0 || height <= 0 ||
-        icc_profile == NULL || icc_profile_length == 0U) {
+        icc_profile == NULL || icc_profile_length == 0u) {
         return 0;
     }
 
@@ -1886,30 +1886,30 @@ vp8l_payload_uses_color_indexing(unsigned char const *data, size_t size)
     unsigned int value;
     int transform_type;
 
-    bitbuf = 0U;
+    bitbuf = 0u;
     bits = 0;
-    pos = 0U;
-    value = 0U;
+    pos = 0u;
+    value = 0u;
     transform_type = 0;
 
-    if (data == NULL || size < 5U) {
+    if (data == NULL || size < 5u) {
         return 0;
     }
 
-    if (size >= 13U &&
+    if (size >= 13u &&
         data[0] == 'V' &&
         data[1] == 'P' &&
         data[2] == '8' &&
         data[3] == 'L') {
         data += 8;
-        size -= 8U;
+        size -= 8u;
     }
 
-    if (data[0] != 0x2fU) {
+    if (data[0] != 0x2fu) {
         return 0;
     }
 
-    pos = 5U;
+    pos = 5u;
 
     for (;;) {
         while (bits < 1) {
@@ -1920,10 +1920,10 @@ vp8l_payload_uses_color_indexing(unsigned char const *data, size_t size)
             bits += 8;
             pos++;
         }
-        value = bitbuf & 0x1U;
+        value = bitbuf & 0x1u;
         bitbuf >>= 1;
         bits -= 1;
-        if (value == 0U) {
+        if (value == 0u) {
             break;
         }
 
@@ -1935,7 +1935,7 @@ vp8l_payload_uses_color_indexing(unsigned char const *data, size_t size)
             bits += 8;
             pos++;
         }
-        transform_type = (int)(bitbuf & 0x3U);
+        transform_type = (int)(bitbuf & 0x3u);
         bitbuf >>= 2;
         bits -= 2;
 
@@ -2291,7 +2291,7 @@ loader_try_promote_pal8(
     unsigned char *values;
     int lookup_index;
 
-#define PAL8_HASH_EMPTY_KEY 0xffffffffU
+#define PAL8_HASH_EMPTY_KEY 0xffffffffu
 
     status = SIXEL_OK;
     src = NULL;
@@ -2308,13 +2308,13 @@ loader_try_promote_pal8(
     r = 0;
     g = 0;
     b = 0;
-    key = 0U;
-    mixed = 0U;
-    step = 0U;
-    slot = 0U;
-    probe = 0U;
-    table_size = 0U;
-    table_mask = 0U;
+    key = 0u;
+    mixed = 0u;
+    step = 0u;
+    slot = 0u;
+    probe = 0u;
+    table_size = 0u;
+    table_mask = 0u;
     keys = NULL;
     values = NULL;
     lookup_index = 0;
@@ -2352,17 +2352,17 @@ loader_try_promote_pal8(
     }
     palette = (unsigned char *)webp_loader_libwebp_allocator_malloc(
         allocator,
-        (size_t)maxcolors * 3U);
+        (size_t)maxcolors * 3u);
     if (palette == NULL) {
         sixel_allocator_free(allocator, indices);
         return SIXEL_BAD_ALLOCATION;
     }
 
-    table_size = 2048U;
-    while (table_size < (unsigned int)maxcolors * 4U) {
-        table_size <<= 1U;
+    table_size = 2048u;
+    while (table_size < (unsigned int)maxcolors * 4u) {
+        table_size <<= 1u;
     }
-    table_mask = table_size - 1U;
+    table_mask = table_size - 1u;
 
     keys = (unsigned int *)webp_loader_libwebp_allocator_malloc(
         allocator,
@@ -2384,7 +2384,7 @@ loader_try_promote_pal8(
 
     for (i = 0; i < (int)table_size; ++i) {
         keys[i] = PAL8_HASH_EMPTY_KEY;
-        values[i] = 0U;
+        values[i] = 0u;
     }
 
     for (i = 0; i < pixel_total; ++i) {
@@ -2397,9 +2397,9 @@ loader_try_promote_pal8(
             | (unsigned int)b;
         mixed = key;
         mixed ^= mixed >> 13;
-        mixed *= 0x9e3779b1U;
+        mixed *= 0x9e3779b1u;
         mixed ^= mixed >> 16;
-        step = 0U;
+        step = 0u;
         found = 0;
         index = 0;
 
@@ -2912,7 +2912,7 @@ webp_extract_first_animation_subframe_as_riff(unsigned char **output_data,
     chunk_total_size = 0u;
     subframe_size = 0u;
     wrapped_size = 0u;
-    wrapped_riff_size_u32 = 0U;
+    wrapped_riff_size_u32 = 0u;
     chunk_tag = NULL;
     subframe_data = NULL;
     wrapped_data = NULL;

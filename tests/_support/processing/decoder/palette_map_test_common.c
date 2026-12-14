@@ -18,7 +18,7 @@ static void palette_test_map(void *context, unsigned char rgb[3],
 
     enabled = context;
     if (*enabled == 1) {
-        rgb[0] ^= is_default ? 0x55U : 0xaaU;
+        rgb[0] ^= is_default ? 0x55u : 0xaau;
     }
 }
 
@@ -70,13 +70,13 @@ int test_palette_map_case(struct palette_map_case const *specimen)
     transform.map_rgb = palette_test_map;
     map = specimen->mapped ? &transform : NULL;
     body_size = strlen(specimen->body);
-    stream = malloc(body_size + 32U);
+    stream = malloc(body_size + 32u);
     if (stream == NULL) {
         goto end;
     }
-    count = snprintf((char *)stream, body_size + 32U, "\033P%d;%dq%s\033\\",
+    count = snprintf((char *)stream, body_size + 32u, "\033P%d;%dq%s\033\\",
                      specimen->params[0], specimen->params[1], specimen->body);
-    if (count < 0 || (size_t)count >= body_size + 32U) {
+    if (count < 0 || (size_t)count >= body_size + 32u) {
         goto end;
     }
     stream_size = (size_t)count;
@@ -103,7 +103,7 @@ int test_palette_map_case(struct palette_map_case const *specimen)
             } else if (route == 1) {
                 status = sixel_decode_pixels_body_mapped(
                     (unsigned char const *)specimen->body, body_size,
-                    specimen->params, 2U, &options, map, &result, allocator);
+                    specimen->params, 2u, &options, map, &result, allocator);
             } else {
                 status = sixel_decoder_new(&decoder, allocator);
                 if (SIXEL_FAILED(status)) {

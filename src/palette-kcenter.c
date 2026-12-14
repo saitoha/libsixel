@@ -7025,7 +7025,7 @@ sixel_kcenter_build_merge_phase(sixel_kcenter_build_runtime_t *rt)
     for (slot = 0u; slot < rt->k; ++slot) {
         weight_value = rt->cluster_weights[slot];
         if (weight_value <= 0.0) {
-            rt->merge_weights[slot] = 1ul;
+            rt->merge_weights[slot] = 1uL;
             rt->merge_sums[slot * 3u + 0u] = 0.0;
             rt->merge_sums[slot * 3u + 1u] = 0.0;
             rt->merge_sums[slot * 3u + 2u] = 0.0;
@@ -7035,8 +7035,8 @@ sixel_kcenter_build_merge_phase(sixel_kcenter_build_runtime_t *rt)
             rt->merge_weights[slot] = ULONG_MAX;
         } else {
             rt->merge_weights[slot] = (unsigned long)(weight_value + 0.5);
-            if (rt->merge_weights[slot] == 0ul) {
-                rt->merge_weights[slot] = 1ul;
+            if (rt->merge_weights[slot] == 0uL) {
+                rt->merge_weights[slot] = 1uL;
             }
         }
         for (channel = 0u; channel < 3u; ++channel) {

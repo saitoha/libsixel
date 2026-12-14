@@ -83,9 +83,9 @@ static unsigned int
 sixel_bluenoise_hash32(unsigned int value)
 {
     value ^= value >> 16;
-    value = (unsigned int)((unsigned long long)value * 0x7feb352dU);
+    value = (unsigned int)((unsigned long long)value * 0x7feb352du);
     value ^= value >> 15;
-    value = (unsigned int)((unsigned long long)value * 0x846ca68bU);
+    value = (unsigned int)((unsigned long long)value * 0x846ca68bu);
     value ^= value >> 16;
     return value;
 }
@@ -97,7 +97,7 @@ sixel_bluenoise_conf_init(sixel_bluenoise_conf_t *conf, int ncolors)
     unsigned int hash;
 
     seed = 0;
-    hash = 0U;
+    hash = 0u;
     if (conf == NULL) {
         return;
     }
@@ -166,8 +166,8 @@ sixel_bluenoise_conf_init(sixel_bluenoise_conf_t *conf, int ncolors)
                 bluenoise_seed_override),
             &seed)) {
         hash = sixel_bluenoise_hash32((unsigned int)seed);
-        conf->phase_x = (int)(hash & 63U);
-        conf->phase_y = (int)((hash >> 8) & 63U);
+        conf->phase_x = (int)(hash & 63u);
+        conf->phase_y = (int)((hash >> 8) & 63u);
     }
 }
 
@@ -177,7 +177,7 @@ sixel_bluenoise_conf_apply_dither_overrides(sixel_bluenoise_conf_t *conf,
 {
     unsigned int hash;
 
-    hash = 0U;
+    hash = 0u;
     if (conf == NULL || dither == NULL) {
         return;
     }
@@ -204,8 +204,8 @@ sixel_bluenoise_conf_apply_dither_overrides(sixel_bluenoise_conf_t *conf,
         conf->phase_y = dither->bluenoise_phase_y;
     } else if (dither->bluenoise_seed_override != 0) {
         hash = sixel_bluenoise_hash32((unsigned int)dither->bluenoise_seed);
-        conf->phase_x = (int)(hash & 63U);
-        conf->phase_y = (int)((hash >> 8) & 63U);
+        conf->phase_x = (int)(hash & 63u);
+        conf->phase_y = (int)((hash >> 8) & 63u);
     }
 }
 
@@ -292,7 +292,7 @@ sixel_bluenoise_gradient_weight(sixel_dither_policy_bluenoise_context_t const
     float normalized;
     float attenuated;
 
-    offset = 0U;
+    offset = 0u;
     normalized = 0.0f;
     attenuated = 0.0f;
     if (context == NULL || gamma <= 0.0f) {
@@ -369,7 +369,7 @@ sixel_dither_bluenoise_is_transparent_pixel(
 {
     size_t absolute_index;
 
-    absolute_index = 0U;
+    absolute_index = 0u;
     if (context == NULL
             || transparent_mask == NULL
             || use_transparent_fence == 0
@@ -383,7 +383,7 @@ sixel_dither_bluenoise_is_transparent_pixel(
         return 0;
     }
 
-    return transparent_mask[absolute_index] != 0U;
+    return transparent_mask[absolute_index] != 0u;
 }
 
 static SIXELSTATUS
@@ -441,13 +441,13 @@ sixel_dither_apply_bluenoise_8bit(sixel_dither_t *dither,
     memset(&bluenoise_conf, 0, sizeof(bluenoise_conf));
     gradient_weight = 1.0f;
     transparent_mask = NULL;
-    transparent_mask_size = 0U;
+    transparent_mask_size = 0u;
     transparent_keycolor = -1;
     use_transparent_fence = 0;
     is_transparent = 0;
     source_pixel = NULL;
     accumulation_pixel = NULL;
-    absolute_index = 0U;
+    absolute_index = 0u;
     accumulation_keycolor = -1;
     is_6delta_keep = 0;
     record_result = 0;
@@ -498,7 +498,7 @@ sixel_dither_apply_bluenoise_8bit(sixel_dither_t *dither,
 
         for (x = start; x != end; x += step) {
             pos = y * context->width + x;
-            absolute_index = 0U;
+            absolute_index = 0u;
             if (absolute_y >= 0) {
                 absolute_index = (size_t)absolute_y
                     * (size_t)context->width + (size_t)x;
@@ -699,7 +699,7 @@ sixel_dither_policy_bluenoise_ref(sixel_dither_policy_interface_t *policy)
     }
 
     object = sixel_dither_policy_bluenoise_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -710,15 +710,15 @@ sixel_dither_policy_bluenoise_unref(sixel_dither_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_dither_policy_bluenoise_from_base(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         allocator = object->allocator;
         object->allocator = NULL;
         if (allocator != NULL) {
@@ -893,7 +893,7 @@ sixel_dither_policy_bluenoise_8bit_new(
     }
 
     object->base.vtbl = &g_sixel_dither_policy_bluenoise_8bit_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     object->prepared = 0;
     sixel_allocator_ref(allocator);

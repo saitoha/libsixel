@@ -2126,7 +2126,7 @@ thumbnailer_spawn(struct thumbnailer_command const *command,
                     }
                     while (stderr_length + (size_t)read_result + 1 >
                             new_capacity) {
-                        new_capacity *= 2U;
+                        new_capacity *= 2u;
                     }
                     new_output = realloc(stderr_output, new_capacity);
                     if (new_output == NULL) {

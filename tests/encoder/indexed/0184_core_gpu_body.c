@@ -83,12 +83,12 @@ gpu_body_image(sixel_allocator_t *allocator)
     desc.transparent_background = 1;
     image = NULL;
     if (sixel_indexed_frame_new(&image, &desc, allocator) == SIXEL_OK) {
-        seed = 12345U;
+        seed = 12345u;
         for (y = 0; y < desc.height; ++y) {
             for (x = 0; x < desc.width; ++x) {
                 i = y * desc.width + x;
                 /* Reduce the widened recurrence modulo 2^32. */
-                seed = (uint32_t)((uint64_t)seed * 1103515245U + 12345U);
+                seed = (uint32_t)((uint64_t)seed * 1103515245u + 12345u);
                 /* Mix long runs, short gaps and scattered registers. */
                 image->indexes[i] = (x / 13 + y / 4) % 7 == 0
                     ? (sixel_index_t)((seed >> 16) % GPU_BODY_COLORS)
@@ -159,7 +159,7 @@ gpu_body_decode(gpu_body_sink_t const *sink, int *width, int *height)
     size_t size;
 
     head_size = snprintf(head, sizeof(head), "\033P0;1q\"1;1;100;45");
-    size = (size_t)head_size + sink->used + 2U;
+    size = (size_t)head_size + sink->used + 2u;
     sixel = malloc(size);
     if (sixel == NULL) return NULL;
     memcpy(sixel, head, (size_t)head_size);
@@ -195,7 +195,7 @@ gpu_body_compare(int empty)
     memset(&cpu, 0, sizeof(cpu));
     memset(&gpu, 0, sizeof(gpu));
     ok = 0;
-    cpu.size = gpu.size = 1U << 20;
+    cpu.size = gpu.size = 1u << 20;
     cpu.bytes = malloc(cpu.size);
     gpu.bytes = malloc(gpu.size);
     if (cpu.bytes == NULL || gpu.bytes == NULL) goto end;

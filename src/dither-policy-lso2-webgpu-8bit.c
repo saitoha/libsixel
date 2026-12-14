@@ -18,7 +18,7 @@ lso2_webgpu_weights(sixel_dither_policy_prepare_request_t const *configuration,
     double gain;
     float ratio;
 
-    memset(weights, 0, 256U * 8U * sizeof(float));
+    memset(weights, 0, 256u * 8u * sizeof(float));
     knots = sizeof(lso2_gpu_gain_knots) / sizeof(*lso2_gpu_gain_knots);
     k = 0;
     for (i = 0; i < 256; ++i) {
@@ -42,7 +42,7 @@ lso2_webgpu_weights(sixel_dither_policy_prepare_request_t const *configuration,
              * hand. */
             ratio = (float)lso2_gpu_ratios[i][j] /
                 (float)lso2_gpu_ratios[i][6];
-            weights[8U * i + j] = (float)((double)ratio * gain);
+            weights[8u * i + j] = (float)((double)ratio * gain);
         }
     }
 }

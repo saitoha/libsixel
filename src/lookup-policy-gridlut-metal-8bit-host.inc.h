@@ -3,9 +3,9 @@
 /* The grid cache is protected by the same lock as all Metal dispatches.
  * Its palette identity is independent of the ordinary upload cache. */
 static id<MTLComputePipelineState> g_sixel_gpu_metal_grid_build = nil;
-static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_metal_grid = { nil, 0U };
-static sixel_gpu_metal_cached_buffer_t gridlut_metal_pixel_tail = { nil, 0U };
-static sixel_gpu_metal_cached_buffer_t gridlut_metal_source_split = { nil, 0U };
+static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_metal_grid = { nil, 0u };
+static sixel_gpu_metal_cached_buffer_t gridlut_metal_pixel_tail = { nil, 0u };
+static sixel_gpu_metal_cached_buffer_t gridlut_metal_source_split = { nil, 0u };
 static unsigned char g_sixel_gpu_metal_grid_palette[SIXEL_PALETTE_MAX * 3];
 static int g_sixel_gpu_metal_grid_colors = 0;
 
@@ -68,10 +68,10 @@ gridlut_metal_prepare(gpu_metal_lookup_run_t *run,
         return status;
     }
     run->buffers[4] = sixel_gpu_metal_ensure_buffer(
-        &g_sixel_gpu_metal_grid, 4096U * 65U);
+        &g_sixel_gpu_metal_grid, 4096u * 65u);
     run->rebuild = g_sixel_gpu_metal_grid_colors != request->ncolors
         || memcmp(g_sixel_gpu_metal_grid_palette, request->palette,
-                  (size_t)request->ncolors * 3U) != 0;
+                  (size_t)request->ncolors * 3u) != 0;
     run->kernel = "gridlut";
     run->kernel_id = 4;
     if (run->buffers[4] == nil)
@@ -81,12 +81,12 @@ gridlut_metal_prepare(gpu_metal_lookup_run_t *run,
         run->pipeline = gpu_metal_lookup_pipeline(gridlut_metal_chunks,
             run->dither, gridlut_metal_plain_entry);
         if (run->pipeline == nil) return SIXEL_FEATURE_ERROR;
-        bytes = request->pixel_count * 3U;
+        bytes = request->pixel_count * 3u;
         run->pixel_prefix = sixel_gpu_metal_borrow_pages(
-            g_sixel_gpu_metal_device, request->pixels, bytes, 3U, &prefix);
+            g_sixel_gpu_metal_device, request->pixels, bytes, 3u, &prefix);
         source_split = (uint32_t)request->pixel_count;
         if (run->pixel_prefix != nil && prefix < bytes) {
-            source_split = (uint32_t)(prefix / 3U);
+            source_split = (uint32_t)(prefix / 3u);
             run->buffers[0] = sixel_gpu_metal_upload_buffer(
                 &gridlut_metal_pixel_tail, request->pixels + prefix,
                 bytes - prefix);
@@ -124,13 +124,13 @@ gridlut_metal_record_build(id<MTLCommandBuffer> command,
     [encoder setBuffer:table offset:0 atIndex:14];
     threads_per_group =
         [builder maxTotalThreadsPerThreadgroup];
-    if (threads_per_group > 128U) {
-        threads_per_group = 128U;
+    if (threads_per_group > 128u) {
+        threads_per_group = 128u;
     }
-    groups = (4096U + threads_per_group - 1U) / threads_per_group;
-    [encoder dispatchThreadgroups:MTLSizeMake(groups, 1U, 1U)
+    groups = (4096u + threads_per_group - 1u) / threads_per_group;
+    [encoder dispatchThreadgroups:MTLSizeMake(groups, 1u, 1u)
             threadsPerThreadgroup:
-                MTLSizeMake(threads_per_group, 1U, 1U)];
+                MTLSizeMake(threads_per_group, 1u, 1u)];
     [encoder endEncoding];
     return SIXEL_OK;
 }
@@ -155,7 +155,7 @@ gridlut_metal_finish(gpu_metal_lookup_run_t *run,
     g_sixel_gpu_metal_grid_colors = status == SIXEL_OK ? request->ncolors : 0;
     if (status != SIXEL_OK) return;
     memcpy(g_sixel_gpu_metal_grid_palette, request->palette,
-        (size_t)request->ncolors * 3U);
+        (size_t)request->ncolors * 3u);
 }
 
 static gpu_metal_lookup_t const gridlut_metal = {

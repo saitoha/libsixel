@@ -97,13 +97,13 @@ test_decoder_0102(int argc, char **argv)
         0,
         0,
         g_parse_failure_payload,
-        (int)(sizeof(g_parse_failure_payload) - 1U),
+        (int)(sizeof(g_parse_failure_payload) - 1u),
         g_parse_failure_payload,
         image,
         1,
         image->palette,
         NULL,
-        0U,
+        0u,
         NULL,
         NULL);
     if (status != SIXEL_FALSE) {

@@ -73,7 +73,7 @@ sixel_gpu_headroom_step(
     }
     ++state->frames;
     elapsed = wall_ns - state->last_wall_ns;
-    if (state->frames < 8 || elapsed < 20000000ULL)
+    if (state->frames < 8 || elapsed < 20000000uLL)
         return state->gpu;
     busy = busy_ns - state->last_busy_ns;
     load = (double)busy / (double)elapsed;
@@ -110,7 +110,7 @@ sixel_gpu_statistics_copy_name(char *dest, size_t size, char const *name)
 
     length = name != NULL ? strlen(name) : 0;
     if (length >= size) {
-        length = size - 1U;
+        length = size - 1u;
     }
     if (length != 0) {
         memcpy(dest, name, length);

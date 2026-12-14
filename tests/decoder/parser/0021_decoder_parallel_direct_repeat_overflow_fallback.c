@@ -153,7 +153,7 @@ test_decoder_0019_direct_repeat_overflow(
         1,
         image->palette,
         NULL,
-        0U,
+        0u,
         NULL,
         NULL);
     if (status != SIXEL_FALSE) {

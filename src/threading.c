@@ -428,8 +428,8 @@ sixel_thread_create(sixel_thread_t *thread, sixel_thread_fn fn, void *arg)
     rc = pthread_attr_init(&attributes);
     if (rc == 0) {
         rc = pthread_attr_getstacksize(&attributes, &stack_size);
-        if (rc == 0 && stack_size < 1024U * 1024U) {
-            rc = pthread_attr_setstacksize(&attributes, 1024U * 1024U);
+        if (rc == 0 && stack_size < 1024u * 1024u) {
+            rc = pthread_attr_setstacksize(&attributes, 1024u * 1024u);
         }
         if (rc == 0) {
             rc = pthread_create(&thread->handle, &attributes,

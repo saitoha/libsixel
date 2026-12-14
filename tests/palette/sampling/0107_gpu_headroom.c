@@ -21,34 +21,34 @@ test_gpu_headroom(int argc, char **argv)
     (void)argv;
     memset(&state, 0, sizeof(state));
     busy = 0;
-    wall = 1000000000ULL;
+    wall = 1000000000uLL;
     choice = sixel_gpu_headroom_step(&state,
         SIXEL_GPU_POLICY_AUTO, busy, wall);
     if (choice != 0) return 1;
     for (i = 0; i < 16; ++i) {
-        busy += 2000000ULL;
-        wall += 10000000ULL;
+        busy += 2000000uLL;
+        wall += 10000000uLL;
         choice = sixel_gpu_headroom_step(&state,
             SIXEL_GPU_POLICY_AUTO, busy, wall);
     }
     if (choice != 1) return 2;
     for (i = 0; i < 24; ++i) {
-        busy += 5500000ULL;
-        wall += 10000000ULL;
+        busy += 5500000uLL;
+        wall += 10000000uLL;
         choice = sixel_gpu_headroom_step(&state,
             SIXEL_GPU_POLICY_AUTO, busy, wall);
     }
     if (choice != 1) return 3;
     for (i = 0; i < 16; ++i) {
-        busy += 9500000ULL;
-        wall += 10000000ULL;
+        busy += 9500000uLL;
+        wall += 10000000uLL;
         choice = sixel_gpu_headroom_step(&state,
             SIXEL_GPU_POLICY_AUTO, busy, wall);
     }
     if (choice != 0) return 4;
     for (i = 0; i < 16; ++i) {
-        busy += 5500000ULL;
-        wall += 10000000ULL;
+        busy += 5500000uLL;
+        wall += 10000000uLL;
         choice = sixel_gpu_headroom_step(&state,
             SIXEL_GPU_POLICY_AUTO, busy, wall);
     }
@@ -62,13 +62,13 @@ test_gpu_headroom(int argc, char **argv)
     sixel_gpu_headroom_step(&state, SIXEL_GPU_POLICY_AUTO, 0, 100);
     for (i = 1; i <= 16; ++i)
         sixel_gpu_headroom_step(&state, SIXEL_GPU_POLICY_AUTO, 0,
-            100 + (unsigned long long)i * 1000000ULL);
+            100 + (unsigned long long)i * 1000000uLL);
     if (state.windows != 0 || state.gpu != 0) return 7;
     sixel_gpu_headroom_step(&state, SIXEL_GPU_POLICY_AUTO, 0, 20000100);
     if (state.windows != 1 || state.gpu != 0) return 8;
     for (i = 1; i <= 7; ++i)
         sixel_gpu_headroom_step(&state, SIXEL_GPU_POLICY_AUTO, 0,
-            20000100 + (unsigned long long)i * 10000000ULL);
+            20000100 + (unsigned long long)i * 10000000uLL);
     if (state.windows != 1 || state.gpu != 0) return 9;
     sixel_gpu_headroom_step(&state, SIXEL_GPU_POLICY_AUTO, 0, 100000100);
     if (state.windows != 2 || state.gpu != 1) return 10;
@@ -112,8 +112,8 @@ test_gpu_headroom(int argc, char **argv)
     if (choice != 1 || state.gpu != 1) return 18;
     for (i = 1; i <= 16; ++i) {
         choice = sixel_gpu_headroom_step(&state, SIXEL_GPU_POLICY_OFFLOAD,
-            (unsigned long long)i * 10000000ULL,
-            100 + (unsigned long long)i * 10000000ULL);
+            (unsigned long long)i * 10000000uLL,
+            100 + (unsigned long long)i * 10000000uLL);
         if (choice != 1) return 19;
     }
     return 0;

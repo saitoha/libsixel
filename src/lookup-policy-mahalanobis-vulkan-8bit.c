@@ -90,10 +90,10 @@ mahal_vulkan_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
     view->chunk_count = sizeof(mahal_vulkan_8bit_vulkan_chunks) /
         sizeof(mahal_vulkan_8bit_vulkan_chunks[0]);
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->ncolors = plan->count;
     view->query_kind = plan->query_kind;
-    view->workspace_size = 256U * sizeof(uint32_t);
+    view->workspace_size = 256u * sizeof(uint32_t);
     view->build_passes = plan->passes;
     view->build_pass_count = 1;
     return SIXEL_OK;
@@ -189,7 +189,7 @@ mahal_vulkan_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
     status = SIXEL_OK;
     if (plan->workspace == NULL) {
         status = plan->device->vtbl->create_buffer(plan->device,
-            256U * sizeof(uint32_t), &plan->workspace);
+            256u * sizeof(uint32_t), &plan->workspace);
     }
     if (SIXEL_FAILED(status)) {
         sixel_mutex_unlock(&plan->gate);
@@ -201,7 +201,7 @@ mahal_vulkan_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &mahal_vulkan_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     mahal_vulkan_8bit_plan_ref(self);
@@ -248,12 +248,12 @@ mahal_vulkan_8bit_set_build_pass(mahal_vulkan_8bit_plan_t *plan)
 {
     unsigned int cells;
 
-    cells = 0U;
+    cells = 0u;
     plan->passes[0].entry_point = "mahalanobis_build";
-    plan->passes[0].groups[0] = cells != 0U ? cells / 128U : 8U;
-    plan->passes[0].threads[0] = cells != 0U ? 128U : 32U;
-    plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1U;
-    plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1U;
+    plan->passes[0].groups[0] = cells != 0u ? cells / 128u : 8u;
+    plan->passes[0].threads[0] = cells != 0u ? 128u : 32u;
+    plan->passes[0].groups[1] = plan->passes[0].groups[2] = 1u;
+    plan->passes[0].threads[1] = plan->passes[0].threads[2] = 1u;
 }
 
 static SIXELSTATUS
@@ -289,7 +289,7 @@ mahal_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (mahal_vulkan_8bit_preparer_t *)self;
@@ -298,7 +298,7 @@ mahal_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -313,7 +313,7 @@ mahal_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &mahal_vulkan_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -322,7 +322,7 @@ mahal_vulkan_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->query_kind = request->query_kind;
         plan->fractional = request->query_kind ==
             SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         mahal_vulkan_8bit_set_build_pass(plan);
         if (preparer->cached != NULL) {
             mahal_vulkan_8bit_plan_unref(&preparer->cached->iface);
@@ -363,7 +363,7 @@ sixel_lookup_policy_mahalanobis_vulkan_8bit_new(sixel_allocator_t *allocator,
     }
 #endif
     preparer->iface.vtbl = &mahal_vulkan_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

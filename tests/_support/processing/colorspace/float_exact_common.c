@@ -15,7 +15,7 @@
 #include "src/colorspace.h"
 #include "src/threading.h"
 
-#define EXACT_FLOAT_COUNT 16384U
+#define EXACT_FLOAT_COUNT 16384u
 
 static int
 exact_float_reference(float *out, float const *in, size_t count,
@@ -27,13 +27,13 @@ exact_float_reference(float *out, float const *in, size_t count,
     int c;
     int ok;
 
-    memcpy(out, in, count * 3U * sizeof(float));
+    memcpy(out, in, count * 3u * sizeof(float));
     if (source == target) {
         return 1;
     }
     for (i = 0; i < count; ++i) {
         for (c = 0; c < 3; ++c) {
-            input[c] = in[i * 3U + c];
+            input[c] = in[i * 3u + c];
         }
         if (source == SIXEL_COLORSPACE_SMPTEC) {
             ok = sixel_color_from_output(output, input, source, target);
@@ -49,7 +49,7 @@ exact_float_reference(float *out, float const *in, size_t count,
             if (!isfinite(output[c]) || fabs(output[c]) > FLT_MAX) {
                 return 0;
             }
-            out[i * 3U + c] = (float)output[c];
+            out[i * 3u + c] = (float)output[c];
         }
     }
     return 1;
@@ -128,9 +128,9 @@ test_color_float_exact(int argc, char **argv)
         last_target = first_target + 1;
         /* Each execution slot needs at least 1024 pixels for its memo.
          * A 256-key cycle leaves repeated hits in every slot. */
-        count = (size_t)budgets[first_budget] * 1024U;
+        count = (size_t)budgets[first_budget] * 1024u;
     }
-    bytes = count * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
     input = (float *)malloc(bytes);
     expected = (float *)malloc(bytes);
     actual = (float *)malloc(bytes);
@@ -143,28 +143,28 @@ test_color_float_exact(int argc, char **argv)
             for (c = 0; c < 3; ++c) {
                 /* Every byte code occurs on every channel, with mixed
                  * triplets and repeated blocks in each worker's chunk. */
-                code = (unsigned int)(i % (mode == 2 ? 256U : 1024U));
-                value = (float)((double)((code * (2U * c + 1U) + c * 37U
-                    + (code / 256U) * (c + 1U) * 17U) % 256U) / 255.0);
+                code = (unsigned int)(i % (mode == 2 ? 256u : 1024u));
+                value = (float)((double)((code * (2u * c + 1u) + c * 37u
+                    + (code / 256u) * (c + 1u) * 17u) % 256u) / 255.0);
                 if (mode == 1) {
                     /* Adjacent floats must miss the exact grid. Include
                      * genuine 16-bit fractions, both zeros and extensions. */
-                    switch ((i / 256U) % 6U) {
+                    switch ((i / 256u) % 6u) {
                     case 0: value = nextafterf(value, INFINITY); break;
                     case 1: value = nextafterf(value, -INFINITY); break;
-                    case 2: value = (float)(i % 65536U) / 65535.0f; break;
+                    case 2: value = (float)(i % 65536u) / 65535.0f; break;
                     case 3: value = value * 1.25f - .125f; break;
                     case 4: value = 0.0f; break;
                     default: value = -0.0f; break;
                     }
                 }
-                input[i * 3U + c] = value;
+                input[i * 3u + c] = value;
             }
         }
         if (mode == 2) {
             /* A late failure follows many memo hits. Identity conversions
              * still preserve NaN bits without validation. */
-            input[(count - 1U) * 3U] = errors[specimen];
+            input[(count - 1u) * 3u] = errors[specimen];
         }
         for (source = first_source; source < last_source; ++source) {
             for (target = first_target; target < last_target; ++target) {
@@ -173,15 +173,15 @@ test_color_float_exact(int argc, char **argv)
                      * Evaluate each unique reference input once, then the
                      * exceptional last pixel. The tested API still sees
                      * the full raster and every worker's repeated hits. */
-                    ok = exact_float_reference(expected, input, 256U,
+                    ok = exact_float_reference(expected, input, 256u,
                         spaces[source], spaces[target]);
                     ok = ok && exact_float_reference(last_pixel,
-                        input + (count - 1U) * 3U, 1U,
+                        input + (count - 1u) * 3u, 1u,
                         spaces[source], spaces[target]);
-                    for (i = 256U; ok && i < count; ++i) {
-                        memcpy(expected + i * 3U,
-                            i == count - 1U ? last_pixel :
-                                expected + (i % 256U) * 3U,
+                    for (i = 256u; ok && i < count; ++i) {
+                        memcpy(expected + i * 3u,
+                            i == count - 1u ? last_pixel :
+                                expected + (i % 256u) * 3u,
                             sizeof(last_pixel));
                     }
                 } else {
@@ -211,7 +211,7 @@ test_color_float_exact(int argc, char **argv)
                                 "src=%d dst=%d threads=%d api=%d status=%d\n",
                                 mode, specimen, spaces[source], spaces[target],
                                 budgets[budget], api, status);
-                            for (i = 0; i < count * 3U; ++i) {
+                            for (i = 0; i < count * 3u; ++i) {
                                 if (memcmp(actual + i, expected + i,
                                         sizeof(float)) != 0) {
                                     fprintf(stderr, "component=%lu in=%a "

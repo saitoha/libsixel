@@ -12,5 +12,5 @@ test_decoder_aspect_0037(int argc, char **argv)
     (void)argc;
     (void)argv;
     return test_decoder_aspect_pixels(stream, 2, 4, "R....G.G",
-        0U, SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER);
+        0u, SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER);
 }

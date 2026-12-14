@@ -141,16 +141,16 @@ sixel_filter_gradient_build_luma_map(
     luma = NULL;
     normalized = NULL;
     palette = NULL;
-    index_u8 = 0U;
+    index_u8 = 0u;
     normalized_pixelformat = 0;
     source_pixelformat = 0;
     ncolors = 0;
     width = 0;
     height = 0;
-    pixel_count = 0U;
-    normalized_size = 0U;
-    index = 0U;
-    base = 0U;
+    pixel_count = 0u;
+    normalized_size = 0u;
+    index = 0u;
+    base = 0u;
 
     if (frame == NULL || allocator == NULL || luma_out == NULL) {
         return SIXEL_BAD_ARGUMENT;
@@ -204,12 +204,12 @@ sixel_filter_gradient_build_luma_map(
 
     switch (normalized_pixelformat) {
     case SIXEL_PIXELFORMAT_RGB888:
-        for (index = 0U; index < pixel_count; ++index) {
-            base = index * 3U;
+        for (index = 0u; index < pixel_count; ++index) {
+            base = index * 3u;
             luma[index] = sixel_filter_gradient_luma_from_rgb(
-                normalized[base + 0U],
-                normalized[base + 1U],
-                normalized[base + 2U]);
+                normalized[base + 0u],
+                normalized[base + 1u],
+                normalized[base + 2u]);
         }
         break;
     case SIXEL_PIXELFORMAT_G8:
@@ -218,16 +218,16 @@ sixel_filter_gradient_build_luma_map(
     case SIXEL_PIXELFORMAT_PAL8:
         palette = sixel_frame_get_palette(frame);
         ncolors = sixel_frame_get_ncolors(frame);
-        for (index = 0U; index < pixel_count; ++index) {
+        for (index = 0u; index < pixel_count; ++index) {
             index_u8 = normalized[index];
             if (palette != NULL
                     && ncolors > 0
                     && (int)index_u8 < ncolors) {
-                base = (size_t)index_u8 * 3U;
+                base = (size_t)index_u8 * 3u;
                 luma[index] = sixel_filter_gradient_luma_from_rgb(
-                    palette[base + 0U],
-                    palette[base + 1U],
-                    palette[base + 2U]);
+                    palette[base + 0u],
+                    palette[base + 1u],
+                    palette[base + 2u]);
             } else {
                 luma[index] = index_u8;
             }
@@ -298,7 +298,7 @@ sixel_filter_gradient_build_sobel_map(
     gy = 0;
     magnitude = 0.0f;
     scaled = 0.0f;
-    center = 0U;
+    center = 0u;
 
     if (luma == NULL || gradient_map == NULL || width <= 0 || height <= 0) {
         return SIXEL_BAD_ARGUMENT;
@@ -360,7 +360,7 @@ sixel_filter_gradient_apply(sixel_filter_t *filter,
     gradient_factor = 0.0f;
     width = 0;
     height = 0;
-    map_size = 0U;
+    map_size = 0u;
 
     if (filter == NULL || allocator == NULL) {
         return SIXEL_BAD_ARGUMENT;

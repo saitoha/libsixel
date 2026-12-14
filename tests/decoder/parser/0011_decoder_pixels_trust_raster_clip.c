@@ -43,7 +43,7 @@ test_decoder_0009_decoder_pixels_trust_raster_clip(int argc, char **argv)
     }
 
     status = sixel_decode_pixels(g_trust_raster_payload,
-                                 sizeof(g_trust_raster_payload) - 1U,
+                                 sizeof(g_trust_raster_payload) - 1u,
                                  NULL,
                                  &normal,
                                  allocator);
@@ -58,11 +58,11 @@ test_decoder_0009_decoder_pixels_trust_raster_clip(int argc, char **argv)
         goto end;
     }
     if ((normal.flags &
-            SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER) == 0U) {
+            SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER) == 0u) {
         fprintf(stderr, "normal decode did not report raster overflow\n");
         goto end;
     }
-    if ((normal.flags & SIXEL_DECODE_PIXELS_RESULT_CLIPPED_TO_RASTER) != 0U) {
+    if ((normal.flags & SIXEL_DECODE_PIXELS_RESULT_CLIPPED_TO_RASTER) != 0u) {
         fprintf(stderr, "normal decode unexpectedly clipped to raster\n");
         goto end;
     }
@@ -70,7 +70,7 @@ test_decoder_0009_decoder_pixels_trust_raster_clip(int argc, char **argv)
     options.flags = SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE;
     options.preferred_pixelformat = SIXEL_PIXELFORMAT_BGRX8888;
     status = sixel_decode_pixels(g_trust_raster_payload,
-                                 sizeof(g_trust_raster_payload) - 1U,
+                                 sizeof(g_trust_raster_payload) - 1u,
                                  &options,
                                  &trusted,
                                  allocator);
@@ -86,23 +86,23 @@ test_decoder_0009_decoder_pixels_trust_raster_clip(int argc, char **argv)
         goto end;
     }
     if ((trusted.flags &
-            SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER) == 0U) {
+            SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER) == 0u) {
         fprintf(stderr, "trusted decode did not report raster overflow\n");
         goto end;
     }
-    if ((trusted.flags & SIXEL_DECODE_PIXELS_RESULT_CLIPPED_TO_RASTER) == 0U) {
+    if ((trusted.flags & SIXEL_DECODE_PIXELS_RESULT_CLIPPED_TO_RASTER) == 0u) {
         fprintf(stderr, "trusted decode did not report raster clipping\n");
         goto end;
     }
-    if ((trusted.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) == 0U) {
+    if ((trusted.flags & SIXEL_DECODE_PIXELS_RESULT_ALPHA_OPAQUE) == 0u) {
         fprintf(stderr, "trusted decode did not report opaque alpha\n");
         goto end;
     }
     if (trusted.pixels == NULL ||
-            trusted.pixels[4U * 8U + 0U] != 0x00U ||
-            trusted.pixels[4U * 8U + 1U] != 0x00U ||
-            trusted.pixels[4U * 8U + 2U] != 0xffU ||
-            trusted.pixels[4U * 8U + 3U] != 0xffU) {
+            trusted.pixels[4u * 8u + 0u] != 0x00u ||
+            trusted.pixels[4u * 8u + 1u] != 0x00u ||
+            trusted.pixels[4u * 8u + 2u] != 0xffu ||
+            trusted.pixels[4u * 8u + 3u] != 0xffu) {
         fprintf(stderr, "trusted decode last row is not clipped red BGRX\n");
         goto end;
     }

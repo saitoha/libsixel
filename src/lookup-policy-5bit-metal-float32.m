@@ -22,8 +22,8 @@
 #include "loader-common.h"
 
 enum {
-    dense5_fp32_parent_bytes = 512U * 260U,
-    dense5_fp32_repair_limit = 4096U
+    dense5_fp32_parent_bytes = 512u * 260u,
+    dense5_fp32_repair_limit = 4096u
 };
 
 typedef struct dense5_fp32_params {
@@ -84,7 +84,7 @@ dense5_fp32_prepare(int report)
     library = [dense5_fp32_device newLibraryWithSource:source
         options:options error:&error];
     [options release];
-    for (i = 0; i < 3U; ++i) {
+    for (i = 0; i < 3u; ++i) {
         function = [library newFunctionWithName:entries[i]];
         if (function != nil) {
             dense5_fp32_pipeline[i] = [dense5_fp32_device
@@ -94,10 +94,10 @@ dense5_fp32_prepare(int report)
         if (dense5_fp32_pipeline[i] == nil) break;
     }
     [library release];
-    if (i == 3U) return 1;
+    if (i == 3u) return 1;
 
 fail:
-    for (i = 0; i < 3U; ++i) {
+    for (i = 0; i < 3u; ++i) {
         [dense5_fp32_pipeline[i] release];
         dense5_fp32_pipeline[i] = nil;
     }
@@ -190,8 +190,8 @@ dense5_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     sixel_index_t *indexes, repaired;
 
     (void)self;
-    if (pixels == NULL || palette == NULL || dest == NULL || count == 0U ||
-        count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (pixels == NULL || palette == NULL || dest == NULL || count == 0u ||
+        count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
         colors < 1 || colors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -199,17 +199,17 @@ dense5_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
     params.count = (uint32_t)count;
     params.colors = (uint32_t)colors;
     params.input_tail = params.count;
-    params.bounded_palette = 1U;
+    params.bounded_palette = 1u;
     /* Small palettes need fewer cells to certify a single winner. */
-    params.grid_side = colors <= 32 ? 16U : 32U;
+    params.grid_side = colors <= 32 ? 16u : 32u;
     cells = (size_t)params.grid_side * params.grid_side * params.grid_side;
     params.output_tail = params.count;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!isfinite(palette[i])) return SIXEL_BAD_INPUT;
-        if (fabsf(palette[i]) > 0x1p40f) params.bounded_palette = 0U;
+        if (fabsf(palette[i]) > 0x1p40f) params.bounded_palette = 0u;
     }
-    bytes = count * 3U * sizeof(float);
-    palette_bytes = (size_t)colors * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
+    palette_bytes = (size_t)colors * 3u * sizeof(float);
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = nil;
     direct = nil;
@@ -233,7 +233,7 @@ dense5_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             prefix = sixel_gpu_metal_borrow_pages(dense5_fp32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         upload = bytes - borrowed;
         if (scratch) {
@@ -252,14 +252,14 @@ dense5_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
             !dense5_fp32_reserve(&dense5_fp32_parents, dense5_fp32_parent_bytes,
                              MTLResourceStorageModePrivate) ||
             !dense5_fp32_reserve(&dense5_fp32_table,
-                cells * 8U * sizeof(uint32_t),
+                cells * 8u * sizeof(uint32_t),
                 MTLResourceStorageModePrivate)) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
         input = prefix == nil ? dense5_fp32_upload : prefix;
         tail = input;
-        if (upload != 0U) {
+        if (upload != 0u) {
             memcpy([dense5_fp32_upload contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
@@ -284,13 +284,13 @@ dense5_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         [compute setBytes:palette length:palette_bytes atIndex:0];
         [compute setBuffer:dense5_fp32_parents offset:0 atIndex:1];
         [compute setBuffer:dense5_fp32_table offset:0 atIndex:2];
-        for (pass = rebuild ? 0U : 2U; pass < 3U; ++pass) {
+        for (pass = rebuild ? 0u : 2u; pass < 3u; ++pass) {
             pipeline = dense5_fp32_pipeline[pass];
             [compute setComputePipelineState:pipeline];
-            if (pass == 0U) {
+            if (pass == 0u) {
                 [compute setBytes:&params.colors length:sizeof(params.colors)
                            atIndex:3];
-            } else if (pass == 1U) {
+            } else if (pass == 1u) {
                 [compute setBytes:&params.grid_side
                     length:sizeof(params.grid_side) atIndex:3];
             } else {
@@ -302,16 +302,16 @@ dense5_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
                 [compute setBuffer:dense5_fp32_repairs offset:0 atIndex:8];
                 [compute setBuffer:output_tail offset:0 atIndex:9];
             }
-            lanes = pass == 0U ? 512U : pass == 1U ? cells : count;
-            group = [pipeline threadExecutionWidth] * (pass == 2U ? 8U : 4U);
+            lanes = pass == 0u ? 512u : pass == 1u ? cells : count;
+            group = [pipeline threadExecutionWidth] * (pass == 2u ? 8u : 4u);
             if (group > [pipeline maxTotalThreadsPerThreadgroup])
                 group = [pipeline threadExecutionWidth];
             [compute dispatchThreadgroups:
-                MTLSizeMake((lanes - 1U) / group + 1U, 1, 1)
+                MTLSizeMake((lanes - 1u) / group + 1u, 1, 1)
                 threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         }
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait) {
@@ -333,12 +333,12 @@ dense5_fp32_map_native(sixel_gpu_cell_lookup_rgbf32_interface_t *self,
         repairs_count = *counter;
         if (repairs_count > dense5_fp32_repair_limit) {
             for (i = 0; i < count; ++i)
-                dest[i] = dense5_fp32_exact(pixels + 3U * i, palette, colors);
+                dest[i] = dense5_fp32_exact(pixels + 3u * i, palette, colors);
         } else {
             repairs = [dense5_fp32_repairs contents];
             for (pass = 0; pass < repairs_count; ++pass) {
                 i = repairs[pass];
-                repaired = dense5_fp32_exact(pixels + 3U * i, palette,
+                repaired = dense5_fp32_exact(pixels + 3u * i, palette,
                                              colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -393,17 +393,17 @@ dense5_fp32_describe(sixel_gpu_cell_lookup_rgbf32_interface_t const *self,
     if (view == NULL || ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
-    side = ncolors <= 32 ? 16U : 64U;
+    side = ncolors <= 32 ? 16u : 64u;
     memset(view, 0, sizeof(*view));
     view->logical_name = "5bit";
     view->chunks = dense5_fp32_source;
     view->chunk_count = sizeof(dense5_fp32_source) /
-        sizeof(*dense5_fp32_source) - 1U;
-    view->workspace_size = side * side * side * 8U * sizeof(uint32_t) +
+        sizeof(*dense5_fp32_source) - 1u;
+    view->workspace_size = side * side * side * 8u * sizeof(uint32_t) +
         dense5_fp32_parent_bytes;
     view->build_entry = "dense5_fp32_build_positional";
-    view->build_groups = side == 16U ? 512U : 2048U;
-    view->build_threads = side == 16U ? 8U : 64U;
+    view->build_groups = side == 16u ? 512u : 2048u;
+    view->build_threads = side == 16u ? 8u : 64u;
     view->tile_edge = 0;
     return SIXEL_OK;
 }

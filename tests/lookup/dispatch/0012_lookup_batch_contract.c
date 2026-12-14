@@ -27,9 +27,9 @@
 static unsigned int
 batch_contract_next(unsigned int *state)
 {
-    *state = (unsigned int)((uint64_t)*state * 1103515245U
-        + 12345U);
-    return (*state >> 8) & 0xffffffU;
+    *state = (unsigned int)((uint64_t)*state * 1103515245u
+        + 12345u);
+    return (*state >> 8) & 0xffffffu;
 }
 
 /*
@@ -44,7 +44,7 @@ batch_contract_palette(unsigned char *palette, float *palette_float)
     int index;
     int channel;
 
-    state = 7U;
+    state = 7u;
     for (index = 0; index < BATCH_CONTRACT_COLORS; ++index) {
         for (channel = 0; channel < 3; ++channel) {
             if (index >= 4 && index % 5 == 0) {
@@ -52,7 +52,7 @@ batch_contract_palette(unsigned char *palette, float *palette_float)
                     palette[(index - 4) * 3 + channel];
             } else {
                 palette[index * 3 + channel] = (unsigned char)
-                    ((batch_contract_next(&state) % 6U) * 51U);
+                    ((batch_contract_next(&state) % 6u) * 51u);
             }
             palette_float[index * 3 + channel] =
                 (float)palette[index * 3 + channel] / 255.0f;
@@ -103,7 +103,7 @@ batch_contract_check(char const *class_name,
     memset(pixel_float, 0, sizeof(pixel_float));
     query = NULL;
     service = NULL;
-    state = 11U;
+    state = 11u;
     is_float = strstr(class_name, ".float32") != NULL;
     is_fhedt = strstr(class_name, "lookup/fhedt.") != NULL;
     /* The monochrome policies serve two-color palettes only. */
@@ -174,7 +174,7 @@ batch_contract_check(char const *class_name,
     for (count = 0; count < BATCH_CONTRACT_QUERIES; ++count) {
         for (channel = 0; channel < 3; ++channel) {
             pixel[count * 3 + channel] = (unsigned char)
-                (batch_contract_next(&state) & 255U);
+                (batch_contract_next(&state) & 255u);
             if (count < 40) {
                 pixel[count * 3 + channel] = 25;
             } else if (count % 7 == 0) {
@@ -295,7 +295,7 @@ test_lookup_0015_batch_contract(int argc, char **argv)
     (void)argv;
 
     batch_contract_palette(palette, palette_float);
-    for (index = 0U;
+    for (index = 0u;
             index < sizeof(class_names) / sizeof(class_names[0]);
             ++index) {
         if (batch_contract_check(class_names[index],

@@ -609,8 +609,8 @@ test_delta_wire_palette(int enabled)
         ok = history != NULL && size == sizeof(expected) &&
             memcmp(history, expected, sizeof(expected)) == 0;
     } else {
-        ok = history == NULL && size == 0U &&
-            dither->pipeline_accumulation_result_rgb_capacity == 0U;
+        ok = history == NULL && size == 0u &&
+            dither->pipeline_accumulation_result_rgb_capacity == 0u;
     }
 end:
     if (!ok) {

@@ -44,7 +44,7 @@ test_decoder_aspect_0040(int argc, char **argv)
     transform.context = NULL;
     transform.map_rgb = aspect_swap_red_blue;
     pixels = palette = mask = NULL;
-    status = sixel_decode_direct_mapped(stream, sizeof(stream) - 1, 0U,
+    status = sixel_decode_direct_mapped(stream, sizeof(stream) - 1, 0u,
         &transform, 0, NULL, 0, &pixels, &width, &height, &palette,
         &ncolors, &flags, NULL);
     ok = status == SIXEL_OK && width == 2 && height == 4 &&
@@ -53,7 +53,7 @@ test_decoder_aspect_0040(int argc, char **argv)
     free(pixels);
     free(palette);
     pixels = palette = NULL;
-    status = sixel_decode_raw_mapped(stream, sizeof(stream) - 1, 0U,
+    status = sixel_decode_raw_mapped(stream, sizeof(stream) - 1, 0u,
         &transform, &pixels, &mask, &width, &height, &palette,
         &ncolors, &flags, NULL);
     ok = ok && status == SIXEL_OK && width == 2 && height == 4 &&

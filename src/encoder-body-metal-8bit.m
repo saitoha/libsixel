@@ -36,8 +36,8 @@ typedef struct sixel_body_gpu_emit_params {
 } sixel_body_gpu_emit_params_t;
 
 /* Mirrors BODY_GROUP_NODES and BODY_GROUP_THREADS in the shader. */
-#define SIXEL_BODY_GROUP_NODES 4096U
-#define SIXEL_BODY_GROUP_THREADS 256U
+#define SIXEL_BODY_GROUP_NODES 4096u
+#define SIXEL_BODY_GROUP_THREADS 256u
 
 /* Wire encoding flags shared with body_resident_bases. */
 #define SIXEL_BODY_WIRE_FLOAT32 1u
@@ -524,13 +524,13 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
     params.offset_top = (uint32_t)request->offset_top;
     params.ncolors = (uint32_t)request->ncolors;
     params.keycolor = request->keycolor;
-    params.words = (params.encoded_width + 31U) / 32U;
-    params.bands = (params.encoded_height + 5U) / 6U;
+    params.words = (params.encoded_width + 31u) / 32u;
+    params.bands = (params.encoded_height + 5u) / 6u;
     params.has_mask = request->mask != NULL;
     pixels = (size_t)request->width * (size_t)request->height;
     pairs = (size_t)params.bands * params.ncolors;
     occupancy_words = pairs * params.words;
-    if (pairs > UINT32_MAX || occupancy_words > SIZE_MAX / 4U) {
+    if (pairs > UINT32_MAX || occupancy_words > SIZE_MAX / 4u) {
         return SIXEL_BAD_INTEGER_OVERFLOW;
     }
 
@@ -574,17 +574,17 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         }
         if (indexes == nil || mask == nil ||
                 sixel_body_gpu_buffer(context, BODY_OCCUPANCY,
-                    occupancy_words * 4U) == nil ||
+                    occupancy_words * 4u) == nil ||
                 sixel_body_gpu_buffer(context, BODY_COUNTS,
-                    pairs * 4U) == nil ||
+                    pairs * 4u) == nil ||
                 sixel_body_gpu_buffer(context, BODY_FIRST_SEEN,
-                    pairs * 4U) == nil ||
+                    pairs * 4u) == nil ||
                 sixel_body_gpu_buffer(context, BODY_WIDTHS,
-                    pairs * 4U) == nil ||
+                    pairs * 4u) == nil ||
                 sixel_body_gpu_buffer(context, BODY_NODE_FIRST,
-                    pairs * 4U) == nil ||
+                    pairs * 4u) == nil ||
                 sixel_body_gpu_buffer(context, BODY_MAP_FIRST,
-                    pairs * 4U) == nil ||
+                    pairs * 4u) == nil ||
                 /* Metal validates write-pass arguments on the count
                  * dispatch too. Grow these after counts are available. */
                 sixel_body_gpu_buffer(context, BODY_NODE_BAND, 16) == nil ||
@@ -605,11 +605,11 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         command = [queue commandBuffer];
         blit = [command blitCommandEncoder];
         [blit fillBuffer:context->buffers[BODY_OCCUPANCY]
-                   range:NSMakeRange(0, occupancy_words * 4U) value:0];
+                   range:NSMakeRange(0, occupancy_words * 4u) value:0];
         [blit endEncoding];
         encoder = [command computeCommandEncoder];
         sixel_body_metal_classify(encoder, context, &params, indexes, mask);
-        sixel_body_gpu_encode_spans(encoder, context, &params, 0U,
+        sixel_body_gpu_encode_spans(encoder, context, &params, 0u,
             indexes, mask);
         [encoder endEncoding];
         sixel_body_gpu_submit(command, "classify-count");
@@ -620,15 +620,15 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
 
         /* Prefix offsets; pairs are band-major, so each band's nodes are
          * contiguous and register-ordered. */
-        if (context->band_first_count < (size_t)params.bands + 1U) {
+        if (context->band_first_count < (size_t)params.bands + 1u) {
             free(context->band_first);
             context->band_first = (uint32_t *)malloc(
-                ((size_t)params.bands + 1U) * sizeof(uint32_t));
+                ((size_t)params.bands + 1u) * sizeof(uint32_t));
             if (context->band_first == NULL) {
                 context->band_first_count = 0;
                 return SIXEL_BAD_ALLOCATION;
             }
-            context->band_first_count = (size_t)params.bands + 1U;
+            context->band_first_count = (size_t)params.bands + 1u;
         }
         counts = (uint32_t *)[context->buffers[BODY_COUNTS] contents];
         widths = (uint32_t *)[context->buffers[BODY_WIDTHS] contents];
@@ -638,7 +638,7 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
         map_total = 0;
         for (b = 0; b < params.bands; ++b) {
             context->band_first[b] = (uint32_t)nodes_total;
-            for (t = b * params.ncolors; t < (b + 1U) * params.ncolors; ++t) {
+            for (t = b * params.ncolors; t < (b + 1u) * params.ncolors; ++t) {
                 node_first[t] = (uint32_t)nodes_total;
                 map_first[t] = (uint32_t)map_total;
                 nodes_total += counts[t];
@@ -656,7 +656,7 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
              * adjacent empty bands. The counts already prove this body
              * has no spans, so publish those bytes without another submit. */
             if (sixel_body_gpu_buffer(context, BODY_BAND_BYTES,
-                    ((size_t)params.bands + 1U) * 4U) == nil ||
+                    ((size_t)params.bands + 1u) * 4u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_BYTES,
                         params.bands) == nil)
                 return SIXEL_BAD_ALLOCATION;
@@ -666,11 +666,11 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
                 context->buffers[BODY_BYTES] contents];
             band_bytes[0] = 0;
             for (b = 1; b <= params.bands; ++b)
-                band_bytes[b] = (uint32_t)b - 1U;
-            memset(bytes, '-', params.bands - 1U);
+                band_bytes[b] = (uint32_t)b - 1u;
+            memset(bytes, '-', params.bands - 1u);
             memset([(__bridge id<MTLBuffer>)
                 context->buffers[BODY_FIRST_SEEN] contents], 0xff,
-                pairs * 4U);
+                pairs * 4u);
             sixel_trace_topic_message("metal_body", "empty body");
             goto complete;
         }
@@ -689,10 +689,10 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
          * one byte per column; a gap is no longer than the limited
          * spelling of the full width. */
         if (spell) {
-            gap_bound = 5U * (params.encoded_width / 255U) + 2U;
+            gap_bound = 5u * (params.encoded_width / 255u) + 2u;
             for (t = params.encoded_width; t > 0; t /= 10) ++gap_bound;
             byte_bound = (size_t)params.bands + (size_t)map_total +
-                (size_t)nodes_total * (1U + 4U + gap_bound);
+                (size_t)nodes_total * (1u + 4u + gap_bound);
             if (byte_bound > UINT32_MAX) {
                 return SIXEL_BAD_INTEGER_OVERFLOW;
             }
@@ -705,51 +705,51 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
             emit.limited = request->limited != 0;
             emit.nodes = (uint32_t)nodes_total;
             /* Spans pack start and end in 16 bits each. */
-            emit.group_limit = params.encoded_width <= 0xffffU
-                ? context->group_limit : 0U;
+            emit.group_limit = params.encoded_width <= 0xffffu
+                ? context->group_limit : 0u;
             if (sixel_body_gpu_buffer(context, BODY_BAND_FIRST,
-                        ((size_t)params.bands + 1U) * 4U) == nil ||
+                        ((size_t)params.bands + 1u) * 4u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_LENGTHS,
-                        (size_t)nodes_total * 4U) == nil ||
+                        (size_t)nodes_total * 4u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_REGISTERS,
-                        (size_t)params.ncolors * 4U) == nil ||
+                        (size_t)params.ncolors * 4u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_COLUMNS,
                         (size_t)params.bands *
-                        (2U * (size_t)params.encoded_width + 1U) * 4U)
+                        (2u * (size_t)params.encoded_width + 1u) * 4u)
                         == nil ||
                     sixel_body_gpu_buffer(context, BODY_BITS,
-                        (size_t)params.bands * params.words * 4U) == nil ||
+                        (size_t)params.bands * params.words * 4u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_SORTED,
-                        (size_t)nodes_total * 4U) == nil ||
+                        (size_t)nodes_total * 4u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_ENTRIES,
-                        (size_t)nodes_total * 16U) == nil ||
+                        (size_t)nodes_total * 16u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_BAND_SIZE,
-                        (size_t)params.bands * 4U) == nil ||
+                        (size_t)params.bands * 4u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_BAND_BYTES,
-                        ((size_t)params.bands + 1U) * 4U) == nil ||
+                        ((size_t)params.bands + 1u) * 4u) == nil ||
                     sixel_body_gpu_buffer(context, BODY_BYTES,
                         byte_bound) == nil ||
                     sixel_body_gpu_buffer(context, BODY_KEYS,
-                        (size_t)params.bands * emit.group_limit * 8U)
+                        (size_t)params.bands * emit.group_limit * 8u)
                         == nil ||
                     sixel_body_gpu_buffer(context, BODY_KEY_SLOTS,
-                        (size_t)params.bands * emit.group_limit * 2U)
+                        (size_t)params.bands * emit.group_limit * 2u)
                         == nil) {
                 return SIXEL_BAD_ALLOCATION;
             }
             memcpy([context->buffers[BODY_BAND_FIRST] contents],
-                context->band_first, ((size_t)params.bands + 1U) * 4U);
+                context->band_first, ((size_t)params.bands + 1u) * 4u);
             memcpy([context->buffers[BODY_REGISTERS] contents],
-                request->registers, (size_t)params.ncolors * 4U);
+                request->registers, (size_t)params.ncolors * 4u);
         }
 
         sixel_trace_topic_message("metal_body",
             "%.6f map-emit encode spell=%d group_limit=%u",
             sixel_timer_monotonic(), spell,
-            spell ? (unsigned int)emit.group_limit : 0U);
+            spell ? (unsigned int)emit.group_limit : 0u);
         command = [queue commandBuffer];
         encoder = [command computeCommandEncoder];
-        sixel_body_gpu_encode_spans(encoder, context, &params, 1U,
+        sixel_body_gpu_encode_spans(encoder, context, &params, 1u,
             indexes, mask);
         sixel_body_gpu_encode_map(encoder, context, &params, indexes, mask);
         if (spell) {

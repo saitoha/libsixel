@@ -860,7 +860,7 @@ sixel_retained_plane_legacy_metal(sixel_retained_plane_interface_t *self,
         palette.count = SIXEL_PALETTE_MAX;
         palette.colors = colors;
         for (i = 0; i < palette.count; ++i)
-            memcpy(colors[i].emitted_rgb, wire + i * 3U, 3U);
+            memcpy(colors[i].emitted_rgb, wire + i * 3u, 3u);
         status = sixel_retained_gpu_prepare(plane->gpu, description,
             &palette, 0);
         if (status == SIXEL_OK)

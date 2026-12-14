@@ -77,7 +77,7 @@ lso2_gpu_batch_equivalence(unsigned int count, int transparent, int deferred,
     }
     if (refresh) {
         LSO2_GPU_CHECK(lso2_gpu_fixture_baseline(&f,0) == SIXEL_OK);
-        for (i = 0; i < 128; ++i) selection[i] = 0x55555555U;
+        for (i = 0; i < 128; ++i) selection[i] = 0x55555555u;
         f.run.delta.threshold = 48;
         f.run.delta.selection.columns = f.run.delta.selection.rows = 64;
         f.run.delta.selection.tiled = 1;

@@ -43,10 +43,10 @@ test_decoder_aspect_0032(int argc, char **argv)
     expected[512 * 144] = '\0';
     ok = sixel_decoder_parallel_override_threads("1") == SIXEL_OK &&
         test_decoder_aspect_pixels(stream, 512, 144, expected,
-                                   0U, 0U) == EXIT_SUCCESS;
+                                   0u, 0u) == EXIT_SUCCESS;
     ok = ok && sixel_decoder_parallel_override_threads("4") == SIXEL_OK &&
         test_decoder_aspect_pixels(stream, 512, 144, expected,
-                                   0U, 0U) == EXIT_SUCCESS;
+                                   0u, 0u) == EXIT_SUCCESS;
     (void)sixel_decoder_parallel_override_threads("1");
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

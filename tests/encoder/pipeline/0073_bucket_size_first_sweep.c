@@ -18,7 +18,7 @@ test_band_nodes_0073(int argc, char **argv)
     for (y = 0; y < 6; ++y) {
         for (x = 0; x < 8; ++x) {
             pixels[y * 8 + x] = (sixel_index_t)(2 * (x / 4) +
-                ((masks[x % 4] & (1U << y)) == 0));
+                ((masks[x % 4] & (1u << y)) == 0));
         }
     }
     return test_band_nodes_wire(pixels, 8, 6, 4, -1,

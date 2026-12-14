@@ -14,7 +14,7 @@ int test_pmap_0051(int argc, char **argv)
         row,
         8,
         12,
-        1U,
+        1u,
         1,
         1,
         0,

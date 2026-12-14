@@ -91,7 +91,7 @@ EM_ASYNC_JS(int, webgpu_open, (void), {
 })
 
 typedef char webgpu_build_pass_words[
-    sizeof(sixel_gpu_lookup_build_pass_t) == 7U * sizeof(uint32_t) &&
+    sizeof(sixel_gpu_lookup_build_pass_t) == 7u * sizeof(uint32_t) &&
     offsetof(sixel_gpu_lookup_build_pass_t, groups) == sizeof(uint32_t)
     ? 1 : -1];
 
@@ -622,9 +622,9 @@ sixel_webgpu_check_lookup(sixel_gpu_lookup_program_view_t const *view,
                 batch->threads[2] != 1)))
         return SIXEL_FEATURE_ERROR;
     if (view->palette == NULL || view->ncolors < 1 || view->ncolors > 256 ||
-            view->palette_size < 3U * view->ncolors || !view->chunks ||
+            view->palette_size < 3u * view->ncolors || !view->chunks ||
             !view->chunk_count || view->chunk_count > INT_MAX ||
-            view->constants_size % 4U ||
+            view->constants_size % 4u ||
             (view->constants_size && !view->constants) ||
             (view->workspace_size == 0) != (view->build_pass_count == 0) ||
             (view->build_pass_count && !view->build_passes))
@@ -721,14 +721,14 @@ webgpu_keep(sixel_gpu_palette_request_t const *r, size_t i,
         (size_t)(r->accumulation_origin_x + x);
     if (r->accumulation_valid_mask && !r->accumulation_valid_mask[retained])
         return 0;
-    source = r->pixels + i * 3U;
+    source = r->pixels + i * 3u;
     if (corrected != NULL) {
         query[0] = (unsigned char)*corrected;
         query[1] = (unsigned char)(*corrected >> 8);
         query[2] = (unsigned char)(*corrected >> 16);
         source = query;
     }
-    prior = r->accumulation_pixels + retained * 3U;
+    prior = r->accumulation_pixels + retained * 3u;
     threshold = sixel_delta_mask_threshold_rgb888(r->residual_mask,
         x, y, r->sixdelta_threshold, source, prior);
     within = r->sixdelta_metric == SIXEL_DELTA_METRIC_RGB241
@@ -740,7 +740,7 @@ webgpu_keep(sixel_gpu_palette_request_t const *r, size_t i,
     chosen = r->sixdelta_comparison_palette != NULL
         ? r->sixdelta_comparison_palette : r->palette;
     return webgpu_distance(source, prior) <=
-        webgpu_distance(source, chosen + r->dest[i] * 3U);
+        webgpu_distance(source, chosen + r->dest[i] * 3u);
 }
 
 SIXELSTATUS
@@ -760,7 +760,7 @@ sixel_webgpu_apply(sixel_gpu_palette_request_t const *r)
     if (program == NULL || program->dither != r->dither_program ||
             (unsigned int)r->ncolors != program->view.ncolors ||
             memcmp(r->palette, program->view.palette,
-                3U * (size_t)r->ncolors) != 0)
+                3u * (size_t)r->ncolors) != 0)
         return SIXEL_BAD_ARGUMENT;
     if (r->accumulation_result_mask != NULL &&
             r->accumulation_result_mask_size < r->pixel_count)
@@ -783,7 +783,7 @@ sixel_webgpu_apply(sixel_gpu_palette_request_t const *r)
     corrected = NULL;
     if (r->has_6delta_accumulation &&
             r->sixdelta_compare == SIXEL_DELTA_COMPARE_QUERY) {
-        count = r->pixel_count < 1048576U ? r->pixel_count : 1048576U;
+        count = r->pixel_count < 1048576u ? r->pixel_count : 1048576u;
         corrected = malloc(sizeof(*corrected) * count);
         if (corrected == NULL) status = SIXEL_BAD_ALLOCATION;
     }
@@ -807,7 +807,7 @@ sixel_webgpu_apply(sixel_gpu_palette_request_t const *r)
             break;
         }
         count = r->pixel_count - first;
-        if (count > 1048576U) count = 1048576U;
+        if (count > 1048576u) count = 1048576u;
         gradient_size = 0;
         gradient = NULL;
         if (r->bluenoise_tile && r->bluenoise_gradient_map &&
@@ -821,7 +821,7 @@ sixel_webgpu_apply(sixel_gpu_palette_request_t const *r)
         params.count = (uint32_t)count;
         if (!webgpu_dispatch(program->view.chunks,
                 (int)program->view.chunk_count, program->dither->suffix,
-                (int)program->dither->suffix_count, r->pixels + first * 3U,
+                (int)program->dither->suffix_count, r->pixels + first * 3u,
                 r->palette, r->ncolors, r->dest + first,
                 (unsigned int)count, &params, corrected, r->bluenoise_tile,
                 gradient, (unsigned int)gradient_size, program->view.constants,

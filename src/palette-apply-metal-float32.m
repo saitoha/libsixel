@@ -220,11 +220,11 @@ sixel_palette_apply_metal_float32_record_diffusion_source(
     [encoder setBuffer:gamma offset:0 atIndex:8];
     [encoder setBuffer:input->linear ? input->transfer : input->decode
                 offset:0 atIndex:13];
-    [encoder setBytes:input->exact length:256U * 2U * sizeof(uint32_t)
+    [encoder setBytes:input->exact length:256u * 2u * sizeof(uint32_t)
               atIndex:14];
     [encoder setBuffer:input->linear ? input->repair : input->palette_state
                 offset:0 atIndex:15];
-    lanes = pipeline.threadExecutionWidth * 4U;
+    lanes = pipeline.threadExecutionWidth * 4u;
     [encoder dispatchThreads:MTLSizeMake(input->count, 1, 1)
              threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
     [encoder endEncoding];

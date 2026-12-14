@@ -35,9 +35,9 @@ typedef struct sixel_gpu_fhedt_build_params {
 
 static id<MTLComputePipelineState> g_sixel_gpu_fhedt_pipelines[3][2][5];
 static int g_sixel_gpu_fhedt_attempted[3][2];
-static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_fhedt_first = { nil, 0U };
-static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_fhedt_second = { nil, 0U };
-static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_fhedt_table = { nil, 0U };
+static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_fhedt_first = { nil, 0u };
+static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_fhedt_second = { nil, 0u };
+static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_fhedt_table = { nil, 0u };
 static unsigned char g_sixel_gpu_fhedt_palette[SIXEL_PALETTE_MAX * 3];
 static int g_sixel_gpu_fhedt_colors;
 static int g_sixel_gpu_fhedt_resolution;
@@ -84,7 +84,7 @@ sixel_gpu_fhedt_prepare(int resolution, int refine)
     NSString *names[5];
     unsigned int index, i, ready;
 
-    index = resolution == 64 ? 0U : resolution == 128 ? 1U : 2U;
+    index = resolution == 64 ? 0u : resolution == 128 ? 1u : 2u;
     if (g_sixel_gpu_fhedt_attempted[index][refine]) {
         return g_sixel_gpu_fhedt_pipelines[index][refine][0] != nil;
     }
@@ -108,11 +108,11 @@ sixel_gpu_fhedt_prepare(int resolution, int refine)
     names[2] = @"sixel_gpu_fhedt_x";
     names[3] = @"sixel_gpu_fhedt_edt";
     names[4] = @"sixel_gpu_fhedt_pack";
-    ready = 1U;
-    for (i = 0U; i < 5U; ++i) {
+    ready = 1u;
+    for (i = 0u; i < 5u; ++i) {
         function = [library newFunctionWithName:names[i]];
         if (function == nil) {
-            ready = 0U;
+            ready = 0u;
             continue;
         }
         g_sixel_gpu_fhedt_pipelines[index][refine][i] =
@@ -121,18 +121,18 @@ sixel_gpu_fhedt_prepare(int resolution, int refine)
         [function release];
         if (g_sixel_gpu_fhedt_pipelines[index][refine][i] == nil ||
                 [g_sixel_gpu_fhedt_pipelines[index][refine][i]
-                    maxTotalThreadsPerThreadgroup] < 32U) {
-            ready = 0U;
+                    maxTotalThreadsPerThreadgroup] < 32u) {
+            ready = 0u;
         }
     }
     [library release];
     if (!ready) {
-        for (i = 0U; i < 5U; ++i) {
+        for (i = 0u; i < 5u; ++i) {
             [g_sixel_gpu_fhedt_pipelines[index][refine][i] release];
             g_sixel_gpu_fhedt_pipelines[index][refine][i] = nil;
         }
     }
-    return ready != 0U;
+    return ready != 0u;
 }
 
 /* Serial dispatches preserve each axis's write/read dependency in one
@@ -148,10 +148,10 @@ sixel_gpu_fhedt_build(id<MTLCommandBuffer> command, id<MTLBuffer> palette,
     NSUInteger size, count, group, pass, slot, index;
 
     size = (NSUInteger)request->fhedt_resolution;
-    index = size == 64U ? 0U : size == 128U ? 1U : 2U;
+    index = size == 64u ? 0u : size == 128u ? 1u : 2u;
     memset(&params, 0, sizeof(params));
     params.colors = request->ncolors;
-    params.shift = size == 64U ? 2U : size == 128U ? 1U : 0U;
+    params.shift = size == 64u ? 2u : size == 128u ? 1u : 0u;
     params.refine = sixel_gpu_fhedt_needs_refine(request);
     params.dist2 = request->fhedt_use_dist2;
     params.planes = g_sixel_gpu_fhedt_planes;
@@ -159,19 +159,19 @@ sixel_gpu_fhedt_build(id<MTLCommandBuffer> command, id<MTLBuffer> palette,
     second = g_sixel_gpu_fhedt_second.buffer;
     encoder = [command computeCommandEncoder];
     if (encoder == nil) return SIXEL_RUNTIME_ERROR;
-    for (pass = 0U; pass < (params.refine ? 6U : 5U); ++pass) {
-        slot = pass < 3U ? pass : pass < 5U ? 3U : 4U;
-        params.axis = pass >= 2U && pass < 5U ? pass - 2U : 0U;
-        count = pass == 1U ? params.colors : pass == 2U
-            ? size * size * params.planes : pass == 4U ? size * size
-            : pass == 5U ? size * size * size : size * params.planes;
+    for (pass = 0u; pass < (params.refine ? 6u : 5u); ++pass) {
+        slot = pass < 3u ? pass : pass < 5u ? 3u : 4u;
+        params.axis = pass >= 2u && pass < 5u ? pass - 2u : 0u;
+        count = pass == 1u ? params.colors : pass == 2u
+            ? size * size * params.planes : pass == 4u ? size * size
+            : pass == 5u ? size * size * size : size * params.planes;
         pipeline = g_sixel_gpu_fhedt_pipelines[index][params.refine][slot];
-        group = slot == 1U || slot == 3U ? 32U : 128U;
-        if (group > [pipeline maxTotalThreadsPerThreadgroup]) group = 32U;
+        group = slot == 1u || slot == 3u ? 32u : 128u;
+        if (group > [pipeline maxTotalThreadsPerThreadgroup]) group = 32u;
         [encoder setComputePipelineState:pipeline];
-        [encoder setBuffer:pass == 3U || pass == 5U ? second : first
+        [encoder setBuffer:pass == 3u || pass == 5u ? second : first
             offset:0 atIndex:0];
-        [encoder setBuffer:pass == 3U ? first : second offset:0 atIndex:1];
+        [encoder setBuffer:pass == 3u ? first : second offset:0 atIndex:1];
         [encoder setBuffer:palette offset:0 atIndex:2];
         [encoder setBuffer:table offset:0 atIndex:3];
         [encoder setBytes:&params length:sizeof(params) atIndex:6];
@@ -179,8 +179,8 @@ sixel_gpu_fhedt_build(id<MTLCommandBuffer> command, id<MTLBuffer> palette,
         [encoder setBytes:g_sixel_gpu_fhedt_plane_to_z
                     length:params.planes atIndex:8];
         [encoder dispatchThreadgroups:
-            MTLSizeMake((count + group - 1U) / group, 1U, 1U)
-            threadsPerThreadgroup:MTLSizeMake(group, 1U, 1U)];
+            MTLSizeMake((count + group - 1u) / group, 1u, 1u)
+            threadsPerThreadgroup:MTLSizeMake(group, 1u, 1u)];
     }
     [encoder endEncoding];
     return SIXEL_OK;
@@ -255,8 +255,8 @@ fhedt_metal_prepare(gpu_metal_lookup_run_t *run,
         return status;
     }
     params->lookup_parameters[0] = request->fhedt_resolution;
-    params->lookup_parameters[1] = request->fhedt_resolution == 64 ? 2U :
-        request->fhedt_resolution == 128 ? 1U : 0U;
+    params->lookup_parameters[1] = request->fhedt_resolution == 64 ? 2u :
+        request->fhedt_resolution == 128 ? 1u : 0u;
     params->lookup_parameters[2] = sixel_gpu_fhedt_needs_refine(request);
     params->lookup_parameters[3] = request->fhedt_use_dist2;
     if (request->transparent_mask == NULL &&
@@ -271,7 +271,7 @@ fhedt_metal_prepare(gpu_metal_lookup_run_t *run,
     }
     if (request->test_hooks != NULL) {
         request->test_hooks->fhedt_table_entry_bytes =
-            params->lookup_parameters[2] ? 2U : 1U;
+            params->lookup_parameters[2] ? 2u : 1u;
     }
     size = (NSUInteger)request->fhedt_resolution;
     fhedt_grid_size = size * size * size;
@@ -280,14 +280,14 @@ fhedt_metal_prepare(gpu_metal_lookup_run_t *run,
         g_sixel_gpu_fhedt_refine != request->fhedt_refine ||
         g_sixel_gpu_fhedt_dist2 != request->fhedt_use_dist2 ||
         memcmp(g_sixel_gpu_fhedt_palette, request->palette,
-            (size_t)request->ncolors * 3U) != 0;
+            (size_t)request->ncolors * 3u) != 0;
     run->buffers[5] = sixel_gpu_fhedt_buffer(&g_sixel_gpu_fhedt_table,
-        fhedt_grid_size * (params->lookup_parameters[2] ? 2U : 1U));
+        fhedt_grid_size * (params->lookup_parameters[2] ? 2u : 1u));
     if (run->rebuild) {
         /* Empty Z planes cannot contribute to either the X or Y sweep. */
         memset(occupied, 0, sizeof(occupied));
         for (c = 0; c < request->ncolors; ++c) {
-            z = request->palette[c * 3U + 2U] >> params->lookup_parameters[1];
+            z = request->palette[c * 3u + 2u] >> params->lookup_parameters[1];
             occupied[z] = 1;
         }
         memset(g_sixel_gpu_fhedt_z_to_plane, 0, size);
@@ -298,10 +298,10 @@ fhedt_metal_prepare(gpu_metal_lookup_run_t *run,
             g_sixel_gpu_fhedt_plane_to_z[planes++] = (unsigned char)z;
         }
         g_sixel_gpu_fhedt_planes = planes;
-        active_bytes = size * size * planes * 4U;
+        active_bytes = size * size * planes * 4u;
         second_bytes = params->lookup_parameters[2] &&
-                       fhedt_grid_size * 2U > active_bytes
-            ? fhedt_grid_size * 2U : active_bytes;
+                       fhedt_grid_size * 2u > active_bytes
+            ? fhedt_grid_size * 2u : active_bytes;
         if (sixel_gpu_fhedt_buffer(&g_sixel_gpu_fhedt_first,
                 active_bytes) == nil ||
             sixel_gpu_fhedt_buffer(&g_sixel_gpu_fhedt_second,
@@ -339,7 +339,7 @@ fhedt_metal_finish(gpu_metal_lookup_run_t *run,
     g_sixel_gpu_fhedt_colors = status == SIXEL_OK ? request->ncolors : 0;
     if (status != SIXEL_OK) return;
     memcpy(g_sixel_gpu_fhedt_palette, request->palette,
-        (size_t)request->ncolors * 3U);
+        (size_t)request->ncolors * 3u);
     g_sixel_gpu_fhedt_resolution = request->fhedt_resolution;
     g_sixel_gpu_fhedt_refine = request->fhedt_refine;
     g_sixel_gpu_fhedt_dist2 = request->fhedt_use_dist2;

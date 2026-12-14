@@ -70,7 +70,7 @@ test_fh_gpu_r256_compact_table(int argc, char **argv)
             !hooks.published) return 1;
     if (hooks.kernel == 9) return fhedt_vulkan_compact_contract();
     if (hooks.kernel != 7) return 1;
-    return hooks.fhedt_table_entry_bytes == 1U ? 0 : 1;
+    return hooks.fhedt_table_entry_bytes == 1u ? 0 : 1;
 }
 
 /* emacs Local Variables:      */

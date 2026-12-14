@@ -83,7 +83,7 @@ sparse_split_decode_with_threads(char const *threads,
     }
 
     status = sixel_decode_direct(g_sparse_split_payload,
-                                 (int)(sizeof(g_sparse_split_payload) - 1U),
+                                 (int)(sizeof(g_sparse_split_payload) - 1u),
                                  &pixels,
                                  &width,
                                  &height,

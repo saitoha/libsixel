@@ -903,7 +903,7 @@ sixel_loader_new(
         goto end;
     }
 
-    loader->ref = 1U;
+    loader->ref = 1u;
     loader->fstatic = 0;
     /*
      * Default policy: keep source palettes when a loader can provide them.
@@ -966,7 +966,7 @@ sixel_loader_ref(
         return;
     }
 
-    (void)sixel_atomic_fetch_add_u32(&loader->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&loader->ref, 1u);
 }
 
 SIXELAPI void
@@ -980,8 +980,8 @@ sixel_loader_unref(
         return;
     }
 
-    previous = sixel_atomic_fetch_sub_u32(&loader->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&loader->ref, 1u);
+    if (previous == 1u) {
         allocator = loader->allocator;
         sixel_timeline_logger_unref(loader->logger);
         sixel_allocator_free(allocator, loader->loader_order);

@@ -1888,8 +1888,8 @@ sixel_option_parse_typed_suboption_value(
     endptr = NULL;
     comma = NULL;
     parsed_int = 0L;
-    parsed_ulong = 0UL;
-    parsed_uint = 0ULL;
+    parsed_ulong = 0uL;
+    parsed_uint = 0uLL;
     digit = NULL;
     parsed_double = 0.0;
     message[0] = '\0';
@@ -2054,7 +2054,7 @@ sixel_option_parse_typed_suboption_value(
                 parsed_uint = (unsigned long long)UINT_MAX;
             }
         }
-        if (valid && key_def->allow_zero && parsed_uint == 0ULL) {
+        if (valid && key_def->allow_zero && parsed_uint == 0uLL) {
             value->uint_value = 0u;
             return SIXEL_OK;
         }
@@ -2063,7 +2063,7 @@ sixel_option_parse_typed_suboption_value(
             ((range_policy & SIXEL_SUBOPTION_ENV_RANGE_CLAMP_MINIMUM) != 0 ||
              ((range_policy &
                SIXEL_SUBOPTION_ENV_RANGE_CLAMP_POSITIVE_MINIMUM) != 0 &&
-              parsed_uint > 0ULL))) {
+              parsed_uint > 0uLL))) {
             parsed_uint = (unsigned long long)key_def->minimum;
         }
         if (valid && key_def->has_maximum &&
@@ -2786,7 +2786,7 @@ sixel_option_trace_environment_value(
     unsigned long long parsed;
 
     endptr = NULL;
-    parsed = 0ULL;
+    parsed = 0uLL;
     if (key_def == NULL || environment_name == NULL || text == NULL ||
         value == NULL ||
         key_def->environment_trace_topic == NULL) {
@@ -5238,11 +5238,11 @@ sixel_option_build_missing_path_message(
         }
         mtime_utc.LowPart = find_data.ftLastWriteTime.dwLowDateTime;
         mtime_utc.HighPart = find_data.ftLastWriteTime.dwHighDateTime;
-        if (mtime_utc.QuadPart >= 116444736000000000ULL) {
+        if (mtime_utc.QuadPart >= 116444736000000000uLL) {
             unix_seconds =
-                (mtime_utc.QuadPart - 116444736000000000ULL) / 10000000ULL;
+                (mtime_utc.QuadPart - 116444736000000000uLL) / 10000000uLL;
         } else {
-            unix_seconds = 0ULL;
+            unix_seconds = 0uLL;
         }
         candidates[candidate_count].name =
             sixel_option_basename_view(candidates[candidate_count].path);

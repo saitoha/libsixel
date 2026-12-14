@@ -280,11 +280,11 @@ sixel_palette_snap_output(unsigned char *entries,
     int percent;
     float value;
 
-    count = (size_t)colors * 3U;
-    for (index = 0U; index < count; ++index) {
+    count = (size_t)colors * 3u;
+    for (index = 0u; index < count; ++index) {
         if (entries_float32 != NULL) {
             value = sixel_pixelformat_float_channel_clamp(
-                SIXEL_PIXELFORMAT_RGBFLOAT32, (int)(index % 3U),
+                SIXEL_PIXELFORMAT_RGBFLOAT32, (int)(index % 3u),
                 entries_float32[index]);
             percent = (int)(value * 100.0f + 0.5f);
         } else {
@@ -480,13 +480,13 @@ sixel_palette_reversible_palette(unsigned char *palette,
 
     status = SIXEL_OK;
     working = NULL;
-    palette_bytes = 0U;
-    color_index = 0U;
+    palette_bytes = 0u;
+    color_index = 0u;
     depth = sixel_helper_compute_depth(pixelformat);
     channel = 0;
     colorspace = sixel_pixelformat_get_colorspace(pixelformat);
     approach = sixel_palette_get_snap_approach_rate();
-    channels = 0U;
+    channels = 0u;
     if (!sixel_palette_should_snap(SIXEL_PALETTE_SNAP_STAGE_FINAL_OUTPUT)) {
         return;
     }
@@ -496,11 +496,11 @@ sixel_palette_reversible_palette(unsigned char *palette,
                                                pixelformat);
         return;
     }
-    if (palette == NULL || colors == 0U || depth <= 0) {
+    if (palette == NULL || colors == 0u || depth <= 0) {
         return;
     }
     channels = (size_t)depth;
-    if (channels > 4U) {
+    if (channels > 4u) {
         return;
     }
     if ((size_t)colors > SIZE_MAX / channels) {
@@ -534,7 +534,7 @@ sixel_palette_reversible_palette(unsigned char *palette,
      * Blend toward the reversible grid in float space so the approach rate is
      * effective even when the palette storage is 8bit.
      */
-    for (color_index = 0U; color_index < (size_t)colors; ++color_index) {
+    for (color_index = 0u; color_index < (size_t)colors; ++color_index) {
         float original[4];
         float target[4];
 
@@ -618,7 +618,7 @@ sixel_palette_snap_entries(unsigned char *entries,
         return;
     }
 
-    if (entries == NULL || colors == 0U) {
+    if (entries == NULL || colors == 0u) {
         return;
     }
     if (entries_float32 == NULL
@@ -629,9 +629,9 @@ sixel_palette_snap_entries(unsigned char *entries,
     }
     sixel_palette_reversible_palette_float(entries_float32, colors,
                                             pixelformat);
-    count = (size_t)colors * 3U;
-    for (index = 0U; index < count; ++index) {
-        channel = (int)(index % 3U);
+    count = (size_t)colors * 3u;
+    for (index = 0u; index < count; ++index) {
+        channel = (int)(index % 3u);
         entries[index] = sixel_pixelformat_float_channel_to_byte(
             pixelformat, channel, entries_float32[index]);
     }

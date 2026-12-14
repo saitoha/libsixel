@@ -64,7 +64,7 @@ kundither_fast4_init_mask(unsigned char *paint_mask)
     for (y = 0; y < KUNDITHER_FAST4_HEIGHT; ++y) {
         for (x = 0; x < KUNDITHER_FAST4_WIDTH; ++x) {
             paint_mask[y * KUNDITHER_FAST4_WIDTH + x] =
-                ((x * 7 + y * 2) % 13) == 0 ? 0x00U : 0xffU;
+                ((x * 7 + y * 2) % 13) == 0 ? 0x00u : 0xffu;
         }
     }
 }

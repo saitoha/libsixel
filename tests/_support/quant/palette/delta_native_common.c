@@ -163,7 +163,7 @@ dn_frames(int mode, char const *positional, int workspace)
             goto end;
         }
         if (mode == 3) {
-            mask = calloc((size_t)count, 1U);
+            mask = calloc((size_t)count, 1u);
             if (mask == NULL) {
                 goto end;
             }
@@ -363,7 +363,7 @@ test_delta_native_residual(int method)
         }
         sixel_dither_set_pipeline_accumulation_buffer_hint(dither,
             history, sizeof(history), valid, sizeof(valid),
-            2, 1, 0, 0, 2, 1, 2, 1, 0U,
+            2, 1, 0, 0, 2, 1, 2, 1, 0u,
             mode ? SIXEL_6DELTA_ERROR_DIFFUSE : SIXEL_6DELTA_ERROR_SKIP);
         indexes = sixel_dither_apply_palette(dither,
             (unsigned char *)pixels, 2, 1);
@@ -670,7 +670,7 @@ test_delta_positional_query(int method, int band)
             history, sizeof(history), valid, sizeof(valid),
             band ? 4 : 1, band ? 10 : 1, band, band,
             request.width, band ? 9 : 1, 2, band || pass != 2,
-            !band && pass == 3 ? 50U : 0U, SIXEL_6DELTA_ERROR_DIFFUSE);
+            !band && pass == 3 ? 50u : 0u, SIXEL_6DELTA_ERROR_DIFFUSE);
         sixel_dither_policy_capture_options(dither, &prepare.options);
         sixel_dither_policy_capture_execution(dither, &request_execution);
         if (SIXEL_FAILED(policy->vtbl->prepare(policy, &prepare)) ||

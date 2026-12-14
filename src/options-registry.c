@@ -71,7 +71,7 @@
 
 #define SIXEL_REGISTRY_ARRAY_LENGTH(array_) \
     (sizeof(array_) / sizeof((array_)[0]))
-#define SIXEL_REGISTRY_BASE_BIT(index_) (1ULL << (unsigned int)(index_))
+#define SIXEL_REGISTRY_BASE_BIT(index_) (1uLL << (unsigned int)(index_))
 
 #ifndef SIZE_MAX
 # define SIZE_MAX ((size_t)-1)
@@ -121,7 +121,7 @@
         (legacy_), SIXEL_SUBOPTION_VALUE_CHOICE, (choices_), \
         SIXEL_REGISTRY_ARRAY_LENGTH(choices_), NULL, 0u, 0.0, 0.0, 0, 0, \
         0, SIXEL_SUBOPTION_ENV_RANGE_REJECT, NULL, NULL, \
-        SIXEL_REGISTRY_NO_BINDING, NULL, 0ULL \
+        SIXEL_REGISTRY_NO_BINDING, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_TYPED_CHOICE( \
@@ -140,7 +140,7 @@
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_OFFSET_NONE, SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_1(field_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_TYPED_CHOICE_ENV( \
@@ -160,7 +160,7 @@
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_OFFSET_NONE, SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_1(field_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_TYPED_CHOICE_LIST( \
@@ -180,7 +180,7 @@
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_OFFSET_NONE, SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_1(field_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_TYPED_BOOLEAN( \
@@ -199,7 +199,7 @@
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_OFFSET_NONE, SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_1(field_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_NUMBER( \
@@ -212,7 +212,7 @@
         (legacy_), (kind_), NULL, 0u, NULL, 0u, (minimum_), (maximum_), \
         (has_minimum_), (has_maximum_), (allow_zero_), \
         SIXEL_SUBOPTION_ENV_RANGE_REJECT, (message_), (suffix_), \
-        SIXEL_REGISTRY_NO_BINDING, NULL, 0ULL \
+        SIXEL_REGISTRY_NO_BINDING, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_INT( \
@@ -255,7 +255,7 @@
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_OFFSET_NONE, SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_1(field_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_TYPED_UINT( \
@@ -282,7 +282,7 @@
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_OFFSET_NONE, SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_1(field_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /*
@@ -388,7 +388,7 @@
             SIXEL_SUBOPTION_OFFSET_NONE, SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_1(field_) \
         }, \
-        (trace_topic_), 0ULL \
+        (trace_topic_), 0uLL \
     }
 
 #define SIXEL_REGISTRY_LOADER_SIZE_ENV_ERROR( \
@@ -409,7 +409,7 @@
                 sixel_loader_suboptions_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /* Encoder-owned size controls are copied into per-frame dither state. */
@@ -430,7 +430,7 @@
                 sixel_encoder_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_ENCODER_POSITIVE_SIZE( \
@@ -450,7 +450,7 @@
                 sixel_encoder_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /* Decoder-owned suboptions bind directly to request-local decoder state. */
@@ -471,7 +471,7 @@
                 sixel_decoder_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /* Runtime policy is process-wide, while each row keeps consumer visibility. */
@@ -493,7 +493,7 @@
                 sixel_runtime_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_RUNTIME_SIZE( \
@@ -539,7 +539,7 @@
                 sixel_runtime_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /* Thread-plan rows bind to object policy and resolved scope snapshots. */
@@ -561,7 +561,7 @@
                 sixel_threading_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /* Named UINT values bypass the numeric range, not its validation. */
@@ -585,7 +585,7 @@
                 sixel_threading_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_THREADING_CHOICE( \
@@ -605,7 +605,7 @@
                 sixel_threading_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_THREADING_BOOLEAN( \
@@ -624,7 +624,7 @@
                 sixel_threading_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_DIAGNOSTICS_BOOLEAN( \
@@ -643,7 +643,7 @@
                 sixel_diagnostics_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_DIAGNOSTICS_STRING( \
@@ -663,7 +663,7 @@
                 sixel_diagnostics_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_DIAGNOSTICS_INT( \
@@ -683,7 +683,7 @@
                 sixel_diagnostics_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_CLIPBOARD_STRING( \
@@ -703,7 +703,7 @@
                 sixel_clipboard_policy_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_FLOAT( \
@@ -742,7 +742,7 @@
             SIXEL_REGISTRY_CHECKED_OFFSET(sixel_encoder_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /* Preserve legacy strtol() syntax while restricting the numeric choices. */
@@ -762,7 +762,7 @@
             SIXEL_REGISTRY_CHECKED_OFFSET(sixel_encoder_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /* One semantic row may belong to an explicit set of structured bases. */
@@ -801,7 +801,7 @@
             SIXEL_REGISTRY_CHECKED_OFFSET(sixel_encoder_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_ENCODER_DIRECT_CHOICE( \
@@ -819,7 +819,7 @@
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_OFFSET_NONE, SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_1(field_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_ENCODER_MIRROR_CHOICE( \
@@ -838,7 +838,7 @@
             SIXEL_REGISTRY_CHECKED_OFFSET(sixel_encoder_t, override_, int), \
             SIXEL_REGISTRY_CHECKED_OFFSET(sixel_encoder_t, mirror_, int), \
             SIXEL_SUBOPTION_BINDING_ID_3(field_, override_, mirror_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_ENCODER_NUMBER( \
@@ -859,7 +859,7 @@
             (second_), \
             SIXEL_REGISTRY_CHECKED_OFFSET(sixel_encoder_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, (binding_id_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 /* Typed numeric controls shared by an explicit set of base policies. */
@@ -1839,7 +1839,7 @@ static sixel_suboption_choice_t const g_loader_hdr_tonemap_choices[] = {
                 sixel_color_file_options_t, override_, int), \
             SIXEL_SUBOPTION_OFFSET_NONE, \
             SIXEL_SUBOPTION_BINDING_ID_2(field_, override_) \
-        }, NULL, 0ULL \
+        }, NULL, 0uLL \
     }
 
 #define SIXEL_REGISTRY_OUTPUT_COLOR_CHOICE( \
@@ -3688,7 +3688,7 @@ sixel_option_registry_base_index(
 static int
 sixel_option_registry_key_is_common(sixel_suboption_key_t const *key)
 {
-    return key != NULL && key->base_def == NULL && key->base_mask == 0ULL;
+    return key != NULL && key->base_def == NULL && key->base_mask == 0uLL;
 }
 
 static int
@@ -3716,7 +3716,7 @@ sixel_option_registry_key_applies_to_base(
         return 0;
     }
 
-    return (key->base_mask & (1ULL << (unsigned int)base_index)) != 0ULL;
+    return (key->base_mask & (1uLL << (unsigned int)base_index)) != 0uLL;
 }
 
 static int
@@ -3994,7 +3994,7 @@ sixel_option_registry_resolve_process_binding(
     key = NULL;
     text = NULL;
     endptr = NULL;
-    parsed_uint = 0ULL;
+    parsed_uint = 0uLL;
     parsed_int = 0L;
     index = 0u;
     if (binding_identifier == NULL || value == NULL ||
@@ -4609,7 +4609,7 @@ sixel_option_registry_owner_is_valid(sixel_suboption_key_t const *key)
     size_t base_index;
 
     schema = NULL;
-    valid_base_mask = 0ULL;
+    valid_base_mask = 0uLL;
     base_index = 0u;
     if (key == NULL) {
         return 0;
@@ -4618,7 +4618,7 @@ sixel_option_registry_owner_is_valid(sixel_suboption_key_t const *key)
     if (schema == NULL) {
         return 0;
     }
-    if (key->base_def == NULL && key->base_mask == 0ULL) {
+    if (key->base_def == NULL && key->base_mask == 0uLL) {
         return schema->value_count > 0u;
     }
     if (key->base_def == NULL) {
@@ -4629,10 +4629,10 @@ sixel_option_registry_owner_is_valid(sixel_suboption_key_t const *key)
         valid_base_mask = schema->value_count ==
                 sizeof(key->base_mask) * CHAR_BIT
             ? ULLONG_MAX
-            : (1ULL << (unsigned int)schema->value_count) - 1ULL;
-        return (key->base_mask & ~valid_base_mask) == 0ULL;
+            : (1uLL << (unsigned int)schema->value_count) - 1uLL;
+        return (key->base_mask & ~valid_base_mask) == 0uLL;
     }
-    if (key->base_mask != 0ULL) {
+    if (key->base_mask != 0uLL) {
         return 0;
     }
     while (base_index < schema->value_count) {
@@ -5602,7 +5602,7 @@ sixel_option_registry_parse_scalar(
 
     endptr = NULL;
     parsed_int = 0L;
-    parsed_uint = 0ULL;
+    parsed_uint = 0uLL;
     flags = SIXEL_SUBOPTION_ENV_RANGE_REJECT;
     minimum = 0.0;
     maximum = 0.0;

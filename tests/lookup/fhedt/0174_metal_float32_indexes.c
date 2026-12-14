@@ -119,7 +119,7 @@ test_fhedt_metal_float32_indexes(int argc, char **argv)
     request.positional_strength_override = 1;
     request.bluenoise_fp32_options = &dither_settings.options;
     request.bluenoise_gradient_map = gradient;
-    request.bluenoise_gradient_map_size = count - 13U;
+    request.bluenoise_gradient_map_size = count - 13u;
     request.bluenoise_gradient_width = width;
     request.bluenoise_gradient_height = height;
 
@@ -143,10 +143,10 @@ test_fhedt_metal_float32_indexes(int argc, char **argv)
     apply.palette = bytes;
     apply.lookup_policy = cpu;
     apply.execution = &execution;
-    rng = 1109U;
+    rng = 1109u;
     for (i = 0; i < colors; ++i) {
         for (c = 0; c < 3; ++c) {
-            rng = rng * 1664525U + 1013904223U;
+            rng = rng * 1664525u + 1013904223u;
             palette[i][c] = (float)(rng >> 8) * 0x1p-24f;
         }
     }
@@ -159,7 +159,7 @@ test_fhedt_metal_float32_indexes(int argc, char **argv)
     for (i = 0; i < count; ++i) {
         gradient[i] = (unsigned char)(i & 255);
         for (c = 0; c < 3; ++c) {
-            rng = rng * 1664525U + 1013904223U;
+            rng = rng * 1664525u + 1013904223u;
             pixels[i][c] = (float)(rng >> 8) * 0x1p-24f;
         }
     }

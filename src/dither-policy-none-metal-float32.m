@@ -183,13 +183,13 @@ sixel_gpu_palette_metal_apply_rgbf32(sixel_gpu_dither_rgbf32_interface_t *self,
     int index;
 
     (void)self;
-    if (samples == NULL || colors == NULL || dest == NULL || count == 0U ||
-            count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (samples == NULL || colors == NULL || dest == NULL || count == 0u ||
+            count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
             ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
     status = SIXEL_RUNTIME_ERROR;
-    pixel_bytes = count * 3U * sizeof(float);
+    pixel_bytes = count * 3u * sizeof(float);
     counts[0] = (uint32_t)count;
     counts[1] = (uint32_t)ncolors;
     rechecks = 0;
@@ -210,7 +210,7 @@ sixel_gpu_palette_metal_apply_rgbf32(sixel_gpu_dither_rgbf32_interface_t *self,
         if (!sixel_gpu_rgbf32_prepare_pipeline()) {
             goto end;
         }
-        palette_bytes = (size_t)ncolors * 3U * sizeof(float);
+        palette_bytes = (size_t)ncolors * 3u * sizeof(float);
         pixels = sixel_gpu_rgbf32_reserve(&g_rgbf32_pixels, pixel_bytes);
         palette = sixel_gpu_rgbf32_reserve(&g_rgbf32_palette, palette_bytes);
         result = sixel_gpu_rgbf32_reserve(&g_rgbf32_indexes,
@@ -236,7 +236,7 @@ sixel_gpu_palette_metal_apply_rgbf32(sixel_gpu_dither_rgbf32_interface_t *self,
         [compute setBuffer:result offset:0 atIndex:2];
         [compute setBytes:counts length:sizeof(counts) atIndex:3];
         group = [g_rgbf32_pipeline threadExecutionWidth];
-        groups = (count - 1U) / group + 1U;
+        groups = (count - 1u) / group + 1u;
         [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
@@ -255,7 +255,7 @@ sixel_gpu_palette_metal_apply_rgbf32(sixel_gpu_dither_rgbf32_interface_t *self,
             if (indexes[i] < counts[1]) {
                 continue;
             }
-            index = sixel_gpu_rgbf32_exact_index(samples + 3U * i,
+            index = sixel_gpu_rgbf32_exact_index(samples + 3u * i,
                 colors, ncolors);
             if (index < 0) {
                 sixel_helper_set_additional_message(

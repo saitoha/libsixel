@@ -64,7 +64,7 @@ test_decoder_0003_decoder_ormode_wide_overlay(int argc, char **argv)
     }
 
     status = sixel_decode_wide(g_ormode_wide_payload,
-                               (int)(sizeof(g_ormode_wide_payload) - 1U),
+                               (int)(sizeof(g_ormode_wide_payload) - 1u),
                                &pixels,
                                &width,
                                &height,

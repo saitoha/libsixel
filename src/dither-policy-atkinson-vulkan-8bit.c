@@ -37,11 +37,11 @@ static char const * const atkinson_gpu_vk_suffix[] = {
 #include <generated-vulkan/dither-policy-atkinson-vulkan-8bit-shader.inc.h>
 };
 
-#define ATKINSON_GPU_VK_LOCAL_SIZE 64U
+#define ATKINSON_GPU_VK_LOCAL_SIZE 64u
 #define ATKINSON_GPU_VK_KERNELS 5
 #define ATKINSON_GPU_VK_CODE_CACHE 8
 #define ATKINSON_GPU_VK_IDLE 2
-#define ATKINSON_GPU_VK_IDLE_BYTES (128U * 1024U * 1024U)
+#define ATKINSON_GPU_VK_IDLE_BYTES (128u * 1024u * 1024u)
 
 /* Buffer indexes follow dither-policy-atkinson-metal-8bit.metal; 7 is unused. The
  * builder color count is private to the builder set. */
@@ -305,7 +305,7 @@ atkinson_gpu_vk_key(sixel_gpu_lookup_program_view_t const *view)
         if (view->build_passes[i].entry_point == NULL) {
             return NULL;
         }
-        length += strlen(view->build_passes[i].entry_point) + 80U;
+        length += strlen(view->build_passes[i].entry_point) + 80u;
     }
     key = (char *)malloc(length);
     if (key == NULL) {
@@ -519,20 +519,20 @@ atkinson_gpu_vk_reserve_locked(sixel_vk_runtime_t *runtime,
 
     buffers = plan->bundle.buffers;
     constants = plan->view.constants_size != 0 ? plan->view.constants_size
-        : 4U;
+        : 4u;
     status = sixel_vk_buffer_reserve(runtime, &buffers[ATKINSON_GPU_VK_SOURCE],
-        pixels * 3U, 1);
+        pixels * 3u, 1);
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_vk_buffer_reserve(runtime,
             &buffers[ATKINSON_GPU_VK_PALETTE], plan->view.palette_size, 1);
     }
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_vk_buffer_reserve_device(runtime,
-            &buffers[ATKINSON_GPU_VK_A], pixels * 16U);
+            &buffers[ATKINSON_GPU_VK_A], pixels * 16u);
     }
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_vk_buffer_reserve_device(runtime,
-            &buffers[ATKINSON_GPU_VK_B], pixels * 16U);
+            &buffers[ATKINSON_GPU_VK_B], pixels * 16u);
     }
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_vk_buffer_reserve(runtime,
@@ -545,7 +545,7 @@ atkinson_gpu_vk_reserve_locked(sixel_vk_runtime_t *runtime,
     }
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_vk_buffer_reserve(runtime,
-            &buffers[ATKINSON_GPU_VK_RETAINED], pixels * 3U, 1);
+            &buffers[ATKINSON_GPU_VK_RETAINED], pixels * 3u, 1);
     }
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_vk_buffer_reserve(runtime,
@@ -567,7 +567,7 @@ atkinson_gpu_vk_reserve_locked(sixel_vk_runtime_t *runtime,
     }
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_vk_buffer_reserve(runtime,
-            &buffers[ATKINSON_GPU_VK_INVALID], 4U, 0);
+            &buffers[ATKINSON_GPU_VK_INVALID], 4u, 0);
     }
     if (SIXEL_SUCCEEDED(status)) {
         status = sixel_vk_buffer_reserve_readback(runtime,
@@ -734,17 +734,17 @@ atkinson_gpu_vk_groups(sixel_vk_runtime_t const *runtime, uint64_t count,
     uint64_t groups;
     uint32_t limit;
 
-    groups = (count + ATKINSON_GPU_VK_LOCAL_SIZE - 1U) /
+    groups = (count + ATKINSON_GPU_VK_LOCAL_SIZE - 1u) /
         ATKINSON_GPU_VK_LOCAL_SIZE;
     if (groups == 0) {
         groups = 1;
     }
     limit = runtime->properties.limits.maxComputeWorkGroupCount[0];
-    if (limit > 65535U) {
-        limit = 65535U;
+    if (limit > 65535u) {
+        limit = 65535u;
     }
     *groups_x = (uint64_t)limit > groups ? (uint32_t)groups : limit;
-    groups = (groups + *groups_x - 1U) / *groups_x;
+    groups = (groups + *groups_x - 1u) / *groups_x;
     if (groups > runtime->properties.limits.maxComputeWorkGroupCount[1]) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -821,8 +821,8 @@ atkinson_gpu_vk_dispatch(sixel_vk_runtime_t *runtime, VkCommandBuffer command,
     /* One workgroup per spatial 8x8 tile for the collective ABI. The
      * groups helper counts 64 logical pixels, while GLSL uses 32 lanes. */
     if (plan->view.batch != NULL) {
-        count = ((uint64_t)plan->params.width + 7U) / 8U *
-            (((uint64_t)plan->params.height + 7U) / 8U) * 64U;
+        count = ((uint64_t)plan->params.width + 7u) / 8u *
+            (((uint64_t)plan->params.height + 7u) / 8u) * 64u;
     }
     status = atkinson_gpu_vk_groups(runtime, count, &groups_x, &groups_y);
     if (SIXEL_FAILED(status)) {
@@ -887,10 +887,10 @@ atkinson_gpu_vk_run_impl(atkinson_gpu_vk_plan_t *plan,
         return SIXEL_INTERRUPTED;
     }
     pixels = (uint64_t)params.width * params.height;
-    lanes = (uint64_t)params.tiles_x * ((params.height + 63U) / 64U) * 1024U;
+    lanes = (uint64_t)params.tiles_x * ((params.height + 63u) / 64u) * 1024u;
     buffers = plan->bundle.buffers;
     constants = plan->view.constants_size != 0 ? plan->view.constants_size
-        : 4U;
+        : 4u;
     memset(&source, 0, sizeof(source));
     memset(&transparency, 0, sizeof(transparency));
     if (mode != ATKINSON_GPU_VK_RESOLVE_ONLY) {
@@ -916,7 +916,7 @@ atkinson_gpu_vk_run_impl(atkinson_gpu_vk_plan_t *plan,
         }
     }
     retained_rgb = retained_valid = NULL;
-    params.retained_rgb_stride = params.width * 3U;
+    params.retained_rgb_stride = params.width * 3u;
     params.retained_valid_stride = params.width;
     params.retained_x = params.retained_y = 0;
     if (params.delta) {
@@ -995,7 +995,7 @@ atkinson_gpu_vk_run_impl(atkinson_gpu_vk_plan_t *plan,
      * available); state planes never leave the device. */
     if (mode != ATKINSON_GPU_VK_RESOLVE_ONLY) {
         memcpy(buffers[ATKINSON_GPU_VK_SOURCE].mapped, source.pixels,
-            (size_t)pixels * 3U);
+            (size_t)pixels * 3u);
         if (transparency.transparent_mask != NULL) {
             memcpy(buffers[ATKINSON_GPU_VK_TRANSPARENT].mapped,
                 transparency.transparent_mask, (size_t)pixels);
@@ -1008,10 +1008,10 @@ atkinson_gpu_vk_run_impl(atkinson_gpu_vk_plan_t *plan,
         for (y = 0; y < params.height; ++y) {
             offset = y + (size_t)plan->output.origin_y;
             memcpy((unsigned char *)buffers[ATKINSON_GPU_VK_RETAINED].mapped
-                    + y * params.width * 3U,
+                    + y * params.width * 3u,
                 baseline.rgb + offset * baseline.rgb_stride +
-                    (size_t)plan->output.origin_x * 3U,
-                params.width * 3U);
+                    (size_t)plan->output.origin_x * 3u,
+                params.width * 3u);
             memcpy((unsigned char *)buffers[ATKINSON_GPU_VK_VALID].mapped
                     + y * params.width,
                 baseline.valid + offset * baseline.valid_stride +
@@ -1033,7 +1033,7 @@ atkinson_gpu_vk_run_impl(atkinson_gpu_vk_plan_t *plan,
     }
     if (mode != ATKINSON_GPU_VK_RESOLVE_ONLY) {
         sixel_vk_buffer_record_upload(command, &buffers[ATKINSON_GPU_VK_SOURCE],
-            pixels * 3U);
+            pixels * 3u);
         sixel_vk_buffer_record_upload(command,
             &buffers[ATKINSON_GPU_VK_TRANSPARENT], pixels);
         sixel_vk_buffer_record_upload(command,
@@ -1045,7 +1045,7 @@ atkinson_gpu_vk_run_impl(atkinson_gpu_vk_plan_t *plan,
     }
     if (params.delta && retained_rgb == NULL) {
         sixel_vk_buffer_record_upload(command,
-            &buffers[ATKINSON_GPU_VK_RETAINED], pixels * 3U);
+            &buffers[ATKINSON_GPU_VK_RETAINED], pixels * 3u);
         sixel_vk_buffer_record_upload(command, &buffers[ATKINSON_GPU_VK_VALID],
             pixels);
     }
@@ -1079,7 +1079,7 @@ atkinson_gpu_vk_run_impl(atkinson_gpu_vk_plan_t *plan,
             : ATKINSON_GPU_VK_RESOLVE;
         status = atkinson_gpu_vk_dispatch(runtime, command,
             plan->code->kernels[kernel],
-            pass == 0 ? 0U : (uint32_t)(pass - 1),
+            pass == 0 ? 0u : (uint32_t)(pass - 1),
             kernel == ATKINSON_GPU_VK_ITERATE ? lanes : pixels, plan);
         if (SIXEL_FAILED(status)) {
             goto end;
@@ -1394,7 +1394,7 @@ sixel_dither_atkinson_gpu_vulkan_prepare(sixel_allocator_t *allocator,
         return SIXEL_FEATURE_ERROR;
     }
     pixels = (uint64_t)request->output.width * request->output.height;
-    if (pixels > UINT32_MAX / 16U) {
+    if (pixels > UINT32_MAX / 16u) {
         return SIXEL_BAD_ARGUMENT;
     }
     status = sixel_wire_palette_get_view(request->output.palette, &wire);
@@ -1468,7 +1468,7 @@ sixel_dither_atkinson_gpu_vulkan_prepare(sixel_allocator_t *allocator,
     }
     if (plan->view.ncolors != lookup_request.ncolors ||
             memcmp(plan->view.palette, colors,
-                lookup_request.ncolors * 3U) != 0) {
+                lookup_request.ncolors * 3u) != 0) {
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
@@ -1478,7 +1478,7 @@ sixel_dither_atkinson_gpu_vulkan_prepare(sixel_allocator_t *allocator,
     status = SIXEL_FEATURE_ERROR;
     if (runtime != NULL && atkinson_gpu_vk_state_locked(runtime)) {
         limit = runtime->properties.limits.maxStorageBufferRange;
-        status = pixels * 16U > limit ||
+        status = pixels * 16u > limit ||
             plan->view.workspace_size > limit ? SIXEL_FEATURE_ERROR
             : atkinson_gpu_vk_compile_locked(runtime, &plan->view, &plan->code);
     }
@@ -1507,7 +1507,7 @@ sixel_dither_atkinson_gpu_vulkan_prepare(sixel_allocator_t *allocator,
     plan->params.width = (uint32_t)request->output.width;
     plan->params.height = (uint32_t)request->output.height;
     plan->params.ncolors = lookup_request.ncolors;
-    plan->params.tiles_x = (plan->params.width + 63U) / 64U;
+    plan->params.tiles_x = (plan->params.width + 63u) / 64u;
     plan->params.keycolor = (uint32_t)request->output.keycolor;
     plan->params.serpentine = request->scan == SIXEL_SCAN_SERPENTINE;
     /* The CPU limiter keeps (threshold - 1) * 255 of headroom on both
@@ -1535,7 +1535,7 @@ sixel_dither_atkinson_gpu_vulkan_prepare(sixel_allocator_t *allocator,
                 plan->view.constants, plan->view.constants_size);
         } else {
             memset(plan->bundle.buffers[ATKINSON_GPU_VK_CONSTANTS].mapped, 0,
-                4U);
+                4u);
         }
         count = lookup_request.ncolors;
         memcpy(plan->bundle.buffers[ATKINSON_GPU_VK_COUNT].mapped, &count,

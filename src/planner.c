@@ -514,8 +514,8 @@ sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
 
     *metal_input = sixel_frame_get_metal_input(
         sixel_frame_as_interface(frame), sixel_frame_get_pixels(frame));
-    upload_bytes = *metal_input != NULL ? 0U : 3U * pixels;
-    indexed_bytes = pixels + 3U * (size_t)encoder->reqcolors;
+    upload_bytes = *metal_input != NULL ? 0u : 3u * pixels;
+    indexed_bytes = pixels + 3u * (size_t)encoder->reqcolors;
     route = SIXEL_PLANNER_PALETTE_METAL_INDEXED;
     if (allow_body && sixel_encoding_planner_metal_body_eligible(encoder,
             frame, pixels, multiframe, delay)) {

@@ -12,5 +12,5 @@ test_decoder_aspect_0005(int argc, char **argv)
     (void)argc;
     (void)argv;
     return test_decoder_aspect_pixels(stream, 2, 3, "R.R..G",
-        0U, 0U);
+        0u, 0u);
 }

@@ -53,12 +53,12 @@ vptree_f32_geometry(unsigned int colors, size_t *bytes, unsigned int *groups)
 {
     unsigned int stride, edge, seeds;
 
-    stride = (colors + 3U) & ~3U;
-    edge = colors <= 32U ? 8U : 16U;
+    stride = (colors + 3u) & ~3u;
+    edge = colors <= 32u ? 8u : 16u;
     seeds = edge * edge * edge;
     *bytes = (size_t)colors * stride *
-        (sizeof(uint32_t) + 3U * sizeof(float)) + seeds + sizeof(uint32_t);
-    *groups = colors + seeds / 256U;
+        (sizeof(uint32_t) + 3u * sizeof(float)) + seeds + sizeof(uint32_t);
+    *groups = colors + seeds / 256u;
 }
 
 static int
@@ -107,7 +107,7 @@ vptree_f32_prepare(int report)
             newComputePipelineStateWithFunction:function error:&error];
     [function release];
     [library release];
-    if ([vptree_f32_builder maxTotalThreadsPerThreadgroup] < 256U) {
+    if ([vptree_f32_builder maxTotalThreadsPerThreadgroup] < 256u) {
         [vptree_f32_pipeline release];
         [vptree_f32_builder release];
         vptree_f32_pipeline = vptree_f32_builder = nil;
@@ -198,11 +198,11 @@ vptree_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     int native_input, rebuild, trace_wait;
 
     (void)self;
-    if (pixels == NULL || palette == NULL || dest == NULL || count == 0U ||
-        count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (pixels == NULL || palette == NULL || dest == NULL || count == 0u ||
+        count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
         colors < 1 || colors > SIXEL_PALETTE_MAX)
         return SIXEL_BAD_ARGUMENT;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!(palette[i] >= 0.0f && palette[i] <= 1.0f)) {
             sixel_helper_set_additional_message(
                 "GPU VP-tree needs palette coordinates within [0, 1].");
@@ -213,8 +213,8 @@ vptree_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     p.colors = (uint32_t)colors;
     p.input_tail = p.output_tail = p.count;
     vptree_f32_geometry(p.colors, &workspace_bytes, &build_groups);
-    bytes = count * 3U * sizeof(float);
-    palette_bytes = (size_t)colors * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
+    palette_bytes = (size_t)colors * 3u * sizeof(float);
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = direct = nil;
     direct_count = 0;
@@ -238,7 +238,7 @@ vptree_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             prefix = sixel_gpu_metal_borrow_pages(vptree_f32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         upload = bytes - borrowed;
         if (scratch) {
@@ -256,11 +256,11 @@ vptree_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         }
         input = prefix == nil ? vptree_f32_upload : prefix;
         tail = input;
-        if (upload != 0U) {
+        if (upload != 0u) {
             memcpy([vptree_f32_upload contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
-                p.input_tail = (uint32_t)(borrowed / (3U * sizeof(float)));
+                p.input_tail = (uint32_t)(borrowed / (3u * sizeof(float)));
                 tail = vptree_f32_upload;
             }
         }
@@ -291,7 +291,7 @@ vptree_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             if (compute == nil) goto end;
             [compute setComputePipelineState:vptree_f32_builder];
             [compute setBytes:palette length:palette_bytes atIndex:0];
-            [compute setBytes:&p length:2U * sizeof(uint32_t) atIndex:1];
+            [compute setBytes:&p length:2u * sizeof(uint32_t) atIndex:1];
             [compute setBuffer:vptree_f32_workspace offset:0 atIndex:2];
             [compute dispatchThreadgroups:
                 MTLSizeMake(build_groups, 1, 1)
@@ -310,13 +310,13 @@ vptree_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         [compute setBytes:&p length:sizeof(p) atIndex:7];
         [compute setBuffer:vptree_f32_counter offset:0 atIndex:8];
         [compute setBuffer:vptree_f32_repairs offset:0 atIndex:9];
-        group = [vptree_f32_pipeline threadExecutionWidth] * 4U;
+        group = [vptree_f32_pipeline threadExecutionWidth] * 4u;
         if (group > [vptree_f32_pipeline maxTotalThreadsPerThreadgroup])
             group = [vptree_f32_pipeline threadExecutionWidth];
-        [compute dispatchThreadgroups:MTLSizeMake((count - 1U) / group + 1U,
+        [compute dispatchThreadgroups:MTLSizeMake((count - 1u) / group + 1u,
             1, 1) threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait)
@@ -336,13 +336,13 @@ vptree_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         indexes = [vptree_f32_result contents];
         if (repair_count > vptree_f32_repair_limit) {
             for (i = 0; i < count; ++i)
-                dest[i] = vptree_f32_exact(pixels + 3U * i, palette,
+                dest[i] = vptree_f32_exact(pixels + 3u * i, palette,
                     colors);
         } else {
             repairs = [vptree_f32_repairs contents];
             for (k = 0; k < repair_count; ++k) {
                 i = repairs[k];
-                repaired = vptree_f32_exact(pixels + 3U * i, palette,
+                repaired = vptree_f32_exact(pixels + 3u * i, palette,
                     colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -387,7 +387,7 @@ vptree_f32_describe(sixel_gpu_point_lookup_rgbf32_interface_t const *self,
     view->chunks = vptree_f32_lookup_source;
     view->chunk_count = sizeof(vptree_f32_lookup_source) /
         sizeof(*vptree_f32_lookup_source);
-    view->build_threads = 256U;
+    view->build_threads = 256u;
     view->build_entry = "vptree_f32_build";
     vptree_f32_geometry((unsigned int)colors, &view->workspace_size,
                          &view->build_groups);

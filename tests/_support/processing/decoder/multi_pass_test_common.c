@@ -19,7 +19,7 @@ int test_multi_pass_capture(char const *stream, size_t size,
     int ok;
 
     decoder = NULL;
-    input_passes = 0U;
+    input_passes = 0u;
     memset(&options, 0, sizeof(options));
     memset(&result, 0, sizeof(result));
     options.preferred_pixelformat = SIXEL_PIXELFORMAT_RGBA8888;
@@ -47,7 +47,7 @@ int test_multi_pass_capture(char const *stream, size_t size,
     if (expected == NULL) {
         ok = SIXEL_FAILED(status) && result.pixels == NULL &&
             result.width == 0 && result.height == 0 &&
-            input_passes == 0U;
+            input_passes == 0u;
     } else {
         ok = SIXEL_SUCCEEDED(status) && result.pixels != NULL &&
             result.width == width && result.height == height &&

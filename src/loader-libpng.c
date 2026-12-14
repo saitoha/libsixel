@@ -1866,8 +1866,8 @@ crc32_update(unsigned char const *data, size_t length, png_uint_32 seed)
     for (i = 0; i < length; ++i) {
         crc ^= data[i];
         for (bit = 0; bit < 8; ++bit) {
-            if ((crc & 1U) != 0U) {
-                crc = (crc >> 1) ^ 0xedb88320U;
+            if ((crc & 1u) != 0u) {
+                crc = (crc >> 1) ^ 0xedb88320u;
             } else {
                 crc >>= 1;
             }
@@ -2126,7 +2126,7 @@ parse_fctl(
      * sixel_frame_set_delay() expects centiseconds like the GIF loader.
      * APNG stores delay as delay_num / delay_den seconds.
      */
-    control->delay_cs = (unsigned int)((delay_num * 100U) / delay_den);
+    control->delay_cs = (unsigned int)((delay_num * 100u) / delay_den);
     if (control->delay_cs == 0 && delay_num > 0) {
         control->delay_cs = 1;
     }

@@ -8,7 +8,7 @@ int test_pmap_0050(int argc, char **argv)
         204, 33, 33, 255, 204, 33, 33, 255,
     };
     static struct palette_map_case const specimen = {
-        "#2~#2;2;80;13;13~", {0, 1}, row, 2, 6, 9U, 2, 1, 0, 0, 0};
+        "#2~#2;2;80;13;13~", {0, 1}, row, 2, 6, 9u, 2, 1, 0, 0, 0};
 
     (void)argc;
     (void)argv;

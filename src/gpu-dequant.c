@@ -87,14 +87,14 @@ sixel_gpu_dequant_request_is_supported(
 {
     size_t required_palette_size;
 
-    required_palette_size = 0U;
+    required_palette_size = 0u;
     if (request == NULL || request->dest == NULL ||
             request->rgba == NULL || request->palette == NULL) {
         return 0;
     }
     if (request->pixelformat != SIXEL_PIXELFORMAT_RGBA8888 ||
             request->width <= 0 || request->height <= 0 ||
-            request->pixel_count == 0U) {
+            request->pixel_count == 0u) {
         return 0;
     }
     if (request->ncolors <= 0 || request->ncolors > SIXEL_PALETTE_MAX ||

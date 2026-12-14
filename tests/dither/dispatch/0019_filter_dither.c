@@ -91,7 +91,7 @@ test_accumulation_buffer_respects_delta_threshold(void)
         accumulation,
         sizeof(accumulation),
         NULL,
-        0U,
+        0u,
         1,
         1,
         0,
@@ -115,7 +115,7 @@ test_accumulation_buffer_respects_delta_threshold(void)
         accumulation,
         sizeof(accumulation),
         NULL,
-        0U,
+        0u,
         1,
         1,
         0,
@@ -191,7 +191,7 @@ test_accumulation_result_rgb_tracks_palette_indexes(void)
     allocator = NULL;
     dither = NULL;
     rgb = NULL;
-    rgb_size = 0U;
+    rgb_size = 0u;
     indexes[0] = 0;
     indexes[1] = 2;
     indexes[2] = 1;
@@ -216,15 +216,15 @@ test_accumulation_result_rgb_tracks_palette_indexes(void)
     status = sixel_dither_set_pipeline_accumulation_result_rgb(
         dither,
         indexes,
-        3U,
+        3u,
         palette,
-        3U);
+        3u);
     if (SIXEL_FAILED(status)) {
         goto cleanup;
     }
     rgb = sixel_dither_get_pipeline_accumulation_result_rgb(dither,
                                                             &rgb_size);
-    if (rgb == NULL || rgb_size != 9U) {
+    if (rgb == NULL || rgb_size != 9u) {
         status = SIXEL_BAD_ARGUMENT;
         goto cleanup;
     }
@@ -237,7 +237,7 @@ test_accumulation_result_rgb_tracks_palette_indexes(void)
     sixel_dither_clear_pipeline_accumulation_result_rgb(dither);
     rgb = sixel_dither_get_pipeline_accumulation_result_rgb(dither,
                                                             &rgb_size);
-    if (rgb != NULL || rgb_size != 0U) {
+    if (rgb != NULL || rgb_size != 0u) {
         status = SIXEL_BAD_ARGUMENT;
         goto cleanup;
     }

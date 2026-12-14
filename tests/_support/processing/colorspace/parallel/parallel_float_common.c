@@ -35,7 +35,7 @@ parallel_convert(float *pixels, int src, int dst, int frame_api)
 
     if (!frame_api) {
         return sixel_helper_convert_colorspace((unsigned char *)pixels,
-            257U * 3U * sizeof(float), parallel_formats[src],
+            257u * 3u * sizeof(float), parallel_formats[src],
             parallel_spaces[src], parallel_spaces[dst]);
     }
     frame = NULL;

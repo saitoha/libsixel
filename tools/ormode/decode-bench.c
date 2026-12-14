@@ -91,20 +91,20 @@ main(int argc, char **argv)
             if (SIXEL_FAILED(status) || width < 1 || height < 1) {
                 return 6;
             }
-            bytes = (size_t)width * (size_t)height * 4U;
+            bytes = (size_t)width * (size_t)height * 4u;
             rgba = pixels;
             if (indexed) {
                 rgba = malloc(bytes);
                 if (rgba == NULL) {
                     return 7;
                 }
-                for (index = 0; index < bytes / 4U; index++) {
+                for (index = 0; index < bytes / 4u; index++) {
                     if (pixels[index] >= ncolors) {
                         return 9;
                     }
-                    memcpy(rgba + index * 4U,
-                           palette + pixels[index] * 3U, 3U);
-                    rgba[index * 4U + 3U] = 255;
+                    memcpy(rgba + index * 4u,
+                           palette + pixels[index] * 3u, 3u);
+                    rgba[index * 4u + 3u] = 255;
                 }
             }
             if (expected == NULL) {

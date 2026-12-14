@@ -121,14 +121,14 @@ sixel_lookup_policy_bit5_quant_make(unsigned int depth)
     sixel_lookup_policy_bit5_quantization_t quant;
     unsigned int shift;
 
-    shift = 3U;
-    if (depth > 3U) {
-        shift = 3U;
+    shift = 3u;
+    if (depth > 3u) {
+        shift = 3u;
     }
 
     quant.channel_shift = shift;
-    quant.channel_bits = 8U - shift;
-    quant.channel_mask = (1U << quant.channel_bits) - 1U;
+    quant.channel_bits = 8u - shift;
+    quant.channel_mask = (1u << quant.channel_bits) - 1u;
 
     return quant;
 }
@@ -159,14 +159,14 @@ sixel_lookup_policy_bit5_dense_size(
     size_t size;
     unsigned int exponent;
     unsigned int i;
-    size = 1U;
+    size = 1u;
     exponent = depth * quant->channel_bits;
-    for (i = 0U; i < exponent; ++i) {
-        if (size > SIZE_MAX / 2U) {
+    for (i = 0u; i < exponent; ++i) {
+        if (size > SIZE_MAX / 2u) {
             size = SIZE_MAX;
             break;
         }
-        size <<= 1U;
+        size <<= 1u;
     }
 
     return size;
@@ -185,14 +185,14 @@ sixel_lookup_policy_bit5_pack_linear(
     unsigned int component;
     unsigned int rounded;
     unsigned int mask;
-    packed = 0U;
+    packed = 0u;
     bits = quant->channel_bits;
     shift = quant->channel_shift;
     mask = quant->channel_mask;
-    for (plane = 0U; plane < depth; ++plane) {
-        component = (unsigned int)pixel[depth - 1U - plane];
-        if (shift > 0U) {
-            rounded = (component + (1U << (shift - 1U))) >> shift;
+    for (plane = 0u; plane < depth; ++plane) {
+        component = (unsigned int)pixel[depth - 1u - plane];
+        if (shift > 0u) {
+            rounded = (component + (1u << (shift - 1u))) >> shift;
             if (rounded > mask) {
                 rounded = mask;
             }
@@ -221,21 +221,21 @@ sixel_lookup_policy_bit5_pack_morton(
     unsigned int bit;
     unsigned int bit_index;
     unsigned int values[4];
-    packed = 0U;
+    packed = 0u;
     bits = quant->channel_bits;
     shift = quant->channel_shift;
     mask = quant->channel_mask;
-    if (depth == 0U) {
-        return 0U;
+    if (depth == 0u) {
+        return 0u;
     }
-    if (depth > 4U || bits == 0U || bits * depth > 32U) {
+    if (depth > 4u || bits == 0u || bits * depth > 32u) {
         return sixel_lookup_policy_bit5_pack_linear(pixel, depth, quant);
     }
 
-    for (plane = 0U; plane < depth; ++plane) {
-        component = (unsigned int)pixel[depth - 1U - plane];
-        if (shift > 0U) {
-            rounded = (component + (1U << (shift - 1U))) >> shift;
+    for (plane = 0u; plane < depth; ++plane) {
+        component = (unsigned int)pixel[depth - 1u - plane];
+        if (shift > 0u) {
+            rounded = (component + (1u << (shift - 1u))) >> shift;
             if (rounded > mask) {
                 rounded = mask;
             }
@@ -245,10 +245,10 @@ sixel_lookup_policy_bit5_pack_morton(
         values[plane] = rounded;
     }
 
-    for (bit = 0U; bit < bits; ++bit) {
-        for (plane = 0U; plane < depth; ++plane) {
+    for (bit = 0u; bit < bits; ++bit) {
+        for (plane = 0u; plane < depth; ++plane) {
             bit_index = bit * depth + plane;
-            packed |= ((values[plane] >> bit) & 1U) << bit_index;
+            packed |= ((values[plane] >> bit) & 1u) << bit_index;
         }
     }
 
@@ -274,18 +274,18 @@ sixel_lookup_policy_bit5_pack_hilbert(
     unsigned int p;
     unsigned int t;
     unsigned int coords[3];
-    packed = 0U;
+    packed = 0u;
     bits = quant->channel_bits;
     shift = quant->channel_shift;
     mask = quant->channel_mask;
-    if (depth != 3U || bits == 0U || bits * depth > 30U) {
+    if (depth != 3u || bits == 0u || bits * depth > 30u) {
         return sixel_lookup_policy_bit5_pack_linear(pixel, depth, quant);
     }
 
-    for (plane = 0U; plane < depth; ++plane) {
-        component = (unsigned int)pixel[depth - 1U - plane];
-        if (shift > 0U) {
-            rounded = (component + (1U << (shift - 1U))) >> shift;
+    for (plane = 0u; plane < depth; ++plane) {
+        component = (unsigned int)pixel[depth - 1u - plane];
+        if (shift > 0u) {
+            rounded = (component + (1u << (shift - 1u))) >> shift;
             if (rounded > mask) {
                 rounded = mask;
             }
@@ -295,11 +295,11 @@ sixel_lookup_policy_bit5_pack_hilbert(
         coords[plane] = rounded;
     }
 
-    q = 1U << (bits - 1U);
-    while (q > 1U) {
-        p = q - 1U;
-        for (plane = 0U; plane < depth; ++plane) {
-            if ((coords[plane] & q) != 0U) {
+    q = 1u << (bits - 1u);
+    while (q > 1u) {
+        p = q - 1u;
+        for (plane = 0u; plane < depth; ++plane) {
+            if ((coords[plane] & q) != 0u) {
                 coords[0] ^= p;
             } else {
                 t = (coords[0] ^ coords[plane]) & p;
@@ -307,29 +307,29 @@ sixel_lookup_policy_bit5_pack_hilbert(
                 coords[plane] ^= t;
             }
         }
-        q >>= 1U;
+        q >>= 1u;
     }
 
-    for (plane = 1U; plane < depth; ++plane) {
-        coords[plane] ^= coords[plane - 1U];
+    for (plane = 1u; plane < depth; ++plane) {
+        coords[plane] ^= coords[plane - 1u];
     }
 
-    t = 0U;
-    q = 1U << (bits - 1U);
-    while (q > 1U) {
-        if ((coords[depth - 1U] & q) != 0U) {
-            t ^= q - 1U;
+    t = 0u;
+    q = 1u << (bits - 1u);
+    while (q > 1u) {
+        if ((coords[depth - 1u] & q) != 0u) {
+            t ^= q - 1u;
         }
-        q >>= 1U;
+        q >>= 1u;
     }
-    for (plane = 0U; plane < depth; ++plane) {
+    for (plane = 0u; plane < depth; ++plane) {
         coords[plane] ^= t;
     }
 
-    for (bit = 0U; bit < bits; ++bit) {
-        for (plane = 0U; plane < depth; ++plane) {
+    for (bit = 0u; bit < bits; ++bit) {
+        for (plane = 0u; plane < depth; ++plane) {
             bit_index = bit * depth + plane;
-            packed |= ((coords[plane] >> bit) & 1U) << bit_index;
+            packed |= ((coords[plane] >> bit) & 1u) << bit_index;
         }
     }
 
@@ -380,27 +380,27 @@ sixel_lookup_policy_bit5_build_key_table(
     object->state_8bit.key_table_ready = 0;
     depth = (unsigned int)object->state_8bit.depth;
     quant = &object->state_8bit.quant;
-    if (depth != 3U || quant->channel_shift == 0U
+    if (depth != 3u || quant->channel_shift == 0u
             || object->state_8bit.packing == SIXEL_LOOKUP_PACK_HILBERT) {
         return;
     }
 
-    for (plane = 0U; plane < depth; ++plane) {
-        for (value = 0U; value < 256U; ++value) {
-            rounded = (value + (1U << (quant->channel_shift - 1U)))
+    for (plane = 0u; plane < depth; ++plane) {
+        for (value = 0u; value < 256u; ++value) {
+            rounded = (value + (1u << (quant->channel_shift - 1u)))
                 >> quant->channel_shift;
             if (rounded > quant->channel_mask) {
                 rounded = quant->channel_mask;
             }
             if (object->state_8bit.packing == SIXEL_LOOKUP_PACK_MORTON) {
-                key = 0U;
-                for (bit = 0U; bit < quant->channel_bits; ++bit) {
-                    key |= ((rounded >> bit) & 1U) << (bit * depth + plane);
+                key = 0u;
+                for (bit = 0u; bit < quant->channel_bits; ++bit) {
+                    key |= ((rounded >> bit) & 1u) << (bit * depth + plane);
                 }
             } else {
                 key = rounded << (plane * quant->channel_bits);
             }
-            object->state_8bit.key_table[depth - 1U - plane][value] =
+            object->state_8bit.key_table[depth - 1u - plane][value] =
                 (uint32_t)key;
         }
     }
@@ -425,11 +425,11 @@ sixel_lookup_policy_bit5_clear_8bit_state(sixel_lookup_policy_bit5_object_t
     object->state_8bit.packing = 0;
     object->state_8bit.palette = NULL;
     object->state_8bit.allocator = NULL;
-    object->state_8bit.quant.channel_shift = 0U;
-    object->state_8bit.quant.channel_bits = 0U;
-    object->state_8bit.quant.channel_mask = 0U;
+    object->state_8bit.quant.channel_shift = 0u;
+    object->state_8bit.quant.channel_bits = 0u;
+    object->state_8bit.quant.channel_mask = 0u;
     object->state_8bit.dense = NULL;
-    object->state_8bit.dense_size = 0U;
+    object->state_8bit.dense_size = 0u;
     object->state_8bit.dense_ready = 0;
     object->state_8bit.key_table_ready = 0;
 }
@@ -442,9 +442,9 @@ sixel_lookup_policy_bit5_prepare_cache(sixel_lookup_policy_bit5_object_t
     size_t bytes;
     size_t index;
 
-    expected = 0U;
-    bytes = 0U;
-    index = 0U;
+    expected = 0u;
+    bytes = 0u;
+    index = 0u;
     if (object == NULL || object->state_8bit.allocator == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -452,7 +452,7 @@ sixel_lookup_policy_bit5_prepare_cache(sixel_lookup_policy_bit5_object_t
     expected = sixel_lookup_policy_bit5_dense_size(
         (unsigned int)object->state_8bit.depth,
         &object->state_8bit.quant);
-    if (expected == 0U) {
+    if (expected == 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
     if (expected > SIZE_MAX / sizeof(sixel_atomic_i32_t)) {
@@ -479,7 +479,7 @@ sixel_lookup_policy_bit5_prepare_cache(sixel_lookup_policy_bit5_object_t
         }
     }
 
-    for (index = 0U; index < expected; ++index) {
+    for (index = 0u; index < expected; ++index) {
         sixel_atomic_store_relaxed_i32(
             &object->state_8bit.dense[index], SIXEL_LUT_DENSE_EMPTY);
     }
@@ -592,7 +592,7 @@ sixel_lookup_policy_bit5_map_8bit(
     unsigned int bucket;
     int32_t cached;
 
-    bucket = 0U;
+    bucket = 0u;
     cached = SIXEL_LUT_DENSE_EMPTY;
     if (object == NULL || pixel == NULL) {
         return 0;
@@ -649,7 +649,7 @@ sixel_lookup_policy_bit5_map_pixels_8bit(
     size_t i;
 
     object = NULL;
-    if (policy == NULL || count == 0U) {
+    if (policy == NULL || count == 0u) {
         return;
     }
     object = (sixel_lookup_policy_bit5_object_t *)(void *)
@@ -670,7 +670,7 @@ sixel_lookup_policy_bit5_map_pixels_8bit(
     table1 = object->state_8bit.key_table[1];
     table2 = object->state_8bit.key_table[2];
     dense = object->state_8bit.dense;
-    for (i = 0U; i < count; ++i) {
+    for (i = 0u; i < count; ++i) {
         bucket = table0[pixels[0]] | table1[pixels[1]] | table2[pixels[2]];
         cached = sixel_atomic_load_relaxed_i32(&dense[bucket]);
         if (cached < 0) {
@@ -679,7 +679,7 @@ sixel_lookup_policy_bit5_map_pixels_8bit(
         }
         *result = (sixel_index_t)cached;
         /* Do not form a pointer before the buffer after a reverse row. */
-        if (i + 1U < count) {
+        if (i + 1u < count) {
             pixels += pixel_stride;
             result += result_stride;
         }
@@ -711,7 +711,7 @@ sixel_lookup_policy_bit5_ref(sixel_lookup_policy_interface_t *policy)
     }
 
     object = sixel_lookup_policy_bit5_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -722,15 +722,15 @@ sixel_lookup_policy_bit5_unref(sixel_lookup_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_lookup_policy_bit5_from_base(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         sixel_lookup_policy_bit5_reset_state(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -794,7 +794,7 @@ sixel_lookup_policy_bit5_prepare_8bit(
             reuse_object->state_8bit.palette = NULL;
             reuse_object->state_8bit.allocator = NULL;
             reuse_object->state_8bit.dense = NULL;
-            reuse_object->state_8bit.dense_size = 0U;
+            reuse_object->state_8bit.dense_size = 0u;
             reuse_object->state_8bit.dense_ready = 0;
             reuse_object->prepared = 0;
             if (request->reuse_policy_slot != NULL
@@ -900,7 +900,7 @@ sixel_lookup_policy_5bit_8bit_new(
 
     memset(object, 0, sizeof(*object));
     object->base.vtbl = &g_sixel_lookup_policy_5bit_8bit_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

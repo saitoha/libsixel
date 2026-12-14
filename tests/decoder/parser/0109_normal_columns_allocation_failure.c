@@ -79,16 +79,16 @@ int test_decoder_0099(int argc, char **argv)
     (void)argc;
     (void)argv;
     allocator = NULL;
-    columns_alloc_live = columns_alloc_call = columns_alloc_fail = 0U;
+    columns_alloc_live = columns_alloc_call = columns_alloc_fail = 0u;
     status = sixel_allocator_new(&allocator, columns_test_malloc,
         columns_test_calloc, columns_test_realloc, columns_test_free);
     if (SIXEL_FAILED(status)) { return EXIT_FAILURE; }
     baseline = columns_alloc_live;
     ok = 1;
     completed = 0;
-    for (fail = 1U; fail <= 64U; ++fail) {
+    for (fail = 1u; fail <= 64u; ++fail) {
         pixels = mask = palette = NULL;
-        columns_alloc_call = 0U;
+        columns_alloc_call = 0u;
         columns_alloc_fail = fail;
         status = sixel_decode_raw_with_options_mask(stream, sizeof(stream) - 1,
             0, &pixels, &mask, &width, &height, &palette, &ncolors,
@@ -106,8 +106,8 @@ int test_decoder_0099(int argc, char **argv)
         ok = ok && columns_alloc_live == baseline;
         if (completed || !ok) { break; }
     }
-    columns_alloc_fail = 0U;
+    columns_alloc_fail = 0u;
     sixel_allocator_unref(allocator);
-    return ok && completed && columns_alloc_live == 0U ?
+    return ok && completed && columns_alloc_live == 0u ?
         EXIT_SUCCESS : EXIT_FAILURE;
 }

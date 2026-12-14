@@ -49,9 +49,9 @@ residual_test_encode(sixel_encoder_t *encoder, residual_test_output_t *out)
 
     frame = NULL;
     output = NULL;
-    pixels = malloc(16U * 16U * 3U);
+    pixels = malloc(16u * 16u * 3u);
     if (pixels == NULL) return SIXEL_BAD_ALLOCATION;
-    memset(pixels, 108, 16U * 16U * 3U);
+    memset(pixels, 108, 16u * 16u * 3u);
     status = sixel_frame_new(&frame, NULL);
     if (status != SIXEL_OK) {
         free(pixels);
@@ -282,7 +282,7 @@ test_residual_case(int mode)
             RESIDUAL_REQUIRE(residual_test_encode(encoder, &out) == SIXEL_OK);
             RESIDUAL_REQUIRE(encoder->residual_state.age[0] == i);
             painted = sixel_encoder_get_6delta_painted_pixels(encoder);
-            if (painted != (i == 3 ? 256U : 0U)) {
+            if (painted != (i == 3 ? 256u : 0u)) {
                 /* Preserve the backend decision boundary in remote failures:
                  * age alone cannot distinguish selection from application. */
                 fprintf(stderr,
@@ -296,7 +296,7 @@ test_residual_case(int mode)
                     (unsigned long)encoder->residual_state.mask.cells[0],
                     encoder->residual_state.mask.threshold);
             }
-            RESIDUAL_REQUIRE(painted == (i == 3 ? 256U : 0U));
+            RESIDUAL_REQUIRE(painted == (i == 3 ? 256u : 0u));
         }
         RESIDUAL_REQUIRE(residual_test_decoded(&out, encoder));
         break;

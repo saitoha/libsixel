@@ -41,7 +41,7 @@ test_filter_0029_dither_6delta_bluenoise_gpu_partial_plane(
     dither = NULL;
     indexes = NULL;
     result_mask = NULL;
-    result_mask_size = 0U;
+    result_mask_size = 0u;
     ok = 0;
     palette[0] = 0u;
     palette[1] = 0u;
@@ -98,7 +98,7 @@ test_filter_0029_dither_6delta_bluenoise_gpu_partial_plane(
         1,
         7,
         1,
-        0U,
+        0u,
         SIXEL_6DELTA_ERROR_DIFFUSE);
     sixel_dither_set_pipeline_accumulation_result_enabled(dither, 1);
 
@@ -111,7 +111,7 @@ test_filter_0029_dither_6delta_bluenoise_gpu_partial_plane(
         dither,
         &result_mask_size);
     if (indexes[0] != 7u || result_mask == NULL ||
-            result_mask_size != 1U || result_mask[0] != 1u) {
+            result_mask_size != 1u || result_mask[0] != 1u) {
         fprintf(stderr, "GPU partial-plane keep mismatch\n");
         goto end;
     }

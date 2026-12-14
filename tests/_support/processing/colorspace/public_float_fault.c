@@ -28,14 +28,14 @@ static void *float_fault_calloc(size_t count, size_t size)
 {
     void *memory;
 
-    if (float_fault_mode >= 4 && count == 16384U) {
+    if (float_fault_mode >= 4 && count == 16384u) {
         ++float_fault_memo_attempts;
         if (float_fault_mode == 5) {
             return NULL;
         }
     }
     memory = calloc(count, size);
-    if (float_fault_mode >= 4 && count == 16384U &&
+    if (float_fault_mode >= 4 && count == 16384u &&
         float_fault_memo_attempts <= 64) {
         float_fault_memos[float_fault_memo_attempts - 1] = memory;
     }
@@ -367,7 +367,7 @@ static int float_fault_grow(sixel_thread_pool_t *self, int additional)
     ++float_fault_grows;
     for (i = 0; i < additional && float_fault_workers < 7; ++i) {
         float_fault_workspaces[float_fault_workers++] =
-            calloc(1U, float_fault_request.workspace_size);
+            calloc(1u, float_fault_request.workspace_size);
     }
     return SIXEL_OK;
 }
@@ -523,8 +523,8 @@ int test_color_worker_memo_lifetime(int argc, char **argv)
 
     (void)argc;
     (void)argv;
-    count = 262145U;
-    pixels = (float *)malloc(count * 3U * sizeof(float));
+    count = 262145u;
+    pixels = (float *)malloc(count * 3u * sizeof(float));
     if (pixels == NULL) {
         return EXIT_FAILURE;
     }
@@ -536,7 +536,7 @@ int test_color_worker_memo_lifetime(int argc, char **argv)
     for (float_fault_mode = 4; float_fault_mode <= 5; ++float_fault_mode) {
         for (target = SIXEL_COLORSPACE_SRGB_LINEAR;
              target <= SIXEL_COLORSPACE_LAB_D65; target += 3) {
-            for (i = 0U; i < count * 3U; ++i) {
+            for (i = 0u; i < count * 3u; ++i) {
                 pixels[i] = .25f;
             }
             for (channel = 0; channel < 3; ++channel) {
@@ -564,8 +564,8 @@ int test_color_worker_memo_lifetime(int argc, char **argv)
             ok &= status == SIXEL_OK && polls == 2 && float_fault_grows == 1 &&
                   float_fault_used == 7 && float_fault_memo_attempts == 8 &&
                   float_fault_memo_frees == (float_fault_mode == 4 ? 8 : 0);
-            for (i = 0U; i < count && ok; ++i) {
-                ok &= memcmp(pixels + i * 3U, expected, sizeof(expected)) == 0;
+            for (i = 0u; i < count && ok; ++i) {
+                ok &= memcmp(pixels + i * 3u, expected, sizeof(expected)) == 0;
             }
         }
     }

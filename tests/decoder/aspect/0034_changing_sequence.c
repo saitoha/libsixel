@@ -18,5 +18,5 @@ test_decoder_aspect_0034(int argc, char **argv)
     (void)argc;
     (void)argv;
     return test_multi_pass_capture(stream, sizeof(stream) - 1,
-        expected, 1, 8, 2U, "");
+        expected, 1, 8, 2u, "");
 }

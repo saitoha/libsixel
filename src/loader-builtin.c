@@ -2219,8 +2219,8 @@ sixel_builtin_crc32_update(unsigned char const *data, size_t length,
     for (i = 0; i < length; ++i) {
         crc ^= data[i];
         for (bit = 0; bit < 8; ++bit) {
-            if ((crc & 1U) != 0U) {
-                crc = (crc >> 1) ^ 0xedb88320U;
+            if ((crc & 1u) != 0u) {
+                crc = (crc >> 1) ^ 0xedb88320u;
             } else {
                 crc >>= 1;
             }
@@ -2459,7 +2459,7 @@ sixel_builtin_apng_parse_fctl(
     if (delay_den == 0) {
         delay_den = 100;
     }
-    control->delay_cs = (unsigned int)((delay_num * 100U) / delay_den);
+    control->delay_cs = (unsigned int)((delay_num * 100u) / delay_den);
     if (control->delay_cs == 0 && delay_num > 0) {
         control->delay_cs = 1;
     }

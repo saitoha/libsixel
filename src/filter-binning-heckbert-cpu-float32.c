@@ -47,7 +47,7 @@ sixel_heckbert_float32_compare(float const *a, float const *b)
 {
     unsigned int channel;
 
-    for (channel = 0U; channel < 3U; ++channel) {
+    for (channel = 0u; channel < 3u; ++channel) {
         if (a[channel] < b[channel]) {
             return -1;
         }
@@ -91,7 +91,7 @@ sixel_heckbert_float32_hash(float const *pixels, unsigned int count,
     unsigned int distinct;
     unsigned int probes;
 
-    if (count < 1024U || sizeof(float) != sizeof(uint32_t)) {
+    if (count < 1024u || sizeof(float) != sizeof(uint32_t)) {
         return NULL;
     }
     one = 1.0f;
@@ -100,11 +100,11 @@ sixel_heckbert_float32_hash(float const *pixels, unsigned int count,
         return NULL;
     }
 
-    limit = count / 4U;
-    if (limit > 32768U) {
-        limit = 32768U;
+    limit = count / 4u;
+    if (limit > 32768u) {
+        limit = 32768u;
     }
-    for (capacity = 1U; capacity < 2U * limit; capacity *= 2U) {
+    for (capacity = 1u; capacity < 2u * limit; capacity *= 2u) {
         /* Keep the slot array at most half full. */
     }
     bins = sixel_allocator_malloc(allocator, limit * sizeof(*bins));
@@ -117,42 +117,42 @@ sixel_heckbert_float32_hash(float const *pixels, unsigned int count,
         return NULL;
     }
 
-    distinct = 0U;
-    for (index = 0U; index < count; ++index) {
-        memcpy(keys, pixels + index * 3U, sizeof(keys));
+    distinct = 0u;
+    for (index = 0u; index < count; ++index) {
+        memcpy(keys, pixels + index * 3u, sizeof(keys));
         /* Preserve the sort's nonfinite rejection and its choice of
          * representative for equal triples containing signed zeros. */
-        if ((keys[0] & 0x7f800000U) == 0x7f800000U ||
-                (keys[1] & 0x7f800000U) == 0x7f800000U ||
-                (keys[2] & 0x7f800000U) == 0x7f800000U ||
-                keys[0] == 0x80000000U || keys[1] == 0x80000000U ||
-                keys[2] == 0x80000000U) {
+        if ((keys[0] & 0x7f800000u) == 0x7f800000u ||
+                (keys[1] & 0x7f800000u) == 0x7f800000u ||
+                (keys[2] & 0x7f800000u) == 0x7f800000u ||
+                keys[0] == 0x80000000u || keys[1] == 0x80000000u ||
+                keys[2] == 0x80000000u) {
             goto fallback;
         }
-        hash = (uint32_t)((uint64_t)keys[0] * 0x9e3779b1U) ^
-               (uint32_t)((uint64_t)keys[1] * 0x85ebca77U) ^
-               (uint32_t)((uint64_t)keys[2] * 0xc2b2ae3dU);
-        hash ^= hash >> 16U;
-        hash = (uint32_t)((uint64_t)hash * 0x7feb352dU);
-        slot = (hash ^ (hash >> 15U)) & (capacity - 1U);
-        for (probes = 0U; probes < 64U; ++probes) {
+        hash = (uint32_t)((uint64_t)keys[0] * 0x9e3779b1u) ^
+               (uint32_t)((uint64_t)keys[1] * 0x85ebca77u) ^
+               (uint32_t)((uint64_t)keys[2] * 0xc2b2ae3du);
+        hash ^= hash >> 16u;
+        hash = (uint32_t)((uint64_t)hash * 0x7feb352du);
+        slot = (hash ^ (hash >> 15u)) & (capacity - 1u);
+        for (probes = 0u; probes < 64u; ++probes) {
             position = slots[slot];
-            if (position == 0U) {
+            if (position == 0u) {
                 if (distinct == limit) {
                     goto fallback;
                 }
                 memcpy(bins[distinct].rgb, keys, sizeof(keys));
-                bins[distinct].weight = 1U;
+                bins[distinct].weight = 1u;
                 slots[slot] = ++distinct;
                 break;
             }
-            if (memcmp(bins[position - 1U].rgb, keys, sizeof(keys)) == 0) {
-                ++bins[position - 1U].weight;
+            if (memcmp(bins[position - 1u].rgb, keys, sizeof(keys)) == 0) {
+                ++bins[position - 1u].weight;
                 break;
             }
-            slot = (slot + 1U) & (capacity - 1U);
+            slot = (slot + 1u) & (capacity - 1u);
         }
-        if (probes == 64U) {
+        if (probes == 64u) {
             goto fallback;
         }
     }
@@ -204,12 +204,12 @@ sixel_heckbert_cpu_float32_histogram(unsigned char const *data,
     histogram->preserve_extended = 1;
     if (data == NULL || !SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) ||
             sixel_helper_compute_depth(pixelformat) != 3 * sizeof(float) ||
-            length == 0U || length % (3U * sizeof(float)) != 0U) {
+            length == 0u || length % (3u * sizeof(float)) != 0u) {
         return SIXEL_BAD_ARGUMENT;
     }
-    count = length / (3U * sizeof(float));
+    count = length / (3u * sizeof(float));
     pixels = (float const *)(void const *)data;
-    for (channel = 0U; channel < 3U; ++channel) {
+    for (channel = 0u; channel < 3u; ++channel) {
         range[channel] = sixel_pixelformat_float_channel_range(
             pixelformat, (int)channel);
     }
@@ -217,13 +217,13 @@ sixel_heckbert_cpu_float32_histogram(unsigned char const *data,
     if (bins != NULL) {
         /* The solver observes lexicographic order when split keys tie. */
         qsort(bins, unique, sizeof(*bins), sixel_heckbert_float32_compare_bins);
-        status = sixel_heckbert_alloc_table(&histogram->table, 3U, unique,
+        status = sixel_heckbert_alloc_table(&histogram->table, 3u, unique,
                                            allocator);
         if (SIXEL_SUCCEEDED(status)) {
-            for (index = 0U; index < unique; ++index) {
+            for (index = 0u; index < unique; ++index) {
                 entry = histogram->table[index];
                 entry->value = bins[index].weight;
-                for (channel = 0U; channel < 3U; ++channel) {
+                for (channel = 0u; channel < 3u; ++channel) {
                     entry->components[channel] =
                         (double)bins[index].rgb[channel] * 255.0 /
                         range[channel];
@@ -248,9 +248,9 @@ sixel_heckbert_cpu_float32_histogram(unsigned char const *data,
     if (sorted == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }
-    for (index = 0U; index < count; ++index) {
-        sorted[index] = pixels + index * 3U;
-        for (channel = 0U; channel < 3U; ++channel) {
+    for (index = 0u; index < count; ++index) {
+        sorted[index] = pixels + index * 3u;
+        for (channel = 0u; channel < 3u; ++channel) {
             if (!isfinite(sorted[index][channel])) {
                 status = SIXEL_BAD_ARGUMENT;
                 goto end;
@@ -258,30 +258,30 @@ sixel_heckbert_cpu_float32_histogram(unsigned char const *data,
         }
     }
     qsort(sorted, count, sizeof(*sorted), sixel_heckbert_float32_compare_refs);
-    unique = 1U;
-    for (index = 1U; index < count; ++index) {
-        if (sixel_heckbert_float32_compare_refs(sorted + index - 1U,
+    unique = 1u;
+    for (index = 1u; index < count; ++index) {
+        if (sixel_heckbert_float32_compare_refs(sorted + index - 1u,
                                                sorted + index) != 0) {
             unique++;
         }
     }
-    status = sixel_heckbert_alloc_table(&histogram->table, 3U, unique,
+    status = sixel_heckbert_alloc_table(&histogram->table, 3u, unique,
                                       allocator);
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    unique = 0U;
+    unique = 0u;
     entry = NULL;
-    for (index = 0U; index < count; ++index) {
-        if (index != 0U &&
-                sixel_heckbert_float32_compare_refs(sorted + index - 1U,
+    for (index = 0u; index < count; ++index) {
+        if (index != 0u &&
+                sixel_heckbert_float32_compare_refs(sorted + index - 1u,
                                                    sorted + index) == 0) {
             entry->value++;
             continue;
         }
         entry = histogram->table[unique++];
-        entry->value = 1U;
-        for (channel = 0U; channel < 3U; ++channel) {
+        entry->value = 1u;
+        for (channel = 0u; channel < 3u; ++channel) {
             entry->components[channel] =
                 (double)sorted[index][channel] * 255.0 / range[channel];
         }

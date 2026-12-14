@@ -656,7 +656,7 @@ sixel_repair_context_audit_owned(sixel_repair_context_t *context,
     gamma_history = context->workspace == SIXEL_COLORSPACE_SRGB &&
         sixel_palette_output_is_gamma(context->transform);
     while (context->tile_y < context->height) {
-        if ((work->pixel_visits & 127U) == 0) {
+        if ((work->pixel_visits & 127u) == 0) {
             if (sixel_encoder_is_cancel_requested(encoder)) {
                 status = SIXEL_INTERRUPTED;
                 goto end;

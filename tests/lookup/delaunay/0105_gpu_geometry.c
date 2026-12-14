@@ -30,7 +30,7 @@ test_delaunay_gpu_geometry(int argc, char **argv)
     memset(&hooks, 0, sizeof(hooks));
     for (i = 0; i < n; ++i) {
         for (c = 0; c < 3; ++c) {
-            state = state * 1664525U + 1013904223U;
+            state = state * 1664525u + 1013904223u;
             palette[i * 3 + c] = (unsigned char)(state >> 24);
             if (kind == 1) palette[i * 3 + c] = 42;
             if (kind == 2) palette[i * 3 + c] =
@@ -43,7 +43,7 @@ test_delaunay_gpu_geometry(int argc, char **argv)
     }
     for (q = 0; q < 2048; ++q) {
         for (c = 0; c < 3; ++c) {
-            state = state * 1664525U + 1013904223U;
+            state = state * 1664525u + 1013904223u;
             pixels[q * 3 + c] = (unsigned char)(state >> 24);
             /* Palette hits, exact pair midpoints, seed boundaries and
              * full-byte random queries sample different walk failures. */

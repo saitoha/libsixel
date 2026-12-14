@@ -51,7 +51,7 @@ typedef struct sixel_body_gpu_emit_params {
 
 /* Keep Metal's column-bucket order in shared memory within Vulkan's
  * 48 KiB workgroup budget. Larger bands use its serial order stage. */
-#define SIXEL_BODY_GROUP_NODES 2048U
+#define SIXEL_BODY_GROUP_NODES 2048u
 
 /* Binding order of encoder-body-vulkan-8bit.glsl. */
 enum {
@@ -259,7 +259,7 @@ sixel_body_gpu_bind_copy(sixel_vk_runtime_t *runtime,
 static uint32_t
 sixel_body_gpu_groups(size_t threads)
 {
-    return (uint32_t)((threads + 255U) / 256U);
+    return (uint32_t)((threads + 255u) / 256u);
 }
 
 /* Span lengths, band ordering and spelling use one schedule. Descriptor
@@ -325,7 +325,7 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
     buffers = context->buffers;
     pixels = (size_t)params->width * params->height;
     pairs = (size_t)params->bands * params->ncolors;
-    occupancy_bytes = pairs * params->words * 4U;
+    occupancy_bytes = pairs * params->words * 4u;
     status = sixel_body_gpu_reserve(runtime, context, BODY_OCCUPANCY,
         occupancy_bytes);
     if (status == SIXEL_OK)
@@ -338,10 +338,10 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
         status = sixel_body_gpu_reserve(runtime, context, BODY_PARAMS,
             sizeof(*params));
     for (t = BODY_COUNTS; t <= BODY_MAP_FIRST && status == SIXEL_OK; ++t)
-        status = sixel_body_gpu_reserve(runtime, context, (int)t, pairs * 4U);
+        status = sixel_body_gpu_reserve(runtime, context, (int)t, pairs * 4u);
     if (status == SIXEL_OK)
         status = sixel_body_gpu_reserve(runtime, context, BODY_FIRST_SEEN,
-            pairs * 4U);
+            pairs * 4u);
     if (status == SIXEL_OK)
         status = sixel_body_gpu_reserve(runtime, context, BODY_NODES, 16);
     if (status == SIXEL_OK)
@@ -387,30 +387,30 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
         sixel_body_gpu_groups(pairs));
     sixel_vk_compute_download_barrier(command);
     sixel_vk_buffer_record_download(command, &buffers[BODY_COUNTS],
-        pairs * 4U);
+        pairs * 4u);
     sixel_vk_buffer_record_download(command, &buffers[BODY_WIDTHS],
-        pairs * 4U);
+        pairs * 4u);
     status = sixel_vk_submission_submit_and_wait(runtime,
         &body_submission, command);
     if (status == SIXEL_OK)
         status = sixel_vk_buffer_invalidate(runtime, &buffers[BODY_COUNTS],
-            pairs * 4U);
+            pairs * 4u);
     if (status == SIXEL_OK)
         status = sixel_vk_buffer_invalidate(runtime, &buffers[BODY_WIDTHS],
-            pairs * 4U);
+            pairs * 4u);
     if (status != SIXEL_OK) return status;
 
     /* Prefix offsets; pairs are band-major, so each band's nodes are
      * contiguous and register-ordered. */
-    if (context->band_first_count < (size_t)params->bands + 1U) {
+    if (context->band_first_count < (size_t)params->bands + 1u) {
         free(context->band_first);
         context->band_first = (uint32_t *)malloc(
-            ((size_t)params->bands + 1U) * sizeof(uint32_t));
+            ((size_t)params->bands + 1u) * sizeof(uint32_t));
         if (context->band_first == NULL) {
             context->band_first_count = 0;
             return SIXEL_BAD_ALLOCATION;
         }
-        context->band_first_count = (size_t)params->bands + 1U;
+        context->band_first_count = (size_t)params->bands + 1u;
     }
     counts = (uint32_t const *)buffers[BODY_COUNTS].mapped;
     widths = (uint32_t const *)buffers[BODY_WIDTHS].mapped;
@@ -420,7 +420,7 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
     map_total = 0;
     for (b = 0; b < params->bands; ++b) {
         context->band_first[b] = (uint32_t)nodes_total;
-        for (t = b * params->ncolors; t < (b + 1U) * params->ncolors; ++t) {
+        for (t = b * params->ncolors; t < (b + 1u) * params->ncolors; ++t) {
             node_first[t] = (uint32_t)nodes_total;
             map_first[t] = (uint32_t)map_total;
             nodes_total += counts[t];
@@ -442,10 +442,10 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
      * each node by its separator, selector, widest gap, and map cells.
      * If a device cannot address the bound, retain the span-only path. */
     gap_bound = request->limited != 0
-        ? 5U * (params->encoded_width / 255U) + 2U : 2U;
-    for (t = params->encoded_width; t > 0; t /= 10U) ++gap_bound;
+        ? 5u * (params->encoded_width / 255u) + 2u : 2u;
+    for (t = params->encoded_width; t > 0; t /= 10u) ++gap_bound;
     byte_bound = params->bands + map_total +
-        nodes_total * (1U + 4U + gap_bound);
+        nodes_total * (1u + 4u + gap_bound);
     /* Spelling is byte-identical to CPU emission. The planner admits it
      * from the device load it shares with the other Vulkan stages. */
     spell = spell_placed && request->registers != NULL &&
@@ -461,38 +461,38 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
         emit.selectors = request->selectors != 0;
         emit.limited = request->limited != 0;
         emit.nodes = (uint32_t)nodes_total;
-        emit.group_limit = params->encoded_width <= 2048U
-            ? SIXEL_BODY_GROUP_NODES : 0U;
+        emit.group_limit = params->encoded_width <= 2048u
+            ? SIXEL_BODY_GROUP_NODES : 0u;
         status = sixel_body_gpu_reserve(runtime, context, BODY_BAND_FIRST,
-            ((size_t)params->bands + 1U) * 4U);
+            ((size_t)params->bands + 1u) * 4u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
-                BODY_REGISTERS, params->ncolors * 4U);
+                BODY_REGISTERS, params->ncolors * 4u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
                 BODY_EMIT_PARAMS, sizeof(emit));
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
-                BODY_LENGTHS, (size_t)nodes_total * 4U);
+                BODY_LENGTHS, (size_t)nodes_total * 4u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
                 BODY_COLUMNS, (size_t)params->bands *
-                (2U * (size_t)params->encoded_width + 1U) * 4U);
+                (2u * (size_t)params->encoded_width + 1u) * 4u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
-                BODY_BITS, (size_t)params->bands * params->words * 4U);
+                BODY_BITS, (size_t)params->bands * params->words * 4u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
-                BODY_SORTED, (size_t)nodes_total * 4U);
+                BODY_SORTED, (size_t)nodes_total * 4u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
-                BODY_ENTRIES, (size_t)nodes_total * 16U);
+                BODY_ENTRIES, (size_t)nodes_total * 16u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
-                BODY_BAND_SIZE, params->bands * 4U);
+                BODY_BAND_SIZE, params->bands * 4u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
-                BODY_BAND_BYTES, ((size_t)params->bands + 1U) * 4U);
+                BODY_BAND_BYTES, ((size_t)params->bands + 1u) * 4u);
         if (status == SIXEL_OK)
             status = sixel_body_gpu_reserve(runtime, context,
                 BODY_BYTES, (size_t)byte_bound);
@@ -502,9 +502,9 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
         direct_copy = sixel_vk_buffer_reserve_host_cached(runtime,
             &buffers[BODY_BYTES_HOST], (size_t)byte_bound) == SIXEL_OK;
         memcpy(buffers[BODY_BAND_FIRST].mapped, context->band_first,
-            ((size_t)params->bands + 1U) * 4U);
+            ((size_t)params->bands + 1u) * 4u);
         memcpy(buffers[BODY_REGISTERS].mapped, request->registers,
-            params->ncolors * 4U);
+            params->ncolors * 4u);
         memcpy(buffers[BODY_EMIT_PARAMS].mapped, &emit, sizeof(emit));
     }
 
@@ -516,16 +516,16 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
         &command);
     if (status != SIXEL_OK) return status;
     sixel_vk_buffer_record_upload(command, &buffers[BODY_NODE_FIRST],
-        pairs * 4U);
+        pairs * 4u);
     sixel_vk_buffer_record_upload(command, &buffers[BODY_MAP_FIRST],
-        pairs * 4U);
+        pairs * 4u);
     sixel_vk_buffer_record_upload(command, &buffers[BODY_PARAMS],
         sizeof(*params));
     if (spell) {
         sixel_vk_buffer_record_upload(command, &buffers[BODY_BAND_FIRST],
-            ((size_t)params->bands + 1U) * 4U);
+            ((size_t)params->bands + 1u) * 4u);
         sixel_vk_buffer_record_upload(command, &buffers[BODY_REGISTERS],
-            params->ncolors * 4U);
+            params->ncolors * 4u);
         sixel_vk_buffer_record_upload(command, &buffers[BODY_EMIT_PARAMS],
             sizeof(emit));
     }
@@ -542,13 +542,13 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
             VK_NULL_HANDLE);
         sixel_vk_compute_download_barrier(command);
         sixel_vk_buffer_record_download(command, &buffers[BODY_BAND_BYTES],
-            ((size_t)params->bands + 1U) * 4U);
+            ((size_t)params->bands + 1u) * 4u);
         if (direct_copy) {
             status = sixel_body_gpu_bind_copy(runtime, context);
             if (status != SIXEL_OK) return status;
             sixel_vk_compute_barrier(command);
             sixel_vk_compute_dispatch(command, &body_copy_stage,
-                sixel_body_gpu_groups(((size_t)byte_bound + 3U) / 4U));
+                sixel_body_gpu_groups(((size_t)byte_bound + 3u) / 4u));
             sixel_vk_compute_download_barrier(command);
         } else {
             sixel_vk_buffer_record_download(command, &buffers[BODY_BYTES],
@@ -563,7 +563,7 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
             sixel_vk_buffer_record_download(command, &buffers[BODY_MAP],
                 (size_t)map_total);
         sixel_vk_buffer_record_download(command, &buffers[BODY_FIRST_SEEN],
-            pairs * 4U);
+            pairs * 4u);
     }
     status = sixel_vk_submission_submit_and_wait(runtime,
         &body_submission, command);
@@ -571,7 +571,7 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
         if (status == SIXEL_OK)
             status = sixel_vk_buffer_invalidate(runtime,
                 &buffers[BODY_BAND_BYTES],
-                ((size_t)params->bands + 1U) * 4U);
+                ((size_t)params->bands + 1u) * 4u);
         if (status != SIXEL_OK) return status;
         band_bytes = (uint32_t const *)buffers[BODY_BAND_BYTES].mapped;
         actual_bytes = band_bytes[params->bands];
@@ -588,7 +588,7 @@ sixel_body_gpu_run_locked(sixel_vk_runtime_t *runtime,
                 (size_t)map_total);
         if (status == SIXEL_OK)
             status = sixel_vk_buffer_invalidate(runtime,
-                &buffers[BODY_FIRST_SEEN], pairs * 4U);
+                &buffers[BODY_FIRST_SEEN], pairs * 4u);
     }
     if (status != SIXEL_OK) return status;
 
@@ -638,14 +638,14 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
     params.offset_top = (uint32_t)request->offset_top;
     params.ncolors = (uint32_t)request->ncolors;
     params.keycolor = request->keycolor;
-    params.words = (params.encoded_width + 31U) / 32U;
-    params.bands = (params.encoded_height + 5U) / 6U;
+    params.words = (params.encoded_width + 31u) / 32u;
+    params.bands = (params.encoded_height + 5u) / 6u;
     params.has_mask = request->mask != NULL;
     pairs = (size_t)params.bands * params.ncolors;
     /* Shader indexing is 32-bit: pixels, pairs and occupancy words. */
     if ((size_t)params.width * params.height > UINT32_MAX ||
             pairs > UINT32_MAX ||
-            pairs * params.words > UINT32_MAX / 4U) {
+            pairs * params.words > UINT32_MAX / 4u) {
         return SIXEL_BAD_INTEGER_OVERFLOW;
     }
     sixel_vk_submission_enter(&body_submission);

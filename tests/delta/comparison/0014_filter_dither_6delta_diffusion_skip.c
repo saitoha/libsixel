@@ -54,7 +54,7 @@ test_filter_0026_filter_dither_6delta_diffusion_skip(int argc, char **argv)
     allocator = NULL;
     dither = NULL;
     indexes = NULL;
-    method_index = 0U;
+    method_index = 0u;
     ok = 0;
     palette[0] = 0u;
     palette[1] = 0u;
@@ -76,7 +76,7 @@ test_filter_0026_filter_dither_6delta_diffusion_skip(int argc, char **argv)
         fprintf(stderr, "allocator setup failed: %04x\n", status);
         goto end;
     }
-    for (method_index = 0U;
+    for (method_index = 0u;
             method_index < sizeof(methods) / sizeof(methods[0]);
             ++method_index) {
         pixel[0] = 130u;

@@ -58,7 +58,7 @@ none_cpu_dither_indexes(sixel_allocator_t *allocator, int method, int scan,
             return 0;
         }
         for (i = 0; i < NONE_POSITIONAL_PIXELS; ++i) {
-            gradient[i] = (unsigned char)(i * 47U);
+            gradient[i] = (unsigned char)(i * 47u);
         }
         dither->bluenoise_gradient_factor_override = 1;
         dither->bluenoise_gradient_factor = 1.25f;
@@ -132,13 +132,13 @@ test_lookup_none_cpu_dither_exact(int argc, char **argv)
                 ? "both" : enabled[1] ? "dotprod" : "i8mm");
     }
 
-    seed = 39U;
+    seed = 39u;
     for (i = 0; i < sizeof(palette); ++i) {
-        seed = seed * 1664525U + 1013904223U;
+        seed = seed * 1664525u + 1013904223u;
         palette[i] = (unsigned char)(seed >> 24);
     }
     for (i = 0; i < sizeof(pixels); ++i) {
-        seed = seed * 1664525U + 1013904223U;
+        seed = seed * 1664525u + 1013904223u;
         pixels[i] = (unsigned char)(seed >> 24);
     }
     if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL,

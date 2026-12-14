@@ -153,7 +153,7 @@ sleep_millis(long millis)
   if (millis <= 0) {
     return;
   }
-  usleep((useconds_t) millis * 1000U);
+  usleep((useconds_t) millis * 1000u);
 # endif
 }
 

@@ -59,12 +59,12 @@ test_blockcull_positional_frame(sixel_allocator_t *allocator, int method,
         if (method == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
             /* Keep the rightmost column and bottom row outside the hint. */
             gradient = sixel_allocator_malloc(allocator,
-                (bc_test_width - 1U) * (bc_test_height - 1U));
+                (bc_test_width - 1u) * (bc_test_height - 1u));
             if (gradient == NULL) goto end;
-            for (i = 0; i < (bc_test_width - 1U) * (bc_test_height - 1U); ++i)
-                gradient[i] = (unsigned char)(i * 47U);
+            for (i = 0; i < (bc_test_width - 1u) * (bc_test_height - 1u); ++i)
+                gradient[i] = (unsigned char)(i * 47u);
             if (sixel_dither_set_bluenoise_gradient_map_hint(dither, gradient,
-                    (bc_test_width - 1U) * (bc_test_height - 1U),
+                    (bc_test_width - 1u) * (bc_test_height - 1u),
                     bc_test_width - 1, bc_test_height - 1) != SIXEL_OK) {
                 goto end;
             }
@@ -76,7 +76,7 @@ test_blockcull_positional_frame(sixel_allocator_t *allocator, int method,
             (unsigned char *)pixels, bc_test_width, bc_test_height);
         if (indexes[pass] == NULL) goto end;
     }
-    if (colors == 256 && indexes[0][bc_test_pixels - 1] != 255U) {
+    if (colors == 256 && indexes[0][bc_test_pixels - 1] != 255u) {
         fprintf(stderr, "fixture did not reach register 255\n");
         goto end;
     }
@@ -145,30 +145,30 @@ test_blockcull_metal_positional_indexes(int argc, char **argv)
         return status == SIXEL_NOT_IMPLEMENTED ? 77 : 1;
     }
 
-    seed = 73U;
+    seed = 73u;
     for (i = 0; i < sizeof(palette) / sizeof(*palette); ++i) {
-        seed = seed * 1664525U + 1013904223U;
+        seed = seed * 1664525u + 1013904223u;
         palette[i] = (float)(seed >> 8) * 0x1p-24f;
     }
     /* A duplicate and fractional queries exercise exact host tie repair. */
-    memcpy(palette + 3, palette, 3U * sizeof(float));
+    memcpy(palette + 3, palette, 3u * sizeof(float));
     for (i = 0; i < sizeof(pixels) / sizeof(*pixels); ++i) {
-        seed = seed * 1664525U + 1013904223U;
+        seed = seed * 1664525u + 1013904223u;
         pixels[i] = (float)(seed >> 8) * 0x1.4p-24f - 0.125f;
     }
     /* Give the final pixel a stable match to the highest byte index. */
-    palette[3U * 255U] = 1.5f;
-    palette[3U * 255U + 1U] = -0.5f;
-    palette[3U * 255U + 2U] = 0.5f;
-    memcpy(pixels + 3U * (bc_test_pixels - 1U), palette + 3U * 255U,
-           3U * sizeof(float));
+    palette[3u * 255u] = 1.5f;
+    palette[3u * 255u + 1u] = -0.5f;
+    palette[3u * 255u + 2u] = 0.5f;
+    memcpy(pixels + 3u * (bc_test_pixels - 1u), palette + 3u * 255u,
+           3u * sizeof(float));
     result = 0;
     for (i = 0; i < sizeof(sizes) / sizeof(*sizes); ++i) {
         /* Overflow the sparse list while keeping a real register 255. */
         if (sizes[i] == 256)
-            for (color = 1; color < 254U; color += 2U)
-                memcpy(palette + 3U * color, palette + 3U * (color - 1U),
-                       3U * sizeof(float));
+            for (color = 1; color < 254u; color += 2u)
+                memcpy(palette + 3u * color, palette + 3u * (color - 1u),
+                       3u * sizeof(float));
         result = test_blockcull_positional_frame(allocator, method, sizes[i],
                                                 palette, pixels);
         if (result != 0) break;

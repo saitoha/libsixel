@@ -51,8 +51,8 @@
 #include "encoder-body-device.h"
 #include "timer.h"
 
-#define SIXEL_ENCODER_CORE_USEC_PER_SECOND 1000000ULL
-#define SIXEL_ENCODER_CORE_USEC_PER_CENTISECOND 10000ULL
+#define SIXEL_ENCODER_CORE_USEC_PER_SECOND 1000000uLL
+#define SIXEL_ENCODER_CORE_USEC_PER_CENTISECOND 10000uLL
 
 static void
 sixel_encoder_core_init_defaults(sixel_output_t *output,
@@ -111,7 +111,7 @@ sixel_encoder_core_init_defaults(sixel_output_t *output,
     output->encoded_width = 0;
     output->encoded_height = 0;
     memset(&output->body_sink, 0, sizeof(output->body_sink));
-    output->ref = 1U;
+    output->ref = 1u;
     output->writer = NULL;
     memset(&output->writer_controls, 0, sizeof(output->writer_controls));
     output->has_8bit_control = 0;
@@ -319,8 +319,8 @@ sixel_output_compute_frame_delay(sixel_output_t *output,
     }
 
     delay->elapsed_usec = 0;
-    delay->target_usec = 0U;
-    delay->remaining_usec = 0U;
+    delay->target_usec = 0u;
+    delay->remaining_usec = 0u;
     if (delay_cs <= 0) {
         return SIXEL_OK;
     }

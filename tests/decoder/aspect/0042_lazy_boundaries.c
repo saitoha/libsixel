@@ -40,7 +40,7 @@ test_decoder_aspect_0042(int argc, char **argv)
         memcpy(stream + sizeof(head) - 1, cases[i].body,
                strlen(cases[i].body) + 1);
         if (test_decoder_aspect_pixels(stream, cases[i].width,
-                cases[i].height, cases[i].pixels, 0U, 0U) != EXIT_SUCCESS) {
+                cases[i].height, cases[i].pixels, 0u, 0u) != EXIT_SUCCESS) {
             fprintf(stderr, "lazy boundary case %zu failed\n", i);
             return EXIT_FAILURE;
         }

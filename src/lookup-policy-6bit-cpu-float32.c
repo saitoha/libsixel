@@ -211,27 +211,27 @@ sixel_lookup_policy_bit6_build_planar32(
     if (ncolors > SIXEL_LOOKUP_POLICY_BIT6_FILTER_MAX_float32) {
         return;
     }
-    for (component = 0U; component < 3U; ++component) {
+    for (component = 0u; component < 3u; ++component) {
         value = object->state_float.weights[component];
         if (!(value >= 0x1p-20f && value <= 0x1p20f)) {
             return;
         }
     }
-    for (index = 0U; index < ncolors * 3U; ++index) {
+    for (index = 0u; index < ncolors * 3u; ++index) {
         value = object->state_float.palette[index];
         if (!(value >= -0x1p40f && value <= 0x1p40f)) {
             return;
         }
     }
     planar32 = (float *)sixel_allocator_malloc(
-        object->state_float.allocator, ncolors * 3U * sizeof(float));
+        object->state_float.allocator, ncolors * 3u * sizeof(float));
     if (planar32 == NULL) {
         return;
     }
-    for (component = 0U; component < 3U; ++component) {
-        for (index = 0U; index < ncolors; ++index) {
+    for (component = 0u; component < 3u; ++component) {
+        for (index = 0u; index < ncolors; ++index) {
             planar32[component * ncolors + index] =
-                object->state_float.palette[index * 3U + component];
+                object->state_float.palette[index * 3u + component];
         }
     }
     object->state_float.planar32 = planar32;
@@ -255,14 +255,14 @@ sixel_lookup_policy_bit6_build_planar(
     }
     ncolors = (size_t)object->state_float.ncolors;
     planar = (double *)sixel_allocator_malloc(object->state_float.allocator,
-                                              ncolors * 3U * sizeof(double));
+                                              ncolors * 3u * sizeof(double));
     if (planar == NULL) {
         return;
     }
-    for (component = 0U; component < 3U; ++component) {
-        for (index = 0U; index < ncolors; ++index) {
+    for (component = 0u; component < 3u; ++component) {
+        for (index = 0u; index < ncolors; ++index) {
             planar[component * ncolors + index] = (double)
-                object->state_float.palette[index * 3U + component];
+                object->state_float.palette[index * 3u + component];
         }
     }
     object->state_float.planar = planar;
@@ -516,8 +516,8 @@ sixel_lookup_policy_bit6_prepare_float_palette(
     float const *float_cursor;
     int expected_float_depth;
 
-    total = 0U;
-    float_payload = 0U;
+    total = 0u;
+    float_payload = 0u;
     index = 0;
     component = 0;
     cursor = NULL;
@@ -560,7 +560,7 @@ sixel_lookup_policy_bit6_prepare_float_palette(
         }
         float_payload = (size_t)object->state_float.ncolors
             * (size_t)expected_float_depth;
-        if (float_payload > 0U) {
+        if (float_payload > 0u) {
             memcpy(cursor, float_cursor, float_payload);
             return SIXEL_OK;
         }
@@ -707,7 +707,7 @@ sixel_lookup_policy_bit6_ref_float32(sixel_lookup_policy_interface_t *policy)
     }
 
     object = sixel_lookup_policy_bit6_from_base_float32(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -718,15 +718,15 @@ sixel_lookup_policy_bit6_unref_float32(sixel_lookup_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_lookup_policy_bit6_from_base_float32(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         sixel_lookup_policy_bit6_reset_state_float32(object);
         allocator = object->allocator;
         object->allocator = NULL;
@@ -896,7 +896,7 @@ sixel_lookup_policy_6bit_float32_new(
 
     memset(object, 0, sizeof(*object));
     object->base.vtbl = &g_sixel_lookup_policy_6bit_float32_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     sixel_allocator_ref(allocator);
     *policy = &object->base;

@@ -34,7 +34,7 @@ test_or_dec_0039(int argc, char **argv)
         goto end;
     }
     if (SIXEL_FAILED(sixel_decoder_decode_pixels(decoder, payload,
-            sizeof(payload) - 1U, &options, &result))) {
+            sizeof(payload) - 1u, &options, &result))) {
         goto end;
     }
     if (result.width != 1 || result.height != 1 ||
@@ -46,7 +46,7 @@ test_or_dec_0039(int argc, char **argv)
     /* Change only P2, keeping the same overlapping paint commands. */
     payload[4] = '1';
     if (SIXEL_FAILED(sixel_decoder_decode_pixels(decoder, payload,
-            sizeof(payload) - 1U, &options, &result))) {
+            sizeof(payload) - 1u, &options, &result))) {
         goto end;
     }
     ok = result.width == 1 && result.height == 1 &&

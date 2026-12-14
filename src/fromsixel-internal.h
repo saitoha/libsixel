@@ -98,13 +98,13 @@ image_buffer_store_pixel(image_buffer_t *image, size_t pos, int color_index)
         return;
     }
 
-    if (depth == 1U) {
+    if (depth == 1u) {
         image->pixels.in_bytes[pos] = (unsigned char)color_index;
-    } else if (depth == 2U) {
+    } else if (depth == 2u) {
         image->pixels.in_shorts[pos] = (unsigned short)color_index;
     } else {  /* rgba */
         color = image->palette[color_index];
-        bytes = image->pixels.in_bytes + pos * 4U;
+        bytes = image->pixels.in_bytes + pos * 4u;
         bytes[0] = (unsigned char)((color >> 16) & 0xff);
         bytes[1] = (unsigned char)((color >> 8) & 0xff);
         bytes[2] = (unsigned char)(color & 0xff);
@@ -141,7 +141,7 @@ image_buffer_fill_span(image_buffer_t *image,
 
     pos = (size_t)image->width * (size_t)y + (size_t)x;
 
-    if (image->depth == 1U) {
+    if (image->depth == 1u) {
         memset(image->pixels.in_bytes + pos, color_index, (size_t)repeat);
     } else {
         for (n = 0; n < repeat; ++n) {

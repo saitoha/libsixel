@@ -188,13 +188,13 @@ heckbert_policy_check(int scenario)
         return 1;
     }
     table = policy_newColorMap(5, 3, allocator);
-    if (table.size == 0U) {
+    if (table.size == 0u) {
         sixel_allocator_unref(allocator);
         return 1;
     }
     table.preserve_extended = 0;
     for (i = 0; i < 5; ++i) {
-        table.table[i]->value = 1U;
+        table.table[i]->value = 1u;
         for (j = 0; j < 3; ++j) {
             table.table[i]->components[j] = 0.0;
         }
@@ -214,7 +214,7 @@ heckbert_policy_check(int scenario)
         table.size = 3;
         table.table[1]->components[0] = 2.0;
         table.table[2]->components[0] = 9.0;
-        table.table[2]->value = 6U;
+        table.table[2]->value = 6u;
         table.preserve_extended = 1;
         method = scenario % 3 == 0 ? SIXEL_REP_CENTER_BOX
             : scenario % 3 == 1 ? SIXEL_REP_AVERAGE_COLORS
@@ -361,7 +361,7 @@ static void *
 bucket_mean_budget_malloc(size_t size)
 {
     policy_bucket_mean_allocation_bytes += size;
-    if (policy_bucket_mean_allocation_bytes > 5U * 1024U * 1024U) {
+    if (policy_bucket_mean_allocation_bytes > 5u * 1024u * 1024u) {
         return NULL;
     }
     return malloc(size);
@@ -371,7 +371,7 @@ static void *
 bucket_mean_budget_calloc(size_t count, size_t size)
 {
     policy_bucket_mean_allocation_bytes += count * size;
-    if (policy_bucket_mean_allocation_bytes > 5U * 1024U * 1024U) {
+    if (policy_bucket_mean_allocation_bytes > 5u * 1024u * 1024u) {
         return NULL;
     }
     return calloc(count, size);
@@ -381,7 +381,7 @@ static void *
 bucket_mean_budget_realloc(void *ptr, size_t size)
 {
     policy_bucket_mean_allocation_bytes += size;
-    if (policy_bucket_mean_allocation_bytes > 5U * 1024U * 1024U) {
+    if (policy_bucket_mean_allocation_bytes > 5u * 1024u * 1024u) {
         return NULL;
     }
     return realloc(ptr, size);
@@ -407,8 +407,8 @@ heckbert_bucket_mean_check(int scenario)
 
     allocator = NULL;
     memset(&table, 0, sizeof(table));
-    depth = scenario == 1 || scenario == 5 ? 4U
-        : scenario == 2 ? 1U : 3U;
+    depth = scenario == 1 || scenario == 5 ? 4u
+        : scenario == 2 ? 1u : 3u;
     policy = scenario == 1 || scenario >= 4 ? SIXEL_LUT_POLICY_5BIT
         : scenario == 3 ? SIXEL_LUT_POLICY_NONE : SIXEL_LUT_POLICY_AUTO;
     /* This oracle checks fractional means within a fixed RGB bucket.
@@ -417,13 +417,13 @@ heckbert_bucket_mean_check(int scenario)
         policy = SIXEL_LUT_POLICY_6BIT;
     }
     reversible = scenario == 4;
-    for (i = 0U; i < 3U; ++i) {
-        for (channel = 0U; channel < depth; ++channel) {
+    for (i = 0u; i < 3u; ++i) {
+        for (channel = 0u; channel < depth; ++channel) {
             pixels[i * depth + channel] = (unsigned char)(reversible
-                ? 49U + i : 26U + (i != 0U) + channel * 8U);
+                ? 49u + i : 26u + (i != 0u) + channel * 8u);
         }
     }
-    policy_bucket_mean_allocation_bytes = 0U;
+    policy_bucket_mean_allocation_bytes = 0u;
     if (SIXEL_FAILED(sixel_allocator_new(&allocator,
             scenario == 5 ? bucket_mean_budget_malloc : NULL,
             scenario == 5 ? bucket_mean_budget_calloc : NULL,
@@ -433,7 +433,7 @@ heckbert_bucket_mean_check(int scenario)
     }
     request = (sixel_heckbert_binning_request_t){
         .data = pixels,
-        .length = 3U * depth,
+        .length = 3u * depth,
         .depth = depth,
         .pixel_stride = depth,
         .pixelformat = SIXEL_PIXELFORMAT_RGB888,
@@ -444,12 +444,12 @@ heckbert_bucket_mean_check(int scenario)
     status = sixel_filter_run_heckbert_binning(&request, &table, allocator,
                                              NULL);
     ok = SIXEL_SUCCEEDED(status) && table.size ==
-        (scenario == 3 ? 2U : 1U);
+        (scenario == 3 ? 2u : 1u);
     if (ok) {
-        for (i = 0U; i < table.size; ++i) {
+        for (i = 0u; i < table.size; ++i) {
             ok = ok && table.table[i]->value ==
-                (scenario == 3 ? i + 1U : 3U);
-            for (channel = 0U; channel < depth; ++channel) {
+                (scenario == 3 ? i + 1u : 3u);
+            for (channel = 0u; channel < depth; ++channel) {
                 expected = reversible ? 51.0 : scenario == 3
                     ? 26.0 + i + channel * 8.0
                     : 80.0 / 3.0 + channel * 8.0;
@@ -482,18 +482,18 @@ heckbert_fractional_axis_check(void)
             NULL))) {
         return 1;
     }
-    table = policy_newColorMap(6U, 3U, allocator);
-    if (table.size != 6U) {
+    table = policy_newColorMap(6u, 3u, allocator);
+    if (table.size != 6u) {
         sixel_allocator_unref(allocator);
         return 1;
     }
-    for (i = 0U; i < 6U; ++i) {
+    for (i = 0u; i < 6u; ++i) {
         table.table[i]->components[0] = values[i];
     }
-    status = policy_sortBoxByAxisBuckets(table, 0U, 6U, 0U,
+    status = policy_sortBoxByAxisBuckets(table, 0u, 6u, 0u,
         NULL, NULL, NULL, keys);
     ok = SIXEL_SUCCEEDED(status);
-    for (i = 0U; i < 6U; ++i) {
+    for (i = 0u; i < 6u; ++i) {
         ok = ok && table.table[i]->components[0] == expected[i];
     }
     sixel_allocator_free(allocator, table.table);
@@ -526,43 +526,43 @@ heckbert_score_avx2_check(int edge)
     }
     memset(entries, 0, sizeof(entries));
     result = 1;
-    for (i = 0U; i < 65U; ++i) {
-        entries[i] = malloc(sizeof(*entries[i]) + 3U * sizeof(double));
+    for (i = 0u; i < 65u; ++i) {
+        entries[i] = malloc(sizeof(*entries[i]) + 3u * sizeof(double));
         if (entries[i] == NULL) {
             goto done;
         }
     }
     table.table = entries;
-    table.size = 65U;
+    table.size = 65u;
     table.preserve_extended = 1;
-    state = 0x8fa3219U;
-    for (run = 0U; run < 200U; ++run) {
-        size = run % 65U;
-        for (j = 0U; j < 4U; ++j) {
-            weights[j] = j == 3U ? 0.0 : (double)(j + 1U) / 7.0;
+    state = 0x8fa3219u;
+    for (run = 0u; run < 200u; ++run) {
+        size = run % 65u;
+        for (j = 0u; j < 4u; ++j) {
+            weights[j] = j == 3u ? 0.0 : (double)(j + 1u) / 7.0;
         }
-        for (i = 0U; i < 65U; ++i) {
-            state = state * 1664525U + 1013904223U;
-            entries[i]->value = edge ? (run % 3U == 0U ? 0U : 1U)
-                : state % 1000U;
-            for (j = 0U; j < 3U; ++j) {
-                state = state * 1664525U + 1013904223U;
+        for (i = 0u; i < 65u; ++i) {
+            state = state * 1664525u + 1013904223u;
+            entries[i]->value = edge ? (run % 3u == 0u ? 0u : 1u)
+                : state % 1000u;
+            for (j = 0u; j < 3u; ++j) {
+                state = state * 1664525u + 1013904223u;
                 entries[i]->components[j] = edge
-                    ? (run % 2U == 0U ? 255.0 : (double)(i % 2U))
+                    ? (run % 2u == 0u ? 255.0 : (double)(i % 2u))
                     : (double)(int32_t)state / 16777216.0;
             }
             entries[i]->components[3] = 0.0;
         }
-        score[0] = policy_sixel_heckbert_box_sse(table, 1U, size, 4U,
+        score[0] = policy_sixel_heckbert_box_sse(table, 1u, size, 4u,
             weights, &cuts[0], &lower[0], children[0]);
-        score[1] = policy_sixel_heckbert_box_sse(table, 1U, size, 3U,
+        score[1] = policy_sixel_heckbert_box_sse(table, 1u, size, 3u,
             weights, &cuts[1], &lower[1], children[1]);
         if (memcmp(&score[0], &score[1], sizeof(double)) != 0
                 || cuts[0] != cuts[1] || lower[0] != lower[1]
                 || memcmp(children[0], children[1], sizeof(children[0]))) {
             goto done;
         }
-        score[1] = policy_sixel_heckbert_box_sse(table, 1U, size, 3U,
+        score[1] = policy_sixel_heckbert_box_sse(table, 1u, size, 3u,
             weights, NULL, NULL, NULL);
         if (memcmp(&score[0], &score[1], sizeof(double)) != 0) {
             goto done;
@@ -570,18 +570,18 @@ heckbert_score_avx2_check(int edge)
     }
     /* No tuple storage is required for an empty box. */
     table.table = NULL;
-    score[0] = policy_sixel_heckbert_box_sse(table, 0U, 0U, 3U,
+    score[0] = policy_sixel_heckbert_box_sse(table, 0u, 0u, 3u,
         weights, &cuts[0], &lower[0], children[0]);
-    score[1] = policy_sixel_heckbert_box_sse(table, 0U, 0U, 3U,
+    score[1] = policy_sixel_heckbert_box_sse(table, 0u, 0u, 3u,
         weights, NULL, NULL, NULL);
-    if (score[0] != 0.0 || score[1] != 0.0 || cuts[0] != 0U
-            || lower[0] != 0U || children[0][0] != 0.0
+    if (score[0] != 0.0 || score[1] != 0.0 || cuts[0] != 0u
+            || lower[0] != 0u || children[0][0] != 0.0
             || children[0][1] != 0.0) {
         goto done;
     }
     result = 0;
 done:
-    for (i = 0U; i < 65U; ++i) {
+    for (i = 0u; i < 65u; ++i) {
         free(entries[i]);
     }
     return result;
@@ -615,65 +615,65 @@ heckbert_bounds_avx2_check(int edge)
     }
     memset(entries, 0, sizeof(entries));
     result = 1;
-    for (i = 0U; i < 65U; ++i) {
-        entries[i] = malloc(sizeof(*entries[i]) + 3U * sizeof(double));
+    for (i = 0u; i < 65u; ++i) {
+        entries[i] = malloc(sizeof(*entries[i]) + 3u * sizeof(double));
         if (entries[i] == NULL) {
             goto done;
         }
     }
     table.table = entries;
-    table.size = 65U;
+    table.size = 65u;
     table.preserve_extended = 0;
-    state = 0xa8541bcU;
-    for (run = 0U; run < 200U; ++run) {
-        size = run % 65U;
-        for (i = 0U; i < 65U; ++i) {
-            state = state * 1664525U + 1013904223U;
-            entries[i]->value = edge ? (i % 2U ? 0U : UINT_MAX)
-                : state % 1000U;
-            for (j = 0U; j < 3U; ++j) {
-                state = state * 1664525U + 1013904223U;
+    state = 0xa8541bcu;
+    for (run = 0u; run < 200u; ++run) {
+        size = run % 65u;
+        for (i = 0u; i < 65u; ++i) {
+            state = state * 1664525u + 1013904223u;
+            entries[i]->value = edge ? (i % 2u ? 0u : UINT_MAX)
+                : state % 1000u;
+            for (j = 0u; j < 3u; ++j) {
+                state = state * 1664525u + 1013904223u;
                 entries[i]->components[j] = edge
-                    ? (run % 2U ? (i % 2U ? -0.0 : 0.0)
-                        : (i % 2U ? 255.0 : (double)UINT_MAX))
+                    ? (run % 2u ? (i % 2u ? -0.0 : 0.0)
+                        : (i % 2u ? 255.0 : (double)UINT_MAX))
                     : (double)state / 1677721.6;
             }
             entries[i]->components[3] = 0.0;
         }
         memset(bins, 0xa5, sizeof(bins));
         low[1][3] = high[1][3] = -1234.0;
-        for (j = 0U; j < 2U; ++j) {
-            policy_findBoxBoundariesAndWeight(table, 4U - j, 1U, size,
+        for (j = 0u; j < 2u; ++j) {
+            policy_findBoxBoundariesAndWeight(table, 4u - j, 1u, size,
                 low[j], high[j], &weight[j], bins[j]);
         }
-        if (memcmp(low[0], low[1], 3U * sizeof(double)) != 0
-                || memcmp(high[0], high[1], 3U * sizeof(double)) != 0
-                || memcmp(bins[0], bins[1], 3U * sizeof(bins[0][0]))
+        if (memcmp(low[0], low[1], 3u * sizeof(double)) != 0
+                || memcmp(high[0], high[1], 3u * sizeof(double)) != 0
+                || memcmp(bins[0], bins[1], 3u * sizeof(bins[0][0]))
                 || weight[0] != weight[1]
                 || low[1][3] != -1234.0 || high[1][3] != -1234.0) {
             goto done;
         }
-        for (i = 0U; i < 256U; ++i) {
-            if (bins[1][3][i] != 0xa5a5a5a5U) {
+        for (i = 0u; i < 256u; ++i) {
+            if (bins[1][3][i] != 0xa5a5a5a5u) {
                 goto done;
             }
         }
         /* Extended coordinates only request bounds, without axis bins. */
-        for (i = 0U; i < 65U; ++i) {
+        for (i = 0u; i < 65u; ++i) {
             entries[i]->components[0] -= 2048.0;
         }
-        for (j = 0U; j < 2U; ++j) {
-            policy_findBoxBoundariesAndWeight(table, 4U - j, 1U, size,
+        for (j = 0u; j < 2u; ++j) {
+            policy_findBoxBoundariesAndWeight(table, 4u - j, 1u, size,
                 low[j], high[j], NULL, NULL);
         }
-        if (memcmp(low[0], low[1], 3U * sizeof(double)) != 0
-                || memcmp(high[0], high[1], 3U * sizeof(double)) != 0) {
+        if (memcmp(low[0], low[1], 3u * sizeof(double)) != 0
+                || memcmp(high[0], high[1], 3u * sizeof(double)) != 0) {
             goto done;
         }
     }
     result = 0;
 done:
-    for (i = 0U; i < 65U; ++i) {
+    for (i = 0u; i < 65u; ++i) {
         free(entries[i]);
     }
     return result;

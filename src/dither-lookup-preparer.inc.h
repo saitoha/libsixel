@@ -194,7 +194,7 @@ dither_lookup_prepare(sixel_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (dither_lookup_preparer_t const *)self;
@@ -209,10 +209,10 @@ dither_lookup_prepare(sixel_lookup_preparer_interface_t const *self,
     lookup = sixel_allocator_calloc(snapshot->allocator, 1, sizeof(*lookup));
     if (lookup == NULL) return SIXEL_BAD_ALLOCATION;
     lookup->iface.vtbl = &frozen_lookup_vtbl;
-    lookup->ref = 1U;
+    lookup->ref = 1u;
     lookup->allocator = snapshot->allocator;
     sixel_allocator_ref(lookup->allocator);
-    memcpy(lookup->palette, entries.entries, request->ncolors * 3U);
+    memcpy(lookup->palette, entries.entries, request->ncolors * 3u);
     /* FHEDT's legacy reuse operation retains an immutable grid. Other old
      * policies can transfer ownership destructively, so this compatibility
      * adapter must not offer them a plan that may still have readers. */
@@ -257,7 +257,7 @@ sixel_dither_lookup_preparers(sixel_dither_t *dither,
     cpu = sixel_allocator_calloc(dither->allocator, 1, sizeof(*cpu));
     if (cpu == NULL) return SIXEL_BAD_ALLOCATION;
     cpu->iface.vtbl = &dither_lookup_vtbl;
-    cpu->ref = 1U;
+    cpu->ref = 1u;
     /* Only scalar option fields are consumed during deferred preparation.
      * Retain diagnostics explicitly; palette and lookup are not borrowed. */
     cpu->snapshot = *dither;

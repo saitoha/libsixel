@@ -52,7 +52,7 @@ rgb_cell_table_size(int bits)
             device, &fixture.other) != SIXEL_OK ||
             fixture.other->vtbl->describe(fixture.other, &view) != SIXEL_OK)
         goto end;
-    ok = view.workspace_size == ((size_t)1U << (bits * 3));
+    ok = view.workspace_size == ((size_t)1u << (bits * 3));
 end:
     gpu_component_close(&fixture);
     if (device != NULL) device->vtbl->unref(device);
@@ -121,11 +121,11 @@ rgb_cell_query(unsigned char *query, unsigned char const *source, int i,
             v = (sixel_bn_mask(x + 13, y + 29) + 1.0f) * 0.5f;
             noise = u + v - 1.0f;
         } else if (method == SIXEL_DIFFUSE_A_DITHER) {
-            phase = (unsigned int)(x + c * 67 + y * 236) * 119U;
-            noise = (float)(phase & 255U) / 128.0f - 1.0f;
+            phase = (unsigned int)(x + c * 67 + y * 236) * 119u;
+            noise = (float)(phase & 255u) / 128.0f - 1.0f;
         } else if (method == SIXEL_DIFFUSE_X_DITHER) {
-            phase = (unsigned int)((x + c * 29) ^ (y * 149)) * 1234U;
-            noise = (float)(phase & 511U) / 256.0f - 1.0f;
+            phase = (unsigned int)((x + c * 29) ^ (y * 149)) * 1234u;
+            noise = (float)(phase & 511u) / 256.0f - 1.0f;
         }
         value = source[c] + (int)(noise * 32.0f);
         query[c] = (unsigned char)(value < 0 ? 0 : value > 255 ? 255 : value);
@@ -254,7 +254,7 @@ test_rgb_cell_gpu(int bits, int observation)
             !hooks.published) return 1;
     if (observation == 3) {
         if (hooks.kernel == 9) return rgb_cell_table_size(bits);
-        return hooks.lookup_table_bytes == ((size_t)1U << (bits * 3)) ? 0 : 1;
+        return hooks.lookup_table_bytes == ((size_t)1u << (bits * 3)) ? 0 : 1;
     }
     if (observation >= 4 && observation <= 11) {
         memcpy(first, output, sizeof(first));
@@ -384,7 +384,7 @@ test_rgb_cell_encode(int bits, int observation)
         sixel_dither_set_optimize_palette(dither, 0);
         dither->gpu_policy = observation == 1 || observation == 4
             ? SIXEL_GPU_POLICY_AUTO : SIXEL_GPU_POLICY_FORCE;
-        dither->gpu_palette_threshold = observation == 4 ? 1000000U : 0U;
+        dither->gpu_palette_threshold = observation == 4 ? 1000000u : 0u;
         /* Hooks select the legacy adapter. Ownership must instead
          * exercise the normal indexed component path without hooks. */
         dither->gpu_test_hooks = reuse ? &hooks : NULL;

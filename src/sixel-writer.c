@@ -247,7 +247,7 @@ sixel_writer_vtbl_ref(sixel_writer_t *self)
     }
 
     storage = sixel_writer_storage_from_interface(self);
-    (void)sixel_atomic_fetch_add_u32(&storage->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&storage->ref, 1u);
 }
 
 static void
@@ -262,8 +262,8 @@ sixel_writer_vtbl_unref(sixel_writer_t *self)
     }
 
     storage = sixel_writer_storage_from_interface(self);
-    previous = sixel_atomic_fetch_sub_u32(&storage->ref, 1U);
-    if (previous != 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&storage->ref, 1u);
+    if (previous != 1u) {
         return;
     }
 
@@ -583,7 +583,7 @@ sixel_writer_factory_new(sixel_allocator_t *allocator, void **object)
 
     memset(storage, 0, sizeof(*storage));
     storage->writer.vtbl = &g_sixel_writer_vtbl;
-    storage->ref = 1U;
+    storage->ref = 1u;
     storage->allocator = allocator;
     status = (SIXELSTATUS)sixel_mutex_init(&storage->mutex);
     if (SIXEL_SUCCEEDED(status)) {

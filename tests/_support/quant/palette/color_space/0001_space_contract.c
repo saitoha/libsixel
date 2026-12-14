@@ -78,7 +78,7 @@ space_wire(int x, int w, int p3, char const *binning, char const *snap)
                 &capture, NULL))) {
         goto end;
     }
-    for (n = 0U; n < sizeof(options) / sizeof(options[0]); ++n) {
+    for (n = 0u; n < sizeof(options) / sizeof(options[0]); ++n) {
         if (SIXEL_FAILED(sixel_encoder_setopt(encoder, options[n].flag,
                 options[n].value))) {
             goto end;

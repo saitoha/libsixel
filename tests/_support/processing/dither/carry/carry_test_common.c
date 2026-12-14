@@ -174,8 +174,8 @@ carry_test_bias(int method)
     if (SIXEL_FAILED(sixel_allocator_new(&allocator,
             NULL, NULL, NULL, NULL))) goto end;
     if (SIXEL_FAILED(sixel_dither_new(&dither, 2, allocator))) goto end;
-    pixels = malloc(512U * 512U * 3U);
-    result = malloc(512U * 512U);
+    pixels = malloc(512u * 512u * 3u);
+    result = malloc(512u * 512u);
     if (pixels == NULL || result == NULL) goto end;
     memset(&request, 0, sizeof(request));
     lookup.vtbl = &carry_test_lookup_vtbl;
@@ -190,7 +190,7 @@ carry_test_bias(int method)
     pass = 1;
     for (tone = 0; tone < 10; ++tone) {
         gray = grays[tone];
-        memset(pixels, gray, 512U * 512U * 3U);
+        memset(pixels, gray, 512u * 512u * 3u);
         status = sixel_dither_carry_apply(&request, carry_test_methods[method]);
         if (SIXEL_FAILED(status)) { pass = 0; break; }
         sum = 0.0;

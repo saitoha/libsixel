@@ -449,7 +449,7 @@ image_buffer_finalize_ormode(image_buffer_t *image)
     width = (size_t)image->width;
     bands = (image->height + 5) / 6;
     max_index = 0u;
-    if (image->depth == 4U && image->ormode_high_planes == NULL) {
+    if (image->depth == 4u && image->ormode_high_planes == NULL) {
         for (x = 0; x < 256; ++x) {
             color = image->palette[x];
             lut[x][0] = (unsigned char)(color >> 16);
@@ -468,7 +468,7 @@ image_buffer_finalize_ormode(image_buffer_t *image)
         }
         for (r = 0; r < rows; ++r) {
             row = ((size_t)band * 6u + (size_t)r) * width;
-            if (high == NULL && image->depth == 1U) {
+            if (high == NULL && image->depth == 1u) {
                 bytes = image->pixels.in_bytes + row;
                 x0 = 0;
 #if SIXEL_DECODER_NEON
@@ -485,7 +485,7 @@ image_buffer_finalize_ormode(image_buffer_t *image)
                     max_index = index > max_index ? index : max_index;
                     bytes[x] = (unsigned char)index;
                 }
-            } else if (high == NULL && image->depth == 4U) {
+            } else if (high == NULL && image->depth == 4u) {
                 bytes = image->pixels.in_bytes + row * 4u;
                 x0 = 0;
 #if SIXEL_DECODER_NEON
@@ -513,10 +513,10 @@ image_buffer_finalize_ormode(image_buffer_t *image)
                         index |= sixel_ormode_gather(high[x], r) << 8;
                     }
                     max_index = index > max_index ? index : max_index;
-                    if (image->depth == 1U) {
+                    if (image->depth == 1u) {
                         image->pixels.in_bytes[row + (size_t)x] =
                             (unsigned char)index;
-                    } else if (image->depth == 2U) {
+                    } else if (image->depth == 2u) {
                         image->pixels.in_shorts[row + (size_t)x] =
                             (unsigned short)index;
                     } else {
@@ -949,7 +949,7 @@ image_buffer_init(
     image->band_height = 0;
     image->band_kept = 0;
     image->pixels.p = (unsigned char *)sixel_allocator_malloc(allocator, size);
-    if (depth == 4U) {
+    if (depth == 4u) {
         image->ncolors = (-1);
     } else {
         image->ncolors = 2;
@@ -961,10 +961,10 @@ image_buffer_init(
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
-    if (depth == 4U) {
-        memset(image->pixels.p, 0U, size);
+    if (depth == 4u) {
+        memset(image->pixels.p, 0u, size);
     } else {
-        if (depth == 1U) {
+        if (depth == 1u) {
             memset(image->pixels.p, bgindex, size);
         } else {  /* 2U */
             for (n = 0; n < width * height; ++n) {
@@ -1195,7 +1195,7 @@ image_buffer_resize(
                        image->pixels.in_bytes + old_stride * (size_t)n,
                        copy_stride);
                 if (stride > copy_stride) {
-                    if (depth == 4U) {  /* rgba */
+                    if (depth == 4u) {  /* rgba */
                         memset(alt_buffer + stride * (size_t)n + copy_stride,
                                0,
                                stride - copy_stride);
@@ -1308,7 +1308,7 @@ image_buffer_prepare_band_block(image_buffer_t *image,
     }
 #ifdef SIXEL_HAVE_DECODER_BAND_GPU
     if ((decode_flags & SIXEL_DECODE_PIXELS_OPTION_GPU_RESIDENT_INTERNAL) !=
-            0U) {
+            0u) {
         image->band_block = (unsigned char *)sixel_allocator_malloc(
             allocator, SIXEL_BANDCOLUMNS_PALETTE_BYTES);
         if (image->band_block != NULL) {
@@ -1809,7 +1809,7 @@ sixel_decode_raw_body(
 #endif  /* SIXEL_ENABLE_THREADS */
 
     trust_raster_size = (decode_flags &
-        SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0U;
+        SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0u;
 
     while (p < p0 + len) {
         switch (context->state) {
@@ -2026,7 +2026,7 @@ sixel_decode_raw_body(
                     image_buffer_prepare_band_block(image, context, allocator,
                                                     decode_flags);
                     status = sixel_decoder_parallel_request_start(
-                        image->depth == 4U ? 1: 0,
+                        image->depth == 4u ? 1: 0,
                         context->ormode,
                         p0,
                         len,
@@ -2088,7 +2088,7 @@ sixel_decode_raw_body(
                     image_buffer_prepare_band_block(image, context, allocator,
                                                     decode_flags);
                     status = sixel_decoder_parallel_request_start(
-                        image->depth == 4U ? 1: 0,
+                        image->depth == 4u ? 1: 0,
                         context->ormode,
                         p0,
                         len,
@@ -2245,7 +2245,7 @@ sixel_decode_raw_body(
                                                         allocator,
                                                         decode_flags);
                         status = sixel_decoder_parallel_request_start(
-                            image->depth == 4U ? 1: 0,
+                            image->depth == 4u ? 1: 0,
                             context->ormode,
                             p0,
                             len,
@@ -3185,7 +3185,7 @@ sixel_decode_image(unsigned char *p, int len, int initial_width,
 
     logger = NULL;
     logger_prepared = 0;
-    i = 0U;
+    i = 0u;
     nparams = body_nparams;
     changing_aspect = 0;
     (void)sixel_timeline_logger_prepare_env(allocator, &logger);
@@ -3254,24 +3254,24 @@ retry:
     }
     image->prescan = plan;
     image->keep_columns = (decode_flags &
-        SIXEL_DECODE_PIXELS_OPTION_BANDCOLUMNS_INTERNAL) != 0U &&
+        SIXEL_DECODE_PIXELS_OPTION_BANDCOLUMNS_INTERNAL) != 0u &&
         depth == 4 && !keep_paint_mask && undither == NULL;
 
     if (transform != NULL) {
         /* Defaults above 255 are all white. A pure transform needs only one
          * evaluation for that repeated source value, not 65,280 callbacks. */
-        for (i = 0U; i < 256U; i++) {
+        for (i = 0u; i < 256u; i++) {
             image->palette[i] =
                 sixel_palette_map_rgb(image->palette[i], transform, 1);
         }
         white = sixel_palette_map_rgb(SIXEL_RGB(255, 255, 255), transform, 1);
-        for (i = 256U; i < SIXEL_PALETTE_MAX_DECODER; i++) {
+        for (i = 256u; i < SIXEL_PALETTE_MAX_DECODER; i++) {
             image->palette[i] = white;
         }
     }
 
     if (body_only) {
-        if (nparams > 0U && body_params == NULL) {
+        if (nparams > 0u && body_params == NULL) {
             sixel_helper_set_additional_message(
                 "sixel_decode_image: DCS q params are null.");
             status = SIXEL_BAD_ARGUMENT;
@@ -3280,7 +3280,7 @@ retry:
         if (nparams > DECSIXEL_PARAMS_MAX) {
             nparams = DECSIXEL_PARAMS_MAX;
         }
-        for (i = 0U; i < nparams; i++) {
+        for (i = 0u; i < nparams; i++) {
             if (body_params[i] < 0) {
                 sixel_helper_set_additional_message(
                     "sixel_decode_image: DCS q parameter is negative.");
@@ -3426,7 +3426,7 @@ static SIXELSTATUS sixel_decode_raw_with_options_internal(
     int alloc_size;
 
     if (result_flags != NULL) {
-        *result_flags = 0U;
+        *result_flags = 0u;
     }
     if (paint_mask != NULL) {
         *paint_mask = NULL;
@@ -3471,7 +3471,7 @@ static SIXELSTATUS sixel_decode_raw_with_options_internal(
                                 1,         /* initial_height */
                                 1,         /* depth */
                                 paint_mask != NULL, image, &context, allocator,
-                                decode_flags, NULL, 0, NULL, 0U, transform,
+                                decode_flags, NULL, 0, NULL, 0u, transform,
                                 NULL);
     if (SIXEL_FAILED(status)) {
         goto error;
@@ -3511,7 +3511,7 @@ static SIXELSTATUS sixel_decode_raw_with_options_internal(
     if (result_flags != NULL && context.painted_outside_raster) {
         *result_flags |= SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER;
         if ((decode_flags &
-                SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0U) {
+                SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0u) {
             *result_flags |= SIXEL_DECODE_PIXELS_RESULT_CLIPPED_TO_RASTER;
         }
     }
@@ -3605,7 +3605,7 @@ sixel_decode_raw(
 {
     return sixel_decode_raw_with_options(p,
                                          len,
-                                         0U,
+                                         0u,
                                          pixels,
                                          pwidth,
                                          pheight,
@@ -3696,7 +3696,7 @@ sixel_decode_kundither_fast4_with_options(unsigned char *p,
     rgba_pixels = NULL;
     memset(&undither, 0, sizeof(undither));
     if (result_flags != NULL) {
-        *result_flags = 0U;
+        *result_flags = 0u;
     }
 
     if (p == NULL || len <= 0 || pixels == NULL ||
@@ -3741,7 +3741,8 @@ sixel_decode_kundither_fast4_with_options(unsigned char *p,
     undither.allocator = allocator;
 
     status = sixel_decode_image(p, len, 1, 1, 1, 0, image, &context, allocator,
-                                decode_flags, &undither, 0, NULL, 0U, NULL, NULL);
+                                decode_flags, &undither, 0, NULL, 0u, NULL,
+                                NULL);
     if (SIXEL_FAILED(status)) {
         goto end;
     }
@@ -3751,7 +3752,7 @@ sixel_decode_kundither_fast4_with_options(unsigned char *p,
     if (result_flags != NULL && context.painted_outside_raster) {
         *result_flags |= SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER;
         if ((decode_flags &
-                SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0U) {
+                SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0u) {
             *result_flags |= SIXEL_DECODE_PIXELS_RESULT_CLIPPED_TO_RASTER;
         }
     }
@@ -3798,12 +3799,12 @@ sixel_decode_kundither_fast4_with_options(unsigned char *p,
     if (context.changing_aspect) {
         /* Use the ordinary row filter over the complete device image.
          * It cannot start reconstruction workers, even for large rasters. */
-        if ((size_t)image->width > SIZE_MAX / (size_t)image->height / 3U) {
+        if ((size_t)image->width > SIZE_MAX / (size_t)image->height / 3u) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
         }
         rgb_pixels = sixel_allocator_malloc(allocator,
-            (size_t)image->width * image->height * 3U);
+            (size_t)image->width * image->height * 3u);
         if (rgb_pixels == NULL) {
             status = SIXEL_BAD_ALLOCATION;
             goto end;
@@ -3914,8 +3915,8 @@ sixel_decode_wide(
     status = sixel_decode_image(p, len, 1, /* initial width */
                                 1,         /* initial height */
                                 2,         /* depth */
-                                0, image, &context, allocator, 0U, NULL, 0,
-                                NULL, 0U, NULL, NULL);
+                                0, image, &context, allocator, 0u, NULL, 0,
+                                NULL, 0u, NULL, NULL);
     if (SIXEL_FAILED(status)) {
         goto error;
     }
@@ -4290,7 +4291,7 @@ sixel_sequence_decode_packet(unsigned char const *packet, int len,
             len, canvas, context, allocator, NULL, 0,
             SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE, NULL);
     }
-    image = sixel_allocator_calloc(allocator, 1U, sizeof(*image));
+    image = sixel_allocator_calloc(allocator, 1u, sizeof(*image));
     if (image == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }
@@ -4312,11 +4313,11 @@ sixel_sequence_decode_packet(unsigned char const *packet, int len,
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    size = (size_t)state->width * state->height * 4U;
-    for (pos = 0; pos < size; pos += 4U) {
-        if (image->pixels.in_bytes[pos + 3U] != 0) {
+    size = (size_t)state->width * state->height * 4u;
+    for (pos = 0; pos < size; pos += 4u) {
+        if (image->pixels.in_bytes[pos + 3u] != 0) {
             memcpy(canvas->pixels.in_bytes + pos,
-                   image->pixels.in_bytes + pos, 4U);
+                   image->pixels.in_bytes + pos, 4u);
         }
     }
     memcpy(canvas->palette, image->palette, sizeof(canvas->palette));
@@ -4383,7 +4384,7 @@ sixel_sequence_prepare_patch(sixel_sequence_decoder_t *d,
     /* Indexed holes are ignored through the mask; do not clear their data. */
     if (depth == 4) {
         memset(patch->pixels.p, 0,
-            (size_t)patch->width * patch->height * 4U);
+            (size_t)patch->width * patch->height * 4u);
     } else {
         memset(patch->paint_mask, 0, (size_t)patch->width * patch->height);
     }
@@ -4490,9 +4491,9 @@ retry:
         mask = patch->paint_mask + row;
         first = memchr(mask, 0xff, (size_t)patch->width);
         dest = d->image.pixels.in_bytes +
-            (size_t)y * d->state.width * 4U;
+            (size_t)y * d->state.width * 4u;
         if (d->state.clear) {
-            memset(dest, 0, (size_t)d->state.width * 4U);
+            memset(dest, 0, (size_t)d->state.width * 4u);
         }
         if (first == NULL) {
             continue;
@@ -4535,14 +4536,14 @@ exact:
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    size = (size_t)d->state.width * d->state.height * 4U;
+    size = (size_t)d->state.width * d->state.height * 4u;
     if (d->state.clear) {
         memset(d->image.pixels.p, 0, size);
     }
-    for (pos = 0; pos < size; pos += 4U) {
-        if (patch->pixels.in_bytes[pos + 3U]) {
+    for (pos = 0; pos < size; pos += 4u) {
+        if (patch->pixels.in_bytes[pos + 3u]) {
             memcpy(d->image.pixels.in_bytes + pos,
-                patch->pixels.in_bytes + pos, 4U);
+                patch->pixels.in_bytes + pos, 4u);
         }
     }
 commit_palette:
@@ -4569,7 +4570,7 @@ sixel_sequence_open(sixel_sequence_decoder_t **decoder,
 
     if (decoder == NULL) { return SIXEL_BAD_ARGUMENT; }
     *decoder = NULL;
-    if (data == NULL || size == 0U || size > INT_MAX) {
+    if (data == NULL || size == 0u || size > INT_MAX) {
         return SIXEL_BAD_INPUT;
     }
     if (allocator == NULL) {
@@ -4578,7 +4579,7 @@ sixel_sequence_open(sixel_sequence_decoder_t **decoder,
     } else {
         sixel_allocator_ref(allocator);
     }
-    d = sixel_allocator_calloc(allocator, 1U, sizeof(*d));
+    d = sixel_allocator_calloc(allocator, 1u, sizeof(*d));
     if (d == NULL) {
         sixel_allocator_unref(allocator);
         return SIXEL_BAD_ALLOCATION;
@@ -4638,7 +4639,7 @@ sixel_sequence_next(sixel_sequence_decoder_t *d,
             || *p == '\r' || *p == '\n')) {
         ++p;
     }
-    if (p == d->end && d->passes != 0U) {
+    if (p == d->end && d->passes != 0u) {
         d->cursor = p;
         *byte_end = (size_t)(p - d->data);
         return SIXEL_FALSE;
@@ -4660,7 +4661,7 @@ sixel_sequence_next(sixel_sequence_decoder_t *d,
         p += 3;
     } else if (d->anchored) {
         if (d->end - p < 2 || p[0] != 0x1b
-                || p[1] != (d->passes == 0U ? '7' : '8')) {
+                || p[1] != (d->passes == 0u ? '7' : '8')) {
             goto failure;
         }
         p += 2;
@@ -4675,7 +4676,7 @@ sixel_sequence_next(sixel_sequence_decoder_t *d,
     }
     if (d->image.pixels.p == NULL) {
         if ((size_t)d->state.width >
-                SIZE_MAX / (size_t)d->state.height / 4U) {
+                SIZE_MAX / (size_t)d->state.height / 4u) {
             status = SIXEL_BAD_INPUT;
             goto failure;
         }
@@ -4701,7 +4702,7 @@ sixel_sequence_next(sixel_sequence_decoder_t *d,
      * are flattened against the assessment background after composition. */
     if (d->state.clear) {
         memset(d->image.pixels.p, 0,
-            (size_t)d->state.width * (size_t)d->state.height * 4U);
+            (size_t)d->state.width * (size_t)d->state.height * 4u);
     }
     parser_context_init(&context);
     context.sequence = 1;
@@ -4746,13 +4747,13 @@ sixel_decode_sequence_mapped_exact(unsigned char const *data, size_t size,
     *pixels = NULL;
     *width = 0;
     *height = 0;
-    *flags = 0U;
-    *passes = 0U;
-    if (data == NULL || size == 0U || size > INT_MAX) {
+    *flags = 0u;
+    *passes = 0u;
+    if (data == NULL || size == 0u || size > INT_MAX) {
         return SIXEL_BAD_INPUT;
     }
-    image = sixel_allocator_calloc(allocator, 1U, sizeof(*image));
-    state = sixel_allocator_calloc(allocator, 1U, sizeof(*state));
+    image = sixel_allocator_calloc(allocator, 1u, sizeof(*image));
+    state = sixel_allocator_calloc(allocator, 1u, sizeof(*state));
     status = SIXEL_BAD_ALLOCATION;
     if (image == NULL || state == NULL) {
         goto end;
@@ -4774,7 +4775,7 @@ sixel_decode_sequence_mapped_exact(unsigned char const *data, size_t size,
         status = SIXEL_BAD_INPUT;
         if (anchored) {
             if (end - p < 2 || p[0] != 0x1b ||
-                    p[1] != (*passes == 0U ? '7' : '8')) {
+                    p[1] != (*passes == 0u ? '7' : '8')) {
                 goto end;
             }
             p += 2;
@@ -4786,7 +4787,7 @@ sixel_decode_sequence_mapped_exact(unsigned char const *data, size_t size,
         }
         if (image->pixels.p == NULL) {
             if ((size_t)state->width >
-                    SIZE_MAX / (size_t)state->height / 4U) {
+                    SIZE_MAX / (size_t)state->height / 4u) {
                 status = SIXEL_BAD_INPUT;
                 goto end;
             }
@@ -4808,7 +4809,7 @@ sixel_decode_sequence_mapped_exact(unsigned char const *data, size_t size,
         ++*passes;
     }
     status = SIXEL_BAD_INPUT;
-    if (*passes == 0U) {
+    if (*passes == 0u) {
         goto end;
     }
     *width = state->width;
@@ -4827,7 +4828,7 @@ end:
     sixel_allocator_free(allocator, image);
     sixel_allocator_free(allocator, state);
     if (SIXEL_FAILED(status)) {
-        *passes = 0U;
+        *passes = 0u;
         sixel_helper_set_additional_message(
             "multi-pass input requires complete fixed-raster P2=1 SIXEL "
             "packets with defined colors and valid anchor framing.");
@@ -4853,7 +4854,7 @@ sixel_decode_sequence_mapped(unsigned char const *data, size_t size,
     *height = 0;
     *flags = 0;
     if (passes != NULL) {
-        *passes = 0U;
+        *passes = 0u;
     }
     status = sixel_sequence_open(&d, data, size, 0, allocator);
     if (SIXEL_FAILED(status)) {
@@ -4898,7 +4899,7 @@ sixel_decode_direct_prescanned(
     int n;
 
     if (result_flags != NULL) {
-        *result_flags = 0U;
+        *result_flags = 0u;
     }
     if (pixels != NULL) {
         *pixels = NULL;
@@ -4935,7 +4936,7 @@ sixel_decode_direct_prescanned(
     image->pixels.p = NULL;
     image->paint_mask = NULL;
 
-    status = sixel_decode_image(p, len, 1, 1, 4U, 0, image, &context, allocator,
+    status = sixel_decode_image(p, len, 1, 1, 4u, 0, image, &context, allocator,
                                 decode_flags, NULL, body_only, body_params,
                                 body_nparams, transform, plan);
     if (SIXEL_FAILED(status)) {
@@ -4947,7 +4948,7 @@ sixel_decode_direct_prescanned(
     if (result_flags != NULL && context.painted_outside_raster) {
         *result_flags |= SIXEL_DECODE_PIXELS_RESULT_PAINT_OUTSIDE_RASTER;
         if ((decode_flags &
-                SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0U) {
+                SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0u) {
             *result_flags |= SIXEL_DECODE_PIXELS_RESULT_CLIPPED_TO_RASTER;
         }
     }
@@ -5051,7 +5052,7 @@ sixel_decode_direct_with_options(
     unsigned int        *result_flags,
     sixel_allocator_t   *allocator)
 {
-    return sixel_decode_direct_mapped(p, len, decode_flags, NULL, 0, NULL, 0U,
+    return sixel_decode_direct_mapped(p, len, decode_flags, NULL, 0, NULL, 0u,
                                       pixels, pwidth, pheight, palette, ncolors,
                                       result_flags, allocator);
 }
@@ -5088,7 +5089,7 @@ sixel_decode_direct(
 {
     return sixel_decode_direct_with_options(p,
                                             len,
-                                            0U,
+                                            0u,
                                             pixels,
                                             pwidth,
                                             pheight,
@@ -5121,7 +5122,7 @@ sixel_decode(unsigned char              /* in */   *p,
     raw_pixels = NULL;
     raw_palette = NULL;
     legacy_palette = NULL;
-    palette_bytes = 0U;
+    palette_bytes = 0u;
 
     if (p == NULL || pixels == NULL || pwidth == NULL ||
             pheight == NULL || palette == NULL || ncolors == NULL) {
@@ -5166,8 +5167,8 @@ sixel_decode(unsigned char              /* in */   *p,
         status = SIXEL_BAD_INPUT;
         goto end;
     }
-    palette_bytes = (size_t)*ncolors * 3U;
-    if (palette_bytes / 3U != (size_t)*ncolors) {
+    palette_bytes = (size_t)*ncolors * 3u;
+    if (palette_bytes / 3u != (size_t)*ncolors) {
         status = SIXEL_BAD_INTEGER_OVERFLOW;
         goto end;
     }

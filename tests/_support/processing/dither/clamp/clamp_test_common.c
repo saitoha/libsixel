@@ -86,7 +86,7 @@ clamp_test_numeric(int scenario)
         SIXEL_PIXELFORMAT_RGBFLOAT32, policy, threshold, allocator);
     ok = SIXEL_SUCCEEDED(status);
     if (ok) {
-        status = sixel_dither_clamp_pixel(&clamp, 0U, pixel);
+        status = sixel_dither_clamp_pixel(&clamp, 0u, pixel);
         ok = SIXEL_SUCCEEDED(status);
         for (n = 0; n < 3; ++n) {
             if (!isfinite(pixel[n]) ||
@@ -116,9 +116,9 @@ clamp_lookup_pixel(sixel_lookup_policy_interface_t const *base,
     clamp_lookup_t const *lookup;
 
     lookup = (clamp_lookup_t const *)base;
-    memcpy(lookup->last, pixel, 3U * sizeof(float));
+    memcpy(lookup->last, pixel, 3u * sizeof(float));
     if (lookup->seen != NULL && *lookup->calls < 4) {
-        memcpy(lookup->seen + *lookup->calls * 3, pixel, 3U * sizeof(float));
+        memcpy(lookup->seen + *lookup->calls * 3, pixel, 3u * sizeof(float));
     }
     ++*lookup->calls;
     return 0;
@@ -419,7 +419,7 @@ clamp_test_keep(int method)
         memset(pixels, 130, sizeof(pixels));
         sixel_dither_set_pipeline_accumulation_buffer_hint(dither,
             retained, sizeof(retained), valid, sizeof(valid),
-            2, 1, 0, 0, 2, 1, 0, 1, 0U,
+            2, 1, 0, 0, 2, 1, 0, 1, 0u,
             mode ? SIXEL_6DELTA_ERROR_DIFFUSE : SIXEL_6DELTA_ERROR_SKIP);
         indexes = sixel_dither_apply_palette(dither, pixels, 2, 1);
         if (indexes == NULL) {

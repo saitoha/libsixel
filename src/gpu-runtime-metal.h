@@ -19,7 +19,7 @@ sixel_gpu_metal_buffer(sixel_gpu_device_interface_t *device,
 static inline int
 sixel_gpu_metal_blockcull_width(NSUInteger lanes)
 {
-    return lanes == 8U || lanes == 16U || lanes == 32U;
+    return lanes == 8u || lanes == 16u || lanes == 32u;
 }
 
 #if __has_include(<Metal/MTLResidencySet.h>)

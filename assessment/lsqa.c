@@ -3696,7 +3696,7 @@ main(int argc, char **argv)
     reference_precision = LSQA_COMPARE_PRECISION_8BIT;
     target_colorspace = SIXEL_COLORSPACE_SRGB;
     target_precision = LSQA_COMPARE_PRECISION_8BIT;
-    input_passes = 0U;
+    input_passes = 0u;
 
 #if defined(_WIN32)
     /* JSON and piped image input must retain their serialized bytes. */

@@ -153,10 +153,10 @@ sampling_wire(int space, int p3, char const *mode, char const *precision,
     /* Stride two selects indices 0 and 2, one of each color. The full
      * frame has four of each, so either policy has the same X centroid.
      * Membership itself is protected by sampling_copy(). */
-    for (n = 0U; n < 8U; ++n) {
-        pixels[n * 3U] = (n % 4U < 2U) ? 2.0f : -.25f;
-        pixels[n * 3U + 1U] = .1f;
-        pixels[n * 3U + 2U] = .1f;
+    for (n = 0u; n < 8u; ++n) {
+        pixels[n * 3u] = (n % 4u < 2u) ? 2.0f : -.25f;
+        pixels[n * 3u + 1u] = .1f;
+        pixels[n * 3u + 2u] = .1f;
     }
     wire = color_palette_space[space].wire[p3];
     snprintf(expected, sizeof(expected), "#0;2;%u;%u;%u#",
@@ -166,7 +166,7 @@ sampling_wire(int space, int p3, char const *mode, char const *precision,
                 &capture, NULL))) {
         goto end;
     }
-    for (n = 0U; n < sizeof(options) / sizeof(options[0]); ++n) {
+    for (n = 0u; n < sizeof(options) / sizeof(options[0]); ++n) {
         if (SIXEL_FAILED(sixel_encoder_setopt(encoder, options[n].flag,
                 options[n].value))) {
             goto end;
@@ -199,7 +199,7 @@ sampling_wire(int space, int p3, char const *mode, char const *precision,
     status = sixel_encoder_encode_frame(encoder, frame, output);
     diagnostic = (sixel_dither_t *)encoder->diagnostic_dither;
     if (failure) {
-        ok = status == SIXEL_RUNTIME_ERROR && capture.size == 0U;
+        ok = status == SIXEL_RUNTIME_ERROR && capture.size == 0u;
     } else if (byte) {
         ok = SIXEL_SUCCEEDED(status) && diagnostic != NULL &&
             diagnostic->use_rgb101_palette == 0 &&

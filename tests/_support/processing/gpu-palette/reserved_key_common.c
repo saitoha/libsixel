@@ -52,7 +52,7 @@ test_reserved_key_case(int lookup, int method)
     dither->bluenoise_phase_y = 52;
     sixel_dither_set_pipeline_accumulation_buffer_hint(dither,
         retained, sizeof(retained), valid, sizeof(valid),
-        1, 1, 0, 0, 1, 1, 2, 1, 8U, SIXEL_6DELTA_ERROR_DIFFUSE);
+        1, 1, 0, 0, 1, 1, 2, 1, 8u, SIXEL_6DELTA_ERROR_DIFFUSE);
     sixel_dither_set_pipeline_accumulation_result_enabled(dither, 1);
 
     /* Black source: the reserved black slot would win if admitted.
@@ -63,7 +63,7 @@ test_reserved_key_case(int lookup, int method)
     mask = sixel_dither_get_pipeline_accumulation_result_mask(
         dither, &mask_size);
     if (indexes == NULL || indexes[0] != 0 || mask == NULL ||
-            mask_size != 1U || mask[0] != 0) {
+            mask_size != 1u || mask[0] != 0) {
         fprintf(stderr, "reserved key entered GPU lookup %d/%d\n",
             lookup, method);
         goto end;

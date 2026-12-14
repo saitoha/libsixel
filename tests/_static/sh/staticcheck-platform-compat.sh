@@ -288,7 +288,7 @@ require_fixed '#elif defined(_WIN32) && !defined(__CYGWIN__) && !defined(__MSYS_
 require_fixed 'GetEnvironmentVariableA(name, NULL, 0)' src/compat_stub.c
 require_fixed 'SetEnvironmentVariableA(name, value)' src/compat_stub.c
 require_fixed 'GetConsoleMode((HANDLE)handle, &mode)' src/compat_stub.c
-require_fixed 'const ULONGLONG epoch_offset = 116444736000000000ULL;' src/compat_stub.c
+require_fixed 'const ULONGLONG epoch_offset = 116444736000000000uLL;' src/compat_stub.c
 
 require_fixed 'sixel_msvc_mode=no' configure.ac
 require_fixed 'AC_PROG_CC' configure.ac

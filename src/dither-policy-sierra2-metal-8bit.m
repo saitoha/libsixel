@@ -90,9 +90,9 @@ sixel_sierra2_metal_8bit_prepare_residuals(int width, int height)
 
     if (@available(macOS 15.0, iOS 18.0, *)) {
         if (width < 1 || height < 1 || (size_t)width >
-                (64U * 1024U * 1024U) / (24U * (size_t)height))
+                (64u * 1024u * 1024u) / (24u * (size_t)height))
             return 0;
-        bytes = (size_t)width * (size_t)height * 12U;
+        bytes = (size_t)width * (size_t)height * 12u;
         ready = 0;
         (void)pthread_mutex_lock(&sierra2_gpu_scratch_gate);
         if (sierra2_gpu_first_residency == nil &&
@@ -158,7 +158,7 @@ static void sierra2_gpu_recycle(sierra2_gpu_plan_t *plan)
     bytes = 0;
     for (i = 0; i < 19; ++i)
         bytes += [plan->buffers[i] length];
-    if (plan->queue == nil || bytes > 128U * 1024U * 1024U)
+    if (plan->queue == nil || bytes > 128u * 1024u * 1024u)
         return;
     (void)pthread_mutex_lock(&sierra2_gpu_scratch_gate);
     /* Fill an empty slot first. Replacing a held bundle while another slot
@@ -317,7 +317,7 @@ sierra2_gpu_compile(id<MTLDevice> device,
                 goto end;
             if (inline_lookup && i >= view->build_pass_count &&
                     i < view->build_pass_count + 2 &&
-                    [pipeline maxTotalThreadsPerThreadgroup] < 32U) {
+                    [pipeline maxTotalThreadsPerThreadgroup] < 32u) {
                 [pipeline release];
                 goto end;
             }
@@ -611,15 +611,15 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
     retained_rgb = plan->buffers[9];
     retained_valid = plan->buffers[10];
     params.retained_stride = params.width;
-    params.retained_x = params.retained_y = 0U;
+    params.retained_x = params.retained_y = 0u;
     in_place = 0;
     if (params.delta) {
         status = sixel_retained_read_get_gpu_view(request->baseline,
             plan->device, &retained);
         if (status == SIXEL_OK &&
                 (uint64_t)retained.valid_stride * retained.description.height
-                    <= UINT32_MAX / 3U &&
-                retained.rgb_stride == retained.valid_stride * 3U) {
+                    <= UINT32_MAX / 3u &&
+                retained.rgb_stride == retained.valid_stride * 3u) {
             /* Resolve holds a read lease on the full Metal history canvas. */
             retained_rgb = sixel_gpu_metal_buffer(plan->device, retained.rgb);
             retained_valid = sixel_gpu_metal_buffer(plan->device,
@@ -658,7 +658,7 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
     commands = nil;
     workspace = nil;
     prefix = nil;
-    input_bytes = 0U;
+    input_bytes = 0u;
     memset(&binding_view, 0, sizeof(binding_view));
     if (mode != 2) {
         status = plan->lookup->vtbl->begin(plan->lookup, &binding);
@@ -695,25 +695,25 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
         goto end;
     }
     if (mode != 2) {
-        borrowed = 0U;
+        borrowed = 0u;
         prefix = sixel_frame_get_metal_input(request->source, source.pixels);
         if (prefix != nil && [prefix device] == [commands device] &&
-                [prefix length] >= pixels * 3U) {
+                [prefix length] >= pixels * 3u) {
             [prefix retain];
-            borrowed = pixels * 3U;
+            borrowed = pixels * 3u;
         } else {
             /* Keep the mask independent and stage only partial RGB pages. */
             prefix = sixel_gpu_metal_borrow_pages([commands device],
-                source.pixels, pixels * 3U, 3U, &borrowed);
+                source.pixels, pixels * 3u, 3u, &borrowed);
         }
-        params.source_split = (uint32_t)(borrowed / 3U);
-        input_bytes = pixels * 3U - borrowed;
-        if (input_bytes != 0U)
+        params.source_split = (uint32_t)(borrowed / 3u);
+        input_bytes = pixels * 3u - borrowed;
+        if (input_bytes != 0u)
             memcpy([plan->buffers[0] contents], source.pixels + borrowed,
                    input_bytes);
     }
     ncolors = params.ncolors;
-    if (binding_view.needs_build && plan->view.build_pass_count != 0U) {
+    if (binding_view.needs_build && plan->view.build_pass_count != 0u) {
         encoder = [commands computeCommandEncoder];
         if (encoder == nil) {
             status = SIXEL_BAD_ALLOCATION;
@@ -739,7 +739,7 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
     /* Point dispatches share a serial encoder. Batch lookup still
      * ends each stage before handing the query plane to another encoder. */
     encoder = nil;
-    for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9U : 10U); ++i) {
+    for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9u : 10u); ++i) {
         pipeline = plan->pipelines[plan->view.build_pass_count +
                                    (i == 0   ? 0
                                     : i == 9 ? (mode == 0   ? 2
@@ -777,8 +777,8 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
                     [encoder setBuffer:plan->buffers[11] offset:0 atIndex:20];
                     [encoder setBuffer:plan->buffers[15] offset:0 atIndex:21];
                 }
-                if (i < 9U) {
-                    [encoder setBuffer:input_bytes == 0U && prefix != nil
+                if (i < 9u) {
+                    [encoder setBuffer:input_bytes == 0u && prefix != nil
                         ? prefix : plan->buffers[0] offset:0 atIndex:19];
                 }
             }
@@ -793,9 +793,9 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
                 threads = 128;
             if (plan->inline_lookup && i < 9) {
                 /* Full SIMD groups participate even at the image edge. */
-                threads -= threads % 32U;
+                threads -= threads % 32u;
                 [encoder dispatchThreadgroups:
-                    MTLSizeMake((count - 1U) / threads + 1U, 1, 1)
+                    MTLSizeMake((count - 1u) / threads + 1u, 1, 1)
                     threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
             } else {
                 [encoder dispatchThreads:MTLSizeMake(count, 1, 1)
@@ -814,7 +814,7 @@ sierra2_gpu_run_impl(sierra2_gpu_plan_t *plan,
     }
     [encoder endEncoding];
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
-    submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+    submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
     [commands commit];
     [commands waitUntilCompleted];
     if (trace_wait) {
@@ -1173,7 +1173,7 @@ static SIXELSTATUS sierra2_gpu_prepare_impl(
     memset(lengths, 0, sizeof(lengths));
     lengths[0] = pixels * 3;
     lengths[1] = plan->view.palette_size;
-    lengths[2] = lengths[3] = pixels * 12U;
+    lengths[2] = lengths[3] = pixels * 12u;
     lengths[18] = 1024 * sizeof(uint32_t);
     lengths[5] = sizeof(phase);
     lengths[6] = sizeof(positions);
@@ -1207,27 +1207,27 @@ static SIXELSTATUS sierra2_gpu_prepare_impl(
     }
     memset(counts, 0, sizeof(counts));
     for (i = 0; i < 4096; ++i) {
-        if (plan->inline_lookup && lookup_request.ncolors > 32U) {
+        if (plan->inline_lookup && lookup_request.ncolors > 32u) {
             /* Visit Morton-ordered 8x8 tiles within each phase so the
              * lookup bounds cover nearby pixels of the same generation. */
-            tile = i / 64U;
-            tile_x = (tile & 1U) | ((tile >> 1U) & 2U) |
-                     ((tile >> 2U) & 4U);
-            tile_y = ((tile >> 1U) & 1U) | ((tile >> 2U) & 2U) |
-                     ((tile >> 3U) & 4U);
-            x = tile_x * 8U + i % 8U;
-            y = tile_y * 8U + (i / 8U) % 8U;
+            tile = i / 64u;
+            tile_x = (tile & 1u) | ((tile >> 1u) & 2u) |
+                     ((tile >> 2u) & 4u);
+            tile_y = ((tile >> 1u) & 1u) | ((tile >> 2u) & 2u) |
+                     ((tile >> 3u) & 4u);
+            x = tile_x * 8u + i % 8u;
+            y = tile_y * 8u + (i / 8u) % 8u;
         } else {
-            x = i % 64U;
-            y = i / 64U;
+            x = i % 64u;
+            y = i / 64u;
         }
-        bucket = sixel_bn64[((y + 7) & 63U) * 64U + ((x + 43) & 63U)] / 64U;
+        bucket = sixel_bn64[((y + 7) & 63u) * 64u + ((x + 43) & 63u)] / 64u;
         if (counts[bucket] >= 1024) {
             status = SIXEL_LOGIC_ERROR;
             goto end;
         }
-        phase[y * 64U + x] = (unsigned char)bucket;
-        packed = (uint32_t)(y * 64U + x);
+        phase[y * 64u + x] = (unsigned char)bucket;
+        packed = (uint32_t)(y * 64u + x);
         /* The translated tile repeats every 64 pixels. Cache which
          * senders have already written a residual in this cycle. */
         for (tap = 0; tap < sizeof(offsets) / sizeof(*offsets); ++tap) {
@@ -1236,11 +1236,11 @@ static SIXELSTATUS sierra2_gpu_prepare_impl(
                 ? -1 : 1;
             sx = (int)x - direction * offsets[tap][0];
             sender_bucket = sixel_bn64[
-                ((((unsigned int)sy + 7U) & 63U) * 64U) +
-                (((unsigned int)sx + 43U) & 63U)] / 64U;
-            if (sender_bucket < bucket) packed |= 1U << (12U + tap);
+                ((((unsigned int)sy + 7u) & 63u) * 64u) +
+                (((unsigned int)sx + 43u) & 63u)] / 64u;
+            if (sender_bucket < bucket) packed |= 1u << (12u + tap);
         }
-        positions[bucket * 1024U + counts[bucket]++] = packed;
+        positions[bucket * 1024u + counts[bucket]++] = packed;
     }
     memcpy([plan->buffers[1] contents], plan->view.palette,
            plan->view.palette_size);

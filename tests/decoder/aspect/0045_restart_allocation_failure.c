@@ -92,9 +92,9 @@ test_decoder_aspect_0045(int argc, char **argv)
     (void)argc;
     (void)argv;
     allocator = NULL;
-    aspect_restart_alloc_live = 0U;
-    aspect_restart_alloc_call = 0U;
-    aspect_restart_alloc_fail = 0U;
+    aspect_restart_alloc_live = 0u;
+    aspect_restart_alloc_call = 0u;
+    aspect_restart_alloc_fail = 0u;
     status = sixel_allocator_new(&allocator, aspect_restart_test_malloc,
         aspect_restart_test_calloc, aspect_restart_test_realloc,
         aspect_restart_test_free);
@@ -114,33 +114,33 @@ test_decoder_aspect_0045(int argc, char **argv)
                 if (specimen == 1 && mode >= 2) {
                     continue;
                 }
-                calls = 0U;
-                for (fail = 0U; fail <= calls && ok; ++fail) {
+                calls = 0u;
+                for (fail = 0u; fail <= calls && ok; ++fail) {
                     pixels = mask = palette = NULL;
-                    aspect_restart_alloc_call = 0U;
+                    aspect_restart_alloc_call = 0u;
                     aspect_restart_alloc_fail = fail;
                     if (mode == 0) {
                         status = sixel_decode_raw_with_options_mask(stream,
-                            (int)strlen((char *)stream), 0U, &pixels, &mask,
+                            (int)strlen((char *)stream), 0u, &pixels, &mask,
                             &width, &height, &palette, &ncolors, &flags,
                             allocator);
                     } else if (mode == 1) {
                         status = sixel_decode_direct_with_options(stream,
-                            (int)strlen((char *)stream), 0U, &pixels,
+                            (int)strlen((char *)stream), 0u, &pixels,
                             &width, &height, &palette, &ncolors, &flags,
                             allocator);
                     } else {
                         status = sixel_decode_kundither_fast4_with_options(
                             stream, (int)strlen((char *)stream), mode == 3,
-                            0, 0U, &flags, &pixels, &width, &height, allocator);
+                            0, 0u, &flags, &pixels, &width, &height, allocator);
                     }
-                    if (fail == 0U) {
+                    if (fail == 0u) {
                         calls = aspect_restart_alloc_call;
-                        ok = status == SIXEL_OK && calls > 1U;
+                        ok = status == SIXEL_OK && calls > 1u;
                     }
                     if (status == SIXEL_OK) {
                         ok = ok && pixels != NULL && width == 16 &&
-                            height == 18 && flags == 0U;
+                            height == 18 && flags == 0u;
                         if (mode == 0) {
                             ok = ok && mask != NULL && palette != NULL &&
                                 mask[0] == 255 && mask[16 * 18 - 1] == 255;
@@ -163,8 +163,8 @@ test_decoder_aspect_0045(int argc, char **argv)
             }
         }
     }
-    aspect_restart_alloc_fail = 0U;
+    aspect_restart_alloc_fail = 0u;
     (void)sixel_decoder_parallel_override_threads("1");
     sixel_allocator_unref(allocator);
-    return ok && aspect_restart_alloc_live == 0U ? EXIT_SUCCESS : EXIT_FAILURE;
+    return ok && aspect_restart_alloc_live == 0u ? EXIT_SUCCESS : EXIT_FAILURE;
 }

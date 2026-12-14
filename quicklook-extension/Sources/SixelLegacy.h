@@ -294,7 +294,7 @@ legacy_operation(NSString *action, NSString *directory,
     } @finally {
         close(fd);
     }
-    return status != 0 && ((unsigned int)status & 255U) == 0 ? 1 : status;
+    return status != 0 && ((unsigned int)status & 255u) == 0 ? 1 : status;
 }
 
 /* A narrow no-setter migration binds pre-removal archives to one explicit
@@ -659,5 +659,5 @@ legacy_migration(NSString *action, NSString *directory,
     } @finally {
         close(fd);
     }
-    return status != 0 && ((unsigned int)status & 255U) == 0 ? 1 : status;
+    return status != 0 && ((unsigned int)status & 255u) == 0 ? 1 : status;
 }

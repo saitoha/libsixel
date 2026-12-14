@@ -27,8 +27,8 @@ lso2_gpu_reference_seed(unsigned int const *cell, unsigned char const *palette,
     unsigned int i, c, best, distance, minimum, order, best_order, seed[3];
     int d;
 
-    minimum = ~0U;
-    best_order = ~0U;
+    minimum = ~0u;
+    best_order = ~0u;
     best = 0;
     for (i = 0; i < count; ++i) {
         distance = 0;
@@ -145,16 +145,16 @@ lso2_gpu_fractional_reference(sixel_lookup_policy_configuration_t const *config,
     if (config->kind == SIXEL_LUT_POLICY_5BIT ||
             config->kind == SIXEL_LUT_POLICY_6BIT) {
         shift = config->kind == SIXEL_LUT_POLICY_5BIT ? 3 : 2;
-        maximum = (256U >> shift)-1;
+        maximum = (256u >> shift)-1;
         for (c = 0; c < 3; ++c) {
-            address = (unsigned int)floor((q[c]+(1U << (shift-1))) /
-                (1U << shift));
+            address = (unsigned int)floor((q[c]+(1u << (shift-1))) /
+                (1u << shift));
             if (address > maximum) address = maximum;
             low = 255; high = 0;
             /* Recover the integer preimage instead of reusing the shader's
              * clipped-center arithmetic. No RGB cube is enumerated. */
             for (v = 0; v < 256; ++v) {
-                bucket = (v+(1U << (shift-1))) >> shift;
+                bucket = (v+(1u << (shift-1))) >> shift;
                 if (bucket > maximum) bucket = maximum;
                 if (bucket != address) continue;
                 if (v < low) low = v;

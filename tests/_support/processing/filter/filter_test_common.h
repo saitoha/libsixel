@@ -107,7 +107,7 @@ make_rgb_frame(sixel_allocator_t *allocator,
     status = SIXEL_FALSE;
     frame = NULL;
     pixels = NULL;
-    bytes = 0U;
+    bytes = 0u;
     i = 0;
 
     status = sixel_frame_new(&frame, allocator);
@@ -163,7 +163,7 @@ make_float_frame(sixel_allocator_t *allocator,
     status = SIXEL_FALSE;
     frame = NULL;
     pixels = NULL;
-    elements = 0U;
+    elements = 0u;
     i = 0;
 
     status = sixel_frame_new(&frame, allocator);

@@ -135,7 +135,7 @@ sixel_dither_x_is_transparent_pixel(
 {
     size_t absolute_index;
 
-    absolute_index = 0U;
+    absolute_index = 0u;
     if (context == NULL
             || transparent_mask == NULL
             || use_transparent_fence == 0
@@ -149,7 +149,7 @@ sixel_dither_x_is_transparent_pixel(
         return 0;
     }
 
-    return transparent_mask[absolute_index] != 0U;
+    return transparent_mask[absolute_index] != 0u;
 }
 
 static SIXELSTATUS
@@ -204,13 +204,13 @@ sixel_dither_apply_x_dither_8bit(sixel_dither_t *dither,
     color_index = 0;
     strength = 0.150f;
     transparent_mask = NULL;
-    transparent_mask_size = 0U;
+    transparent_mask_size = 0u;
     transparent_keycolor = -1;
     use_transparent_fence = 0;
     is_transparent = 0;
     source_pixel = NULL;
     accumulation_pixel = NULL;
-    absolute_index = 0U;
+    absolute_index = 0u;
     accumulation_keycolor = -1;
     is_6delta_keep = 0;
     record_result = 0;
@@ -261,7 +261,7 @@ sixel_dither_apply_x_dither_8bit(sixel_dither_t *dither,
 
         for (x = start; x != end; x += step) {
             pos = y * context->width + x;
-            absolute_index = 0U;
+            absolute_index = 0u;
             if (absolute_y >= 0) {
                 absolute_index = (size_t)absolute_y
                     * (size_t)context->width + (size_t)x;
@@ -439,7 +439,7 @@ sixel_dither_policy_x_dither_ref(sixel_dither_policy_interface_t *policy)
     }
 
     object = sixel_dither_policy_x_dither_from_base(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -450,15 +450,15 @@ sixel_dither_policy_x_dither_unref(sixel_dither_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_dither_policy_x_dither_from_base(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         allocator = object->allocator;
         object->allocator = NULL;
         if (allocator != NULL) {
@@ -625,7 +625,7 @@ sixel_dither_policy_x_dither_8bit_new(
     }
 
     object->base.vtbl = &g_sixel_dither_policy_x_dither_8bit_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     object->prepared = 0;
     sixel_allocator_ref(allocator);

@@ -12,3 +12,5 @@ Checks: >
 WarningsAsErrors: '*'         # Make all triggered checks fail CI in PRs
 HeaderFilterRegex: '.*'       # Consider all project headers; trim if too noisy
 FormatStyle: none             # Defer to .clang-format for layout
+CheckOptions:
+  readability-uppercase-literal-suffix.NewSuffixes: 'u;uL;uLL;L;LL;f'

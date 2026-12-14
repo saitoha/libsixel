@@ -34,8 +34,8 @@ enum {
 static unsigned int
 ordered_exact_next(unsigned int *state)
 {
-    *state = (unsigned int)((uint64_t)*state * 1664525U
-        + 1013904223U);
+    *state = (unsigned int)((uint64_t)*state * 1664525u
+        + 1013904223u);
     return *state >> 8;
 }
 
@@ -50,7 +50,7 @@ ordered_exact_palette(unsigned char *palette, int ncolors,
 
     state = seed;
     for (i = 0; i < ncolors * 3; ++i) {
-        palette[i] = (unsigned char)(ordered_exact_next(&state) & 255U);
+        palette[i] = (unsigned char)(ordered_exact_next(&state) & 255u);
     }
     /* The midpoint query must retain an equality at the radius cutoff. */
     if (ncolors == 2) {
@@ -58,7 +58,7 @@ ordered_exact_palette(unsigned char *palette, int ncolors,
         palette[3] = 2;
     }
     if (ncolors == 129) {
-        memset(palette, 42, (size_t)ncolors * 3U);
+        memset(palette, 42, (size_t)ncolors * 3u);
     }
     for (i = 5; i < ncolors; i += 5) {
         memcpy(palette + i * 3, palette + (i - 5) * 3, 3);
@@ -99,7 +99,7 @@ ordered_exact_pixels(unsigned char *pixels, unsigned char const *palette,
                 break;
             case 1:
                 pixels[q * 3 + c] = (unsigned char)
-                    (ordered_exact_next(&state) & 255U);
+                    (ordered_exact_next(&state) & 255u);
                 break;
             case 2:
                 pixels[q * 3 + c] = palette[a * 3 + c];
@@ -231,9 +231,9 @@ ordered_exact_run(sixel_allocator_t *allocator, char const *class_name,
             goto end;
         }
     }
-    ordered_exact_palette(palette, ncolors, (unsigned int)ncolors * 7U);
+    ordered_exact_palette(palette, ncolors, (unsigned int)ncolors * 7u);
     ordered_exact_pixels(pixels, palette, ncolors,
-                           (unsigned int)ncolors * 13U + 1U);
+                           (unsigned int)ncolors * 13u + 1u);
     if (ncolors == 2) {
         pixels[0] = 1;
         pixels[1] = pixels[2] = 0;
@@ -316,7 +316,7 @@ ordered_exact_run(sixel_allocator_t *allocator, char const *class_name,
         if (SIXEL_FAILED(policy->vtbl->prepare(policy, &request))) {
             goto end;
         }
-        palette[0] ^= 255U;
+        palette[0] ^= 255u;
         if (SIXEL_FAILED(policy->vtbl->prepare(policy, &request))) {
             goto end;
         }
@@ -609,14 +609,14 @@ ordered_exact_distance_rows(void)
                 /* Poison every slot with an impossible distance in radix
                  * bin three, so missing writes cannot reuse prior keys. */
                 for (index = 0; index < ncolors; ++index) {
-                    actual[index + 1] = 0x03000000U;
+                    actual[index + 1] = 0x03000000u;
                 }
-                actual[0] = 0xdeadbeefU;
-                actual[ncolors + 1] = 0xdeadbeefU;
+                actual[0] = 0xdeadbeefu;
+                actual[ncolors + 1] = 0xdeadbeefu;
                 sixel_lookup_ordered_row(palette, ncolors, row, actual + 1,
                                          mode ? packed : NULL);
-                if (actual[0] != 0xdeadbeefU
-                        || actual[ncolors + 1] != 0xdeadbeefU
+                if (actual[0] != 0xdeadbeefu
+                        || actual[ncolors + 1] != 0xdeadbeefu
                         || memcmp(actual + 1, expected,
                                   (size_t)ncolors * sizeof(expected[0])) != 0) {
                     fprintf(stderr, "distance row colors=%d row=%d mode=%d\n",

@@ -197,16 +197,16 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
     int index;
 
     (void)self;
-    if (samples == NULL || colors == NULL || dest == NULL || count == 0U ||
-            count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (samples == NULL || colors == NULL || dest == NULL || count == 0u ||
+            count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
             ncolors < 1 || ncolors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
-    for (i = 0; i < (size_t)ncolors * 3U; ++i) {
+    for (i = 0; i < (size_t)ncolors * 3u; ++i) {
         if (!isfinite(colors[i])) return SIXEL_BAD_INPUT;
     }
     status = SIXEL_RUNTIME_ERROR;
-    pixel_bytes = count * 3U * sizeof(float);
+    pixel_bytes = count * 3u * sizeof(float);
     counts[0] = (uint32_t)count;
     counts[1] = (uint32_t)ncolors;
     rechecks = 0;
@@ -227,7 +227,7 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
         if (!ordered_fp32_prepare_pipeline()) {
             goto end;
         }
-        palette_bytes = (size_t)ncolors * 3U * sizeof(float);
+        palette_bytes = (size_t)ncolors * 3u * sizeof(float);
         pixels = ordered_fp32_reserve(&g_ordered_fp32_pixels, pixel_bytes);
         palette = ordered_fp32_reserve(&g_ordered_fp32_palette, palette_bytes);
         result = ordered_fp32_reserve(&g_ordered_fp32_indexes,
@@ -254,7 +254,7 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
             /* A failed or incomplete build cannot be reused by a later call. */
             g_ordered_fp32_colors = 0;
         }
-        for (pass = rebuild ? 0U : 1U; pass < 2U; ++pass) {
+        for (pass = rebuild ? 0u : 1u; pass < 2u; ++pass) {
             compute = [command computeCommandEncoder];
             if (compute == nil) {
                 sixel_helper_set_additional_message(
@@ -268,11 +268,11 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
             [compute setBuffer:pixels offset:0 atIndex:5];
             [compute setBuffer:result offset:0 atIndex:6];
             if (pass == 0) {
-                group = 256U;
-                groups = (NSUInteger)ncolors + 128U;
+                group = 256u;
+                groups = (NSUInteger)ncolors + 128u;
             } else {
                 group = [g_ordered_fp32_pipeline[pass] threadExecutionWidth];
-                groups = (count - 1U) / group + 1U;
+                groups = (count - 1u) / group + 1u;
             }
             [compute dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                      threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
@@ -298,7 +298,7 @@ ordered_fp32_apply(sixel_gpu_lookup_rgbf32_interface_t *self,
             if (indexes[i] < counts[1]) {
                 continue;
             }
-            index = ordered_fp32_exact_index(samples + 3U * i,
+            index = ordered_fp32_exact_index(samples + 3u * i,
                 colors, ncolors);
             indexes[i] = (uint16_t)index;
             ++rechecks;
@@ -341,11 +341,11 @@ ordered_fp32_describe(sixel_gpu_lookup_rgbf32_interface_t const *self,
     view->logical_name = "ordered";
     view->chunks = ordered_fp32_source;
     view->chunk_count = sizeof(ordered_fp32_source) /
-        sizeof(*ordered_fp32_source) - 1U;
+        sizeof(*ordered_fp32_source) - 1u;
     view->workspace_size = ordered_fp32_workspace_size;
     view->build_entry = "ordered_fp32_build";
-    view->build_groups = (unsigned int)ncolors + 128U;
-    view->build_threads = 256U;
+    view->build_groups = (unsigned int)ncolors + 128u;
+    view->build_threads = 256u;
     view->tile_edge = 0;
     return SIXEL_OK;
 }

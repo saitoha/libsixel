@@ -66,7 +66,7 @@ out_native_values(sixel_dither_t *dither, out_native_capture_t *capture,
             dither->pixelformat != out_native_formats[space] ||
             SIXEL_FAILED(dither->palette->vtbl->get_entries_float32(
                 dither->palette, &view)) || view.entries == NULL ||
-            view.entry_count != (map ? 4U : 2U) ||
+            view.entry_count != (map ? 4u : 2u) ||
             SIXEL_FAILED(sixel_palette_get_rgb101(dither->palette,
                 &wire, &count)) || count != view.entry_count) {
         return 0;

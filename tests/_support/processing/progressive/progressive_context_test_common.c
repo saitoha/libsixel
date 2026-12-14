@@ -423,7 +423,7 @@ test_progressive_context_case(int mode)
     } else if (mode == 29 || mode == 33) {
         CONTEXT_REQUIRE(audit.outcome == SIXEL_REPAIR_READY &&
             audit.unresolved_count == 875 && audit.sum_error == 2625 &&
-            visits == (mode == 29 ? 875U : 858U));
+            visits == (mode == 29 ? 875u : 858u));
         previous = audit;
         CONTEXT_REQUIRE(context_test_audit(context, 10000, &audit, &visits)
             == SIXEL_OK && visits == 0 &&

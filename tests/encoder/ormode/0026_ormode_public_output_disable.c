@@ -17,7 +17,7 @@ or_toggle_write(char *data, int size, void *opaque)
 
     stream = (char *)opaque;
     used = strlen(stream);
-    if (size < 0 || used + (size_t)size >= 1024U) {
+    if (size < 0 || used + (size_t)size >= 1024u) {
         return -1;
     }
     memcpy(stream + used, data, (size_t)size);

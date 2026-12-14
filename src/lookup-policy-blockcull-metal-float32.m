@@ -145,7 +145,7 @@ blockcull_fp32_prepare(int report_error)
     simd_width = [blockcull_fp32_pipeline threadExecutionWidth];
     max_threads = [blockcull_fp32_pipeline maxTotalThreadsPerThreadgroup];
     if (!sixel_gpu_metal_blockcull_width(simd_width) ||
-            max_threads < 32U * blockcull_fp32_groups_per_threadgroup) {
+            max_threads < 32u * blockcull_fp32_groups_per_threadgroup) {
         [blockcull_fp32_pipeline release];
         blockcull_fp32_pipeline = nil;
         (void)snprintf(blockcull_fp32_geometry_error,
@@ -245,12 +245,12 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
     if (pixels == NULL || palette == NULL || dest == NULL ||
             width < 1 || height < 1 ||
             (size_t)width > UINT32_MAX / (size_t)height ||
-            (size_t)width > SIZE_MAX / (3U * sizeof(float)) / (size_t)height ||
+            (size_t)width > SIZE_MAX / (3u * sizeof(float)) / (size_t)height ||
             colors < 1 || colors > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_ARGUMENT;
     }
 
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!isfinite(palette[i])) {
             sixel_helper_set_additional_message(
                 "gpu palette apply: Metal FP32 blockcull needs finite colors.");
@@ -259,13 +259,13 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
     }
 
     count = (size_t)width * (size_t)height;
-    bytes = count * (3U * sizeof(float));
+    bytes = count * (3u * sizeof(float));
     params.count = (uint32_t)count;
     params.colors = (uint32_t)colors;
     params.input_tail = params.count;
     params.width = (uint32_t)width;
     params.height = (uint32_t)height;
-    params.tiles_x = ((uint32_t)width - 1U) / blockcull_fp32_tile_edge + 1U;
+    params.tiles_x = ((uint32_t)width - 1u) / blockcull_fp32_tile_edge + 1u;
     cull = colors > 32;
     status = SIXEL_RUNTIME_ERROR;
     prefix = nil;
@@ -276,19 +276,19 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
             goto end;
         }
         /* Each repair word describes 32 logical positions on every GPU. */
-        simd_width = 32U;
+        simd_width = 32u;
         group_width = simd_width * blockcull_fp32_groups_per_threadgroup;
-        tile_rows = 2U * simd_width / blockcull_fp32_tile_edge;
+        tile_rows = 2u * simd_width / blockcull_fp32_tile_edge;
         params.tiles = (uint32_t)(params.tiles_x *
-            (((size_t)height - 1U) / tile_rows + 1U));
+            (((size_t)height - 1u) / tile_rows + 1u));
         if (cull) {
             /* Two repair masks cover each logical tile. */
-            masks_count = (size_t)params.tiles * 2U;
-            groups = ((size_t)params.tiles - 1U) /
-                blockcull_fp32_groups_per_threadgroup + 1U;
+            masks_count = (size_t)params.tiles * 2u;
+            groups = ((size_t)params.tiles - 1u) /
+                blockcull_fp32_groups_per_threadgroup + 1u;
         } else {
-            masks_count = (count - 1U) / simd_width + 1U;
-            groups = (count - 1U) / group_width + 1U;
+            masks_count = (count - 1u) / simd_width + 1u;
+            groups = (count - 1u) / group_width + 1u;
         }
         status = SIXEL_RUNTIME_ERROR;
         if (bytes > [blockcull_fp32_device maxBufferLength]) {
@@ -296,7 +296,7 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
             goto end;
         }
         prefix = sixel_gpu_metal_borrow_pages(blockcull_fp32_device, pixels,
-            bytes, 3U * sizeof(float), &borrowed);
+            bytes, 3u * sizeof(float), &borrowed);
         upload = bytes - borrowed;
         if ((upload != 0 &&
                 !blockcull_fp32_reserve(&blockcull_fp32_input, upload)) ||
@@ -313,7 +313,7 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
             memcpy([blockcull_fp32_input contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
-                params.input_tail = (uint32_t)(borrowed / (3U * sizeof(float)));
+                params.input_tail = (uint32_t)(borrowed / (3u * sizeof(float)));
                 tail = blockcull_fp32_input;
             }
         }
@@ -325,7 +325,7 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
         [compute setComputePipelineState:blockcull_fp32_pipeline];
         [compute setBuffer:input offset:0 atIndex:0];
         [compute setBuffer:tail offset:0 atIndex:1];
-        [compute setBytes:palette length:(size_t)colors * 3U * sizeof(float)
+        [compute setBytes:palette length:(size_t)colors * 3u * sizeof(float)
                        atIndex:2];
         [compute setBuffer:blockcull_fp32_output offset:0 atIndex:3];
         [compute setBuffer:blockcull_fp32_masks offset:0 atIndex:4];
@@ -349,19 +349,19 @@ blockcull_fp32_map(sixel_gpu_blockcull_rgbf32_interface_t *self,
             mask = masks[tile];
             while (mask != 0) {
                 lane = sixel_bit_scan_forward64(mask);
-                mask &= mask - 1U;
+                mask &= mask - 1u;
                 if (cull) {
-                    x = (tile / 2U % params.tiles_x) *
+                    x = (tile / 2u % params.tiles_x) *
                         blockcull_fp32_tile_edge +
                         lane % blockcull_fp32_tile_edge;
-                    y = (tile / 2U / params.tiles_x) * tile_rows +
-                        ((tile % 2U) * simd_width + lane) /
+                    y = (tile / 2u / params.tiles_x) * tile_rows +
+                        ((tile % 2u) * simd_width + lane) /
                             blockcull_fp32_tile_edge;
                     i = y * (size_t)width + x;
                 } else {
                     i = tile * simd_width + lane;
                 }
-                indexes[i] = blockcull_fp32_exact(pixels + 3U * i, palette,
+                indexes[i] = blockcull_fp32_exact(pixels + 3u * i, palette,
                                                  colors);
                 ++rechecks;
             }
@@ -413,7 +413,7 @@ blockcull_fp32_describe(sixel_gpu_blockcull_rgbf32_interface_t const *self,
     view->logical_name = "blockcull";
     view->chunks = blockcull_fp32_query_source;
     view->chunk_count = sizeof(blockcull_fp32_query_source) /
-        sizeof(*blockcull_fp32_query_source) - 1U;
+        sizeof(*blockcull_fp32_query_source) - 1u;
     view->tile_edge = blockcull_fp32_tile_edge;
     return SIXEL_OK;
 }

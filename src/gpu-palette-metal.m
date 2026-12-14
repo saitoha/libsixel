@@ -160,32 +160,32 @@ static id<MTLComputePipelineState> g_sixel_gpu_metal_dequant_pipeline = nil;
 static id<MTLBuffer> g_sixel_gpu_metal_blue_noise_buffer = nil;
 static id<MTLBuffer> g_sixel_gpu_metal_dummy_buffer = nil;
 static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_metal_result_buffer =
-    { nil, 0U };
+    { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_metal_pixel_buffer =
-    { nil, 0U };
+    { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_metal_palette_buffer =
-    { nil, 0U };
+    { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_metal_transparent_buffer =
-    { nil, 0U };
+    { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_metal_gradient_buffer =
-    { nil, 0U };
+    { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t g_sixel_gpu_metal_params_buffer =
-    { nil, 0U };
+    { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_accumulation_buffer = { nil, 0U };
+    g_sixel_gpu_metal_accumulation_buffer = { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_accumulation_valid_buffer = { nil, 0U };
+    g_sixel_gpu_metal_accumulation_valid_buffer = { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_accumulation_result_buffer = { nil, 0U };
+    g_sixel_gpu_metal_accumulation_result_buffer = { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_dequant_result_buffer = { nil, 0U };
+    g_sixel_gpu_metal_dequant_result_buffer = { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_dequant_rgba_buffer = { nil, 0U };
+    g_sixel_gpu_metal_dequant_rgba_buffer = { nil, 0u };
 static sixel_gpu_metal_cached_buffer_t
-    g_sixel_gpu_metal_dequant_params_buffer = { nil, 0U };
+    g_sixel_gpu_metal_dequant_params_buffer = { nil, 0u };
 static unsigned char g_sixel_gpu_metal_palette_shadow[
-    SIXEL_PALETTE_MAX * 3U];
-static NSUInteger g_sixel_gpu_metal_palette_shadow_length = 0U;
+    SIXEL_PALETTE_MAX * 3u];
+static NSUInteger g_sixel_gpu_metal_palette_shadow_length = 0u;
 static int g_sixel_gpu_metal_palette_shadow_valid = 0;
 
 static char const * const g_sixel_gpu_metal_source_chunks[] = {
@@ -229,7 +229,7 @@ sixel_gpu_palette_metal_append_chunks(NSMutableString *source,
     NSString *chunk;
     size_t index;
 
-    for (index = 0U; chunks[index] != NULL; ++index) {
+    for (index = 0u; chunks[index] != NULL; ++index) {
         chunk = [[NSString alloc]
             initWithBytes:chunks[index]
                    length:strlen(chunks[index])
@@ -249,7 +249,7 @@ sixel_gpu_metal_ensure_buffer(sixel_gpu_metal_cached_buffer_t *cache,
 {
     NSUInteger requested_length;
 
-    requested_length = length > 0U ? length : 1U;
+    requested_length = length > 0u ? length : 1u;
     if (cache == NULL || g_sixel_gpu_metal_device == nil) {
         return nil;
     }
@@ -259,7 +259,7 @@ sixel_gpu_metal_ensure_buffer(sixel_gpu_metal_cached_buffer_t *cache,
     if (cache->buffer != nil) {
         [cache->buffer release];
         cache->buffer = nil;
-        cache->capacity = 0U;
+        cache->capacity = 0u;
     }
 
     cache->buffer =
@@ -285,7 +285,7 @@ sixel_gpu_metal_upload_buffer(sixel_gpu_metal_cached_buffer_t *cache,
     if (buffer == nil) {
         return nil;
     }
-    if (bytes != NULL && length > 0U) {
+    if (bytes != NULL && length > 0u) {
         memcpy([buffer contents], bytes, length);
     }
     return buffer;
@@ -337,8 +337,8 @@ sixel_gpu_metal_wrap_dest_buffer(void *bytes, NSUInteger length)
     /* Metal requires a page-aligned region for a no-copy buffer. A caller's
      * heap allocation may share a page with unrelated objects. Leave such
      * destinations to the ordinary Metal buffer and copy-back path. */
-    if (length == 0U || (uintptr_t)bytes % vm_page_size != 0U ||
-            length % vm_page_size != 0U) {
+    if (length == 0u || (uintptr_t)bytes % vm_page_size != 0u ||
+            length % vm_page_size != 0u) {
         return nil;
     }
 
@@ -365,7 +365,7 @@ sixel_gpu_metal_upload_palette(void const *bytes, NSUInteger length)
     if (buffer == nil) {
         return nil;
     }
-    if (bytes == NULL || length == 0U) {
+    if (bytes == NULL || length == 0u) {
         return buffer;
     }
     if (!force_upload &&
@@ -383,7 +383,7 @@ sixel_gpu_metal_upload_palette(void const *bytes, NSUInteger length)
         g_sixel_gpu_metal_palette_shadow_valid = 1;
     } else {
         g_sixel_gpu_metal_palette_shadow_valid = 0;
-        g_sixel_gpu_metal_palette_shadow_length = 0U;
+        g_sixel_gpu_metal_palette_shadow_length = 0u;
     }
     return buffer;
 }
@@ -422,7 +422,7 @@ sixel_gpu_palette_metal_prepare_device_locked(void)
     g_sixel_gpu_metal_dummy_buffer =
         [g_sixel_gpu_metal_device
             newBufferWithBytes:&dummy
-                        length:1U
+                        length:1u
                        options:MTLResourceStorageModeShared];
     if (g_sixel_gpu_metal_dummy_buffer == nil) {
         return 0;
@@ -843,7 +843,7 @@ sixel_gpu_palette_metal_fill_params(
     if (request->transparent_mask != NULL &&
             request->transparent_keycolor >= 0 &&
             request->transparent_keycolor < SIXEL_PALETTE_MAX) {
-        params->has_transparent = 1U;
+        params->has_transparent = 1u;
         params->transparent_size = (uint32_t)request->transparent_mask_size;
         params->transparent_keycolor =
             (uint32_t)request->transparent_keycolor;
@@ -852,12 +852,12 @@ sixel_gpu_palette_metal_fill_params(
             request->accumulation_pixels != NULL &&
             request->accumulation_keycolor >= 0 &&
             request->accumulation_keycolor < SIXEL_PALETTE_MAX) {
-        params->has_6delta = 1U;
+        params->has_6delta = 1u;
         params->accumulation_pixel_count =
             (uint32_t)request->pixel_count;
         params->accumulation_valid_mask_size =
             request->accumulation_valid_mask != NULL
-                ? (uint32_t)request->pixel_count : 0U;
+                ? (uint32_t)request->pixel_count : 0u;
         params->accumulation_keycolor =
             (uint32_t)request->accumulation_keycolor;
         params->sixdelta_threshold =
@@ -872,7 +872,7 @@ sixel_gpu_palette_metal_fill_params(
             params->residual_variable = request->residual_mask->variable;
             sixel_delta_pack_levels(params->residual_levels,
                 request->residual_mask->variable
-                    ? request->residual_mask->levels : NULL, 4096U);
+                    ? request->residual_mask->levels : NULL, 4096u);
             memcpy(params->residual_cells, request->residual_mask->cells,
                    sizeof(params->residual_cells));
         }
@@ -883,14 +883,14 @@ sixel_gpu_palette_metal_fill_params(
         memcpy(params->sixdelta_palette,
                request->sixdelta_comparison_palette != NULL
                    ? request->sixdelta_comparison_palette : request->palette,
-               (size_t)request->ncolors * 3U);
+               (size_t)request->ncolors * 3u);
     }
     params->bluenoise_strength = request->bluenoise_strength;
     params->bluenoise_gradient_factor = request->bluenoise_gradient_factor;
     params->bluenoise_phase_x = (int32_t)request->bluenoise_phase_x;
     params->bluenoise_phase_y = (int32_t)request->bluenoise_phase_y;
     params->bluenoise_channel_rgb =
-        request->bluenoise_channel_rgb != 0 ? 1U : 0U;
+        request->bluenoise_channel_rgb != 0 ? 1u : 0u;
     params->gradient_size = (uint32_t)request->bluenoise_gradient_map_size;
     params->gradient_width = (uint32_t)request->bluenoise_gradient_width;
     params->gradient_height = (uint32_t)request->bluenoise_gradient_height;
@@ -1032,10 +1032,10 @@ sixel_gpu_metal_record_rgb8_point(id<MTLCommandBuffer> command,
     if (five || six || grid || delaunay) {
         if (delaunay)
             size = (position != NULL ?
-                delaunay_metal_cell_count(color_limit) * 12U :
-                137472U) * sizeof(uint32_t);
+                delaunay_metal_cell_count(color_limit) * 12u :
+                137472u) * sizeof(uint32_t);
         else
-            size = five ? 32768U : six ? 262144U : 4096U * 65U;
+            size = five ? 32768u : six ? 262144u : 4096u * 65u;
         table = [[command.device newBufferWithLength:size
             options:MTLResourceStorageModePrivate] autorelease];
         if (table == nil)
@@ -1074,12 +1074,12 @@ sixel_gpu_metal_record_rgb8_point(id<MTLCommandBuffer> command,
                   atIndex:11];
     }
     if (table != nil) {
-        table_slot = grid ? 14U : 15U;
+        table_slot = grid ? 14u : 15u;
         [encoder setBuffer:table offset:0 atIndex:table_slot];
     }
-    lanes = pipeline.threadExecutionWidth * 4U;
+    lanes = pipeline.threadExecutionWidth * 4u;
     [encoder dispatchThreadgroups:
-        MTLSizeMake((params.pixel_count + lanes - 1U) / lanes, 1, 1)
+        MTLSizeMake((params.pixel_count + lanes - 1u) / lanes, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
     [encoder endEncoding];
     sixel_trace_topic_message("palette_resident",
@@ -1116,7 +1116,7 @@ sixel_gpu_metal_frame_buffer(sixel_gpu_buffer_interface_t *buffer,
  * Per-slot validation flags prevent a later failed range from poisoning an
  * earlier completed range. Slots occupy separate CPU cache lines. */
 #define SIXEL_GPU_RANGE_WINDOW 3
-#define SIXEL_GPU_RANGE_FLAG_STRIDE 256U
+#define SIXEL_GPU_RANGE_FLAG_STRIDE 256u
 
 typedef struct sixel_gpu_metal_dispatch {
     id<MTLComputePipelineState> pipeline;
@@ -1184,15 +1184,15 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
     status = SIXEL_OK;
     invalid = dispatch->generic ? [dispatch->buffers[17] contents] : NULL;
     threads = [dispatch->pipeline maxTotalThreadsPerThreadgroup];
-    if (threads > 256U) threads = 256U;
+    if (threads > 256u) threads = 256u;
     if (dispatch->thread_multiple != 0)
         threads -= threads % dispatch->thread_multiple;
     if (dispatch->fixed_threads != 0) threads = dispatch->fixed_threads;
-    if (threads == 0U) threads = 1U;
-    tile_width = tile_height = 1U;
+    if (threads == 0u) threads = 1u;
+    tile_width = tile_height = 1u;
     if (dispatch->rectangular) {
         tile_width = [dispatch->pipeline threadExecutionWidth];
-        if (threads >= 4U * tile_width) tile_height = 4U;
+        if (threads >= 4u * tile_width) tile_height = 4u;
     }
 
     while (next < request->height || pending != 0) {
@@ -1222,7 +1222,7 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
             [encoder setComputePipelineState:dispatch->pipeline];
             for (i = 0; i < (dispatch->generic ? 18 : 16); ++i) {
                 flag_offset = i == 17
-                    ? (NSUInteger)slot * SIXEL_GPU_RANGE_FLAG_STRIDE : 0U;
+                    ? (NSUInteger)slot * SIXEL_GPU_RANGE_FLAG_STRIDE : 0u;
                 [encoder setBuffer:dispatch->buffers[i]
                     offset:flag_offset atIndex:(NSUInteger)i];
             }
@@ -1232,7 +1232,7 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
             if (dispatch->generic) {
                 /* The previous use of this slot has completed and released
                  * its command before the CPU clears the validation flag. */
-                invalid[slot * (SIXEL_GPU_RANGE_FLAG_STRIDE / 4U)] = 0;
+                invalid[slot * (SIXEL_GPU_RANGE_FLAG_STRIDE / 4u)] = 0;
                 if (dispatch->opaque) {
                     limits[0] = (uint32_t)range->first;
                     limits[1] = (uint32_t)range->rows;
@@ -1240,23 +1240,23 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
                 [encoder setBytes:limits length:sizeof(limits) atIndex:18];
             }
             if (dispatch->threads_per_block != 0) {
-                count = ((request->width + dispatch->block_width - 1U) /
+                count = ((request->width + dispatch->block_width - 1u) /
                     dispatch->block_width) *
-                    ((request->height + dispatch->block_height - 1U) /
+                    ((request->height + dispatch->block_height - 1u) /
                     dispatch->block_height) * dispatch->threads_per_block;
             }
-            groups = (count + threads - 1U) / threads;
+            groups = (count + threads - 1u) / threads;
             if (dispatch->rectangular) {
                 [encoder dispatchThreadgroups:MTLSizeMake(
-                    ((NSUInteger)request->width + tile_width - 1U) /
+                    ((NSUInteger)request->width + tile_width - 1u) /
                         tile_width,
-                    ((NSUInteger)range->rows + tile_height - 1U) /
-                        tile_height, 1U)
+                    ((NSUInteger)range->rows + tile_height - 1u) /
+                        tile_height, 1u)
                     threadsPerThreadgroup:MTLSizeMake(tile_width, tile_height,
-                        1U)];
+                        1u)];
             } else {
-                [encoder dispatchThreadgroups:MTLSizeMake(groups, 1U, 1U)
-                    threadsPerThreadgroup:MTLSizeMake(threads, 1U, 1U)];
+                [encoder dispatchThreadgroups:MTLSizeMake(groups, 1u, 1u)
+                    threadsPerThreadgroup:MTLSizeMake(threads, 1u, 1u)];
             }
             [encoder endEncoding];
             encoder = nil;
@@ -1292,7 +1292,7 @@ sixel_gpu_metal_apply_ranges(sixel_gpu_palette_request_t const *request,
             goto end;
         }
         if (invalid != NULL &&
-                invalid[head * (SIXEL_GPU_RANGE_FLAG_STRIDE / 4U)] != 0) {
+                invalid[head * (SIXEL_GPU_RANGE_FLAG_STRIDE / 4u)] != 0) {
             status = SIXEL_LOGIC_ERROR;
             goto end;
         }
@@ -1376,8 +1376,8 @@ sixel_gpu_metal_apply_plain(sixel_gpu_palette_request_t const *r,
     view = &program->view;
     table = ((gpu_native_buffer_t *)binding->workspace)->native;
     status = SIXEL_BAD_ALLOCATION;
-    bytes = r->pixel_count * 3U;
-    zero = 0U;
+    bytes = r->pixel_count * 3u;
+    zero = 0u;
     trace = sixel_trace_topic_is_enabled("gpu_wait");
     source = r->metal_input;
     if (source != nil && [source device] == g_sixel_gpu_metal_device &&
@@ -1386,14 +1386,14 @@ sixel_gpu_metal_apply_plain(sixel_gpu_palette_request_t const *r,
         borrowed = bytes;
     } else {
         source = sixel_gpu_metal_borrow_pages(g_sixel_gpu_metal_device,
-            r->pixels, bytes, 3U, &borrowed);
+            r->pixels, bytes, 3u, &borrowed);
     }
     dest = [sixel_gpu_metal_frame_buffer(r->dest_buffer, r->dest,
                                        r->pixel_count) retain];
-    direct = dest == nil ? 0U : r->pixel_count;
+    direct = dest == nil ? 0u : r->pixel_count;
     if (dest == nil && r->dest_scratch)
         dest = sixel_gpu_metal_borrow_pages(g_sixel_gpu_metal_device, r->dest,
-            r->pixel_count, 1U, &direct);
+            r->pixel_count, 1u, &direct);
     input_address = (uintptr_t)r->pixels;
     output_address = (uintptr_t)r->dest;
     /* Public destinations may alias the input. Stage their indexes until
@@ -1403,10 +1403,10 @@ sixel_gpu_metal_apply_plain(sixel_gpu_palette_request_t const *r,
             : input_address - output_address < r->pixel_count)) {
         [dest release];
         dest = nil;
-        direct = 0U;
+        direct = 0u;
     }
     uploaded = bytes - borrowed;
-    tail = uploaded == 0U ? source : sixel_gpu_metal_upload_buffer(
+    tail = uploaded == 0u ? source : sixel_gpu_metal_upload_buffer(
         &g_sixel_gpu_metal_pixel_buffer, r->pixels + borrowed, uploaded);
     index_tail = direct == r->pixel_count ? dest :
         sixel_gpu_metal_ensure_buffer(&g_sixel_gpu_metal_result_buffer,
@@ -1419,7 +1419,7 @@ sixel_gpu_metal_apply_plain(sixel_gpu_palette_request_t const *r,
     [encoder setBytes:&view->ncolors length:sizeof(uint32_t) atIndex:1];
     [encoder setBuffer:table offset:0 atIndex:3];
     if (binding->needs_build) {
-        [encoder setBytes:view->palette length:view->ncolors * 3U atIndex:0];
+        [encoder setBytes:view->palette length:view->ncolors * 3u atIndex:0];
         [encoder setBytes:view->constants_size == 0 ? &zero : view->constants
             length:view->constants_size == 0 ? sizeof(zero)
                 : view->constants_size atIndex:2];
@@ -1434,7 +1434,7 @@ sixel_gpu_metal_apply_plain(sixel_gpu_palette_request_t const *r,
     }
     params.count = (uint32_t)r->pixel_count;
     params.input_tail = source == nil ? params.count :
-        (uint32_t)(borrowed / 3U);
+        (uint32_t)(borrowed / 3u);
     params.index_tail = dest == nil ? params.count : (uint32_t)direct;
     pipeline = [program->compiled->pipelines lastObject];
     [encoder setComputePipelineState:pipeline];
@@ -1443,14 +1443,14 @@ sixel_gpu_metal_apply_plain(sixel_gpu_palette_request_t const *r,
     [encoder setBuffer:tail offset:0 atIndex:6];
     [encoder setBuffer:dest == nil ? index_tail : dest offset:0 atIndex:7];
     [encoder setBuffer:index_tail offset:0 atIndex:8];
-    threads = [pipeline threadExecutionWidth] * 8U;
+    threads = [pipeline threadExecutionWidth] * 8u;
     if (threads > [pipeline maxTotalThreadsPerThreadgroup])
         threads = [pipeline threadExecutionWidth];
     [encoder dispatchThreadgroups:
-        MTLSizeMake((r->pixel_count - 1U) / threads + 1U, 1, 1)
+        MTLSizeMake((r->pixel_count - 1u) / threads + 1u, 1, 1)
         threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
     [encoder endEncoding];
-    submitted = trace ? sixel_gpu_metal_host_tick() : 0U;
+    submitted = trace ? sixel_gpu_metal_host_tick() : 0u;
     [command commit];
     [command waitUntilCompleted];
     if (trace)
@@ -1576,14 +1576,14 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
     accumulation_result_buffer = nil;
     command_buffer = nil;
     encoder = nil;
-    result_length = 0U;
-    pixel_length = 0U;
-    palette_length = 0U;
-    transparent_length = 0U;
-    gradient_length = 0U;
-    accumulation_length = 0U;
-    accumulation_valid_length = 0U;
-    accumulation_result_length = 0U;
+    result_length = 0u;
+    pixel_length = 0u;
+    palette_length = 0u;
+    transparent_length = 0u;
+    gradient_length = 0u;
+    accumulation_length = 0u;
+    accumulation_valid_length = 0u;
+    accumulation_result_length = 0u;
     result_buffer_direct = 0;
     accumulation_direct = 0;
     locked = 0;
@@ -1615,8 +1615,8 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
             request->test_hooks->completed_chunks = 0;
             request->test_hooks->peak_inflight = 0;
             request->test_hooks->notified_rows = 0;
-            request->test_hooks->retained_rgb_upload_bytes = 0U;
-            request->test_hooks->retained_valid_upload_bytes = 0U;
+            request->test_hooks->retained_rgb_upload_bytes = 0u;
+            request->test_hooks->retained_valid_upload_bytes = 0u;
         }
 
         status = program->plan->vtbl->begin(program->plan, &binding);
@@ -1632,8 +1632,8 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
                 goto end;
             }
             if ([program->compiled->pipelines count] ==
-                    program_view->build_pass_count + 2U &&
-                    program_view->constants_size <= 4096U &&
+                    program_view->build_pass_count + 2u &&
+                    program_view->constants_size <= 4096u &&
                     request->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
                     request->transparent_mask == NULL &&
                     !request->sixdelta_enabled &&
@@ -1663,22 +1663,22 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
         }
         result_length = (NSUInteger)request->pixel_count *
             (NSUInteger)sizeof(sixel_index_t);
-        pixel_length = (NSUInteger)request->pixel_count * 3U;
-        palette_length = (NSUInteger)request->ncolors * 3U;
+        pixel_length = (NSUInteger)request->pixel_count * 3u;
+        palette_length = (NSUInteger)request->ncolors * 3u;
         transparent_length = request->transparent_mask != NULL ?
-            (NSUInteger)request->transparent_mask_size : 1U;
+            (NSUInteger)request->transparent_mask_size : 1u;
         gradient_length = request->bluenoise_gradient_map != NULL ?
-            (NSUInteger)request->bluenoise_gradient_map_size : 1U;
+            (NSUInteger)request->bluenoise_gradient_map_size : 1u;
         accumulation_length =
             request->has_6delta_accumulation != 0 ?
-            (NSUInteger)request->pixel_count * 3U : 0U;
+            (NSUInteger)request->pixel_count * 3u : 0u;
         accumulation_valid_length =
             request->has_6delta_accumulation != 0 &&
             request->accumulation_valid_mask != NULL ?
-            (NSUInteger)request->pixel_count : 0U;
+            (NSUInteger)request->pixel_count : 0u;
         accumulation_result_length =
             request->accumulation_result_mask != NULL ?
-            (NSUInteger)request->accumulation_result_mask_size : 1U;
+            (NSUInteger)request->accumulation_result_mask_size : 1u;
 
         /* Retained so that the direct release below balances. */
         result_buffer = [sixel_gpu_metal_frame_buffer(request->dest_buffer,
@@ -1754,7 +1754,7 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
             fprintf(stderr, "LSXGPU3|lookup=%s|input_copy_bytes=%"
                 SIXEL_PRI_SIZE "\n", program_view->logical_name,
                 SIXEL_PRINTF_SIZE(request->metal_input != NULL &&
-                    pixel_buffer == request->metal_input ? 0U : pixel_length));
+                    pixel_buffer == request->metal_input ? 0u : pixel_length));
         }
         params_buffer = sixel_gpu_metal_upload_buffer(
             &g_sixel_gpu_metal_params_buffer,
@@ -1781,14 +1781,14 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
         } else if (request->has_6delta_accumulation != 0) {
             accumulation_buffer = sixel_gpu_metal_upload_retained(
                 &g_sixel_gpu_metal_accumulation_buffer,
-                request->accumulation_pixels, request, 3U);
+                request->accumulation_pixels, request, 3u);
         } else {
             accumulation_buffer = g_sixel_gpu_metal_dummy_buffer;
         }
-        if (accumulation_valid_length != 0U) {
+        if (accumulation_valid_length != 0u) {
             accumulation_valid_buffer = sixel_gpu_metal_upload_retained(
                 &g_sixel_gpu_metal_accumulation_valid_buffer,
-                request->accumulation_valid_mask, request, 1U);
+                request->accumulation_valid_mask, request, 1u);
         } else if (accumulation_valid_buffer == nil) {
             accumulation_valid_buffer = g_sixel_gpu_metal_dummy_buffer;
         }
@@ -1816,10 +1816,10 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
                 (generic && binding_view.needs_build) ||
                 lookup_run.rebuild;
             request->test_hooks->retained_rgb_upload_bytes =
-                accumulation_buffer != nil ? accumulation_length : 0U;
+                accumulation_buffer != nil ? accumulation_length : 0u;
             request->test_hooks->retained_valid_upload_bytes =
                 accumulation_valid_buffer != nil
-                    ? accumulation_valid_length : 0U;
+                    ? accumulation_valid_length : 0u;
             if (request->test_hooks->fault == 1) {
                 status = SIXEL_BAD_ALLOCATION;
                 goto end;
@@ -2031,11 +2031,11 @@ sixel_gpu_dequant_metal_fast4_rgba(
     params_buffer = nil;
     command_buffer = nil;
     encoder = nil;
-    threads_per_group = 0U;
-    groups = 0U;
-    result_length = 0U;
-    rgba_length = 0U;
-    palette_length = 0U;
+    threads_per_group = 0u;
+    groups = 0u;
+    result_length = 0u;
+    rgba_length = 0u;
+    palette_length = 0u;
     result_buffer_direct = 0;
     locked = 0;
 
@@ -2055,9 +2055,9 @@ sixel_gpu_dequant_metal_fast4_rgba(
             goto end;
         }
 
-        result_length = (NSUInteger)request->pixel_count * 4U;
-        rgba_length = (NSUInteger)request->pixel_count * 4U;
-        palette_length = (NSUInteger)request->ncolors * 3U;
+        result_length = (NSUInteger)request->pixel_count * 4u;
+        rgba_length = (NSUInteger)request->pixel_count * 4u;
+        palette_length = (NSUInteger)request->ncolors * 3u;
 
         result_buffer =
             sixel_gpu_metal_wrap_dest_buffer(request->dest, result_length);
@@ -2106,18 +2106,18 @@ sixel_gpu_dequant_metal_fast4_rgba(
         threads_per_group =
             [g_sixel_gpu_metal_dequant_pipeline
                 maxTotalThreadsPerThreadgroup];
-        if (threads_per_group > 256U) {
-            threads_per_group = 256U;
+        if (threads_per_group > 256u) {
+            threads_per_group = 256u;
         }
-        if (threads_per_group == 0U) {
-            threads_per_group = 1U;
+        if (threads_per_group == 0u) {
+            threads_per_group = 1u;
         }
-        groups = ((NSUInteger)request->pixel_count + threads_per_group - 1U) /
+        groups = ((NSUInteger)request->pixel_count + threads_per_group - 1u) /
             threads_per_group;
-        [encoder dispatchThreadgroups:MTLSizeMake(groups, 1U, 1U)
+        [encoder dispatchThreadgroups:MTLSizeMake(groups, 1u, 1u)
                 threadsPerThreadgroup:MTLSizeMake(threads_per_group,
-                                                  1U,
-                                                  1U)];
+                                                  1u,
+                                                  1u)];
         [encoder endEncoding];
         [command_buffer commit];
         [command_buffer waitUntilCompleted];
@@ -2172,7 +2172,7 @@ sixel_gpu_metal_trace_wait(id<MTLCommandBuffer> command, char const *path,
 
     gpu_start = [command GPUStartTime];
     gpu_end = [command GPUEndTime];
-    seconds_per_tick = sixel_gpu_metal_host_seconds(1U);
+    seconds_per_tick = sixel_gpu_metal_host_seconds(1u);
     if (!(gpu_start > 0.0 && gpu_end >= gpu_start) ||
             seconds_per_tick <= 0.0) {
         return;
@@ -2205,7 +2205,7 @@ sixel_gpu_statistics_record_metal(id<MTLCommandBuffer> command)
     });
     busy = [command GPUEndTime] - [command GPUStartTime];
     sixel_gpu_statistics_record(busy > 0.0
-        ? (unsigned long long)(busy * 1e9) : 0U);
+        ? (unsigned long long)(busy * 1e9) : 0u);
 }
 
 #endif /* defined(HAVE_METAL) */

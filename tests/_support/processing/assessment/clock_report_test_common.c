@@ -53,12 +53,12 @@ clock_report_persistence(FILE *maps, char const *line, double *ages,
         if (fread(bytes, 1, 4, maps) != 4) { return 0; }
         bits = (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8)
             | ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
-        exponent = (bits >> 23) & 255U;
-        if (exponent == 255U || (bits >> 31) != 0) { return 0; }
+        exponent = (bits >> 23) & 255u;
+        if (exponent == 255u || (bits >> 31) != 0) { return 0; }
         error = exponent != 0
-            ? ldexp(1.0 + (bits & 0x7fffffU) / 8388608.0,
+            ? ldexp(1.0 + (bits & 0x7fffffu) / 8388608.0,
                 (int)exponent - 127)
-            : ldexp((double)(bits & 0x7fffffU), -149);
+            : ldexp((double)(bits & 0x7fffffu), -149);
         if (error > 256) { return 0; }
         previous = ages[i];
         if (error <= 2) {

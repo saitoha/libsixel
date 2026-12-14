@@ -77,7 +77,7 @@ hc_decode(hc_stream_t *stream, int width, int height, int const *expected,
         }
     }
     if (redefine && (flags & SIXEL_DECODE_PIXELS_RESULT_PALETTE_REDEFINED)
-            == 0U) {
+            == 0u) {
         fprintf(stderr, "multi-pass fixture did not redefine registers\n");
         goto end;
     }
@@ -467,7 +467,7 @@ test_highcolor_p3(int scenario)
             input = bytes;
             format = SIXEL_PIXELFORMAT_RGBA8888;
         }
-        memcpy(saved, samples, (size_t)width * (size_t)height * 3U *
+        memcpy(saved, samples, (size_t)width * (size_t)height * 3u *
             sizeof(float));
         colorspace = reject && scenario == 34 ?
             SIXEL_COLORSPACE_SRGB_LINEAR : -1;
@@ -533,7 +533,7 @@ test_highcolor_p3(int scenario)
                 "#0;1;0;23;0") == NULL) {
             goto end;
         }
-        if (memcmp(samples, saved, (size_t)width * (size_t)height * 3U *
+        if (memcmp(samples, saved, (size_t)width * (size_t)height * 3u *
                 sizeof(float)) != 0) {
             goto end;
         }

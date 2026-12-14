@@ -130,8 +130,8 @@ sixel_retained_rows_avx2(sixel_retained_rows_t const *rows,
             skips, _mm_set1_epi8(SIXEL_INDEXED_KEEP_APPROXIMATE))) & 255)
             != 0;
         mask = _mm_cmpeq_epi8(skips, _mm_setzero_si128());
-        painted = (unsigned int)_mm_movemask_epi8(mask) & 255U;
-        if (painted == 0U) continue;
+        painted = (unsigned int)_mm_movemask_epi8(mask) & 255u;
+        if (painted == 0u) continue;
         selectors = _mm256_cvtepu8_epi32(_mm_loadl_epi64(
             (__m128i const *)(rows->indexes + index)));
         colors = _mm256_i32gather_epi32(rows->packed_rgb, selectors, 4);
@@ -141,7 +141,7 @@ sixel_retained_rows_avx2(sixel_retained_rows_t const *rows,
         rgb0 = _mm_or_si128(lo, _mm_slli_si128(hi, 12));
         rgb1 = _mm_srli_si128(hi, 4);
         destination = rows->rgb + target * 3;
-        if (painted != 255U) {
+        if (painted != 255u) {
             /* Expand the keep decision through the same RGB byte layout. */
             packed = _mm256_shuffle_epi8(_mm256_cvtepi8_epi32(mask),
                 shuffle);

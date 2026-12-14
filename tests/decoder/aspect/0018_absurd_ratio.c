@@ -17,7 +17,7 @@ test_decoder_aspect_0018(int argc, char **argv)
     (void)argc;
     (void)argv;
     pixels = palette = NULL;
-    status = sixel_decode_raw(stream, sizeof(stream) - 1U, &pixels,
+    status = sixel_decode_raw(stream, sizeof(stream) - 1u, &pixels,
         &width, &height, &palette, &ncolors, NULL);
     free(pixels);
     free(palette);

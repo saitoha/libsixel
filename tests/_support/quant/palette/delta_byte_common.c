@@ -233,7 +233,7 @@ test_delta_byte_scope(int mode)
         status = sixel_encode(pixels, 1, 1, 1, dither, output);
         if (dither->pipeline_6delta_rgb101 ||
                 dither->pipeline_6delta_hls_bytes != NULL ||
-                dither->pipeline_6delta_hls_count != 0U) {
+                dither->pipeline_6delta_hls_count != 0u) {
             goto end;
         }
         if (pass == 2) {
@@ -433,7 +433,7 @@ test_delta_byte_hls_method(int method)
             4, 3, 0, 0, 4, 3, 2, pass, 0, SIXEL_6DELTA_ERROR_SKIP);
         if (SIXEL_FAILED(sixel_encode(pixels, 4, 3, 1, dither, output)) ||
                 dither->pipeline_6delta_hls_bytes != NULL ||
-                dither->pipeline_6delta_hls_count != 0U ||
+                dither->pipeline_6delta_hls_count != 0u ||
                 dither->use_rgb101_palette ||
                 SIXEL_FAILED(dither->palette->vtbl->get_entries_float32(
                     dither->palette, &floats)) || floats.entries != NULL) {

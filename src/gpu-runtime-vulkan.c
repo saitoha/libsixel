@@ -268,7 +268,7 @@ sixel_vk_timestamps_init(sixel_vk_runtime_t *runtime)
     }
     runtime->timestamps_supported = 1;
     runtime->timestamp_mask = bits >= 64 ? ~(uint64_t)0 :
-        (((uint64_t)1 << bits) - 1U);
+        (((uint64_t)1 << bits) - 1u);
     runtime->timestamp_period =
         (double)runtime->properties.limits.timestampPeriod;
 }
@@ -472,14 +472,14 @@ sixel_vk_memory_type(sixel_vk_runtime_t *runtime, uint32_t type_bits,
 
     for (index = 0; index < runtime->memory.memoryTypeCount; ++index) {
         flags = runtime->memory.memoryTypes[index].propertyFlags;
-        if ((type_bits & (1U << index)) &&
+        if ((type_bits & (1u << index)) &&
                 (flags & (required | preferred)) == (required | preferred)) {
             return (int)index;
         }
     }
     for (index = 0; index < runtime->memory.memoryTypeCount; ++index) {
         flags = runtime->memory.memoryTypes[index].propertyFlags;
-        if ((type_bits & (1U << index)) && (flags & required) == required) {
+        if ((type_bits & (1u << index)) && (flags & required) == required) {
             return (int)index;
         }
     }
@@ -575,7 +575,7 @@ sixel_vk_buffer_reserve_kind(sixel_vk_runtime_t *runtime,
     SIXELSTATUS status;
 
     /* Storage-buffer ranges are bound in 4-byte units. */
-    size = size == 0 ? 4 : (size + 3U) & ~(VkDeviceSize)3U;
+    size = size == 0 ? 4 : (size + 3u) & ~(VkDeviceSize)3u;
     if (buffer->buffer != VK_NULL_HANDLE && buffer->capacity >= size) {
         return SIXEL_OK;
     }
@@ -699,7 +699,7 @@ sixel_vk_buffer_reserve_host(sixel_vk_runtime_t *runtime,
     VkMemoryPropertyFlags flags;
     SIXELSTATUS status;
 
-    size = size == 0 ? 4 : (size + 3U) & ~(VkDeviceSize)3U;
+    size = size == 0 ? 4 : (size + 3u) & ~(VkDeviceSize)3u;
     if (buffer->buffer != VK_NULL_HANDLE && buffer->capacity >= size) {
         return SIXEL_OK;
     }
@@ -734,7 +734,7 @@ sixel_vk_buffer_reserve_host_cached(sixel_vk_runtime_t *runtime,
     VkMemoryPropertyFlags flags;
     SIXELSTATUS status;
 
-    size = size == 0 ? 4 : (size + 3U) & ~(VkDeviceSize)3U;
+    size = size == 0 ? 4 : (size + 3u) & ~(VkDeviceSize)3u;
     if (buffer->buffer != VK_NULL_HANDLE && buffer->capacity >= size)
         return SIXEL_OK;
     sixel_vk_buffer_release(runtime, buffer);
@@ -833,7 +833,7 @@ sixel_vk_buffer_reserve_device_usage(sixel_vk_runtime_t *runtime,
     VkMemoryPropertyFlags flags;
     SIXELSTATUS status;
 
-    size = size == 0 ? 4 : (size + 3U) & ~(VkDeviceSize)3U;
+    size = size == 0 ? 4 : (size + 3u) & ~(VkDeviceSize)3u;
     if (buffer->buffer != VK_NULL_HANDLE && buffer->capacity >= size) {
         return SIXEL_OK;
     }
@@ -1045,7 +1045,7 @@ sixel_vk_module_from_words(sixel_vk_runtime_t *runtime, char const *name,
     VkShaderModuleCreateInfo info;
     VkResult result;
 
-    if (size == 0 || size % 4U != 0) {
+    if (size == 0 || size % 4u != 0) {
         free(words);
         return SIXEL_RUNTIME_ERROR;
     }
@@ -1071,7 +1071,7 @@ static SIXELSTATUS
 sixel_vk_copy_words(unsigned char const *spirv, size_t size,
     uint32_t **words)
 {
-    *words = (uint32_t *)malloc(size == 0 ? 1U : size);
+    *words = (uint32_t *)malloc(size == 0 ? 1u : size);
     if (*words == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }
@@ -1087,10 +1087,10 @@ sixel_vk_cksum_byte(uint32_t crc, unsigned int byte)
 {
     int bit;
 
-    crc ^= (uint32_t)(byte & 0xffU) << 24;
+    crc ^= (uint32_t)(byte & 0xffu) << 24;
     for (bit = 0; bit < 8; ++bit) {
-        crc = (crc & 0x80000000U) != 0
-            ? (crc << 1) ^ 0x04c11db7U : crc << 1;
+        crc = (crc & 0x80000000u) != 0
+            ? (crc << 1) ^ 0x04c11db7u : crc << 1;
     }
     return crc;
 }
@@ -1138,7 +1138,7 @@ sixel_vk_shader_module_compose(sixel_vk_runtime_t *runtime, char const *name,
         }
     }
     for (remaining = length; remaining != 0; remaining >>= 8) {
-        crc = sixel_vk_cksum_byte(crc, (unsigned int)(remaining & 0xffU));
+        crc = sixel_vk_cksum_byte(crc, (unsigned int)(remaining & 0xffu));
     }
     crc = ~crc;
 #if defined(HAVE_VULKAN_PREBUILT_SPIRV)
@@ -1165,7 +1165,7 @@ sixel_vk_shader_module_compose(sixel_vk_runtime_t *runtime, char const *name,
         return SIXEL_FEATURE_ERROR;
     }
 #if defined(HAVE_SHADERC)
-    text = (char *)malloc(length + 1U);
+    text = (char *)malloc(length + 1u);
     if (text == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }

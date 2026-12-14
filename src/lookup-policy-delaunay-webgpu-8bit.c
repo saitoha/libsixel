@@ -15,7 +15,7 @@ static char const *const delaunay_webgpu_8bit_webgpu_chunks[] = {
 };
 
 /* Key and packed RGB rows, degrees, 16^3 seeds, and padded cell bounds. */
-#define DELAUNAY_WORKSPACE_SIZE ((135424U + 2048U) * sizeof(uint32_t))
+#define DELAUNAY_WORKSPACE_SIZE ((135424u + 2048u) * sizeof(uint32_t))
 
 typedef struct delaunay_webgpu_8bit_plan {
     sixel_gpu_lookup_plan_interface_t iface;
@@ -91,7 +91,7 @@ delaunay_webgpu_8bit_describe(sixel_gpu_lookup_plan_interface_t const *self,
         sizeof(delaunay_webgpu_8bit_webgpu_chunks[0]);
     view->ncolors = plan->count;
     view->palette = plan->palette;
-    view->palette_size = plan->count * 3U;
+    view->palette_size = plan->count * 3u;
     view->workspace_size = DELAUNAY_WORKSPACE_SIZE;
     view->build_passes = plan->passes;
     view->build_pass_count = 3;
@@ -190,7 +190,7 @@ delaunay_webgpu_8bit_begin(sixel_gpu_lookup_plan_interface_t *self,
         return SIXEL_BAD_ALLOCATION;
     }
     binding->iface.vtbl = &delaunay_webgpu_8bit_binding_vtbl;
-    binding->ref = 1U;
+    binding->ref = 1u;
     binding->plan = plan;
     binding->rebuild = !plan->valid;
     delaunay_webgpu_8bit_plan_ref(self);
@@ -266,7 +266,7 @@ delaunay_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (SIXEL_FAILED(status)) return status;
     if (entries.depth != 3 || entries.entries == NULL ||
             entries.entry_count < request->ncolors ||
-            entries.entries_size < request->ncolors * 3U) {
+            entries.entries_size < request->ncolors * 3u) {
         return SIXEL_BAD_ARGUMENT;
     }
     preparer = (delaunay_webgpu_8bit_preparer_t *)self;
@@ -275,7 +275,7 @@ delaunay_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
     if (plan == NULL || plan->device != device ||
             plan->count != request->ncolors ||
             plan->query_kind != request->query_kind ||
-            memcmp(plan->palette, entries.entries, request->ncolors * 3U)) {
+            memcmp(plan->palette, entries.entries, request->ncolors * 3u)) {
         plan = sixel_allocator_calloc(preparer->allocator, 1, sizeof(*plan));
         if (plan == NULL) {
             sixel_mutex_unlock(&preparer->gate);
@@ -290,7 +290,7 @@ delaunay_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         }
 #endif
         plan->iface.vtbl = &delaunay_webgpu_8bit_plan_vtbl;
-        plan->ref = 1U;
+        plan->ref = 1u;
         plan->allocator = preparer->allocator;
         sixel_allocator_ref(plan->allocator);
         plan->device = device;
@@ -299,7 +299,7 @@ delaunay_webgpu_8bit_prepare(sixel_gpu_lookup_preparer_interface_t const *self,
         plan->query_kind = request->query_kind;
         plan->configuration.kind = SIXEL_LUT_POLICY_DELAUNAY;
         plan->configuration.pixelformat = SIXEL_PIXELFORMAT_RGB888;
-        memcpy(plan->palette, entries.entries, plan->count * 3U);
+        memcpy(plan->palette, entries.entries, plan->count * 3u);
         width = 32;
         while (width < plan->count) width *= 2;
         plan->passes[0].entry_point = "delaunay_bounds";
@@ -355,7 +355,7 @@ sixel_lookup_policy_delaunay_webgpu_8bit_new(sixel_allocator_t *allocator,
     }
 #endif
     preparer->iface.vtbl = &delaunay_webgpu_8bit_vtbl;
-    preparer->ref = 1U;
+    preparer->ref = 1u;
     preparer->allocator = allocator;
     sixel_allocator_ref(allocator);
     *result = &preparer->iface;

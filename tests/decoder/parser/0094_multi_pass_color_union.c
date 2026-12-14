@@ -15,7 +15,7 @@ int test_sequence_0084(int argc, char **argv)
 
     (void)argc;
     (void)argv;
-    used = 0U;
+    used = 0u;
     for (i = 0; i < 257; ++i) {
         skip[0] = '\0';
         if (i != 0) {
@@ -35,5 +35,5 @@ int test_sequence_0084(int argc, char **argv)
         expected[i * 4 + 2] = 0;
         expected[i * 4 + 3] = 255;
     }
-    return test_multi_pass_capture(stream, used, expected, 257, 1, 257U, "");
+    return test_multi_pass_capture(stream, used, expected, 257, 1, 257u, "");
 }

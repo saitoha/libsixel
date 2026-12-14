@@ -2321,7 +2321,7 @@ sixel_decoder_parallel_prepare_undither(
             undither->allocator == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (image->depth != 1U) {
+    if (image->depth != 1u) {
         return SIXEL_FALSE;
     }
     if ((size_t)image->width > ((size_t)-1 / (size_t)image->height)) {
@@ -2717,7 +2717,7 @@ sixel_decoder_parallel_request_start(int direct_mode,
     max_color_index = (-1);
     undither_prepared = 0;
     trust_raster_size = (decode_flags &
-        SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0U;
+        SIXEL_DECODE_PIXELS_OPTION_TRUST_RASTER_SIZE) != 0u;
     if (painted_outside_raster != NULL) {
         *painted_outside_raster = 0;
     }
@@ -2752,7 +2752,7 @@ sixel_decoder_parallel_request_start(int direct_mode,
 #if defined(SIXEL_HAVE_DECODER_BAND_GPU)
     /* A kept band-column block of an ordinary body can be parsed on the
      * device; it declines anything the workers would treat specially. */
-    if ((decode_flags & SIXEL_DECODE_PIXELS_OPTION_GPU_INTERNAL) != 0U &&
+    if ((decode_flags & SIXEL_DECODE_PIXELS_OPTION_GPU_INTERNAL) != 0u &&
             (undither == NULL || !undither->enabled) &&
             image->capture == 0 && image->band_block != NULL &&
             image->band_width == image->width &&
@@ -2763,9 +2763,9 @@ sixel_decoder_parallel_request_start(int direct_mode,
 #endif
              /* Measure the Vulkan crossover before enabling auto. */
              (decode_flags &
-                 SIXEL_DECODE_PIXELS_OPTION_GPU_FORCE_INTERNAL) != 0U)) {
+                 SIXEL_DECODE_PIXELS_OPTION_GPU_FORCE_INTERNAL) != 0u)) {
         if ((decode_flags &
-                SIXEL_DECODE_PIXELS_OPTION_GPU_RESIDENT_INTERNAL) != 0U) {
+                SIXEL_DECODE_PIXELS_OPTION_GPU_RESIDENT_INTERNAL) != 0u) {
             status = sixel_decoder_gpu_parse_resident(input, (size_t)length,
                 (size_t)payload_start, image->width, image->height,
                 initial_color_index, trust_raster_size, &image->alpha_opaque,

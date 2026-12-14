@@ -97,13 +97,13 @@ test_decoder_0025_decoder_paint_create_failure_clean(int argc, char **argv)
         0,
         0,
         g_paint_create_payload,
-        (int)(sizeof(g_paint_create_payload) - 1U),
+        (int)(sizeof(g_paint_create_payload) - 1u),
         g_paint_create_payload,
         image,
         1,
         image->palette,
         NULL,
-        0U,
+        0u,
         NULL,
         NULL);
     if (status != SIXEL_FALSE) {

@@ -96,7 +96,7 @@ sixel_dither_perturb_hash_float32(int x, int absolute_y, uint32_t seed,
     h = sixel_dither_perturb_mix32_float32((uint32_t)((uint64_t)h +
         (uint32_t)absolute_y));
     h = sixel_dither_perturb_mix32_float32((uint32_t)((uint64_t)h +
-        (uint64_t)((uint32_t)pair + 1U) * 0x9e3779b9u));
+        (uint64_t)((uint32_t)pair + 1u) * 0x9e3779b9u));
     return h;
 }
 
@@ -419,7 +419,7 @@ sixel_dither_apply_fs_float32(
                 absolute_index = (size_t)absolute_y
                     * (size_t)context->width + (size_t)x;
                 if (absolute_index < transparent_mask_size
-                        && transparent_mask[absolute_index] != 0U) {
+                        && transparent_mask[absolute_index] != 0u) {
                     is_transparent = 1;
                 }
             }
@@ -573,7 +573,7 @@ sixel_dither_policy_fs_ref_float32(sixel_dither_policy_interface_t *policy)
     }
 
     object = sixel_dither_policy_fs_from_base_float32(policy);
-    (void)sixel_atomic_fetch_add_u32(&object->ref, 1U);
+    (void)sixel_atomic_fetch_add_u32(&object->ref, 1u);
 }
 
 static void
@@ -584,15 +584,15 @@ sixel_dither_policy_fs_unref_float32(sixel_dither_policy_interface_t *policy)
     sixel_allocator_t *allocator;
 
     object = NULL;
-    previous = 0U;
+    previous = 0u;
     allocator = NULL;
     if (policy == NULL) {
         return;
     }
 
     object = sixel_dither_policy_fs_from_base_float32(policy);
-    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1U);
-    if (previous == 1U) {
+    previous = sixel_atomic_fetch_sub_u32(&object->ref, 1u);
+    if (previous == 1u) {
         allocator = object->allocator;
         object->allocator = NULL;
         if (allocator != NULL) {
@@ -803,7 +803,7 @@ sixel_dither_policy_fs_float32_new(
     }
 
     object->base.vtbl = &g_sixel_dither_policy_fs_float32_vtbl;
-    object->ref = 1U;
+    object->ref = 1u;
     object->allocator = allocator;
     object->prepared = 0;
     sixel_allocator_ref(allocator);

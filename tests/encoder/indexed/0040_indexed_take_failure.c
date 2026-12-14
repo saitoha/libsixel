@@ -38,7 +38,7 @@ test_indexed_indexed_take_failure(int argc, char **argv)
     request.skip = NULL;
     request.skip_size = 0;
     ok = sixel_indexed_frame_take_gpu(&image, &request, f.allocator,
-            (unsigned int)wire.count + 1U) == SIXEL_BAD_ARGUMENT &&
+            (unsigned int)wire.count + 1u) == SIXEL_BAD_ARGUMENT &&
         image == NULL && request.indexes == f.image->indexes;
 end:
     indexed_fixture_destroy(&f);

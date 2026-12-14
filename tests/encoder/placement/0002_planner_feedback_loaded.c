@@ -24,8 +24,8 @@ loaded_frame(int policy, unsigned long long busy_step)
     previous = 1;
     for (stage = SIXEL_PLANNER_STAGE_VULKAN_BODY_SPELL;
             stage < SIXEL_PLANNER_STAGE_COUNT; ++stage) {
-        loaded_busy += busy_step / 3ULL;
-        loaded_wall += 10000000ULL / 3ULL;
+        loaded_busy += busy_step / 3uLL;
+        loaded_wall += 10000000uLL / 3uLL;
         gpu = sixel_planner_feedback_place_observed(
             (sixel_planner_stage_t)stage, policy, loaded_busy, loaded_wall) ==
             SIXEL_PLANNER_PLACE_GPU;
@@ -67,7 +67,7 @@ test_planner_feedback_loaded(int argc, char **argv)
     (void)argv;
     sixel_planner_feedback_reset();
     loaded_busy = 0;
-    loaded_wall = 1000000000ULL;
+    loaded_wall = 1000000000uLL;
     if (sixel_planner_feedback_place_observed(
             SIXEL_PLANNER_STAGE_VULKAN_SAMPLE, SIXEL_GPU_POLICY_OFF,
             loaded_busy, loaded_wall) != SIXEL_PLANNER_PLACE_CPU)
@@ -83,27 +83,27 @@ test_planner_feedback_loaded(int argc, char **argv)
         return 3;
     /* An idle device admits one stage per window, in stage order, from
      * the second window on. Eight observations span about 27 ms. */
-    if (loaded_run(SIXEL_GPU_POLICY_AUTO, 2000000ULL, 1) != 0)
+    if (loaded_run(SIXEL_GPU_POLICY_AUTO, 2000000uLL, 1) != 0)
         return 4;
     sixel_planner_feedback_load(&load, &windows, &admitted);
     if (windows != 0 || admitted != 0)
         return 5;
     for (i = 1; i <= 3; ++i) {
-        count = loaded_run(SIXEL_GPU_POLICY_AUTO, 2000000ULL, 3);
+        count = loaded_run(SIXEL_GPU_POLICY_AUTO, 2000000uLL, 3);
         sixel_planner_feedback_load(&load, &windows, &admitted);
         if (count < 0 || admitted != (windows >= 2 ? windows - 1 : 0))
             return 6;
     }
-    count = loaded_run(SIXEL_GPU_POLICY_AUTO, 2000000ULL, 12);
+    count = loaded_run(SIXEL_GPU_POLICY_AUTO, 2000000uLL, 12);
     sixel_planner_feedback_load(&load, &windows, &admitted);
     if (count != 3 || admitted != 3)
         return 7;
     /* A loaded_busy device sends the last admitted stage back first, one per
      * window, never every stage at once. */
-    count = loaded_run(SIXEL_GPU_POLICY_AUTO, 9500000ULL, 3);
+    count = loaded_run(SIXEL_GPU_POLICY_AUTO, 9500000uLL, 3);
     if (count < 2)
         return 8;
-    count = loaded_run(SIXEL_GPU_POLICY_AUTO, 9500000ULL, 30);
+    count = loaded_run(SIXEL_GPU_POLICY_AUTO, 9500000uLL, 30);
     sixel_planner_feedback_load(&load, &windows, &admitted);
     if (count != 0 || admitted != 0 || !(load > 0.70))
         return 9;
@@ -116,14 +116,14 @@ test_planner_feedback_loaded(int argc, char **argv)
         loaded_busy, loaded_wall);
     (void)sixel_planner_feedback_place_observed(
         SIXEL_PLANNER_STAGE_VULKAN_SAMPLE, SIXEL_GPU_POLICY_AUTO,
-        loaded_busy, loaded_wall - 1ULL);
+        loaded_busy, loaded_wall - 1uLL);
     sixel_planner_feedback_load(&load, &windows, &admitted);
     if (windows != i)
         return 10;
     /* OFF on one stage leaves the shared window alone. */
     (void)sixel_planner_feedback_place_observed(
         SIXEL_PLANNER_STAGE_VULKAN_BODY_SPELL, SIXEL_GPU_POLICY_OFF,
-        loaded_busy, loaded_wall + 1ULL);
+        loaded_busy, loaded_wall + 1uLL);
     sixel_planner_feedback_load(&load, &windows, &admitted);
     if (windows != i)
         return 11;

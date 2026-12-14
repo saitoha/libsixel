@@ -193,9 +193,9 @@ sixel_sample_axis_hash(double value, size_t mask)
     memcpy(&bits, &value, sizeof(bits));
     hash = (uint32_t)bits ^ (uint32_t)(bits >> 32);
     hash ^= hash >> 16;
-    hash = (uint32_t)((uint64_t)hash * 0x7feb352dU);
+    hash = (uint32_t)((uint64_t)hash * 0x7feb352du);
     hash ^= hash >> 15;
-    hash = (uint32_t)((uint64_t)hash * 0x846ca68bU);
+    hash = (uint32_t)((uint64_t)hash * 0x846ca68bu);
     hash ^= hash >> 16;
     return (size_t)hash & mask;
 

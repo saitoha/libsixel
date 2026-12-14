@@ -89,14 +89,14 @@ test_lookup_0018_float_batch_exact(int argc, char **argv)
     /* Find two distinct finite 96-bit keys in one actual memo slot. */
     sixel_vptree_float_memo_key(pixels[2], key);
     slot = sixel_vptree_float_memo_slot(key);
-    for (collision = 1; collision < 1000000U; ++collision) {
+    for (collision = 1; collision < 1000000u; ++collision) {
         pixels[24][0] = (float)collision / 1024;
         sixel_vptree_float_memo_key(pixels[24], key);
         if (sixel_vptree_float_memo_slot(key) == slot) {
             break;
         }
     }
-    if (collision == 1000000U) {
+    if (collision == 1000000u) {
         goto cleanup;
     }
     pixels[25][0] = INFINITY;

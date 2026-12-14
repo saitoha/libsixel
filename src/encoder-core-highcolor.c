@@ -129,7 +129,7 @@ sixel_highcolor_convert(unsigned char **prepared, int *stride,
         for (c = 0; c < 3; ++c) {
             source[c] = source_float ? (double)sample[c] :
                 (double)sixel_pixelformat_byte_to_float(byte_format, c,
-                    pixels[i * 3U + (size_t)c]);
+                    pixels[i * 3u + (size_t)c]);
         }
         status = SIXEL_BAD_INPUT;
         if (forward != NULL) {
@@ -150,7 +150,7 @@ sixel_highcolor_convert(unsigned char **prepared, int *stride,
             sample[c] = (float)(target[c] < 0.0 ? 0.0 :
                 target[c] > 1.0 ? 1.0 : target[c]);
             if (!target_float) {
-                buffer[i * 3U + (size_t)c] =
+                buffer[i * 3u + (size_t)c] =
                     sixel_pixelformat_float_channel_to_byte(
                         SIXEL_PIXELFORMAT_RGBFLOAT32, c, sample[c]);
             }
@@ -866,7 +866,7 @@ sixel_encode_highcolor(
     unsigned char *pal;
     unsigned char *palette_entries = NULL;
     sixel_palette_t *palette_obj = NULL;
-    size_t palette_count = 0U;
+    size_t palette_count = 0u;
     sixel_palette_entries_view_t palette_view;
 
     memset(&palette_view, 0, sizeof(palette_view));
@@ -949,7 +949,7 @@ sixel_encode_highcolor(
 
     palette_entries = NULL;
     palette_obj = NULL;
-    palette_count = 0U;
+    palette_count = 0u;
     palette_obj = dither->palette;
     if (palette_obj == NULL || palette_obj->vtbl == NULL ||
             palette_obj->vtbl->get_entries == NULL) {
@@ -964,12 +964,12 @@ sixel_encode_highcolor(
     palette_count = palette_view.entry_count;
     palette_entries = (unsigned char *)sixel_allocator_malloc(
         dither->allocator,
-        palette_count * 3U);
+        palette_count * 3u);
     if (palette_entries == NULL) {
         status = SIXEL_BAD_ALLOCATION;
         goto error;
     }
-    memcpy(palette_entries, palette_view.entries, palette_count * 3U);
+    memcpy(palette_entries, palette_view.entries, palette_count * 3u);
 
     paletted_pixels = (sixel_index_t *)sixel_allocator_malloc(
         dither->allocator,
@@ -1066,9 +1066,9 @@ next:
                         *mptr = 1;
                         palstate[*dst] = PALETTE_CHANGE;
                         palhitcount[*dst] = 1;
-                        memcpy(pal, representative, 3U);
+                        memcpy(pal, representative, 3u);
                         if (use_float) {
-                            memcpy(palette_float + (size_t)*dst * 3U,
+                            memcpy(palette_float + (size_t)*dst * 3u,
                                 sample, sizeof(sample));
                         }
                     }

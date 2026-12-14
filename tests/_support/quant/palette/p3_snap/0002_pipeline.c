@@ -62,13 +62,13 @@ p3_snap_pipeline(int model, int space, int policy, int mode)
     output = NULL;
     frame = NULL;
     ok = 0;
-    emitted = 0U;
+    emitted = 0u;
     automatic = mode == 4;
     partial = automatic ? 0 : mode % 2;
     rate = partial ? .25 : 1.0;
     memset(&view, 0, sizeof(view));
     for (index = 0; index < 6; ++index) {
-        pixels[index] = (float)p3_snap_values[0][space][0][index % 3U];
+        pixels[index] = (float)p3_snap_values[0][space][0][index % 3u];
     }
     memcpy(saved, pixels, sizeof(saved));
     snprintf(snap, sizeof(snap), "%s:timing=%s:rate=%s:grid=cache",
@@ -96,15 +96,15 @@ p3_snap_pipeline(int model, int space, int policy, int mode)
     }
     status = sixel_encoder_encode_frame(encoder, frame, output);
     dither = (sixel_dither_t *)encoder->diagnostic_dither;
-    if (SIXEL_FAILED(status) || emitted == 0U || dither == NULL ||
+    if (SIXEL_FAILED(status) || emitted == 0u || dither == NULL ||
             !dither->use_rgb101_palette ||
             dither->pixelformat != formats[space] ||
             memcmp(saved, pixels, sizeof(saved)) != 0 ||
             SIXEL_FAILED(dither->palette->vtbl->get_entries_float32(
                 dither->palette, &view)) || view.entries == NULL ||
-            view.entry_count != 1U ||
+            view.entry_count != 1u ||
             SIXEL_FAILED(sixel_palette_get_rgb101(dither->palette,
-                &wire, &count)) || count != 1U ||
+                &wire, &count)) || count != 1u ||
             memcmp(wire, p3_snap_wire[0][space][policy][partial], 3) != 0) {
         goto end;
     }
@@ -170,7 +170,7 @@ p3_snap_stage(char const *timing, int model)
     encoder = NULL;
     output = NULL;
     frame = NULL;
-    emitted = 0U;
+    emitted = 0u;
     ok = 0;
     refine = strcmp(timing, "merge-refinement") == 0;
     merge = refine || strcmp(timing, "premerge") == 0 ||
@@ -182,9 +182,9 @@ p3_snap_stage(char const *timing, int model)
          * its points into distinct cells so this witness reaches Ward. */
         pixels[index] = model == 2
             ? (float)((index < 6 ? 96.875 : 198.875) +
-                ((index / 3U) % 2U) * 5.0) / 255.0f
+                ((index / 3u) % 2u) * 5.0) / 255.0f
             : (float)((index < 6 ? 98.125 : 200.125) +
-                ((index / 3U) % 2U) * .125) / 255.0f;
+                ((index / 3u) % 2u) * .125) / 255.0f;
     }
     memcpy(saved, pixels, sizeof(saved));
     snprintf(snap, sizeof(snap), "nearest:timing=%s:rate=.25:grid=table",
@@ -211,14 +211,14 @@ p3_snap_stage(char const *timing, int model)
         goto end;
     }
     dither = (sixel_dither_t *)encoder->diagnostic_dither;
-    if (dither == NULL || !dither->use_rgb101_palette || emitted == 0U ||
+    if (dither == NULL || !dither->use_rgb101_palette || emitted == 0u ||
             memcmp(saved, pixels, sizeof(saved)) != 0 ||
             SIXEL_FAILED(dither->palette->vtbl->get_entries_float32(
                 dither->palette, &view)) || view.entries == NULL ||
-            view.entry_count != 2U) {
+            view.entry_count != 2u) {
         goto end;
     }
-    first = view.entries[0] < view.entries[3] ? 0U : 1U;
+    first = view.entries[0] < view.entries[3] ? 0u : 1u;
     for (row = 0; row < 2; ++row) {
         expected = ((double)pixels[row * 6] + pixels[row * 6 + 3]) * .5;
         target = (row == 0 ? 99.0 : 201.0) / 255.0;

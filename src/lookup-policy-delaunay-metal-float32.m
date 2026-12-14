@@ -117,10 +117,10 @@ delaunay_f32_prepare(int report)
     bounds_width = [delaunay_f32_bounds threadExecutionWidth];
     sort_limit = [delaunay_f32_sort maxTotalThreadsPerThreadgroup];
     seed_limit = [delaunay_f32_seeds maxTotalThreadsPerThreadgroup];
-    if (delaunay_f32_pipeline == nil || bounds_width == 0U ||
+    if (delaunay_f32_pipeline == nil || bounds_width == 0u ||
             bounds_width >
                 [delaunay_f32_bounds maxTotalThreadsPerThreadgroup] ||
-            sort_limit < 256U || seed_limit < 128U) {
+            sort_limit < 256u || seed_limit < 128u) {
         [delaunay_f32_pipeline release];
         [delaunay_f32_bounds release];
         [delaunay_f32_sort release];
@@ -228,11 +228,11 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     int native_input, rebuild, trace_wait;
 
     (void)self;
-    if (pixels == NULL || palette == NULL || dest == NULL || count == 0U ||
-        count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (pixels == NULL || palette == NULL || dest == NULL || count == 0u ||
+        count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
         colors < 1 || colors > SIXEL_PALETTE_MAX)
         return SIXEL_BAD_ARGUMENT;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!(palette[i] >= 0.0f && palette[i] <= 1.0f)) {
             sixel_helper_set_additional_message(
                 "GPU Delaunay needs palette coordinates within [0, 1].");
@@ -242,8 +242,8 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     p.count = (uint32_t)count;
     p.colors = (uint32_t)colors;
     p.input_tail = p.output_tail = p.count;
-    bytes = count * 3U * sizeof(float);
-    palette_bytes = (size_t)colors * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
+    palette_bytes = (size_t)colors * 3u * sizeof(float);
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = direct = nil;
     direct_count = 0;
@@ -267,7 +267,7 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             prefix = sixel_gpu_metal_borrow_pages(delaunay_f32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         upload = bytes - borrowed;
         /* A caller's borrowed output must be independent of its input. */
@@ -288,11 +288,11 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         }
         input = prefix == nil ? delaunay_f32_upload : prefix;
         tail = input;
-        if (upload != 0U) {
+        if (upload != 0u) {
             memcpy([delaunay_f32_upload contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
-                p.input_tail = (uint32_t)(borrowed / (3U * sizeof(float)));
+                p.input_tail = (uint32_t)(borrowed / (3u * sizeof(float)));
                 tail = delaunay_f32_upload;
             }
         }
@@ -321,7 +321,7 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         if (rebuild) {
             /* Publish the palette key only after its builder finishes. */
             delaunay_f32_colors = 0;
-            sort_width = 32U;
+            sort_width = 32u;
             while (sort_width < (NSUInteger)colors)
                 sort_width <<= 1;
             [compute setBytes:palette length:palette_bytes atIndex:0];
@@ -349,13 +349,13 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         [compute setBytes:&p length:sizeof(p) atIndex:7];
         [compute setBuffer:delaunay_f32_counter offset:0 atIndex:8];
         [compute setBuffer:delaunay_f32_repairs offset:0 atIndex:9];
-        group = [delaunay_f32_pipeline threadExecutionWidth] * 8U;
+        group = [delaunay_f32_pipeline threadExecutionWidth] * 8u;
         if (group > [delaunay_f32_pipeline maxTotalThreadsPerThreadgroup])
             group = [delaunay_f32_pipeline threadExecutionWidth];
-        [compute dispatchThreadgroups:MTLSizeMake((count - 1U) / group + 1U,
+        [compute dispatchThreadgroups:MTLSizeMake((count - 1u) / group + 1u,
             1, 1) threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait)
@@ -375,7 +375,7 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         indexes = [delaunay_f32_result contents];
         if (repair_count > delaunay_f32_repair_limit) {
             for (i = 0; i < count; ++i) {
-                repaired = delaunay_f32_exact(pixels + 3U * i, palette, colors);
+                repaired = delaunay_f32_exact(pixels + 3u * i, palette, colors);
                 if (i < direct_count)
                     dest[i] = repaired;
                 else
@@ -385,7 +385,7 @@ delaunay_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             repairs = [delaunay_f32_repairs contents];
             for (k = 0; k < repair_count; ++k) {
                 i = repairs[k];
-                repaired = delaunay_f32_exact(pixels + 3U * i, palette, colors);
+                repaired = delaunay_f32_exact(pixels + 3u * i, palette, colors);
                 if (i < direct_count)
                     dest[i] = repaired;
                 else
@@ -432,12 +432,12 @@ delaunay_f32_describe(sixel_gpu_point_lookup_rgbf32_interface_t const *self,
     view->chunk_count = sizeof(delaunay_f32_dither_source) /
         sizeof(*delaunay_f32_dither_source);
     view->build_entry = "delaunay_f32_build_voxels";
-    view->build_threads = 128U;
-    view->build_groups = colors <= 32 ? 32U : 256U;
+    view->build_threads = 128u;
+    view->build_groups = colors <= 32 ? 32u : 256u;
     /* Reserve the header, the range flag and dense neighbor rows. */
     view->workspace_size =
-        ((size_t)view->build_groups * view->build_threads + 1U) *
-        10U * sizeof(uint32_t);
+        ((size_t)view->build_groups * view->build_threads + 1u) *
+        10u * sizeof(uint32_t);
     return SIXEL_OK;
 }
 

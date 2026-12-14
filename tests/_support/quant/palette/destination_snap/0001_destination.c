@@ -158,7 +158,7 @@ destination_pipeline(int kind, int model, int space, int policy, int mode)
     output = NULL;
     frame = NULL;
     ok = 0;
-    emitted = 0U;
+    emitted = 0u;
     automatic = mode == 4;
     partial = automatic || mode == 5 ? 0 : mode % 2;
     rate = partial ? .25 : 1.0;
@@ -176,7 +176,7 @@ destination_pipeline(int kind, int model, int space, int policy, int mode)
         }
         for (index = 0; index < 6; ++index) {
             pixels[index] = (float)destination_snap_values[kind][0][space][0]
-                [index % 3U];
+                [index % 3u];
         }
         memcpy(saved, pixels, sizeof(saved));
         snprintf(snap, sizeof(snap), "%s:timing=%s:rate=%s:grid=cache",
@@ -204,15 +204,15 @@ destination_pipeline(int kind, int model, int space, int policy, int mode)
         }
         status = sixel_encoder_encode_frame(encoder, frame, output);
         dither = (sixel_dither_t *)encoder->diagnostic_dither;
-        if (SIXEL_FAILED(status) || emitted == 0U || dither == NULL ||
+        if (SIXEL_FAILED(status) || emitted == 0u || dither == NULL ||
                 !dither->use_rgb101_palette ||
                 dither->pixelformat != formats[space] ||
                 memcmp(saved, pixels, sizeof(saved)) != 0 ||
                 SIXEL_FAILED(dither->palette->vtbl->get_entries_float32(
                     dither->palette, &view)) || view.entries == NULL ||
-                view.entry_count != 1U ||
+                view.entry_count != 1u ||
                 SIXEL_FAILED(sixel_palette_get_rgb101(dither->palette,
-                    &wire, &count)) || count != 1U ||
+                    &wire, &count)) || count != 1u ||
                 memcmp(wire,
                     destination_snap_wire[kind][0][space][policy][partial],
                     3) != 0) {

@@ -36,7 +36,7 @@ heckbert_defaults_check(int diffusion, int representative, int ward,
     sixel_dither_set_final_merge(dither, ward ? SIXEL_FINAL_MERGE_WARD :
         SIXEL_FINAL_MERGE_NONE);
     sixel_set_final_merge_target_factor_override(1, 3.0);
-    sixel_set_final_merge_lloyd_iterations_override(1, 3U);
+    sixel_set_final_merge_lloyd_iterations_override(1, 3u);
     status = sixel_dither_initialize(dither, (unsigned char *)pixels, 6, 1,
         SIXEL_PIXELFORMAT_RGBFLOAT32, SIXEL_LARGE_AUTO, representative,
         SIXEL_QUALITY_FULL);
@@ -50,7 +50,7 @@ heckbert_defaults_check(int diffusion, int representative, int ward,
             dither->method_for_rep == expected;
     }
     sixel_set_final_merge_target_factor_override(0, 1.81);
-    sixel_set_final_merge_lloyd_iterations_override(0, 3U);
+    sixel_set_final_merge_lloyd_iterations_override(0, 3u);
     sixel_dither_unref(dither);
     return ok ? 0 : 1;
 }

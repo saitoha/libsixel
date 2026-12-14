@@ -181,7 +181,7 @@ feature_selected(void *context, uint64_t sequence,
             state->failed |= copy->use_rgb101_palette !=
                 (state->scenario == 3);
             state->captured_colors = (int)view.entry_count;
-            memcpy(state->captured, view.entries, view.entry_count * 3U);
+            memcpy(state->captured, view.entries, view.entry_count * 3u);
         }
         sixel_dither_unref(copy);
     }
@@ -345,7 +345,7 @@ feature_frame(feature_state_t *state, int sequence)
 
     frame = NULL;
     floating = state->floating || (state->scenario == 6 && sequence > 1);
-    pixels = malloc(FEATURE_PIXELS * 3U * (floating ? sizeof(float) : 1U));
+    pixels = malloc(FEATURE_PIXELS * 3u * (floating ? sizeof(float) : 1u));
     if (pixels == NULL) return NULL;
     floats = (float *)pixels;
     for (i = 0; i < FEATURE_PIXELS; ++i) {

@@ -214,7 +214,7 @@ eytzinger_f32_build(float const *palette, int colors)
             ++rank;
         eytzinger_f32_ranks[i] = (uint16_t)rank;
     }
-    memcpy(eytzinger_f32_palette, palette, (size_t)colors * 3U * sizeof(float));
+    memcpy(eytzinger_f32_palette, palette, (size_t)colors * 3u * sizeof(float));
     eytzinger_f32_colors = colors;
 }
 
@@ -297,11 +297,11 @@ eytzinger_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     int native_input, rebuild, trace_wait;
 
     (void)self;
-    if (pixels == NULL || palette == NULL || dest == NULL || count == 0U ||
-        count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (pixels == NULL || palette == NULL || dest == NULL || count == 0u ||
+        count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
         colors < 1 || colors > SIXEL_PALETTE_MAX)
         return SIXEL_BAD_ARGUMENT;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!(palette[i] >= 0.0f && palette[i] <= 1.0f)) {
             sixel_helper_set_additional_message(
                 "GPU Eytzinger needs palette coordinates within [0, 1].");
@@ -311,8 +311,8 @@ eytzinger_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     p.count = (uint32_t)count;
     p.colors = (uint32_t)colors;
     p.input_tail = p.output_tail = p.count;
-    bytes = count * 3U * sizeof(float);
-    palette_bytes = (size_t)colors * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
+    palette_bytes = (size_t)colors * 3u * sizeof(float);
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = direct = nil;
     direct_count = 0;
@@ -336,7 +336,7 @@ eytzinger_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             prefix = sixel_gpu_metal_borrow_pages(eytzinger_f32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         upload = bytes - borrowed;
         if (scratch) {
@@ -354,11 +354,11 @@ eytzinger_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         }
         input = prefix == nil ? eytzinger_f32_upload : prefix;
         tail = input;
-        if (upload != 0U) {
+        if (upload != 0u) {
             memcpy([eytzinger_f32_upload contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
-                p.input_tail = (uint32_t)(borrowed / (3U * sizeof(float)));
+                p.input_tail = (uint32_t)(borrowed / (3u * sizeof(float)));
                 tail = eytzinger_f32_upload;
             }
         }
@@ -378,8 +378,8 @@ eytzinger_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         [compute setBuffer:tail offset:0 atIndex:1];
         [compute setBuffer:output offset:0 atIndex:2];
         [compute setBuffer:output_tail offset:0 atIndex:3];
-        [compute setBytes:eytzinger_f32_sorted length:((size_t)colors + 3U) /
-            4U * 16U * sizeof(float) atIndex:4];
+        [compute setBytes:eytzinger_f32_sorted length:((size_t)colors + 3u) /
+            4u * 16u * sizeof(float) atIndex:4];
         [compute setBytes:eytzinger_f32_ranks length:sizeof(eytzinger_f32_ranks)
             atIndex:5];
         [compute setBytes:eytzinger_f32_indexes length:(size_t)colors
@@ -387,13 +387,13 @@ eytzinger_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         [compute setBytes:&p length:sizeof(p) atIndex:7];
         [compute setBuffer:eytzinger_f32_counter offset:0 atIndex:8];
         [compute setBuffer:eytzinger_f32_repairs offset:0 atIndex:9];
-        group = [eytzinger_f32_pipeline threadExecutionWidth] * 4U;
+        group = [eytzinger_f32_pipeline threadExecutionWidth] * 4u;
         if (group > [eytzinger_f32_pipeline maxTotalThreadsPerThreadgroup])
             group = [eytzinger_f32_pipeline threadExecutionWidth];
-        [compute dispatchThreadgroups:MTLSizeMake((count - 1U) / group + 1U,
+        [compute dispatchThreadgroups:MTLSizeMake((count - 1u) / group + 1u,
             1, 1) threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait)
@@ -409,13 +409,13 @@ eytzinger_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         indexes = [eytzinger_f32_result contents];
         if (repair_count > eytzinger_f32_repair_limit) {
             for (i = 0; i < count; ++i)
-                dest[i] = eytzinger_f32_exact(pixels + 3U * i, palette,
+                dest[i] = eytzinger_f32_exact(pixels + 3u * i, palette,
                     eytzinger_f32_order, colors);
         } else {
             repairs = [eytzinger_f32_repairs contents];
             for (k = 0; k < repair_count; ++k) {
                 i = repairs[k];
-                repaired = eytzinger_f32_exact(pixels + 3U * i, palette,
+                repaired = eytzinger_f32_exact(pixels + 3u * i, palette,
                     eytzinger_f32_order, colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -460,8 +460,8 @@ eytzinger_f32_describe(sixel_gpu_point_lookup_rgbf32_interface_t const *self,
     view->chunks = eytzinger_f32_lookup_source;
     view->chunk_count = sizeof(eytzinger_f32_lookup_source) /
         sizeof(*eytzinger_f32_lookup_source);
-    view->build_groups = 1U;
-    view->build_threads = 256U;
+    view->build_groups = 1u;
+    view->build_threads = 256u;
     view->workspace_size = eytzinger_f32_workspace_size;
     view->build_entry = "eytzinger_float32_build_lookup";
     view->prepare_repair = eytzinger_f32_prepare_repair;

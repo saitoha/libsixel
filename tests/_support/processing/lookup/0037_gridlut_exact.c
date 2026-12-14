@@ -32,8 +32,8 @@ enum {
 static unsigned int
 gridlut_exact_next(unsigned int *state)
 {
-    *state = (unsigned int)((uint64_t)*state * 1664525U
-        + 1013904223U);
+    *state = (unsigned int)((uint64_t)*state * 1664525u
+        + 1013904223u);
     return *state >> 8;
 }
 
@@ -48,10 +48,10 @@ gridlut_exact_palette(unsigned char *palette, int ncolors,
 
     state = seed;
     for (i = 0; i < ncolors * 3; ++i) {
-        palette[i] = (unsigned char)(gridlut_exact_next(&state) & 255U);
+        palette[i] = (unsigned char)(gridlut_exact_next(&state) & 255u);
     }
     if (ncolors == 129) {
-        memset(palette, 42, (size_t)ncolors * 3U);
+        memset(palette, 42, (size_t)ncolors * 3u);
     }
     for (i = 5; i < ncolors; i += 5) {
         memcpy(palette + i * 3, palette + (i - 5) * 3, 3);
@@ -92,7 +92,7 @@ gridlut_exact_pixels(unsigned char *pixels, unsigned char const *palette,
                 break;
             case 1:
                 pixels[q * 3 + c] = (unsigned char)
-                    (gridlut_exact_next(&state) & 255U);
+                    (gridlut_exact_next(&state) & 255u);
                 break;
             case 2:
                 pixels[q * 3 + c] = palette[a * 3 + c];
@@ -233,8 +233,8 @@ gridlut_exact_metal(sixel_lookup_policy_interface_t *cpu,
         }
     }
     if (request->reqcolor == 2 &&
-            (metal->vtbl->map(metal, near_tie_query, 1U, near_tie_palette,
-                             2, actual, 0) != SIXEL_OK || actual[0] != 1U)) {
+            (metal->vtbl->map(metal, near_tie_query, 1u, near_tie_palette,
+                             2, actual, 0) != SIXEL_OK || actual[0] != 1u)) {
         fprintf(stderr, "Metal FP32 gridlut did not repair a rounded tie\n");
         goto end;
     }
@@ -283,9 +283,9 @@ gridlut_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
             goto end;
         }
     }
-    gridlut_exact_palette(palette, ncolors, (unsigned int)ncolors * 7U);
+    gridlut_exact_palette(palette, ncolors, (unsigned int)ncolors * 7u);
     gridlut_exact_pixels(pixels, palette, ncolors,
-                           (unsigned int)ncolors * 13U + 1U);
+                           (unsigned int)ncolors * 13u + 1u);
     for (i = 0; i < ncolors * 3; ++i) {
         palette_float[i] = (float)palette[i] / 255.0f;
     }
@@ -362,7 +362,7 @@ gridlut_exact_run(sixel_allocator_t *allocator, int is_float, int ncolors)
         if (SIXEL_FAILED(policy->vtbl->prepare(policy, &request))) {
             goto end;
         }
-        palette[0] ^= 255U;
+        palette[0] ^= 255u;
         if (SIXEL_FAILED(policy->vtbl->prepare(policy, &request))) {
             goto end;
         }

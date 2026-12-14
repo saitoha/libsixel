@@ -192,9 +192,9 @@ sixel_lookup_delaunay_float32_configure(
     graph->uindex = sixel_allocator_malloc(graph->allocator,
                                          (size_t)ncolors * sizeof(int));
     graph->points = sixel_allocator_malloc(graph->allocator,
-                                 (size_t)ncolors * 3U * sizeof(double));
+                                 (size_t)ncolors * 3u * sizeof(double));
     wide = sixel_allocator_malloc(graph->allocator,
-                                 (size_t)ncolors * 3U * sizeof(double));
+                                 (size_t)ncolors * 3u * sizeof(double));
     if (!graph->pal2u || !graph->uindex || !graph->points || !wide) {
         goto end;
     }
@@ -269,9 +269,9 @@ sixel_lookup_delaunay_float32_configure(
         goto end;
     }
     graph->offsets = sixel_allocator_malloc(graph->allocator,
-                              ((size_t)graph->count + 1U) * sizeof(int));
+                              ((size_t)graph->count + 1u) * sizeof(int));
     graph->blocks = sixel_allocator_malloc(graph->allocator,
-                              ((size_t)blocks + 1U) * sizeof(*block));
+                              ((size_t)blocks + 1u) * sizeof(*block));
     if (!graph->offsets || !graph->blocks) {
         goto end;
     }
@@ -565,7 +565,7 @@ sixel_lookup_delaunay_float32_map(
 /* The caller zeroes this table once per band. Full native keys distinguish
  * every float bit pattern; collisions replace entries, never alias colors.
  * No shared mutable state or synchronization is needed between workers. */
-#define SIXEL_DELAUNAY_FLOAT_MEMO_SIZE 32768U
+#define SIXEL_DELAUNAY_FLOAT_MEMO_SIZE 32768u
 
 typedef struct sixel_delaunay_float_memo_entry {
     uint32_t key[3];
@@ -581,20 +581,20 @@ sixel_delaunay_float_memo_slot(uint32_t const *key)
 {
     uint32_t hash;
 
-    hash = (uint32_t)((uint64_t)key[0] * 0x9e3779b1U);
-    hash = (uint32_t)((uint64_t)(hash ^ key[1]) * 0x85ebca6bU);
-    hash = (uint32_t)((uint64_t)(hash ^ key[2]) * 0xc2b2ae35U);
+    hash = (uint32_t)((uint64_t)key[0] * 0x9e3779b1u);
+    hash = (uint32_t)((uint64_t)(hash ^ key[1]) * 0x85ebca6bu);
+    hash = (uint32_t)((uint64_t)(hash ^ key[2]) * 0xc2b2ae35u);
     hash ^= hash >> 16;
-    return hash & (SIXEL_DELAUNAY_FLOAT_MEMO_SIZE - 1U);
+    return hash & (SIXEL_DELAUNAY_FLOAT_MEMO_SIZE - 1u);
 }
 
 static int
 sixel_delaunay_float_memo_key(float const *pixel, uint32_t *key)
 {
     memcpy(key, pixel, 3 * sizeof(uint32_t));
-    return (key[0] & 0x7f800000U) != 0x7f800000U
-        && (key[1] & 0x7f800000U) != 0x7f800000U
-        && (key[2] & 0x7f800000U) != 0x7f800000U;
+    return (key[0] & 0x7f800000u) != 0x7f800000u
+        && (key[1] & 0x7f800000u) != 0x7f800000u
+        && (key[2] & 0x7f800000u) != 0x7f800000u;
 }
 
 size_t

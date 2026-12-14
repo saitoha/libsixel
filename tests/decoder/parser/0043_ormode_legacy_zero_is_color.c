@@ -72,7 +72,7 @@ test_or_dec_0041(int argc, char **argv)
 
     LSQA_BEGIN_DEPRECATED_DECLARATIONS;
     status = sixel_decode(g_or_legacy_zero_payload,
-                          (int)(sizeof(g_or_legacy_zero_payload) - 1U),
+                          (int)(sizeof(g_or_legacy_zero_payload) - 1u),
                           &pixels,
                           &width,
                           &height,

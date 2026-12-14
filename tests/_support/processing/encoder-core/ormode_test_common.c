@@ -189,9 +189,9 @@ test_or_pipeline(int policy, int left, int top)
         for (x = 0; x < width; x++) {
             color = (x + y) & 3;
             pixel_offset = ((size_t)y * (size_t)width + (size_t)x) * depth;
-            pixels[pixel_offset + 0U] = palette[color * 3 + 0];
-            pixels[pixel_offset + 1U] = palette[color * 3 + 1];
-            pixels[pixel_offset + 2U] = palette[color * 3 + 2];
+            pixels[pixel_offset + 0u] = palette[color * 3 + 0];
+            pixels[pixel_offset + 1u] = palette[color * 3 + 1];
+            pixels[pixel_offset + 2u] = palette[color * 3 + 2];
         }
     }
 

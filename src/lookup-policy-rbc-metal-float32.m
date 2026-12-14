@@ -106,7 +106,7 @@ rbc_f32_prepare(int report)
             newComputePipelineStateWithFunction:function error:&error];
     [function release];
     [library release];
-    if ([rbc_f32_builder maxTotalThreadsPerThreadgroup] < 256U ||
+    if ([rbc_f32_builder maxTotalThreadsPerThreadgroup] < 256u ||
             rbc_f32_seed == nil || rbc_f32_pipeline == nil) {
         [rbc_f32_pipeline release];
         [rbc_f32_builder release];
@@ -259,11 +259,11 @@ rbc_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     int native_input, rebuild, trace_wait;
 
     (void)self;
-    if (pixels == NULL || palette == NULL || dest == NULL || count == 0U ||
-        count > UINT32_MAX || count > SIZE_MAX / (3U * sizeof(float)) ||
+    if (pixels == NULL || palette == NULL || dest == NULL || count == 0u ||
+        count > UINT32_MAX || count > SIZE_MAX / (3u * sizeof(float)) ||
         colors < 1 || colors > SIXEL_PALETTE_MAX)
         return SIXEL_BAD_ARGUMENT;
-    for (i = 0; i < (size_t)colors * 3U; ++i) {
+    for (i = 0; i < (size_t)colors * 3u; ++i) {
         if (!(palette[i] >= 0.0f && palette[i] <= 1.0f)) {
             sixel_helper_set_additional_message(
                 "GPU RBC needs palette coordinates within [0, 1].");
@@ -273,8 +273,8 @@ rbc_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
     p.count = (uint32_t)count;
     p.colors = (uint32_t)colors;
     p.input_tail = p.output_tail = p.count;
-    bytes = count * 3U * sizeof(float);
-    palette_bytes = (size_t)colors * 3U * sizeof(float);
+    bytes = count * 3u * sizeof(float);
+    palette_bytes = (size_t)colors * 3u * sizeof(float);
     trace_wait = sixel_trace_topic_is_enabled("gpu_wait");
     prefix = direct = nil;
     direct_count = 0;
@@ -298,7 +298,7 @@ rbc_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             borrowed = bytes;
         } else {
             prefix = sixel_gpu_metal_borrow_pages(rbc_f32_device, pixels,
-                bytes, 3U * sizeof(float), &borrowed);
+                bytes, 3u * sizeof(float), &borrowed);
         }
         upload = bytes - borrowed;
         /* A caller's borrowed output must be independent of its input. */
@@ -319,11 +319,11 @@ rbc_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         }
         input = prefix == nil ? rbc_f32_upload : prefix;
         tail = input;
-        if (upload != 0U) {
+        if (upload != 0u) {
             memcpy([rbc_f32_upload contents],
                    (unsigned char const *)pixels + borrowed, upload);
             if (prefix != nil) {
-                p.input_tail = (uint32_t)(borrowed / (3U * sizeof(float)));
+                p.input_tail = (uint32_t)(borrowed / (3u * sizeof(float)));
                 tail = rbc_f32_upload;
             }
         }
@@ -375,13 +375,13 @@ rbc_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         [compute setBytes:&p length:sizeof(p) atIndex:7];
         [compute setBuffer:rbc_f32_counter offset:0 atIndex:8];
         [compute setBuffer:rbc_f32_repairs offset:0 atIndex:9];
-        group = [rbc_f32_pipeline threadExecutionWidth] * 8U;
+        group = [rbc_f32_pipeline threadExecutionWidth] * 8u;
         if (group > [rbc_f32_pipeline maxTotalThreadsPerThreadgroup])
             group = [rbc_f32_pipeline threadExecutionWidth];
-        [compute dispatchThreadgroups:MTLSizeMake((count - 1U) / group + 1U,
+        [compute dispatchThreadgroups:MTLSizeMake((count - 1u) / group + 1u,
             1, 1) threadsPerThreadgroup:MTLSizeMake(group, 1, 1)];
         [compute endEncoding];
-        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0U;
+        submitted = trace_wait ? sixel_gpu_metal_host_tick() : 0u;
         [command commit];
         [command waitUntilCompleted];
         if (trace_wait)
@@ -399,12 +399,12 @@ rbc_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
         }
         repair_count = *counter;
         indexes = [rbc_f32_result contents];
-        if (repair_count != 0U) {
+        if (repair_count != 0u) {
             rbc_f32_prepare_exact(&exact_cover, palette, colors);
         }
         if (repair_count > rbc_f32_repair_limit) {
             for (i = 0; i < count; ++i) {
-                repaired = rbc_f32_exact(&exact_cover, pixels + 3U * i,
+                repaired = rbc_f32_exact(&exact_cover, pixels + 3u * i,
                                           palette, colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -415,7 +415,7 @@ rbc_f32_map(sixel_gpu_point_lookup_rgbf32_interface_t *self,
             repairs = [rbc_f32_repairs contents];
             for (k = 0; k < repair_count; ++k) {
                 i = repairs[k];
-                repaired = rbc_f32_exact(&exact_cover, pixels + 3U * i,
+                repaired = rbc_f32_exact(&exact_cover, pixels + 3u * i,
                                           palette, colors);
                 if (i < direct_count)
                     dest[i] = repaired;
@@ -504,8 +504,8 @@ rbc_f32_describe(sixel_gpu_point_lookup_rgbf32_interface_t const *self,
     view->chunk_count = sizeof(rbc_f32_lookup_source) /
         sizeof(*rbc_f32_lookup_source);
     view->build_entry = "rbc_f32_build_dither";
-    view->build_threads = 256U;
-    view->build_groups = colors <= 32 ? 16U : 128U;
+    view->build_threads = 256u;
+    view->build_groups = colors <= 32 ? 16u : 128u;
     view->workspace_size = rbc_f32_dither_bytes;
     view->prepare_repair = rbc_f32_prepare_repair;
     view->repair_index = rbc_f32_repair_index;

@@ -48,7 +48,7 @@ static const unsigned char tiny_sixel_data[] = {
 };
 
 static const gsize tiny_sixel_size = sizeof(tiny_sixel_data);
-static const gsize tiny_sixel_truncated_size = sizeof(tiny_sixel_data) - 2U;
+static const gsize tiny_sixel_truncated_size = sizeof(tiny_sixel_data) - 2u;
 
 static const unsigned char oversized_sixel_data[] =
     "\x1bPq\"1;1;6001;1#0;2;0;0;0"

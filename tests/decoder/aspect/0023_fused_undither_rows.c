@@ -35,11 +35,11 @@ test_decoder_aspect_0023(int argc, char **argv)
         reference = pixels = NULL;
         stride = 16 * (direct ? 4 : 3);
         status = sixel_decode_kundither_fast4_with_options(original,
-            sizeof(original) - 1U, direct, 0, 0U, &flags,
+            sizeof(original) - 1u, direct, 0, 0u, &flags,
             &reference, &width, &height, NULL);
         ok = status == SIXEL_OK && width == 16 && height == 12;
         status = sixel_decode_kundither_fast4_with_options(scaled,
-            sizeof(scaled) - 1U, direct, 0, 0U, &flags,
+            sizeof(scaled) - 1u, direct, 0, 0u, &flags,
             &pixels, &width, &height, NULL);
         ok = ok && status == SIXEL_OK && width == 16 && height == 24;
         for (y = 0; y < 24 && ok; ++y) {
