@@ -339,7 +339,7 @@ constant float2 retained_transfer_55 = float2(5.499999970e-2f, 2.980232172e-10f)
 // the residual through the matrix and power transforms.
 static float2 retained_pair_add(float2 a, float2 b)
 {
-    float sum = a.x + b.x;
+    float sum = precise::fma(a.x, 1.0f, b.x);
     float term = sum - a.x;
     float error = ((a.x - (sum - term)) + (b.x - term)) + (a.y + b.y);
     float hi = sum + error;
@@ -348,8 +348,11 @@ static float2 retained_pair_add(float2 a, float2 b)
 
 static float2 retained_pair_mul(float2 a, float2 b)
 {
-    float product = a.x * b.x;
-    float error = (fma(a.x, b.x, -product) + a.x * b.y) + a.y * b.x;
+    // The residual needs a separately rounded product on all Metal devices.
+#pragma clang fp contract(off)
+#pragma METAL fp contract(off)
+    float product = precise::fma(a.x, b.x, 0.0f);
+    float error = (precise::fma(a.x, b.x, -product) + a.x * b.y) + a.y * b.x;
     float hi = product + error;
     return float2(hi, (product - hi) + error);
 }

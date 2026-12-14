@@ -122,7 +122,7 @@ struct oklab_input_tables {
 // Preserve the residual around the CPU float32 rounding boundary.
 static float2 oklab_input_sum(float2 a, float2 b)
 {
-    float leading = a.x + b.x;
+    float leading = precise::fma(a.x, 1.0f, b.x);
     float term = leading - a.x;
     float error = ((a.x - (leading - term)) + (b.x - term)) + (a.y + b.y);
     float rounded = leading + error;
@@ -131,11 +131,12 @@ static float2 oklab_input_sum(float2 a, float2 b)
 
 static float2 oklab_input_product(float2 a, float2 b)
 {
-    // Keep the rounded leading product separate from its fused residual.
+    // Anchor the rounded product before recovering its fused residual.
+    // Intel's Metal compiler can contract ordinary arithmetic here.
 #pragma clang fp contract(off)
 #pragma METAL fp contract(off)
-    float leading = a.x * b.x;
-    float error = (fma(a.x, b.x, -leading) + a.x * b.y) + a.y * b.x;
+    float leading = precise::fma(a.x, b.x, 0.0f);
+    float error = (precise::fma(a.x, b.x, -leading) + a.x * b.y) + a.y * b.x;
     float rounded = leading + error;
     return float2(rounded, (leading - rounded) + error);
 }

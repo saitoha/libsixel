@@ -26,7 +26,7 @@ Metal validates the buffer arguments of a compute kernel even when a dispatch ta
 
 Metal palette lookup and dequantization wrap a caller's output as a no-copy buffer only when its address and length are page-aligned. Other outputs use a Metal-owned buffer and copy back after completion.
 
-The RGB888-to-OKLab Metal shader disables implicit contraction in its compensated product so the explicit fused multiply-add can recover the residual of the rounded leading product.
+The RGB888-to-OKLab and retained OKLab Metal shaders use precise fused multiply-adds to fix the rounding points in compensated sums and products. Preserving the residual keeps Intel Metal frame coordinates and near-tie retained updates consistent with the CPU.
 
 The FP32 linear-to-sRGB shader emits one CPU repair mask per 32-thread workgroup. It combines the masks from every SIMD group because an Intel Metal pipeline can report a width of 32 while the shader runs with eight lanes per SIMD group.
 
