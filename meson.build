@@ -2000,6 +2000,16 @@ elif metal_opt.enabled()
   error('Metal GPU palette apply requires macOS')
 endif
 
+# Probe the Objective-C compiler independently of the C compiler.
+if have_metal and objc.compiles('''
+    #pragma GCC diagnostic push
+    #pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
+    int main(void) { return 0; }
+    #pragma GCC diagnostic pop
+  ''', name: 'Objective-C GCC analyzer malloc-leak pragma', args: ['-Werror'])
+  conf.set('HAVE_OBJC_DIAGNOSTIC_WANALYZER_MALLOC_LEAK', 1)
+endif
+
 # Vulkan compute backend. Metal stays the GPU engine on Apple hosts, so
 # Vulkan is probed only where Metal is absent. Shaders come from build-time
 # glslc SPIR-V, runtime libshaderc compilation, or both (prebuilt wins).

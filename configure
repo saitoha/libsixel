@@ -25295,6 +25295,65 @@ else
 fi
 
 
+# The C and Objective-C compilers can support different diagnostic pragmas.
+if test "x$have_metal" = xyes
+then :
+
+  ac_ext=m
+ac_cpp='$OBJCPP $CPPFLAGS'
+ac_compile='$OBJC -c $OBJCFLAGS $CPPFLAGS conftest.$ac_ext >&5'
+ac_link='$OBJC -o conftest$ac_exeext $OBJCFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
+ac_compiler_gnu=$ac_cv_objc_compiler_gnu
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether Objective-C can silence -Wanalyzer-malloc-leak via pragmas" >&5
+printf %s "checking whether Objective-C can silence -Wanalyzer-malloc-leak via pragmas... " >&6; }
+if test ${ac_cv_objc_diag_wanalyzer_malloc_leak+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e)
+     ac_save_OBJCFLAGS="$OBJCFLAGS"
+     OBJCFLAGS="$OBJCFLAGS -Werror"
+     cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+         #pragma GCC diagnostic push
+         #pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
+         int main(void) { return 0; }
+         #pragma GCC diagnostic pop
+
+_ACEOF
+if ac_fn_objc_try_compile "$LINENO"
+then :
+  ac_cv_objc_diag_wanalyzer_malloc_leak=yes
+else case e in #(
+  e) ac_cv_objc_diag_wanalyzer_malloc_leak=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+     OBJCFLAGS="$ac_save_OBJCFLAGS"
+     ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_objc_diag_wanalyzer_malloc_leak" >&5
+printf "%s\n" "$ac_cv_objc_diag_wanalyzer_malloc_leak" >&6; }
+  ac_ext=c
+ac_cpp='$CPP $CPPFLAGS'
+ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
+ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
+ac_compiler_gnu=$ac_cv_c_compiler_gnu
+
+  if test "x$ac_cv_objc_diag_wanalyzer_malloc_leak" = xyes
+then :
+
+
+printf "%s\n" "#define HAVE_OBJC_DIAGNOSTIC_WANALYZER_MALLOC_LEAK 1" >>confdefs.h
+
+
+fi
+
+fi
+
 # Vulkan compute backend. Metal stays the GPU engine on Apple hosts. Shaders
 # come from build-time glslc SPIR-V, runtime libshaderc, or both.
 VULKAN_LIBS=""

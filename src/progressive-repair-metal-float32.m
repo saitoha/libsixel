@@ -682,7 +682,7 @@ static sixel_repair_gpu_backend_vtbl_t const repair_m32_vtbl = {
 };
 
 /* Ownership escapes through the returned component interface. */
-#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK) && !defined(__clang__)
+#if defined(HAVE_OBJC_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
 #endif
@@ -703,7 +703,7 @@ sixel_progressive_repair_metal_float32_new(sixel_allocator_t *allocator,
     *result = &backend->iface;
     return SIXEL_OK;
 }
-#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK) && !defined(__clang__)
+#if defined(HAVE_OBJC_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
 # pragma GCC diagnostic pop
 #endif
 #endif

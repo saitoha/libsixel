@@ -753,7 +753,7 @@ static sixel_kmeans_refiner_vtbl_t const kmeans_m32_vtbl = {
 };
 
 /* Ownership escapes through the returned component interface. */
-#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK) && !defined(__clang__)
+#if defined(HAVE_OBJC_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
 #endif
@@ -774,7 +774,7 @@ sixel_palette_kmeans_metal_float32_refine_new(sixel_allocator_t *allocator,
     *result = &refiner->iface;
     return SIXEL_OK;
 }
-#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK) && !defined(__clang__)
+#if defined(HAVE_OBJC_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
 # pragma GCC diagnostic pop
 #endif
 #endif /* HAVE_METAL */

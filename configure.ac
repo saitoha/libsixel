@@ -4133,6 +4133,33 @@ AC_SUBST(METAL_CFLAGS)
 AC_SUBST(METAL_LIBS)
 AM_CONDITIONAL([HAVE_METAL], [test x$have_metal = xyes])
 
+# The C and Objective-C compilers can support different diagnostic pragmas.
+AS_IF([test "x$have_metal" = xyes], [
+  AC_LANG_PUSH([Objective C])
+  AC_CACHE_CHECK(
+    [whether Objective-C can silence -Wanalyzer-malloc-leak via pragmas],
+    [ac_cv_objc_diag_wanalyzer_malloc_leak],
+    [
+     ac_save_OBJCFLAGS="$OBJCFLAGS"
+     OBJCFLAGS="$OBJCFLAGS -Werror"
+     AC_COMPILE_IFELSE(
+       [AC_LANG_SOURCE([[
+         #pragma GCC diagnostic push
+         #pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
+         int main(void) { return 0; }
+         #pragma GCC diagnostic pop
+       ]])],
+       [ac_cv_objc_diag_wanalyzer_malloc_leak=yes],
+       [ac_cv_objc_diag_wanalyzer_malloc_leak=no])
+     OBJCFLAGS="$ac_save_OBJCFLAGS"
+    ])
+  AC_LANG_POP([Objective C])
+  AS_IF([test "x$ac_cv_objc_diag_wanalyzer_malloc_leak" = xyes], [
+    AC_DEFINE([HAVE_OBJC_DIAGNOSTIC_WANALYZER_MALLOC_LEAK], [1],
+              [Define to 1 if Objective-C can ignore -Wanalyzer-malloc-leak])
+  ])
+])
+
 # Vulkan compute backend. Metal stays the GPU engine on Apple hosts. Shaders
 # come from build-time glslc SPIR-V, runtime libshaderc, or both.
 VULKAN_LIBS=""

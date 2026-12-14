@@ -469,6 +469,9 @@
 /* whether NSWorkspace openURLs returns NSRunningApplication * */
 #undef HAVE_NSWORKSPACE_OPENURLS_RETURNS_RUNNING_APPLICATION
 
+/* Define to 1 if Objective-C can ignore -Wanalyzer-malloc-leak */
+#undef HAVE_OBJC_DIAGNOSTIC_WANALYZER_MALLOC_LEAK
+
 /* Define to 1 if you have the 'open' function. */
 #undef HAVE_OPEN
 
