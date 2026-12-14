@@ -18,6 +18,8 @@ On macOS ARM64, [blockcull](../../encoder/palette-application/lookup-policy/bloc
 
 CoreGraphics color management, Metal output, Quick Look integration, and clipboard support are selected through SDK/framework probes. Host-name checks alone are insufficient: keep Autotools and Meson dependency gates synchronized and retain fallback behavior when a framework or deployment target does not expose the required API.
 
+An Autotools build can use GCC for C and Apple Clang for Objective-C. Metal sources that use GCC analyzer diagnostic pragmas also check the Objective-C compiler because the configure probe tests the C compiler.
+
 Abort-trace signal context requires both `__APPLE__` and the `__MACH__` environment. Executable-path discovery uses dyld APIs; neither rule should be generalized to all Unix-like targets.
 
 Metal validates the buffer arguments of a compute kernel even when a dispatch takes a branch that skips the corresponding loads or stores. The SIXEL body span count pass binds a placeholder for each write-pass output until the counts determine its required size. Grouped span ordering requires the compiled pipeline to fit the device’s threadgroup memory and thread-count limits. Shader validation can increase the memory requirement. The serial Metal ordering kernel handles all bands when grouped ordering is unavailable.

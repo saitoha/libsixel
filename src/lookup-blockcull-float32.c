@@ -269,13 +269,16 @@ sixel_lookup_blockcull_float32_map_pixels(
         if (n > SIXEL_BLOCKCULL_FLOAT_RUN) {
             n = SIXEL_BLOCKCULL_FLOAT_RUN;
         }
-        for (i = 0; i < n; ++i) {
+        /* The run is nonempty. Seed its first sample before loading the
+         * remainder so the candidate box always has an initial point. */
+        i = 0;
+        do {
             memcpy(samples[i], pixels, sizeof(samples[i]));
             /* Do not form a pointer before the buffer after a reverse row. */
             if (done + i + 1U < count) {
                 pixels += pixel_stride;
             }
-        }
+        } while (++i < n);
         ncandidates = -1;
         if (lookup->cullable) {
             ncandidates = sixel_blockcull_float_candidates(

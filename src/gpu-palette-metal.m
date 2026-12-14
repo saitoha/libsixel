@@ -1537,15 +1537,14 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
     sixel_gpu_metal_dispatch_t dispatch;
 
     if (input == NULL) return SIXEL_BAD_ARGUMENT;
-    if (input->program == NULL) return SIXEL_BAD_ARGUMENT;
     local = *input;
     request = &local;
     program = request->program;
-    if (program != NULL && request->dither_program != program->dither)
+    if (program == NULL || request->dither_program != program->dither)
         return SIXEL_BAD_ARGUMENT;
     binding = NULL;
     memset(&binding_view, 0, sizeof(binding_view));
-    program_view = program == NULL ? NULL : &program->view;
+    program_view = &program->view;
     generic = !program->native_lookup;
     lookup = NULL;
     memset(&lookup_run, 0, sizeof(lookup_run));
@@ -1553,18 +1552,15 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
     configuration_buffer = nil;
     invalid_buffer = nil;
     zero = 0;
-    if (program != NULL) {
-        request = &local;
-        local.palette = program_view->palette;
-        local.palette_size = program_view->palette_size;
-        local.ncolors = (int)program_view->ncolors;
-        local.lut_policy = -1;
-        if (program->native_lookup) {
-            native = program_view->constants;
-            lookup = native->implementation;
-            sixel_gpu_palette_set_lookup_configuration(&local,
-                native->configuration);
-        }
+    local.palette = program_view->palette;
+    local.palette_size = program_view->palette_size;
+    local.ncolors = (int)program_view->ncolors;
+    local.lut_policy = -1;
+    if (program->native_lookup) {
+        native = program_view->constants;
+        lookup = native->implementation;
+        sixel_gpu_palette_set_lookup_configuration(&local,
+            native->configuration);
     }
     status = SIXEL_FALSE;
     memset(&params, 0, sizeof(params));
@@ -1623,12 +1619,10 @@ sixel_gpu_palette_metal_apply(sixel_gpu_palette_request_t const *input)
             request->test_hooks->retained_valid_upload_bytes = 0U;
         }
 
-        if (program != NULL) {
-            status = program->plan->vtbl->begin(program->plan, &binding);
-            if (status != SIXEL_OK) goto end;
-            status = binding->vtbl->get_view(binding, &binding_view);
-            if (status != SIXEL_OK) goto end;
-        }
+        status = program->plan->vtbl->begin(program->plan, &binding);
+        if (status != SIXEL_OK) goto end;
+        status = binding->vtbl->get_view(binding, &binding_view);
+        if (status != SIXEL_OK) goto end;
         if (generic) {
             if (binding_view.workspace == NULL ||
                     binding_view.workspace->vtbl != &gpu_buffer_vtbl ||

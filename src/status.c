@@ -224,8 +224,8 @@ sixel_status_render_markup(const char *source,
                            char *destination,
                            size_t destination_size);
 
-static int
-sixel_status_reserve_buffer(char **buffer,
+static char *
+sixel_status_reserve_buffer(char *buffer,
                             size_t *capacity,
                             char *static_storage,
                             size_t static_capacity,
@@ -260,12 +260,11 @@ sixel_helper_set_additional_message(
     sixel_status_message_store_t *store;
     size_t length;
     size_t required_size;
-    int reserve_status;
+    char *buffer;
 
     store = sixel_status_get_message_store();
     length = 0u;
     required_size = 0u;
-    reserve_status = -1;
     if (message == NULL) {
         if (store->markup_buffer != NULL && store->markup_capacity > 0u) {
             store->markup_buffer[0] = '\0';
@@ -278,13 +277,15 @@ sixel_helper_set_additional_message(
 
     length = strlen(message);
     required_size = length + 1u;
-    reserve_status = sixel_status_reserve_buffer(
-        &store->markup_buffer,
+    buffer = sixel_status_reserve_buffer(
+        store->markup_buffer,
         &store->markup_capacity,
         store->markup_storage,
         sizeof(store->markup_storage),
         required_size);
-    if (reserve_status != 0) {
+    if (buffer != NULL) {
+        store->markup_buffer = buffer;
+    } else {
         if (store->markup_capacity == 0u) {
             return;
         }
@@ -312,6 +313,7 @@ sixel_helper_get_additional_message(void)
     sixel_status_message_store_t *store;
     size_t markup_length;
     size_t required_size;
+    char *buffer;
 
     store = sixel_status_get_message_store();
     markup_length = 0u;
@@ -325,12 +327,15 @@ sixel_helper_get_additional_message(void)
     if (markup_length <= (SIZE_MAX - 64u) / 4u) {
         required_size = markup_length * 4u + 64u;
     }
-    (void)sixel_status_reserve_buffer(
-        &store->render_buffer,
+    buffer = sixel_status_reserve_buffer(
+        store->render_buffer,
         &store->render_capacity,
         store->render_storage,
         sizeof(store->render_storage),
         required_size);
+    if (buffer != NULL) {
+        store->render_buffer = buffer;
+    }
     if (store->render_buffer == NULL || store->render_capacity == 0u) {
         return "";
     }
@@ -416,8 +421,10 @@ sixel_status_dispose_message(sixel_status_message_t *message)
     message->capacity = 0u;
 }
 
-static int
-sixel_status_reserve_buffer(char **buffer,
+/* Return the allocation to the caller for publication to the TLS store.
+ * On failure the old buffer and capacity still belong to the store. */
+static char *
+sixel_status_reserve_buffer(char *buffer,
                             size_t *capacity,
                             char *static_storage,
                             size_t static_capacity,
@@ -428,11 +435,11 @@ sixel_status_reserve_buffer(char **buffer,
 
     grown = NULL;
     target = 0u;
-    if (buffer == NULL || capacity == NULL || required_size == 0u) {
-        return -1;
+    if (capacity == NULL || required_size == 0u) {
+        return NULL;
     }
-    if (*buffer != NULL && *capacity >= required_size) {
-        return 0;
+    if (buffer != NULL && *capacity >= required_size) {
+        return buffer;
     }
 
     target = *capacity;
@@ -450,10 +457,10 @@ sixel_status_reserve_buffer(char **buffer,
         target *= 2u;
     }
 
-    if (*buffer == static_storage) {
+    if (buffer == static_storage) {
         grown = (char *)malloc(target);
         if (grown == NULL) {
-            return -1;
+            return NULL;
         }
         /*
          * Guard memcpy source for MSVC /analyze: static_storage can be NULL
@@ -465,15 +472,14 @@ sixel_status_reserve_buffer(char **buffer,
             grown[0] = '\0';
         }
     } else {
-        grown = (char *)realloc(*buffer, target);
+        grown = (char *)realloc(buffer, target);
         if (grown == NULL) {
-            return -1;
+            return NULL;
         }
     }
 
-    *buffer = grown;
     *capacity = target;
-    return 0;
+    return grown;
 }
 
 void

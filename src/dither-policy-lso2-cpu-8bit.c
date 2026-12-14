@@ -468,7 +468,7 @@ sixel_dither_apply_lso2_8bit(sixel_dither_t *dither,
                 }
                 continue;
             }
-            for (n = 0; n < depth; ++n) {
+            for (n = 0; n < depth && n < SIXEL_MAX_CHANNELS; ++n) {
                 sample_scaled[n]
                     = (int32_t)data[base + (size_t)n]
                     << VARERR_SCALE_SHIFT;

@@ -1,4 +1,5 @@
 %struct-type
+%compare-strncmp
 struct color {
     char *name;
     unsigned char r;

@@ -154,7 +154,7 @@ sixel_dither_apply_none_float32(
     palette = context->palette;
     palette_float = context->palette_float;
     float_depth = context->float_depth;
-    if (context->depth > SIXEL_MAX_CHANNELS || context->depth != 3) {
+    if (context->depth != 3) {
         return SIXEL_BAD_ARGUMENT;
     }
 
@@ -262,9 +262,8 @@ sixel_dither_apply_none_float32(
             }
 
             source_pixel = data + base;
-            for (n = 0; n < context->depth; ++n) {
-                working_float[n] = source_pixel[n];
-            }
+            /* Lookup and retained comparison consume one RGB triplet. */
+            memcpy(working_float, source_pixel, 3U * sizeof(float));
 
             lookup_pixel = (unsigned char const *)(void const *)
                 working_float;
@@ -277,7 +276,7 @@ sixel_dither_apply_none_float32(
             keep = 0;
             if (absolute_y >= 0 && dither->pipeline_6delta_enabled) {
                 /* Ordinary no-dither jobs need no retained-color work. */
-                for (n = 0; n < context->depth; ++n) {
+                for (n = 0; n < 3; ++n) {
                     selected[n] = have_palette_float
                         ? palette_float[color_index * float_depth + n]
                         : sixel_pixelformat_byte_to_float(

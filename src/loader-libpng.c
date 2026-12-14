@@ -2656,6 +2656,8 @@ load_apng_frames(
     SIXELSTATUS status;
     sixel_apng_state_t state;
     sixel_apng_frame_control_t control;
+    unsigned char const *input;
+    size_t input_size;
     unsigned char const *p;
     size_t remain;
     int seen_actl;
@@ -2726,13 +2728,14 @@ load_apng_frames(
         status = SIXEL_BAD_ARGUMENT;
         goto end;
     }
-    if (sixel_chunk_get_buffer(pchunk) == NULL ||
-        sixel_chunk_get_size(pchunk) < sizeof(png_signature)) {
+    /* Reuse the validated chunk view when replaying the animation. */
+    input = sixel_chunk_get_buffer(pchunk);
+    input_size = sixel_chunk_get_size(pchunk);
+    if (input == NULL || input_size < sizeof(png_signature)) {
         status = SIXEL_FALSE;
         goto end;
     }
-    if (memcmp(sixel_chunk_get_buffer(pchunk), png_signature,
-               sizeof(png_signature)) != 0) {
+    if (memcmp(input, png_signature, sizeof(png_signature)) != 0) {
         status = SIXEL_FALSE;
         goto end;
     }
@@ -2740,7 +2743,7 @@ load_apng_frames(
     apng_decode_trace_message(
         "load_apng_frames: input_size=%lu static=%d loop_control=%d "
         "start_frame_no=%d",
-        (unsigned long)sixel_chunk_get_size(pchunk),
+        (unsigned long)input_size,
         fstatic,
         loop_control,
         trace_start_frame_no);
@@ -2809,8 +2812,8 @@ load_apng_frames(
 
         memset(&state, 0, sizeof(state));
         memset(&control, 0, sizeof(control));
-        p = sixel_chunk_get_buffer(pchunk) + 8;
-        remain = sixel_chunk_get_size(pchunk) - 8;
+        p = input + sizeof(png_signature);
+        remain = input_size - sizeof(png_signature);
         seen_actl = 0;
         has_frame = 0;
         source_frame_no = 0;

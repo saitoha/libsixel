@@ -350,7 +350,7 @@ static sixel_heckbert_solver_vtbl_t const heckbert_m8_vtbl = {
 };
 
 /* Ownership escapes through the returned component interface. */
-#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
+#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK) && !defined(__clang__)
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
 #endif
@@ -371,7 +371,7 @@ sixel_palette_heckbert_metal_8bit_new(sixel_allocator_t *allocator,
     *result = &solver->iface;
     return SIXEL_OK;
 }
-#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK)
+#if defined(HAVE_DIAGNOSTIC_WANALYZER_MALLOC_LEAK) && !defined(__clang__)
 # pragma GCC diagnostic pop
 #endif
 #endif /* defined(HAVE_METAL) */

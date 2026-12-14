@@ -1172,6 +1172,9 @@ sixel_palette_resize_entries_float32(sixel_palette_t *palette,
 
 #if defined(HAVE_METAL)
     if (storage->metal_entries_float32 != NULL) {
+        if (storage->entries_float32 == NULL) {
+            return SIXEL_LOGIC_ERROR;
+        }
         old_bytes = storage->entries_float32_size;
         if (required_bytes <= SIXEL_PALETTE_MAX * 3u * sizeof(float)) {
             memset((unsigned char *)storage->entries_float32 + old_bytes, 0,
@@ -2740,17 +2743,17 @@ sixel_palette_project_output(sixel_palette_t const *palette,
 /* Publish mapped continuous entries with a consistent byte view. */
 static void
 sixel_palette_publish_mapped(sixel_palette_storage_t *storage,
-                             float const *mapped, int pixelformat)
+                            float const *mapped, unsigned int count,
+                            int pixelformat)
 {
     unsigned int i;
     int c;
 
     sixel_palette_clear_output(storage);
-    memcpy(storage->entries_float32, mapped,
-        storage->entry_count * 3u * sizeof(float));
+    memcpy(storage->entries_float32, mapped, count * 3u * sizeof(float));
     /* Mutable byte access has a reconciliation contract: stale bytes would
      * be interpreted as a caller edit and destroy the mapped float view. */
-    for (i = 0; i < storage->entry_count; ++i) {
+    for (i = 0; i < count; ++i) {
         for (c = 0; c < 3; ++c) {
             storage->entries[i * 3u + (unsigned int)c] =
                 sixel_pixelformat_float_channel_to_byte(pixelformat, c,
@@ -2769,6 +2772,7 @@ sixel_palette_map_gamut(sixel_palette_t *palette,
     double input[3];
     double output[3];
     unsigned int i;
+    unsigned int count;
     int c;
 
     if (mapper == NULL) {
@@ -2781,7 +2785,9 @@ sixel_palette_map_gamut(sixel_palette_t *palette,
             storage->entry_count > SIXEL_PALETTE_MAX) {
         return SIXEL_BAD_INPUT;
     }
-    for (i = 0; i < storage->entry_count; ++i) {
+    /* Use one count for the initialized prefix and its publication. */
+    count = storage->entry_count;
+    for (i = 0; i < count; ++i) {
         for (c = 0; c < 3; ++c) {
             input[c] = storage->entries_float32[i * 3u + (unsigned int)c];
         }
@@ -2795,7 +2801,7 @@ sixel_palette_map_gamut(sixel_palette_t *palette,
             mapped[i * 3u + (unsigned int)c] = (float)output[c];
         }
     }
-    sixel_palette_publish_mapped(storage, mapped, pixelformat);
+    sixel_palette_publish_mapped(storage, mapped, count, pixelformat);
     return SIXEL_OK;
 }
 
@@ -2832,7 +2838,8 @@ sixel_palette_map_aim(sixel_palette_t *palette,
     if (SIXEL_FAILED(status)) {
         return status;
     }
-    sixel_palette_publish_mapped(storage, mapped, pixelformat);
+    sixel_palette_publish_mapped(storage, mapped, storage->entry_count,
+                                 pixelformat);
     return SIXEL_OK;
 }
 
