@@ -57557,8 +57557,10 @@ staticcheck-c-header-modeline: \
 prepare-staticcheck-headers:
 	+@$(MAKE) -C "$(top_builddir)/include" sixel.h 6cells.h
 
+# Compile probes must use the compiler that produced config.h.
 staticcheck: staticcheck-clean prepare-staticcheck-headers
-	+@$(SHELL) "$(top_srcdir)/tests/_static/sh/run-check-batches.sh" \
+	+@if command -v '$(CC)' >/dev/null 2>&1; then export CC='$(CC)'; fi; \
+	$(SHELL) "$(top_srcdir)/tests/_static/sh/run-check-batches.sh" \
 	--make-command '$(MAKE)' env TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
 	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
 	SIXEL_STATICCHECK_IMAGE_AUDITS='$(ENABLE_STATICCHECK_IMAGE_AUDITS)' \
