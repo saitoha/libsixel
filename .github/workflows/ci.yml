@@ -5429,6 +5429,62 @@ jobs:
     needs: [macos-coverage, coverage-autotools, coverage-meson, coverage-autotools-cygwin64-msvc, emscripten-coverage, python-coverage, ruby-coverage, perl-coverage, php-coverage]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      # The reporter has no Intel macOS bottle. Transfer the LCOV files
+      # so Coveralls can upload them with its prebuilt Linux reporter.
+      - name: Download Intel macOS LCOV
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coveralls-intel-macos-*
+          path: coveralls-intel-macos
+
+      - name: Merge Intel macOS LCOV shards
+        if: ${{ hashFiles('coveralls-intel-macos/*/coverage.info') != '' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          bash .github/scripts/install-ubuntu-packages.sh lcov
+          args=()
+          for report in coveralls-intel-macos/*/coverage.info; do
+            args+=(--add-tracefile "$report")
+          done
+          lcov "${args[@]}" --output-file coveralls-intel-macos/merged.tmp
+          mv coveralls-intel-macos/merged.tmp coveralls-intel-macos/merged.info
+
+      - name: Upload Intel macOS coverage to Coveralls
+        id: coveralls_intel_macos
+        if: ${{ hashFiles('coveralls-intel-macos/merged.info') != '' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: coverallsapp/github-action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          file: coveralls-intel-macos/merged.info
+          format: lcov
+          flag-name: macos-intel
+          parallel: true
+
+      - name: Wait before Coveralls retry (Intel macOS)
+        if: ${{ steps.coveralls_intel_macos.outcome == 'failure' }}
+        run: sleep 5
+
+      - name: Upload Intel macOS coverage to Coveralls (retry)
+        if: ${{ steps.coveralls_intel_macos.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: coverallsapp/github-action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          file: coveralls-intel-macos/merged.info
+          format: lcov
+          flag-name: macos-intel
+          parallel: true
+
       - name: Finalize Coveralls
         id: coveralls_finalize
         continue-on-error: true

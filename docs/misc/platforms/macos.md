@@ -51,6 +51,8 @@ environment and install `gcovr==8.8` with pip. gcovr reads Apple Clang's
 counters through the SDK's `llvm-cov gcov` and writes `coverage.info` in
 LCOV format for upload. Homebrew supplies the matrix's build dependencies.
 
+Intel macOS jobs save their LCOV files for the Linux Coveralls job, which uploads them together under the `macos-intel` flag before finalizing the report. The Linux uploader uses a prebuilt reporter, avoiding the Intel runner's Homebrew build of the reporter and its dependencies.
+
 ## Maintenance checklist
 
 - Define Darwin feature-test macros before any affected system header.

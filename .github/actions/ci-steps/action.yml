@@ -2273,13 +2273,26 @@ runs:
         echo "coverage_file=$COVERAGE_FILE" >> "$GITHUB_OUTPUT"
         echo "upload_ready=true" >> "$GITHUB_OUTPUT"
 
+    - name: Save Intel macOS LCOV for the Linux Coveralls job
+      continue-on-error: true
+      if: >-
+        ${{ runner.os == 'macOS' && runner.arch == 'X64'
+            && steps.coverage_info_check.outputs.upload_ready == 'true' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: coveralls-intel-macos-${{ fromJSON(inputs.matrix_json).label }}
+        path: coverage.info
+        if-no-files-found: error
+        overwrite: true
+
     - name: Upload to Coveralls (per-flag, parallel)
       id: coveralls_upload
       continue-on-error: true
       uses: coverallsapp/github-action@v2
       if: >-
         ${{ hashFiles('coverage.info') != ''
-            && steps.coverage_info_check.outputs.upload_ready == 'true' }}
+            && steps.coverage_info_check.outputs.upload_ready == 'true'
+            && !(runner.os == 'macOS' && runner.arch == 'X64') }}
       with:
         github-token: ${{ inputs.github_token }}
         path-to-lcov: coverage.info
