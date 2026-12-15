@@ -440,6 +440,16 @@ xfail_tests = [
 
 # Match autotools TAP timeout to keep CI behavior consistent (seconds per file).
 # Ensure Meson builds the TAP helper binary before running shell-based tests.
+test_timeout_retry = get_option('test_timeout_retry')
+if test_timeout_retry
+  if host_machine.system() != 'darwin' or meson.is_cross_build()
+    error('test_timeout_retry requires a native macOS build')
+  endif
+  if not python_for_tests.found()
+    error('test_timeout_retry requires python3')
+  endif
+  test_timeout_retry_script = files('../tools/tap-timeout-retry.py')
+endif
 
 python_tap_wrapper_file = configure_file(
   input: 'meson-python-tap-wrapper.sh',
@@ -515,7 +525,15 @@ foreach t : tests
     test_protocol = 'exitcode'
   endif
   test_executable = sh
-  if have_child_time_executor
+  if test_timeout_retry
+    # The retry supervisor owns each deadline and reports the total child time.
+    # Leave the outer harness enough time for both attempts and their cleanup.
+    test_args = test_timeout_retry_script + [t, test_timeout.to_string(),
+                                            sh.full_path()] + test_args
+    test_executable = python_for_tests
+    test_env.set('LSO_CHILD_TIME', '1')
+    test_timeout = 2 * test_timeout + 30
+  elif have_child_time_executor
     # Wrap the entire command; zero retains Meson timeout/multiplier control.
     # Meson before 1.6 accepts a path, not an ExternalProgram, in test args.
     test_env.set('LSO_CHILD_TIME', '1')

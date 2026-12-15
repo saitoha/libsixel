@@ -610,6 +610,13 @@ run_with_timeout() {
       ;;
   esac
 
+  # The macOS CI supervisor distinguishes a real deadline from an exit code
+  # such as 124 or 137 and keeps the first TAP stream out of the final verdict.
+  if [ "${SIXEL_CI_TEST_TIMEOUT_RETRY-}" = 1 ]; then
+    python3 "${TOP_SRCDIR}/tools/tap-timeout-retry.py" '' "$timeout_budget" "$@"
+    return $?
+  fi
+
   helper_bin=$(select_timeout_bin)
   if timeout_helper_available "$helper_bin"; then
     run_with_helper "$helper_bin" "$@"

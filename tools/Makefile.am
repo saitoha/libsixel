@@ -35,6 +35,7 @@ EXTRA_DIST = libsixel-config.in \
              compare.c compare/meson.build \
              gen_completion_embed.py \
              check_test_times.py \
+             tap-timeout-retry.py \
              reproduce_progressive_study.py \
              check_tap_executable.py \
              verify_color_oracles.py \

@@ -46,6 +46,8 @@ Intel macOS CI runs TAP cases serially to isolate Metal command-buffer failures 
 
 Intel macOS Meson jobs install Meson and Ninja in the CI Python virtual environment to avoid collisions between Homebrew's Python dependency and the runner's Python.org installation. Before installing other matrix packages with Homebrew, CI clears matching Python.org command symlinks from Homebrew's bin directory.
 
+macOS ThreadSanitizer jobs use the [TAP timeout supervisor](../../../tools/tap-timeout-retry.py) in Autotools and Meson. The supervisor retries a test once after its deadline expires and the first attempt's processes have stopped. The first attempt's output remains in the diagnostic log, and the retry writes its artifacts in a separate subdirectory.
+
 macOS coverage jobs use the runner's Python 3.14 to create a virtual
 environment and install `gcovr==8.8` with pip. gcovr reads Apple Clang's
 counters through the SDK's `llvm-cov gcov` and writes `coverage.info` in

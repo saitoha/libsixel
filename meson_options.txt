@@ -50,6 +50,8 @@ option('winpthread', type: 'feature', value: 'disabled', description: 'Link with
 option('threads', type: 'feature', value: 'auto', description: 'Enable internal threadpool support')
 option('test_shard', type: 'string', value: '1/1',
        description: 'Register runtime test partition index/count')
+option('test_timeout_retry', type: 'boolean', value: false,
+       description: 'Retry a timed-out TAP test once on native macOS')
 option('bashcompletiondir', type: 'string', value: 'disabled', description: 'Directory for bash completion files (set to auto for default path)')
 option('zshcompletiondir', type: 'string', value: 'disabled', description: 'Directory for zsh completion files (set to auto for default path)')
 option('simd', type: 'feature', value: 'enabled', description: 'Use SIMD')
