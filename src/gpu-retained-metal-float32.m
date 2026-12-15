@@ -101,11 +101,19 @@ sixel_metal_retained_set_message(char const *prefix, NSError *error)
     sixel_helper_set_additional_message(message);
 }
 
+/* The queue, pipelines and scratch buffers stay on the first device. A
+ * command cannot bind buffers from another device, so refuse such a frame
+ * here as the K-means and Heckbert providers do. */
 static int
 sixel_metal_retained_prepare_device(id<MTLDevice> native)
 {
     if (g_retained_queue != nil) {
-        return 1;
+        if (native == nil || native == g_retained_device) {
+            return 1;
+        }
+        sixel_metal_retained_set_message(
+            "gpu retain: frame uses another Metal device", nil);
+        return 0;
     }
     g_retained_device = native != nil
         ? [native retain] : MTLCreateSystemDefaultDevice();
