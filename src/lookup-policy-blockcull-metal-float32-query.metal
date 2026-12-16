@@ -143,6 +143,12 @@ static uint2 lookup_rgbf32_tile_pair(
     constant packed_float3 *palette, uint colors,
     threadgroup uchar *candidates, uint lane, bool certify = true)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+    r.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     bool cull = colors > 32U;
     bool q_valid = all(isfinite(q)) && q_error < 0x1p60f;
     bool r_valid = all(isfinite(r)) && r_error < 0x1p60f;
@@ -209,6 +215,11 @@ static uint lookup_rgbf32_tile_nearest(float3 query,
     constant packed_float3 *palette, uint colors,
     threadgroup uchar *candidates, uint lane, bool separate_products = false)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    query.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     bool valid = all(isfinite(query));
     uint count = colors > 32U
         ? blockcull_fp32_collect(query, 0.0f, valid, float3(0.0f), 0.0f, false,

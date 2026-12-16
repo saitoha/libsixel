@@ -87,6 +87,10 @@ kernel void mahal_f32_build_dither(
     device MahalFloat32Cell *table [[buffer(2)]],
     uint cell [[thread_position_in_grid]])
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += counts.y;
+#endif
     uint colors = counts.y;
     uint edge = mahal_f32_edge(colors);
     if (cell == 0u) {
@@ -196,6 +200,11 @@ static uint mahal_f32_lookup(float3 q, constant packed_float3 *palette,
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     return mahal_f32_lookup(q, palette, colors,
         (device const MahalFloat32Cell *)workspace, 0.0f);
 }

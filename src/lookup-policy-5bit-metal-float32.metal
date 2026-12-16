@@ -245,6 +245,10 @@ kernel void dense5_fp32_build_positional(
     uint lane [[thread_index_in_threadgroup]],
     uint lanes [[threads_per_threadgroup]])
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += counts.y;
+#endif
     threadgroup uchar candidates[256];
     threadgroup uint candidate_count;
     uint colors = counts.y;
@@ -486,6 +490,11 @@ static float dense5_feedback_squared(float3 gap)
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     uint count = 0U;
     device const uchar *list = workspace;
     float3 grid = q;

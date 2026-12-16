@@ -230,6 +230,11 @@ static uint certlut_float32_certified(float3 q,
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     uint count = 0U;
     device const uchar *list = workspace;
     float3 grid = q;
@@ -324,6 +329,10 @@ kernel void certlut_float32_build_lookup(
     device CertlutFloat32Cell *table [[buffer(2)]],
     uint cell [[thread_position_in_grid]])
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += counts.y;
+#endif
     // Build directly at the query resolution so neighboring cells can run
     // in parallel, including the fine cells of larger palettes.
     uint bits = counts.y <= 32U ? 4U : 5U;

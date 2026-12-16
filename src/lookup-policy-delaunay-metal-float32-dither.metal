@@ -40,6 +40,10 @@ kernel void delaunay_f32_build_voxels(
     device uint2 *voxels [[buffer(2)]],
     uint cell [[thread_position_in_grid]])
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += counts.y;
+#endif
     uint colors = counts.y;
     uint edge = delaunay_dither_edge(colors);
     uint cells = edge * edge * edge;
@@ -233,6 +237,11 @@ static uint delaunay_dither_find(float3 q, constant packed_float3 *palette,
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     return delaunay_dither_find(q, palette, colors,
         (device const uint2 *)workspace, 0.0f);
 }

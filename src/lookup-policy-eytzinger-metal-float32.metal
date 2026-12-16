@@ -148,6 +148,10 @@ kernel void eytzinger_float32_build_lookup(
     device EytzingerFloat32Table &table [[buffer(2)]],
     uint lane [[thread_index_in_threadgroup]])
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += counts.y;
+#endif
     threadgroup float4 entries[256];
     uint colors = counts.y;
     float3 color = lane < colors ? float3(palette[lane]) : float3(0.0f);
@@ -228,6 +232,11 @@ static void eytzinger_f32_feedback_group(float3 q,
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     device const EytzingerFloat32Table &table =
         *(device const EytzingerFloat32Table *)workspace;
     float best = INFINITY;

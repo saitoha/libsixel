@@ -192,6 +192,10 @@ kernel void rbc_f32_build_dither(
     uint group [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_threadgroup]])
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += counts.y;
+#endif
     threadgroup uchar owners[256];
     threadgroup float3 lows[16], highs[16];
     threadgroup uint members[16];
@@ -406,6 +410,11 @@ static uint rbc_f32_find(float3 q, constant packed_float3 *palette,
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     return rbc_f32_find(q, palette, colors,
         *(device const RbcFloat32Table *)workspace, 0.0f);
 }

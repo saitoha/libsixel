@@ -190,6 +190,44 @@ sixel_metal_retained_describe_workspace_fhedt(sixel_dither_t *dither, int space,
     return SIXEL_OK;
 }
 
+/* CPU searches other than NONE and FHEDT divide each axis by its declared
+ * range. Only CIELAB and DIN99d have a chroma range other than one. The
+ * diffusion kernels still need native registers to compute residuals, so
+ * their palette buffer holds both forms: the native registers, then the
+ * normalized ones at the same indexes. */
+static float
+sixel_metal_retained_chroma_range(int space, int lookup)
+{
+    sixel_color_geometry_t const *geometry;
+
+    if (lookup == SIXEL_LUT_POLICY_NONE || lookup == SIXEL_LUT_POLICY_FHEDT)
+        return 1.0f;
+    geometry = sixel_color_geometry(space);
+    return geometry->maximum[1] - geometry->minimum[1];
+}
+
+static size_t
+sixel_metal_retained_palette_bytes(float range, int colors)
+{
+    return (size_t)colors * 3 * sizeof(float) * (range > 1.0f ? 2 : 1);
+}
+
+static void
+sixel_metal_retained_copy_palette(float *target, float const *entries,
+    float range, int colors)
+{
+    int i;
+
+    memcpy(target, entries, (size_t)colors * 3 * sizeof(float));
+    if (range <= 1.0f) return;
+    target += 3 * colors;
+    for (i = 0; i < colors; ++i) {
+        target[3 * i] = entries[3 * i];
+        target[3 * i + 1] = entries[3 * i + 1] / range;
+        target[3 * i + 2] = entries[3 * i + 2] / range;
+    }
+}
+
 static SIXELSTATUS
 sixel_metal_retained_describe_lookup(sixel_allocator_t *allocator,
     int lookup, int colors, int space,
@@ -212,10 +250,12 @@ sixel_metal_retained_describe_lookup(sixel_allocator_t *allocator,
             "#define SIXEL_LOOKUP_CHROMA_SPAN 1.0f\n";
     else if (space == SIXEL_COLORSPACE_LAB_D65)
         program->source_prefix = "#define SIXEL_NATIVE_LOOKUP_EXACT 1\n"
-            "#define SIXEL_LOOKUP_CHROMA_SPAN 3.0f\n";
+            "#define SIXEL_LOOKUP_CHROMA_SPAN 1.0f\n"
+            "#define SIXEL_LOOKUP_NORMALIZED_CHROMA 3.0f\n";
     else if (space == SIXEL_COLORSPACE_DIN99D)
         program->source_prefix = "#define SIXEL_NATIVE_LOOKUP_EXACT 1\n"
-            "#define SIXEL_LOOKUP_CHROMA_SPAN 2.0f\n";
+            "#define SIXEL_LOOKUP_CHROMA_SPAN 1.0f\n"
+            "#define SIXEL_LOOKUP_NORMALIZED_CHROMA 2.0f\n";
     else if (space == SIXEL_COLORSPACE_SRGB_LINEAR)
         program->source_prefix = "#define SIXEL_NATIVE_LOOKUP_EXACT 1\n";
     return status;
@@ -339,9 +379,13 @@ sixel_gpu_retained_metal_float32_supports_solve(int lookup, int method)
 }
 
 static int
-sixel_metal_retained_workspace_lookup(int lookup, int method)
+sixel_metal_retained_workspace_lookup(int space, int lookup, int method)
 {
     if (lookup != SIXEL_LUT_POLICY_AUTO) return lookup;
+    /* AUTO uses the normalized metric on the CPU. NONE matches it only
+     * when every axis already has unit range. */
+    if (sixel_metal_retained_chroma_range(space, SIXEL_LUT_POLICY_ORDERED)
+            > 1.0f) return SIXEL_LUT_POLICY_ORDERED;
     /* This is the queued GPU lookup default after dither resolution. */
     return sixel_gpu_retained_metal_float32_supports_solve(
         SIXEL_LUT_POLICY_ORDERED, method)
@@ -378,6 +422,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     id<MTLBuffer> pixels, table, failure;
     id<MTLCommandBuffer> command;
     size_t count, bytes, palette_bytes;
+    float range;
     double started, submitted;
     int colors, trace_wait, space, workspace_fhedt, policy, clamp;
     SIXELSTATUS status;
@@ -394,8 +439,8 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     if (space && !sixel_gpu_retained_metal_float32_supports_workspace(
             space, dither->lut_policy, dither->method_for_diffuse))
         return SIXEL_FALSE;
-    policy = space ? sixel_metal_retained_workspace_lookup(dither->lut_policy,
-        dither->method_for_diffuse) : dither->lut_policy;
+    policy = space ? sixel_metal_retained_workspace_lookup(space,
+        dither->lut_policy, dither->method_for_diffuse) : dither->lut_policy;
     if (!sixel_gpu_retained_metal_float32_supports_solve(
             policy, dither->method_for_diffuse)) return SIXEL_FALSE;
     workspace_fhedt = space && policy == SIXEL_LUT_POLICY_FHEDT;
@@ -456,13 +501,17 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         if (g_diffusion_solve_queue == nil) g_diffusion_solve_queue =
             [device newCommandQueue];
         if ([g_diffusion_solve_queue device] != device) goto done;
-        table = space ? sixel_palette_metal_float32(dither->palette,
-            palette.entries) : nil;
+        range = sixel_metal_retained_chroma_range(space, policy);
+        table = space && range <= 1.0f
+            ? sixel_palette_metal_float32(dither->palette, palette.entries)
+            : nil;
         if ([table device] != device || [table length] < palette_bytes) {
             table = sixel_metal_retained_reserve_on(device,
-                &g_diffusion_solve_palette, palette_bytes);
+                &g_diffusion_solve_palette,
+                sixel_metal_retained_palette_bytes(range, colors));
             if (table != nil)
-                memcpy([table contents], palette.entries, palette_bytes);
+                sixel_metal_retained_copy_palette([table contents],
+                    palette.entries, range, colors);
         }
         failure = sixel_metal_retained_reserve_on(device,
             &g_diffusion_solve_status, sizeof(uint32_t));
@@ -848,7 +897,7 @@ sixel_gpu_retained_metal_float32_supports_workspace(int space, int lookup,
     /* The palette setter resolves AUTO to FS or Atkinson. Both support
      * the same lookup set. Exact palettes can skip diffusion entirely. */
     if (method == SIXEL_DIFFUSE_AUTO) method = SIXEL_DIFFUSE_FS;
-    lookup = sixel_metal_retained_workspace_lookup(lookup, method);
+    lookup = sixel_metal_retained_workspace_lookup(space, lookup, method);
     return sixel_gpu_retained_metal_float32_supports(lookup, method);
 }
 
@@ -861,7 +910,7 @@ sixel_gpu_retained_metal_float32_supports_workspace_solve(int space, int lookup,
     /* The planner sees AUTO before the frame's palette size is known. */
     if (method == SIXEL_DIFFUSE_AUTO) method = SIXEL_DIFFUSE_FS;
     return sixel_gpu_retained_metal_float32_supports_solve(
-        sixel_metal_retained_workspace_lookup(lookup, method), method);
+        sixel_metal_retained_workspace_lookup(space, lookup, method), method);
 }
 
 SIXEL_INTERNAL_API int
@@ -1004,6 +1053,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     float adjusted[3];
     int repair_order[SIXEL_PALETTE_MAX];
     size_t bytes, palette_bytes, flag_bytes, i, offset, total, rechecks;
+    float range;
     NSUInteger lanes, tiles_x, groups, rows, tile_rows;
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
@@ -1028,7 +1078,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     if (space && !sixel_gpu_retained_metal_float32_supports_workspace(
             space, lookup, dither->method_for_diffuse))
         return SIXEL_FEATURE_ERROR;
-    if (space) lookup = sixel_metal_retained_workspace_lookup(lookup,
+    if (space) lookup = sixel_metal_retained_workspace_lookup(space, lookup,
         dither->method_for_diffuse);
     workspace_fhedt = space && lookup == SIXEL_LUT_POLICY_FHEDT;
     if (!SIXEL_WORKFORMAT_IS_FLOAT32(input.pixelformat) ||
@@ -1220,13 +1270,16 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             [pixels length] >= bytes;
         if (!native)
             pixels = sixel_metal_retained_reserve(&g_retained_pixels, bytes);
-        table = space ? sixel_palette_metal_float32(dither->palette,
-            colors.entries) : nil;
+        range = sixel_metal_retained_chroma_range(space, lookup);
+        table = space && range <= 1.0f
+            ? sixel_palette_metal_float32(dither->palette, colors.entries)
+            : nil;
         native_palette = table != nil && [table device] == [indexes device] &&
             [table length] >= palette_bytes;
         if (!native_palette)
             table = sixel_metal_retained_reserve(&g_retained_palette,
-                palette_bytes);
+                sixel_metal_retained_palette_bytes(range,
+                    (int)params.colors));
         uncertain = sixel_metal_retained_reserve(&g_retained_uncertain,
             flag_bytes != 0 ? flag_bytes : sizeof(*flags));
         if (indexes == nil || skip == nil || pixels == nil || table == nil ||
@@ -1235,7 +1288,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
 
         if (!native) memcpy([pixels contents], input.pixels_float32, bytes);
         if (!native_palette)
-            memcpy([table contents], colors.entries, palette_bytes);
+            sixel_metal_retained_copy_palette([table contents],
+                colors.entries, range, (int)params.colors);
         memset([uncertain contents], 0, space ? sizeof(*flags) : flag_bytes);
         command = [g_retained_queue commandBuffer];
         pipeline = g_retained_delta_pipeline;

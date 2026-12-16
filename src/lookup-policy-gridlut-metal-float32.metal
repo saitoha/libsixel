@@ -175,6 +175,10 @@ kernel void gridlut_float32_build_lookup(
     device GridlutFloat32Cell *table [[buffer(2)]],
     uint cell [[thread_position_in_grid]])
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += counts.y;
+#endif
     gridlut_float32_build_cell(palette, table, counts.y, cell,
                               gridlut_float32_uncertainty);
 }
@@ -194,6 +198,11 @@ static float gridlut_float32_feedback_squared(float3 gap)
 static uint lookup_rgbf32(float3 q, constant packed_float3 *palette,
     uint colors, device const uchar *workspace)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     uint count = 0U;
     device const uchar *list = workspace;
     float3 grid = q;

@@ -59,6 +59,10 @@ vptree_f32_build(
     uint row [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_threadgroup]])
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += counts.y;
+#endif
     threadgroup uint keys[256];
     uint colors = counts.y;
     uint stride = vptree_f32_stride(colors);
@@ -138,6 +142,11 @@ static uint
 lookup_rgbf32(float3 q, constant packed_float3 *palette, uint colors,
     device const uchar *workspace)
 {
+#if defined(SIXEL_LOOKUP_NORMALIZED_CHROMA)
+    // Axis-normalized registers follow the palette. Indexes are shared.
+    palette += colors;
+    q.yz /= SIXEL_LOOKUP_NORMALIZED_CHROMA;
+#endif
     uint width = vptree_f32_stride(colors) / 4u;
     uint edge = vptree_f32_edge(colors);
     uint entries = colors * width;
