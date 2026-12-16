@@ -354,6 +354,7 @@ meson setup builddir
 | `-Dwinpthread=` | feature, `disabled` | Link against `libwinpthread`. |
 | `-Dthreads=` | feature, `auto` | Control internal threadpool support. |
 | `-Dtest_shard=` | string, `1/1` | Register one `index/count` partition of the shared runtime test inventory during setup. |
+| `-Dtest_timeout_retry=` | boolean, `false` | Retry a timed-out TAP test once. Requires a native macOS build and `python3`. |
 | `-Dbashcompletiondir=` | string, `disabled` | Install the bash completion script (`auto` selects the system default path). |
 | `-Dzshcompletiondir=` | string, `disabled` | Install the zsh completion script (`auto` selects the system default path). |
 | `-Dsimd=` | feature, `enabled` | Control SIMD acceleration; `auto` defers to detection, `disabled` forces off. |
