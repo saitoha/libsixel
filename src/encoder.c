@@ -1420,6 +1420,12 @@ sixel_encoder_workspace_metal_apply(sixel_encoder_t const *encoder)
             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||
             encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
             encoder->palette_type == SIXEL_PALETTETYPE_HLS ||
+            encoder->color_option == SIXEL_COLOR_OPTION_MONOCHROME ||
+            encoder->color_option == SIXEL_COLOR_OPTION_HIGHCOLOR ||
+            /* The kernels hold fixed FS taps. AUTO can resolve to FS. */
+            (encoder->diffusion_perturb > 0.0f &&
+             (encoder->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+              encoder->method_for_diffuse == SIXEL_DIFFUSE_AUTO)) ||
             !sixel_gpu_retained_metal_float32_supports_workspace(
                 encoder->working->space, encoder->lut_policy,
                 encoder->method_for_diffuse)) {
@@ -10597,6 +10603,18 @@ sixel_encoder_validate_output_definition_frame(sixel_encoder_t const *encoder,
         return SIXEL_FEATURE_ERROR;
     }
 #endif
+    /* Full frames hand every sample to the workspace kernel, which has no
+     * transparency mask. Retained Delta applies its mask separately. */
+    if (sixel_encoder_workspace_metal_apply(encoder) &&
+            !encoder->sixdelta_enabled &&
+            sixel_encoder_gpu_apply_policy(encoder, 1) ==
+                SIXEL_GPU_POLICY_FORCE &&
+            (sixel_encoder_frame_has_transparent_mask(frame) ||
+             sixel_encoder_frame_preserves_alpha_key(frame))) {
+        sixel_helper_set_additional_message(
+            "forced Metal FP32 palette application requires opaque frames.");
+        return SIXEL_BAD_INPUT;
+    }
     if (!sixel_encoder_workspace_metal_apply(encoder) &&
             sixel_encoder_gpu_apply_policy(encoder, 1) ==
                 SIXEL_GPU_POLICY_FORCE &&
