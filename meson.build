@@ -1943,6 +1943,9 @@ elif winpthread_opt.enabled()
   error('winpthread is only available on Windows')
 endif
 
+# Record framework names at the same feature gates that add them to the library.
+# Bundle and tool frameworks stay outside the library's pkg-config metadata.
+private_frameworks = []
 cg_opt = get_option('coregraphics')
 if host_system == 'darwin'
   if not cg_opt.disabled()
@@ -1954,6 +1957,7 @@ if host_system == 'darwin'
       conf.set('HAVE_COREGRAPHICS', 1)
       deps += cg_dep
       link_libs += cg_dep
+      private_frameworks += cg_modules
       loaders += 'coregraphics'
     endif
   endif
@@ -1969,8 +1973,9 @@ if host_system == 'darwin'
         error('Metal GPU palette apply requires an Objective-C compiler')
       endif
     else
+      metal_modules = ['Metal', 'Foundation']
       metal_dep = dependency('appleframeworks',
-        modules: ['Metal', 'Foundation'],
+        modules: metal_modules,
         required: metal_opt.enabled())
       if metal_dep.found()
         metal_probe = '''
@@ -1990,6 +1995,7 @@ if host_system == 'darwin'
           have_metal = true
           deps += metal_dep
           link_libs += metal_dep
+          private_frameworks += metal_modules
         elif metal_opt.enabled()
           error('Metal GPU palette apply requested, but Metal probe failed')
         endif
@@ -2079,13 +2085,15 @@ if host_system == 'darwin'
       quicklook_dep = dependency('appleframeworks',
         modules: quicklook_modules,
         required: quicklook_preview_opt.enabled())
+      quicklook_thumb_modules = ['QuickLookThumbnailing', 'UniformTypeIdentifiers', 'Foundation']
       quicklook_thumb_dep = dependency('appleframeworks',
-        modules: ['QuickLookThumbnailing', 'UniformTypeIdentifiers', 'Foundation'],
+        modules: quicklook_thumb_modules,
         required: false)
       if quicklook_dep.found()
         conf.set('HAVE_QUICKLOOK', 1)
         deps += quicklook_dep
         link_libs += quicklook_dep
+        private_frameworks += quicklook_modules
         loaders += 'quicklook'
         if have_objc and quicklook_thumb_dep.found()
           thumb_test = '''
@@ -2115,6 +2123,7 @@ if host_system == 'darwin'
             conf.set('HAVE_QUICKLOOK_THUMBNAILING', 1)
             deps += quicklook_thumb_dep
             link_libs += quicklook_thumb_dep
+            private_frameworks += quicklook_thumb_modules
           endif
         endif
       elif quicklook_preview_opt.enabled()
@@ -2234,12 +2243,14 @@ if host_system == 'darwin'
       error('AppKit clipboard backend requires an Objective-C compiler')
     endif
     if have_objc
+      clipboard_modules = ['AppKit', 'Foundation']
       clipboard_candidate = dependency('appleframeworks',
-        modules: ['AppKit', 'Foundation'],
+        modules: clipboard_modules,
         required: appkit_opt.enabled())
       if clipboard_candidate.found()
         have_clipboard_macos = true
         clipboard_dep = [clipboard_candidate]
+        private_frameworks += clipboard_modules
         conf.set('HAVE_APPKIT', 1)
         conf.set('HAVE_CLIPBOARD_MACOS', 1)
         deps += clipboard_dep
@@ -2248,8 +2259,9 @@ if host_system == 'darwin'
   endif
 
   if not have_clipboard_macos
+    clipboard_modules = ['Carbon', 'CoreGraphics', 'CoreFoundation']
     clipboard_candidate = dependency('appleframeworks',
-      modules: ['Carbon', 'CoreGraphics', 'CoreFoundation'],
+      modules: clipboard_modules,
       required: false)
     if clipboard_candidate.found()
       if cc.compiles('''
@@ -2269,6 +2281,7 @@ if host_system == 'darwin'
       ''')
         have_clipboard_macos = true
         clipboard_dep = [clipboard_candidate]
+        private_frameworks += clipboard_modules
         conf.set('HAVE_CLIPBOARD_MACOS', 1)
         deps += clipboard_dep
       endif
@@ -3388,6 +3401,13 @@ foreach r : reqs
   endif
 endforeach
 
+private_link_args = webgpu ? webgpu_link_args : []
+foreach framework : private_frameworks
+  if framework not in private_link_args
+    private_link_args += ['-framework', framework]
+  endif
+endforeach
+
 pc_conf = configuration_data()
 pc_conf.set('prefix', get_option('prefix'))
 pc_conf.set('exec_prefix', '${prefix}')
@@ -3396,7 +3416,7 @@ pc_conf.set('includedir', join_paths('${prefix}', get_option('includedir')))
 pc_conf.set('PACKAGE_DESCRIPTION', 'A lightweight, fast implementation of DEC SIXEL graphics codec')
 pc_conf.set('PACKAGE_VERSION', meson.project_version())
 pc_conf.set('REQUIRES_PRIVATE', ' '.join(req_names))
-pc_conf.set('LIBS_PRIVATE', webgpu ? ' '.join(webgpu_link_args) : '')  # TODO: how to get the correct linker flags for static linking in meson?
+pc_conf.set('LIBS_PRIVATE', ' '.join(private_link_args))
 
 configure_file(
   input: 'libsixel.pc.in',

@@ -25729,7 +25729,6 @@ printf "%s\n" "#define HAVE_QUICKLOOK 1" >>confdefs.h
                                 -framework CoreGraphics"
                 QUICKLOOK_CFLAGS=""
                 loaders="${loaders} quicklook"
-                LIBS_PRIVATE="$LIBS_PRIVATE $QUICKLOOK_LIBS"
                 ac_ext=m
 ac_cpp='$OBJCPP $CPPFLAGS'
 ac_compile='$OBJC -c $OBJCFLAGS $CPPFLAGS conftest.$ac_ext >&5'
@@ -25800,6 +25799,8 @@ printf "%s\n" "#define HAVE_QUICKLOOK_THUMBNAILING 1" >>confdefs.h
 
                     QUICKLOOK_LIBS="$QUICKLOOK_LIBS $added_OBJC_LIBS"
                 fi
+                # Static consumers need the complete loader framework set.
+                LIBS_PRIVATE="$LIBS_PRIVATE $QUICKLOOK_LIBS"
             elif test x$enable_quicklook_preview = xyes; then
                 as_fn_error $? "unable to find Quick Look framework" "$LINENO" 5
             fi
@@ -25959,6 +25960,7 @@ ac_compiler_gnu=$ac_cv_c_compiler_gnu
 
     fi
     if test x$have_clipboard_macos = xyes; then
+        LIBS_PRIVATE="$LIBS_PRIVATE $CLIPBOARD_LIBS"
 
 printf "%s\n" "#define HAVE_CLIPBOARD_MACOS 1" >>confdefs.h
 

@@ -4304,7 +4304,6 @@ if (image) {
                                 -framework CoreGraphics"
                 QUICKLOOK_CFLAGS=""
                 loaders="${loaders} quicklook"
-                LIBS_PRIVATE="$LIBS_PRIVATE $QUICKLOOK_LIBS"
                 AC_LANG_PUSH([Objective C])
                 saved_LIBS_OBJC="$LIBS"
                 added_OBJC_LIBS="-framework QuickLookThumbnailing \
@@ -4340,6 +4339,8 @@ if (image) {
                               [whether macOS Quick Look Thumbnailing is available])
                     QUICKLOOK_LIBS="$QUICKLOOK_LIBS $added_OBJC_LIBS"
                 fi
+                # Static consumers need the complete loader framework set.
+                LIBS_PRIVATE="$LIBS_PRIVATE $QUICKLOOK_LIBS"
             elif test x$enable_quicklook_preview = xyes; then
                 AC_MSG_ERROR([unable to find Quick Look framework])
             fi
@@ -4410,6 +4411,7 @@ case $host_os in
         AC_LANG_POP([C])
     fi
     if test x$have_clipboard_macos = xyes; then
+        LIBS_PRIVATE="$LIBS_PRIVATE $CLIPBOARD_LIBS"
         AC_DEFINE(HAVE_CLIPBOARD_MACOS, 1,
                   [whether macOS clipboard backend is available])
     fi

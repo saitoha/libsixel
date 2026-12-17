@@ -18,6 +18,12 @@ On macOS ARM64, [blockcull](../../encoder/palette-application/lookup-policy/bloc
 
 CoreGraphics color management, Metal output, Quick Look integration, and clipboard support are selected through SDK/framework probes. Host-name checks alone are insufficient: keep Autotools and Meson dependency gates synchronized and retain fallback behavior when a framework or deployment target does not expose the required API.
 
+For static linking, use `pkg-config --libs --static libsixel`. The generated
+`Libs.private` records the frameworks for the enabled library features, including
+the selected clipboard backend. `QuickLookThumbnailing` appears when the Quick
+Look preview loader builds with the thumbnailing API. The standalone Quick Look
+extension has its own framework dependencies.
+
 An Autotools build can use GCC for C and Apple Clang for Objective-C. Autotools and Meson probe Objective-C support for the GCC analyzer pragma separately from C support.
 
 Abort-trace signal context requires both `__APPLE__` and the `__MACH__` environment. Executable-path discovery uses dyld APIs; neither rule should be generalized to all Unix-like targets.
