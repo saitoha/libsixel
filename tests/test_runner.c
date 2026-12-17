@@ -2411,6 +2411,7 @@ int test_retained_avx2_short_palette_sentinel(int argc, char **argv);
 int test_retained_avx2_without_skip_rgb(int argc, char **argv);
 int test_retained_avx2_tail_rgb(int argc, char **argv);
 int test_retained_avx2_partial_rows_rgb(int argc, char **argv);
+int test_late_failure_closes_dcs(int argc, char **argv);
 int test_retained_neon_palette_256_rgb(int argc, char **argv);
 int test_retained_neon_mixed_rgb(int argc, char **argv);
 int test_retained_neon_mixed_valid(int argc, char **argv);
@@ -10970,6 +10971,8 @@ static test_entry_t const test_entries[] = {
       test_retained_avx2_tail_rgb },
     { "encoder/indexed/0198_retained_avx2_partial_rows_rgb",
       test_retained_avx2_partial_rows_rgb },
+    { "encoder/indexed/0199_late_failure_closes_dcs",
+      test_late_failure_closes_dcs },
     { "encoder/indexed/0085_retained_neon_palette_256_rgb",
       test_retained_neon_palette_256_rgb },
     { "encoder/indexed/0086_retained_neon_mixed_rgb",

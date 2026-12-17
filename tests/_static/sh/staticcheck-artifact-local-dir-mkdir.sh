@@ -81,7 +81,7 @@ END {
     exit failed ? 1 : 0
 }
 ' "$tests_root"/cli/*/*_image_regression.t \
-    "$tests_root/encoder/planning/0013_pipeline_gpu_force_reject_closes_dcs.t" \
+    "$tests_root/encoder/planning/0013_pipeline_gpu_force_reject_no_dcs.t" \
     || failed=1
 
 test "$failed" -eq 0 || {

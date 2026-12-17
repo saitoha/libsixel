@@ -5328,8 +5328,14 @@ sixel_encode_dither(
          * band workers consume completed six-line slices. OR mode now has its
          * own band encoder, so it can share this producer/writer path without
          * dereferencing input_pixels on the caller side.
+         *
+         * FORCE has no CPU fallback, so a refused GPU request ends the
+         * image. The pipeline writes DCS before application can report
+         * that. The GPU publishes every row at once, so finish application
+         * first and leave the output untouched on failure.
          */
-        if (pipeline_threads > 1 && pipeline_nbands > 1 &&
+        if (dither->gpu_policy != SIXEL_GPU_POLICY_FORCE &&
+                pipeline_threads > 1 && pipeline_nbands > 1 &&
                 !(output->ormode != 0 &&
                   sixel_output_has_transparent_offset(output) != 0)) {
             pipeline_active = 1;

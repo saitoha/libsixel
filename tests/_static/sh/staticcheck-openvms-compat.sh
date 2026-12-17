@@ -268,7 +268,7 @@ main_unmapped_return_count=$(awk '
 test "$main_unmapped_return_count" -eq 0 ||
     fail "test_runner main retains an unmapped OpenVMS process return"
 require_fixed "tr -d '\\n' <\"\${out_file}\" | \"\${CKSUM:-cksum}\"" \
-    tests/encoder/planning/0013_pipeline_gpu_force_reject_closes_dcs.t
+    tests/encoder/planning/0013_pipeline_gpu_force_reject_no_dcs.t
 require_fixed 'SIXEL_TEST_MAX_MAPPED_ERROR_STATUS-3' \
     tests/decoder/parser/0122_issue220_dcs_signed_integer_overflow.t
 for retry_test in \

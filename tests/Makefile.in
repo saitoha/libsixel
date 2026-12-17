@@ -7026,6 +7026,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0181_REUSE_ABORT_STORAGE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0182_REUSE_ALLOCATION_FAILURE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0183_REUSE_SCRATCH_ALLOCATIONS \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0199_LATE_FAILURE_CLOSES_DCS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0184_CORE_GPU_BODY \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_CORE_REUSE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_POOL_REUSE \
@@ -16781,7 +16782,8 @@ batch_encoder_indexed_0179 = \
     encoder/indexed/0180_reuse_release_storage.c \
     encoder/indexed/0181_reuse_abort_storage.c \
     encoder/indexed/0182_reuse_allocation_failure.c \
-    encoder/indexed/0183_reuse_scratch_allocations.c
+    encoder/indexed/0183_reuse_scratch_allocations.c \
+    encoder/indexed/0199_late_failure_closes_dcs.c
 
 batch_encoder_macro_0009 = \
     encoder/macro/0009_srgb_float_define.c \

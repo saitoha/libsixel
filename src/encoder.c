@@ -10602,6 +10602,22 @@ sixel_encoder_validate_output_definition_frame(sixel_encoder_t const *encoder,
             "refine=1, cache=0, dist2=0 and default working-space weights.");
         return SIXEL_FEATURE_ERROR;
     }
+    /* The gamma FP32 kernels have no automatic lookup. This does not depend
+     * on the image, so report it before a named output can be truncated. */
+    if (encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+            encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+            encoder->working_icc == NULL &&
+            encoder->lut_policy == SIXEL_LUT_POLICY_AUTO &&
+            encoder->color_option != SIXEL_COLOR_OPTION_HIGHCOLOR &&
+            sixel_encoder_gpu_apply_policy(encoder, 1) ==
+                SIXEL_GPU_POLICY_FORCE &&
+            (pixelformat & (SIXEL_FORMATTYPE_PALETTE |
+                            SIXEL_FORMATTYPE_GRAYSCALE)) == 0) {
+        sixel_helper_set_additional_message(
+            "forced Metal FP32 sRGB palette application requires an "
+            "explicit lookup policy.");
+        return SIXEL_BAD_ARGUMENT;
+    }
 #endif
     /* Full frames hand every sample to the workspace kernel, which has no
      * transparency mask. Retained Delta applies its mask separately. */

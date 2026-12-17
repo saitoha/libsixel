@@ -1,7 +1,7 @@
 #!/bin/sh
 # Policy: docs/misc/platforms/openvms.md
 # Coverage: OV-23
-# TAP test: forced GPU rejection closes an already-started SIXEL DCS.
+# TAP test: forced GPU rejection precedes the SIXEL DCS in pipeline mode.
 
 set -eux
 
@@ -24,7 +24,8 @@ test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}" || {
 }
 out_file="${ARTIFACT_LOCAL_DIR}/pipeline-gpu-force-reject.six"
 probe_image="${TOP_SRCDIR}/tests/data/inputs/snake_64.png"
-expected="2638293190 15"
+# The checksum of an empty stream.
+expected="4294967295 0"
 
 # A built-in palette bypasses palette construction on CPU-only hosts.
 # GPU palette application requires byte precision.
@@ -42,14 +43,14 @@ test "${rc}" -ne 0 || {
 
 # GNV exposes an OpenVMS text-record terminator as a trailing newline.
 checksum=$(tr -d '\n' <"${out_file}" | "${CKSUM:-cksum}") || {
-    printf '\n%s\n' "not ok 1 - forced GPU rejection DCS checksum failed"
+    printf '\n%s\n' "not ok 1 - forced GPU rejection checksum failed"
     exit 0
 }
 
 test "${checksum}" = "${expected}" || {
-    printf '\n%s\n' "not ok 1 - forced GPU rejection closed DCS"
+    printf '\n%s\n' "not ok 1 - forced GPU rejection wrote output"
     exit 0
 }
 
-printf '\n%s\n' "ok 1 - forced GPU rejection closed DCS"
+printf '\n%s\n' "ok 1 - forced GPU rejection writes no DCS"
 exit 0

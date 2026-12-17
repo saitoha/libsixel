@@ -2527,7 +2527,8 @@ batch_encoder_indexed_0179 = \
     encoder/indexed/0180_reuse_release_storage.c \
     encoder/indexed/0181_reuse_abort_storage.c \
     encoder/indexed/0182_reuse_allocation_failure.c \
-    encoder/indexed/0183_reuse_scratch_allocations.c
+    encoder/indexed/0183_reuse_scratch_allocations.c \
+    encoder/indexed/0199_late_failure_closes_dcs.c
 
 batch_encoder_macro_0009 = \
     encoder/macro/0009_srgb_float_define.c \
