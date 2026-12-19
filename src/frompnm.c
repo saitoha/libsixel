@@ -208,15 +208,15 @@ load_pnm(unsigned char      /* in */  *p,
         deps = 0;
         for (; *s >= '0' && *s <= '9'; ++s) {
             deps = deps * 10 + (*s - '0');
-        }
-        if (deps > PNM_MAX_DEPTH) {
-            status = SIXEL_RUNTIME_ERROR;
-            sprintf(
-              message,
-              "load_pnm: image depth exceeds the limit %d.",
-              PNM_MAX_DEPTH);
-            sixel_helper_set_additional_message(message);
-            goto end;
+            if (deps > PNM_MAX_DEPTH) {
+                status = SIXEL_RUNTIME_ERROR;
+                sprintf(
+                  message,
+                  "load_pnm: image depth exceeds the limit %d.",
+                  PNM_MAX_DEPTH);
+                sixel_helper_set_additional_message(message);
+                goto end;
+            }
         }
     }
 
