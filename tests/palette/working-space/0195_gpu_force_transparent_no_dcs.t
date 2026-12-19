@@ -18,9 +18,11 @@ test "$probe_status" -eq 0 || {
     printf '\n%s\n' 'not ok 1 - Metal availability probe failed'
     exit 0
 }
+# This RGBA PNG has one fully transparent pixel and one opaque pixel.
 rc=0
-stream=$(${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -G force -W oklab -d fs \
-    "${TOP_SRCDIR}/tests/data/inputs/formats/snake-64-reference-rgba.png") || rc=$?
+stream=$(${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -L builtin! \
+    -G force -W oklab -d fs \
+    "${TOP_SRCDIR}/tests/data/inputs/formats/snake-png-rgba16-alpha.png") || rc=$?
 test "$rc" -ne 0 || {
     printf '\n%s\n' 'not ok 1 - forced transparent request was accepted'
     exit 0

@@ -6002,7 +6002,8 @@ batch_palette_working_space_0001 = \
     palette/working-space/0011_byte_request.c \
     palette/working-space/0012_workspace_reuse.c \
     palette/working-space/0013_gamma_soft_control.c \
-    palette/working-space/0014_linear_output.c
+    palette/working-space/0014_linear_output.c \
+    palette/working-space/0192_gpu_auto_din99d_metric.c
 
 batch_platform_threadpool_0007 = \
     platform/threadpool/0007_drain_completes_jobs.c \

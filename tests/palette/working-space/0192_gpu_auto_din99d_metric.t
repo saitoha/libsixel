@@ -2,31 +2,17 @@
 # Policy: docs/encoder/palette-application/lookup-policy/README.md
 set -eux
 
-test "${HAVE_IMG2SIXEL-}" = 1 && test "${HAVE_METAL-}" = 1 || {
-    echo '1..0 # SKIP requires img2sixel and Metal'
-    exit 0
-}
-probe_status=0
-${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/resident-available || probe_status=$?
-test "$probe_status" -ne 77 || {
-    echo '1..0 # SKIP requires Metal'
-    exit 0
-}
 echo '1..1'
 set -v
-test "$probe_status" -eq 0 || {
-    printf '\n%s\n' 'not ok 1 - Metal availability probe failed'
+
+status=0
+${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" \
+    palette/working-space/0192_gpu_auto_din99d_metric || status=$?
+test "$status" -ne 77 || {
+    printf '\n%s\n' 'ok 1 # SKIP requires Metal'
     exit 0
 }
-# Plain mapping has no feedback, so Metal must select the CPU register for
-# every pixel. The opponent axes have a declared range above one.
-cpu=$(set +xv; ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -G off -W din99d \
-    -d none --lookup-policy=auto -p 64 \
-    "${TOP_SRCDIR}/tests/data/inputs/snake_64.png") || cpu=
-gpu=$(set +xv; ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -G force -W din99d \
-    -d none --lookup-policy=auto -p 64 \
-    "${TOP_SRCDIR}/tests/data/inputs/snake_64.png") || gpu=
-(set +xv; test -n "$cpu" && test "$cpu" = "$gpu") || {
+test "$status" -eq 0 || {
     printf '\n%s\n' 'not ok 1 - Metal auto differs from the CPU in din99d'
     exit 0
 }

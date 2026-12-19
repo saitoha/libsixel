@@ -2988,6 +2988,7 @@ int test_sample_metal_float32_grid(int argc, char **argv);
 int test_sample_metal_float32_solid(int argc, char **argv);
 int test_frame_metal_float32_srgb(int argc, char **argv);
 int test_frame_metal_float32_oklab(int argc, char **argv);
+int test_gpu_auto_din99d_metric(int argc, char **argv);
 int test_gpu_solver_partition(int argc, char **argv);
 int test_gpu_force_declined(int argc, char **argv);
 int test_score_avx2_edge(int argc, char **argv);
@@ -7881,6 +7882,8 @@ static test_entry_t const test_entries[] = {
         test_icc_work_delta_fs },
     { "palette/working-space/0185_icc_work_delta_threshold",
         test_icc_work_delta_threshold },
+    { "palette/working-space/0192_gpu_auto_din99d_metric",
+      test_gpu_auto_din99d_metric },
     { "palette/delta_native/0125_delta_linear_output_oklab_frames",
         test_delta_native_0125 },
     { "palette/delta_native/0126_delta_linear_output_cielab_frames",
