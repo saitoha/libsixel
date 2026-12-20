@@ -5989,8 +5989,8 @@ sixel_encoder_kmeans_metal_float32_position(sixel_encoder_t const *encoder,
     return isfinite(request->strength);
 }
 
-/* Restrict native K-means to the same explicit uniform PCA model as the
- * byte resident component. Other K-means requests keep the staged solver. */
+/* The resident solver uses explicit uniform hard bins and one PCA restart.
+ * Other initialization and binning models use the staged solver. */
 static int
 sixel_encoder_kmeans_metal_float32_request(
     sixel_encode_dag_context_t *context,
@@ -6010,7 +6010,8 @@ sixel_encoder_kmeans_metal_float32_request(
             encoder->quantize_model_kmeans_init_type !=
                 SIXEL_PALETTE_KMEANS_INIT_PCA ||
             !encoder->quantize_model_kmeans_binbits_override ||
-            encoder->quantize_model_kmeans_binbits != 5u ||
+            encoder->quantize_model_kmeans_binbits < 4u ||
+            encoder->quantize_model_kmeans_binbits > 6u ||
             !encoder->quantize_model_kmeans_iter_override)
         return 0;
 
@@ -6038,6 +6039,7 @@ sixel_encoder_kmeans_metal_float32_request(
         prune != SIXEL_PALETTE_KMEANS_PRUNE_YINYANG;
     memset(request, 0, sizeof(*request));
     request->colors = (unsigned int)encoder->reqcolors;
+    request->binbits = encoder->quantize_model_kmeans_binbits;
     request->iterations = encoder->quantize_model_kmeans_iter;
     request->minimum_iterations =
         encoder->quantize_model_kmeans_miniter_override ?
@@ -10888,13 +10890,15 @@ sixel_palette_build_request_new(sixel_palette_build_request_t **out,
     request->gpu_palette_threshold = encoder->gpu_palette_threshold;
     request->gpu_policy = encoder->gpu_policy;
 #if defined(HAVE_METAL)
-    /* Compact clustering samples do not depend on the apply provider.
-     * The sRGB resident planner owns its own sampling and solver. */
-    request->metal_heckbert_samples = (encoder->playback_attached ||
-        sixel_encoder_workspace_metal_apply(encoder)) &&
+    /* The sRGB delta route keeps the reference palette geometry. For
+     * ordinary sRGB encoding the staged solver can offload compact samples
+     * independently of the palette application provider. */
+    request->metal_heckbert_samples = (request->clustering->space ==
+            SIXEL_COLORSPACE_SRGB ? !encoder->sixdelta_enabled :
+            (encoder->playback_attached ||
+             sixel_encoder_workspace_metal_apply(encoder))) &&
         !request->from_map_image && !request->source_alpha_key &&
-        encoder->prefer_float32 && request->clustering->space !=
-            SIXEL_COLORSPACE_SRGB &&
+        encoder->prefer_float32 &&
         encoder->working_icc == NULL && request->clustering_icc == NULL &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);

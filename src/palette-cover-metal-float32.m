@@ -112,7 +112,7 @@ sixel_palette_cover_metal_float32_record(id<MTLComputeCommandEncoder> encoder,
         params[0] = cover->grid.samples / SIXEL_PALETTE_COVER_CANDIDATE_SHARE;
         if (params[0] < SIXEL_PALETTE_COVER_CANDIDATE_MIN)
             params[0] = SIXEL_PALETTE_COVER_CANDIDATE_MIN;
-        params[1] = cover->gather == nil;
+        params[1] = cover->gather != nil ? 4u : cover->histogram_binbits;
         [encoder setComputePipelineState:cover->score];
         [encoder setBuffer:palette offset:0 atIndex:0];
         [encoder setBuffer:count offset:count_offset atIndex:1];

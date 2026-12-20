@@ -6,7 +6,7 @@ struct KFGeometry {
     uint width, stride, columns, pixels, samples, colors, minimum;
     float threshold;
     uint byte_input, linear, first, entries, build_groups, small_build_groups;
-    uint oversplit;
+    uint oversplit, binbits;
 };
 
 struct KFCell {
@@ -32,8 +32,9 @@ kernel void kf_histogram(device const uchar *rgb KF(10),
                                  memory_order_relaxed);
         return;
     }
-    uint3 b = min(uint3(c * 32.0f), uint3(31));
-    uint key = (b.x << 10) | (b.y << 5) | b.z;
+    uint side = 1u << g.binbits;
+    uint3 b = min(uint3(c * float(side)), uint3(side - 1u));
+    uint key = (b.x << (2u * g.binbits)) | (b.y << g.binbits) | b.z;
     // Q40 sums preserve each admitted input exactly and stay below 2^56.
     // Separate atomic low and high words are read only after this pass.
     for (uint j = 0; j < 3; ++j) {
@@ -54,11 +55,13 @@ kernel void kf_histogram(device const uchar *rgb KF(10),
 
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_count(device const uint *hist KF(11),
-    device uint *offset KF(12), KF_ID)
+    device uint *offset KF(12), constant KFGeometry &g KF(22), KF_ID)
 {
+    // Use the same contiguous key blocks for counting and ordered compaction.
+    uint block = (1u << (3u * g.binbits)) / 256u;
     uint n = 0;
-    for (uint j = 0; j < 128; ++j)
-        n += hist[7 * (128 * i + j) + 6] != 0;
+    for (uint j = 0; j < block; ++j)
+        n += hist[7 * (block * i + j) + 6] != 0;
     offset[i] = n;
 }
 
@@ -91,13 +94,15 @@ kernel void kf_prefix(device uint *offset KF(12), device Params &p KF(9),
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_compact(device const uint *hist KF(11),
     device const uint *offset KF(12), device packed_float3 *pts KF(0),
-    device float *w KF(1), constant Params &p KF(9), KF_ID)
+    device float *w KF(1), constant Params &p KF(9),
+    constant KFGeometry &g KF(22), KF_ID)
 {
     if (!p.points)
         return;
     uint out = offset[i];
-    for (uint j = 0; j < 128; ++j) {
-        device const uint *cell = hist + 7 * (128 * i + j);
+    uint block = (1u << (3u * g.binbits)) / 256u;
+    for (uint j = 0; j < block; ++j) {
+        device const uint *cell = hist + 7 * (block * i + j);
         uint mass = cell[6];
         if (!mass)
             continue;

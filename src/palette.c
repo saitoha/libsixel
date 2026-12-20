@@ -355,9 +355,12 @@ sixel_palette_replace_heckbert_native(sixel_palette_t *palette,
     storage = SIXEL_PALETTE_STORAGE(palette);
     context = SIXEL_PALETTE_CONTEXT(palette);
     attempt = context->attempt;
+    /* For sRGB the caller must admit the staged solver even if it has a
+     * native input buffer. Delta uses the reference Heckbert palette. */
     if (attempt == NULL ||
-            (attempt->metal_heckbert_input == NULL &&
-             !attempt->metal_heckbert_samples) ||
+            (!attempt->metal_heckbert_samples &&
+             (attempt->metal_heckbert_input == NULL ||
+              pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32)) ||
             context->force_palette || context->use_reversible ||
             context->method_for_largest != SIXEL_LARGE_NORM ||
             (context->method_for_rep != SIXEL_REP_AUTO &&
@@ -439,10 +442,7 @@ sixel_palette_build_heckbert_dispatch(sixel_palette_t *palette,
     }
 
     context = SIXEL_PALETTE_CONTEXT(palette);
-    if (pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 ||
-            pixelformat == SIXEL_PIXELFORMAT_CIELABFLOAT32 ||
-            pixelformat == SIXEL_PIXELFORMAT_DIN99DFLOAT32 ||
-            pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32) {
+    if (SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat)) {
         status = sixel_palette_replace_heckbert_native(palette, data, length,
             pixelformat, work_allocator);
         if (status != SIXEL_FALSE) return status;

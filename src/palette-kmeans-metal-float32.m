@@ -53,13 +53,14 @@ enum {
     KF_REPAIR, KF_SHIFTS, KF_RECHECKS, KF_BUFFER_COUNT
 };
 enum { KF_MAX_POINTS = 32768, KF_MAX_COLORS = 256, KF_PART_GROUPS = 64 };
+enum { KF_BIN_BLOCKS = 256, KF_BIN_BYTES = 7 * sizeof(uint32_t) };
 enum { KF_REPAIR_SLOTS = 64, KF_SRGB_MISS = 2, KF_RECHECK_LIMIT = 4096 };
 
 typedef struct kf_geometry {
     uint32_t width, stride, columns, pixels, samples, colors, minimum;
     float threshold;
     uint32_t byte_input, linear, first, entries;
-    uint32_t build_groups, small_build_groups, oversplit;
+    uint32_t build_groups, small_build_groups, oversplit, binbits;
 } kf_geometry_t;
 
 typedef struct kf_ward_scratch {
@@ -380,7 +381,7 @@ kf_prepare_slot(sixel_metal_float32_kmeans_slot_t *slot, unsigned int colors)
         12 * KF_MAX_POINTS, 4 * KF_MAX_POINTS, 0,
         4 * KF_MAX_POINTS, 4 * KF_MAX_POINTS,
         0, 0, 20,
-        4 * 17 * KF_PART_GROUPS, 24, 0, 28 * KF_MAX_POINTS, 256 * 4,
+        4 * 17 * KF_PART_GROUPS, 24, 0, 0, KF_BIN_BLOCKS * sizeof(uint32_t),
         9 * 4, 48 * (KF_MAX_POINTS / 64), 16, 8 * KF_MAX_POINTS,
         8 * KF_MAX_POINTS, 0, 0, 0, 0, 0, 256 * sizeof(float),
         0, (KF_REPAIR_SLOTS + 1) * sizeof(uint32_t),
@@ -533,7 +534,7 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
     if (blit == nil)
         return SIXEL_FALSE;
     [blit fillBuffer:slot->buffers[KF_BINS]
-        range:NSMakeRange(0, [slot->buffers[KF_BINS] length]) value:0];
+        range:NSMakeRange(0, (1u << (3u * g.binbits)) * KF_BIN_BYTES) value:0];
     [blit fillBuffer:slot->buffers[KF_STATE]
         range:NSMakeRange(0, [slot->buffers[KF_STATE] length]) value:0];
     if (g.linear)
@@ -555,9 +556,9 @@ kf_record(sixel_metal_float32_kmeans_slot_t *slot)
               atIndex:KF_EXACT];
     [encoder setBytes:&g length:sizeof(g) atIndex:KF_GEOMETRY];
     kf_pass(encoder, KF_HIST, g.samples, 128, 0, dispatch);
-    kf_pass(encoder, KF_COUNT, 256, 64, 0, dispatch);
+    kf_pass(encoder, KF_COUNT, KF_BIN_BLOCKS, 64, 0, dispatch);
     kf_pass(encoder, KF_PREFIX, 1, 1, 0, dispatch);
-    kf_pass(encoder, KF_COMPACT, 256, 64, 0, dispatch);
+    kf_pass(encoder, KF_COMPACT, KF_BIN_BLOCKS, 64, 0, dispatch);
     kf_pass(encoder, KF_MOMENTS, (g.samples + 63) / 64, 32, 0, dispatch);
     kf_pass(encoder, KF_AXIS, 1, 1, 0, dispatch);
     kf_pass(encoder, KF_TILES, 0, 128, 1, dispatch);
@@ -706,6 +707,7 @@ sixel_palette_kmeans_metal_float32_submit(
             grid->rows != (grid->height - 1u) / grid->stride + 1u ||
             grid->count != (size_t)grid->columns * grid->rows ||
             !request->colors || request->colors > KF_MAX_COLORS ||
+            request->binbits < 4u || request->binbits > 6u ||
             (!isfinite(request->threshold) || request->threshold < 0.0f) ||
             !request->iterations || request->iterations > 116u ||
             (request->ward_colors && (request->ward_colors <= request->colors ||
@@ -719,6 +721,7 @@ sixel_palette_kmeans_metal_float32_submit(
     g.pixels = grid->width * grid->height;
     g.samples = (uint32_t)grid->count;
     g.colors = request->colors;
+    g.binbits = request->binbits;
     g.oversplit = request->ward_colors;
     slot->ward.iterations = request->ward_iterations;
     g.minimum = request->minimum_iterations;
@@ -803,7 +806,9 @@ sixel_palette_kmeans_metal_float32_submit(
             ready = sixel_palette_cover_metal_float32_prepare(device,
                 &slot->cover, request->cover_soft, 0);
         }
-        if (!ready || !kf_prepare_slot(slot,
+        if (!ready || !kf_reserve(&slot->buffers[KF_BINS],
+                (1u << (3u * g.binbits)) * KF_BIN_BYTES,
+                MTLResourceStorageModePrivate) || !kf_prepare_slot(slot,
                 g.oversplit > slot->cover_capacity ?
                     g.oversplit : slot->cover_capacity) ||
                 (g.oversplit && !kf_prepare_ward_slot(&slot->ward,
@@ -817,6 +822,7 @@ sixel_palette_kmeans_metal_float32_submit(
                 return SIXEL_FALSE;
             slot->cover.histogram = slot->buffers[KF_BINS];
             slot->cover.grid.samples = g.samples;
+            slot->cover.histogram_binbits = g.binbits;
         }
         if ([slot->workspace length] < workspace) {
             [slot->workspace release];

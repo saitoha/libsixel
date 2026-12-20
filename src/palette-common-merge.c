@@ -589,6 +589,15 @@ sixel_final_merge_lloyd_iterations(int merge_mode)
 }
 
 static double
+sixel_final_merge_ward_lightness_weight(void)
+{
+    sixel_final_merge_load_env();
+    return sixel_final_merge_channel_factor_override_enabled
+        ? sixel_final_merge_channel_factor_override_value
+        : env_final_merge_channel_factor_l;
+}
+
+static double
 sixel_final_merge_distance_sq(sixel_final_merge_cluster_t const *lhs,
                               sixel_final_merge_cluster_t const *rhs,
                               int pixelformat,
@@ -619,10 +628,7 @@ sixel_final_merge_distance_sq(sixel_final_merge_cluster_t const *lhs,
         lab_family = sixel_final_merge_is_lab_colorspace(pixelformat);
     }
     if (use_lab_weight && lab_family) {
-        sixel_final_merge_load_env();
-        channel_factor = sixel_final_merge_channel_factor_override_enabled
-            ? sixel_final_merge_channel_factor_override_value
-            : env_final_merge_channel_factor_l;
+        channel_factor = sixel_final_merge_ward_lightness_weight();
         chroma_weight = 1.0 - channel_factor;
         distance = channel_factor * dr * dr
                    + chroma_weight * 0.5 * dg * dg
@@ -709,8 +715,8 @@ sixel_final_merge_ward_gpu(sixel_final_merge_cluster_t *clusters,
     sixel_ward_pair_t pairs[SIXEL_WARD_MAX_CLUSTERS];
     unsigned char active[SIXEL_WARD_MAX_CLUSTERS];
     sixel_final_merge_cluster_t const *cluster;
-    double weight;
-    int i, merges, occupied, ok;
+    double weight, min_weight, lower, upper, lightness, chroma;
+    int i, merges, occupied, ok, fp32;
     uint16_t kept, removed;
 #if defined(HAVE_METAL)
     static char const backend[] = "metal";
@@ -718,8 +724,14 @@ sixel_final_merge_ward_gpu(sixel_final_merge_cluster_t *clusters,
     static char const backend[] = "vulkan";
 #endif
 
+    fp32 = 0;
+#if defined(HAVE_METAL)
+    fp32 = SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) &&
+        (gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
+#endif
     if (gpu_policy == SIXEL_GPU_POLICY_OFF ||
-            pixelformat != SIXEL_PIXELFORMAT_RGB888 ||
+            (!fp32 && pixelformat != SIXEL_PIXELFORMAT_RGB888) ||
             sixel_palette_snap_destination_active() ||
             target < 1 || count <= target ||
             (unsigned int)count > SIXEL_WARD_MAX_CLUSTERS)
@@ -737,29 +749,46 @@ sixel_final_merge_ward_gpu(sixel_final_merge_cluster_t *clusters,
     }
     occupied = 0;
     weight = 0.0;
+    min_weight = DBL_MAX;
+    lower = fp32 ? -1024.0 : 0.0;
+    upper = fp32 ? 1024.0 : 255.0;
+    lightness = 1.0;
+    chroma = 1.0;
+    if (fp32 && sixel_final_merge_is_lab_colorspace(pixelformat)) {
+        /* A linear scale commutes with centroid updates and gives the
+         * Euclidean shader the CPU's weighted Lab-family distance. */
+        lightness = sixel_final_merge_ward_lightness_weight();
+        chroma = sqrt((1.0 - lightness) * 0.5);
+        lightness = sqrt(lightness);
+    }
     memset(inputs, 0, 4u * (size_t)count * sizeof(*inputs));
     for (i = 0; i < count; ++i) {
         cluster = clusters + i;
         active[i] = cluster->count > 0.0;
         if (!active[i])
             continue;
-        /* Byte weights are exact integers in this range; tiny fractional
-         * weights and other numeric domains belong to the CPU contract. */
+        /* The byte solver requires integral populations. The native path
+         * keeps fractional populations and limits their dynamic range so
+         * a small positive cluster is not lost in FP32 accumulation. */
         weight += cluster->count;
         if (!isfinite(weight) || weight > 16777216.0 ||
-                floor(cluster->count) != cluster->count ||
-                !(cluster->r >= 0.0 && cluster->r <= 255.0) ||
-                !(cluster->g >= 0.0 && cluster->g <= 255.0) ||
-                !(cluster->b >= 0.0 && cluster->b <= 255.0))
+                (fp32 ? cluster->count < 0x1p-16 :
+                    floor(cluster->count) != cluster->count) ||
+                !(cluster->r >= lower && cluster->r <= upper) ||
+                !(cluster->g >= lower && cluster->g <= upper) ||
+                !(cluster->b >= lower && cluster->b <= upper))
             return 0;
-        inputs[4 * i] = (float)cluster->r;
-        inputs[4 * i + 1] = (float)cluster->g;
-        inputs[4 * i + 2] = (float)cluster->b;
+        if (cluster->count < min_weight)
+            min_weight = cluster->count;
+        inputs[4 * i] = (float)(cluster->r * lightness);
+        inputs[4 * i + 1] = (float)(cluster->g * chroma);
+        inputs[4 * i + 2] = (float)(cluster->b * chroma);
         inputs[4 * i + 3] = (float)cluster->count;
         ++occupied;
     }
     merges = occupied - target;
-    if (merges <= 0 || (gpu_policy == SIXEL_GPU_POLICY_AUTO && merges < 64))
+    if (merges <= 0 || (gpu_policy == SIXEL_GPU_POLICY_AUTO && merges < 64) ||
+            (fp32 && weight / min_weight > 16777216.0))
         return 0;
 #if defined(HAVE_METAL)
     ok = sixel_ward_metal_pairs(inputs, (unsigned int)count,
@@ -783,8 +812,8 @@ sixel_final_merge_ward_gpu(sixel_final_merge_cluster_t *clusters,
             pairs[i].removed, pixelformat);
     }
     sixel_trace_topic_message("palette_contract",
-        "LSXWARD1|backend=%s|clusters=%d|target=%d|merges=%d",
-        backend, count, target, merges);
+        "LSXWARD1|backend=%s|clusters=%d|target=%d|merges=%d|precision=%s",
+        backend, count, target, merges, fp32 ? "fp32" : "8bit");
     return 1;
 }
 #endif
@@ -1421,7 +1450,8 @@ sixel_palette_merge_impl(unsigned long *weights,
                                dispatch_mode,
                                use_reversible,
                                pixelformat,
-                               depth == 3u && !preserve_extended
+                               depth == 3u && (!preserve_extended ||
+                                   SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat))
                                    ? gpu_policy : SIXEL_GPU_POLICY_OFF);
     result = 0;
     limit = target;
