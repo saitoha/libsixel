@@ -56,7 +56,18 @@ The final display decision against retained history, the deferred solve and reso
 | FSG-09 | Discarding every carry gives equal raster and serpentine indexes. | [tests/dither/fs-gpu/0009_deadzone_scan_parity.t](../../../../tests/dither/fs-gpu/0009_deadzone_scan_parity.t) |
 | FSG-10 | Live carry changes indexes relative to the same fixture with carry discarded. | [tests/dither/fs-gpu/0010_live_carry_changes_indexes.t](../../../../tests/dither/fs-gpu/0010_live_carry_changes_indexes.t) |
 | FSG-11 | WebGPU offloads RGB8 FS with perturbation and unbounded clamp, separately and together, and its SIXEL output matches native Vulkan. | [tests/platform/webgpu/0003_diffusion_equivalence.t](../../../../tests/platform/webgpu/0003_diffusion_equivalence.t) |
+| FSG-12 | Vulkan runs RGB8 FS with nonzero perturbation under `offload`. | [tests/dither/fs-gpu/0032_vulkan_offload_perturb.t](../../../../tests/dither/fs-gpu/0032_vulkan_offload_perturb.t) |
+| FSG-13 | Vulkan runs RGB8 FS with unbounded clamp under `offload`. | [tests/dither/fs-gpu/0033_vulkan_offload_unbounded_clamp.t](../../../../tests/dither/fs-gpu/0033_vulkan_offload_unbounded_clamp.t) |
+| FSG-14 | Vulkan runs RGB8 FS with perturbation and unbounded clamp together under `offload`. | [tests/dither/fs-gpu/0034_vulkan_offload_perturb_unbounded_clamp.t](../../../../tests/dither/fs-gpu/0034_vulkan_offload_perturb_unbounded_clamp.t) |
 
 ### Quality and verification limits
 
-The fixture checks the configuration contract and that the carry changes the solve; it does not compare output with the CPU kernel, establish a perceptual-quality threshold, or rank throughput. The GPU case skips when Metal is unavailable.
+The carry fixture checks the configuration contract and that carry changes
+the solve. Its Metal cases skip when Metal is unavailable.
+
+The Vulkan CLI tests require a completed Vulkan FS run and verify the effective
+options in the dither trace. They skip when no Vulkan device is available.
+The native Vulkan CI job requires all three cases to pass on Lavapipe.
+
+These tests establish component behavior. Perceptual quality and throughput
+require separate measurements.

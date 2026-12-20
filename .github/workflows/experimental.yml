@@ -273,16 +273,23 @@ jobs:
           # Require Vulkan so the compiler always sees the backend sources.
           ./configure --with-vulkan --without-shaderc
           make -j"$(getconf _NPROCESSORS_ONLN)"
-      - name: Test native Vulkan Heckbert on Lavapipe
+      - name: Test native Vulkan Heckbert and Floyd–Steinberg on Lavapipe
         shell: bash
         run: |
           drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
           test -f "${drivers[0]}"
           export VK_DRIVER_FILES="${drivers[0]}"
-          partition=palette/heckbert/0158_gpu_solver_partition
-          force=palette/heckbert/0159_gpu_force_vulkan
+          cases=(
+            palette/heckbert/0158_gpu_solver_partition
+            palette/heckbert/0159_gpu_force_vulkan
+            dither/fs-gpu/0032_vulkan_offload_perturb
+            dither/fs-gpu/0033_vulkan_offload_unbounded_clamp
+            dither/fs-gpu/0034_vulkan_offload_perturb_unbounded_clamp
+          )
+          tests=("${cases[@]/%/.t}")
           make -j"$(getconf _NPROCESSORS_ONLN)" check \
-            TESTS="$partition.t $force.t"
+            TESTS="${tests[*]}"
           # A missing Vulkan device must fail this job rather than skip it.
-          grep -qx ':global-test-result: PASS' "tests/$partition.trs"
-          grep -qx ':global-test-result: PASS' "tests/$force.trs"
+          for path in "${cases[@]}"; do
+            grep -qx ':global-test-result: PASS' "tests/$path.trs"
+          done
