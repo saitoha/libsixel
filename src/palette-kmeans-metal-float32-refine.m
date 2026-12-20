@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 
+#include <fenv.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -50,11 +51,13 @@ typedef struct sixel_km_metal_sparse_pipelines {
 
 static sixel_km_metal_sparse_pipelines_t sixel_km_metal_sparse;
 static sixel_km_metal_sparse_pipelines_t sixel_km_metal_soft_pipelines;
+static sixel_km_metal_sparse_pipelines_t sixel_km_metal_q31_pipelines;
 static id<MTLComputePipelineState> sixel_km_metal_tiles, sixel_km_metal_merge;
 static int sixel_km_metal_initialized = 0;
 static int sixel_km_metal_staged_checked = 0;
 static int sixel_km_metal_soft_checked = 0;
 static int sixel_km_metal_soft_sparse_checked = 0;
+static int sixel_km_metal_soft_q31_checked = 0;
 static SIXELSTATUS sixel_km_metal_status = SIXEL_FALSE;
 
 /* An integer atomic failure flag detects collapsed nonzero distances and
@@ -566,6 +569,100 @@ static char const sixel_km_metal_soft_sparse[] =
     "                       memory_order_relaxed);\n"
     "}\n";
 
+/* A Q31 axis product fits in 63 bits. Round it as binary64 before
+ * multiplying by the third axis, as the CPU's trilinear expression does.
+ * The second product and the singleton color products need two limbs.
+ * All nonzero results are normal binary64 numbers in this domain. */
+static char const sixel_km_metal_soft_q31_math[] =
+    "static ulong km_q31_rne(ulong value, ulong tail, ulong midpoint) {\n"
+    " return value + ulong(tail > midpoint ||\n"
+    "                      (tail == midpoint && (value & 1u)));\n"
+    "}\n"
+    "static ulong km_q31_pair(uint x, uint y) {\n"
+    " ulong product = ulong(x)*y;\n"
+    " if (product <= (1ul << 53u)) return product;\n"
+    " uint shift = 11u-clz(product);\n"
+    " ulong unit = 1ul << shift;\n"
+    " return km_q31_rne(product >> shift, product & (unit-1u), unit >> 1u)\n"
+    "        << shift;\n"
+    "}\n"
+    "static ulong km_q31_product(ulong a, uint b, int fraction) {\n"
+    " if (!a || !b) return 0;\n"
+    " ulong low = ulong(uint(a))*b, high = (a >> 32u)*b;\n"
+    " ulong lo = low + (high << 32u);\n"
+    " ulong hi = (high >> 32u) + ulong(lo < low);\n"
+    " int top = hi ? 127-int(clz(hi)) : 63-int(clz(lo));\n"
+    " int shift = top-52;\n"
+    " ulong mantissa;\n"
+    " if (shift > 0) {\n"
+    "  ulong unit = 1ul << shift;\n"
+    "  mantissa = km_q31_rne((lo >> shift) | (hi << (64-shift)),\n"
+    "                        lo & (unit-1u), unit >> 1u);\n"
+    " } else {\n"
+    "  mantissa = lo << -shift;\n"
+    " }\n"
+    " // The implicit leading bit in mantissa increments the exponent.\n"
+    " return (ulong(top+1022-fraction) << 52u) + mantissa;\n"
+    "}\n"
+    "static ulong3 km_q31_position(uint3 color, uint bits) {\n"
+    " return ulong3(color)*((1u << bits)-1u);\n"
+    "}\n"
+    "static uint3 km_q31_axes(ulong3 position, uint corner) {\n"
+    " uint3 frac = uint3(position & 0x7ffffffful);\n"
+    " return select(0x80000000u-frac, frac, km_soft_corner(corner) != 0);\n"
+    "}\n";
+
+/* The sort groups the exact weights in CPU sample/corner order. A
+ * singleton needs only a correctly rounded product. Repeated keys return
+ * each weight so the host can use the original ordered FP64 update,
+ * including the CPU compiler's multiply-add contraction. */
+/* Accel: KMEANS-STAGED-SOFT-BINS metal-fp32 */
+static char const sixel_km_metal_soft_q31[] =
+    "kernel void km_stage_q31_tiles(\n"
+    " device const packed_uint3 *points [[buffer(0)]],\n"
+    " device KMKey *keys [[buffer(1)]], constant uint4 &p [[buffer(3)]],\n"
+    " uint i [[thread_position_in_grid]],\n"
+    " uint lane [[thread_index_in_threadgroup]]) {\n"
+    " threadgroup KMKey tile[128];\n"
+    " KMKey key = {0x1p24f, i};\n"
+    " if (i < p.x) {\n"
+    "  ulong3 position = km_q31_position(uint3(points[i/8u]), p.y);\n"
+    "  if (all(km_q31_axes(position, i%8u) != 0))\n"
+    "   key.proj = float(km_soft_key(uint3(position >> 31u) +\n"
+    "                                km_soft_corner(i%8u), p.y));\n"
+    " }\n"
+    " km_sort_tile(tile, key, lane);\n"
+    " keys[i] = tile[lane];\n"
+    "}\n"
+    "kernel void km_stage_q31_weights(\n"
+    " device const packed_uint3 *points [[buffer(0)]],\n"
+    " device const KMKey *keys [[buffer(1)]],\n"
+    " device uint *order [[buffer(2)]], constant uint4 &p [[buffer(3)]],\n"
+    " device ulong4 *values [[buffer(4)]],\n"
+    " uint i [[thread_position_in_grid]]) {\n"
+    " if (i >= p.x || keys[i].proj == 0x1p24f) return;\n"
+    " KMKey key = keys[i];\n"
+    " uint3 color = uint3(points[key.idx/8u]);\n"
+    " uint3 axis = km_q31_axes(km_q31_position(color, p.y), key.idx%8u);\n"
+    " ulong weight = km_q31_product(km_q31_pair(axis.x, axis.y), axis.z, 93);\n"
+    " bool first = km_bin_start(keys, i);\n"
+    " bool last = i+1u == p.x || km_bin_start(keys, i+1u);\n"
+    " bool single = first && last;\n"
+    " ulong4 record = ulong4(weight, key.idx/8u, last, 0);\n"
+    " if (single) {\n"
+    "  ulong mantissa = (weight & 0xffffffffffffful) | (1ul << 52u);\n"
+    "  int fraction = 1106-int(weight >> 52u);\n"
+    "  for (uint c = 0; c < 3u; ++c)\n"
+    "   record[c+1u] = km_q31_product(mantissa, color[c], fraction);\n"
+    " }\n"
+    " values[i] = record;\n"
+    " if (first) {\n"
+    "  uint at = 2u*(key.idx+1u);\n"
+    "  order[at] = i+1u;\n"
+    "  order[at+1u] = uint(key.proj) | (uint(single) << 31u);\n"
+    " }\n"
+    "}\n";
+
 /* Accel: KMEANS-STAGED-BINS metal-fp32 */
 static char const sixel_km_metal_sparse_source[] =
     "kernel void km_stage_sparse_tiles(\n"
@@ -839,14 +936,17 @@ sixel_km_metal_prepare_staged(void)
 
 /* Compile on the first eligible soft request, independently of hard bins. */
 static void
-sixel_km_metal_prepare_soft(int sparse)
+sixel_km_metal_prepare_soft(int sparse, int q31)
 {
     NSMutableString *source;
     id<MTLLibrary> library;
+    sixel_km_metal_sparse_pipelines_t *pipelines;
     int *checked;
 
-    checked = sparse ? &sixel_km_metal_soft_sparse_checked :
-                      &sixel_km_metal_soft_checked;
+    checked = &sixel_km_metal_soft_checked;
+    if (sparse)
+        checked = q31 ? &sixel_km_metal_soft_q31_checked :
+                        &sixel_km_metal_soft_sparse_checked;
     if (*checked)
         return;
     *checked = 1;
@@ -855,7 +955,12 @@ sixel_km_metal_prepare_soft(int sparse)
     [source appendString:@(sixel_km_metal_soft_common)];
     if (sparse) {
         [source appendString:@(sixel_km_metal_sparse_common)];
-        [source appendString:@(sixel_km_metal_soft_sparse)];
+        if (q31) {
+            [source appendString:@(sixel_km_metal_soft_q31_math)];
+            [source appendString:@(sixel_km_metal_soft_q31)];
+        } else {
+            [source appendString:@(sixel_km_metal_soft_sparse)];
+        }
     } else {
         [source appendString:@(sixel_km_metal_soft_source)];
     }
@@ -864,12 +969,14 @@ sixel_km_metal_prepare_soft(int sparse)
     if (library == nil)
         return;
     if (sparse) {
-        sixel_km_metal_soft_pipelines.tiles = sixel_km_metal_optional_pipeline(
-            library, @"km_stage_soft_tiles");
-        sixel_km_metal_soft_pipelines.merge = sixel_km_metal_optional_pipeline(
-            library, @"km_stage_sparse_merge");
-        sixel_km_metal_soft_pipelines.reduce = sixel_km_metal_optional_pipeline(
-            library, @"km_stage_soft_reduce");
+        pipelines = q31 ? &sixel_km_metal_q31_pipelines :
+                          &sixel_km_metal_soft_pipelines;
+        pipelines->tiles = sixel_km_metal_optional_pipeline(library,
+            q31 ? @"km_stage_q31_tiles" : @"km_stage_soft_tiles");
+        pipelines->merge = sixel_km_metal_optional_pipeline(library,
+            @"km_stage_sparse_merge");
+        pipelines->reduce = sixel_km_metal_optional_pipeline(library,
+            q31 ? @"km_stage_q31_weights" : @"km_stage_soft_reduce");
     } else {
         sixel_km_metal_soft_bin = sixel_km_metal_optional_pipeline(library,
             @"km_stage_soft_bin");
@@ -1163,6 +1270,46 @@ sixel_kmeans_metal_hard_bins(sixel_palette_bin_histogram_t *histogram,
     return status;
 }
 
+/* Replay repeated runs with the reference FP64 moment update. A singleton
+ * already has its four moments rounded on Metal, so it can be inserted as
+ * a unit. In a repeated run the record carries the FP64 weight, source
+ * index and end-of-run flag. The order table lists first occurrences. */
+static unsigned int
+sixel_km_metal_publish_q31(sixel_palette_bin_histogram_t *histogram,
+    double const *samples, uint32_t const *order, uint64_t const *records,
+    size_t contributions)
+{
+    uint64_t const *entry;
+    size_t i;
+    unsigned int key, singletons;
+    double weight, sum[3];
+
+    singletons = 0u;
+    for (i = 1u; i <= contributions; ++i) {
+        if (!order[2u * i])
+            continue;
+        entry = records + 4u * (order[2u * i] - 1u);
+        key = order[2u * i + 1u];
+        if (key & 0x80000000u) {
+            memcpy(&weight, entry, sizeof(weight));
+            memcpy(sum, entry + 1u, sizeof(sum));
+            sixel_palette_bin_histogram_insert_moments(histogram,
+                key & 0xffffffu, weight, sum);
+            ++singletons;
+        } else {
+            do {
+                memcpy(&weight, entry, sizeof(weight));
+                sixel_palette_bin_histogram_add_bounded(histogram, key,
+                    weight, samples + 3u * entry[1]);
+                if (entry[2])
+                    break;
+                entry += 4u;
+            } while (1);
+        }
+    }
+    return singletons;
+}
+
 SIXELSTATUS
 sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     double const *samples, size_t count)
@@ -1172,12 +1319,14 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     id<MTLBlitCommandEncoder> blit;
     id<MTLComputeCommandEncoder> encoder;
     uint16_t *packed;
+    uint32_t *packed_q31;
+    sixel_km_metal_sparse_pipelines_t const *pipelines;
     uint32_t params[4];
     uint32_t const *ordered, *moments, *cell;
-    unsigned int bits, slots, q, used, threads, key, c;
+    unsigned int bits, slots, q, used, threads, key, c, singletons;
     size_t i, contributions, key_bytes;
     double scaled, sum[3], weight, weight_scale, sum_scale, started;
-    int trace, sparse;
+    int trace, sparse, q31;
     SIXELSTATUS status;
 
     bits = histogram->bits_per_axis;
@@ -1199,13 +1348,32 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     trace = sixel_diagnostics_trace_topic_is_enabled("kmeans_backend");
     started = trace ? sixel_timer_now() : 0.0;
     used = 0u;
+    q31 = 0;
+    singletons = 0u;
     for (i = 0u; i < count * 3u; ++i) {
         scaled = samples[i] * 1024.0;
         if (!(scaled >= 0.0 && scaled <= 1024.0) ||
                 scaled != (unsigned int)scaled)
-            return SIXEL_FALSE;
+            break;
         used |= (unsigned int)scaled;
     }
+    if (i != count * 3u) {
+        /* The device products explicitly round to nearest, ties to even. */
+        if (count > (1u << 17) || sizeof(double) != sizeof(uint64_t) ||
+                fegetround() != FE_TONEAREST)
+            return SIXEL_FALSE;
+        for (; i < count * 3u; ++i) {
+            scaled = samples[i] * 0x1p31;
+            if (!(scaled >= 0.0 && scaled <= 0x1p31) ||
+                    scaled != (uint32_t)scaled ||
+                    (double)(float)samples[i] != samples[i])
+                return SIXEL_FALSE;
+        }
+        q31 = 1;
+        sparse = 1;
+    }
+    pipelines = q31 ? &sixel_km_metal_q31_pipelines :
+                      &sixel_km_metal_soft_pipelines;
     /* Use the coarsest exact denominator common to all coordinates.
      * Each moment has denominator at most 2^40, so the full integer
      * sum is at most 2^60 and cannot overflow. Each individual CPU
@@ -1223,20 +1391,20 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         pthread_mutex_lock(&sixel_km_metal_lock);
         status = sixel_km_metal_prepare();
         if (status == SIXEL_OK)
-            sixel_km_metal_prepare_soft(sparse);
+            sixel_km_metal_prepare_soft(sparse, q31);
         pthread_mutex_unlock(&sixel_km_metal_lock);
         if (status != SIXEL_OK)
             return SIXEL_FALSE;
         if (sparse) {
-            if (!sixel_km_metal_sparse_ready(&sixel_km_metal_soft_pipelines))
+            if (!sixel_km_metal_sparse_ready(pipelines))
                 return SIXEL_FALSE;
         } else if (sixel_km_metal_soft_bin == nil ||
                    sixel_km_metal_soft_order == nil) {
             return SIXEL_FALSE;
         }
         status = SIXEL_FALSE;
-        input = [sixel_km_metal_device newBufferWithLength:count * 6u
-            options:MTLResourceStorageModeShared];
+        input = [sixel_km_metal_device newBufferWithLength:
+            count * (q31 ? 12u : 6u) options:MTLResourceStorageModeShared];
         bins = [sixel_km_metal_device newBufferWithLength:
             sparse ? contributions * 32u : (size_t)slots * 36u
             options:MTLResourceStorageModeShared];
@@ -1245,14 +1413,20 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         scratch = sparse ? [sixel_km_metal_device newBufferWithLength:key_bytes
             options:MTLResourceStorageModePrivate] : nil;
         order = [sixel_km_metal_device
-            newBufferWithLength:(contributions + 1u) * 4u
+            newBufferWithLength:(contributions + 1u) * (q31 ? 8u : 4u)
             options:MTLResourceStorageModeShared];
         if (input == nil || bins == nil || order == nil ||
                 (sparse && (keys == nil || scratch == nil)))
             goto cleanup;
-        packed = [input contents];
-        for (i = 0u; i < count * 3u; ++i)
-            packed[i] = (uint16_t)(samples[i] * 1024.0);
+        if (q31) {
+            packed_q31 = [input contents];
+            for (i = 0u; i < count * 3u; ++i)
+                packed_q31[i] = (uint32_t)(samples[i] * 0x1p31);
+        } else {
+            packed = [input contents];
+            for (i = 0u; i < count * 3u; ++i)
+                packed[i] = (uint16_t)(samples[i] * 1024.0);
+        }
 
         command = [sixel_km_metal_queue commandBuffer];
         blit = [command blitCommandEncoder];
@@ -1271,8 +1445,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         params[3] = 0u;
         if (sparse) {
             sixel_km_metal_record_sparse_bins(encoder, input, bins, order,
-                                             keys, scratch, params,
-                                             &sixel_km_metal_soft_pipelines);
+                                             keys, scratch, params, pipelines);
         } else {
             [encoder setBuffer:input offset:0 atIndex:0];
             [encoder setBuffer:bins offset:0 atIndex:1];
@@ -1299,6 +1472,12 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         if ([command status] != MTLCommandBufferStatusCompleted)
             goto cleanup;
         ordered = [order contents];
+        if (q31) {
+            singletons = sixel_km_metal_publish_q31(histogram, samples,
+                ordered, [bins contents], contributions);
+            status = SIXEL_OK;
+            goto cleanup;
+        }
         if (ordered[0]) {
             if (trace)
                 fprintf(stderr, "LSXKMSOFTBINREJECT1|bits=%u|"
@@ -1329,7 +1508,11 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         [bins release];
         [input release];
     }
-    if (trace && status == SIXEL_OK)
+    if (trace && status == SIXEL_OK && q31)
+        fprintf(stderr, "LSXKMSOFTBINQ31METAL1|samples=%zu|bins=%u|"
+            "wall_ms=%.6f|bits=%u|device_bins=%u|\n", count, histogram->size,
+            (sixel_timer_now() - started) * 1000.0, bits, singletons);
+    else if (trace && status == SIXEL_OK)
         fprintf(stderr, "LSXKMSOFTBINMETAL1|samples=%zu|bins=%u|wall_ms=%.6f|"
             "bits=%u|fraction_bits=%u|layout=%s|\n", count, histogram->size,
             (sixel_timer_now() - started) * 1000.0, bits, q,

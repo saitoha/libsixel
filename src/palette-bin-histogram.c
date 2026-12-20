@@ -282,36 +282,15 @@ sixel_palette_bin_histogram_insert_moments(
     ++histogram->size;
 }
 
-static SIXELSTATUS
-sixel_palette_bin_histogram_add(
+void
+sixel_palette_bin_histogram_add_bounded(
     sixel_palette_bin_histogram_t *histogram,
     uint32_t key,
     double weight,
-    double const sample[3],
-    sixel_allocator_t *allocator)
+    double const sample[3])
 {
-    SIXELSTATUS status;
     unsigned int slot;
     double *sum;
-
-    status = SIXEL_OK;
-    slot = 0u;
-    sum = NULL;
-    if (histogram == NULL || histogram->entries == NULL ||
-            sample == NULL || allocator == NULL) {
-        return SIXEL_BAD_ARGUMENT;
-    }
-    if (weight <= 0.0) {
-        return SIXEL_OK;
-    }
-
-    if ((size_t)(histogram->size + 1u) * 10u >
-            (size_t)histogram->capacity * 7u) {
-        status = sixel_palette_bin_histogram_grow(histogram, allocator);
-        if (SIXEL_FAILED(status)) {
-            return status;
-        }
-    }
 
     slot = sixel_palette_bin_hash_u32(key) & histogram->mask;
     while (histogram->entries[slot].weight != 0.0 &&
@@ -327,7 +306,34 @@ sixel_palette_bin_histogram_add(
     sum[0] += sample[0] * weight;
     sum[1] += sample[1] * weight;
     sum[2] += sample[2] * weight;
+}
 
+static SIXELSTATUS
+sixel_palette_bin_histogram_add(
+    sixel_palette_bin_histogram_t *histogram,
+    uint32_t key,
+    double weight,
+    double const sample[3],
+    sixel_allocator_t *allocator)
+{
+    SIXELSTATUS status;
+
+    if (histogram == NULL || histogram->entries == NULL ||
+            sample == NULL || allocator == NULL) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    if (weight <= 0.0) {
+        return SIXEL_OK;
+    }
+
+    if ((size_t)(histogram->size + 1u) * 10u >
+            (size_t)histogram->capacity * 7u) {
+        status = sixel_palette_bin_histogram_grow(histogram, allocator);
+        if (SIXEL_FAILED(status)) {
+            return status;
+        }
+    }
+    sixel_palette_bin_histogram_add_bounded(histogram, key, weight, sample);
     return SIXEL_OK;
 }
 

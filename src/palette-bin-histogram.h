@@ -56,6 +56,12 @@ sixel_palette_bin_histogram_insert_moments(
     sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
     double const sum[3]);
 
+/* Add one positive contribution with capacity already guaranteed. */
+SIXEL_INTERNAL_API void
+sixel_palette_bin_histogram_add_bounded(
+    sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
+    double const sample[3]);
+
 /* A frame-local refinement of the nominal hard grid. Each occupied interval
  * keeps at least one address; only empty intervals donate addresses. Thus a
  * sparse highlight can never be merged into a dark interval by adaptation.

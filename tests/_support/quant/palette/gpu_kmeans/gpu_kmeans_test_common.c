@@ -7,6 +7,7 @@
 #include "src/palette-common-merge.h"
 #if defined(HAVE_METAL)
 #include "src/frame-private.h"
+#include "src/palette-kmeans-metal-float32-refine.h"
 #endif
 #include "src/palette-kmeans-refine.h"
 #include "src/palette-resident-vulkan-8bit.h"
@@ -17,6 +18,97 @@ test_kmgpu_available(int argc, char **argv)
     (void)argc;
     (void)argv;
     return sixel_kmeans_gpu_is_available() ? EXIT_SUCCESS : 77;
+}
+
+int
+test_kmgpu_soft_q31_moments(int argc, char **argv)
+{
+#if defined(HAVE_METAL)
+    enum { COUNT = 16385 };
+    sixel_palette_bin_histogram_t cpu, metal;
+    sixel_allocator_t *allocator;
+    double *samples, *sample, mapped[3];
+    double const scale[3] = {255.0, 255.0, 255.0};
+    double const offset[3] = {0.0, 0.0, 0.0};
+    uint32_t state;
+    unsigned int i, c, bits, slot;
+    int result;
+    SIXELSTATUS status;
+
+    if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
+        return 77;
+    status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
+    if (SIXEL_FAILED(status))
+        return EXIT_FAILURE;
+    sixel_palette_bin_histogram_clear(&cpu);
+    sixel_palette_bin_histogram_clear(&metal);
+    samples = sixel_allocator_malloc(allocator, COUNT * 3u * sizeof(double));
+    result = EXIT_FAILURE;
+    if (samples == NULL)
+        goto cleanup;
+    state = 314159265u;
+    /* Include repeated and singleton runs, zero-weight corners, and an
+     * incomplete sort tile. The high bytes of the PRNG form RGB888 colors. */
+    for (i = 0u; i < COUNT; ++i) {
+        sample = samples + 3u * i;
+        if (i > 0u && i % 16u == 0u) {
+            memcpy(sample, sample - 3u, sizeof(mapped));
+            continue;
+        }
+        for (c = 0u; c < 3u; ++c) {
+            state ^= state << 13u;
+            state ^= state >> 17u;
+            state ^= state << 5u;
+            sample[c] = (float)((double)(state >> 24u) / 255.0);
+        }
+    }
+    samples[0] = 0.0;
+    samples[1] = 1.0;
+    samples[2] = (float)(1.0 / 255.0);
+
+    for (bits = 4u; bits <= 8u; ++bits) {
+        if (sixel_palette_bin_histogram_init(&cpu, COUNT * 8u, bits,
+                                            allocator) != SIXEL_OK ||
+                sixel_palette_bin_histogram_init(&metal, COUNT * 8u, bits,
+                                                 allocator) != SIXEL_OK)
+            goto cleanup;
+        for (i = 0u; i < COUNT; ++i) {
+            sample = samples + 3u * i;
+            for (c = 0u; c < 3u; ++c)
+                mapped[c] = sixel_palette_bin_map_sample_to_unit(sample[c],
+                    1, c, scale, offset, SIXEL_PALETTE_BINNING_GRID_UNIFORM);
+            if (sixel_palette_bin_histogram_add_soft_trilinear(&cpu,
+                    sample, mapped, 1.0, allocator) != SIXEL_OK)
+                goto cleanup;
+        }
+        if (sixel_kmeans_metal_soft_bins(&metal, samples, COUNT) != SIXEL_OK ||
+                metal.size != cpu.size || metal.capacity != cpu.capacity)
+            goto cleanup;
+        for (slot = 0u; slot < cpu.capacity; ++slot) {
+            if (cpu.entries[slot].weight != metal.entries[slot].weight ||
+                    cpu.entries[slot].key != metal.entries[slot].key ||
+                    memcmp(cpu.entries[slot].sum, metal.entries[slot].sum,
+                           sizeof(mapped)) != 0) {
+                fprintf(stderr, "%u-bit Q31 histogram differs at slot %u\n",
+                        bits, slot);
+                goto cleanup;
+            }
+        }
+        sixel_palette_bin_histogram_dispose(&metal, allocator);
+        sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    }
+    result = EXIT_SUCCESS;
+cleanup:
+    sixel_palette_bin_histogram_dispose(&metal, allocator);
+    sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    sixel_allocator_free(allocator, samples);
+    sixel_allocator_unref(allocator);
+    return result;
+#else
+    (void)argc;
+    (void)argv;
+    return 77;
+#endif
 }
 
 int
