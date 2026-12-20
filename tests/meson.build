@@ -1086,6 +1086,13 @@ staticcheck_cases = [
       meson.project_source_root()],
   ],
   [
+    'staticcheck-vulkan-source-literal-length',
+    [meson.current_source_dir()
+      / '_static/sh/staticcheck-vulkan-source-literal-length.sh',
+      meson.project_source_root(), python3.full_path(),
+      meson.project_source_root() / 'tools/embed-shader.py'],
+  ],
+  [
     'staticcheck-amalgamation-static-symbols',
     [meson.current_source_dir()
       / '_static/sh/staticcheck-amalgamation-static-symbols.sh',

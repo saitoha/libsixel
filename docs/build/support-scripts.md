@@ -160,8 +160,9 @@ For upstream-derived files, inspect the header and the tracked diff before repla
 
 <!-- test-coverage: enforced -->
 
-These checks cover C literals produced by Metal source embedding and
-Emscripten's JavaScript macros. The platform tests validate shader execution.
+These checks cover C literals produced by Metal and Vulkan source
+embedding and Emscripten's JavaScript macros. The platform tests validate
+shader execution.
 
 | ID | Contract | Owning test |
 | --- | --- | --- |
@@ -170,3 +171,4 @@ Emscripten's JavaScript macros. The platform tests validate shader execution.
 | METAL-03 | A real shader larger than the C99 minimum produces C literals bounded to 1024 decoded bytes, including adjacent quoted lines; controls reject an overlong chunk and unsupported escapes. | [tests/_static/sh/staticcheck-metal-source-literal-length.sh](../../tests/_static/sh/staticcheck-metal-source-literal-length.sh) |
 | METAL-04 | Stdout mode terminates with the encoder status before file publication, without relying on native-image exec. | [tests/_static/sh/staticcheck-metal-stream.sh](../../tests/_static/sh/staticcheck-metal-stream.sh) |
 | WEBGPU-01 | The C preprocessor and compiler check the decoded length of the Emscripten macro parameter and JavaScript strings against the C99 limit. | [tests/_static/sh/staticcheck-webgpu-source-literal-length.sh](../../tests/_static/sh/staticcheck-webgpu-source-literal-length.sh) |
+| VULKAN-01 | Autotools and Meson embed every Vulkan GLSL input into C array elements of at most 4,095 decoded bytes. | [tests/_static/sh/staticcheck-vulkan-source-literal-length.sh](../../tests/_static/sh/staticcheck-vulkan-source-literal-length.sh) |

@@ -7641,6 +7641,7 @@ staticcheck-loader-cms-boundary \
 	staticcheck-meson-palette-sources \
 	staticcheck-metal-source-literal-length \
 	staticcheck-webgpu-source-literal-length \
+	staticcheck-vulkan-source-literal-length \
 	staticcheck-kmedoids-suboption-env-sync \
 	staticcheck-kcenter-suboption-env-sync \
 	staticcheck-completion-medoids-tokens \
@@ -7733,6 +7734,7 @@ staticcheck-test-inc-extra-dist-sync \
 staticcheck-meson-palette-sources \
 staticcheck-metal-source-literal-length \
 	staticcheck-webgpu-source-literal-length \
+	staticcheck-vulkan-source-literal-length \
 staticcheck-kmedoids-suboption-env-sync \
 staticcheck-kcenter-suboption-env-sync \
 staticcheck-completion-medoids-tokens \
@@ -8375,6 +8377,17 @@ staticcheck-webgpu-source-literal-length:
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
 		"$(top_srcdir)/tests/_static/sh/staticcheck-webgpu-source-literal-length.sh" \
 		"$(abs_top_srcdir)" "$(CC)"
+
+staticcheck-vulkan-source-literal-length:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-vulkan-source-literal-length" \
+		--log-file staticcheck-vulkan-source-literal-length.log \
+		--trs-file staticcheck-vulkan-source-literal-length.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-vulkan-source-literal-length.sh" \
+		"$(abs_top_srcdir)" "$(PYTHON_STATICCHECK)" \
+		"$(abs_top_srcdir)/tools/embed-shader.py"
 
 staticcheck-kmedoids-suboption-env-sync:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
@@ -9673,6 +9686,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/sh/staticcheck-meson-palette-sources.sh \
     _static/sh/staticcheck-metal-source-literal-length.sh \
     _static/sh/staticcheck-webgpu-source-literal-length.sh \
+    _static/sh/staticcheck-vulkan-source-literal-length.sh \
     _static/sh/staticcheck-staticcheck-suite-sync.sh \
     _static/sh/staticcheck-suboption-image-coverage.sh \
     _static/sh/staticcheck-tap-dispatch.sh \

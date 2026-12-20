@@ -478,6 +478,10 @@ run_case_tap "staticcheck-webgpu-source-literal-length" \
     "$src_root/tests/_static/sh/staticcheck-webgpu-source-literal-length.sh" \
     "$src_root" || fail_and_exit $?
 
+run_case_tap "staticcheck-vulkan-source-literal-length" \
+    "$src_root/tests/_static/sh/staticcheck-vulkan-source-literal-length.sh" \
+    "$src_root" "$python_bin" "$src_root/tools/embed-shader.py" || fail_and_exit $?
+
 run_case_tap "staticcheck-test-macro-isolation" \
     sh "$src_root/tests/_static/sh/staticcheck-test-macro-isolation.sh" \
     "$src_root" || fail_and_exit $?
