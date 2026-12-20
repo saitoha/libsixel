@@ -269,6 +269,15 @@ async function forceExitStatus(createConverter) {
 const cases = [
     ['none', 'fs',
      '20b9ac9487e84ddaa8947848cc4998738431861b57e856405a9cc6496e4a9eee'],
+    ['none', 'fs:perturb=0.5',
+     '2288a37b68c077eb3281c267cf322e0bd9c655ad3f570e7198cb4be0c5340820',
+     [], 'offload'],
+    ['none', 'fs',
+     'fcc16062d0b0d3b87e28bc58a2ed9b30d33e16eaea21c2571dd8d6e851d2a9ff',
+     ['--clamp-policy=none'], 'offload'],
+    ['none', 'fs:perturb=0.5',
+     'c8f17276f474be5775ef296c060a4054844b948a062a2d8e5a5b75ec19ec95c2',
+     ['--clamp-policy=none'], 'offload'],
     ['ordered', 'atkinson',
      '7b60ed5498c6b8f5002a8bcf78d1419ec14cef905dd6eb358ddc273bd74751f5'],
     ['5bit', 'burkes',
@@ -310,11 +319,12 @@ async function diffusionEquivalence(createConverter) {
         return original.apply(this, args);
     };
     try {
-        for (const [lookup, method, expected] of cases) {
+        for (const [lookup, method, expected, extra = [], policy = 'force'] of cases) {
             const before = grids.length;
             reads.length = 0;
             body.seen = false;
-            const bytes = await convert(createConverter, 'force', method, lookup);
+            const bytes = await convert(createConverter, policy, method,
+                                        lookup, 'xterm256', image, extra);
             const hex = await sha256(bytes);
             // Builders precede initialization. Point phases select one of
             // four 1024-position buckets; the collective keeps its 8x8 tile.
@@ -323,7 +333,8 @@ async function diffusionEquivalence(createConverter) {
             // 221 indexes padded to a word plus the validation word.
             if (grids.length - before < 10 || !phases.every(g => g === shape) ||
                     reads.at(-1) !== 228 || hex !== expected)
-                throw Error(lookup + '/' + method + ' dispatch or output differs');
+                throw Error([lookup + '/' + method, ...extra].join(' ') +
+                    ' dispatch or output differs');
         }
         return 'ok 1 - WebGPU diffusion matches Vulkan';
     } finally {

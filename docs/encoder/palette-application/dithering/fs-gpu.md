@@ -55,6 +55,7 @@ The final display decision against retained history, the deferred solve and reso
 | FSG-08 | A negative deadzone is rejected with `SIXEL_BAD_ARGUMENT`. | [tests/dither/fs-gpu/0008_reject_negative_deadzone.t](../../../../tests/dither/fs-gpu/0008_reject_negative_deadzone.t) |
 | FSG-09 | Discarding every carry gives equal raster and serpentine indexes. | [tests/dither/fs-gpu/0009_deadzone_scan_parity.t](../../../../tests/dither/fs-gpu/0009_deadzone_scan_parity.t) |
 | FSG-10 | Live carry changes indexes relative to the same fixture with carry discarded. | [tests/dither/fs-gpu/0010_live_carry_changes_indexes.t](../../../../tests/dither/fs-gpu/0010_live_carry_changes_indexes.t) |
+| FSG-11 | WebGPU offloads RGB8 FS with perturbation and unbounded clamp, separately and together, and its SIXEL output matches native Vulkan. | [tests/platform/webgpu/0003_diffusion_equivalence.t](../../../../tests/platform/webgpu/0003_diffusion_equivalence.t) |
 
 ### Quality and verification limits
 
