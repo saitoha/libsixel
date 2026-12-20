@@ -3942,6 +3942,11 @@ static int stbi__process_marker(stbi__jpeg *z, int m)
              (z->dhp_n != 1 && z->dhp_n != 3 && z->dhp_n != 4) ||
              L != 8 + 3 * z->dhp_n)
             return stbi__err("bad DHP", "Corrupt JPEG");
+#ifdef SIXEL_FUZZ_MAX_FRAME_PIXELS
+         // Bound the final canvas as well as the individual hierarchy frames.
+         if (z->dhp_y > SIXEL_FUZZ_MAX_FRAME_PIXELS / z->dhp_x)
+            return stbi__err("fuzz pixel limit", "Image too large to fuzz");
+#endif
          for (i = 0; i < z->dhp_n; ++i) {
             id = stbi__get8(z->s);
             for (q = 0; q < i; ++q) {
@@ -4351,6 +4356,12 @@ static int stbi__process_frame_header(stbi__jpeg *z, int scan)
    if (s->img_y > STBI_MAX_DIMENSIONS)
       return stbi__err("too large", "Very large image (corrupt?)");
    if (scan != STBI__SCAN_load) return 1;
+#ifdef SIXEL_FUZZ_MAX_FRAME_PIXELS
+   // The harness sees a frame only after entropy decoding. Check the budget
+   // here, after DNL has resolved the height and before allocating planes.
+   if (s->img_y > SIXEL_FUZZ_MAX_FRAME_PIXELS / s->img_x)
+      return stbi__err("fuzz pixel limit", "Image too large to fuzz");
+#endif
    if (z->expansion_seen && !z->differential)
       return stbi__err("EXP before initial frame", "Corrupt JPEG");
    memset(z->arith_bits, -1, sizeof(z->arith_bits));

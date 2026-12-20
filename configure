@@ -19295,6 +19295,9 @@ sixel_fuzz_summary="$enable_fuzz"
 if test "x$enable_fuzz" = "xyes"
 then :
 
+
+printf "%s\n" "#define SIXEL_FUZZ_MAX_FRAME_PIXELS 16777216" >>confdefs.h
+
   if test "x$FUZZ_CFLAGS" = "x"; then
     FUZZ_CFLAGS="$sixel_default_fuzz_cflags"
     { printf "%s\n" "$as_me:${as_lineno-$LINENO}: FUZZ_CFLAGS was not set; using default: $FUZZ_CFLAGS" >&5

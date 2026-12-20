@@ -711,7 +711,7 @@ LLVMFuzzerTestOneInput(uint8_t const *data, size_t size)
         return 0;
     }
 
-    g_frame_pixels_remaining = 16u * 1024u * 1024u;
+    g_frame_pixels_remaining = SIXEL_FUZZ_MAX_FRAME_PIXELS;
     g_frames_remaining = 256u;
     (void)sixel_loader_component_load(g_component,
                                       chunk,

@@ -2632,6 +2632,8 @@ sixel_default_fuzz_ldflags="-fsanitize=fuzzer,address,undefined"
 sixel_fuzz_summary="$enable_fuzz"
 
 AS_IF([test "x$enable_fuzz" = "xyes"], [
+  AC_DEFINE([SIXEL_FUZZ_MAX_FRAME_PIXELS], [16777216],
+            [Maximum number of pixels in a fuzzed frame])
   if test "x$FUZZ_CFLAGS" = "x"; then
     FUZZ_CFLAGS="$sixel_default_fuzz_cflags"
     AC_MSG_NOTICE([FUZZ_CFLAGS was not set; using default: $FUZZ_CFLAGS])

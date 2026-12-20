@@ -383,6 +383,7 @@ fuzz_message = fuzz_enabled ? 'yes' : 'no'
 objc_forced_off_for_fuzz = false
 
 if fuzz_enabled
+  conf.set('SIXEL_FUZZ_MAX_FRAME_PIXELS', 16777216)
   # Keep an early compile-side sanity check, but avoid link-side checks here.
   # On clang+MSVC toolchains, cc.has_link_argument() can report false negatives
   # for sanitizer flags even when fuzz/meson.build link probes succeed.
