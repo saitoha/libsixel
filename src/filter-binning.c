@@ -1198,27 +1198,30 @@ sixel_filter_binning_add_samples(
         adaptive = range.active[0] || range.active[1] || range.active[2];
     }
 
-    if (policy == SIXEL_PALETTE_BINNING_HARD &&
-            config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM) {
 #if defined(HAVE_METAL)
-        if (config->metal_uniform && config->input_is_float32 &&
-                (adaptive || !config->adaptive_range) &&
-                config->scale[0] == 255.0 && config->scale[1] == 255.0 &&
-                config->scale[2] == 255.0 && config->offset[0] == 0.0 &&
-                config->offset[1] == 0.0 && config->offset[2] == 0.0) {
-            /* A binary32 coordinate in the nominal unit grid survives
-             * the reference double multiply and divide by 255 exactly. */
+    if (config->metal_uniform && config->input_is_float32 &&
+            config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM &&
+            config->scale[0] == 255.0 && config->scale[1] == 255.0 &&
+            config->scale[2] == 255.0 && config->offset[0] == 0.0 &&
+            config->offset[1] == 0.0 && config->offset[2] == 0.0) {
+        /* Nominal unit mapping preserves the accepted binary32 coordinates
+         * across the reference double multiply and divide by 255. */
+        status = SIXEL_FALSE;
+        if (policy == SIXEL_PALETTE_BINNING_SOFT)
+            status = sixel_kmeans_metal_soft_bins(histogram, input->coordinates,
+                                                 input->point_count);
+        else if (policy == SIXEL_PALETTE_BINNING_HARD &&
+                 (adaptive || !config->adaptive_range))
             status = sixel_kmeans_metal_hard_bins(histogram, input->coordinates,
                 input->point_count, adaptive ? &range : NULL);
-            if (status == SIXEL_OK)
-                return status;
-        }
-#endif
-        if (!adaptive)
-            return sixel_palette_bin_histogram_add_uniform(histogram, input,
-                config->input_is_float32, config->scale, config->offset,
-                allocator);
+        if (status == SIXEL_OK)
+            return status;
     }
+#endif
+    if (policy == SIXEL_PALETTE_BINNING_HARD && !adaptive &&
+            config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM)
+        return sixel_palette_bin_histogram_add_uniform(histogram, input,
+            config->input_is_float32, config->scale, config->offset, allocator);
 
     for (index = 0u; index < input->point_count; ++index) {
         for (channel = 0u; channel < 3u; ++channel) {

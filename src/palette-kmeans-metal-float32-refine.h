@@ -17,6 +17,10 @@ sixel_kmeans_metal_hard_bins(sixel_palette_bin_histogram_t *histogram,
     double const *samples, size_t count,
     sixel_palette_bin_range_t const *range);
 
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
+    double const *samples, size_t count);
+
 typedef struct sixel_kmeans_projection_entry {
     double projection;
     double weight;
