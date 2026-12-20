@@ -41,6 +41,9 @@ static id<MTLCommandQueue> sixel_km_metal_queue = nil;
 static id<MTLComputePipelineState> sixel_km_metal_pipelines[4];
 static id<MTLComputePipelineState> sixel_km_metal_score;
 static id<MTLComputePipelineState> sixel_km_metal_bin, sixel_km_metal_bin_order;
+static id<MTLComputePipelineState> sixel_km_metal_sparse_tiles;
+static id<MTLComputePipelineState> sixel_km_metal_sparse_merge;
+static id<MTLComputePipelineState> sixel_km_metal_sparse_reduce;
 static id<MTLComputePipelineState> sixel_km_metal_tiles, sixel_km_metal_merge;
 static int sixel_km_metal_initialized = 0;
 static int sixel_km_metal_staged_checked = 0;
@@ -273,6 +276,75 @@ static char const sixel_km_metal_score_source[] =
     " hints[i] = upper < other ? owner : UINT_MAX;\n"
     "}\n";
 
+static char const sixel_km_metal_sparse_common[] =
+    "// Up to 24 bin-key bits fit exactly in a float. Ties use the\n"
+    "// original sample index, preserving the first occurrence.\n"
+    "static uint km_bin_key(float3 c, uint bits)\n"
+    "{\n"
+    "    uint side = 1u << bits;\n"
+    "    uint3 b = min(uint3(c * float(side)), uint3(side - 1u));\n"
+    "    return (b.x << (2u * bits)) | (b.y << bits) | b.z;\n"
+    "}\n"
+    "\n"
+    "struct KMKey {\n"
+    "    float proj;\n"
+    "    uint idx;\n"
+    "};\n"
+    "bool km_less_key(KMKey a, KMKey b)\n"
+    "{\n"
+    "    return a.proj < b.proj || (a.proj == b.proj && a.idx < b.idx);\n"
+    "}\n"
+    "static void km_sort_tile(threadgroup KMKey *a, KMKey k, uint t)\n"
+    "{\n"
+    "    a[t] = k;\n"
+    "    threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+    "    for (uint n = 2; n <= 128; n *= 2)\n"
+    "        for (uint h = n / 2; h; h /= 2) {\n"
+    "            uint u = t ^ h;\n"
+    "            if (t < u && km_less_key(a[u], a[t]) != bool(t & n)) {\n"
+    "                KMKey tmp = a[t];\n"
+    "                a[t] = a[u];\n"
+    "                a[u] = tmp;\n"
+    "            }\n"
+    "            threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+    "        }\n"
+    "}\n"
+    "\n"
+    "static void km_merge_key(device KMKey *out, device const KMKey *in,\n"
+    "                         uint count, uint n, uint i)\n"
+    "{\n"
+    "    uint base = (i / n) * n, other = base ^ n, lo = other;\n"
+    "    uint hi = min(other + n, count);\n"
+    "    KMKey key = in[i];\n"
+    "    while (lo < hi) {\n"
+    "        uint mid = (lo + hi) / 2;\n"
+    "        if (km_less_key(in[mid], key))\n"
+    "            lo = mid + 1;\n"
+    "        else\n"
+    "            hi = mid;\n"
+    "    }\n"
+    "    out[min(base, other) + (i - base) + (lo - other)] = key;\n"
+    "}\n"
+    "\n"
+    "static bool km_bin_start(device const KMKey *keys, uint i)\n"
+    "{\n"
+    "    return i == 0 || keys[i - 1].proj != keys[i].proj;\n"
+    "}\n"
+    "\n"
+    "static ulong3 km_bin_moments(device const KMKey *keys,\n"
+    "    device const packed_float3 *samples, uint count, uint first,\n"
+    "    float quantum, thread uint &next)\n"
+    "{\n"
+    "    ulong3 sums = 0;\n"
+    "    next = first;\n"
+    "    do {\n"
+    "        float3 c = float3(samples[keys[next].idx]);\n"
+    "        sums += ulong3(c * quantum);\n"
+    "        ++next;\n"
+    "    } while (next < count && !km_bin_start(keys, next));\n"
+    "    return sums;\n"
+    "}\n";
+
 /* Accel: KMEANS-STAGED-BINS metal-fp32 */
 static char const sixel_km_metal_bin_source[] =
     "struct StageBin { atomic_uint sums[6], count, first; };\n"
@@ -288,9 +360,7 @@ static char const sixel_km_metal_bin_source[] =
     " ulong3 q = ulong3(c * 0x1p32f);\n"
     " if (any(float3(q) * 0x1p-32f != c)) {\n"
     "  atomic_store_explicit(order, 1u, memory_order_relaxed); return; }\n"
-    " uint side = 1u << p.y;\n"
-    " uint3 b = min(uint3(c * float(side)), uint3(side - 1u));\n"
-    " uint key = (b.x << (2u * p.y)) | (b.y << p.y) | b.z;\n"
+    " uint key = km_bin_key(c, p.y);\n"
     " device StageBin &bin = bins[key];\n"
     " for (uint c = 0; c < 3; ++c) {\n"
     "  uint low = uint(q[c]);\n"
@@ -309,6 +379,64 @@ static char const sixel_km_metal_bin_source[] =
     " if (i >= (1u << (3u * p.y))) return;\n"
     " uint first = bins[i*8u+7u];\n"
     " if (first) order[p.x-first+1u] = i+1u;\n"
+    "}\n";
+
+/* Accel: KMEANS-STAGED-BINS metal-fp32 */
+static char const sixel_km_metal_sparse[] =
+    "kernel void km_stage_sparse_tiles(\n"
+    "    device const packed_float3 *input [[buffer(0)]],\n"
+    "    device KMKey *keys [[buffer(1)]],\n"
+    "    device atomic_uint *order [[buffer(2)]],\n"
+    "    constant uint2 &p [[buffer(3)]], uint i [[thread_position_in_grid]],\n"
+    "    uint lane [[thread_index_in_threadgroup]])\n"
+    "{\n"
+    "    threadgroup KMKey tile[128];\n"
+    "    KMKey key = {INFINITY, i};\n"
+    "    if (i < p.x) {\n"
+    "        float3 c = float3(input[i]);\n"
+    "        if (!all(isfinite(c)) || any(c < 0) || any(c > 1)) {\n"
+    "            atomic_store_explicit(order, 1u, memory_order_relaxed);\n"
+    "        } else if (any(float3(ulong3(c * 0x1p32f)) * 0x1p-32f != c)) {\n"
+    "            atomic_store_explicit(order, 1u, memory_order_relaxed);\n"
+    "        } else {\n"
+    "            key.proj = float(km_bin_key(c, p.y));\n"
+    "        }\n"
+    "    }\n"
+    "    km_sort_tile(tile, key, lane);\n"
+    "    keys[i] = tile[lane];\n"
+    "}\n"
+    "\n"
+    "kernel void km_stage_sparse_merge(device KMKey *out [[buffer(0)]],\n"
+    "    device const KMKey *in [[buffer(1)]],\n"
+    "    constant uint &n [[buffer(4)]],\n"
+    "    constant uint2 &p [[buffer(3)]], uint i [[thread_position_in_grid]])\n"
+    "{\n"
+    "    if (i < p.x)\n"
+    "        km_merge_key(out, in, p.x, n, i);\n"
+    "}\n"
+    "\n"
+    "kernel void km_stage_sparse_reduce(\n"
+    "    device const packed_float3 *input [[buffer(0)]],\n"
+    "    device const KMKey *keys [[buffer(1)]],\n"
+    "    device atomic_uint *order [[buffer(2)]],\n"
+    "    constant uint2 &p [[buffer(3)]],\n"
+    "    device uint *bins [[buffer(4)]], uint i [[thread_position_in_grid]])\n"
+    "{\n"
+    "    if (i >= p.x || atomic_load_explicit(order, memory_order_relaxed) ||\n"
+    "            !km_bin_start(keys, i))\n"
+    "        return;\n"
+    "    uint next;\n"
+    "    ulong3 sums = km_bin_moments(keys, input, p.x, i, 0x1p32f, next);\n"
+    "    device uint *cell = bins + i * 8u;\n"
+    "    for (uint c = 0; c < 3; ++c) {\n"
+    "        cell[2u * c] = uint(sums[c]);\n"
+    "        cell[2u * c + 1u] = uint(sums[c] >> 32u);\n"
+    "    }\n"
+    "    cell[6] = next - i;\n"
+    "    cell[7] = uint(keys[i].proj);\n"
+    "    // Each bin has its own first occurrence. Index zero holds failure.\n"
+    "    atomic_store_explicit(order + keys[i].idx + 1u, i + 1u,\n"
+    "                          memory_order_relaxed);\n"
     "}\n";
 
 /* Sort sortable binary64 keys using integer comparisons. The processor
@@ -358,6 +486,13 @@ sixel_kmeans_metal_append_lloyd_shader(void *source)
     for (i = 0; i < sizeof(sixel_km_metal_source) /
                     sizeof(sixel_km_metal_source[0]); ++i)
         [text appendString:@(sixel_km_metal_source[i])];
+}
+
+void
+sixel_kmeans_metal_append_sparse_shader(void *source)
+{
+    [(__bridge NSMutableString *)source
+        appendString:@(sixel_km_metal_sparse_common)];
 }
 
 static id<MTLComputePipelineState>
@@ -489,7 +624,9 @@ sixel_km_metal_prepare_staged(void)
     source = [NSMutableString stringWithString:
         @"#include <metal_stdlib>\nusing namespace metal;\n"];
     [source appendString:@(sixel_km_metal_score_source)];
+    [source appendString:@(sixel_km_metal_sparse_common)];
     [source appendString:@(sixel_km_metal_bin_source)];
+    [source appendString:@(sixel_km_metal_sparse)];
     [source appendString:@(sixel_km_metal_sort_source)];
     options = [[MTLCompileOptions alloc] init];
 #pragma clang diagnostic push
@@ -507,6 +644,12 @@ sixel_km_metal_prepare_staged(void)
                                                          @"km_stage_bin");
     sixel_km_metal_bin_order = sixel_km_metal_optional_pipeline(library,
         @"km_stage_bin_order");
+    sixel_km_metal_sparse_tiles = sixel_km_metal_optional_pipeline(library,
+        @"km_stage_sparse_tiles");
+    sixel_km_metal_sparse_merge = sixel_km_metal_optional_pipeline(library,
+        @"km_stage_sparse_merge");
+    sixel_km_metal_sparse_reduce = sixel_km_metal_optional_pipeline(library,
+        @"km_stage_sparse_reduce");
     sixel_km_metal_tiles = sixel_km_metal_optional_pipeline(library,
                                                            @"km_stage_tiles");
     sixel_km_metal_merge = sixel_km_metal_optional_pipeline(library,
@@ -514,27 +657,71 @@ sixel_km_metal_prepare_staged(void)
     [library release];
 }
 
+static void
+sixel_km_metal_record_sparse_bins(id<MTLComputeCommandEncoder> encoder,
+    id<MTLBuffer> input, id<MTLBuffer> bins, id<MTLBuffer> order,
+    id<MTLBuffer> keys, id<MTLBuffer> scratch, uint32_t const params[2])
+{
+    id<MTLBuffer> tmp;
+    NSUInteger groups;
+    uint32_t n;
+
+    groups = (params[0] + 127u) / 128u;
+    [encoder setBuffer:order offset:0 atIndex:2];
+    [encoder setBytes:params length:2u * sizeof(*params) atIndex:3];
+    [encoder setBuffer:input offset:0 atIndex:0];
+    [encoder setBuffer:keys offset:0 atIndex:1];
+    [encoder setComputePipelineState:sixel_km_metal_sparse_tiles];
+    [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+             threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+    [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+
+    [encoder setComputePipelineState:sixel_km_metal_sparse_merge];
+    for (n = 128u; n < params[0]; n *= 2u) {
+        [encoder setBuffer:scratch offset:0 atIndex:0];
+        [encoder setBuffer:keys offset:0 atIndex:1];
+        [encoder setBytes:&n length:sizeof(n) atIndex:4];
+        [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+                 threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+        [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+        tmp = keys;
+        keys = scratch;
+        scratch = tmp;
+    }
+
+    [encoder setBuffer:input offset:0 atIndex:0];
+    [encoder setBuffer:keys offset:0 atIndex:1];
+    [encoder setBuffer:bins offset:0 atIndex:4];
+    [encoder setComputePipelineState:sixel_km_metal_sparse_reduce];
+    [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+             threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+}
+
 SIXELSTATUS
 sixel_kmeans_metal_uniform_bins(sixel_palette_bin_histogram_t *histogram,
     double const *samples, size_t count)
 {
-    id<MTLBuffer> input, bins, order;
+    id<MTLBuffer> input, bins, order, keys, scratch;
     id<MTLCommandBuffer> command;
     id<MTLBlitCommandEncoder> blit;
     id<MTLComputeCommandEncoder> encoder;
     unsigned int slots, key, threads, c;
+    NSUInteger key_bytes;
     uint32_t params[2];
     uint32_t const *ordered, *cell, *moments;
     float *mapped;
     double sum[3], started;
     size_t i;
-    int trace;
+    int trace, sparse;
     SIXELSTATUS status;
 
     if (count < 16384u || count > (1u << 20) ||
-            histogram->bits_per_axis > 5u || histogram->size)
+            histogram->bits_per_axis > 8u || histogram->size)
         return SIXEL_FALSE;
     slots = 1u << (3u * histogram->bits_per_axis);
+    sparse = histogram->bits_per_axis > 5u;
+    /* The tile sorter owns one pair of 32-bit words per padded sample. */
+    key_bytes = ((count + 127u) & ~(size_t)127u) * 8u;
     /* No rehash means inserting only first occurrences reproduces the
      * table order consumed by staged initialization and Lloyd ties. */
     if (((count < slots ? count : slots) + 1u) * 10u >
@@ -549,17 +736,37 @@ sixel_kmeans_metal_uniform_bins(sixel_palette_bin_histogram_t *histogram,
         if (status == SIXEL_OK)
             sixel_km_metal_prepare_staged();
         pthread_mutex_unlock(&sixel_km_metal_lock);
-        if (status != SIXEL_OK || sixel_km_metal_bin == nil ||
-                sixel_km_metal_bin_order == nil)
+        if (status != SIXEL_OK)
             return SIXEL_FALSE;
+        if (sparse) {
+            if (sixel_km_metal_sparse_tiles == nil ||
+                    sixel_km_metal_sparse_merge == nil ||
+                    sixel_km_metal_sparse_reduce == nil ||
+                    sixel_km_metal_sparse_tiles.maxTotalThreadsPerThreadgroup
+                        < 128u ||
+                    sixel_km_metal_sparse_merge.maxTotalThreadsPerThreadgroup
+                        < 128u ||
+                    sixel_km_metal_sparse_reduce.maxTotalThreadsPerThreadgroup
+                        < 128u)
+                return SIXEL_FALSE;
+        } else if (sixel_km_metal_bin == nil ||
+                   sixel_km_metal_bin_order == nil) {
+            return SIXEL_FALSE;
+        }
         status = SIXEL_FALSE;
         input = [sixel_km_metal_device newBufferWithLength:count * 12u
             options:MTLResourceStorageModeShared];
-        bins = [sixel_km_metal_device newBufferWithLength:slots * 32u
+        bins = [sixel_km_metal_device newBufferWithLength:
+            (sparse ? count : (size_t)slots) * 32u
             options:MTLResourceStorageModeShared];
         order = [sixel_km_metal_device newBufferWithLength:(count + 1u) * 4u
             options:MTLResourceStorageModeShared];
-        if (input == nil || bins == nil || order == nil)
+        keys = sparse ? [sixel_km_metal_device newBufferWithLength:key_bytes
+            options:MTLResourceStorageModePrivate] : nil;
+        scratch = sparse ? [sixel_km_metal_device newBufferWithLength:key_bytes
+            options:MTLResourceStorageModePrivate] : nil;
+        if (input == nil || bins == nil || order == nil ||
+                (sparse && (keys == nil || scratch == nil)))
             goto cleanup;
         mapped = [input contents];
         for (i = 0; i < count * 3u; ++i) {
@@ -571,7 +778,8 @@ sixel_kmeans_metal_uniform_bins(sixel_palette_bin_histogram_t *histogram,
         blit = [command blitCommandEncoder];
         if (blit == nil)
             goto cleanup;
-        [blit fillBuffer:bins range:NSMakeRange(0, [bins length]) value:0];
+        if (!sparse)
+            [blit fillBuffer:bins range:NSMakeRange(0, [bins length]) value:0];
         [blit fillBuffer:order range:NSMakeRange(0, [order length]) value:0];
         [blit endEncoding];
         encoder = [command computeCommandEncoder];
@@ -579,21 +787,27 @@ sixel_kmeans_metal_uniform_bins(sixel_palette_bin_histogram_t *histogram,
             goto cleanup;
         params[0] = (uint32_t)count;
         params[1] = histogram->bits_per_axis;
-        [encoder setBuffer:input offset:0 atIndex:0];
-        [encoder setBuffer:bins offset:0 atIndex:1];
-        [encoder setBuffer:order offset:0 atIndex:2];
-        [encoder setBytes:params length:sizeof(params) atIndex:3];
-        [encoder setComputePipelineState:sixel_km_metal_bin];
-        threads = (unsigned int)sixel_km_metal_bin.threadExecutionWidth;
-        [encoder dispatchThreadgroups:MTLSizeMake(
-            (count + threads - 1u) / threads, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
-        [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-        [encoder setComputePipelineState:sixel_km_metal_bin_order];
-        threads = (unsigned int)sixel_km_metal_bin_order.threadExecutionWidth;
-        [encoder dispatchThreadgroups:MTLSizeMake(
-            (slots + threads - 1u) / threads, 1, 1)
-            threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+        if (sparse) {
+            sixel_km_metal_record_sparse_bins(encoder, input, bins, order,
+                                             keys, scratch, params);
+        } else {
+            [encoder setBuffer:input offset:0 atIndex:0];
+            [encoder setBuffer:bins offset:0 atIndex:1];
+            [encoder setBuffer:order offset:0 atIndex:2];
+            [encoder setBytes:params length:sizeof(params) atIndex:3];
+            [encoder setComputePipelineState:sixel_km_metal_bin];
+            threads = (unsigned int)sixel_km_metal_bin.threadExecutionWidth;
+            [encoder dispatchThreadgroups:MTLSizeMake(
+                (count + threads - 1u) / threads, 1, 1)
+                threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+            [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+            [encoder setComputePipelineState:sixel_km_metal_bin_order];
+            threads =
+                (unsigned int)sixel_km_metal_bin_order.threadExecutionWidth;
+            [encoder dispatchThreadgroups:MTLSizeMake(
+                (slots + threads - 1u) / threads, 1, 1)
+                threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+        }
         [encoder endEncoding];
         [command commit];
         [command waitUntilCompleted];
@@ -609,6 +823,8 @@ sixel_kmeans_metal_uniform_bins(sixel_palette_bin_histogram_t *histogram,
                 continue;
             key = ordered[i] - 1u;
             cell = moments + 8u * key;
+            if (sparse)
+                key = cell[7];
             for (c = 0; c < 3u; ++c)
                 sum[c] = (double)(((uint64_t)cell[2u * c + 1u] << 32u) |
                                   cell[2u * c]) * 0x1p-32;
@@ -617,13 +833,17 @@ sixel_kmeans_metal_uniform_bins(sixel_palette_bin_histogram_t *histogram,
         }
         status = SIXEL_OK;
     cleanup:
+        [scratch release];
+        [keys release];
         [order release];
         [bins release];
         [input release];
     }
     if (trace && status == SIXEL_OK)
-        fprintf(stderr, "LSXKMBINMETAL1|samples=%zu|bins=%u|wall_ms=%.6f|\n",
-            count, histogram->size, (sixel_timer_now() - started) * 1000.0);
+        fprintf(stderr, "LSXKMBINMETAL1|samples=%zu|bins=%u|wall_ms=%.6f|"
+            "bits=%u|layout=%s|\n", count, histogram->size,
+            (sixel_timer_now() - started) * 1000.0, histogram->bits_per_axis,
+            sparse ? "sparse" : "dense");
     return status;
 }
 

@@ -100,4 +100,7 @@ typedef struct sixel_km_metal_state {
 SIXEL_INTERNAL_API void
 sixel_kmeans_metal_append_lloyd_shader(void *source);
 
+SIXEL_INTERNAL_API void
+sixel_kmeans_metal_append_sparse_shader(void *source);
+
 #endif

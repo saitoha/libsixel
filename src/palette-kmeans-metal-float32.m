@@ -141,6 +141,7 @@ kf_prepare(id<MTLDevice> device)
         return kf_device == device;
     source = [NSMutableString string];
     sixel_kmeans_metal_append_lloyd_shader((__bridge void *)source);
+    sixel_kmeans_metal_append_sparse_shader((__bridge void *)source);
     [source appendString:@"\n#define LIBSIXEL_SRGB_TRANSFER_ONLY 1\n"];
     sixel_filter_colors_metal_float32_append_shader((__bridge void *)source);
     sixel_palette_apply_metal_float32_append_grid(source);

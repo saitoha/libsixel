@@ -29,13 +29,6 @@ static void kf_add_bin(device KFCell &cell, ulong3 sums, uint count)
     atomic_fetch_add_explicit(&cell.count, count, memory_order_relaxed);
 }
 
-static uint kf_bin_key(float3 c, uint bits)
-{
-    uint side = 1u << bits;
-    uint3 b = min(uint3(c * float(side)), uint3(side - 1u));
-    return (b.x << (2u * bits)) | (b.y << bits) | b.z;
-}
-
 static bool kf_sample(device const uchar *rgb, uint i,
     constant KFGeometry &g, constant float *decode,
     device const float4 *table, constant srgb_repair_entry *exact,
@@ -68,7 +61,7 @@ kernel void kf_histogram(device const uchar *rgb KF(10),
         return;
     float3 c;
     if (kf_sample(rgb, i, g, decode, table, exact, state, repair, c))
-        kf_add_bin(hist[kf_bin_key(c, g.binbits)], ulong3(c * 0x1p40f), 1u);
+        kf_add_bin(hist[km_bin_key(c, g.binbits)], ulong3(c * 0x1p40f), 1u);
 }
 
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
@@ -176,41 +169,17 @@ kernel void kf_axis(device const Moment *part KF(14), device float4 *v KF(15),
     }
     v[0] = float4(a, m.s.w);
 }
-struct Key {
-    float proj;
-    uint idx;
-};
-bool less_key(Key a, Key b)
-{
-    return a.proj < b.proj || (a.proj == b.proj && a.idx < b.idx);
-}
-static void kf_sort_tile(threadgroup Key *a, Key k, uint t)
-{
-    a[t] = k;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint n = 2; n <= 128; n *= 2)
-        for (uint h = n / 2; h; h /= 2) {
-            uint u = t ^ h;
-            if (t < u && less_key(a[u], a[t]) != bool(t & n)) {
-                Key tmp = a[t];
-                a[t] = a[u];
-                a[u] = tmp;
-            }
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-        }
-}
-
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_tiles(device const packed_float3 *pts KF(0),
-                  device const float4 *v KF(15), device Key *out KF(17),
+                  device const float4 *v KF(15), device KMKey *out KF(17),
                   constant Params &p KF(9), KF_ID,
                   uint t [[thread_index_in_threadgroup]])
 {
-    threadgroup Key a[128];
-    Key k = {INFINITY, i};
+    threadgroup KMKey a[128];
+    KMKey k = {INFINITY, i};
     if (i < p.points)
         k.proj = dot(float3(pts[i]), v[0].xyz);
-    kf_sort_tile(a, k, t);
+    km_sort_tile(a, k, t);
     out[i] = a[t];
 }
 
@@ -218,22 +187,22 @@ kernel void kf_tiles(device const packed_float3 *pts KF(0),
 // cells. Up to 24 key bits are represented exactly by the FP32 sort key.
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_sparse_tiles(device const uchar *rgb KF(10),
-    device Key *out KF(17), constant KFGeometry &g KF(22),
+    device KMKey *out KF(17), constant KFGeometry &g KF(22),
     constant float *decode KF(23), device const float4 *table KF(19),
     constant srgb_repair_entry *exact KF(20), device State &state KF(7),
     device atomic_uint *repair KF(25), device packed_float3 *samples KF(30),
     KF_ID,
     uint t [[thread_index_in_threadgroup]])
 {
-    threadgroup Key a[128];
-    Key key = {INFINITY, i};
+    threadgroup KMKey a[128];
+    KMKey key = {INFINITY, i};
     float3 c;
     if (i < g.samples &&
             kf_sample(rgb, i, g, decode, table, exact, state, repair, c)) {
-        key.proj = float(kf_bin_key(c, g.binbits));
+        key.proj = float(km_bin_key(c, g.binbits));
         samples[i] = packed_float3(c);
     }
-    kf_sort_tile(a, key, t);
+    km_sort_tile(a, key, t);
     out[i] = a[t];
 }
 
@@ -245,42 +214,28 @@ kernel void kf_sparse_init(device Params &p KF(9),
 }
 // Merge adjacent sorted runs by binary-searching each key's other run.
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
-kernel void kf_merge_keys(device Key *out KF(16), device const Key *in KF(17),
-                       constant Params &p KF(9), constant uint &n KF(24), KF_ID)
+kernel void kf_merge_keys(device KMKey *out KF(16),
+    device const KMKey *in KF(17), constant Params &p KF(9),
+    constant uint &n KF(24), KF_ID)
 {
     if (i >= p.points)
         return;
-    uint base = (i / n) * n, other = base ^ n, lo = other,
-         hi = min(other + n, p.points);
-    Key key = in[i];
-    while (lo < hi) {
-        uint mid = (lo + hi) / 2;
-        if (less_key(in[mid], key))
-            lo = mid + 1;
-        else
-            hi = mid;
-    }
-    out[min(base, other) + (i - base) + (lo - other)] = key;
-}
-
-static bool kf_bin_start(device const Key *keys, uint i)
-{
-    return i == 0 || keys[i - 1].proj != keys[i].proj;
+    km_merge_key(out, in, p.points, n, i);
 }
 
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
-kernel void kf_sparse_count(device const Key *keys KF(17),
+kernel void kf_sparse_count(device const KMKey *keys KF(17),
     device uint *offset KF(12), constant KFGeometry &g KF(22), KF_ID)
 {
     uint end = g.samples * (i + 1u) / 256u;
     uint count = 0;
     for (uint j = g.samples * i / 256u; j < end; ++j)
-        count += kf_bin_start(keys, j);
+        count += km_bin_start(keys, j);
     offset[i] = count;
 }
 
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
-kernel void kf_sparse_compact(device const Key *keys KF(17),
+kernel void kf_sparse_compact(device const KMKey *keys KF(17),
     device const uint *offset KF(12), device packed_float3 *pts KF(0),
     device float *w KF(1), constant Params &p KF(9),
     constant KFGeometry &g KF(22), device KFCell *cover KF(11),
@@ -291,17 +246,13 @@ kernel void kf_sparse_compact(device const Key *keys KF(17),
     uint out = offset[i];
     uint end = g.samples * (i + 1u) / 256u;
     for (uint j = g.samples * i / 256u; j < end; ++j) {
-        if (!kf_bin_start(keys, j))
+        if (!km_bin_start(keys, j))
             continue;
         // The lane owning the start also consumes the tail of a bin that
         // crosses a block boundary. Compaction follows ascending key order.
-        ulong3 sums = 0;
-        uint next = j;
-        do {
-            float3 c = float3(samples[keys[next].idx]);
-            sums += ulong3(c * 0x1p40f);
-            ++next;
-        } while (next < g.samples && !kf_bin_start(keys, next));
+        uint next;
+        ulong3 sums = km_bin_moments(keys, samples, g.samples, j,
+                                     0x1p40f, next);
         uint mass = next - j;
         w[out] = float(mass);
         pts[out++] = packed_float3(float3(sums) / (float(mass) * 0x1p40f));
@@ -319,7 +270,7 @@ kernel void kf_sparse_compact(device const Key *keys KF(17),
 kernel void kf_seed(device const packed_float3 *pts KF(0),
                  device const float *w KF(1),
                  device packed_float3 *centers KF(2),
-                 device const Key *keys KF(17), device const float4 *v KF(15),
+                 device const KMKey *keys KF(17), device const float4 *v KF(15),
                  constant Params &p KF(9), device State &state KF(7),
                  constant uint2 &restart KF(24))
 {
