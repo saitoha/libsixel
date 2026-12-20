@@ -13,8 +13,9 @@ sixel_kmeans_metal_refine_hints(sixel_kmeans_refine_request_t const *request,
     unsigned int *iterations, unsigned int *hints);
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_kmeans_metal_uniform_bins(sixel_palette_bin_histogram_t *histogram,
-    double const *samples, size_t count);
+sixel_kmeans_metal_hard_bins(sixel_palette_bin_histogram_t *histogram,
+    double const *samples, size_t count,
+    sixel_palette_bin_range_t const *range);
 
 typedef struct sixel_kmeans_projection_entry {
     double projection;
