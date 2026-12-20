@@ -2815,10 +2815,13 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                best_centers,
                (size_t)k * 3u * sizeof(double));
     }
-    objective = sixel_kmeans_assign_samples_aabb(aabb,
-        centers, k, work_samples, work_weights, work_sample_count, membership,
-        distance_cache, cluster_weights, accum);
-    (void)objective;
+    /* A single candidate has already been scored with these centers and
+     * owns the corresponding populations and moments. Reassign after
+     * restoring a winner, or when using a different search provider. */
+    if (best_centers != NULL || (gpu_completed && aabb != NULL))
+        (void)sixel_kmeans_assign_samples_aabb(aabb, centers, k, work_samples,
+            work_weights, work_sample_count, membership, distance_cache,
+            cluster_weights, accum);
     merge_start = iterate_stop;
     merge_stop = iterate_stop;
     if (apply_merge && k > reqcolors) {

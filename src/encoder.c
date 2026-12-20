@@ -5989,7 +5989,7 @@ sixel_encoder_kmeans_metal_float32_position(sixel_encoder_t const *encoder,
     return isfinite(request->strength);
 }
 
-/* The resident solver uses explicit uniform hard bins and one PCA restart.
+/* The resident solver uses explicit uniform hard bins and PCA seeding.
  * Other initialization and binning models use the staged solver. */
 static int
 sixel_encoder_kmeans_metal_float32_request(
@@ -6011,7 +6011,7 @@ sixel_encoder_kmeans_metal_float32_request(
                 SIXEL_PALETTE_KMEANS_INIT_PCA ||
             !encoder->quantize_model_kmeans_binbits_override ||
             encoder->quantize_model_kmeans_binbits < 4u ||
-            encoder->quantize_model_kmeans_binbits > 6u ||
+            encoder->quantize_model_kmeans_binbits > 8u ||
             !encoder->quantize_model_kmeans_iter_override)
         return 0;
 
@@ -6024,9 +6024,6 @@ sixel_encoder_kmeans_metal_float32_request(
             encoder->quantize_model_kmeans_mapping_mode :
             (int)sixel_get_kmeans_mapping_mode()) ==
                 SIXEL_PALETTE_KMEANS_MAPPING_UNIFORM &&
-        (encoder->quantize_model_kmeans_restarts_override ?
-            encoder->quantize_model_kmeans_restarts :
-            sixel_get_kmeans_restarts()) <= 1u &&
         (encoder->quantize_model_kmeans_polish_iter_override ?
             encoder->quantize_model_kmeans_polish_iter :
             sixel_get_kmeans_polish_iter()) == 0u &&
@@ -6040,6 +6037,10 @@ sixel_encoder_kmeans_metal_float32_request(
     memset(request, 0, sizeof(*request));
     request->colors = (unsigned int)encoder->reqcolors;
     request->binbits = encoder->quantize_model_kmeans_binbits;
+    request->restarts = encoder->quantize_model_kmeans_restarts_override ?
+        encoder->quantize_model_kmeans_restarts : sixel_get_kmeans_restarts();
+    request->seed = encoder->quantize_model_kmeans_seed_override ?
+        encoder->quantize_model_kmeans_seed : sixel_get_kmeans_seed();
     request->iterations = encoder->quantize_model_kmeans_iter;
     request->minimum_iterations =
         encoder->quantize_model_kmeans_miniter_override ?
