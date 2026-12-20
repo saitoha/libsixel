@@ -201,6 +201,18 @@ EM_JS(void, diffusion_install_extract, (void), {
         pass.end();
         enc.copyBufferToBuffer(out, 0, stage, 0, readSize);
     };
+    // Read current Wasm views only after the asynchronous buffer map.
+    state.diffusionCopyIndexes = (mapped, indexes, skip, mask, wants_skip,
+        count, length) => {
+        HEAPU8.set(new Uint8Array(mapped, 0, count), indexes >>> 0);
+        if (wants_skip)
+            HEAPU8.set(new Uint8Array(mapped, length, count), skip >>> 0);
+        else if (mask) {
+            for (let i = 0; i < count; ++i)
+                HEAPU8[(skip >>> 0) + i] =
+                    HEAPU8[(mask >>> 0) + i] ? 1 : 0;
+        } else HEAPU8.fill(0, skip >>> 0, (skip >>> 0) + count);
+    };
 })
 
 /* No heap view survives an await. A solution is published only after
@@ -300,14 +312,8 @@ EM_ASYNC_JS(int, diffusion_dispatch, (char const *const *lookup, int nl,
             state.solutions.set(owner, solved);
             buffers.splice(buffers.indexOf(solved), 1);
         } else {
-            HEAPU8.set(new Uint8Array(mapped, 0, count), indexes >>> 0);
-            if (wants_skip)
-                HEAPU8.set(new Uint8Array(mapped, length, count), skip >>> 0);
-            else if (mask) {
-                for (let i = 0; i < count; ++i)
-                    HEAPU8[(skip >>> 0) + i] =
-                        HEAPU8[(mask >>> 0) + i] ? 1 : 0;
-            } else HEAPU8.fill(0, skip >>> 0, (skip >>> 0) + count);
+            state.diffusionCopyIndexes(mapped, indexes, skip, mask,
+                wants_skip, count, length);
         }
         stage.unmap();
         return 1;

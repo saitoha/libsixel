@@ -474,6 +474,10 @@ run_case_tap "staticcheck-metal-source-literal-length" \
     "$src_root/tests/_static/sh/staticcheck-metal-source-literal-length.sh" \
     "$src_root" || fail_and_exit $?
 
+run_case_tap "staticcheck-webgpu-source-literal-length" \
+    "$src_root/tests/_static/sh/staticcheck-webgpu-source-literal-length.sh" \
+    "$src_root" || fail_and_exit $?
+
 run_case_tap "staticcheck-test-macro-isolation" \
     sh "$src_root/tests/_static/sh/staticcheck-test-macro-isolation.sh" \
     "$src_root" || fail_and_exit $?

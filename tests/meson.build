@@ -1080,6 +1080,12 @@ staticcheck_cases = [
       meson.project_source_root()],
   ],
   [
+    'staticcheck-webgpu-source-literal-length',
+    [meson.current_source_dir()
+      / '_static/sh/staticcheck-webgpu-source-literal-length.sh',
+      meson.project_source_root()],
+  ],
+  [
     'staticcheck-amalgamation-static-symbols',
     [meson.current_source_dir()
       / '_static/sh/staticcheck-amalgamation-static-symbols.sh',

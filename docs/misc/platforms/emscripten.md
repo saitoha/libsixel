@@ -12,6 +12,11 @@ Autotools detects Emscripten intent from the host triple or `emcc` before generi
 
 Emscripten `-s` settings are final-link settings. `-sRETAIN_COMPILER_SETTINGS=1`, `-sNODERAWFS=1`, `-sFETCH=1`, codec ports, stack size, memory size, and environment settings must reach the executable link without being mistaken for ordinary C compile flags. The compiler settings are retained because runtime path handling queries `NODERAWFS`.
 
+`EM_JS` and `EM_ASYNC_JS` combine the C parameter list and the JavaScript
+body into one C string literal. Keep the decoded string within 4,095 bytes,
+including the Asyncify wrapper. Native staticcheck checks this limit before
+the strict WebGPU build. [Build support checks](../../build/support-scripts.md#test-coverage)
+
 Thread-enabled command-line programs and the test runner link with `-sPROXY_TO_PTHREAD=1 -sEXIT_RUNTIME=1` in both build systems. Running C `main()` on a worker leaves the JavaScript runtime available to process worker cleanup messages while C waits for queued frames or joins helper threads. Otherwise repeated frame work can accumulate completed workers and their stacks while the runtime message loop is blocked. Runtime exit also terminates the worker pool when `main()` returns. These settings apply to executable targets only: library consumers retain control over their own JavaScript lifecycle, and thread-disabled executables do not use the proxy. See Emscripten's [pthreads guidance](https://emscripten.org/docs/porting/pthreads.html).
 
 SDK codec ports contribute their `-sUSE_LIB...=1` link settings to `Libs.private`. They do not add host `libjpeg`, `libpng`, `libtiff` or `libwebp` pkg-config requirements: those SDK ports have no corresponding host `.pc` package. The generated metadata must resolve independently of host codec development packages.

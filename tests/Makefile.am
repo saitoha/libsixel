@@ -7640,6 +7640,7 @@ staticcheck-loader-cms-boundary \
 	staticcheck-test-inc-extra-dist-sync \
 	staticcheck-meson-palette-sources \
 	staticcheck-metal-source-literal-length \
+	staticcheck-webgpu-source-literal-length \
 	staticcheck-kmedoids-suboption-env-sync \
 	staticcheck-kcenter-suboption-env-sync \
 	staticcheck-completion-medoids-tokens \
@@ -7731,6 +7732,7 @@ staticcheck-wic-option-sources \
 staticcheck-test-inc-extra-dist-sync \
 staticcheck-meson-palette-sources \
 staticcheck-metal-source-literal-length \
+	staticcheck-webgpu-source-literal-length \
 staticcheck-kmedoids-suboption-env-sync \
 staticcheck-kcenter-suboption-env-sync \
 staticcheck-completion-medoids-tokens \
@@ -8363,6 +8365,16 @@ staticcheck-metal-source-literal-length:
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
 		"$(top_srcdir)/tests/_static/sh/staticcheck-metal-source-literal-length.sh" \
 		"$(abs_top_srcdir)"
+
+staticcheck-webgpu-source-literal-length:
+	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
+	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
+	$(T_LOG_DRIVER) --test-name "staticcheck-webgpu-source-literal-length" \
+		--log-file staticcheck-webgpu-source-literal-length.log \
+		--trs-file staticcheck-webgpu-source-literal-length.trs \
+		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
+		"$(top_srcdir)/tests/_static/sh/staticcheck-webgpu-source-literal-length.sh" \
+		"$(abs_top_srcdir)" "$(CC)"
 
 staticcheck-kmedoids-suboption-env-sync:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
@@ -9660,6 +9672,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/sh/staticcheck-test-inc-extra-dist-sync.sh \
     _static/sh/staticcheck-meson-palette-sources.sh \
     _static/sh/staticcheck-metal-source-literal-length.sh \
+    _static/sh/staticcheck-webgpu-source-literal-length.sh \
     _static/sh/staticcheck-staticcheck-suite-sync.sh \
     _static/sh/staticcheck-suboption-image-coverage.sh \
     _static/sh/staticcheck-tap-dispatch.sh \
