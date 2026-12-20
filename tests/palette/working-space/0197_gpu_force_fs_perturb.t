@@ -27,9 +27,12 @@ trace=$(set +xv; SIXEL_TRACE_TOPIC=gpu_contract SIXEL_THREADS=2 \
     printf '\n%s\n' 'not ok 1 - oklab FS perturbation ran Metal'
     exit 0
 }
-test "$trace" != "${trace#*'|workspace=oklab|'}" || {
-    printf '\n%s\n' 'not ok 1 - oklab FS perturbation ran Metal'
-    exit 0
-}
+case "$trace" in
+    *'|workspace=oklab|'*) ;;
+    *)
+        printf '\n%s\n' 'not ok 1 - oklab FS perturbation ran Metal'
+        exit 0
+        ;;
+esac
 printf '\n%s\n' 'ok 1 - oklab FS perturbation ran Metal'
 exit 0

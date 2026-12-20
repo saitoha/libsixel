@@ -20,16 +20,21 @@ trace=$(set +xv; SIXEL_VULKAN_DEBUG=1 SIXEL_TRACE_TOPIC=dither_contract \
     printf '# %s\n' "$trace"
     exit 0
 }
-test "$trace" = "${trace#*'libsixel: vulkan unavailable ('}" || {
-    printf '\n%s\n' 'ok 1 # SKIP requires a Vulkan device'
-    exit 0
-}
+case "$trace" in
+    *'libsixel: vulkan unavailable ('*)
+        printf '\n%s\n' 'ok 1 # SKIP requires a Vulkan device'
+        exit 0
+        ;;
+esac
 # The Vulkan FS run trace is emitted after submission and output validation.
-test "$trace" != "${trace#*'libsixel: vulkan fs 64x64, 16 colors, run, '}" &&
-    test "$trace" != "${trace#*'|perturb=0|'*'|clamp_effective=3|'*'|diffuse_on_gpu=1|'}" || {
-    printf '\n%s\n' 'not ok 1 - unbounded FS did not run on Vulkan'
-    printf '# %s\n' "$trace"
-    exit 0
-}
+case "$trace" in
+    *'libsixel: vulkan fs 64x64, 16 colors, run, '*\
+'|perturb=0|'*'|clamp_effective=3|'*'|diffuse_on_gpu=1|'*) ;;
+    *)
+        printf '\n%s\n' 'not ok 1 - unbounded FS did not run on Vulkan'
+        printf '# %s\n' "$trace"
+        exit 0
+        ;;
+esac
 printf '\n%s\n' 'ok 1 - unbounded FS ran on Vulkan'
 exit 0

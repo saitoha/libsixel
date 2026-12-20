@@ -27,9 +27,12 @@ trace=$(set +xv; SIXEL_TRACE_TOPIC=gpu_wait SIXEL_THREADS=2 \
     printf '\n%s\n' 'not ok 1 - forced RGB8 perturbation ran Metal FS'
     exit 0
 }
-test "$trace" != "${trace#*'path=fs.8bit.'}" || {
-    printf '\n%s\n' 'not ok 1 - forced RGB8 perturbation ran Metal FS'
-    exit 0
-}
+case "$trace" in
+    *'path=fs.8bit.'*) ;;
+    *)
+        printf '\n%s\n' 'not ok 1 - forced RGB8 perturbation ran Metal FS'
+        exit 0
+        ;;
+esac
 printf '\n%s\n' 'ok 1 - forced RGB8 perturbation ran Metal FS'
 exit 0

@@ -1,5 +1,6 @@
 #!/bin/sh
 # Policy: build.md
+# Policy: docs/encoder/palette-application/dithering/fs-gpu.md
 set -eux
 echo '1..1'
 set -v

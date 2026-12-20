@@ -11,7 +11,7 @@
 #include "src/gpu-palette.h"
 #include "src/gpu-program.h"
 #include "src/lookup-policy-vptree-cpu-float32.h"
-#include "src/palette-private.h"
+#include "src/palette.h"
 #endif
 
 int
@@ -40,6 +40,7 @@ test_gpu_auto_din99d_metric(int argc, char **argv)
     sixel_indexed_frame_description_t desc = {0};
     sixel_palette_apply_run_request_t run = {0};
     sixel_lookup_policy_prepare_request_t prepare = {0};
+    sixel_palette_float32_entries_request_t entries;
     sixel_indexed_rows_view_t rows;
     sixel_wire_palette_t *wire;
     sixel_indexed_frame_t *image;
@@ -63,13 +64,16 @@ test_gpu_auto_din99d_metric(int argc, char **argv)
     wire = NULL;
     image = NULL;
     result = 1;
+    entries.entries = palette;
+    entries.colors = 3;
+    entries.depth = 3 * (int)sizeof(float);
     if (sixel_gpu_device_acquire(&device) != SIXEL_OK ||
             sixel_dither_new(&dither, 3, NULL) != SIXEL_OK ||
             sixel_frame_new(&source, dither->allocator) != SIXEL_OK ||
             sixel_frame_init_borrowed(source, pixels, 3, 1,
                 SIXEL_PIXELFORMAT_DIN99DFLOAT32, NULL, -1) != SIXEL_OK ||
-            sixel_palette_set_entries_float32(dither->palette, palette,
-                3, 3 * sizeof(float), dither->allocator) != SIXEL_OK ||
+            dither->palette->vtbl->init_entries_float32(dither->palette,
+                &entries) != SIXEL_OK ||
             sixel_lookup_policy_vptree_float32_new(dither->allocator,
                 &object) != SIXEL_OK) {
         fprintf(stderr, "Could not create the DIN99d lookup fixture\n");
