@@ -6093,8 +6093,8 @@ test_runner_SOURCES = \
     dither/fs-gpu/0002_accept_serpentine_hard.c \
     dither/fs-gpu/0003_reject_other_method.c \
     dither/fs-gpu/0004_reject_lso2_method.c \
-    dither/fs-gpu/0005_reject_unbounded_clamp.c \
-    dither/fs-gpu/0006_reject_perturbation.c \
+    dither/fs-gpu/0005_accept_unbounded_clamp.c \
+    dither/fs-gpu/0006_accept_perturbation.c \
     dither/fs-gpu/0007_reject_low_clamp.c \
     dither/fs-gpu/0008_reject_negative_deadzone.c \
     dither/gpu-direct/0029_lso2_palette256.c \

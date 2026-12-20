@@ -13,6 +13,7 @@
 #include "gpu-palette.h"
 #include "gpu-statistics.h"
 #include "encode-result.h"
+#include "dither.h"
 #include "palette.h"
 #include "sixel_atomic.h"
 #include "bluenoise_64x64.h"
@@ -42,7 +43,8 @@ typedef struct diffusion_params {
     uint32_t columns, rows, tiled, selected_threshold;
     uint32_t variable, format, mask;
     uint32_t selection[128], levels[1024];
-    uint32_t serpentine, clamp_hard;
+    uint32_t serpentine, clamp_policy;
+    uint32_t perturb_seed, perturb_amp[2];
     float deadzone, clamp_lower, clamp_upper;
 } diffusion_params_t;
 
@@ -96,12 +98,12 @@ EM_JS(void, diffusion_install, (void), {
         return b;
     };
     state.diffusionIterate = (enc, pipe, input, palette, invalid, table, alloc,
-        w, h, size, serpentine, hard, deadzone, lower, upper, phase,
-        weights, constants, bytes, batch, tail) => {
+        w, h, size, serpentine, clamp, seed, amp0, amp1, deadzone, lower,
+        upper, phase, weights, constants, bytes, batch, tail) => {
         const a = alloc(size, U.STORAGE);
         const b = alloc(size, U.STORAGE);
-        // Each binding needs all 32 bytes, even on tighter alignments.
-        const stride = Math.max(32, lim.minUniformBufferOffsetAlignment);
+        // FS appends three words to the shared parameter prefix.
+        const stride = Math.max(48, lim.minUniformBufferOffsetAlignment);
         const uniforms = alloc(10 * stride, U.UNIFORM | U.COPY_DST);
         const base = 4096 + (weights ? 8192 : 0);
         const tables = alloc(base + (batch ? 0 : 16384),
@@ -132,11 +134,12 @@ EM_JS(void, diffusion_install, (void), {
         }
         // The reconstructed query is needed only by a history consumer.
         for (let i = 0; i < (tail ? 10 : 9); ++i) {
-            const u = new Uint32Array([w,h,i,serpentine,0,0,0,hard]);
+            const u = new Uint32Array([w,h,i,serpentine,0,0,0,clamp,
+                                       seed,amp0,amp1,0]);
             new Float32Array(u.buffer).set([deadzone,lower,upper], 4);
             device.queue.writeBuffer(uniforms, i * stride, u);
             entries[4].resource = {buffer: uniforms, offset: i * stride,
-                                   size: 32};
+                                   size: 48};
             const group = device.createBindGroup({
                 layout: pipe.getBindGroupLayout(0), entries});
             const pass = enc.beginComputePass();
@@ -204,7 +207,8 @@ EM_JS(void, diffusion_install_extract, (void), {
  * its validation word and the device error scopes have been checked. */
 EM_ASYNC_JS(int, diffusion_dispatch, (char const *const *lookup, int nl,
     char const *const *kernel, int nk, int w, int h, int serpentine,
-    int hard, float deadzone, float lower, float upper,
+    unsigned int clamp, unsigned int seed, unsigned int amp0,
+    unsigned int amp1, float deadzone, float lower, float upper,
     unsigned char const *rgb, unsigned char const *mask,
     unsigned char const *pal, unsigned int n, unsigned char const *phase,
     float const *weights, void const *constants, unsigned int bytes,
@@ -266,8 +270,9 @@ EM_ASYNC_JS(int, diffusion_dispatch, (char const *const *lookup, int nl,
             const input = state.diffusionUpload(alloc, rgb, mask, w, h,
                                                 3 * w, w);
             solved = state.diffusionIterate(enc, pipe, input, palette, invalid,
-                table, alloc, w, h, size, serpentine, hard, deadzone,
-                lower, upper, phase, weights, constants, bytes, batch,
+                table, alloc, w, h, size, serpentine, clamp, seed, amp0,
+                amp1, deadzone, lower, upper, phase, weights, constants,
+                bytes, batch,
                 (solving && keycolor >= 0) || !!prior);
         }
         const readSize = solving ? (portable ? saved_bytes : 0) : resultSize;
@@ -484,7 +489,8 @@ diffusion_submit(diffusion_plan_t *plan, unsigned char const *rgb,
     diffusion_install_extract();
     return diffusion_dispatch(plan->view.chunks, (int)plan->view.chunk_count,
         plan->chunks, (int)plan->chunk_count, p->width, p->height,
-        p->serpentine, p->clamp_hard, p->deadzone, p->clamp_lower,
+        p->serpentine, p->clamp_policy, p->perturb_seed, p->perturb_amp[0],
+        p->perturb_amp[1], p->deadzone, p->clamp_lower,
         p->clamp_upper, rgb, mask, plan->view.palette, p->ncolors,
         sixel_bn64, plan->weights, plan->view.constants,
         (unsigned int)plan->view.constants_size, p,
@@ -824,6 +830,7 @@ sixel_diffusion_webgpu_prepare(sixel_allocator_t *allocator,
     sixel_lookup_execution_request_t lookup_request;
     unsigned char colors[768];
     double margin;
+    sixel_dither_perturb_t perturb;
     uint64_t pixels;
     size_t i;
     SIXELSTATUS status;
@@ -933,8 +940,18 @@ sixel_diffusion_webgpu_prepare(sixel_allocator_t *allocator,
      * sides of the byte range. The deadzone discards small corrections
      * before limiting. */
     margin = (configuration->options.clamp_threshold - 1.0) * 255.0;
-    plan->params.clamp_hard =
-        configuration->options.clamp_policy == SIXEL_DITHER_CLAMP_HARD;
+    if (configuration->options.method_for_diffuse == SIXEL_DIFFUSE_FS) {
+        sixel_dither_perturb_init(&perturb,
+            configuration->options.diffusion_perturb,
+            configuration->options.diffusion_perturb_seed);
+        plan->params.clamp_policy = configuration->options.clamp_policy;
+        plan->params.perturb_seed = perturb.seed;
+        plan->params.perturb_amp[0] = (uint32_t)perturb.amp[0];
+        plan->params.perturb_amp[1] = (uint32_t)perturb.amp[1];
+    } else {
+        plan->params.clamp_policy =
+            configuration->options.clamp_policy == SIXEL_DITHER_CLAMP_HARD;
+    }
     plan->params.deadzone = (float)configuration->options.diffusion_deadzone;
     plan->params.clamp_lower = (float)-margin;
     plan->params.clamp_upper = (float)(255.0 + margin);

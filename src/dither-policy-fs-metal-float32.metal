@@ -7,6 +7,8 @@ struct FsFloat32Params {
     uint step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
     uint index_tail, original_count, exact_limit, capture_query;
+    float perturb;
+    uint perturb_seed;
 };
 
 constant int2 fs_float32_offsets[] = {
@@ -15,6 +17,27 @@ constant int2 fs_float32_offsets[] = {
 constant float fs_float32_weights[] = {
     7.0f / 16.0f, 3.0f / 16.0f, 5.0f / 16.0f, 1.0f / 16.0f
 };
+
+static uint fs_perturb_mix(uint value)
+{
+    value = (value ^ (value >> 16u)) * 0x7feb352du;
+    value = (value ^ (value >> 15u)) * 0x846ca68bu;
+    return value ^ (value >> 16u);
+}
+
+/* Serpentine mode mirrors sender offsets while keeping the same pairs. */
+static float fs_float32_weight(uint x, uint y, uint tap,
+                               constant FsFloat32Params &p)
+{
+    if (p.perturb == 0.0f) return fs_float32_weights[tap];
+    uint pair = tap & 1u;
+    uint h = fs_perturb_mix(x + p.perturb_seed * 0x9e3779b9u);
+    h = fs_perturb_mix(h + y);
+    h = fs_perturb_mix(h + (pair + 1u) * 0x9e3779b9u);
+    float amplitude = pair == 0u ? p.perturb * 5.0f : p.perturb;
+    float delta = float(int(h >> 16u) - 32768) * amplitude / 524288.0f;
+    return fs_float32_weights[tap] + (tap < 2u ? delta : -delta);
+}
 
 #if defined(SIXEL_RGBF32_TILE_LOOKUP) || defined(FS_FP32_CELL_LOOKUP)
 #define FS_FP32_PACKED_RESIDUALS 1
@@ -139,7 +162,8 @@ fs_float32_incoming(device const packed_float3 *a,
             error = float3(queries[sender]) - float3(palette[indexes[sender]]);
         else
             error = float3(a[sender]);
-        incoming += error * fs_float32_weights[i];
+        incoming += error * fs_float32_weight(uint(sx),
+            y - uint(offset.y), i, p);
     }
     return incoming;
 }
@@ -244,7 +268,7 @@ sixel_gpu_palette_rgbf32_fs(
             uint bucket = phase[(uint(sy) & 63u) * 64u + (uint(sx) & 63u)];
             uint version = (cycle + uint(bucket < p.step % 4u)) & 1u;
             float3 error = version == 0 ? a[sender].xyz : b[sender].xyz;
-            incoming += error * fs_float32_weights[i];
+            incoming += error * fs_float32_weight(uint(sx), uint(sy), i, p);
         }
 #endif
     }

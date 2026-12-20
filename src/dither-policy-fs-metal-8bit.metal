@@ -12,10 +12,11 @@ struct FsGpuParams {
     uint metric, columns, rows, tiled, selected_threshold;
     uint selection[128];
     uint batch_stage;
-    uint serpentine, clamp_hard;
+    uint serpentine, clamp_policy;
     float deadzone, clamp_lower, clamp_upper;
     uint variable, fused_output, opaque, source_split;
     uint retained_stride, retained_x, retained_y;
+    uint perturb_seed, perturb_amp[2];
 };
 
 constant int fs_gpu_dx[4] = { 1, -1, 0, 1 };
@@ -27,6 +28,27 @@ constant float fs_gpu_weights[4] = {
     5.f/16.f,
     1.f/16.f
 };
+
+static uint fs_perturb_mix(uint value)
+{
+    value = (value ^ (value >> 16u)) * 0x7feb352du;
+    value = (value ^ (value >> 15u)) * 0x846ca68bu;
+    return value ^ (value >> 16u);
+}
+
+/* Gather each sender's share using the same paired perturbation as RGB8
+ * CPU carry. Opposite deltas preserve each pair's total coefficient. */
+static float fs_gpu_weight(uint x, uint y, uint tap, constant FsGpuParams &p)
+{
+    uint pair = tap & 1u;
+    uint amp = p.perturb_amp[pair];
+    if (amp == 0u) return fs_gpu_weights[tap];
+    uint h = fs_perturb_mix(x + p.perturb_seed * 0x9e3779b9u);
+    h = fs_perturb_mix(h + y);
+    h = fs_perturb_mix(h + (pair + 1u) * 0x9e3779b9u);
+    int delta = ((int(h >> 16u) - 32768) * int(amp)) / 32768;
+    return fs_gpu_weights[tap] + float(tap < 2u ? delta : -delta) / 4096.0;
+}
 
 static int fs_gpu_direction(int y, constant FsGpuParams &p)
 {
@@ -45,7 +67,8 @@ static float3 fs_gpu_carry(float3 source, float3 incoming,
 
     if (dot(incoming,incoming) < p.deadzone*p.deadzone) return source;
     value = source + incoming;
-    if (p.clamp_hard) return rint(clamp(value, 0.f, 255.f));
+    if (p.clamp_policy == 3u) return rint(value);
+    if (p.clamp_policy == 2u) return rint(clamp(value, 0.f, 255.f));
     // In-bounds corrections keep unit scale before the byte rounding.
     if (all(value >= p.clamp_lower) && all(value <= p.clamp_upper))
         return rint(value);
@@ -102,7 +125,7 @@ static float3 fs_gpu_send(device const packed_float3 *a,
 #endif
     uint version = (p.step / 4u) ^ ready;
     return (version != 0u ? float3(b[i]) : float3(a[i]))
-        * fs_gpu_weights[tap];
+        * fs_gpu_weight(uint(x), uint(y), tap, p);
 }
 
 /* The rounded candidate carries the residual; lookup uses its byte

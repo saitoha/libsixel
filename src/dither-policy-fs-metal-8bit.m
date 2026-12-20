@@ -17,6 +17,7 @@
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
 #include "compat_stub.h"
+#include "dither.h"
 #include "palette.h"
 #include "sixel_atomic.h"
 #include "delta-residual.h"
@@ -34,10 +35,11 @@ typedef struct fs_gpu_params {
     uint32_t metric, columns, rows, tiled, selected_threshold;
     uint32_t selection[128];
     uint32_t batch_stage;
-    uint32_t serpentine, clamp_hard;
+    uint32_t serpentine, clamp_policy;
     float deadzone, clamp_lower, clamp_upper;
     uint32_t variable, fused_output, opaque, source_split;
     uint32_t retained_stride, retained_x, retained_y;
+    uint32_t perturb_seed, perturb_amp[2];
 } fs_gpu_params_t;
 
 typedef struct fs_gpu_plan {
@@ -1037,6 +1039,7 @@ fs_gpu_prepare_impl(sixel_allocator_t *allocator,
     unsigned char colors[768], phase[4096];
     uint32_t positions[4096], counts[4];
     double margin;
+    sixel_dither_perturb_t perturb;
     size_t lengths[19], pixels, i, x, y, bucket, tile, tile_x, tile_y;
     SIXELSTATUS status;
 
@@ -1245,8 +1248,13 @@ fs_gpu_prepare_impl(sixel_allocator_t *allocator,
      * sides of the byte range. The deadzone discards small corrections
      * before limiting. */
     margin = (configuration->options.clamp_threshold - 1.0) * 255.0;
-    plan->params.clamp_hard =
-        configuration->options.clamp_policy == SIXEL_DITHER_CLAMP_HARD;
+    sixel_dither_perturb_init(&perturb,
+        configuration->options.diffusion_perturb,
+        configuration->options.diffusion_perturb_seed);
+    plan->params.clamp_policy = configuration->options.clamp_policy;
+    plan->params.perturb_seed = perturb.seed;
+    plan->params.perturb_amp[0] = (uint32_t)perturb.amp[0];
+    plan->params.perturb_amp[1] = (uint32_t)perturb.amp[1];
     plan->params.deadzone = (float)configuration->options.diffusion_deadzone;
     plan->params.clamp_lower = (float)-margin;
     plan->params.clamp_upper = (float)(255.0 + margin);

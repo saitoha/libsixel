@@ -18,16 +18,18 @@ test "$probe_status" -eq 0 || {
     printf '\n%s\n' 'not ok 1 - Metal availability probe failed'
     exit 0
 }
-rc=0
-stream=$(${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -G force -W oklab -d fs:perturb=0.5 \
-    "${TOP_SRCDIR}/tests/data/inputs/snake_64.png") || rc=$?
-test "$rc" -ne 0 || {
-    printf '\n%s\n' 'not ok 1 - forced perturb request was accepted'
+trace=$(set +xv; SIXEL_TRACE_TOPIC=gpu_contract SIXEL_THREADS=2 \
+    ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" \
+    --threading-policy=greedy:global_budget=2 \
+    -G force -W oklab --lookup-policy=none \
+    -d fs:perturb=0.5:perturb_seed=7 -p 16 -o /dev/null \
+    "${TOP_SRCDIR}/tests/data/inputs/snake_64.png" 2>&1) || {
+    printf '\n%s\n' 'not ok 1 - oklab FS perturbation ran Metal'
     exit 0
 }
-test -z "$stream" || {
-    printf '\n%s\n' 'not ok 1 - forced perturb rejection wrote output'
+test "$trace" != "${trace#*'|workspace=oklab|'}" || {
+    printf '\n%s\n' 'not ok 1 - oklab FS perturbation ran Metal'
     exit 0
 }
-printf '\n%s\n' 'ok 1 - forced perturb rejection precedes DCS'
+printf '\n%s\n' 'ok 1 - oklab FS perturbation ran Metal'
 exit 0

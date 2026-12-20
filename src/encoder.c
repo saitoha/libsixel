@@ -1422,10 +1422,6 @@ sixel_encoder_workspace_metal_apply(sixel_encoder_t const *encoder)
             encoder->palette_type == SIXEL_PALETTETYPE_HLS ||
             encoder->color_option == SIXEL_COLOR_OPTION_MONOCHROME ||
             encoder->color_option == SIXEL_COLOR_OPTION_HIGHCOLOR ||
-            /* The kernels hold fixed FS taps. AUTO can resolve to FS. */
-            (encoder->diffusion_perturb > 0.0f &&
-             (encoder->method_for_diffuse == SIXEL_DIFFUSE_FS ||
-              encoder->method_for_diffuse == SIXEL_DIFFUSE_AUTO)) ||
             !sixel_gpu_retained_metal_float32_supports_workspace(
                 encoder->working->space, encoder->lut_policy,
                 encoder->method_for_diffuse)) {
@@ -1482,6 +1478,7 @@ sixel_encoder_gpu_diffusion_eligible(sixel_encoder_t const *encoder,
         if (encoder->method_for_scan == SIXEL_SCAN_RASTER) return 0;
         break;
     case SIXEL_DIFFUSE_FS:
+        break;
     case SIXEL_DIFFUSE_ATKINSON:
     case SIXEL_DIFFUSE_JAJUNI:
     case SIXEL_DIFFUSE_STUCKI:
@@ -1489,8 +1486,7 @@ sixel_encoder_gpu_diffusion_eligible(sixel_encoder_t const *encoder,
     case SIXEL_DIFFUSE_SIERRA1:
     case SIXEL_DIFFUSE_SIERRA2:
     case SIXEL_DIFFUSE_SIERRA3:
-        /* The GPU form reproduces the default deadzone and soft limiter.
-         * Perturbed weights and other limiters stay on the CPU. */
+        /* These components implement fixed taps and bounded carry. */
         if (encoder->diffusion_perturb != 0.0f ||
                 encoder->clamp_policy == SIXEL_DITHER_CLAMP_NONE) {
             return 0;
@@ -6322,13 +6318,13 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
 
     fs_options = NULL;
     if (encoder->method_for_diffuse == SIXEL_DIFFUSE_FS) {
-        if (kmeans || encoder->diffusion_perturb != 0.0f ||
-                encoder->clamp_policy == SIXEL_DITHER_CLAMP_NONE)
-            return SIXEL_FALSE;
+        if (kmeans) return SIXEL_FALSE;
         fs = (sixel_fs_metal_float32_resident_options_t){
             .scan = encoder->method_for_scan, .clamp = encoder->clamp_policy,
             .threshold = encoder->clamp_threshold,
             .deadzone = encoder->diffusion_deadzone,
+            .perturb = encoder->diffusion_perturb,
+            .perturb_seed = (uint32_t)encoder->diffusion_perturb_seed,
             .color_limit = (unsigned int)encoder->reqcolors
         };
         if (encoder->lut_policy != SIXEL_LUT_POLICY_NONE) {

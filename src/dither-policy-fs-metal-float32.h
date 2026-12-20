@@ -24,6 +24,8 @@ typedef struct sixel_fs_metal_float32_resident_options {
     unsigned int color_limit;
     sixel_gpu_lookup_rgbf32_program_view_t const *lookup;
     double threshold, deadzone;
+    float perturb;
+    uint32_t perturb_seed;
 } sixel_fs_metal_float32_resident_options_t;
 
 #endif

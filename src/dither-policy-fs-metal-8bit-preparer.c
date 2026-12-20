@@ -45,6 +45,8 @@ fs_metal_preparer_configure(sixel_gpu_dither_preparer_interface_t *self,
     if (request == NULL ||
             request->options.method_for_diffuse != SIXEL_DIFFUSE_FS ||
             request->options.ncolors < 1 || request->options.ncolors > 256 ||
+            !(request->options.diffusion_perturb >= 0.0f &&
+              request->options.diffusion_perturb <= 1.0f) ||
             !isfinite(request->options.clamp_threshold) ||
             request->options.clamp_threshold < 1.0 ||
             request->options.clamp_threshold > 16.0 ||
@@ -53,11 +55,7 @@ fs_metal_preparer_configure(sixel_gpu_dither_preparer_interface_t *self,
             request->options.clamp_policy > SIXEL_DITHER_CLAMP_NONE) {
         return SIXEL_BAD_ARGUMENT;
     }
-    /* The GPU carry follows the CPU limiter contract. The unbounded and
-     * perturbed carries have no GPU form; their CPU forms remain. */
-    if (request->options.clamp_policy == SIXEL_DITHER_CLAMP_NONE ||
-            request->options.diffusion_perturb != 0.0f ||
-            request->pixelformat != SIXEL_PIXELFORMAT_RGB888 ||
+    if (request->pixelformat != SIXEL_PIXELFORMAT_RGB888 ||
             (request->method_for_scan != SIXEL_SCAN_SERPENTINE &&
              request->method_for_scan != SIXEL_SCAN_RASTER)) {
         return SIXEL_FEATURE_ERROR;

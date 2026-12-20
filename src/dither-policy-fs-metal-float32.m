@@ -24,6 +24,8 @@ typedef struct sixel_fs_rgbf32_params {
     uint32_t step, tiles_x, clamp_policy, source_tail;
     float margin, deadzone_squared;
     uint32_t index_tail, original_count, exact_limit, capture_query;
+    float perturb;
+    uint32_t perturb_seed;
 } sixel_fs_rgbf32_params_t;
 
 enum { FS_RGBF32_PARAMETER_STRIDE = 256 };
@@ -574,7 +576,8 @@ sixel_fs_metal_float32_record(id<MTLCommandBuffer> command,
         options->scan == SIXEL_SCAN_SERPENTINE, 0, (width + 63u) / 64u,
         (uint32_t)options->clamp, (uint32_t)pixels_count,
         (float)(options->threshold - 1.0), deadzone * deadzone,
-        (uint32_t)pixels_count, 0, exact_limit, queries != nil
+        (uint32_t)pixels_count, 0, exact_limit, queries != nil,
+        options->perturb, options->perturb_seed
     };
     /* A retained frame already knows its palette count on the host. */
     if (count != nil) {
@@ -939,13 +942,10 @@ sixel_fs_rgbf32_apply_to(sixel_gpu_fs_rgbf32_request_t const *r,
              r->lookup_program->configuration_size > 4096u)) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (r->options->diffusion_perturb > 0.0f) {
-        sixel_helper_set_additional_message(
-            "gpu palette apply: Metal FP32 FS needs fixed diffusion taps.");
-        return SIXEL_FEATURE_ERROR;
-    }
     clamp = r->options->clamp_policy;
     if (clamp < SIXEL_DITHER_CLAMP_AUTO || clamp > SIXEL_DITHER_CLAMP_NONE ||
+            !(r->options->diffusion_perturb >= 0.0f &&
+              r->options->diffusion_perturb <= 1.0f) ||
             !isfinite(r->options->clamp_threshold) ||
             r->options->clamp_threshold < 1.0 ||
             r->options->clamp_threshold > 16.0) {
@@ -969,6 +969,8 @@ sixel_fs_rgbf32_apply_to(sixel_gpu_fs_rgbf32_request_t const *r,
     params.original_count = 0;
     params.exact_limit = 0;
     params.capture_query = 0;
+    params.perturb = r->options->diffusion_perturb;
+    params.perturb_seed = (uint32_t)r->options->diffusion_perturb_seed;
     @autoreleasepool {
         return sixel_fs_rgbf32_run(r, dest, &params, count, cell, metal_input,
                                   scratch);

@@ -220,8 +220,8 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	dither/fs-gpu/0002_accept_serpentine_hard.c \
 	dither/fs-gpu/0003_reject_other_method.c \
 	dither/fs-gpu/0004_reject_lso2_method.c \
-	dither/fs-gpu/0005_reject_unbounded_clamp.c \
-	dither/fs-gpu/0006_reject_perturbation.c \
+	dither/fs-gpu/0005_accept_unbounded_clamp.c \
+	dither/fs-gpu/0006_accept_perturbation.c \
 	dither/fs-gpu/0007_reject_low_clamp.c \
 	dither/fs-gpu/0008_reject_negative_deadzone.c \
 	dither/gpu-direct/0029_lso2_palette256.c \
@@ -1711,8 +1711,8 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0002_accept_serpentine_hard.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0003_reject_other_method.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0004_reject_lso2_method.$(OBJEXT) \
-@WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.$(OBJEXT) \
-@WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0006_reject_perturbation.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0006_accept_perturbation.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0007_reject_low_clamp.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/fs-gpu/test_runner-0008_reject_negative_deadzone.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/gpu-direct/test_runner-0029_lso2_palette256.$(OBJEXT) \
@@ -5010,8 +5010,8 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	dither/fs-gpu/$(DEPDIR)/test_runner-0002_accept_serpentine_hard.Po \
 	dither/fs-gpu/$(DEPDIR)/test_runner-0003_reject_other_method.Po \
 	dither/fs-gpu/$(DEPDIR)/test_runner-0004_reject_lso2_method.Po \
-	dither/fs-gpu/$(DEPDIR)/test_runner-0005_reject_unbounded_clamp.Po \
-	dither/fs-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po \
+	dither/fs-gpu/$(DEPDIR)/test_runner-0005_accept_unbounded_clamp.Po \
+	dither/fs-gpu/$(DEPDIR)/test_runner-0006_accept_perturbation.Po \
 	dither/fs-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po \
 	dither/fs-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po \
 	dither/fs-gpu/$(DEPDIR)/test_runner-0015_auto_diffusion_gpu_policy.Po \
@@ -12115,8 +12115,8 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0002_accept_serpentine_hard.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0003_reject_other_method.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0004_reject_lso2_method.c \
-@WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0005_reject_unbounded_clamp.c \
-@WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0006_reject_perturbation.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0005_accept_unbounded_clamp.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0006_accept_perturbation.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0007_reject_low_clamp.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/fs-gpu/0008_reject_negative_deadzone.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/gpu-direct/0029_lso2_palette256.c \
@@ -20732,10 +20732,10 @@ dither/fs-gpu/test_runner-0003_reject_other_method.$(OBJEXT):  \
 dither/fs-gpu/test_runner-0004_reject_lso2_method.$(OBJEXT):  \
 	dither/fs-gpu/$(am__dirstamp) \
 	dither/fs-gpu/$(DEPDIR)/$(am__dirstamp)
-dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.$(OBJEXT):  \
+dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.$(OBJEXT):  \
 	dither/fs-gpu/$(am__dirstamp) \
 	dither/fs-gpu/$(DEPDIR)/$(am__dirstamp)
-dither/fs-gpu/test_runner-0006_reject_perturbation.$(OBJEXT):  \
+dither/fs-gpu/test_runner-0006_accept_perturbation.$(OBJEXT):  \
 	dither/fs-gpu/$(am__dirstamp) \
 	dither/fs-gpu/$(DEPDIR)/$(am__dirstamp)
 dither/fs-gpu/test_runner-0007_reject_low_clamp.$(OBJEXT):  \
@@ -28865,8 +28865,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0002_accept_serpentine_hard.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0003_reject_other_method.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0004_reject_lso2_method.Po@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0005_reject_unbounded_clamp.Po@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0005_accept_unbounded_clamp.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0006_accept_perturbation.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0008_reject_negative_deadzone.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/fs-gpu/$(DEPDIR)/test_runner-0015_auto_diffusion_gpu_policy.Po@am__quote@ # am--include-marker
@@ -30591,33 +30591,33 @@ dither/fs-gpu/test_runner-0004_reject_lso2_method.obj: dither/fs-gpu/0004_reject
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0004_reject_lso2_method.obj `if test -f 'dither/fs-gpu/0004_reject_lso2_method.c'; then $(CYGPATH_W) 'dither/fs-gpu/0004_reject_lso2_method.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0004_reject_lso2_method.c'; fi`
 
-dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.o: dither/fs-gpu/0005_reject_unbounded_clamp.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.o -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0005_reject_unbounded_clamp.Tpo -c -o dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.o `test -f 'dither/fs-gpu/0005_reject_unbounded_clamp.c' || echo '$(srcdir)/'`dither/fs-gpu/0005_reject_unbounded_clamp.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/fs-gpu/$(DEPDIR)/test_runner-0005_reject_unbounded_clamp.Tpo dither/fs-gpu/$(DEPDIR)/test_runner-0005_reject_unbounded_clamp.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0005_reject_unbounded_clamp.c' object='dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.o' libtool=no @AMDEPBACKSLASH@
+dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.o: dither/fs-gpu/0005_accept_unbounded_clamp.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.o -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0005_accept_unbounded_clamp.Tpo -c -o dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.o `test -f 'dither/fs-gpu/0005_accept_unbounded_clamp.c' || echo '$(srcdir)/'`dither/fs-gpu/0005_accept_unbounded_clamp.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/fs-gpu/$(DEPDIR)/test_runner-0005_accept_unbounded_clamp.Tpo dither/fs-gpu/$(DEPDIR)/test_runner-0005_accept_unbounded_clamp.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0005_accept_unbounded_clamp.c' object='dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.o `test -f 'dither/fs-gpu/0005_reject_unbounded_clamp.c' || echo '$(srcdir)/'`dither/fs-gpu/0005_reject_unbounded_clamp.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.o `test -f 'dither/fs-gpu/0005_accept_unbounded_clamp.c' || echo '$(srcdir)/'`dither/fs-gpu/0005_accept_unbounded_clamp.c
 
-dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.obj: dither/fs-gpu/0005_reject_unbounded_clamp.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.obj -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0005_reject_unbounded_clamp.Tpo -c -o dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.obj `if test -f 'dither/fs-gpu/0005_reject_unbounded_clamp.c'; then $(CYGPATH_W) 'dither/fs-gpu/0005_reject_unbounded_clamp.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0005_reject_unbounded_clamp.c'; fi`
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/fs-gpu/$(DEPDIR)/test_runner-0005_reject_unbounded_clamp.Tpo dither/fs-gpu/$(DEPDIR)/test_runner-0005_reject_unbounded_clamp.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0005_reject_unbounded_clamp.c' object='dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.obj' libtool=no @AMDEPBACKSLASH@
+dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.obj: dither/fs-gpu/0005_accept_unbounded_clamp.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.obj -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0005_accept_unbounded_clamp.Tpo -c -o dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.obj `if test -f 'dither/fs-gpu/0005_accept_unbounded_clamp.c'; then $(CYGPATH_W) 'dither/fs-gpu/0005_accept_unbounded_clamp.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0005_accept_unbounded_clamp.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/fs-gpu/$(DEPDIR)/test_runner-0005_accept_unbounded_clamp.Tpo dither/fs-gpu/$(DEPDIR)/test_runner-0005_accept_unbounded_clamp.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0005_accept_unbounded_clamp.c' object='dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0005_reject_unbounded_clamp.obj `if test -f 'dither/fs-gpu/0005_reject_unbounded_clamp.c'; then $(CYGPATH_W) 'dither/fs-gpu/0005_reject_unbounded_clamp.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0005_reject_unbounded_clamp.c'; fi`
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0005_accept_unbounded_clamp.obj `if test -f 'dither/fs-gpu/0005_accept_unbounded_clamp.c'; then $(CYGPATH_W) 'dither/fs-gpu/0005_accept_unbounded_clamp.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0005_accept_unbounded_clamp.c'; fi`
 
-dither/fs-gpu/test_runner-0006_reject_perturbation.o: dither/fs-gpu/0006_reject_perturbation.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0006_reject_perturbation.o -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Tpo -c -o dither/fs-gpu/test_runner-0006_reject_perturbation.o `test -f 'dither/fs-gpu/0006_reject_perturbation.c' || echo '$(srcdir)/'`dither/fs-gpu/0006_reject_perturbation.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/fs-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Tpo dither/fs-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0006_reject_perturbation.c' object='dither/fs-gpu/test_runner-0006_reject_perturbation.o' libtool=no @AMDEPBACKSLASH@
+dither/fs-gpu/test_runner-0006_accept_perturbation.o: dither/fs-gpu/0006_accept_perturbation.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0006_accept_perturbation.o -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0006_accept_perturbation.Tpo -c -o dither/fs-gpu/test_runner-0006_accept_perturbation.o `test -f 'dither/fs-gpu/0006_accept_perturbation.c' || echo '$(srcdir)/'`dither/fs-gpu/0006_accept_perturbation.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/fs-gpu/$(DEPDIR)/test_runner-0006_accept_perturbation.Tpo dither/fs-gpu/$(DEPDIR)/test_runner-0006_accept_perturbation.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0006_accept_perturbation.c' object='dither/fs-gpu/test_runner-0006_accept_perturbation.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0006_reject_perturbation.o `test -f 'dither/fs-gpu/0006_reject_perturbation.c' || echo '$(srcdir)/'`dither/fs-gpu/0006_reject_perturbation.c
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0006_accept_perturbation.o `test -f 'dither/fs-gpu/0006_accept_perturbation.c' || echo '$(srcdir)/'`dither/fs-gpu/0006_accept_perturbation.c
 
-dither/fs-gpu/test_runner-0006_reject_perturbation.obj: dither/fs-gpu/0006_reject_perturbation.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0006_reject_perturbation.obj -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Tpo -c -o dither/fs-gpu/test_runner-0006_reject_perturbation.obj `if test -f 'dither/fs-gpu/0006_reject_perturbation.c'; then $(CYGPATH_W) 'dither/fs-gpu/0006_reject_perturbation.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0006_reject_perturbation.c'; fi`
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/fs-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Tpo dither/fs-gpu/$(DEPDIR)/test_runner-0006_reject_perturbation.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0006_reject_perturbation.c' object='dither/fs-gpu/test_runner-0006_reject_perturbation.obj' libtool=no @AMDEPBACKSLASH@
+dither/fs-gpu/test_runner-0006_accept_perturbation.obj: dither/fs-gpu/0006_accept_perturbation.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0006_accept_perturbation.obj -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0006_accept_perturbation.Tpo -c -o dither/fs-gpu/test_runner-0006_accept_perturbation.obj `if test -f 'dither/fs-gpu/0006_accept_perturbation.c'; then $(CYGPATH_W) 'dither/fs-gpu/0006_accept_perturbation.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0006_accept_perturbation.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/fs-gpu/$(DEPDIR)/test_runner-0006_accept_perturbation.Tpo dither/fs-gpu/$(DEPDIR)/test_runner-0006_accept_perturbation.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/fs-gpu/0006_accept_perturbation.c' object='dither/fs-gpu/test_runner-0006_accept_perturbation.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0006_reject_perturbation.obj `if test -f 'dither/fs-gpu/0006_reject_perturbation.c'; then $(CYGPATH_W) 'dither/fs-gpu/0006_reject_perturbation.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0006_reject_perturbation.c'; fi`
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/fs-gpu/test_runner-0006_accept_perturbation.obj `if test -f 'dither/fs-gpu/0006_accept_perturbation.c'; then $(CYGPATH_W) 'dither/fs-gpu/0006_accept_perturbation.c'; else $(CYGPATH_W) '$(srcdir)/dither/fs-gpu/0006_accept_perturbation.c'; fi`
 
 dither/fs-gpu/test_runner-0007_reject_low_clamp.o: dither/fs-gpu/0007_reject_low_clamp.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/fs-gpu/test_runner-0007_reject_low_clamp.o -MD -MP -MF dither/fs-gpu/$(DEPDIR)/test_runner-0007_reject_low_clamp.Tpo -c -o dither/fs-gpu/test_runner-0007_reject_low_clamp.o `test -f 'dither/fs-gpu/0007_reject_low_clamp.c' || echo '$(srcdir)/'`dither/fs-gpu/0007_reject_low_clamp.c

@@ -269,7 +269,8 @@ struct sixel_gpu_retained_metal_float32_solution {
     char const *lookup_prefix;
     uint32_t lookup_dist2;
     int width, height, lookup, method, scan, clamp, space;
-    int lso2_gain;
+    int lso2_gain, perturb_seed;
+    float perturb;
     double threshold, deadzone;
     uint32_t colors;
 };
@@ -427,7 +428,7 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
     int colors, trace_wait, space, workspace_fhedt, policy, clamp;
     SIXELSTATUS status;
 
-    if (dither->diffusion_perturb > 0.0f || dither->palette == NULL ||
+    if (dither->palette == NULL ||
             !dither->use_rgb101_palette ||
             (dither->gpu_policy != SIXEL_GPU_POLICY_FORCE &&
              dither->gpu_policy != SIXEL_GPU_POLICY_OFFLOAD) ||
@@ -525,7 +526,9 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
                 dither->method_for_scan, clamp,
                 lookup.tile_edge == 0, (unsigned int)colors,
                 lookup.logical_name != NULL ? &lookup : NULL,
-                dither->clamp_threshold, dither->diffusion_deadzone
+                dither->clamp_threshold, dither->diffusion_deadzone,
+                dither->diffusion_perturb,
+                (uint32_t)dither->diffusion_perturb_seed
             };
             status = sixel_fs_metal_float32_record(command, pixels, table,
                 nil, 0, solved->indexes, failure, 0, solved->queries,
@@ -617,6 +620,8 @@ sixel_gpu_retained_metal_float32_solve(sixel_dither_t *dither,
         solved->lso2_gain = dither->lso2_gain;
         solved->threshold = dither->clamp_threshold;
         solved->deadzone = dither->diffusion_deadzone;
+        solved->perturb = dither->diffusion_perturb;
+        solved->perturb_seed = dither->diffusion_perturb_seed;
         solved->colors = (uint32_t)colors;
         if (trace_wait)
             sixel_trace_topic_message("gpu_wait",
@@ -1125,15 +1130,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         if (!diffuse || (space && lookup_program.tile_edge == 0))
             program = &lookup_program;
     }
-    if (diffuse) {
+    if (diffuse)
         sixel_dither_policy_capture_options(dither, &dither_options);
-        if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
-                dither_options.diffusion_perturb > 0.0f) {
-            sixel_helper_set_additional_message(
-                "gpu palette apply: Metal FP32 FS needs fixed taps.");
-            return SIXEL_FEATURE_ERROR;
-        }
-    }
     params.width = (uint32_t)desc->width;
     params.height = (uint32_t)desc->height;
     params.stride = (uint32_t)desc->plane_width;
@@ -1239,6 +1237,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
              solved->lso2_gain != (int)dither_options.lso2_gain) ||
             solved->threshold != dither_options.clamp_threshold ||
             solved->deadzone != dither_options.diffusion_deadzone ||
+            (solved->method == SIXEL_DIFFUSE_FS &&
+             (solved->perturb != dither_options.diffusion_perturb ||
+              solved->perturb_seed != dither_options.diffusion_perturb_seed)) ||
             [solved->indexes device] !=
                 sixel_gpu_metal_device(frame->gpu_device) ||
             memcmp(solved->palette, colors.entries, palette_bytes) != 0))
@@ -1325,6 +1326,9 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                     ? &lookup_program : NULL;
                 fs_options.threshold = dither_options.clamp_threshold;
                 fs_options.deadzone = dither_options.diffusion_deadzone;
+                fs_options.perturb = dither_options.diffusion_perturb;
+                fs_options.perturb_seed =
+                    (uint32_t)dither_options.diffusion_perturb_seed;
                 status = sixel_fs_metal_float32_record(command, pixels, table,
                     nil, 0, indexes, failure, 0, queries, params.width,
                     params.height, 0, &fs_options, &g_retained_fs_scratch);

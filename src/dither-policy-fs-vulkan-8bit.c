@@ -24,6 +24,7 @@
 #include "gpu-compute-vulkan.h"
 #include "gpu-runtime-vulkan.h"
 #include "encode-result.h"
+#include "dither.h"
 #include "palette.h"
 #include "sixel_atomic.h"
 #include "delta-residual.h"
@@ -87,12 +88,13 @@ typedef struct fs_gpu_vk_params {
     uint32_t keycolor, delta, threshold, metric;
     uint32_t columns, rows, tiled, selected_threshold;
     uint32_t selection[128];
-    uint32_t serpentine, clamp_hard;
+    uint32_t serpentine, clamp_policy;
     float deadzone, clamp_lower, clamp_upper;
     uint32_t variable;
     uint32_t levels[1024];
     uint32_t retained_rgb_stride, retained_valid_stride;
     uint32_t retained_x, retained_y;
+    uint32_t perturb_seed, perturb_amp[2];
 } fs_gpu_vk_params_t;
 
 typedef struct fs_gpu_vk_push {
@@ -1371,6 +1373,7 @@ sixel_dither_fs_gpu_vulkan_prepare(sixel_allocator_t *allocator,
     unsigned char colors[768];
     uint32_t count;
     double margin;
+    sixel_dither_perturb_t perturb;
     uint64_t pixels, limit;
     size_t i;
     SIXELSTATUS status;
@@ -1513,8 +1516,13 @@ sixel_dither_fs_gpu_vulkan_prepare(sixel_allocator_t *allocator,
      * sides of the byte range. The deadzone discards small corrections
      * before limiting. */
     margin = (configuration->options.clamp_threshold - 1.0) * 255.0;
-    plan->params.clamp_hard =
-        configuration->options.clamp_policy == SIXEL_DITHER_CLAMP_HARD;
+    sixel_dither_perturb_init(&perturb,
+        configuration->options.diffusion_perturb,
+        configuration->options.diffusion_perturb_seed);
+    plan->params.clamp_policy = configuration->options.clamp_policy;
+    plan->params.perturb_seed = perturb.seed;
+    plan->params.perturb_amp[0] = (uint32_t)perturb.amp[0];
+    plan->params.perturb_amp[1] = (uint32_t)perturb.amp[1];
     plan->params.deadzone = (float)configuration->options.diffusion_deadzone;
     plan->params.clamp_lower = (float)-margin;
     plan->params.clamp_upper = (float)(255.0 + margin);
@@ -1595,6 +1603,8 @@ fs_vulkan_preparer_configure(sixel_gpu_dither_preparer_interface_t *self,
     if (request == NULL ||
             request->options.method_for_diffuse != SIXEL_DIFFUSE_FS ||
             request->options.ncolors < 1 || request->options.ncolors > 256 ||
+            !(request->options.diffusion_perturb >= 0.0f &&
+              request->options.diffusion_perturb <= 1.0f) ||
             !isfinite(request->options.clamp_threshold) ||
             request->options.clamp_threshold < 1.0 ||
             request->options.clamp_threshold > 16.0 ||
@@ -1603,11 +1613,7 @@ fs_vulkan_preparer_configure(sixel_gpu_dither_preparer_interface_t *self,
             request->options.clamp_policy > SIXEL_DITHER_CLAMP_NONE) {
         return SIXEL_BAD_ARGUMENT;
     }
-    /* The GPU carry follows the CPU limiter contract. The unbounded and
-     * perturbed carries have no GPU form; their CPU forms remain. */
-    if (request->options.clamp_policy == SIXEL_DITHER_CLAMP_NONE ||
-            request->options.diffusion_perturb != 0.0f ||
-            request->pixelformat != SIXEL_PIXELFORMAT_RGB888 ||
+    if (request->pixelformat != SIXEL_PIXELFORMAT_RGB888 ||
             (request->method_for_scan != SIXEL_SCAN_SERPENTINE &&
              request->method_for_scan != SIXEL_SCAN_RASTER)) {
         return SIXEL_FEATURE_ERROR;

@@ -5136,9 +5136,14 @@ sixel_dither_apply_palette(
         gpu_request.method_for_diffuse = dither->method_for_diffuse;
         gpu_request.method_for_scan = method_for_scan;
 #if SIXEL_ENABLE_THREADS
+        /* FP32 FS offload solves the entire frame before publishing rows.
+         * Keep the CPU band settings for a declined Metal attempt. */
         gpu_request.has_parallel_bands =
             parallel_active && parallel_threads > 1 &&
-            parallel_band_height > 0;
+            parallel_band_height > 0 &&
+            !(pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+              dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+              dither->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
 #else
         gpu_request.has_parallel_bands = 0;
 #endif  /* SIXEL_ENABLE_THREADS */

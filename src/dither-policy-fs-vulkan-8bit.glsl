@@ -50,12 +50,13 @@ layout(std430, set = 0, binding = 4) readonly buffer Params {
     uint keycolor, delta, threshold, metric;
     uint columns, rows, tiled, selected_threshold;
     uint selection[128];
-    uint serpentine, clamp_hard;
+    uint serpentine, clamp_policy;
     float deadzone, clamp_lower, clamp_upper;
     uint variable;
     uint levels[1024];
     uint retained_rgb_stride, retained_valid_stride;
     uint retained_x, retained_y;
+    uint perturb_seed, perturb_amp[2];
 } p;
 layout(std430, set = 0, binding = 5) readonly buffer Phase {
     uint8_t phase[];
@@ -120,6 +121,27 @@ uint fs_gpu_version(uint x, uint y)
     return ((pc.step / 4u) + (bucket < pc.step % 4u ? 1u : 0u)) & 1u;
 }
 
+uint fs_perturb_mix(uint value)
+{
+    value = (value ^ (value >> 16u)) * 0x7feb352du;
+    value = (value ^ (value >> 15u)) * 0x846ca68bu;
+    return value ^ (value >> 16u);
+}
+
+/* Gather each sender's share using the same paired perturbation as RGB8
+ * CPU carry. Opposite deltas preserve each pair's total coefficient. */
+float fs_gpu_weight(uint x, uint y, uint tap)
+{
+    uint pair = tap & 1u;
+    uint amp = p.perturb_amp[pair];
+    if (amp == 0u) return fs_gpu_weights[tap];
+    uint h = fs_perturb_mix(x + p.perturb_seed * 0x9e3779b9u);
+    h = fs_perturb_mix(h + y);
+    h = fs_perturb_mix(h + (pair + 1u) * 0x9e3779b9u);
+    int delta = ((int(h >> 16u) - 32768) * int(amp)) / 32768;
+    return fs_gpu_weights[tap] + float(tap < 2u ? delta : -delta) / 4096.0;
+}
+
 int fs_gpu_direction(int y)
 {
     return p.serpentine != 0u && (y & 1) != 0 ? -1 : 1;
@@ -138,7 +160,8 @@ vec3 fs_gpu_carry(vec3 value_source, vec3 incoming)
         return value_source;
     }
     value = value_source + incoming;
-    if (p.clamp_hard != 0u) {
+    if (p.clamp_policy == 3u) return roundEven(value);
+    if (p.clamp_policy == 2u) {
         return roundEven(clamp(value, 0.0, 255.0));
     }
     scale = 1.0;
@@ -163,7 +186,7 @@ vec3 fs_gpu_send(int x, int y, uint tap)
     }
     i = uint(y) * p.width + uint(x);
     return (fs_gpu_version(uint(x), uint(y)) != 0u ? b[i].xyz
-        : a[i].xyz) * fs_gpu_weights[tap];
+        : a[i].xyz) * fs_gpu_weight(uint(x), uint(y), tap);
 }
 
 vec3 fs_gpu_candidate(int x, int y)
