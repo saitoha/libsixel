@@ -40,6 +40,7 @@
 #include "compat_stub.h"
 #include "loader-common.h"
 #include "palette-bin-histogram.h"
+#include "palette-kmeans-metal-float32-refine.h"
 #include "palette-common-snap.h"
 #include "palette-sample.h"
 #include "pixelformat.h"
@@ -1199,6 +1200,20 @@ sixel_filter_binning_add_samples(
 
     if (!adaptive && policy == SIXEL_PALETTE_BINNING_HARD &&
             config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM) {
+#if defined(HAVE_METAL)
+        if (config->metal_uniform && config->input_is_float32 &&
+                !config->adaptive_range &&
+                config->scale[0] == 255.0 && config->scale[1] == 255.0 &&
+                config->scale[2] == 255.0 && config->offset[0] == 0.0 &&
+                config->offset[1] == 0.0 && config->offset[2] == 0.0) {
+            /* A binary32 coordinate in the nominal unit grid survives
+             * the reference double multiply and divide by 255 exactly. */
+            status = sixel_kmeans_metal_uniform_bins(histogram,
+                input->coordinates, input->point_count);
+            if (status == SIXEL_OK)
+                return status;
+        }
+#endif
         return sixel_palette_bin_histogram_add_uniform(histogram, input,
             config->input_is_float32, config->scale, config->offset, allocator);
     }

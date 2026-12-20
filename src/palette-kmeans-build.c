@@ -60,6 +60,7 @@
 #include "palette-kmeans-assign.h"
 #include "palette-kmeans-build.h"
 #include "palette-kmeans-refine.h"
+#include "palette-kmeans-metal-float32-refine.h"
 #include "options.h"
 #include "palette-plan.h"
 #include "palette-private.h"
@@ -457,8 +458,8 @@ sixel_kmeans_assign_samples_hamerly(double const *centers,
     return objective;
 }
 
-double
-sixel_kmeans_assign_samples(double const *centers,
+static double
+sixel_kmeans_assign_samples_hinted(double const *centers,
                             unsigned int k,
                             double const *samples,
                             double const *weights,
@@ -466,12 +467,14 @@ sixel_kmeans_assign_samples(double const *centers,
                             unsigned int *membership,
                             double *distance_cache,
                             double *cluster_weights,
-                            double *accum)
+                            double *accum,
+                            unsigned int const *hints)
 {
     unsigned int sample_index;
     unsigned int center_index;
     unsigned int channel;
     unsigned int best_index;
+    unsigned int hint;
     size_t sum_index;
     double objective;
     double sample_weight;
@@ -512,7 +515,9 @@ sixel_kmeans_assign_samples(double const *centers,
             continue;
         }
 
-        best_index = membership == NULL ? 0u : membership[sample_index];
+        hint = hints == NULL ? k : hints[sample_index];
+        best_index = hint < k ? hint :
+            membership == NULL ? 0u : membership[sample_index];
         if (best_index >= k) best_index = 0u;
         best_distance = 0.0;
         for (channel = 0u; channel < 3u; ++channel) {
@@ -520,7 +525,7 @@ sixel_kmeans_assign_samples(double const *centers,
                 - centers[best_index * 3u + channel];
             best_distance += diff * diff;
         }
-        for (center_index = 0u; center_index < k; ++center_index) {
+        for (center_index = 0u; hint >= k && center_index < k; ++center_index) {
             distance = 0.0;
             for (channel = 0u; channel < 3u; ++channel) {
                 diff = samples[sample_index * 3u + channel]
@@ -545,6 +550,17 @@ sixel_kmeans_assign_samples(double const *centers,
     }
 
     return objective;
+}
+
+double
+sixel_kmeans_assign_samples(double const *centers, unsigned int k,
+    double const *samples, double const *weights, unsigned int sample_count,
+    unsigned int *membership, double *distance_cache, double *cluster_weights,
+    double *accum)
+{
+    return sixel_kmeans_assign_samples_hinted(centers, k, samples, weights,
+        sample_count, membership, distance_cache, cluster_weights, accum,
+        NULL);
 }
 
 /*
@@ -803,6 +819,7 @@ sixel_kmeans_build_point_set(
     unsigned int bits_per_axis,
     sixel_kmeans_mapping_mode mapping_mode,
     sixel_kmeans_softdist_mode softdist_mode,
+    int gpu_policy,
     sixel_allocator_t *allocator,
     sixel_timeline_logger_t *logger,
     sixel_weighted_point_set_t *output)
@@ -822,7 +839,8 @@ sixel_kmeans_build_point_set(
     sixel_weighted_point_set_t raw_points;
     sixel_filter_binning_config_t config;
     sixel_filter_t *filter;
-    int colorspace;
+    int colorspace, trace;
+    double bin_start;
 
     status = SIXEL_FALSE;
     requested = SIXEL_PALETTE_BINNING_AUTO;
@@ -940,6 +958,14 @@ sixel_kmeans_build_point_set(
     sixel_sample_statistics_ref(statistics);
     config.binning = binning;
     config.adaptive_range = requested == SIXEL_PALETTE_BINNING_AUTO;
+#if defined(HAVE_METAL)
+    config.metal_uniform = sixel_kmeans_metal_staged_enabled() &&
+        (gpu_policy == SIXEL_GPU_POLICY_OFFLOAD ||
+         gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
+        sixel_get_kmeans_backend() != SIXEL_PALETTE_KMEANS_BACKEND_CPU;
+#else
+    (void)gpu_policy;
+#endif
     config.requested_colors = requested_colors;
     config.quantize_model = SIXEL_QUANTIZE_MODEL_KMEANS;
     config.input_is_float32 = input_is_float32;
@@ -962,7 +988,12 @@ sixel_kmeans_build_point_set(
     }
     sixel_filter_bind_weighted_input(filter, &raw_points);
     sixel_filter_bind_weighted_output(filter, output, colorspace);
+    trace = sixel_diagnostics_trace_topic_is_enabled("kmeans_backend");
+    bin_start = trace ? sixel_timer_now() : 0.0;
     status = sixel_filter_run(filter, allocator, logger);
+    if (trace)
+        fprintf(stderr, "LSXKMBIN1|samples=%u|wall_ms=%.6f|\n",
+            sample_count, (sixel_timer_now() - bin_start) * 1000.0);
 
 cleanup:
     sixel_filter_free(filter);
@@ -1550,6 +1581,8 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     unsigned int unique_colors;
     unsigned int *membership;
     unsigned int *best_membership;
+    unsigned int *score_hints;
+    unsigned int certified;
     unsigned int *order;
     double *samples;
     double *work_samples;
@@ -1709,6 +1742,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     unique_colors = 0u;
     membership = NULL;
     best_membership = NULL;
+    score_hints = NULL;
     order = NULL;
     samples = NULL;
     work_samples = NULL;
@@ -1998,6 +2032,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                                           binbits,
                                           mapping_mode,
                                           softdist_mode,
+                                          request->gpu_policy,
                                           allocator,
                                           logger,
                                           &point_set);
@@ -2214,6 +2249,15 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
             gpu_requested = 0;
         }
     }
+#if defined(HAVE_METAL)
+    /* No extra command submission is needed. Reserve hints only when the
+     * final search is large enough to amortize certification and readback. */
+    if (gpu_requested && input_is_float32 &&
+            k >= 64u && work_sample_count >= 4096u &&
+            sixel_kmeans_metal_staged_enabled())
+        score_hints = sixel_allocator_malloc(allocator,
+            (size_t)work_sample_count * sizeof(*score_hints));
+#endif
     trace_kmeans =
         sixel_diagnostics_trace_topic_is_enabled("kmeans_backend");
     for (restart_index = 0u; restart_index < restart_count; ++restart_index) {
@@ -2246,7 +2290,8 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                                                        distance_cache,
                                                        allocator,
                                                        init_type,
-                                                       rng_state_ptr);
+                                                       rng_state_ptr,
+                                                       request->gpu_policy);
         if (SIXEL_FAILED(status)) {
             goto end;
         }
@@ -2282,8 +2327,8 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
                 gpu_status = SIXEL_FALSE;
                 gpu_reason = "device-unavailable";
             } else {
-                gpu_status = sixel_kmeans_gpu_refine(&gpu_request,
-                    &gpu_iterations);
+                gpu_status = sixel_kmeans_gpu_refine_hints(&gpu_request,
+                    &gpu_iterations, score_hints);
                 if (gpu_status != SIXEL_OK) {
                     gpu_reason = gpu_status == SIXEL_BAD_ALLOCATION
                         ? "buffer-allocation" :
@@ -2763,10 +2808,23 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
         }
 
         solved = trace_kmeans ? sixel_timer_now() : 0.0;
-        objective = sixel_kmeans_assign_samples_aabb(
-            gpu_completed ? NULL : aabb, centers, k, work_samples,
-            work_weights, work_sample_count, membership, distance_cache,
-            cluster_weights, accum);
+        if (gpu_completed && score_hints != NULL) {
+            objective = sixel_kmeans_assign_samples_hinted(centers, k,
+                work_samples, work_weights, work_sample_count, membership,
+                distance_cache, cluster_weights, accum, score_hints);
+            if (trace_kmeans) {
+                certified = 0;
+                for (index = 0; index < work_sample_count; ++index)
+                    certified += score_hints[index] < k;
+                fprintf(stderr, "LSXKMSCORE1|M=%u|K=%u|certified=%u|\n",
+                    work_sample_count, k, certified);
+            }
+        } else {
+            objective = sixel_kmeans_assign_samples_aabb(
+                gpu_completed ? NULL : aabb, centers, k, work_samples,
+                work_weights, work_sample_count, membership, distance_cache,
+                cluster_weights, accum);
+        }
         /* Trace the executed backend, including policy/platform fallback.
          * This is separate from the requested option and remains available
          * in release builds without creating a diagnostic log file. */
@@ -3610,6 +3668,7 @@ end:
     if (best_membership != NULL) {
         sixel_allocator_free(allocator, best_membership);
     }
+    sixel_allocator_free(allocator, score_hints);
     if (bounds.upper_bounds != NULL) {
         sixel_allocator_free(allocator, bounds.upper_bounds);
     }

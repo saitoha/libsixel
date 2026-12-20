@@ -39,7 +39,11 @@ static pthread_mutex_t sixel_km_metal_lock = PTHREAD_MUTEX_INITIALIZER;
 static id<MTLDevice> sixel_km_metal_device = nil;
 static id<MTLCommandQueue> sixel_km_metal_queue = nil;
 static id<MTLComputePipelineState> sixel_km_metal_pipelines[4];
+static id<MTLComputePipelineState> sixel_km_metal_score;
+static id<MTLComputePipelineState> sixel_km_metal_bin, sixel_km_metal_bin_order;
+static id<MTLComputePipelineState> sixel_km_metal_tiles, sixel_km_metal_merge;
 static int sixel_km_metal_initialized = 0;
+static int sixel_km_metal_staged_checked = 0;
 static SIXELSTATUS sixel_km_metal_status = SIXEL_FALSE;
 
 /* An integer atomic failure flag detects collapsed nonzero distances and
@@ -240,6 +244,110 @@ static char const *const sixel_km_metal_source[] = {
     "  s.done = 1;\n"
     "}\n"};
 
+/* Bound the FP64 distance to the uploaded point and exact FP32 center.
+ * A component subtraction (including input rounding), three products
+ * and two additions fit inside 2^-20 times the squared input magnitudes.
+ * The absolute floor also covers subnormal intermediates. Overlapping
+ * intervals, including ties, must use the original CPU comparison. */
+/* Accel: KMEANS-STAGED-ASSIGN metal-fp32 */
+static char const sixel_km_metal_score_source[] =
+    "kernel void km_score_owner(\n"
+    " device const packed_float3 *points [[buffer(0)]],\n"
+    " device const packed_float3 *centers [[buffer(2)]],\n"
+    " device uint *hints [[buffer(4)]], constant uint2 &p [[buffer(9)]],\n"
+    " uint i [[thread_position_in_grid]]) {\n"
+    " if (i >= p.x) return;\n"
+    " float3 point = float3(points[i]), magnitude = abs(point);\n"
+    " float best = INFINITY, upper = INFINITY, lower = INFINITY;\n"
+    " float other = INFINITY; uint owner = 0u;\n"
+    " for (uint c = 0; c < p.y; ++c) {\n"
+    "  float3 center = float3(centers[c]);\n"
+    "  float3 delta = point - center, scale = magnitude + abs(center);\n"
+    "  float d = dot(delta, delta);\n"
+    "  float error = 0x1p-20f * dot(scale, scale) + 0x1p-100f;\n"
+    "  if (d < best) {\n"
+    "   other = min(other, lower); best = d; owner = c;\n"
+    "   lower = d - error; upper = d + error;\n"
+    "  } else { other = min(other, d - error); }\n"
+    " }\n"
+    " hints[i] = upper < other ? owner : UINT_MAX;\n"
+    "}\n";
+
+/* Accel: KMEANS-STAGED-BINS metal-fp32 */
+static char const sixel_km_metal_bin_source[] =
+    "struct StageBin { atomic_uint sums[6], count, first; };\n"
+    "kernel void km_stage_bin(\n"
+    " device const packed_float3 *points [[buffer(0)]],\n"
+    " device StageBin *bins [[buffer(1)]],\n"
+    " device atomic_uint *order [[buffer(2)]],\n"
+    " constant uint2 &p [[buffer(3)]], uint i [[thread_position_in_grid]]) {\n"
+    " if (i >= p.x) return;\n"
+    " float3 c = float3(points[i]);\n"
+    " if (!all(isfinite(c)) || any(c < 0) || any(c > 1)) {\n"
+    "  atomic_store_explicit(order, 1u, memory_order_relaxed); return; }\n"
+    " ulong3 q = ulong3(c * 0x1p32f);\n"
+    " if (any(float3(q) * 0x1p-32f != c)) {\n"
+    "  atomic_store_explicit(order, 1u, memory_order_relaxed); return; }\n"
+    " uint side = 1u << p.y;\n"
+    " uint3 b = min(uint3(c * float(side)), uint3(side - 1u));\n"
+    " uint key = (b.x << (2u * p.y)) | (b.y << p.y) | b.z;\n"
+    " device StageBin &bin = bins[key];\n"
+    " for (uint c = 0; c < 3; ++c) {\n"
+    "  uint low = uint(q[c]);\n"
+    "  uint old = atomic_fetch_add_explicit(&bin.sums[c*2], low,\n"
+    "                                       memory_order_relaxed);\n"
+    "  atomic_fetch_add_explicit(&bin.sums[c*2+1],\n"
+    "   uint(q[c] >> 32u) + uint(old > UINT_MAX - low),\n"
+    "   memory_order_relaxed);\n"
+    " }\n"
+    " atomic_fetch_add_explicit(&bin.count, 1u, memory_order_relaxed);\n"
+    " atomic_fetch_max_explicit(&bin.first, p.x-i, memory_order_relaxed);\n"
+    "}\n"
+    "kernel void km_stage_bin_order(device const uint *bins [[buffer(1)]],\n"
+    " device uint *order [[buffer(2)]], constant uint2 &p [[buffer(3)]],\n"
+    " uint i [[thread_position_in_grid]]) {\n"
+    " if (i >= (1u << (3u * p.y))) return;\n"
+    " uint first = bins[i*8u+7u];\n"
+    " if (first) order[p.x-first+1u] = i+1u;\n"
+    "}\n";
+
+/* Sort sortable binary64 keys using integer comparisons. The processor
+ * supplies the exact projection bits; the device never rounds a key. */
+/* Accel: KMEANS-STAGED-PCA metal-fp32 */
+static char const sixel_km_metal_sort_source[] =
+    "struct ProjectionKey { ulong key; uint index, padding; };\n"
+    "static bool projection_before(ProjectionKey a, ProjectionKey b) {\n"
+    " return a.key < b.key || (a.key == b.key && a.index < b.index); }\n"
+    "kernel void km_stage_tiles(\n"
+    " device ProjectionKey *keys [[buffer(0)]],\n"
+    " uint i [[thread_position_in_grid]],\n"
+    " uint t [[thread_index_in_threadgroup]]) {\n"
+    " threadgroup ProjectionKey tile[128];\n"
+    " tile[t] = keys[i];\n"
+    " threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+    " for (uint n = 2u; n <= 128u; n *= 2u)\n"
+    "  for (uint step = n/2u; step; step /= 2u) {\n"
+    "   uint u = t ^ step;\n"
+    "   if (t < u && projection_before(tile[u],tile[t]) != bool(t&n)) {\n"
+    "    ProjectionKey tmp = tile[t]; tile[t] = tile[u]; tile[u] = tmp; }\n"
+    "   threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+    "  }\n"
+    " keys[i] = tile[t];\n"
+    "}\n"
+    "kernel void km_stage_merge(\n"
+    " device const ProjectionKey *src [[buffer(0)]],\n"
+    " device ProjectionKey *dst [[buffer(1)]],\n"
+    " constant uint2 &p [[buffer(2)]],\n"
+    " uint i [[thread_position_in_grid]]) {\n"
+    " uint n = p.y, base = i/n*n, other = base^n;\n"
+    " uint lo = other, hi = min(other+n,p.x); ProjectionKey k = src[i];\n"
+    " while (lo < hi) {\n"
+    "  uint mid = lo+(hi-lo)/2u;\n"
+    "  if (projection_before(src[mid],k)) lo=mid+1u; else hi=mid;\n"
+    " }\n"
+    " dst[min(base,other)+(i-base)+(lo-other)] = k;\n"
+    "}\n";
+
 void
 sixel_kmeans_metal_append_lloyd_shader(void *source)
 {
@@ -250,6 +358,19 @@ sixel_kmeans_metal_append_lloyd_shader(void *source)
     for (i = 0; i < sizeof(sixel_km_metal_source) /
                     sizeof(sixel_km_metal_source[0]); ++i)
         [text appendString:@(sixel_km_metal_source[i])];
+}
+
+static id<MTLComputePipelineState>
+sixel_km_metal_optional_pipeline(id<MTLLibrary> library, NSString *name)
+{
+    id<MTLFunction> function;
+    id<MTLComputePipelineState> pipeline;
+
+    function = [library newFunctionWithName:name];
+    pipeline = function == nil ? nil : [sixel_km_metal_device
+        newComputePipelineStateWithFunction:function error:NULL];
+    [function release];
+    return pipeline;
 }
 
 static SIXELSTATUS sixel_km_metal_prepare(void)
@@ -342,6 +463,281 @@ static SIXELSTATUS sixel_km_metal_prepare(void)
     return SIXEL_OK;
 }
 
+int
+sixel_kmeans_metal_staged_enabled(void)
+{
+    char const *profile;
+
+    if (!sixel_diagnostics_trace_topic_is_enabled("kmeans_backend"))
+        return 1;
+    profile = sixel_compat_getenv("SIXEL_KMEANS_GPU_PROFILE");
+    return profile == NULL || strcmp(profile, "cpu-stages") != 0;
+}
+
+/* Called under the backend lock. An unavailable optional kernel must not
+ * change the established Lloyd backend or block the CPU fallback. */
+static void
+sixel_km_metal_prepare_staged(void)
+{
+    NSMutableString *source;
+    MTLCompileOptions *options;
+    id<MTLLibrary> library;
+
+    if (sixel_km_metal_staged_checked)
+        return;
+    sixel_km_metal_staged_checked = 1;
+    source = [NSMutableString stringWithString:
+        @"#include <metal_stdlib>\nusing namespace metal;\n"];
+    [source appendString:@(sixel_km_metal_score_source)];
+    [source appendString:@(sixel_km_metal_bin_source)];
+    [source appendString:@(sixel_km_metal_sort_source)];
+    options = [[MTLCompileOptions alloc] init];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    options.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+    library = [sixel_km_metal_device newLibraryWithSource:source
+                                                  options:options error:NULL];
+    [options release];
+    if (library == nil)
+        return;
+    sixel_km_metal_score = sixel_km_metal_optional_pipeline(library,
+                                                            @"km_score_owner");
+    sixel_km_metal_bin = sixel_km_metal_optional_pipeline(library,
+                                                         @"km_stage_bin");
+    sixel_km_metal_bin_order = sixel_km_metal_optional_pipeline(library,
+        @"km_stage_bin_order");
+    sixel_km_metal_tiles = sixel_km_metal_optional_pipeline(library,
+                                                           @"km_stage_tiles");
+    sixel_km_metal_merge = sixel_km_metal_optional_pipeline(library,
+                                                           @"km_stage_merge");
+    [library release];
+}
+
+SIXELSTATUS
+sixel_kmeans_metal_uniform_bins(sixel_palette_bin_histogram_t *histogram,
+    double const *samples, size_t count)
+{
+    id<MTLBuffer> input, bins, order;
+    id<MTLCommandBuffer> command;
+    id<MTLBlitCommandEncoder> blit;
+    id<MTLComputeCommandEncoder> encoder;
+    unsigned int slots, key, threads, c;
+    uint32_t params[2];
+    uint32_t const *ordered, *cell, *moments;
+    float *mapped;
+    double sum[3], started;
+    size_t i;
+    int trace;
+    SIXELSTATUS status;
+
+    if (count < 16384u || count > (1u << 20) ||
+            histogram->bits_per_axis > 5u || histogram->size)
+        return SIXEL_FALSE;
+    slots = 1u << (3u * histogram->bits_per_axis);
+    /* No rehash means inserting only first occurrences reproduces the
+     * table order consumed by staged initialization and Lloyd ties. */
+    if (((count < slots ? count : slots) + 1u) * 10u >
+            (size_t)histogram->capacity * 7u)
+        return SIXEL_FALSE;
+
+    trace = sixel_diagnostics_trace_topic_is_enabled("kmeans_backend");
+    started = trace ? sixel_timer_now() : 0.0;
+    @autoreleasepool {
+        pthread_mutex_lock(&sixel_km_metal_lock);
+        status = sixel_km_metal_prepare();
+        if (status == SIXEL_OK)
+            sixel_km_metal_prepare_staged();
+        pthread_mutex_unlock(&sixel_km_metal_lock);
+        if (status != SIXEL_OK || sixel_km_metal_bin == nil ||
+                sixel_km_metal_bin_order == nil)
+            return SIXEL_FALSE;
+        status = SIXEL_FALSE;
+        input = [sixel_km_metal_device newBufferWithLength:count * 12u
+            options:MTLResourceStorageModeShared];
+        bins = [sixel_km_metal_device newBufferWithLength:slots * 32u
+            options:MTLResourceStorageModeShared];
+        order = [sixel_km_metal_device newBufferWithLength:(count + 1u) * 4u
+            options:MTLResourceStorageModeShared];
+        if (input == nil || bins == nil || order == nil)
+            goto cleanup;
+        mapped = [input contents];
+        for (i = 0; i < count * 3u; ++i) {
+            mapped[i] = (float)samples[i];
+            if ((double)mapped[i] != samples[i])
+                goto cleanup;
+        }
+        command = [sixel_km_metal_queue commandBuffer];
+        blit = [command blitCommandEncoder];
+        if (blit == nil)
+            goto cleanup;
+        [blit fillBuffer:bins range:NSMakeRange(0, [bins length]) value:0];
+        [blit fillBuffer:order range:NSMakeRange(0, [order length]) value:0];
+        [blit endEncoding];
+        encoder = [command computeCommandEncoder];
+        if (encoder == nil)
+            goto cleanup;
+        params[0] = (uint32_t)count;
+        params[1] = histogram->bits_per_axis;
+        [encoder setBuffer:input offset:0 atIndex:0];
+        [encoder setBuffer:bins offset:0 atIndex:1];
+        [encoder setBuffer:order offset:0 atIndex:2];
+        [encoder setBytes:params length:sizeof(params) atIndex:3];
+        [encoder setComputePipelineState:sixel_km_metal_bin];
+        threads = (unsigned int)sixel_km_metal_bin.threadExecutionWidth;
+        [encoder dispatchThreadgroups:MTLSizeMake(
+            (count + threads - 1u) / threads, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+        [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+        [encoder setComputePipelineState:sixel_km_metal_bin_order];
+        threads = (unsigned int)sixel_km_metal_bin_order.threadExecutionWidth;
+        [encoder dispatchThreadgroups:MTLSizeMake(
+            (slots + threads - 1u) / threads, 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+        [encoder endEncoding];
+        [command commit];
+        [command waitUntilCompleted];
+        sixel_gpu_statistics_record_metal(command);
+        if ([command status] != MTLCommandBufferStatusCompleted)
+            goto cleanup;
+        ordered = [order contents];
+        if (ordered[0])
+            goto cleanup;
+        moments = [bins contents];
+        for (i = 1; i <= count; ++i) {
+            if (!ordered[i])
+                continue;
+            key = ordered[i] - 1u;
+            cell = moments + 8u * key;
+            for (c = 0; c < 3u; ++c)
+                sum[c] = (double)(((uint64_t)cell[2u * c + 1u] << 32u) |
+                                  cell[2u * c]) * 0x1p-32;
+            sixel_palette_bin_histogram_insert_moments(histogram, key,
+                                                       cell[6], sum);
+        }
+        status = SIXEL_OK;
+    cleanup:
+        [order release];
+        [bins release];
+        [input release];
+    }
+    if (trace && status == SIXEL_OK)
+        fprintf(stderr, "LSXKMBINMETAL1|samples=%zu|bins=%u|wall_ms=%.6f|\n",
+            count, histogram->size, (sixel_timer_now() - started) * 1000.0);
+    return status;
+}
+
+typedef struct sixel_km_projection_key {
+    uint64_t key;
+    uint32_t index, padding;
+} sixel_km_projection_key_t;
+
+int
+sixel_kmeans_metal_sort_projections(sixel_kmeans_projection_entry_t *entries,
+    double const *weights, unsigned int count)
+{
+    id<MTLBuffer> input, scratch, tmp;
+    id<MTLCommandBuffer> command;
+    id<MTLComputeCommandEncoder> encoder;
+    sixel_km_projection_key_t *keys;
+    NSUInteger bytes;
+    uint64_t bits;
+    uint32_t params[2];
+    unsigned int i, index;
+    int trace, sorted;
+    double started;
+    SIXELSTATUS status;
+
+    if (count < 16384u || count > (1u << 20) || sizeof(double) != sizeof(bits))
+        return 0;
+    trace = sixel_diagnostics_trace_topic_is_enabled("kmeans_backend");
+    started = trace ? sixel_timer_now() : 0.0;
+    sorted = 0;
+    @autoreleasepool {
+        pthread_mutex_lock(&sixel_km_metal_lock);
+        status = sixel_km_metal_prepare();
+        if (status == SIXEL_OK)
+            sixel_km_metal_prepare_staged();
+        pthread_mutex_unlock(&sixel_km_metal_lock);
+        if (status != SIXEL_OK || sixel_km_metal_tiles == nil ||
+                sixel_km_metal_merge == nil ||
+                sixel_km_metal_tiles.maxTotalThreadsPerThreadgroup < 128u ||
+                sixel_km_metal_merge.maxTotalThreadsPerThreadgroup < 128u)
+            return 0;
+        params[0] = (count + 127u) & ~127u;
+        bytes = (NSUInteger)params[0] * sizeof(*keys);
+        input = [sixel_km_metal_device newBufferWithLength:bytes
+            options:MTLResourceStorageModeShared];
+        scratch = [sixel_km_metal_device newBufferWithLength:bytes
+            options:MTLResourceStorageModeShared];
+        if (input == nil || scratch == nil)
+            goto cleanup;
+        keys = [input contents];
+        for (i = 0; i < count; ++i) {
+            if (!isfinite(entries[i].projection))
+                goto cleanup;
+            memcpy(&bits, &entries[i].projection, sizeof(bits));
+            /* Zero of either sign compares equal. Sorting the sign-folded
+             * unsigned key gives the reference order for finite doubles. */
+            if (entries[i].projection == 0.0)
+                bits = 0;
+            keys[i].key = bits >> 63u ? ~bits :
+                bits ^ (UINT64_C(1) << 63u);
+            keys[i].index = i;
+        }
+        for (; i < params[0]; ++i) {
+            keys[i].key = UINT64_MAX;
+            keys[i].index = i;
+        }
+        command = [sixel_km_metal_queue commandBuffer];
+        encoder = [command computeCommandEncoder];
+        if (encoder == nil)
+            goto cleanup;
+        [encoder setComputePipelineState:sixel_km_metal_tiles];
+        [encoder setBuffer:input offset:0 atIndex:0];
+        [encoder dispatchThreadgroups:MTLSizeMake(params[0] / 128u, 1, 1)
+                 threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+        [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+        [encoder setComputePipelineState:sixel_km_metal_merge];
+        for (params[1] = 128u; params[1] < count; params[1] *= 2u) {
+            [encoder setBuffer:input offset:0 atIndex:0];
+            [encoder setBuffer:scratch offset:0 atIndex:1];
+            [encoder setBytes:params length:sizeof(params) atIndex:2];
+            [encoder dispatchThreadgroups:MTLSizeMake(params[0] / 128u, 1, 1)
+                     threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+            [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+            tmp = input;
+            input = scratch;
+            scratch = tmp;
+        }
+        [encoder endEncoding];
+        [command commit];
+        [command waitUntilCompleted];
+        sixel_gpu_statistics_record_metal(command);
+        if ([command status] != MTLCommandBufferStatusCompleted)
+            goto cleanup;
+        keys = [input contents];
+        /* qsort need not be stable. Preserve the platform's original seed
+         * and accumulation order by returning ties to that comparator. */
+        for (i = 1; i < count; ++i)
+            if (keys[i - 1u].key >= keys[i].key)
+                goto cleanup;
+        for (i = 0; i < count; ++i) {
+            index = keys[i].index;
+            entries[i].index = index;
+            entries[i].weight = weights == NULL ? 1.0 : weights[index];
+        }
+        sorted = 1;
+    cleanup:
+        [scratch release];
+        [input release];
+    }
+    if (trace)
+        fprintf(stderr, "LSXKMPCAMETAL1|points=%u|sorted=%d|wall_ms=%.6f|\n",
+            count, sorted, (sixel_timer_now() - started) * 1000.0);
+    return sorted;
+}
+
 static int
 sixel_kmeans_metal_is_initialized(void)
 {
@@ -373,9 +769,9 @@ sixel_kmeans_metal_is_available(void)
     return available;
 }
 
-static SIXELSTATUS
-sixel_kmeans_metal_refine(sixel_kmeans_refine_request_t const *request,
-                          unsigned int *iterations)
+SIXELSTATUS
+sixel_kmeans_metal_refine_hints(sixel_kmeans_refine_request_t const *request,
+    unsigned int *iterations, unsigned int *hints)
 {
     SIXELSTATUS status;
     sixel_km_metal_params_t params;
@@ -410,7 +806,7 @@ sixel_kmeans_metal_refine(sixel_kmeans_refine_request_t const *request,
                                   "validate", "publish",  "release"};
     char const *stage_names[4] = {"assign", "partial", "reduce", "update"};
     unsigned int command_count, finished_iterations, repairs, command_index;
-    int trace, split, completed, active_phase;
+    int trace, split, completed, active_phase, scored;
 
     trace = sixel_diagnostics_trace_topic_is_enabled("kmeans_backend");
     profile = sixel_compat_getenv("SIXEL_KMEANS_GPU_PROFILE");
@@ -419,7 +815,7 @@ sixel_kmeans_metal_refine(sixel_kmeans_refine_request_t const *request,
     phase_start = start;
     active_phase = 0;
     command_count = finished_iterations = repairs = 0u;
-    completed = 0;
+    completed = scored = 0;
     command = nil;
     memset(commands, 0, sizeof(commands));
     memset(encode_ms, 0, sizeof(encode_ms));
@@ -456,6 +852,8 @@ sixel_kmeans_metal_refine(sixel_kmeans_refine_request_t const *request,
         }
         pthread_mutex_lock(&sixel_km_metal_lock);
         status = sixel_km_metal_prepare();
+        if (status == SIXEL_OK && hints != NULL && !split)
+            sixel_km_metal_prepare_staged();
         pthread_mutex_unlock(&sixel_km_metal_lock);
         if (status != SIXEL_OK) {
             goto cleanup;
@@ -560,6 +958,29 @@ sixel_kmeans_metal_refine(sixel_kmeans_refine_request_t const *request,
                 }
             }
         }
+        if (!split && hints != NULL && sixel_km_metal_score != nil) {
+            mark = trace ? sixel_timer_now() : 0.0;
+            encoder = [command computeCommandEncoder];
+            if (encoder != nil) {
+                [encoder setComputePipelineState:sixel_km_metal_score];
+                [encoder setBuffer:buffers[SIXEL_KM_POINTS] offset:0
+                           atIndex:SIXEL_KM_POINTS];
+                [encoder setBuffer:buffers[SIXEL_KM_CENTERS] offset:0
+                           atIndex:SIXEL_KM_CENTERS];
+                [encoder setBuffer:buffers[SIXEL_KM_DISTANCES] offset:0
+                           atIndex:SIXEL_KM_DISTANCES];
+                [encoder setBytes:&params length:2u * sizeof(uint32_t)
+                           atIndex:SIXEL_KM_BUFFERS];
+                threads = [sixel_km_metal_score threadExecutionWidth];
+                [encoder dispatchThreadgroups:MTLSizeMake(
+                    (params.points + threads - 1u) / threads, 1, 1)
+                    threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+                [encoder endEncoding];
+                scored = 1;
+            }
+            if (trace)
+                phase_ms[3] += (sixel_timer_now() - mark) * 1000.0;
+        }
         if (!split) {
             commands[command_count++] = command;
             mark = trace ? sixel_timer_now() : 0.0;
@@ -635,6 +1056,13 @@ sixel_kmeans_metal_refine(sixel_kmeans_refine_request_t const *request,
         if (request->membership != NULL) {
             memcpy(request->membership, [buffers[SIXEL_KM_MEMBERSHIP] contents],
                    (size_t)params.points * sizeof(unsigned int));
+        }
+        if (hints != NULL) {
+            if (scored)
+                memcpy(hints, [buffers[SIXEL_KM_DISTANCES] contents],
+                       lengths[SIXEL_KM_DISTANCES]);
+            else
+                memset(hints, 255, lengths[SIXEL_KM_DISTANCES]);
         }
         *iterations = state->iterations;
         status = SIXEL_OK;
@@ -744,7 +1172,7 @@ kmeans_m32_refine(sixel_kmeans_refiner_interface_t *self,
     sixel_kmeans_refine_request_t const *request, unsigned int *iterations)
 {
     (void)self;
-    return sixel_kmeans_metal_refine(request, iterations);
+    return sixel_kmeans_metal_refine_hints(request, iterations, NULL);
 }
 
 static sixel_kmeans_refiner_vtbl_t const kmeans_m32_vtbl = {

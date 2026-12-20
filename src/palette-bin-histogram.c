@@ -264,6 +264,24 @@ sixel_palette_bin_histogram_grow(
     return SIXEL_OK;
 }
 
+void
+sixel_palette_bin_histogram_insert_moments(
+    sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
+    double const sum[3])
+{
+    unsigned int slot;
+    sixel_palette_bin_entry_t *entry;
+
+    slot = sixel_palette_bin_hash_u32(key) & histogram->mask;
+    while (histogram->entries[slot].weight != 0.0)
+        slot = (slot + 1u) & histogram->mask;
+    entry = histogram->entries + slot;
+    entry->key = key;
+    entry->weight = weight;
+    memcpy(entry->sum, sum, sizeof(entry->sum));
+    ++histogram->size;
+}
+
 static SIXELSTATUS
 sixel_palette_bin_histogram_add(
     sixel_palette_bin_histogram_t *histogram,

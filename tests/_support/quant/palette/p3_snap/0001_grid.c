@@ -215,7 +215,8 @@ p3_grid_seed(int pca)
             SIXEL_SUCCEEDED(sixel_kmeans_choose_initial_centroids(center, 1,
                 samples, weights, 2, 1, SIXEL_PIXELFORMAT_OKLABFLOAT32,
                 distances, allocator, pca ? SIXEL_PALETTE_KMEANS_INIT_PCA
-                : SIXEL_PALETTE_KMEANS_INIT_NONE, &rng))) {
+                : SIXEL_PALETTE_KMEANS_INIT_NONE, &rng,
+                SIXEL_GPU_POLICY_OFF))) {
         ok = p3_grid_close(center, expected);
     }
     ok = SIXEL_SUCCEEDED(sixel_palette_snap_end()) && ok;

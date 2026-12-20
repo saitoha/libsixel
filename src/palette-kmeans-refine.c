@@ -10,6 +10,7 @@
 #include <stdio.h>
 
 #include "palette-kmeans-refine.h"
+#include "palette-kmeans-metal-float32-refine.h"
 #include "allocator.h"
 #include "compat_stub.h"
 #include "options.h"
@@ -230,6 +231,13 @@ SIXELSTATUS
 sixel_kmeans_gpu_refine(sixel_kmeans_refine_request_t const *request,
                         unsigned int *iterations)
 {
+    return sixel_kmeans_gpu_refine_hints(request, iterations, NULL);
+}
+
+SIXELSTATUS
+sixel_kmeans_gpu_refine_hints(sixel_kmeans_refine_request_t const *request,
+    unsigned int *iterations, unsigned int *hints)
+{
     SIXELSTATUS status;
     sixel_kmeans_refine_request_t attempt;
     sixel_kmeans_refiner_interface_t *refiner;
@@ -255,12 +263,21 @@ sixel_kmeans_gpu_refine(sixel_kmeans_refine_request_t const *request,
         sixel_km_test_failure = 0;
     }
 #endif
-    status = kmeans_refiner_new(&refiner);
-    if (status == SIXEL_OK) {
-        status = refiner->vtbl->refine(refiner, &attempt, iterations);
-        refiner->vtbl->unref(refiner);
-    } else if (SIXEL_SUCCEEDED(status)) {
-        status = SIXEL_FALSE;
+#if defined(HAVE_METAL)
+    if (hints != NULL) {
+        status = sixel_kmeans_metal_refine_hints(&attempt, iterations, hints);
+    } else
+#else
+    (void)hints;
+#endif
+    {
+        status = kmeans_refiner_new(&refiner);
+        if (status == SIXEL_OK) {
+            status = refiner->vtbl->refine(refiner, &attempt, iterations);
+            refiner->vtbl->unref(refiner);
+        } else if (SIXEL_SUCCEEDED(status)) {
+            status = SIXEL_FALSE;
+        }
     }
     if (trace) {
         fprintf(stderr, "LSXKMCALL1|M=%u|K=%u|check_ms=%.6f|"

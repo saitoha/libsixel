@@ -76,6 +76,7 @@ typedef struct sixel_filter_binning_config {
     double scale[3];
     double offset[3];
     int adaptive_range;
+    int metal_uniform;
     unsigned int requested_colors;
     int quantize_model;
     sixel_filter_binning_output_order_t output_order;
