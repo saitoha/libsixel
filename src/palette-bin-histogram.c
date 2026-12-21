@@ -294,6 +294,30 @@ sixel_palette_bin_histogram_insert_moments(
     ++histogram->size;
 }
 
+/* Keep the reference CPU loop's per-contribution lookup inline. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline sixel_palette_bin_entry_t *
+sixel_palette_bin_find_entry(sixel_palette_bin_histogram_t *histogram,
+                             uint32_t key)
+{
+    unsigned int slot;
+
+    slot = sixel_palette_bin_hash_u32(key) & histogram->mask;
+    while (histogram->entries[slot].weight != 0.0 &&
+            histogram->entries[slot].key != key)
+        slot = (slot + 1u) & histogram->mask;
+    return histogram->entries + slot;
+}
+
+sixel_palette_bin_entry_t *
+sixel_palette_bin_histogram_entry(sixel_palette_bin_histogram_t *histogram,
+                                  uint32_t key)
+{
+    return sixel_palette_bin_find_entry(histogram, key);
+}
+
 #if defined(HAVE_METAL) && defined(__clang__)
 /* Keep the CPU reference and the contraction probe on the same compiled
  * update, even when their callers are optimized together. */
@@ -306,20 +330,16 @@ sixel_palette_bin_histogram_add_bounded(
     double weight,
     double const sample[3])
 {
-    unsigned int slot;
+    sixel_palette_bin_entry_t *entry;
     double *sum;
 
-    slot = sixel_palette_bin_hash_u32(key) & histogram->mask;
-    while (histogram->entries[slot].weight != 0.0 &&
-            histogram->entries[slot].key != key) {
-        slot = (slot + 1u) & histogram->mask;
-    }
-    if (histogram->entries[slot].weight == 0.0) {
-        histogram->entries[slot].key = key;
+    entry = sixel_palette_bin_find_entry(histogram, key);
+    if (entry->weight == 0.0) {
+        entry->key = key;
         histogram->size += 1u;
     }
-    histogram->entries[slot].weight += weight;
-    sum = histogram->entries[slot].sum;
+    entry->weight += weight;
+    sum = entry->sum;
     sum[0] += sample[0] * weight;
     sum[1] += sample[1] * weight;
     sum[2] += sample[2] * weight;

@@ -24,7 +24,6 @@ int
 test_kmgpu_soft_q31_moments(int argc, char **argv)
 {
 #if defined(HAVE_METAL)
-    enum { COUNT = 16385 };
     sixel_palette_bin_histogram_t cpu, metal;
     sixel_allocator_t *allocator;
     double *samples, *sample, mapped[3];
@@ -33,25 +32,29 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
     unsigned int const mixed[3][3] = {{13u, 29u, 0u}, {14u, 30u, 0u},
                                      {12u, 28u, 0u}};
     uint32_t state;
-    unsigned int i, c, bits, slot;
+    size_t expected, limit;
+    unsigned int i, c, bits, slot, count, value;
+    int batched;
     int result;
     SIXELSTATUS status;
 
     if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
         return 77;
+    batched = argc == 2 && strcmp(argv[1], "batches") == 0;
+    count = batched ? 524289u : 16385u;
     status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
     if (SIXEL_FAILED(status))
         return EXIT_FAILURE;
     sixel_palette_bin_histogram_clear(&cpu);
     sixel_palette_bin_histogram_clear(&metal);
-    samples = sixel_allocator_malloc(allocator, COUNT * 3u * sizeof(double));
+    samples = sixel_allocator_malloc(allocator, count * 3u * sizeof(double));
     result = EXIT_FAILURE;
     if (samples == NULL)
         goto cleanup;
     state = 314159265u;
     /* Include repeated and singleton runs, zero-weight corners, and an
      * incomplete sort tile. The high bytes of the PRNG form RGB888 colors. */
-    for (i = 0u; i < COUNT; ++i) {
+    for (i = 0u; i < count; ++i) {
         sample = samples + 3u * i;
         if (i > 0u && i % 16u == 0u) {
             memcpy(sample, sample - 3u, sizeof(mapped));
@@ -61,7 +64,10 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
             state ^= state << 13u;
             state ^= state >> 17u;
             state ^= state << 5u;
-            sample[c] = (float)((double)(state >> 24u) / 255.0);
+            value = state >> 24u;
+            if (batched)
+                value &= 0xf0u;
+            sample[c] = (float)((double)value / 255.0);
         }
     }
     /* Exercise the short reducer and a run crossing a continuation pass. */
@@ -78,14 +84,22 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
     samples[0] = 0.0;
     samples[1] = 1.0;
     samples[2] = (float)(1.0 / 255.0);
+    /* The ninth batch is a singleton in bins already populated earlier.
+     * Its products must be rounded against the carried FP64 accumulators. */
+    if (batched)
+        memcpy(samples + 3u * (count - 1u), samples + 3u, sizeof(mapped));
 
-    for (bits = 4u; bits <= 8u; ++bits) {
-        if (sixel_palette_bin_histogram_init(&cpu, COUNT * 8u, bits,
+    expected = count * 8u;
+    limit = sixel_palette_bin_histogram_entry_limit();
+    if (expected > limit)
+        expected = limit;
+    for (bits = batched ? 8u : 4u; bits <= 8u; ++bits) {
+        if (sixel_palette_bin_histogram_init(&cpu, expected, bits,
                                             allocator) != SIXEL_OK ||
-                sixel_palette_bin_histogram_init(&metal, COUNT * 8u, bits,
+                sixel_palette_bin_histogram_init(&metal, expected, bits,
                                                  allocator) != SIXEL_OK)
             goto cleanup;
-        for (i = 0u; i < COUNT; ++i) {
+        for (i = 0u; i < count; ++i) {
             sample = samples + 3u * i;
             for (c = 0u; c < 3u; ++c)
                 mapped[c] = sixel_palette_bin_map_sample_to_unit(sample[c],
@@ -94,7 +108,7 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
                     sample, mapped, 1.0, allocator) != SIXEL_OK)
                 goto cleanup;
         }
-        if (sixel_kmeans_metal_soft_bins(&metal, samples, COUNT) != SIXEL_OK ||
+        if (sixel_kmeans_metal_soft_bins(&metal, samples, count) != SIXEL_OK ||
                 metal.size != cpu.size || metal.capacity != cpu.capacity)
             goto cleanup;
         for (slot = 0u; slot < cpu.capacity; ++slot) {

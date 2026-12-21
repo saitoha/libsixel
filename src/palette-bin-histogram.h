@@ -56,6 +56,11 @@ sixel_palette_bin_histogram_insert_moments(
     sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
     double const sum[3]);
 
+/* Find an existing entry or the empty slot where this key belongs. */
+SIXEL_INTERNAL_API sixel_palette_bin_entry_t *
+sixel_palette_bin_histogram_entry(sixel_palette_bin_histogram_t *histogram,
+                                  uint32_t key);
+
 /* Add one positive contribution with capacity already guaranteed. */
 SIXEL_INTERNAL_API void
 sixel_palette_bin_histogram_add_bounded(
