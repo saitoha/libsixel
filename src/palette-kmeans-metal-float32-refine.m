@@ -46,7 +46,7 @@ static id<MTLComputePipelineState> sixel_km_metal_bin, sixel_km_metal_bin_order;
 static id<MTLComputePipelineState> sixel_km_metal_soft_bin;
 static id<MTLComputePipelineState> sixel_km_metal_soft_order;
 typedef struct sixel_km_metal_sparse_pipelines {
-    id<MTLComputePipelineState> tiles, merge, reduce, finish;
+    id<MTLComputePipelineState> tiles, merge, reduce, finish, resume, repeats;
 } sixel_km_metal_sparse_pipelines_t;
 
 static sixel_km_metal_sparse_pipelines_t sixel_km_metal_sparse;
@@ -743,18 +743,34 @@ static char const sixel_km_metal_soft_q31[] =
  * uses that mode throughout its ordered run, with no tree reduction. */
 /* Accel: KMEANS-STAGED-SOFT-BINS metal-fp32 */
 static char const sixel_km_metal_q31_ordered[] =
+    "struct Q31Run { uint first, end, placement, padding; ulong sums[4]; };\n"
     "kernel void km_stage_q31_ordered(\n"
     " device const packed_uint3 *points [[buffer(0)]],\n"
     " device const KMKey *keys [[buffer(1)]],\n"
-    " device uint *order [[buffer(2)]], constant uint4 &p [[buffer(3)]],\n"
-    " device ulong4 *values [[buffer(4)]],\n"
+    " device atomic_uint *order [[buffer(2)]],\n"
+    " constant uint4 &p [[buffer(3)]],\n"
+    " device ulong4 *values [[buffer(4)]], device Q31Run *runs [[buffer(5)]],\n"
     " uint i [[thread_position_in_grid]]) {\n"
     " if (i >= p.x || keys[i].proj == 0x1p24f || !km_bin_start(keys, i))\n"
     "  return;\n"
     " if (i+1u == p.x || km_bin_start(keys, i+1u)) return;\n"
-    " // Reject oversized runs before doing any serial FP64 work.\n"
     " uint end = min(i+1024u, p.x);\n"
-    " if (end < p.x && keys[end].proj == keys[i].proj) return;\n"
+    " uint at = 2u*(keys[i].idx+1u)+1u;\n"
+    " if (end < p.x && keys[end].proj == keys[i].proj) {\n"
+    "  uint lo = end+1u, hi = p.x;\n"
+    "  while (lo < hi) {\n"
+    "   uint mid = lo+(hi-lo)/2u;\n"
+    "   if (keys[mid].proj == keys[i].proj) lo = mid+1u;\n"
+    "   else hi = mid;\n"
+    "  }\n"
+    "  uint slot = atomic_fetch_add_explicit(order, 1u,\n"
+    "                                        memory_order_relaxed);\n"
+    "  runs[slot].first = i;\n"
+    "  runs[slot].end = lo;\n"
+    "  runs[slot].placement = at;\n"
+    "  atomic_fetch_max_explicit(order+1u, lo-i, memory_order_relaxed);\n"
+    "  return;\n"
+    " }\n"
     " ulong weight_sum = 0;\n"
     " ulong color_sums[3] = {0, 0, 0};\n"
     " for (uint j = i; j < end; ++j) {\n"
@@ -770,11 +786,109 @@ static char const sixel_km_metal_q31_ordered[] =
     "  if (record.z) {\n"
     "   values[i] = ulong4(weight_sum, color_sums[0], color_sums[1],\n"
     "                       color_sums[2]);\n"
-    "   uint at = 2u*(keys[i].idx+1u)+1u;\n"
-    "   order[at] = uint(keys[i].proj) | 0xc0000000u |\n"
-    "               (uint(j-i >= 64u) << 29u);\n"
+    "   uint tag = uint(keys[i].proj) | 0xc0000000u |\n"
+    "              (uint(j-i >= 64u) << 29u);\n"
+    "   atomic_store_explicit(order+at, tag, memory_order_relaxed);\n"
     "   return;\n"
     "  }\n"
+    " }\n"
+    "}\n";
+
+/* Extend identical inputs across a SIMD group before entering the serial
+ * recurrence. Each extent counts equal transitions, not contributions. */
+/* Accel: KMEANS-STAGED-SOFT-BINS metal-fp32 */
+static char const sixel_km_metal_q31_repeats[] =
+    "kernel void km_stage_q31_repeats(\n"
+    " device const packed_uint3 *points [[buffer(0)]],\n"
+    " device ulong *values [[buffer(4)]],\n"
+    " device const Q31Run *runs [[buffer(5)]],\n"
+    " uint r [[threadgroup_position_in_grid]],\n"
+    " uint t [[thread_index_in_threadgroup]],\n"
+    " uint size [[threads_per_threadgroup]],\n"
+    " uint lane [[thread_index_in_simdgroup]],\n"
+    " uint lanes [[threads_per_simdgroup]]) {\n"
+    " uint end = runs[r].end;\n"
+    " for (uint base = runs[r].first; base < end; base += size) {\n"
+    "  uint j = base+t;\n"
+    "  bool same = j+1u < end && values[4u*j] == values[4u*j+4u] &&\n"
+    "   all(uint3(points[values[4u*j+1u]]) ==\n"
+    "       uint3(points[values[4u*j+5u]]));\n"
+    "  bool uniform = simd_all(same);\n"
+    "  if (j < end) values[4u*j+3u] = uniform ? lanes-lane : uint(same);\n"
+    " }\n"
+    "}\n";
+
+/* In one binade the FP64 lattice has constant spacing. For a constant
+ * addend, the increment is invariant except at a halfway tie. The first
+ * result can arrive from another binade. Require three results in the
+ * same binade so the second is even on ties and the third establishes
+ * the stable increment. Stop before crossing another binade. */
+static char const sixel_km_metal_q31_repeat_math[] =
+    "static ulong km_q31_step(ulong sum, ulong weight, uint color,\n"
+    "                         bool fused, bool mass) {\n"
+    " if (mass) return km_q31_add(sum, weight);\n"
+    " return km_q31_update(sum, km_q31_mantissa(weight), color,\n"
+    "                       1106-int(weight >> 52u), fused);\n"
+    "}\n"
+    "static ulong km_q31_repeat(ulong sum, ulong weight, uint color,\n"
+    "                           bool fused, bool mass, uint count) {\n"
+    " while (count) {\n"
+    "  ulong first = km_q31_step(sum, weight, color, fused, mass);\n"
+    "  if (--count == 0u) return first;\n"
+    "  ulong second = km_q31_step(first, weight, color, fused, mass);\n"
+    "  if (--count == 0u) return second;\n"
+    "  sum = km_q31_step(second, weight, color, fused, mass);\n"
+    "  --count;\n"
+    "  if ((first >> 52u) == (second >> 52u) &&\n"
+    "      (second >> 52u) == (sum >> 52u)) {\n"
+    "   ulong step = sum-second;\n"
+    "   if (!step) return sum;\n"
+    "   ulong room = 0xffffffffffffful-(sum & 0xffffffffffffful);\n"
+    "   uint skip = uint(min(ulong(count), room/step));\n"
+    "   sum += ulong(skip)*step;\n"
+    "   count -= skip;\n"
+    "  }\n"
+    " }\n"
+    " return sum;\n"
+    "}\n";
+
+/* Each of four lanes owns one FP64 accumulator. Every dispatch consumes
+ * the next contiguous range. A buffer barrier orders the exact rounded
+ * bits written by one range before the next range reads them. */
+/* Accel: KMEANS-STAGED-SOFT-BINS metal-fp32 */
+static char const sixel_km_metal_q31_continued[] =
+    "kernel void km_stage_q31_continue(\n"
+    " device const packed_uint3 *points [[buffer(0)]],\n"
+    " device uint *order [[buffer(2)]], constant uint4 &p [[buffer(3)]],\n"
+    " device const ulong *values [[buffer(4)]],\n"
+    " device Q31Run *runs [[buffer(5)]], constant uint3 &pass [[buffer(6)]],\n"
+    " uint i [[thread_position_in_grid]]) {\n"
+    " if (i >= pass.z*4u) return;\n"
+    " uint component = i%4u;\n"
+    " device Q31Run &run = runs[i/4u];\n"
+    " uint first = run.first+pass.x;\n"
+    " if (first >= run.end) return;\n"
+    " uint end = min(run.first+pass.y, run.end);\n"
+    " ulong sum = pass.x ? run.sums[component] : 0;\n"
+    " bool mass = component == 0u;\n"
+    " uint color = mass ? 0u : component-1u;\n"
+    " bool fused = (p.w & (1u << color)) != 0;\n"
+    " for (uint j = first; j < end;) {\n"
+    "  uint last = j;\n"
+    "  while (last+1u < end) {\n"
+    "   uint same = uint(values[4u*last+3u]);\n"
+    "   if (!same) break;\n"
+    "   last = min(last+same, end-1u);\n"
+    "  }\n"
+    "  ulong weight = values[4u*j];\n"
+    "  uint sample = mass ? 0u : uint3(points[values[4u*j+1u]])[color];\n"
+    "  sum = km_q31_repeat(sum, weight, sample, fused, mass, last-j+1u);\n"
+    "  j = last+1u;\n"
+    " }\n"
+    " run.sums[component] = sum;\n"
+    " if (end == run.end && component == 0u) {\n"
+    "  order[run.placement-1u] = i/4u+1u;\n"
+    "  order[run.placement] |= 0xf0000000u;\n"
     " }\n"
     "}\n";
 
@@ -1075,6 +1189,9 @@ sixel_km_metal_prepare_soft(int sparse, int q31)
             [source appendString:@(sixel_km_metal_soft_q31)];
             [source appendString:@(sixel_km_metal_q31_ordered_math)];
             [source appendString:@(sixel_km_metal_q31_ordered)];
+            [source appendString:@(sixel_km_metal_q31_repeats)];
+            [source appendString:@(sixel_km_metal_q31_repeat_math)];
+            [source appendString:@(sixel_km_metal_q31_continued)];
         } else {
             [source appendString:@(sixel_km_metal_soft_sparse)];
         }
@@ -1094,9 +1211,14 @@ sixel_km_metal_prepare_soft(int sparse, int q31)
             @"km_stage_sparse_merge");
         pipelines->reduce = sixel_km_metal_optional_pipeline(library,
             q31 ? @"km_stage_q31_weights" : @"km_stage_soft_reduce");
-        if (q31)
+        if (q31) {
             pipelines->finish = sixel_km_metal_optional_pipeline(library,
                 @"km_stage_q31_ordered");
+            pipelines->resume = sixel_km_metal_optional_pipeline(library,
+                @"km_stage_q31_continue");
+            pipelines->repeats = sixel_km_metal_optional_pipeline(library,
+                @"km_stage_q31_repeats");
+        }
     } else {
         sixel_km_metal_soft_bin = sixel_km_metal_optional_pipeline(library,
             @"km_stage_soft_bin");
@@ -1117,7 +1239,8 @@ sixel_km_metal_sparse_ready(sixel_km_metal_sparse_pipelines_t const *pipelines)
 static void
 sixel_km_metal_record_sparse_bins(id<MTLComputeCommandEncoder> encoder,
     id<MTLBuffer> input, id<MTLBuffer> bins, id<MTLBuffer> order,
-    id<MTLBuffer> keys, id<MTLBuffer> scratch, uint32_t const params[4],
+    id<MTLBuffer> keys, id<MTLBuffer> scratch, id<MTLBuffer> runs,
+    uint32_t const params[4],
     sixel_km_metal_sparse_pipelines_t const *pipelines)
 {
     id<MTLBuffer> tmp;
@@ -1153,8 +1276,9 @@ sixel_km_metal_record_sparse_bins(id<MTLComputeCommandEncoder> encoder,
     [encoder setComputePipelineState:pipelines->reduce];
     [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
              threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
-    if (pipelines->finish.maxTotalThreadsPerThreadgroup >= 128u) {
+    if (runs != nil) {
         [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+        [encoder setBuffer:runs offset:0 atIndex:5];
         [encoder setComputePipelineState:pipelines->finish];
         [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
@@ -1334,7 +1458,7 @@ sixel_kmeans_metal_hard_bins(sixel_palette_bin_histogram_t *histogram,
                    atIndex:6];
         if (sparse) {
             sixel_km_metal_record_sparse_bins(encoder, input, bins, order,
-                                             keys, scratch, params,
+                                             keys, scratch, nil, params,
                                              &sixel_km_metal_sparse);
         } else {
             [encoder setBuffer:input offset:0 atIndex:0];
@@ -1396,12 +1520,64 @@ sixel_kmeans_metal_hard_bins(sixel_palette_bin_histogram_t *histogram,
     return status;
 }
 
+/* Long runs use a second command only when the first dispatch found one.
+ * The host reads the queue count and longest length, so it can record every
+ * slice at once. The host publishes the accumulators after completion. */
+typedef struct sixel_km_q31_run {
+    uint32_t first, end, placement, padding;
+    uint64_t sums[4];
+} sixel_km_q31_run_t;
+static int
+sixel_km_metal_resume_q31(id<MTLBuffer> input, id<MTLBuffer> bins,
+    id<MTLBuffer> order, id<MTLBuffer> runs, uint32_t const params[4],
+    uint32_t run_count, uint32_t longest)
+{
+    id<MTLCommandBuffer> command;
+    id<MTLComputeCommandEncoder> encoder;
+    id<MTLComputePipelineState> pipeline;
+    NSUInteger width, groups;
+    uint32_t pass[4];
+
+    command = [sixel_km_metal_queue commandBuffer];
+    encoder = [command computeCommandEncoder];
+    if (encoder == nil)
+        return 0;
+    pipeline = sixel_km_metal_q31_pipelines.resume;
+    width = pipeline.threadExecutionWidth;
+    groups = (run_count * 4u + width - 1u) / width;
+    [encoder setBuffer:input offset:0 atIndex:0];
+    [encoder setBuffer:order offset:0 atIndex:2];
+    [encoder setBytes:params length:4u * sizeof(*params) atIndex:3];
+    [encoder setBuffer:bins offset:0 atIndex:4];
+    [encoder setBuffer:runs offset:0 atIndex:5];
+    [encoder setComputePipelineState:sixel_km_metal_q31_pipelines.repeats];
+    [encoder dispatchThreadgroups:MTLSizeMake(run_count, 1, 1)
+             threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+    [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    [encoder setComputePipelineState:pipeline];
+    pass[2] = run_count;
+    pass[3] = 0u;
+    for (pass[0] = 0u; pass[0] < longest; pass[0] = pass[1]) {
+        pass[1] = pass[0] + 4096u;
+        [encoder setBytes:pass length:sizeof(pass) atIndex:6];
+        [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+                 threadsPerThreadgroup:MTLSizeMake(width, 1, 1)];
+        [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+    }
+    [encoder endEncoding];
+    [command commit];
+    [command waitUntilCompleted];
+    sixel_gpu_statistics_record_metal(command);
+    return [command status] == MTLCommandBufferStatusCompleted;
+}
+
 /* Insert completed Metal moments or replay the original records for
  * uncertified runs. The order table lists first occurrences. */
 static unsigned int
 sixel_km_metal_publish_q31(sixel_palette_bin_histogram_t *histogram,
     double const *samples, uint32_t const *order, uint64_t const *records,
-    size_t contributions, unsigned int *reduced, unsigned int *long_bins)
+    sixel_km_q31_run_t const *runs, size_t contributions,
+    unsigned int *reduced, unsigned int *long_bins)
 {
     uint64_t const *entry;
     size_t i;
@@ -1413,8 +1589,9 @@ sixel_km_metal_publish_q31(sixel_palette_bin_histogram_t *histogram,
     for (i = 1u; i <= contributions; ++i) {
         if (!order[2u * i])
             continue;
-        entry = records + 4u * (order[2u * i] - 1u);
         key = order[2u * i + 1u];
+        entry = key & 0x10000000u ? runs[order[2u * i] - 1u].sums :
+            records + 4u * (order[2u * i] - 1u);
         if (key & 0x80000000u) {
             memcpy(&weight, entry, sizeof(weight));
             memcpy(sum, entry + 1u, sizeof(sum));
@@ -1441,7 +1618,7 @@ SIXELSTATUS
 sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     double const *samples, size_t count)
 {
-    id<MTLBuffer> input, bins, order, keys, scratch;
+    id<MTLBuffer> input, bins, order, keys, scratch, runs;
     id<MTLCommandBuffer> command;
     id<MTLBlitCommandEncoder> blit;
     id<MTLComputeCommandEncoder> encoder;
@@ -1451,7 +1628,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     uint32_t params[4];
     uint32_t const *ordered, *moments, *cell;
     unsigned int bits, slots, q, used, threads, key, c;
-    unsigned int completed, reduced, long_bins;
+    unsigned int completed, reduced, long_bins, continued, largest_run;
     size_t i, contributions, key_bytes;
     double scaled, sum[3], weight, weight_scale, sum_scale, started;
     int trace, sparse, q31, fma_mask;
@@ -1477,7 +1654,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     started = trace ? sixel_timer_now() : 0.0;
     used = 0u;
     q31 = 0;
-    completed = reduced = long_bins = 0u;
+    completed = reduced = long_bins = continued = largest_run = 0u;
     fma_mask = 0;
     for (i = 0u; i < count * 3u; ++i) {
         scaled = samples[i] * 1024.0;
@@ -1535,6 +1712,16 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
             return SIXEL_FALSE;
         }
         status = SIXEL_FALSE;
+        runs = nil;
+        /* A queued run needs at least 1025 distinct sorted contributions.
+         * Its 48-byte record holds bounds, placement and four FP64 sums. */
+        if (q31 && pipelines->finish.maxTotalThreadsPerThreadgroup >= 128u &&
+                pipelines->resume.threadExecutionWidth > 0u &&
+                pipelines->repeats.maxTotalThreadsPerThreadgroup >= 128u)
+            runs = [sixel_km_metal_device
+                newBufferWithLength:
+                    (contributions / 1025u) * sizeof(sixel_km_q31_run_t)
+                options:MTLResourceStorageModeShared];
         input = [sixel_km_metal_device newBufferWithLength:
             count * (q31 ? 12u : 6u) options:MTLResourceStorageModeShared];
         bins = [sixel_km_metal_device newBufferWithLength:
@@ -1577,7 +1764,8 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         params[3] = (uint32_t)fma_mask;
         if (sparse) {
             sixel_km_metal_record_sparse_bins(encoder, input, bins, order,
-                                             keys, scratch, params, pipelines);
+                                             keys, scratch, runs, params,
+                                             pipelines);
         } else {
             [encoder setBuffer:input offset:0 atIndex:0];
             [encoder setBuffer:bins offset:0 atIndex:1];
@@ -1605,8 +1793,17 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
             goto cleanup;
         ordered = [order contents];
         if (q31) {
+            if (ordered[0] &&
+                    (ordered[0] > contributions / 1025u ||
+                     ordered[1] <= 1024u || ordered[1] > count ||
+                     !sixel_km_metal_resume_q31(input, bins, order, runs,
+                          params, ordered[0], ordered[1])))
+                goto cleanup;
+            continued = ordered[0];
+            largest_run = ordered[1];
             completed = sixel_km_metal_publish_q31(histogram, samples,
-                ordered, [bins contents], contributions, &reduced, &long_bins);
+                ordered, [bins contents], [runs contents], contributions,
+                &reduced, &long_bins);
             status = SIXEL_OK;
             goto cleanup;
         }
@@ -1634,6 +1831,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         }
         status = SIXEL_OK;
     cleanup:
+        [runs release];
         [scratch release];
         [keys release];
         [order release];
@@ -1643,10 +1841,11 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     if (trace && status == SIXEL_OK && q31)
         fprintf(stderr, "LSXKMSOFTBINQ31METAL1|samples=%zu|bins=%u|"
             "wall_ms=%.6f|bits=%u|device_bins=%u|ordered_bins=%u|"
-            "replayed_bins=%u|long_bins=%u|fma_mask=%d|\n", count,
+            "replayed_bins=%u|long_bins=%u|fma_mask=%d|"
+            "continued_bins=%u|largest_run=%u|\n", count,
             histogram->size, (sixel_timer_now() - started) * 1000.0, bits,
             completed, reduced, histogram->size - completed, long_bins,
-            fma_mask);
+            fma_mask, continued, largest_run);
     else if (trace && status == SIXEL_OK)
         fprintf(stderr, "LSXKMSOFTBINMETAL1|samples=%zu|bins=%u|wall_ms=%.6f|"
             "bits=%u|fraction_bits=%u|layout=%s|\n", count, histogram->size,
