@@ -852,18 +852,70 @@ static char const sixel_km_metal_q31_repeat_math[] =
     " return sum;\n"
     "}\n";
 
-/* Each of four lanes owns one FP64 accumulator. Every dispatch consumes
- * the next contiguous range. A buffer barrier orders the exact rounded
- * bits written by one range before the next range reads them. */
+/* In the current binade each contribution is an exact number of ULPs
+ * plus a remainder. Only a halfway remainder depends on the incoming
+ * mantissa parity. Store the integer increments for both parities.
+ * An overflowing increment is only used to reject that prefix. */
+static char const sixel_km_metal_q31_parity_math[] =
+    "static ulong2 km_q31_increments(ulong2 term, int shift) {\n"
+    " if (!any(term != 0)) return 0;\n"
+    " int top = km_q31_top(term);\n"
+    " if (shift > top+1) return 0;\n"
+    " if (top-shift >= 53) return ulong2(1ul << 53u);\n"
+    " if (shift <= 0) return ulong2(term.x << -shift);\n"
+    " ulong integral, tail, half_point;\n"
+    " if (shift > 64) {\n"
+    "  int high_shift = shift-64;\n"
+    "  integral = term.y >> high_shift;\n"
+    "  tail = (term.y & ((1ul << high_shift)-1u)) << 1u;\n"
+    "  tail |= ulong(term.x != 0);\n"
+    "  half_point = 1ul << high_shift;\n"
+    " } else if (shift == 64) {\n"
+    "  integral = term.y;\n"
+    "  tail = term.x;\n"
+    "  half_point = 1ul << 63u;\n"
+    " } else {\n"
+    "  integral = (term.x >> shift) | (term.y << (64-shift));\n"
+    "  tail = term.x & ((1ul << shift)-1u);\n"
+    "  half_point = 1ul << (shift-1);\n"
+    " }\n"
+    " if (tail != half_point) return ulong2(integral+ulong(tail>half_point));\n"
+    " return integral + ulong2(integral & 1u, (integral+1u) & 1u);\n"
+    "}\n"
+    "static ulong2 km_q31_transition(ulong sum, ulong weight, uint color,\n"
+    "                               bool fused, bool mass) {\n"
+    " int ulp = int(sum >> 52u)-1075;\n"
+    " if (mass) return km_q31_increments(\n"
+    "  ulong2(km_q31_mantissa(weight), 0), 1075-int(weight >> 52u)+ulp);\n"
+    " if (!color) return 0;\n"
+    " ulong mantissa = km_q31_mantissa(weight);\n"
+    " int fraction = 1106-int(weight >> 52u);\n"
+    " ulong2 product = km_q31_multiply(mantissa, color);\n"
+    " if (fused) return km_q31_increments(product, fraction+ulp);\n"
+    " ulong rounded = km_q31_round_product(product, km_q31_top(product),\n"
+    "                                       fraction);\n"
+    " return km_q31_increments(ulong2(km_q31_mantissa(rounded),0),\n"
+    "                          1075-int(rounded >> 52u)+ulp);\n"
+    "}\n"
+    "static ulong2 km_q31_join(ulong2 before, ulong2 after) {\n"
+    " return before + ulong2(after[before.x & 1u],\n"
+    "                        after[(before.y+1u) & 1u]);\n"
+    "}\n";
+
+/* A SIMD group processes one FP64 accumulator. Compose ordered parity
+ * transitions for the next contributions and commit only the prefix that
+ * stays inside the binade. Cross its boundary with the scalar FP64 update.
+ * Dispatch barriers carry the resulting bits into the next slice. */
 /* Accel: KMEANS-STAGED-SOFT-BINS metal-fp32 */
 static char const sixel_km_metal_q31_continued[] =
     "kernel void km_stage_q31_continue(\n"
     " device const packed_uint3 *points [[buffer(0)]],\n"
     " device uint *order [[buffer(2)]], constant uint4 &p [[buffer(3)]],\n"
     " device const ulong *values [[buffer(4)]],\n"
-    " device Q31Run *runs [[buffer(5)]], constant uint3 &pass [[buffer(6)]],\n"
-    " uint i [[thread_position_in_grid]]) {\n"
-    " if (i >= pass.z*4u) return;\n"
+    " device Q31Run *runs [[buffer(5)]], constant uint2 &pass [[buffer(6)]],\n"
+    " uint i [[threadgroup_position_in_grid]],\n"
+    " ushort lane [[thread_index_in_simdgroup]],\n"
+    " ushort lanes [[threads_per_simdgroup]]) {\n"
     " uint component = i%4u;\n"
     " device Q31Run &run = runs[i/4u];\n"
     " uint first = run.first+pass.x;\n"
@@ -873,22 +925,73 @@ static char const sixel_km_metal_q31_continued[] =
     " bool mass = component == 0u;\n"
     " uint color = mass ? 0u : component-1u;\n"
     " bool fused = (p.w & (1u << color)) != 0;\n"
-    " for (uint j = first; j < end;) {\n"
-    "  uint last = j;\n"
-    "  while (last+1u < end) {\n"
-    "   uint same = uint(values[4u*last+3u]);\n"
-    "   if (!same) break;\n"
-    "   last = min(last+same, end-1u);\n"
+    " uint j = first;\n"
+    " while (j < end) {\n"
+    "  // Color channels can stay zero for an entire mixed run.\n"
+    "  if (!sum && !mass) {\n"
+    "   uint at = j+lane;\n"
+    "   bool positive = at < end && points[values[4u*at+1u]][color];\n"
+    "   uint offset = simd_min(positive ? uint(lane) : uint(lanes));\n"
+    "   j += min(offset, end-j);\n"
+    "   if (offset == lanes) continue;\n"
     "  }\n"
-    "  ulong weight = values[4u*j];\n"
-    "  uint sample = mass ? 0u : uint3(points[values[4u*j+1u]])[color];\n"
-    "  sum = km_q31_repeat(sum, weight, sample, fused, mass, last-j+1u);\n"
-    "  j = last+1u;\n"
+    "  // Keep the cheap constant-input recurrence for identical runs.\n"
+    "  uint last = j;\n"
+    "  if (lane == 0u) {\n"
+    "   while (last+1u < end) {\n"
+    "    uint same = uint(values[4u*last+3u]);\n"
+    "    if (!same) break;\n"
+    "    last = min(last+same, end-1u);\n"
+    "   }\n"
+    "  }\n"
+    "  last = simd_broadcast_first(last);\n"
+    "  if (last > j || !sum) {\n"
+    "   if (lane == 0u) {\n"
+    "    ulong w = values[4u*j];\n"
+    "    uint c = mass ? 0u : uint3(points[values[4u*j+1u]])[color];\n"
+    "    sum = km_q31_repeat(sum, w, c, fused, mass, last-j+1u);\n"
+    "   }\n"
+    "   sum = as_type<ulong>(simd_broadcast_first(as_type<uint2>(sum)));\n"
+    "   j = last+1u;\n"
+    "   continue;\n"
+    "  }\n"
+    "  uint block = min(uint(lanes), end-j);\n"
+    "  ulong2 delta = 0;\n"
+    "  if (lane < block) {\n"
+    "   uint at = j+lane;\n"
+    "   ulong w = values[4u*at];\n"
+    "   uint c = mass ? 0u : uint3(points[values[4u*at+1u]])[color];\n"
+    "   delta = km_q31_transition(sum, w, c, fused, mass);\n"
+    "  }\n"
+    "  for (ushort n = 1; n < lanes; n *= 2) {\n"
+    "   uint4 previous = simd_shuffle_up(as_type<uint4>(delta), n);\n"
+    "   ulong2 before = as_type<ulong2>(previous);\n"
+    "   if (lane >= n) delta = km_q31_join(before, delta);\n"
+    "  }\n"
+    "  ulong amount = delta[sum & 1u];\n"
+    "  ulong room = 0xffffffffffffful-(sum & 0xffffffffffffful);\n"
+    "  uint used = simd_max(lane < block && amount <= room ? lane+1u : 0u);\n"
+    "  if (used) {\n"
+    "   uint2 chosen = simd_shuffle(as_type<uint2>(amount), ushort(used-1u));\n"
+    "   sum += as_type<ulong>(chosen);\n"
+    "   j += used;\n"
+    "  }\n"
+    "  if (used < block) {\n"
+    "   if (lane == 0u) {\n"
+    "    ulong w = values[4u*j];\n"
+    "    uint c = mass ? 0u : uint3(points[values[4u*j+1u]])[color];\n"
+    "    sum = km_q31_step(sum, w, c, fused, mass);\n"
+    "   }\n"
+    "   sum = as_type<ulong>(simd_broadcast_first(as_type<uint2>(sum)));\n"
+    "   ++j;\n"
+    "  }\n"
     " }\n"
-    " run.sums[component] = sum;\n"
-    " if (end == run.end && component == 0u) {\n"
-    "  order[run.placement-1u] = i/4u+1u;\n"
-    "  order[run.placement] |= 0xf0000000u;\n"
+    " if (lane == 0u) {\n"
+    "  run.sums[component] = sum;\n"
+    "  if (end == run.end && component == 0u) {\n"
+    "   order[run.placement-1u] = i/4u+1u;\n"
+    "   order[run.placement] |= 0xf0000000u;\n"
+    "  }\n"
     " }\n"
     "}\n";
 
@@ -1191,6 +1294,7 @@ sixel_km_metal_prepare_soft(int sparse, int q31)
             [source appendString:@(sixel_km_metal_q31_ordered)];
             [source appendString:@(sixel_km_metal_q31_repeats)];
             [source appendString:@(sixel_km_metal_q31_repeat_math)];
+            [source appendString:@(sixel_km_metal_q31_parity_math)];
             [source appendString:@(sixel_km_metal_q31_continued)];
         } else {
             [source appendString:@(sixel_km_metal_soft_sparse)];
@@ -1535,8 +1639,8 @@ sixel_km_metal_resume_q31(id<MTLBuffer> input, id<MTLBuffer> bins,
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> encoder;
     id<MTLComputePipelineState> pipeline;
-    NSUInteger width, groups;
-    uint32_t pass[4];
+    NSUInteger width;
+    uint32_t pass[2];
 
     command = [sixel_km_metal_queue commandBuffer];
     encoder = [command computeCommandEncoder];
@@ -1544,7 +1648,6 @@ sixel_km_metal_resume_q31(id<MTLBuffer> input, id<MTLBuffer> bins,
         return 0;
     pipeline = sixel_km_metal_q31_pipelines.resume;
     width = pipeline.threadExecutionWidth;
-    groups = (run_count * 4u + width - 1u) / width;
     [encoder setBuffer:input offset:0 atIndex:0];
     [encoder setBuffer:order offset:0 atIndex:2];
     [encoder setBytes:params length:4u * sizeof(*params) atIndex:3];
@@ -1555,12 +1658,10 @@ sixel_km_metal_resume_q31(id<MTLBuffer> input, id<MTLBuffer> bins,
              threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
     [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
     [encoder setComputePipelineState:pipeline];
-    pass[2] = run_count;
-    pass[3] = 0u;
     for (pass[0] = 0u; pass[0] < longest; pass[0] = pass[1]) {
         pass[1] = pass[0] + 4096u;
         [encoder setBytes:pass length:sizeof(pass) atIndex:6];
-        [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+        [encoder dispatchThreadgroups:MTLSizeMake(run_count * 4u, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(width, 1, 1)];
         [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
     }

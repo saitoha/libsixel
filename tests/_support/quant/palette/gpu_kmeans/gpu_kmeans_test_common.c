@@ -30,6 +30,8 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
     double *samples, *sample, mapped[3];
     double const scale[3] = {255.0, 255.0, 255.0};
     double const offset[3] = {0.0, 0.0, 0.0};
+    unsigned int const mixed[3][3] = {{13u, 29u, 0u}, {14u, 30u, 0u},
+                                     {12u, 28u, 0u}};
     uint32_t state;
     unsigned int i, c, bits, slot;
     int result;
@@ -69,6 +71,10 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
         sample[1] = i <= 256u ? (float)(29.0 / 255.0) : (float)(173.0 / 255.0);
         sample[2] = i <= 256u ? (float)(41.0 / 255.0) : (float)(131.0 / 255.0);
     }
+    /* Interleave nearby colors in one long bin, including a zero channel. */
+    for (; i <= 8706u; ++i)
+        for (c = 0u; c < 3u; ++c)
+            samples[3u * i + c] = (float)(mixed[i % 3u][c] / 255.0);
     samples[0] = 0.0;
     samples[1] = 1.0;
     samples[2] = (float)(1.0 / 255.0);

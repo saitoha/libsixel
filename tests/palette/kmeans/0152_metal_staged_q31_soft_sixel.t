@@ -20,16 +20,18 @@ test "$probe_status" -eq 0 || {
 }
 set -- -.float32 -L 'builtin!' -Goffload -Wsrgb -Xsrgb -Fnone -p64 -dnone \
     --lookup-policy=none -4full-frame -5soft \
-    -Qkmeans:backend=gpu:mapping=uniform:inittype=pca:binbits=8:iter=2:restarts=1 \
+    -Qkmeans:backend=gpu:mapping=uniform:inittype=pca:binbits=4:iter=2:restarts=1 \
     -_none -aoff
 set +x
-# The larger patch crosses the Metal continuation slice boundary.
+# The mixed patch shares bins across a Metal continuation slice boundary.
 input=$("${AWK:-awk}" 'BEGIN {
     print "P3\n129 129\n255"
     for (i = 0; i < 256; i++)
         print "13 29 41"
-    for (i = 0; i < 4097; i++)
-        print "220 173 131"
+    for (i = 0; i < 4097; i++) {
+        v = i % 3
+        print 13 + v, 29 + v, 0
+    }
     s = 1
     for (i = 0; i < (129 * 129 - 256 - 4097) * 3; i++) {
         s = (s * 1664525 + 1013904223) % 4294967296
