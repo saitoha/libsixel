@@ -129,6 +129,18 @@ sixel_palette_bin_recommended_capacity(size_t expected)
     return capacity;
 }
 
+size_t
+sixel_palette_bin_histogram_entry_limit(void)
+{
+    size_t max_slots, capacity;
+
+    max_slots = SIXEL_ALLOCATE_BYTES_MAX / sizeof(sixel_palette_bin_entry_t);
+    capacity = 8u;
+    while (capacity <= max_slots / 2u)
+        capacity *= 2u;
+    return capacity * 7u / 10u;
+}
+
 static int
 sixel_palette_bin_allocation_size(unsigned int capacity,
                                   size_t entry_size,

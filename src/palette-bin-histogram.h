@@ -169,6 +169,10 @@ SIXEL_INTERNAL_API void
 sixel_palette_bin_histogram_clear(
     sixel_palette_bin_histogram_t *histogram);
 
+/* Maximum occupancy at the load limit of an allocatable reference table. */
+SIXEL_INTERNAL_API size_t
+sixel_palette_bin_histogram_entry_limit(void);
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_bin_histogram_init(
     sixel_palette_bin_histogram_t *histogram,

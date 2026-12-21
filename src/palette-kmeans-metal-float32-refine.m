@@ -1730,7 +1730,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     uint32_t const *ordered, *moments, *cell;
     unsigned int bits, slots, q, used, threads, key, c;
     unsigned int completed, reduced, long_bins, continued, largest_run;
-    size_t i, contributions, key_bytes;
+    size_t i, contributions, key_bytes, occupancy_limit, occupied, bin_bytes;
     double scaled, sum[3], weight, weight_scale, sum_scale, started;
     int trace, sparse, q31, fma_mask;
     SIXELSTATUS status;
@@ -1741,15 +1741,10 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         return SIXEL_FALSE;
     slots = 1u << (3u * bits);
     sparse = bits > 6u;
-    /* Bound the two sort buffers and per-contribution result storage. */
-    if (sparse && count > (1u << 17))
-        return SIXEL_FALSE;
     contributions = count * 8u;
     key_bytes = ((contributions + 127u) & ~(size_t)127u) * 8u;
-    /* Allow the reference to handle any request that could rehash. */
-    if (((contributions < slots ? contributions : slots) + 1u) * 10u >
-            (size_t)histogram->capacity * 7u)
-        return SIXEL_FALSE;
+    occupancy_limit = (size_t)histogram->capacity * 7u / 10u;
+    occupied = contributions < slots ? contributions : slots;
 
     trace = sixel_diagnostics_trace_topic_is_enabled("kmeans_backend");
     started = trace ? sixel_timer_now() : 0.0;
@@ -1764,9 +1759,11 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
             break;
         used |= (unsigned int)scaled;
     }
-    if (i != count * 3u) {
+    /* Wide grids past the smaller fixed-point budget also use Q31. */
+    if (i != count * 3u || (sparse && count > (1u << 17))) {
         /* The device products explicitly round to nearest, ties to even. */
-        if (count > (1u << 17) || sizeof(double) != sizeof(uint64_t) ||
+        /* A single global sort needs about 230 MiB at this sample ceiling. */
+        if (count > (1u << 19) || sizeof(double) != sizeof(uint64_t) ||
                 fegetround() != FE_TONEAREST)
             return SIXEL_FALSE;
         for (; i < count * 3u; ++i) {
@@ -1781,7 +1778,10 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
             return SIXEL_FALSE;
         q31 = 1;
         sparse = 1;
+    } else if (occupied + 1u > occupancy_limit) {
+        return SIXEL_FALSE;
     }
+    bin_bytes = sparse ? contributions * 32u : (size_t)slots * 36u;
     pipelines = q31 ? &sixel_km_metal_q31_pipelines :
                       &sixel_km_metal_soft_pipelines;
     /* Use the coarsest exact denominator common to all coordinates.
@@ -1805,6 +1805,9 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         pthread_mutex_unlock(&sixel_km_metal_lock);
         if (status != SIXEL_OK)
             return SIXEL_FALSE;
+        /* The moment buffer is the largest individual Q31 allocation. */
+        if (q31 && bin_bytes > sixel_km_metal_device.maxBufferLength)
+            return SIXEL_FALSE;
         if (sparse) {
             if (!sixel_km_metal_sparse_ready(pipelines))
                 return SIXEL_FALSE;
@@ -1825,8 +1828,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
                 options:MTLResourceStorageModeShared];
         input = [sixel_km_metal_device newBufferWithLength:
             count * (q31 ? 12u : 6u) options:MTLResourceStorageModeShared];
-        bins = [sixel_km_metal_device newBufferWithLength:
-            sparse ? contributions * 32u : (size_t)slots * 36u
+        bins = [sixel_km_metal_device newBufferWithLength:bin_bytes
             options:MTLResourceStorageModeShared];
         keys = sparse ? [sixel_km_metal_device newBufferWithLength:key_bytes
             options:MTLResourceStorageModePrivate] : nil;
@@ -1894,6 +1896,16 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
             goto cleanup;
         ordered = [order contents];
         if (q31) {
+            /* When the theoretical occupancy exceeds the reference
+             * capacity, count actual first occurrences before publishing.
+             * Rehashing would change the CPU table's native order. */
+            if (occupied + 1u > occupancy_limit) {
+                occupied = 0u;
+                for (i = 1u; i <= contributions; ++i)
+                    occupied += ordered[2u * i] != 0u;
+                if (occupied + 1u > occupancy_limit)
+                    goto cleanup;
+            }
             if (ordered[0] &&
                     (ordered[0] > contributions / 1025u ||
                      ordered[1] <= 1024u || ordered[1] > count ||

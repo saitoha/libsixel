@@ -1142,6 +1142,16 @@ sixel_filter_binning_add_exact(
     return SIXEL_OK;
 }
 
+static int
+sixel_filter_binning_nominal_fp32(sixel_filter_binning_config_t const *config)
+{
+    return config->input_is_float32 &&
+        config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM &&
+        config->scale[0] == 255.0 && config->scale[1] == 255.0 &&
+        config->scale[2] == 255.0 && config->offset[0] == 0.0 &&
+        config->offset[1] == 0.0 && config->offset[2] == 0.0;
+}
+
 static SIXELSTATUS
 sixel_filter_binning_add_samples(
     sixel_palette_bin_histogram_t *histogram,
@@ -1199,11 +1209,7 @@ sixel_filter_binning_add_samples(
     }
 
 #if defined(HAVE_METAL)
-    if (config->metal_uniform && config->input_is_float32 &&
-            config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM &&
-            config->scale[0] == 255.0 && config->scale[1] == 255.0 &&
-            config->scale[2] == 255.0 && config->offset[0] == 0.0 &&
-            config->offset[1] == 0.0 && config->offset[2] == 0.0) {
+    if (config->metal_uniform && sixel_filter_binning_nominal_fp32(config)) {
         /* Nominal unit mapping preserves the accepted binary32 coordinates
          * across the reference double multiply and divide by 255. */
         status = SIXEL_FALSE;
@@ -1842,6 +1848,7 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
     sixel_palette_bin_histogram_t histogram;
     sixel_filter_exact_table_t exact_table;
     size_t expected_entries;
+    size_t limit;
     size_t source_point_count;
     double total_weight;
     int completed;
@@ -1987,6 +1994,16 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
      * here would make a small hard grid allocate in proportion to image size.
      */
     expected_entries = binning->entry_capacity_bound;
+    if (policy == SIXEL_PALETTE_BINNING_SOFT && input != NULL &&
+            state->config.quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+            sixel_filter_binning_nominal_fp32(&state->config)) {
+        /* Eight corners per sample can overestimate occupancy. Let the
+         * largest supported table admit sparse large grids. A full table
+         * still uses the ordinary capacity check and allocation error. */
+        limit = sixel_palette_bin_histogram_entry_limit();
+        if (expected_entries > limit)
+            expected_entries = limit;
+    }
     status = sixel_palette_bin_histogram_init(
         &histogram,
         expected_entries,
