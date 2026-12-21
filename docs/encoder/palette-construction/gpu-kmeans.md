@@ -34,7 +34,7 @@ Metal can also aggregate staged soft bins for nominal uniform grids with 4 throu
 
 At 4 through 6 bits, Metal uses dense cells with a ceiling of 1048576 samples. Its scratch uses 36 bytes per grid cell and 38 bytes per sample plus a four-byte status word, reaching about 47 MiB at 6 bits. At 7 and 8 bits, each sample supplies up to eight keys to the staged hard-bin tile sort and merge. Keys use the bin address, sample index and corner index. Metal reduces each occupied run and scatters the certified moments to its first contributing sample and corner. The sparse route uses about 53 MiB of Metal scratch at its ceiling of 131072 samples, independently of the grid size.
 
-When a request exceeds Q10 coordinate precision, a second sparse route accepts coordinates that are exact multiples of 2⁻³¹ in [0, 1], including binary32 RGB888 channels divided by 255. This route covers 4 through 8 bits per axis and 16384–131072 samples. The device derives the trilinear axes exactly and uses integer products to reproduce the reference binary64 rounding of the first pair of axes and the third-axis product. For singleton bins, it also rounds the three weighted color products on Metal. The CPU replays each repeated bin’s Metal-produced weights in source order using the reference FP64 update. This preserves the rounding of accumulated moments, including compiler multiply-add contraction. Both paths publish in first sample and corner order. Scratch reaches about 58 MiB at the Q31 ceiling.
+When a request exceeds Q10 coordinate precision, a second sparse route accepts coordinates that are exact multiples of 2⁻³¹ in [0, 1], including binary32 RGB888 channels divided by 255. This route covers 4 through 8 bits per axis and 16384–131072 samples. The device derives the trilinear axes exactly and uses integer products to reproduce the reference binary64 rounding of the first pair of axes and the third-axis product. For singleton bins, it also rounds the three weighted color products on Metal. A second dispatch visits each repeated bin in source sample and corner order. It emulates binary64 addition for the weight sum and tests that both fused and separate multiplication and addition produce the same FP64 result at each color update. Metal publishes the four moments when all steps agree and the run finishes within 64 contributions. If either condition fails, the CPU replays the original Metal weights in order using its reference FP64 update. Both routes preserve the first-occurrence hash insertion order. Scratch reaches about 58 MiB at the Q31 ceiling.
 
 Byte inputs, nonuniform or expanded grids, a rounding mode other than nearest-even for Q31, and coordinates requiring more than 31 fractional bits use the reference histogram. The reference path also handles requests outside the sample limits, failed Q10 sum checks, resource failures and insufficient table capacity, subject to the CPU allocation limit.
 
@@ -69,7 +69,7 @@ For sparse 7- and 8-bit soft bins, the same Apple M3 Max comparison used the pre
 
 Both sparse depths also matched the CPU reference at the 131072-sample ceiling. Separate runs with 131584 samples and a bin outside the Q10 FP64 prefix-sum bound used CPU aggregation and matched the reference FP64 objectives and SIXEL bytes.
 
-A normalized-RGB888 comparison on the same Apple M3 Max used five interleaved pairs of four-frame processes for each setting. The 256 × 256 unprofiled PPM used the same channel formula as the Q10 pattern with the result reduced modulo 256 and without replacing the first pixel. The second input was `tests/data/inputs/snake_192.png`. The encoder used the preceding soft-bin settings. CPU-stage and Metal-stage runs matched in FP64 objective and SIXEL bytes. The synthetic input had no singleton bins. For Snake at 8 bits, Metal finished 76290 of 111723 bins, with 35433 repeated bins replayed by the CPU. The measured binning phase includes upload, completion, ordered replay and publication.
+An earlier normalized-RGB888 comparison, with only singleton moments completed on Metal, used five interleaved pairs of four-frame processes for each setting. The 256 × 256 unprofiled PPM used the same channel formula as the Q10 pattern with the result reduced modulo 256 and without replacing the first pixel. The second input was `tests/data/inputs/snake_192.png`. The encoder used the preceding soft-bin settings. CPU-stage and Metal-stage runs matched in FP64 objective and SIXEL bytes. The synthetic input had no singleton bins. For Snake at 8 bits, Metal finished 76290 of 111723 bins, with 35433 repeated bins replayed by the CPU. The measured binning phase includes upload, completion, ordered replay and publication.
 
 | Frame | Soft bits per axis | First binning, CPU / Metal (ms) | Warm binning, CPU / Metal (ms) | Four-frame wall, CPU / Metal (ms) |
 | --- | ---: | ---: | ---: | ---: |
@@ -81,6 +81,19 @@ A normalized-RGB888 comparison on the same Apple M3 Max used five interleaved pa
 | Snake192 | 8 | 19.25 / 22.49 | 17.76 / 14.42 | 881 / 878 |
 
 An 8-bit run with 131072 normalized RGB888 samples also matched the CPU-stage reference. Separate runs with 131584 samples and with a native FP32 coordinate of 2⁻³² used CPU aggregation and matched the respective FP64 objectives and SIXEL bytes.
+
+The ordered reduction comparison repeated the same fixtures and settings in five interleaved sets of four-frame processes for each configuration. CPU-stage binning, the previous singleton-only Metal route, and ordered Metal reduction produced identical FP64 objectives and SIXEL bytes in every case. Times include device completion and CPU publication or replay. The repeated-bin counts show which bins the new dispatch completed and which the CPU replayed.
+
+| Frame | Soft bits per axis | Warm binning, CPU / previous Metal / ordered Metal (ms) | Repeated bins, Metal / CPU |
+| --- | ---: | ---: | ---: |
+| RGB256 | 4 | 18.09 / 12.10 / 12.80 | 2 / 4094 |
+| RGB256 | 5 | 19.57 / 14.04 / 16.00 | 1613 / 30653 |
+| RGB256 | 6 | 22.54 / 21.32 / 21.84 | 46201 / 65932 |
+| RGB256 | 7 | 30.51 / 27.55 / 22.66 | 154548 / 40272 |
+| RGB256 | 8 | 34.53 / 30.47 / 23.22 | 259087 / 0 |
+| Snake192 | 8 | 14.22 / 13.35 / 14.08 | 19344 / 16089 |
+
+Compared with the previous Metal route, warm RGB256 binning improved by 18% at 7 bits and 24% at 8 bits. The four-frame wall medians moved from 1580 to 1547 ms and from 1977 to 1955 ms, respectively. Warm binning grew by 2–14% at 4 through 6 bits and by 6% for Snake192. Compared with CPU aggregation, first-frame binning was slower for RGB256 at 4 through 6 bits and for Snake192.
 
 The separate [forced resident palette path](../execution-map/README.md#forced-resident-palette-path) also runs sampling, binning, initialization and lookup on the device. Its Metal RGB888 configuration can include Ward merging, snap and cover. Metal FP32 admits explicit `-Gforce -Qkmeans:backend=gpu:inittype=pca:binbits=B:iter=N -5hard` with adaptive-grid sampling without solid samples, uniform hard bins with `B` from 4 through 8, up to 32 restarts and 100 primary iterations per restart, 32768 sampled pixels and 256 palette colors. The 7-bit and 8-bit paths sort sample keys and compact occupied bins without a dense histogram. For multiple restarts the first uses the ordinary PCA buckets and later restarts use seeded shifts of the internal bucket boundaries. Metal scores converged centers by weighted SSE and keeps the earliest lowest-scoring candidate before Ward, snap, cover and palette application.
 
@@ -226,7 +239,7 @@ A started GPU iteration batch is drained to completion. Result adoption and pale
 | GK-0149 | Sparse Metal 7-bit soft bins preserve the CPU FP64 objective and SIXEL output. | [tests/palette/kmeans/0149_metal_staged_7bit_soft_bins_exact.t](../../../tests/palette/kmeans/0149_metal_staged_7bit_soft_bins_exact.t) |
 | GK-0150 | Sparse Metal 8-bit soft bins preserve the CPU FP64 objective and SIXEL output. | [tests/palette/kmeans/0150_metal_staged_8bit_soft_bins_exact.t](../../../tests/palette/kmeans/0150_metal_staged_8bit_soft_bins_exact.t) |
 | GK-0151 | For normalized RGB888 at 4 through 8 bits, every Metal-assisted bin matches the CPU table order, weight and FP64 moments. | [tests/palette/kmeans/0151_metal_staged_q31_soft_moments.t](../../../tests/palette/kmeans/0151_metal_staged_q31_soft_moments.t) |
-| GK-0152 | A normalized RGB888 encode with Metal singleton bins preserves the CPU FP64 objective and SIXEL output. | [tests/palette/kmeans/0152_metal_staged_q31_soft_sixel.t](../../../tests/palette/kmeans/0152_metal_staged_q31_soft_sixel.t) |
+| GK-0152 | A normalized RGB888 encode with ordered Metal reduction and long-run CPU replay preserves the CPU FP64 objective and SIXEL output. | [tests/palette/kmeans/0152_metal_staged_q31_soft_sixel.t](../../../tests/palette/kmeans/0152_metal_staged_q31_soft_sixel.t) |
 
 ### Quality regression tests
 

@@ -23,11 +23,13 @@ set -- -.float32 -L 'builtin!' -Goffload -Wsrgb -Xsrgb -Fnone -p64 -dnone \
     -Qkmeans:backend=gpu:mapping=uniform:inittype=pca:binbits=8:iter=2:restarts=1 \
     -_none -aoff
 set +x
-# Use varied RGB888 samples so singleton bins and shared bins both occur.
+# The flat patch forces a long CPU replay alongside shorter GPU runs.
 input=$("${AWK:-awk}" 'BEGIN {
     print "P3\n129 129\n255"
+    for (i = 0; i < 256; i++)
+        print "13 29 41"
     s = 1
-    for (i = 0; i < 129 * 129 * 3; i++) {
+    for (i = 0; i < (129 * 129 - 256) * 3; i++) {
         s = (s * 1664525 + 1013904223) % 4294967296
         print int(s / 16777216)
     }
@@ -63,10 +65,10 @@ trace=$(printf '%s\n' "$input" | SIXEL_TRACE_TOPIC=kmeans_backend \
     exit 0
 }
 case "$trace" in
-    *'LSXKMSOFTBINQ31METAL1|samples=16641|'*'|bits=8|device_bins='[1-9]*) true ;;
+    *'LSXKMSOFTBINQ31METAL1|samples=16641|'*'|ordered_bins='[1-9]*'|replayed_bins='[1-9]*) true ;;
     *) false ;;
 esac || {
-    printf '%s\n' 'not ok 1 - Metal did not publish normalized RGB888 singleton bins'
+    printf '%s\n' 'not ok 1 - expected both Metal reduction and CPU replay'
     printf '%s\n' "$trace" >&2
     exit 0
 }
