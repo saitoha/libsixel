@@ -282,6 +282,11 @@ sixel_palette_bin_histogram_insert_moments(
     ++histogram->size;
 }
 
+#if defined(HAVE_METAL) && defined(__clang__)
+/* Keep the CPU reference and the contraction probe on the same compiled
+ * update, even when their callers are optimized together. */
+__attribute__((noinline))
+#endif
 void
 sixel_palette_bin_histogram_add_bounded(
     sixel_palette_bin_histogram_t *histogram,
@@ -307,6 +312,45 @@ sixel_palette_bin_histogram_add_bounded(
     sum[1] += sample[1] * weight;
     sum[2] += sample[2] * weight;
 }
+
+#if defined(HAVE_METAL)
+int
+sixel_palette_bin_histogram_fma_mask(void)
+{
+#if defined(__clang__) && !defined(__FAST_MATH__)
+    sixel_palette_bin_entry_t entry;
+    sixel_palette_bin_histogram_t histogram;
+    volatile double operands[] = {0x1.ffffffcp-2, 0x1.0000002p-1, 0x1.8p-54};
+    double sample[3], weight;
+    unsigned int c, mask;
+
+    /* The exact product lies halfway below 1/4. A separate product rounds
+     * to 1/4, making the final add round up at its halfway point. Fusing
+     * the product and sum leaves the result one binary64 step lower. */
+    entry.key = 0u;
+    entry.weight = 1.0;
+    memset(&histogram, 0, sizeof(histogram));
+    histogram.entries = &entry;
+    histogram.capacity = histogram.size = 1u;
+    for (c = 0u; c < 3u; ++c) {
+        sample[c] = operands[0];
+        entry.sum[c] = operands[2];
+    }
+    weight = operands[1];
+    sixel_palette_bin_histogram_add_bounded(&histogram, 0u, weight, sample);
+    mask = 0u;
+    for (c = 0u; c < 3u; ++c) {
+        if (entry.sum[c] == 0x1.0000000000001p-2)
+            mask |= 1u << c;
+        else if (entry.sum[c] != 0x1.0000000000002p-2)
+            return -1;
+    }
+    return (int)mask;
+#else
+    return -1;
+#endif
+}
+#endif
 
 static SIXELSTATUS
 sixel_palette_bin_histogram_add(

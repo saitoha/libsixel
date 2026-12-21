@@ -62,6 +62,13 @@ sixel_palette_bin_histogram_add_bounded(
     sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
     double const sample[3]);
 
+#if defined(HAVE_METAL)
+/* Probe the reference CPU update. Bits 0 through 2 identify fused color
+ * updates. A negative value means it cannot be reproduced on Metal. */
+SIXEL_INTERNAL_API int
+sixel_palette_bin_histogram_fma_mask(void);
+#endif
+
 /* A frame-local refinement of the nominal hard grid. Each occupied interval
  * keeps at least one address; only empty intervals donate addresses. Thus a
  * sparse highlight can never be merged into a dark interval by adaptation.

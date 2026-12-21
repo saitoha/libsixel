@@ -62,6 +62,13 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
             sample[c] = (float)((double)(state >> 24u) / 255.0);
         }
     }
+    /* Keep runs on either side of the bounded serial Metal reducer. */
+    for (i = 1u; i <= 1792u; ++i) {
+        sample = samples + 3u * i;
+        sample[0] = i <= 256u ? (float)(13.0 / 255.0) : (float)(220.0 / 255.0);
+        sample[1] = i <= 256u ? (float)(29.0 / 255.0) : (float)(173.0 / 255.0);
+        sample[2] = i <= 256u ? (float)(41.0 / 255.0) : (float)(131.0 / 255.0);
+    }
     samples[0] = 0.0;
     samples[1] = 1.0;
     samples[2] = (float)(1.0 / 255.0);
