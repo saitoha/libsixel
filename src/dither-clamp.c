@@ -33,11 +33,12 @@
 #include <string.h>
 #include "dither-clamp.h"
 
-SIXELSTATUS
-sixel_dither_clamp_init(sixel_dither_clamp_t *clamp,
+static SIXELSTATUS
+sixel_dither_clamp_init_source(sixel_dither_clamp_t *clamp,
                         float const *pixels, int width, int height,
                         int depth, int pixelformat, int policy,
-                        double threshold, sixel_allocator_t *allocator)
+                        double threshold, sixel_allocator_t *allocator,
+                        int borrowed)
 {
     size_t count;
     size_t index;
@@ -79,11 +80,17 @@ sixel_dither_clamp_init(sixel_dither_clamp_t *clamp,
     if (clamp->policy == SIXEL_DITHER_CLAMP_NONE) {
         return SIXEL_OK;
     }
-    clamp->source = sixel_allocator_malloc(allocator, count * sizeof(float));
-    if (clamp->source == NULL) {
-        return SIXEL_BAD_ALLOCATION;
+    clamp->source = pixels;
+    if (!borrowed) {
+        clamp->snapshot = sixel_allocator_malloc(allocator,
+                                                  count * sizeof(float));
+        if (clamp->snapshot == NULL) {
+            clamp->source = NULL;
+            return SIXEL_BAD_ALLOCATION;
+        }
+        memcpy(clamp->snapshot, pixels, count * sizeof(float));
+        clamp->source = clamp->snapshot;
     }
-    memcpy(clamp->source, pixels, count * sizeof(float));
     for (n = 0; n < depth; ++n) {
         margin = clamp->policy == SIXEL_DITHER_CLAMP_SOFT
             ? (clamp->threshold - 1.0)
@@ -101,13 +108,32 @@ sixel_dither_clamp_init(sixel_dither_clamp_t *clamp,
     return SIXEL_OK;
 }
 
+SIXELSTATUS
+sixel_dither_clamp_init(sixel_dither_clamp_t *clamp,
+    float const *pixels, int width, int height, int depth, int pixelformat,
+    int policy, double threshold, sixel_allocator_t *allocator)
+{
+    return sixel_dither_clamp_init_source(clamp, pixels, width, height, depth,
+        pixelformat, policy, threshold, allocator, 0);
+}
+
+SIXELSTATUS
+sixel_dither_clamp_init_borrowed(sixel_dither_clamp_t *clamp,
+    float const *pixels, int width, int height, int depth, int pixelformat,
+    int policy, double threshold)
+{
+    return sixel_dither_clamp_init_source(clamp, pixels, width, height, depth,
+        pixelformat, policy, threshold, NULL, 1);
+}
+
 void
 sixel_dither_clamp_finish(sixel_dither_clamp_t *clamp)
 {
-    if (clamp->source != NULL) {
-        sixel_allocator_free(clamp->allocator, clamp->source);
-        clamp->source = NULL;
+    if (clamp->snapshot != NULL) {
+        sixel_allocator_free(clamp->allocator, clamp->snapshot);
+        clamp->snapshot = NULL;
     }
+    clamp->source = NULL;
 }
 
 SIXELSTATUS

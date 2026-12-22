@@ -169,6 +169,8 @@ clamp_test_kernel(int method)
     void *object;
     float pixels[12] = { .99f, .99f, .99f, .99f, .99f, .99f };
     float seen[12];
+    float original[12], expected_seen[12];
+    sixel_index_t expected_result[4];
     double grid[4] = { .95, 1.1, .603125, .7669921875 };
     double expected[3] = { 1.1, 1.1, 1.1 };
     double threshold;
@@ -264,6 +266,8 @@ clamp_test_kernel(int method)
     request.palette = palette;
     request.result = result;
     request.lookup_policy = &lookup.base;
+    if (spatial)
+        memcpy(original, pixels, sizeof(original));
     status = policy->vtbl->apply(policy, &request);
     ok = SIXEL_SUCCEEDED(status) && calls == (spatial ? 4 : 2);
     if (spatial) {
@@ -282,6 +286,19 @@ clamp_test_kernel(int method)
                     method, n, (double)last[n], expected[n]);
             ok = 0;
         }
+    }
+    if (spatial && ok) {
+        /* The read-only rows must deliver the same FP32 lookup queries. */
+        memcpy(expected_seen, seen, sizeof(seen));
+        memcpy(expected_result, result, sizeof(result));
+        memcpy(pixels, original, sizeof(pixels));
+        calls = 0;
+        status = sixel_dither_policy_fs_float32_apply_readonly(policy,
+                                                               &request);
+        ok = SIXEL_SUCCEEDED(status) && calls == 4 &&
+            memcmp(pixels, original, sizeof(pixels)) == 0 &&
+            memcmp(seen, expected_seen, sizeof(seen)) == 0 &&
+            memcmp(result, expected_result, sizeof(result)) == 0;
     }
 end:
     if (policy != NULL) {

@@ -138,24 +138,13 @@ sixel_dither_perturb_float(sixel_dither_perturb_t const *context,
 }
 
 static void
-fs_error_diffuse_float_float32(float *data,
-                    int pos,
-                    int depth,
-                    float error,
-                    float numerator,
-                    int denominator,
-                    int pixelformat,
-                    int channel_index)
+fs_error_diffuse_float_float32(float *channel, float error, float weight)
 {
-    float *channel;
     float delta;
 
-    channel = data + ((size_t)pos * (size_t)depth);
-    delta = error * ((float)numerator / (float)denominator);
+    delta = error * weight;
     *channel += delta;
     /* Limiting happens once before lookup, after all incoming taps. */
-    (void)pixelformat;
-    (void)channel_index;
 }
 
 static void
@@ -181,142 +170,40 @@ fs_sixel_dither_scanline_params_fixed_float32(int serpentine,
 }
 
 static void
-fs_diffuse_fs_float_float32(float *data,
-                 int width,
-                 int height,
-                 int x,
-                 int y,
-                 int depth,
-                 float error,
-                 int direction,
-                 int pixelformat,
-                 int channel_index,
-                 int absolute_y,
-                 sixel_dither_perturb_t const *perturb)
+fs_diffuse_fs_float_float32(float *row, float *next, int width, int x,
+    int depth, float error, int step, int absolute_y,
+    sixel_dither_perturb_t const *perturb)
 {
-    int pos;
-    int forward;
-    float weights[4];
-    int step;
+    float weights[4] = {7.0f / 16.0f, 3.0f / 16.0f,
+                        5.0f / 16.0f, 1.0f / 16.0f};
+    int ahead, behind;
 
-    pos = y * width + x;
-    forward = direction >= 0;
-
-    if (perturb->enabled) {
+    ahead = x + step;
+    behind = x - step;
+    if (perturb->enabled)
         sixel_dither_perturb_float(perturb, x, absolute_y, weights);
-        step = forward ? 1 : -1;
-        if (x + step >= 0 && x + step < width) {
-            fs_error_diffuse_float_float32(data, pos + step, depth, error,
-                                  weights[0], 1, pixelformat, channel_index);
-        }
-        if (y < height - 1) {
-            if (x - step >= 0 && x - step < width) {
-                fs_error_diffuse_float_float32(data, pos + width - step,
-                                      depth, error, weights[1], 1,
-                                      pixelformat, channel_index);
-            }
-            fs_error_diffuse_float_float32(data, pos + width, depth, error,
-                                  weights[2], 1, pixelformat, channel_index);
-            if (x + step >= 0 && x + step < width) {
-                fs_error_diffuse_float_float32(data, pos + width + step,
-                                      depth, error, weights[3], 1,
-                                      pixelformat, channel_index);
-            }
-        }
-        return;
-    }
-    /* Preserve the original constants and arithmetic when disabled. */
 
-    if (forward) {
-        if (x < width - 1) {
-            fs_error_diffuse_float_float32(data,
-                                pos + 1,
-                                depth,
-                                error,
-                                7,
-                                16,
-                                pixelformat,
-                                channel_index);
-        }
-        if (y < height - 1) {
-            if (x > 0) {
-                fs_error_diffuse_float_float32(data,
-                                    pos + width - 1,
-                                    depth,
-                                    error,
-                                    3,
-                                    16,
-                                    pixelformat,
-                                    channel_index);
-            }
-            fs_error_diffuse_float_float32(data,
-                                pos + width,
-                                depth,
-                                error,
-                                5,
-                                16,
-                                pixelformat,
-                                channel_index);
-            if (x < width - 1) {
-                fs_error_diffuse_float_float32(data,
-                                    pos + width + 1,
-                                    depth,
-                                    error,
-                                    1,
-                                    16,
-                                    pixelformat,
-                                    channel_index);
-            }
-        }
-    } else {
-        if (x > 0) {
-            fs_error_diffuse_float_float32(data,
-                                pos - 1,
-                                depth,
-                                error,
-                                7,
-                                16,
-                                pixelformat,
-                                channel_index);
-        }
-        if (y < height - 1) {
-            if (x < width - 1) {
-                fs_error_diffuse_float_float32(data,
-                                    pos + width + 1,
-                                    depth,
-                                    error,
-                                    3,
-                                    16,
-                                    pixelformat,
-                                    channel_index);
-            }
-            fs_error_diffuse_float_float32(data,
-                                pos + width,
-                                depth,
-                                error,
-                                5,
-                                16,
-                                pixelformat,
-                                channel_index);
-            if (x > 0) {
-                fs_error_diffuse_float_float32(data,
-                                    pos + width - 1,
-                                    depth,
-                                    error,
-                                    1,
-                                    16,
-                                    pixelformat,
-                                    channel_index);
-            }
-        }
+    /* Keep the stencil order and round each tap into its working sample. */
+    if (ahead >= 0 && ahead < width)
+        fs_error_diffuse_float_float32(row + (size_t)ahead * depth, error,
+                                        weights[0]);
+    if (next != NULL) {
+        if (behind >= 0 && behind < width)
+            fs_error_diffuse_float_float32(next + (size_t)behind * depth,
+                                            error, weights[1]);
+        fs_error_diffuse_float_float32(next + (size_t)x * depth, error,
+                                        weights[2]);
+        if (ahead >= 0 && ahead < width)
+            fs_error_diffuse_float_float32(next + (size_t)ahead * depth,
+                                            error, weights[3]);
     }
 }
 
 static SIXELSTATUS
 sixel_dither_apply_fs_float32(
     sixel_dither_t *dither,
-    sixel_dither_policy_fs_context_t_float32 *context
-    )
+    sixel_dither_policy_fs_context_t_float32 *context,
+    float *rows)
 {
     int lookup_hint;
     SIXELSTATUS status;
@@ -335,8 +222,8 @@ sixel_dither_apply_fs_float32(
     int x;
     float const *target_offset;
     int pos;
-    size_t base;
-    float *source_pixel;
+    size_t row_samples, row_bytes;
+    float *row, *next, *source_pixel;
     float working_float[SIXEL_MAX_CHANNELS] = { 0.0f };
     int color_index;
     int output_index;
@@ -403,8 +290,25 @@ sixel_dither_apply_fs_float32(
         have_palette_float = 0;
     }
 
+    row_samples = (size_t)context->width * (size_t)context->depth;
+    row_bytes = row_samples * sizeof(float);
+    if (rows != NULL)
+        memcpy(rows, data, row_bytes);
     lookup_hint = -1;
     for (y = 0; y < context->height; ++y) {
+        if (rows != NULL) {
+            /* Load row y+1 before receiving its first tap. Row y already
+             * carries every rounded tap from the preceding iteration. */
+            row = rows + (size_t)(y & 1) * row_samples;
+            next = NULL;
+            if (y + 1 < context->height) {
+                next = rows + (size_t)((y + 1) & 1) * row_samples;
+                memcpy(next, data + (size_t)(y + 1) * row_samples, row_bytes);
+            }
+        } else {
+            row = data + (size_t)y * row_samples;
+            next = y + 1 < context->height ? row + row_samples : NULL;
+        }
         absolute_y = context->band_origin + y;
         fs_sixel_dither_scanline_params_fixed_float32(
             serpentine, absolute_y, context->width,
@@ -413,7 +317,6 @@ sixel_dither_apply_fs_float32(
             pos = y * context->width + x;
             target_offset = sixel_dither_target_offset_at(
                 dither, x, absolute_y, context->width);
-            base = (size_t)pos * (size_t)context->depth;
             is_transparent = 0;
             if (use_transparent_fence && absolute_y >= 0) {
                 absolute_index = (size_t)absolute_y
@@ -431,7 +334,7 @@ sixel_dither_apply_fs_float32(
                 continue;
             }
 
-            source_pixel = data + base;
+            source_pixel = row + (size_t)x * (size_t)context->depth;
             for (n = 0; n < context->depth; ++n) {
                 working_float[n] = source_pixel[n];
                 if (!isfinite(working_float[n])) {
@@ -510,18 +413,10 @@ sixel_dither_apply_fs_float32(
                     return SIXEL_BAD_INPUT;
                 }
                 source_pixel[n] = palette_value_float;
-                fs_diffuse_fs_float_float32(data + (size_t)n,
-                          context->width,
-                          context->height,
-                          x,
-                          y,
-                          context->depth,
-                          error,
-                          direction,
-                          context->pixelformat,
-                          n,
-                          absolute_y,
-                          &context->perturb);
+                fs_diffuse_fs_float_float32(row + n,
+                    next != NULL ? next + n : NULL, context->width, x,
+                    context->depth, error, direction, absolute_y,
+                    &context->perturb);
             }
         }
         if (absolute_y >= context->output_start) {
@@ -720,13 +615,16 @@ sixel_dither_policy_fs_build_context_float32(
 }
 
 static SIXELSTATUS
-sixel_dither_policy_fs_apply_float32(
+sixel_dither_policy_fs_apply_float32_impl(
     sixel_dither_policy_interface_t *policy,
-    sixel_dither_policy_apply_request_t const *request)
+    sixel_dither_policy_apply_request_t const *request,
+    int readonly)
 {
     SIXELSTATUS status;
     sixel_dither_policy_effective_t effective;
     sixel_dither_policy_fs_context_t_float32 context;
+    float *rows;
+    size_t row_bytes;
 
     status = SIXEL_FALSE;
     memset(&effective, 0, sizeof(effective));
@@ -747,18 +645,50 @@ sixel_dither_policy_fs_apply_float32(
     if (effective.dither == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    status = sixel_dither_clamp_init(
-        &context.clamp, context.pixels_float, context.width, context.height,
-        context.depth, context.pixelformat, effective.dither->clamp_policy,
-        effective.dither->clamp_threshold, effective.dither->allocator);
-    if (SIXEL_FAILED(status)) {
-        return status;
+    rows = NULL;
+    if (readonly) {
+        status = sixel_dither_clamp_init_borrowed(
+            &context.clamp, context.pixels_float, context.width,
+            context.height, context.depth, context.pixelformat,
+            effective.dither->clamp_policy, effective.dither->clamp_threshold);
+        if (SIXEL_FAILED(status))
+            return status;
+        row_bytes = (size_t)context.width * context.depth * sizeof(float);
+        rows = sixel_allocator_malloc(effective.dither->allocator,
+            context.height > 1 ? 2u * row_bytes : row_bytes);
+        if (rows == NULL) {
+            sixel_dither_clamp_finish(&context.clamp);
+            return SIXEL_BAD_ALLOCATION;
+        }
+    } else {
+        status = sixel_dither_clamp_init(
+            &context.clamp, context.pixels_float, context.width,
+            context.height, context.depth, context.pixelformat,
+            effective.dither->clamp_policy, effective.dither->clamp_threshold,
+            effective.dither->allocator);
+        if (SIXEL_FAILED(status))
+            return status;
     }
-    status = sixel_dither_apply_fs_float32(
-        effective.dither,
-        &context);
+    status = sixel_dither_apply_fs_float32(effective.dither, &context, rows);
+    sixel_allocator_free(effective.dither->allocator, rows);
     sixel_dither_clamp_finish(&context.clamp);
     return status;
+}
+
+SIXELSTATUS
+sixel_dither_policy_fs_float32_apply_readonly(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_fs_apply_float32_impl(policy, request, 1);
+}
+
+static SIXELSTATUS
+sixel_dither_policy_fs_apply_float32(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_fs_apply_float32_impl(policy, request, 0);
 }
 
 static sixel_dither_policy_supports_parallel_result_t

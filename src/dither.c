@@ -49,6 +49,7 @@
 #include "target-color.h"
 #include "dither-policy-private.h"
 #include "dither-policy-none-cpu-float32.h"
+#include "dither-policy-fs-cpu-float32.h"
 #include "cms.h"
 #include "palette-common-snap.h"
 #include "palette-factory.h"
@@ -850,10 +851,15 @@ sixel_dither_apply_cpu_policy(sixel_dither_t const *dither,
     sixel_dither_policy_apply_request_t const *request)
 {
     if (dither->pipeline_readonly_pixels) {
-        if (pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
-                dither->method_for_diffuse != SIXEL_DIFFUSE_NONE)
+        if (pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32)
             return SIXEL_LOGIC_ERROR;
-        return sixel_dither_policy_none_float32_apply_readonly(policy, request);
+        if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS)
+            return sixel_dither_policy_fs_float32_apply_readonly(policy,
+                                                                request);
+        if (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE)
+            return sixel_dither_policy_none_float32_apply_readonly(policy,
+                                                                  request);
+        return SIXEL_LOGIC_ERROR;
     }
     return policy->vtbl->apply(policy, request);
 }
@@ -972,7 +978,7 @@ sixel_dither_parallel_worker(sixel_thread_pool_job_t job,
     offset = (size_t)in0 * plan->row_bytes;
     copy = NULL;
     source = plan->pixels + offset;
-    if (plan->overlap > 0) {
+    if (plan->overlap > 0 && !plan->dither->pipeline_readonly_pixels) {
         copy = (unsigned char *)malloc(required);
         if (copy == NULL) {
             return SIXEL_BAD_ALLOCATION;
@@ -5429,8 +5435,10 @@ sixel_dither_apply_palette(
         plan.width = width;
         plan.height = height;
         plan.band_height = adjusted_height;
-        /* No diffusion or burn-in is needed for borrowed exhaustive lookup. */
-        plan.overlap = dither->pipeline_readonly_pixels ? 0 : adjusted_overlap;
+        /* Keep the existing warm-up rows when FS borrows the source. */
+        plan.overlap = dither->pipeline_readonly_pixels &&
+            dither->method_for_diffuse == SIXEL_DIFFUSE_NONE
+            ? 0 : adjusted_overlap;
         plan.method_for_scan = method_for_scan;
         plan.lut_policy = dither->lut_policy;
         plan.lookup_shared_instance_enabled = shared_lut;

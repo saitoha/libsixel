@@ -13411,15 +13411,18 @@ sixel_encoder_output_without_macro(
         metal_input = sixel_frame_metal_pixels(frame,
             sixel_frame_get_pixels(frame)) != NULL;
     }
-    /* Native K-means uses CPU palette application. Exhaustive lookup with
-     * no dither needs only the source triplets and the destination indexes. */
+    /* Native K-means uses CPU palette application. The read-only FS path
+     * keeps corrected samples in rows and clamps against the source. */
     lookup_none_readonly = !borrowed && !metal_input &&
         pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
         frame_colorspace == SIXEL_COLORSPACE_SRGB &&
         dither->use_rgb101_palette && !dither->apply_8bit &&
         dither->gpu_policy == SIXEL_GPU_POLICY_OFF &&
         dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
-        dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+        (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
+         (dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+          encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
+          !dither->diffuse_on_gpu)) &&
         dither->keycolor < 0 && sixel_encoder_gpu_kmeans(encoder) &&
         !encoder->sixdelta_enabled && !encoder->residual_enabled &&
         !sixel_encoder_refresh_enabled(encoder) &&
@@ -13591,7 +13594,15 @@ sixel_encoder_output_without_macro(
     if (status != SIXEL_OK) {
         goto end;
     }
-    if (lookup_none_readonly) {
+    if (lookup_none_readonly &&
+            dither->method_for_diffuse == SIXEL_DIFFUSE_FS) {
+        sixel_trace_topic_message("dither_contract",
+            "LSXFP32APPLY1|backend=cpu|lookup=none|input=shared|"
+            "frame_copy_bytes=0|dither=fs|work_bytes_per_band=%"
+            SIXEL_PRI_SIZE "|width=%d|height=%d",
+            SIXEL_PRINTF_SIZE((size_t)width * 3u * sizeof(float) *
+                (height > 1 ? 2u : 1u)), width, height);
+    } else if (lookup_none_readonly) {
         sixel_trace_topic_message("dither_contract",
             "LSXFP32APPLY1|backend=cpu|lookup=none|input=shared|"
             "input_copy_bytes=0|width=%d|height=%d", width, height);
