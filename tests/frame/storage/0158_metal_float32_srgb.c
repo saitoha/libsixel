@@ -53,7 +53,7 @@ test_frame_metal_float32_srgb(int argc, char **argv)
             sixel_frame_convert_pixels(cpu, SIXEL_PIXELFORMAT_RGBFLOAT32,
                                        SIXEL_COLORSPACE_SRGB) != SIXEL_OK ||
             sixel_frame_view_profile_rgb(source, NULL, &work) != SIXEL_OK ||
-            sixel_frame_convert_metal_srgb(work) != SIXEL_OK ||
+            sixel_frame_convert_metal_srgb(work, 0) != SIXEL_OK ||
             sixel_frame_get_colorspace(work) != SIXEL_COLORSPACE_SRGB ||
             !sixel_frame_has_metal_linear_srgb(source) ||
             memcmp(sixel_frame_get_pixels(source), original,
@@ -79,7 +79,7 @@ test_frame_metal_float32_srgb(int argc, char **argv)
     memcpy(original + INVALID_CHANNEL, &bits, sizeof(bits));
     memcpy(sixel_frame_get_pixels(source), original, sizeof(original));
     if (sixel_frame_view_profile_rgb(source, NULL, &work) != SIXEL_OK ||
-            sixel_frame_convert_metal_srgb(work) == SIXEL_OK ||
+            sixel_frame_convert_metal_srgb(work, 0) == SIXEL_OK ||
             !sixel_frame_has_metal_linear_srgb(work) ||
             sixel_frame_get_pixels(work) != sixel_frame_get_pixels(source))
         goto end;

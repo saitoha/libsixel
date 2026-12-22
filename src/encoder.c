@@ -6490,7 +6490,7 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
                                               &gamma);
         if (status != SIXEL_OK)
             goto end;
-        status = sixel_frame_convert_metal_srgb(gamma);
+        status = sixel_frame_convert_metal_srgb(gamma, 0);
         if (status != SIXEL_OK)
             goto end;
         status = sixel_encoder_run_palette_metal_float32(gamma, &grid,
@@ -7530,6 +7530,10 @@ sixel_encode_dag_node_preplan(sixel_encode_dag_context_t *context)
     context->resize_config.method_for_resampling =
         context->encoder->method_for_resampling;
     context->colors_config.gpu_policy = context->encoder->gpu_policy;
+    context->colors_config.allow_large_srgb_frame =
+        context->encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+        context->encoder->palette_binning_override &&
+        context->encoder->palette_binning_policy == SIXEL_PALETTE_BINNING_SOFT;
 
     height = sixel_frame_get_height(context->frame);
     if (height < 0) {
@@ -15072,6 +15076,7 @@ sixel_encoder_prepare_repair(sixel_encoder_t *encoder,
     colors.target_layout = SIXEL_PIXELFORMAT_RGBFLOAT32;
     colors.target_colorspace = encoder->working->space;
     colors.gpu_policy = SIXEL_GPU_POLICY_OFF;
+    colors.allow_large_srgb_frame = 0;
     status = sixel_filter_colors_convert(&colors, context.frame, NULL);
     if (SIXEL_FAILED(status)) {
         goto end;

@@ -84,7 +84,8 @@ SIXEL_INTERNAL_API int
 sixel_frame_has_metal_linear_srgb(sixel_frame_t const *frame);
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_metal_srgb(sixel_frame_t *frame);
+sixel_frame_convert_metal_srgb(sixel_frame_t *frame,
+                               int allow_large_srgb_frame);
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space);

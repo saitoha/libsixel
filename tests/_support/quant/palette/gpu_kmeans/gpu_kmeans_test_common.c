@@ -48,7 +48,9 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
         count = 1920u * 1080u;
     if (argc == 2 && strcmp(argv[1], "4k") == 0)
         count = 3840u * 2160u;
-    native_fp32 = count == 3840u * 2160u;
+    if (argc == 2 && strcmp(argv[1], "8k") == 0)
+        count = 7680u * 4320u;
+    native_fp32 = count >= 3840u * 2160u;
     batched = count > 16385u;
     status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
     if (SIXEL_FAILED(status))
@@ -56,7 +58,9 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
     sixel_palette_bin_histogram_clear(&cpu);
     sixel_palette_bin_histogram_clear(&metal);
     samples = NULL;
-    fp32 = sixel_allocator_malloc(allocator, count * 3u * sizeof(float));
+    /* Fixture storage intentionally exceeds the allocator's single-buffer
+     * limit at 8K. The production path borrows a prepared working frame. */
+    fp32 = malloc(count * 3u * sizeof(float));
     result = EXIT_FAILURE;
     if (fp32 == NULL)
         goto cleanup;
@@ -97,6 +101,13 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
      * Its products must be rounded against the carried FP64 accumulators. */
     if (count == 524289u)
         memcpy(fp32 + 3u * (count - 1u), fp32 + 3u, 3u * sizeof(float));
+    if (count == 7680u * 4320u) {
+        /* Reserve new corner keys in the last, partial batch. */
+        pixel = fp32 + 3u * (count - 1u);
+        pixel[0] = (float)(241.0 / 255.0);
+        pixel[1] = (float)(123.0 / 255.0);
+        pixel[2] = (float)(7.0 / 255.0);
+    }
     if (!native_fp32) {
         samples = sixel_allocator_malloc(allocator,
                                          count * 3u * sizeof(double));
@@ -149,7 +160,7 @@ cleanup:
     sixel_palette_bin_histogram_dispose(&metal, allocator);
     sixel_palette_bin_histogram_dispose(&cpu, allocator);
     sixel_allocator_free(allocator, samples);
-    sixel_allocator_free(allocator, fp32);
+    free(fp32);
     sixel_allocator_unref(allocator);
     return result;
 #else

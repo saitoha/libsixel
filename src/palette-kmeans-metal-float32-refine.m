@@ -1945,7 +1945,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
 {
     enum {
         Q10_SAMPLE_LIMIT = 1u << 20,
-        Q31_SAMPLE_LIMIT = 1u << 23
+        Q31_SAMPLE_LIMIT = 1u << 25
     };
     id<MTLBuffer> input, bins, order, keys, scratch, runs;
     id<MTLCommandBuffer> command;

@@ -73,7 +73,8 @@ struct sixel_ycbcr_def {
 static SIXELSTATUS
 sixel_frame_convert_to_rgb888(sixel_frame_t /*in */ *frame);
 static SIXELSTATUS
-sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space);
+sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space,
+                               int allow_large_srgb_frame);
 static void
 sixel_frame_assign_layout(sixel_frame_t *frame, int layout, int coordinates);
 static void *
@@ -2881,7 +2882,7 @@ sixel_frame_has_metal_linear_srgb(sixel_frame_t const *frame)
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_metal_srgb(sixel_frame_t *frame)
+sixel_frame_convert_metal_srgb(sixel_frame_t *frame, int allow_large_srgb_frame)
 {
 #if defined(HAVE_METAL)
     void *storage;
@@ -2899,8 +2900,14 @@ sixel_frame_convert_metal_srgb(sixel_frame_t *frame)
             frame->transparent_mask == NULL && frame->transparent < 0) {
         saved_preference = frame->prefer_metal_pixels;
         frame->prefer_metal_pixels = SIXEL_PIXELFORMAT_RGBFLOAT32;
-        status = sixel_frame_convert_pixels(frame,
-            SIXEL_PIXELFORMAT_RGBFLOAT32, SIXEL_COLORSPACE_SRGB);
+        if (allow_large_srgb_frame && frame->pixels.u8ptr != NULL &&
+                frame->ycbcr == NULL) {
+            status = sixel_frame_promote_to_float32(frame,
+                SIXEL_COLORSPACE_SRGB, allow_large_srgb_frame);
+        } else {
+            status = sixel_frame_convert_pixels(frame,
+                SIXEL_PIXELFORMAT_RGBFLOAT32, SIXEL_COLORSPACE_SRGB);
+        }
         frame->prefer_metal_pixels = saved_preference;
         return status;
     }
@@ -2929,6 +2936,7 @@ sixel_frame_convert_metal_srgb(sixel_frame_t *frame)
     return SIXEL_OK;
 #else
     (void)frame;
+    (void)allow_large_srgb_frame;
     return SIXEL_FALSE;
 #endif
 }
@@ -3137,7 +3145,7 @@ sixel_frame_convert_pixels(sixel_frame_t *frame, int layout,
     working_pixelformat = sixel_frame_format(frame);
     if (layout == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
         frame->format.layout != SIXEL_PIXELFORMAT_RGBFLOAT32) {
-        return sixel_frame_promote_to_float32(frame, target_colorspace);
+        return sixel_frame_promote_to_float32(frame, target_colorspace, 0);
     }
     if (layout == SIXEL_PIXELFORMAT_BGR888) {
         /* Normalize the source layout and transfer first. Own the triplets
@@ -4843,7 +4851,8 @@ end:
 }
 
 static SIXELSTATUS
-sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
+sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space,
+                               int allow_large_srgb_frame)
 {
     float *float_pixels;
     void *metal;
@@ -4980,9 +4989,24 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space)
     }
     bytes = pixel_total * 3u * sizeof(float);
     metal = NULL;
-    float_pixels = sixel_frame_allocate_pixels(frame->allocator, bytes,
-        frame->prefer_metal_pixels == SIXEL_PIXELFORMAT_RGBFLOAT32
-            ? &metal : NULL);
+    float_pixels = NULL;
+#if defined(HAVE_METAL)
+    /* The opaque sRGB soft-bin path can share one prepared 8K-class
+     * working frame. Keep the general and custom-allocator limits. */
+    if (allow_large_srgb_frame && bytes > SIXEL_ALLOCATE_BYTES_MAX &&
+            pixel_total <= (1u << 25) &&
+            frame->allocator->fn_malloc == malloc &&
+            frame->allocator->fn_free == free) {
+        float_pixels = sixel_gpu_metal_allocate_frame_pixels(bytes, &metal, 1);
+    }
+#else
+    (void)allow_large_srgb_frame;
+#endif
+    if (float_pixels == NULL) {
+        float_pixels = sixel_frame_allocate_pixels(frame->allocator, bytes,
+            frame->prefer_metal_pixels == SIXEL_PIXELFORMAT_RGBFLOAT32
+                ? &metal : NULL);
+    }
     if (float_pixels == NULL) {
         sixel_helper_set_additional_message(
             "sixel_frame_promote_to_float32: "
