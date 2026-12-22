@@ -1215,7 +1215,7 @@ sixel_filter_binning_add_samples(
         status = SIXEL_FALSE;
         if (policy == SIXEL_PALETTE_BINNING_SOFT)
             status = sixel_kmeans_metal_soft_bins(histogram, input->coordinates,
-                                                 input->point_count);
+                                                 input->point_count, 0);
         else if (policy == SIXEL_PALETTE_BINNING_HARD &&
                  (adaptive || !config->adaptive_range))
             status = sixel_kmeans_metal_hard_bins(histogram, input->coordinates,
@@ -1332,6 +1332,21 @@ sixel_filter_binning_add_stream(
              config->scale[2] <= 0.0)) {
         return SIXEL_BAD_ARGUMENT;
     }
+
+#if defined(HAVE_METAL)
+    /* A packed unmasked FP32 stream already has the order and precision
+     * needed by Q31. The CPU loop below remains the reference fallback. */
+    if (input_is_float32 && policy == SIXEL_PALETTE_BINNING_SOFT &&
+            config->metal_uniform &&
+            stream->storage == SIXEL_SAMPLE_STREAM_BORROWED_BUFFER &&
+            transparency.transparent_mask == NULL &&
+            sixel_filter_binning_nominal_fp32(config) &&
+            sixel_kmeans_metal_soft_bins(histogram, view.pixels_float32,
+                                         stream->point_count, 1) == SIXEL_OK) {
+        *total_weight_out = (double)stream->point_count;
+        return SIXEL_OK;
+    }
+#endif
 
     strength = sixel_palette_bin_range_get_strength();
     adaptive = strength != 0u && config->adaptive_range &&
@@ -1994,7 +2009,7 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
      * here would make a small hard grid allocate in proportion to image size.
      */
     expected_entries = binning->entry_capacity_bound;
-    if (policy == SIXEL_PALETTE_BINNING_SOFT && input != NULL &&
+    if (policy == SIXEL_PALETTE_BINNING_SOFT &&
             state->config.quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
             sixel_filter_binning_nominal_fp32(&state->config)) {
         /* Eight corners per sample can overestimate occupancy. Let the

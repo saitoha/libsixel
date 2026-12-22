@@ -1787,10 +1787,19 @@ sixel_km_metal_store_q31_batch(sixel_palette_bin_histogram_t *histogram,
  * the first-occurrence placement and exact GPU accumulators across batches,
  * but never adds a weight or color. A declined frame clears all reservations
  * before the caller retries the complete reference histogram. */
+/* Widen native samples as needed without copying the full frame. */
+static inline double
+sixel_km_metal_soft_coordinate(void const *samples, size_t index,
+    int input_is_float32)
+{
+    return input_is_float32 ? ((float const *)samples)[index]
+                            : ((double const *)samples)[index];
+}
+
 static SIXELSTATUS
 sixel_km_metal_soft_q31_batches(sixel_palette_bin_histogram_t *histogram,
-    double const *samples, size_t count, int fma_mask, int trace,
-    double started)
+    void const *samples, size_t count, int input_is_float32, int fma_mask,
+    int trace, double started)
 {
     enum {
         BATCH = 65536,
@@ -1845,7 +1854,8 @@ sixel_km_metal_soft_q31_batches(sixel_palette_bin_histogram_t *histogram,
             points = count - first < BATCH ? count - first : BATCH;
             params[0] = (uint32_t)(points * 8u);
             for (i = 0u; i < points * 3u; ++i)
-                packed[i] = (uint32_t)(samples[first * 3u + i] * 0x1p31);
+                packed[i] = (uint32_t)(sixel_km_metal_soft_coordinate(
+                    samples, first * 3u + i, input_is_float32) * 0x1p31);
 
             command = [sixel_km_metal_queue commandBuffer];
             blit = [command blitCommandEncoder];
@@ -1931,11 +1941,11 @@ cleanup:
 
 SIXELSTATUS
 sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
-    double const *samples, size_t count)
+    void const *samples, size_t count, int input_is_float32)
 {
     enum {
         Q10_SAMPLE_LIMIT = 1u << 20,
-        Q31_SAMPLE_LIMIT = 1u << 21
+        Q31_SAMPLE_LIMIT = 1u << 23
     };
     id<MTLBuffer> input, bins, order, keys, scratch, runs;
     id<MTLCommandBuffer> command;
@@ -1949,7 +1959,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     unsigned int bits, slots, q, used, threads, key, c;
     unsigned int completed, reduced, long_bins, continued, largest_run;
     size_t i, contributions, key_bytes, occupancy_limit, occupied, bin_bytes;
-    double scaled, sum[3], weight, weight_scale, sum_scale, started;
+    double coord, scaled, sum[3], weight, weight_scale, sum_scale, started;
     int trace, sparse, q31, fma_mask;
     SIXELSTATUS status;
 
@@ -1960,7 +1970,6 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     slots = 1u << (3u * bits);
     sparse = bits > 6u;
     contributions = count * 8u;
-    key_bytes = ((contributions + 127u) & ~(size_t)127u) * 8u;
     occupancy_limit = (size_t)histogram->capacity * 7u / 10u;
     occupied = contributions < slots ? contributions : slots;
 
@@ -1970,26 +1979,28 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     q31 = 0;
     completed = reduced = long_bins = continued = largest_run = 0u;
     fma_mask = 0;
-    for (i = 0u; i < count * 3u; ++i) {
-        scaled = samples[i] * 1024.0;
+    /* Above either Q10 sample budget, validate directly in Q31. */
+    for (i = 0u; count <= Q10_SAMPLE_LIMIT &&
+            (!sparse || count <= (1u << 17)) && i < count * 3u; ++i) {
+        scaled = sixel_km_metal_soft_coordinate(samples, i, input_is_float32)
+                 * 1024.0;
         if (!(scaled >= 0.0 && scaled <= 1024.0) ||
                 scaled != (unsigned int)scaled)
             break;
         used |= (unsigned int)scaled;
     }
-    /* Past either Q10 sample budget, keep its exact inputs on the
-     * ordered Q31 path. Its batch storage also fits Full HD frames. */
-    if (i != count * 3u || count > Q10_SAMPLE_LIMIT ||
-            (sparse && count > (1u << 17))) {
+    if (i != count * 3u) {
         /* The device products explicitly round to nearest, ties to even. */
         if (sizeof(double) != sizeof(uint64_t) ||
                 fegetround() != FE_TONEAREST)
             return SIXEL_FALSE;
         for (; i < count * 3u; ++i) {
-            scaled = samples[i] * 0x1p31;
+            coord = sixel_km_metal_soft_coordinate(samples, i,
+                                                   input_is_float32);
+            scaled = coord * 0x1p31;
             if (!(scaled >= 0.0 && scaled <= 0x1p31) ||
                     scaled != (uint32_t)scaled ||
-                    (double)(float)samples[i] != samples[i])
+                    (double)(float)coord != coord)
                 return SIXEL_FALSE;
         }
         fma_mask = sixel_palette_bin_histogram_fma_mask();
@@ -2000,7 +2011,6 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     } else if (occupied + 1u > occupancy_limit) {
         return SIXEL_FALSE;
     }
-    bin_bytes = sparse ? contributions * 32u : (size_t)slots * 36u;
     pipelines = q31 ? &sixel_km_metal_q31_pipelines :
                       &sixel_km_metal_soft_pipelines;
     /* Use the coarsest exact denominator common to all coordinates.
@@ -2033,7 +2043,9 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         }
         if (q31 && count > (1u << 19))
             return sixel_km_metal_soft_q31_batches(histogram, samples, count,
-                                                   fma_mask, trace, started);
+                input_is_float32, fma_mask, trace, started);
+        key_bytes = ((contributions + 127u) & ~(size_t)127u) * 8u;
+        bin_bytes = sparse ? contributions * 32u : (size_t)slots * 36u;
         /* The moment buffer is the largest individual Q31 allocation. */
         if (q31 && bin_bytes > sixel_km_metal_device.maxBufferLength)
             return SIXEL_FALSE;
@@ -2065,11 +2077,13 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
         if (q31) {
             packed_q31 = [input contents];
             for (i = 0u; i < count * 3u; ++i)
-                packed_q31[i] = (uint32_t)(samples[i] * 0x1p31);
+                packed_q31[i] = (uint32_t)(sixel_km_metal_soft_coordinate(
+                    samples, i, input_is_float32) * 0x1p31);
         } else {
             packed = [input contents];
             for (i = 0u; i < count * 3u; ++i)
-                packed[i] = (uint16_t)(samples[i] * 1024.0);
+                packed[i] = (uint16_t)(sixel_km_metal_soft_coordinate(
+                    samples, i, input_is_float32) * 1024.0);
         }
 
         command = [sixel_km_metal_queue commandBuffer];

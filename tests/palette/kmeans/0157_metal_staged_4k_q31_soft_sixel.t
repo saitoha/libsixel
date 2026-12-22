@@ -1,0 +1,69 @@
+#!/bin/sh
+# Compare CPU and Metal output when 4K input exceeds the FP64 copy limit.
+# Policy: docs/encoder/palette-construction/gpu-kmeans.md
+set -eux
+echo '1..1'
+set -v
+test "${HAVE_IMG2SIXEL-}" = 1 && test "${HAVE_METAL-}" = 1 || {
+    printf '%s\n' 'ok 1 # SKIP requires img2sixel and Metal'
+    exit 0
+}
+probe_status=0
+${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/resident-available || probe_status=$?
+test "$probe_status" -ne 77 || {
+    printf '%s\n' 'ok 1 # SKIP Metal device is unavailable'
+    exit 0
+}
+test "$probe_status" -eq 0 || {
+    printf '%s\n' 'not ok 1 - Metal availability probe failed'
+    exit 0
+}
+test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}" || {
+    printf '%s\n' 'not ok 1 - cannot create SIXEL comparison directory'
+    exit 0
+}
+set -- -.float32 -Goffload -Wsrgb -Xsrgb -Fnone -p8 -dnone \
+    --lookup-policy=none -w3840 -h2160 -rnearest -4full-frame -5soft \
+    -Qkmeans:backend=gpu:mapping=uniform:inittype=pca:binbits=8:iter=1 \
+    -_none -aoff -=greedy:global_budget=2 "${TOP_SRCDIR}/tests/data/inputs/snake_64.png"
+reference=$(SIXEL_TRACE_TOPIC=kmeans_backend SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
+    ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" \
+    -o "${ARTIFACT_LOCAL_DIR}/cpu.six" "$@" 2>&1) || {
+    printf '%s\n' 'not ok 1 - 4K CPU reference encode failed'
+    printf '%s\n' "$reference" >&2
+    exit 0
+}
+trace=$(SIXEL_TRACE_TOPIC=kmeans_backend SIXEL_KMEANS_GPU_PROFILE='' \
+    ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" \
+    -o "${ARTIFACT_LOCAL_DIR}/metal.six" "$@" 2>&1) || {
+    printf '%s\n' 'not ok 1 - 4K Metal encode failed'
+    printf '%s\n' "$trace" >&2
+    exit 0
+}
+case "$trace" in
+    *'LSXKMSOFTBINQ31METAL1|samples=8294400|'*'|replayed_bins=0|'*'|batches=127|'*) true ;;
+    *) false ;;
+esac || {
+    printf '%s\n' 'not ok 1 - expected 127 Metal batches without CPU aggregation'
+    printf '%s\n' "$trace" >&2
+    exit 0
+}
+reference_sse=${reference##*|sse=}
+metal_sse=${trace##*|sse=}
+test "$reference_sse" != "$reference" &&
+    test "$metal_sse" != "$trace" &&
+    test "${metal_sse%%|*}" = "${reference_sse%%|*}" || {
+    printf '%s\n' 'not ok 1 - 4K FP64 objectives differ'
+    printf '%s\n' "$reference" "$trace" >&2
+    exit 0
+}
+test -s "${ARTIFACT_LOCAL_DIR}/metal.six" || {
+    printf '%s\n' 'not ok 1 - 4K Metal SIXEL output is empty'
+    exit 0
+}
+cmp "${ARTIFACT_LOCAL_DIR}/cpu.six" "${ARTIFACT_LOCAL_DIR}/metal.six" || {
+    printf '%s\n' 'not ok 1 - 4K SIXEL byte streams differ'
+    exit 0
+}
+printf '%s\n' 'ok 1 - 4K Metal soft bins preserve CPU FP64 objective and SIXEL'
+exit 0

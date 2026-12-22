@@ -52,6 +52,7 @@
 #include "palette-sample.h"
 #include "filter-factory-binning.h"
 #include "filter.h"
+#include "sample-stream.h"
 #include "timeline-logger.h"
 #include "palette-bin-histogram.h"
 #include "palette-common-merge.h"
@@ -808,6 +809,7 @@ sixel_kmeans_binning_grid_from_mapping(sixel_kmeans_mapping_mode mode)
 static SIXELSTATUS
 sixel_kmeans_build_point_set(
     double *samples,
+    sixel_sample_stream_t *stream,
     unsigned int sample_count,
     unsigned int requested_colors,
     int input_is_float32,
@@ -875,7 +877,8 @@ sixel_kmeans_build_point_set(
     memset(&config, 0, sizeof(config));
     filter = NULL;
     colorspace = sixel_pixelformat_get_colorspace(pixelformat);
-    if (samples == NULL || sample_count == 0u || allocator == NULL ||
+    if ((samples == NULL && stream == NULL) || sample_count == 0u ||
+            allocator == NULL ||
             output == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -932,30 +935,25 @@ sixel_kmeans_build_point_set(
         goto cleanup;
     }
 
-    status = sixel_palette_binning_resolve(
-        &raw_state,
-        SIXEL_PALETTE_BINNING_NONE,
-        0u,
-        SIXEL_PALETTE_BINNING_GRID_NONE,
-        SIXEL_PALETTE_BINNING_KERNEL_NONE,
-        SIXEL_PALETTE_BINNING_BACKEND_DIRECT,
-        sample_count,
-        SIXEL_PALETTE_RESOLUTION_EXPLICIT);
-    if (SIXEL_FAILED(status)) {
-        goto cleanup;
+    if (stream == NULL) {
+        status = sixel_palette_binning_resolve(
+            &raw_state, SIXEL_PALETTE_BINNING_NONE, 0u,
+            SIXEL_PALETTE_BINNING_GRID_NONE,
+            SIXEL_PALETTE_BINNING_KERNEL_NONE,
+            SIXEL_PALETTE_BINNING_BACKEND_DIRECT, sample_count,
+            SIXEL_PALETTE_RESOLUTION_EXPLICIT);
+        if (SIXEL_FAILED(status)) {
+            goto cleanup;
+        }
+        status = sixel_weighted_point_set_bind_borrowed(&raw_points,
+            samples, NULL, sample_count, sample_count, colorspace,
+            &raw_state);
+        if (SIXEL_FAILED(status)) {
+            goto cleanup;
+        }
+        raw_points.statistics = statistics;
+        sixel_sample_statistics_ref(statistics);
     }
-    status = sixel_weighted_point_set_bind_borrowed(&raw_points,
-                                                    samples,
-                                                    NULL,
-                                                    sample_count,
-                                                    sample_count,
-                                                    colorspace,
-                                                    &raw_state);
-    if (SIXEL_FAILED(status)) {
-        goto cleanup;
-    }
-    raw_points.statistics = statistics;
-    sixel_sample_statistics_ref(statistics);
     config.binning = binning;
     config.adaptive_range = requested == SIXEL_PALETTE_BINNING_AUTO;
 #if defined(HAVE_METAL)
@@ -976,7 +974,9 @@ sixel_kmeans_build_point_set(
              effective == SIXEL_PALETTE_BINNING_SOFT)) {
         /* Keep the solver's nominal scaling untouched. It also defines
          * convergence tolerances and compatibility byte projections. */
-        status = sixel_palette_bin_expand_bounds(samples, sample_count, 0,
+        status = sixel_palette_bin_expand_bounds(
+            stream == NULL ? (void const *)samples : stream->buffer,
+            sample_count, stream != NULL,
             config.scale, config.offset);
         if (SIXEL_FAILED(status)) {
             goto cleanup;
@@ -986,7 +986,10 @@ sixel_kmeans_build_point_set(
     if (SIXEL_FAILED(status)) {
         goto cleanup;
     }
-    sixel_filter_bind_weighted_input(filter, &raw_points);
+    if (stream != NULL)
+        sixel_filter_bind_sample_input(filter, stream);
+    else
+        sixel_filter_bind_weighted_input(filter, &raw_points);
     sixel_filter_bind_weighted_output(filter, output, colorspace);
     trace = sixel_diagnostics_trace_topic_is_enabled("kmeans_backend");
     bin_start = trace ? sixel_timer_now() : 0.0;
@@ -1671,6 +1674,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     uint32_t restart_seed;
     uint32_t *rng_state_ptr;
     sixel_weighted_point_set_t point_set;
+    sixel_sample_stream_t sample_stream;
 
     memset(&bounds, 0, sizeof(bounds));
     status = SIXEL_BAD_ARGUMENT;
@@ -1678,6 +1682,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
         return status;
     }
     override_lock_acquired = sixel_kmeans_override_lock_acquire();
+    sixel_sample_stream_init(&sample_stream);
     result = request->result;
     result_float32 = request->result_float32;
     data = request->data;
@@ -1905,16 +1910,30 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
      * reservoir sampling here.
      */
     sample_cap = pixel_count;
-    samples = (double *)sixel_allocator_malloc(
-        allocator, (size_t)sample_cap * 3u * sizeof(double));
-    if (samples == NULL) {
-        status = SIXEL_BAD_ALLOCATION;
-        goto end;
+    if (sample_cap > SIXEL_ALLOCATE_BYTES_MAX / (3u * sizeof(double)) &&
+            input_is_float32 && channels == 3u && binning_state != NULL &&
+            binning_state->policy.requested == SIXEL_PALETTE_BINNING_SOFT) {
+        /* Packed FP32 soft-bin input already has samples in raster order.
+         * Borrow it when a widened copy would exceed the allocation limit.
+         * The binning filter can read it on either CPU or Metal. */
+        status = sixel_sample_stream_bind_borrowed_buffer(&sample_stream,
+            data, (size_t)sample_cap * pixel_stride, pixelformat,
+            sixel_pixelformat_get_colorspace(pixelformat), NULL,
+            SIXEL_PALETTE_SAMPLING_FULL_FRAME,
+            SIXEL_PALETTE_SAMPLING_SOURCE_PREPROCESSED_FRAME);
+        if (SIXEL_FAILED(status))
+            goto end;
+        valid_seen = sample_count = pixel_count;
+    } else {
+        samples = (double *)sixel_allocator_malloc(
+            allocator, (size_t)sample_cap * 3u * sizeof(double));
+        if (samples == NULL) {
+            status = SIXEL_BAD_ALLOCATION;
+            goto end;
+        }
     }
 
-    valid_seen = 0u;
-    sample_count = 0u;
-    for (index = 0u; index < pixel_count; ++index) {
+    for (index = 0u; samples != NULL && index < pixel_count; ++index) {
         base = index * pixel_stride;
         if (input_is_float32) {
             fpixels = (float const *)(void const *)(data + base);
@@ -2021,6 +2040,8 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
         }
     }
     status = sixel_kmeans_build_point_set(samples,
+                                          samples == NULL ? &sample_stream
+                                                          : NULL,
                                           sample_count,
                                           reqcolors,
                                           input_is_float32,
@@ -3706,6 +3727,7 @@ end:
         sixel_allocator_free(allocator, samples);
     }
     sixel_kmeans_aabb_free(aabb, allocator);
+    sixel_sample_stream_dispose(&sample_stream);
     sixel_weighted_point_set_dispose(&point_set);
     if (merge_sums != NULL) {
         sixel_allocator_free(allocator, merge_sums);
