@@ -40,8 +40,12 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
 
     if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
         return 77;
-    batched = argc == 2 && strcmp(argv[1], "batches") == 0;
-    count = batched ? 524289u : 16385u;
+    count = 16385u;
+    if (argc == 2 && strcmp(argv[1], "batches") == 0)
+        count = 524289u;
+    if (argc == 2 && strcmp(argv[1], "full-hd") == 0)
+        count = 1920u * 1080u;
+    batched = count > 16385u;
     status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
     if (SIXEL_FAILED(status))
         return EXIT_FAILURE;
@@ -86,7 +90,7 @@ test_kmgpu_soft_q31_moments(int argc, char **argv)
     samples[2] = (float)(1.0 / 255.0);
     /* The ninth batch is a singleton in bins already populated earlier.
      * Its products must be rounded against the carried FP64 accumulators. */
-    if (batched)
+    if (count == 524289u)
         memcpy(samples + 3u * (count - 1u), samples + 3u, sizeof(mapped));
 
     expected = count * 8u;

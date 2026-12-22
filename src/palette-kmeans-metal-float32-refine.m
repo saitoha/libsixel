@@ -1933,6 +1933,10 @@ SIXELSTATUS
 sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     double const *samples, size_t count)
 {
+    enum {
+        Q10_SAMPLE_LIMIT = 1u << 20,
+        Q31_SAMPLE_LIMIT = 1u << 21
+    };
     id<MTLBuffer> input, bins, order, keys, scratch, runs;
     id<MTLCommandBuffer> command;
     id<MTLBlitCommandEncoder> blit;
@@ -1950,7 +1954,7 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
     SIXELSTATUS status;
 
     bits = histogram->bits_per_axis;
-    if (count < 16384u || count > (1u << 20) ||
+    if (count < 16384u || count > Q31_SAMPLE_LIMIT ||
             bits < 4u || bits > 8u || histogram->size)
         return SIXEL_FALSE;
     slots = 1u << (3u * bits);
@@ -1973,8 +1977,10 @@ sixel_kmeans_metal_soft_bins(sixel_palette_bin_histogram_t *histogram,
             break;
         used |= (unsigned int)scaled;
     }
-    /* Wide grids past the smaller fixed-point budget also use Q31. */
-    if (i != count * 3u || (sparse && count > (1u << 17))) {
+    /* Past either Q10 sample budget, keep its exact inputs on the
+     * ordered Q31 path. Its batch storage also fits Full HD frames. */
+    if (i != count * 3u || count > Q10_SAMPLE_LIMIT ||
+            (sparse && count > (1u << 17))) {
         /* The device products explicitly round to nearest, ties to even. */
         if (sizeof(double) != sizeof(uint64_t) ||
                 fegetround() != FE_TONEAREST)
