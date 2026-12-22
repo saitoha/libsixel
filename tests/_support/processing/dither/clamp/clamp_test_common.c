@@ -158,6 +158,12 @@ clamp_test_kernel(int method)
         SIXEL_PIXELFORMAT_OKLABFLOAT32, SIXEL_PIXELFORMAT_CIELABFLOAT32,
         SIXEL_PIXELFORMAT_DIN99DFLOAT32
     };
+    static double const vertical_weights[][2] = {
+        { 1.0 / 8.0, 1.0 / 8.0 },   /* Atkinson */
+        { 7.0 / 48.0, 5.0 / 48.0 }, /* Jarvis, Judice, and Ninke */
+        { 8.0 / 42.0, 4.0 / 42.0 }, /* Stucki */
+        { 1.0 / 4.0, 0.0 }         /* Burkes */
+    };
     sixel_allocator_t *allocator;
     sixel_dither_t *dither;
     sixel_dither_policy_interface_t *policy;
@@ -195,17 +201,9 @@ clamp_test_kernel(int method)
         method -= 13;
     if (spatial) {
         if (vertical) {
-            /* One column isolates the two downward center taps. */
-            if (method == 1) {
-                next_weight = 1.0 / 8.0;
-                second_weight = 1.0 / 8.0;
-            } else if (method == 2) {
-                next_weight = 7.0 / 48.0;
-                second_weight = 5.0 / 48.0;
-            } else {
-                next_weight = 8.0 / 42.0;
-                second_weight = 4.0 / 42.0;
-            }
+            /* One column isolates the downward center taps. */
+            next_weight = vertical_weights[method - 1][0];
+            second_weight = vertical_weights[method - 1][1];
             grid[0] = .5;
             grid[1] = .5 + grid[0] * next_weight;
             grid[2] = .5 + grid[0] * second_weight + grid[1] * next_weight;
@@ -325,6 +323,9 @@ clamp_test_kernel(int method)
                 policy, &request);
         else if (method == 3)
             status = sixel_dither_policy_stucki_float32_apply_readonly(
+                policy, &request);
+        else if (method == 4)
+            status = sixel_dither_policy_burkes_float32_apply_readonly(
                 policy, &request);
         else
             status = sixel_dither_policy_fs_float32_apply_readonly(policy,

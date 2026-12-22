@@ -13424,7 +13424,8 @@ sixel_encoder_output_without_macro(
          ((dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
            dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
            dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-           dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI) &&
+           dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
+           dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES) &&
           encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
           !dither->diffuse_on_gpu)) &&
         dither->keycolor < 0 && sixel_encoder_gpu_kmeans(encoder) &&
@@ -13600,7 +13601,9 @@ sixel_encoder_output_without_macro(
     }
     if (lookup_none_readonly &&
             dither->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
-        work_rows = dither->method_for_diffuse == SIXEL_DIFFUSE_FS ? 2 : 3;
+        work_rows = (dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+                     dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES)
+            ? 2 : 3;
         if (work_rows > height)
             work_rows = height;
         sixel_trace_topic_message("dither_contract",
