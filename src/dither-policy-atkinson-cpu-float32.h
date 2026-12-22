@@ -37,6 +37,11 @@ sixel_dither_policy_atkinson_float32_new(
     sixel_allocator_t *allocator,
     void **policy);
 
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_dither_policy_atkinson_float32_apply_readonly(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request);
+
 #ifdef __cplusplus
 }
 #endif

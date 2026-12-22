@@ -183,11 +183,13 @@ clamp_test_kernel(int method)
     int n;
     int spatial;
     int serpentine;
+    int atkinson;
 
     pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
     threshold = 1.1;
     spatial = method >= 12;
     serpentine = method == 13;
+    atkinson = method == 14;
     if (spatial) {
         method = 0;
         for (n = 0; n < 12; ++n) {
@@ -196,6 +198,16 @@ clamp_test_kernel(int method)
         if (serpentine) {
             grid[2] = .503125;
             grid[3] = .8232421875;
+        }
+        if (atkinson) {
+            /* A one-column Atkinson scan has only the y+1 and y+2 taps. */
+            method = 1;
+            grid[0] = .5;
+            grid[1] = .5625;
+            grid[2] = .6328125;
+            grid[3] = .6494140625;
+            for (n = 0; n < 12; ++n)
+                pixels[n] = .5f;
         }
         for (n = 0; n < 3; ++n) {
             expected[n] = grid[3];
@@ -259,8 +271,8 @@ clamp_test_kernel(int method)
     }
     sixel_dither_policy_capture_execution(dither, &request_execution);
     request.execution = &request_execution;
-    request.width = 2;
-    request.height = spatial ? 2 : 1;
+    request.width = atkinson ? 1 : 2;
+    request.height = atkinson ? 4 : spatial ? 2 : 1;
     request.depth = 3;
     request.data = (unsigned char *)(void *)pixels;
     request.palette = palette;
@@ -271,8 +283,8 @@ clamp_test_kernel(int method)
     status = policy->vtbl->apply(policy, &request);
     ok = SIXEL_SUCCEEDED(status) && calls == (spatial ? 4 : 2);
     if (spatial) {
-        /* Analytic FS taps: 7/16 right, 3/16 down-left, 5/16 down,
-         * 1/16 down-right. Pixel 1 clips to 1.1; propagate that residual. */
+        /* FS propagates the limited 1.1 residual at pixel 1. The
+         * Atkinson grid checks its second-row tap and row reuse. */
         for (n = 0; n < 12; ++n) {
             if (!isfinite(seen[n]) ||
                     fabs(seen[n] - grid[n / 3]) > .000001) {
@@ -293,8 +305,10 @@ clamp_test_kernel(int method)
         memcpy(expected_result, result, sizeof(result));
         memcpy(pixels, original, sizeof(pixels));
         calls = 0;
-        status = sixel_dither_policy_fs_float32_apply_readonly(policy,
-                                                               &request);
+        status = atkinson
+            ? sixel_dither_policy_atkinson_float32_apply_readonly(policy,
+                                                                  &request)
+            : sixel_dither_policy_fs_float32_apply_readonly(policy, &request);
         ok = SIXEL_SUCCEEDED(status) && calls == 4 &&
             memcmp(pixels, original, sizeof(pixels)) == 0 &&
             memcmp(seen, expected_seen, sizeof(seen)) == 0 &&

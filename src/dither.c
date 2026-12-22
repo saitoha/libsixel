@@ -50,6 +50,7 @@
 #include "dither-policy-private.h"
 #include "dither-policy-none-cpu-float32.h"
 #include "dither-policy-fs-cpu-float32.h"
+#include "dither-policy-atkinson-cpu-float32.h"
 #include "cms.h"
 #include "palette-common-snap.h"
 #include "palette-factory.h"
@@ -856,6 +857,9 @@ sixel_dither_apply_cpu_policy(sixel_dither_t const *dither,
         if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS)
             return sixel_dither_policy_fs_float32_apply_readonly(policy,
                                                                 request);
+        if (dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON)
+            return sixel_dither_policy_atkinson_float32_apply_readonly(
+                policy, request);
         if (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE)
             return sixel_dither_policy_none_float32_apply_readonly(policy,
                                                                   request);
@@ -5435,7 +5439,7 @@ sixel_dither_apply_palette(
         plan.width = width;
         plan.height = height;
         plan.band_height = adjusted_height;
-        /* Keep the existing warm-up rows when FS borrows the source. */
+        /* Spatial diffusion keeps its warm-up rows on borrowed input. */
         plan.overlap = dither->pipeline_readonly_pixels &&
             dither->method_for_diffuse == SIXEL_DIFFUSE_NONE
             ? 0 : adjusted_overlap;

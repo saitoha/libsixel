@@ -13323,6 +13323,7 @@ sixel_encoder_output_without_macro(
     SIXELSTATUS binding_status;
     int borrowed, published, gpu_source, metal_input, workspace_input;
     int lookup_none_readonly;
+    int work_rows;
 
     status = sixel_output_publish_prepared(output, &published);
     if (published)
@@ -13411,7 +13412,7 @@ sixel_encoder_output_without_macro(
         metal_input = sixel_frame_metal_pixels(frame,
             sixel_frame_get_pixels(frame)) != NULL;
     }
-    /* Native K-means uses CPU palette application. The read-only FS path
+    /* Native K-means uses CPU palette application. Spatial diffusion
      * keeps corrected samples in rows and clamps against the source. */
     lookup_none_readonly = !borrowed && !metal_input &&
         pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
@@ -13420,7 +13421,8 @@ sixel_encoder_output_without_macro(
         dither->gpu_policy == SIXEL_GPU_POLICY_OFF &&
         dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
         (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-         (dither->method_for_diffuse == SIXEL_DIFFUSE_FS &&
+         ((dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
+           dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) &&
           encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
           !dither->diffuse_on_gpu)) &&
         dither->keycolor < 0 && sixel_encoder_gpu_kmeans(encoder) &&
@@ -13595,13 +13597,17 @@ sixel_encoder_output_without_macro(
         goto end;
     }
     if (lookup_none_readonly &&
-            dither->method_for_diffuse == SIXEL_DIFFUSE_FS) {
+            dither->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
+        work_rows = dither->method_for_diffuse == SIXEL_DIFFUSE_FS ? 2 : 3;
+        if (work_rows > height)
+            work_rows = height;
         sixel_trace_topic_message("dither_contract",
             "LSXFP32APPLY1|backend=cpu|lookup=none|input=shared|"
-            "frame_copy_bytes=0|dither=fs|work_bytes_per_band=%"
+            "frame_copy_bytes=0|dither=%s|work_bytes_per_band=%"
             SIXEL_PRI_SIZE "|width=%d|height=%d",
-            SIXEL_PRINTF_SIZE((size_t)width * 3u * sizeof(float) *
-                (height > 1 ? 2u : 1u)), width, height);
+            sixel_encoder_dither_diffuse_name(dither->method_for_diffuse),
+            SIXEL_PRINTF_SIZE((size_t)width * 3u * sizeof(float) * work_rows),
+            width, height);
     } else if (lookup_none_readonly) {
         sixel_trace_topic_message("dither_contract",
             "LSXFP32APPLY1|backend=cpu|lookup=none|input=shared|"
