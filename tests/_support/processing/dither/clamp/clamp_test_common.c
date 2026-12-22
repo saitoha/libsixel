@@ -174,6 +174,7 @@ clamp_test_kernel(int method)
     double grid[4] = { .95, 1.1, .603125, .7669921875 };
     double expected[3] = { 1.1, 1.1, 1.1 };
     double threshold;
+    double next_weight, second_weight;
     int pixelformat;
     float last[3] = { 0.0f, 0.0f, 0.0f };
     unsigned char palette[6] = { 0, 0, 0, 255, 255, 255 };
@@ -183,31 +184,34 @@ clamp_test_kernel(int method)
     int n;
     int spatial;
     int serpentine;
-    int atkinson;
+    int vertical;
 
     pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
     threshold = 1.1;
     spatial = method >= 12;
     serpentine = method == 13;
-    atkinson = method == 14;
+    vertical = method >= 14;
+    if (vertical)
+        method -= 13;
     if (spatial) {
-        method = 0;
-        for (n = 0; n < 12; ++n) {
-            pixels[n] = n < 6 ? .95f : .1f;
-        }
-        if (serpentine) {
-            grid[2] = .503125;
-            grid[3] = .8232421875;
-        }
-        if (atkinson) {
-            /* A one-column Atkinson scan has only the y+1 and y+2 taps. */
-            method = 1;
+        if (vertical) {
+            /* One column isolates the two downward center taps. */
+            next_weight = method == 1 ? 1.0 / 8.0 : 7.0 / 48.0;
+            second_weight = method == 1 ? 1.0 / 8.0 : 5.0 / 48.0;
             grid[0] = .5;
-            grid[1] = .5625;
-            grid[2] = .6328125;
-            grid[3] = .6494140625;
+            grid[1] = .5 + grid[0] * next_weight;
+            grid[2] = .5 + grid[0] * second_weight + grid[1] * next_weight;
+            grid[3] = .5 + grid[1] * second_weight + grid[2] * next_weight;
             for (n = 0; n < 12; ++n)
                 pixels[n] = .5f;
+        } else {
+            method = 0;
+            for (n = 0; n < 12; ++n)
+                pixels[n] = n < 6 ? .95f : .1f;
+            if (serpentine) {
+                grid[2] = .503125;
+                grid[3] = .8232421875;
+            }
         }
         for (n = 0; n < 3; ++n) {
             expected[n] = grid[3];
@@ -271,8 +275,8 @@ clamp_test_kernel(int method)
     }
     sixel_dither_policy_capture_execution(dither, &request_execution);
     request.execution = &request_execution;
-    request.width = atkinson ? 1 : 2;
-    request.height = atkinson ? 4 : spatial ? 2 : 1;
+    request.width = vertical ? 1 : 2;
+    request.height = vertical ? 4 : spatial ? 2 : 1;
     request.depth = 3;
     request.data = (unsigned char *)(void *)pixels;
     request.palette = palette;
@@ -284,7 +288,7 @@ clamp_test_kernel(int method)
     ok = SIXEL_SUCCEEDED(status) && calls == (spatial ? 4 : 2);
     if (spatial) {
         /* FS propagates the limited 1.1 residual at pixel 1. The
-         * Atkinson grid checks its second-row tap and row reuse. */
+         * vertical grids check the second-row tap and row reuse. */
         for (n = 0; n < 12; ++n) {
             if (!isfinite(seen[n]) ||
                     fabs(seen[n] - grid[n / 3]) > .000001) {
@@ -305,10 +309,15 @@ clamp_test_kernel(int method)
         memcpy(expected_result, result, sizeof(result));
         memcpy(pixels, original, sizeof(pixels));
         calls = 0;
-        status = atkinson
-            ? sixel_dither_policy_atkinson_float32_apply_readonly(policy,
-                                                                  &request)
-            : sixel_dither_policy_fs_float32_apply_readonly(policy, &request);
+        if (method == 1)
+            status = sixel_dither_policy_atkinson_float32_apply_readonly(
+                policy, &request);
+        else if (method == 2)
+            status = sixel_dither_policy_jajuni_float32_apply_readonly(
+                policy, &request);
+        else
+            status = sixel_dither_policy_fs_float32_apply_readonly(policy,
+                                                                   &request);
         ok = SIXEL_SUCCEEDED(status) && calls == 4 &&
             memcmp(pixels, original, sizeof(pixels)) == 0 &&
             memcmp(seen, expected_seen, sizeof(seen)) == 0 &&
