@@ -69,24 +69,13 @@ typedef struct sixel_dither_policy_stucki_context_float32 {
 } sixel_dither_policy_stucki_context_t_float32;
 
 static void
-stucki_error_diffuse_float_float32(float *data,
-                    int pos,
-                    int depth,
-                    float error,
-                    int numerator,
-                    int denominator,
-                    int pixelformat,
-                    int channel_index)
+stucki_error_diffuse_float_float32(float *channel, float error, int numerator)
 {
-    float *channel;
     float delta;
 
-    channel = data + ((size_t)pos * (size_t)depth);
-    delta = error * ((float)numerator / (float)denominator);
+    delta = error * ((float)numerator / 42.0f);
     *channel += delta;
     /* Limiting happens once before lookup, after all incoming taps. */
-    (void)pixelformat;
-    (void)channel_index;
 }
 
 static void
@@ -111,128 +100,45 @@ stucki_sixel_dither_scanline_params_fixed_float32(int serpentine,
     }
 }
 
-/*
- * Shared helper that applies a row of diffusion weights to neighbors on the
- * current or subsequent scanlines.  Each caller provides the offset table and
- * numerator/denominator pairs so the classic kernels can be described using a
- * compact table instead of open-coded loops.
- */
+/* Visit each row in scan order, rounding every tap into its destination. */
 static void
-stucki_diffuse_weighted_row_float32(float *data,
-                     int pos,
-                     int depth,
-                     float error,
-                     int direction,
-                     int pixelformat,
-                     int channel_index,
-                     int x,
-                     int width,
-                     int row_offset,
-                     int const *offsets,
-                     int const *numerators,
-                     int const *denominators,
-                     int count)
+stucki_diffuse_weighted_row_float32(float *row, int depth, float error,
+    int step, int x, int width, int first, int const *weights, int count)
 {
     int i;
     int neighbor;
-    int row_base;
-    int sign;
 
-    sign = direction >= 0 ? 1 : -1;
-    row_base = pos + row_offset;
     for (i = 0; i < count; ++i) {
-        neighbor = x + sign * offsets[i];
-        if (neighbor < 0 || neighbor >= width) {
-            continue;
-        }
-        stucki_error_diffuse_float_float32(data,
-                            row_base + (neighbor - x),
-                            depth,
-                            error,
-                            numerators[i],
-                            denominators[i],
-                            pixelformat,
-                            channel_index);
+        neighbor = x + step * (first + i);
+        if (neighbor >= 0 && neighbor < width)
+            stucki_error_diffuse_float_float32(
+                row + (size_t)neighbor * depth, error, weights[i]);
     }
 }
 
 static void
-stucki_diffuse_stucki_float_float32(float *data,
-                     int width,
-                     int height,
-                     int x,
-                     int y,
-                     int depth,
-                     float error,
-                     int direction,
-                     int pixelformat,
-                     int channel_index)
+stucki_diffuse_stucki_float_float32(float *row, float *next, float *second,
+    int width, int x, int depth, float error, int step)
 {
-    static const int row0_offsets[] = { 1, 2 };
-    static const int row0_num[] = { 8, 4 };
-    static const int row0_den[] = { 42, 42 };
-    static const int row1_offsets[] = { -2, -1, 0, 1, 2 };
-    static const int row1_num[] = { 2, 4, 8, 4, 2 };
-    static const int row1_den[] = { 42, 42, 42, 42, 42 };
-    static const int row2_offsets[] = { -2, -1, 0, 1, 2 };
-    static const int row2_num[] = { 1, 2, 4, 2, 1 };
-    static const int row2_den[] = { 42, 42, 42, 42, 42 };
-    int pos;
+    static int const current_weights[] = {8, 4};
+    static int const next_weights[] = {2, 4, 8, 4, 2};
+    static int const second_weights[] = {1, 2, 4, 2, 1};
 
-    pos = y * width + x;
-    stucki_diffuse_weighted_row_float32(data,
-                         pos,
-                         depth,
-                         error,
-                         direction,
-                         pixelformat,
-                         channel_index,
-                         x,
-                         width,
-                         0,
-                         row0_offsets,
-                         row0_num,
-                         row0_den,
-                         2);
-    if (y < height - 1) {
-        stucki_diffuse_weighted_row_float32(data,
-                             pos,
-                             depth,
-                             error,
-                             direction,
-                             pixelformat,
-                             channel_index,
-                             x,
-                             width,
-                             width,
-                             row1_offsets,
-                             row1_num,
-                             row1_den,
-                             5);
-    }
-    if (y < height - 2) {
-        stucki_diffuse_weighted_row_float32(data,
-                             pos,
-                             depth,
-                             error,
-                             direction,
-                             pixelformat,
-                             channel_index,
-                             x,
-                             width,
-                             width * 2,
-                             row2_offsets,
-                             row2_num,
-                             row2_den,
-                             5);
-    }
+    stucki_diffuse_weighted_row_float32(row, depth, error, step, x, width,
+                                         1, current_weights, 2);
+    if (next != NULL)
+        stucki_diffuse_weighted_row_float32(next, depth, error, step, x, width,
+                                             -2, next_weights, 5);
+    if (second != NULL)
+        stucki_diffuse_weighted_row_float32(second, depth, error, step, x,
+                                             width, -2, second_weights, 5);
 }
 
 static SIXELSTATUS
 sixel_dither_apply_stucki_float32(
     sixel_dither_t *dither,
-    sixel_dither_policy_stucki_context_t_float32 *context
-    )
+    sixel_dither_policy_stucki_context_t_float32 *context,
+    float *rows)
 {
     int lookup_hint;
     SIXELSTATUS status;
@@ -251,8 +157,8 @@ sixel_dither_apply_stucki_float32(
     int x;
     float const *target_offset;
     int pos;
-    size_t base;
-    float *source_pixel;
+    size_t row_samples, row_bytes;
+    float *row, *next, *second, *source_pixel;
     float working_float[SIXEL_MAX_CHANNELS] = { 0.0f };
     int color_index;
     int output_index;
@@ -319,8 +225,29 @@ sixel_dither_apply_stucki_float32(
         have_palette_float = 0;
     }
 
+    row_samples = (size_t)context->width * (size_t)context->depth;
+    row_bytes = row_samples * sizeof(float);
+    if (rows != NULL)
+        memcpy(rows, data, (context->height > 1 ? 2u : 1u) * row_bytes);
     lookup_hint = -1;
     for (y = 0; y < context->height; ++y) {
+        if (rows != NULL) {
+            row = rows + (size_t)(y % 3) * row_samples;
+            next = y + 1 < context->height
+                ? rows + (size_t)((y + 1) % 3) * row_samples : NULL;
+            second = NULL;
+            /* The two closer rows already hold earlier rounded taps.
+             * Load row y+2 before it receives its first correction. */
+            if (y < context->height - 2) {
+                second = rows + (size_t)((y + 2) % 3) * row_samples;
+                memcpy(second, data + (size_t)(y + 2) * row_samples,
+                       row_bytes);
+            }
+        } else {
+            row = data + (size_t)y * row_samples;
+            next = y + 1 < context->height ? row + row_samples : NULL;
+            second = y < context->height - 2 ? row + 2u * row_samples : NULL;
+        }
         absolute_y = context->band_origin + y;
         stucki_sixel_dither_scanline_params_fixed_float32(
             serpentine, absolute_y, context->width,
@@ -329,7 +256,6 @@ sixel_dither_apply_stucki_float32(
             pos = y * context->width + x;
             target_offset = sixel_dither_target_offset_at(
                 dither, x, absolute_y, context->width);
-            base = (size_t)pos * (size_t)context->depth;
             is_transparent = 0;
             if (use_transparent_fence && absolute_y >= 0) {
                 absolute_index = (size_t)absolute_y
@@ -347,7 +273,7 @@ sixel_dither_apply_stucki_float32(
                 continue;
             }
 
-            source_pixel = data + base;
+            source_pixel = row + (size_t)x * (size_t)context->depth;
             for (n = 0; n < context->depth; ++n) {
                 working_float[n] = source_pixel[n];
             }
@@ -416,16 +342,10 @@ sixel_dither_apply_stucki_float32(
                     error += target_offset[n];
                 }
                 source_pixel[n] = palette_value_float;
-                stucki_diffuse_stucki_float_float32(data + (size_t)n,
-                          context->width,
-                          context->height,
-                          x,
-                          y,
-                          context->depth,
-                          error,
-                          direction,
-                          context->pixelformat,
-                          n);
+                stucki_diffuse_stucki_float_float32(row + n,
+                    next != NULL ? next + n : NULL,
+                    second != NULL ? second + n : NULL, context->width, x,
+                    context->depth, error, direction);
             }
         }
         if (absolute_y >= context->output_start) {
@@ -621,13 +541,16 @@ sixel_dither_policy_stucki_build_context_float32(
 }
 
 static SIXELSTATUS
-sixel_dither_policy_stucki_apply_float32(
+sixel_dither_policy_stucki_apply_float32_impl(
     sixel_dither_policy_interface_t *policy,
-    sixel_dither_policy_apply_request_t const *request)
+    sixel_dither_policy_apply_request_t const *request,
+    int readonly)
 {
     SIXELSTATUS status;
     sixel_dither_policy_effective_t effective;
     sixel_dither_policy_stucki_context_t_float32 context;
+    float *rows;
+    size_t row_bytes, row_count;
 
     status = SIXEL_FALSE;
     memset(&effective, 0, sizeof(effective));
@@ -648,18 +571,53 @@ sixel_dither_policy_stucki_apply_float32(
     if (effective.dither == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    status = sixel_dither_clamp_init(
-        &context.clamp, context.pixels_float, context.width, context.height,
-        context.depth, context.pixelformat, effective.dither->clamp_policy,
-        effective.dither->clamp_threshold, effective.dither->allocator);
-    if (SIXEL_FAILED(status)) {
-        return status;
+    rows = NULL;
+    if (readonly) {
+        status = sixel_dither_clamp_init_borrowed(
+            &context.clamp, context.pixels_float, context.width,
+            context.height, context.depth, context.pixelformat,
+            effective.dither->clamp_policy, effective.dither->clamp_threshold);
+        if (SIXEL_FAILED(status))
+            return status;
+        row_bytes = (size_t)context.width * context.depth * sizeof(float);
+        row_count = context.height < 3 ? (size_t)context.height : 3u;
+        rows = sixel_allocator_malloc(effective.dither->allocator,
+                                     row_count * row_bytes);
+        if (rows == NULL) {
+            sixel_dither_clamp_finish(&context.clamp);
+            return SIXEL_BAD_ALLOCATION;
+        }
+    } else {
+        status = sixel_dither_clamp_init(
+            &context.clamp, context.pixels_float, context.width,
+            context.height, context.depth, context.pixelformat,
+            effective.dither->clamp_policy, effective.dither->clamp_threshold,
+            effective.dither->allocator);
+        if (SIXEL_FAILED(status))
+            return status;
     }
     status = sixel_dither_apply_stucki_float32(
-        effective.dither,
-        &context);
+        effective.dither, &context, rows);
+    if (rows != NULL)
+        sixel_allocator_free(effective.dither->allocator, rows);
     sixel_dither_clamp_finish(&context.clamp);
     return status;
+}
+
+SIXELSTATUS
+sixel_dither_policy_stucki_float32_apply_readonly(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_stucki_apply_float32_impl(policy, request, 1);
+}
+
+static SIXELSTATUS
+sixel_dither_policy_stucki_apply_float32(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_stucki_apply_float32_impl(policy, request, 0);
 }
 
 static sixel_dither_policy_supports_parallel_result_t

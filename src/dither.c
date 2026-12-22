@@ -52,6 +52,7 @@
 #include "dither-policy-fs-cpu-float32.h"
 #include "dither-policy-atkinson-cpu-float32.h"
 #include "dither-policy-jajuni-cpu-float32.h"
+#include "dither-policy-stucki-cpu-float32.h"
 #include "cms.h"
 #include "palette-common-snap.h"
 #include "palette-factory.h"
@@ -863,6 +864,9 @@ sixel_dither_apply_cpu_policy(sixel_dither_t const *dither,
                 policy, request);
         if (dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI)
             return sixel_dither_policy_jajuni_float32_apply_readonly(policy,
+                                                                    request);
+        if (dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI)
+            return sixel_dither_policy_stucki_float32_apply_readonly(policy,
                                                                     request);
         if (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE)
             return sixel_dither_policy_none_float32_apply_readonly(policy,

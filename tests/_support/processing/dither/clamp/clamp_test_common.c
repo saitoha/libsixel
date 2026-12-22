@@ -196,8 +196,16 @@ clamp_test_kernel(int method)
     if (spatial) {
         if (vertical) {
             /* One column isolates the two downward center taps. */
-            next_weight = method == 1 ? 1.0 / 8.0 : 7.0 / 48.0;
-            second_weight = method == 1 ? 1.0 / 8.0 : 5.0 / 48.0;
+            if (method == 1) {
+                next_weight = 1.0 / 8.0;
+                second_weight = 1.0 / 8.0;
+            } else if (method == 2) {
+                next_weight = 7.0 / 48.0;
+                second_weight = 5.0 / 48.0;
+            } else {
+                next_weight = 8.0 / 42.0;
+                second_weight = 4.0 / 42.0;
+            }
             grid[0] = .5;
             grid[1] = .5 + grid[0] * next_weight;
             grid[2] = .5 + grid[0] * second_weight + grid[1] * next_weight;
@@ -314,6 +322,9 @@ clamp_test_kernel(int method)
                 policy, &request);
         else if (method == 2)
             status = sixel_dither_policy_jajuni_float32_apply_readonly(
+                policy, &request);
+        else if (method == 3)
+            status = sixel_dither_policy_stucki_float32_apply_readonly(
                 policy, &request);
         else
             status = sixel_dither_policy_fs_float32_apply_readonly(policy,

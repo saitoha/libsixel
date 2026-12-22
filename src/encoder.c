@@ -13423,7 +13423,8 @@ sixel_encoder_output_without_macro(
         (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE ||
          ((dither->method_for_diffuse == SIXEL_DIFFUSE_FS ||
            dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-           dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI) &&
+           dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
+           dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI) &&
           encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
           !dither->diffuse_on_gpu)) &&
         dither->keycolor < 0 && sixel_encoder_gpu_kmeans(encoder) &&

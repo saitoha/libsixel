@@ -53,7 +53,7 @@ A float source, a non-gamma working space, an authoritative float palette, or an
 
 On the selected Display P3 and ordinary sRGB float paths, sources can hold extended coordinates outside the sRGB cube and the residual is computed against the unrounded working palette; the limiter bounds only the feedback and keeps those original coordinates, while `-0none` propagates the unrestricted residual. See [Output color space](../output/output-colorspace.md#display-p3-selected-cpu-float-path).
 
-Hard/soft float diffusion needs an immutable source for its bounds. Traditional writable requests own a source snapshot. [Shared-frame RGB FP32 diffusion](../palette-construction/gpu-kmeans.md#pipeline-boundary) borrows the prepared source. FS uses two work rows per band. Atkinson and Jarvis–Judice–Ninke each use three. Unlimited feedback (`none`) needs no source-dependent bound and allocates no snapshot. Parallel bands do not share mutable limiter state. Band boundaries can still change incoming errors, so use a fixed worker count, scan order, and palette when comparing policies.
+Hard/soft float diffusion needs an immutable source for its bounds. Traditional writable requests own a source snapshot. [Shared-frame RGB FP32 diffusion](../palette-construction/gpu-kmeans.md#pipeline-boundary) borrows the prepared source. FS uses two work rows per band. Atkinson, Jarvis–Judice–Ninke, and Stucki each use three. Unlimited feedback (`none`) needs no source-dependent bound and allocates no snapshot. Parallel bands do not share mutable limiter state. Band boundaries can still change incoming errors, so use a fixed worker count, scan order, and palette when comparing policies.
 
 ### Snapshot storage and process memory
 
@@ -89,7 +89,7 @@ The default threshold 1.01 retains a small correction margin. It is a compromise
 | DC-08 | kernel fs | [tests/dither/clamp/0008_kernel_fs.t](../../../tests/dither/clamp/0008_kernel_fs.t) |
 | DC-09 | Atkinson clamps before lookup. Borrowed work rows preserve the source and match the writable path through both vertical taps. | [tests/dither/clamp/0009_kernel_atkinson.t](../../../tests/dither/clamp/0009_kernel_atkinson.t) |
 | DC-10 | Jarvis–Judice–Ninke clamps before lookup. Borrowed rows preserve the source and match the writable queries and indexes through both vertical taps. | [tests/dither/clamp/0010_kernel_jajuni.t](../../../tests/dither/clamp/0010_kernel_jajuni.t) |
-| DC-11 | kernel stucki | [tests/dither/clamp/0011_kernel_stucki.t](../../../tests/dither/clamp/0011_kernel_stucki.t) |
+| DC-11 | Stucki clamps before lookup and preserves vertical feedback when borrowing FP32 rows. | [tests/dither/clamp/0011_kernel_stucki.t](../../../tests/dither/clamp/0011_kernel_stucki.t) |
 | DC-12 | kernel burkes | [tests/dither/clamp/0012_kernel_burkes.t](../../../tests/dither/clamp/0012_kernel_burkes.t) |
 | DC-13 | kernel sierra1 | [tests/dither/clamp/0013_kernel_sierra1.t](../../../tests/dither/clamp/0013_kernel_sierra1.t) |
 | DC-14 | kernel sierra2 | [tests/dither/clamp/0014_kernel_sierra2.t](../../../tests/dither/clamp/0014_kernel_sierra2.t) |
