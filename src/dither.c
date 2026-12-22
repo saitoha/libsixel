@@ -48,6 +48,7 @@
 #include "dither.h"
 #include "target-color.h"
 #include "dither-policy-private.h"
+#include "dither-policy-none-cpu-float32.h"
 #include "cms.h"
 #include "palette-common-snap.h"
 #include "palette-factory.h"
@@ -843,6 +844,20 @@ sixel_dither_prepare_dither_policy(
     return SIXEL_OK;
 }
 
+static SIXELSTATUS
+sixel_dither_apply_cpu_policy(sixel_dither_t const *dither,
+    sixel_dither_policy_interface_t *policy, int pixelformat,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    if (dither->pipeline_readonly_pixels) {
+        if (pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+                dither->method_for_diffuse != SIXEL_DIFFUSE_NONE)
+            return SIXEL_LOGIC_ERROR;
+        return sixel_dither_policy_none_float32_apply_readonly(policy, request);
+    }
+    return policy->vtbl->apply(policy, request);
+}
+
 #if SIXEL_ENABLE_THREADS
 typedef struct sixel_parallel_dither_plan {
     sixel_index_t *dest;
@@ -1062,9 +1077,8 @@ sixel_dither_parallel_worker(sixel_thread_pool_job_t job,
         &apply_request_execution);
     apply_request_execution.working_palette = plan->palette;
     apply_request.execution = &apply_request_execution;
-    status = plan->dither_policy->vtbl->apply(
-        plan->dither_policy,
-        &apply_request);
+    status = sixel_dither_apply_cpu_policy(plan->dither, plan->dither_policy,
+                                          plan->pixelformat, &apply_request);
     if (SIXEL_FAILED(status)) {
         goto cleanup;
     }
@@ -1392,7 +1406,8 @@ sixel_dither_resolve_indexes(
     sixel_dither_policy_capture_execution(dither, &apply_request_execution);
     apply_request_execution.working_palette = palette;
     apply_request.execution = &apply_request_execution;
-    status = dither_policy->vtbl->apply(dither_policy, &apply_request);
+    status = sixel_dither_apply_cpu_policy(dither, dither_policy, pixelformat,
+                                          &apply_request);
 
     return status;
 }
@@ -2266,6 +2281,7 @@ sixel_dither_new(
     (*ppdither)->clamp_threshold = SIXEL_DITHER_CLAMP_THRESHOLD;
     (*ppdither)->palette_snap_exact = 0;
     (*ppdither)->pipeline_metal_frame = NULL;
+    (*ppdither)->pipeline_readonly_pixels = 0;
     (*ppdither)->resident_indexed = 0;
     (*ppdither)->resident_gpu_colors = 0;
     (*ppdither)->use_rgb101_palette = 0;
@@ -5413,7 +5429,8 @@ sixel_dither_apply_palette(
         plan.width = width;
         plan.height = height;
         plan.band_height = adjusted_height;
-        plan.overlap = adjusted_overlap;
+        /* No diffusion or burn-in is needed for borrowed exhaustive lookup. */
+        plan.overlap = dither->pipeline_readonly_pixels ? 0 : adjusted_overlap;
         plan.method_for_scan = method_for_scan;
         plan.lut_policy = dither->lut_policy;
         plan.lookup_shared_instance_enabled = shared_lut;

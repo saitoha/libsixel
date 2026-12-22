@@ -13,6 +13,7 @@
 #include <6cells.h>
 #include "src/dither.h"
 #include "dither-policy-private.h"
+#include "src/dither-policy-none-cpu-float32.h"
 #include "src/factory.h"
 #include "src/palette.h"
 
@@ -171,6 +172,27 @@ test_lookup_0017_none_batch_fences(int argc, char **argv)
                 if (mode == 0) {
                     memcpy(expected, result, sizeof(result));
                     memcpy(expected_float, pixels_float, sizeof(pixels_float));
+                    if (f) {
+                        for (i = 0; i < 51 * 3; ++i) {
+                            pixels_float[i] = (float)original[i] / 255.0f;
+                        }
+                        memset(result, 0xfe, sizeof(result));
+                        none_batch_rows = 0;
+                        if (SIXEL_FAILED(
+                                sixel_dither_policy_none_float32_apply_readonly(
+                                    policy, &request))
+                                || none_batch_rows != 3 || !none_batch_order
+                                || memcmp(result, expected,
+                                          sizeof(result)) != 0) {
+                            goto end;
+                        }
+                        for (i = 0; i < 51 * 3; ++i) {
+                            if (pixels_float[i] !=
+                                    (float)original[i] / 255.0f) {
+                                goto end;
+                            }
+                        }
+                    }
                 }
                 for (i = 0; i < 51; ++i) {
                     if (result[i] != (mode == 2 && i < 17 ? 0xfe

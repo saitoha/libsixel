@@ -13322,6 +13322,7 @@ sixel_encoder_output_without_macro(
     sixel_encode_session_t session;
     SIXELSTATUS binding_status;
     int borrowed, published, gpu_source, metal_input, workspace_input;
+    int lookup_none_readonly;
 
     status = sixel_output_publish_prepared(output, &published);
     if (published)
@@ -13410,7 +13411,23 @@ sixel_encoder_output_without_macro(
         metal_input = sixel_frame_metal_pixels(frame,
             sixel_frame_get_pixels(frame)) != NULL;
     }
-    borrowed |= metal_input;
+    /* Native K-means uses CPU palette application. Exhaustive lookup with
+     * no dither needs only the source triplets and the destination indexes. */
+    lookup_none_readonly = !borrowed && !metal_input &&
+        pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        frame_colorspace == SIXEL_COLORSPACE_SRGB &&
+        dither->use_rgb101_palette && !dither->apply_8bit &&
+        dither->gpu_policy == SIXEL_GPU_POLICY_OFF &&
+        dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
+        dither->method_for_diffuse == SIXEL_DIFFUSE_NONE &&
+        dither->keycolor < 0 && sixel_encoder_gpu_kmeans(encoder) &&
+        !encoder->sixdelta_enabled && !encoder->residual_enabled &&
+        !sixel_encoder_refresh_enabled(encoder) &&
+        !encoder->fdrcs && !encoder->ormode && !encoder->output_is_png &&
+        encoder->working_icc == NULL &&
+        !sixel_encoder_frame_has_transparent_mask(frame) &&
+        sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
+    borrowed |= metal_input || lookup_none_readonly;
     status = sixel_encoder_set_encoder_core_format(output,
                                              pixelformat,
                                              frame_colorspace,
@@ -13510,6 +13527,7 @@ sixel_encoder_output_without_macro(
     if (!borrowed) memcpy(p, pixbuf, size);
     /* The frame stays alive until synchronous palette application returns. */
     dither->pipeline_metal_frame = metal_input ? frame : NULL;
+    dither->pipeline_readonly_pixels = lookup_none_readonly;
 
     if (sixel_encoder_is_cancel_requested(encoder) != 0) {
         goto end;
@@ -13573,6 +13591,11 @@ sixel_encoder_output_without_macro(
     if (status != SIXEL_OK) {
         goto end;
     }
+    if (lookup_none_readonly) {
+        sixel_trace_topic_message("dither_contract",
+            "LSXFP32APPLY1|backend=cpu|lookup=none|input=shared|"
+            "input_copy_bytes=0|width=%d|height=%d", width, height);
+    }
     if (encoder->palette_output != NULL && !dither->use_rgb101_palette) {
         status = sixel_encoder_capture_palette(
             encoder,
@@ -13629,6 +13652,7 @@ end:
                                               output_colorspace);
     }
     dither->pipeline_metal_frame = NULL;
+    dither->pipeline_readonly_pixels = 0;
     if (!borrowed && p != NULL) {
         sixel_allocator_free(encoder->allocator, p);
     }

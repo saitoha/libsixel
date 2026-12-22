@@ -127,6 +127,7 @@ struct sixel_dither {
     int palette_snap_exact;
     /* The encoder retains this frame for the duration of the apply call. */
     sixel_frame_t *pipeline_metal_frame;
+    int pipeline_readonly_pixels;
     int resident_indexed; /* The pixel source already contains final indexes. */
     unsigned int resident_gpu_colors; /* Exclusive bound from a fixed kernel. */
     int optimized;                  /* pixel is 15bpp compressible */
