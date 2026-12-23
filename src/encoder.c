@@ -11379,7 +11379,6 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
     unsigned char *palette_pixels;
     unsigned char *visible_pixels;
     sixel_frame_transparency_t transparency;
-    int construction_cover;
     unsigned char *icc_pixels;
     int cover_scope;
     int palette_pixelformat;
@@ -11740,14 +11739,10 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
             (request->clustering_icc != NULL || (*dither)->use_rgb101_palette ||
              (palette_pixelformat == SIXEL_PIXELFORMAT_RGB888 &&
               request->native_candidate))) {
-        construction_cover = request->cover_policy_override
-            ? request->cover_policy : sixel_palette_cover_policy();
         if (request->shared_masked_kmeans &&
                 palette_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
                 effective_quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
                 requested_binning == SIXEL_PALETTE_BINNING_SOFT &&
-                sixel_palette_cover_float_budget(construction_cover,
-                    SIXEL_PALETTE_MAX) == 0u &&
                 sixel_frame_metal_pixels(palette_frame, palette_pixels)) {
             status = sixel_encoder_frame_get_transparency(palette_frame,
                                                           &transparency);

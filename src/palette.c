@@ -1421,8 +1421,10 @@ sixel_palette_repair_native(sixel_palette_t *palette,
     }
     repaired_count = *ncolors;
     status = sixel_palette_cover_float(repaired, &repaired_count,
-        samples, request->length, request->pixelformat,
-        sixel_palette_cover_policy(), sixel_palette_cover_mode(),
+        samples, request->length,
+        attempt != NULL ? attempt->construction_mask : NULL,
+        request->pixelformat, sixel_palette_cover_policy(),
+        sixel_palette_cover_mode(),
         sixel_palette_cover_grow_enabled(),
         capacity,
         work_allocator);

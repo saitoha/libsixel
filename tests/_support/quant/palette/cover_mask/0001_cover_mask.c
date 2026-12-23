@@ -39,7 +39,7 @@ cm_capacity(unsigned int capacity, unsigned int initial, int grow, int hard)
         goto end;
     }
     status = sixel_palette_cover_float(entries, &count, samples,
-        sizeof(samples), SIXEL_PIXELFORMAT_RGBFLOAT32,
+        sizeof(samples), NULL, SIXEL_PIXELFORMAT_RGBFLOAT32,
         SIXEL_PALETTE_COVER_CORNERS, hard ? SIXEL_PALETTE_COVER_MODE_HARD :
         SIXEL_PALETTE_COVER_MODE_SOFT, grow, capacity, allocator);
     if (capacity == 0 || initial > capacity || capacity > 256) {
@@ -364,11 +364,59 @@ end:
     return ok;
 }
 
+static int
+cm_soft_visible_population(void)
+{
+    enum { RASTER_SAMPLES = 3072 };
+    float const visible[] = {0.75f, 0, 0, 0.78125f, 0, 0};
+    float raster[RASTER_SAMPLES * 3];
+    unsigned char mask[RASTER_SAMPLES];
+    float compact[9] = {0, 0, 0, 1, 1, 1};
+    float masked[9];
+    sixel_allocator_t *allocator;
+    unsigned int compact_count, masked_count;
+    unsigned int i;
+    int ok;
+
+    if (SIXEL_FAILED(sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL)))
+        return 0;
+    memset(mask, 0x80, sizeof(mask));
+    for (i = 0; i < RASTER_SAMPLES * 3u; ++i)
+        raster[i] = NAN;
+    /* An omitted finite extreme must not change the visible bin addresses. */
+    raster[0] = raster[1] = raster[2] = 128.0f;
+    mask[1] = mask[RASTER_SAMPLES - 1] = 0;
+    memcpy(raster + 3, visible, 3u * sizeof(float));
+    memcpy(raster + (RASTER_SAMPLES - 1) * 3u, visible + 3,
+           3u * sizeof(float));
+
+    /* The red cell qualifies at support two. A raster-sized threshold
+     * would require support three and skip the adjustment. */
+    memcpy(masked, compact, sizeof(compact));
+    compact_count = masked_count = 2u;
+    ok = SIXEL_SUCCEEDED(sixel_palette_cover_float(compact, &compact_count,
+             visible, sizeof(visible), NULL, SIXEL_PIXELFORMAT_RGBFLOAT32,
+             SIXEL_PALETTE_COVER_CORNERS, SIXEL_PALETTE_COVER_MODE_SOFT,
+             1, 3, allocator)) &&
+        SIXEL_SUCCEEDED(sixel_palette_cover_float(masked, &masked_count,
+             raster, sizeof(raster), mask, SIXEL_PIXELFORMAT_RGBFLOAT32,
+             SIXEL_PALETTE_COVER_CORNERS, SIXEL_PALETTE_COVER_MODE_SOFT,
+             1, 3, allocator)) &&
+        compact_count == 3u && masked_count == compact_count &&
+        compact[6] == 0.765625f &&
+        memcmp(compact, masked, sizeof(compact)) == 0;
+    sixel_allocator_unref(allocator);
+    return ok;
+}
+
 int
 test_cover_mask(int argc, char **argv)
 {
     int ok;
 
+    if (argc == 2 && strcmp(argv[1], "visible-population") == 0) {
+        return cm_soft_visible_population() ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
     ok = argc == 3 && strcmp(argv[1], "wire") == 0 ?
         cm_wire(atoi(argv[2])) : argc == 6 && strcmp(argv[1], "unit") == 0 ?
         cm_capacity((unsigned int)atoi(argv[2]),

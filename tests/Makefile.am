@@ -10335,7 +10335,8 @@ EXTRA_DIST += tools/tap/data/skip_end.txt \
 EXTRA_DIST += _support/tools/tap-directive.sh
 
 EXTRA_DIST += data/palette/kmeans \
-    _support/quant/palette/gpu_kmeans/8k_lookup_none.sh
+    _support/quant/palette/gpu_kmeans/8k_lookup_none.sh \
+    _support/quant/palette/gpu_kmeans/8k_masked_lookup_none.sh
 
 EXTRA_DIST += _static/sh/staticcheck-test-image-size.sh \
     _static/awk/test-image-size.awk _static/data/test-image-size-legacy.tsv

@@ -288,7 +288,7 @@ $$
 t = \max\left(2, \left\lfloor\frac{N}{1024}\right\rfloor\right),
 $$
 
-where $N$ is the inspected pixel count. This threshold prevents a single hot pixel, cursor pixel, or compression artifact from nominating an anchor.
+where $N$ is the inspected pixel count. This threshold prevents a single hot pixel, cursor pixel, or compression artifact from nominating an anchor. For a staged shared sRGB FP32 frame with an omission mask, only visible pixels count toward $N$ and contribute to extrema and cell sums. The CPU visits them in raster order, as it does for a compact visible array. Full omission retains the single black construction candidate.
 
 On the selected native path, samples and palette entries are converted from their typed clustering coordinates to extended gamma-encoded sRGB for cover geometry. This is independent of `-X`, `-W`, and the output color definition. Each histogram axis starts at `[0,1]` and expands to include the inspected source samples; only the resulting cell addresses are bounded. Negative and above-one RGB values remain in double channel sums, cell means, pair midpoints and candidate distances. An extreme source sample can therefore change cell membership even when it cannot itself meet the minimum population. No empty box corner is synthesized.
 
@@ -546,6 +546,7 @@ Each automated contract has a stable ID and an owning test. The reciprocal `Poli
 | CP-134 | Hard cover retains all six sRGB face centers through ICC construction and Oklab application. | [tests/palette/cover/0146_hard_icc_srgb_anchors.t](../../../../tests/palette/cover/0146_hard_icc_srgb_anchors.t) |
 | CP-135 | Soft cover evaluates the original visible source colors, including red and blue outside the clustering ICC gamut. | [tests/palette/cover/0147_soft_icc_srgb_anchors.t](../../../../tests/palette/cover/0147_soft_icc_srgb_anchors.t) |
 | CP-136 | Apply-time destination snapping sees the repaired ICC palette in linear sRGB. | [tests/palette/cover/0148_icc_cover_apply_snap.t](../../../../tests/palette/cover/0148_icc_cover_apply_snap.t) |
+| CP-137 | Native soft cover matches the compact visible population, omits invalid hidden coordinates, and uses visible support for the threshold. | [tests/palette/cover/0149_soft_visible_population.t](../../../../tests/palette/cover/0149_soft_visible_population.t) |
 
 ### Coverage audit boundary
 
