@@ -2631,10 +2631,51 @@ sixel_km_prepare_icc_window(sixel_km_icc_tap_job_t *job, unsigned int count,
     return 1;
 }
 
+/* Leave the ordinary scan in place when starts are spread across the
+ * table. Each sample checks eight adjacent ordinals. */
+static int
+sixel_km_icc_sparse_ordinals(uint32_t const *order, uint32_t limit)
+{
+    uint32_t stride, sample, occupied;
+    uint32_t const *block;
+
+    if (limit < 256u)
+        return 0;
+    stride = limit / 32u;
+    occupied = 0u;
+    for (sample = 0u; sample < 32u; ++sample) {
+        block = order + 2u * (1u + sample * stride);
+        if (block[0] | block[2] | block[4] | block[6] |
+                block[8] | block[10] | block[12] | block[14]) {
+            if (++occupied > 8u)
+                return 0;
+        }
+    }
+    return 1;
+}
+
+/* Skip only empty spans. Return the next start or the end sentinel. */
+static inline uint32_t
+sixel_km_icc_next_ordinal(uint32_t const *order, uint32_t i, uint32_t limit)
+{
+    uint32_t const *block;
+
+    while (i <= limit && limit - i >= 7u) {
+        block = order + 2u * i;
+        if (block[0] | block[2] | block[4] | block[6] | block[8] |
+                block[10] | block[12] | block[14])
+            break;
+        i += 8u;
+    }
+    while (i <= limit && !order[2u * i])
+        ++i;
+    return i;
+}
+
 static int
 sixel_km_metal_seed_icc(sixel_palette_bin_histogram_t *histogram,
     uint32_t const *order, uint64_t *seeds, uint32_t *slots,
-    uint32_t contributions, sixel_allocator_t *allocator)
+    uint32_t contributions, int sparse, sixel_allocator_t *allocator)
 {
     sixel_palette_bin_entry_t *entry;
     uint64_t *seed;
@@ -2644,8 +2685,12 @@ sixel_km_metal_seed_icc(sixel_palette_bin_histogram_t *histogram,
 
     capacity = histogram->capacity;
     for (i = 1u; i <= contributions; ++i) {
-        if (!order[2u * i])
+        if (!order[2u * i]) {
+            if (sparse)
+                i = sixel_km_icc_next_ordinal(order, i + 1u,
+                                             contributions) - 1u;
             continue;
+        }
         index = (order[2u * i] & 0x7fffffffu) - 1u;
         entry = sixel_palette_bin_histogram_claim(histogram,
                     order[2u * i + 1u], allocator, &inserted);
@@ -2664,8 +2709,12 @@ sixel_km_metal_seed_icc(sixel_palette_bin_histogram_t *histogram,
      * only when a reservation actually rehashed it. */
     if (capacity != histogram->capacity) {
         for (i = 1u; i <= contributions; ++i) {
-            if (!order[2u * i])
+            if (!order[2u * i]) {
+                if (sparse)
+                    i = sixel_km_icc_next_ordinal(order, i + 1u,
+                                                 contributions) - 1u;
                 continue;
+            }
             entry = sixel_palette_bin_histogram_entry(histogram,
                                                      order[2u * i + 1u]);
             index = (order[2u * i] & 0x7fffffffu) - 1u;
@@ -2679,15 +2728,19 @@ sixel_km_metal_seed_icc(sixel_palette_bin_histogram_t *histogram,
 static int
 sixel_km_metal_store_icc(sixel_palette_bin_histogram_t *histogram,
     uint32_t const *order, uint64_t const *seeds, uint32_t const *slots,
-    uint32_t contributions)
+    uint32_t contributions, int sparse)
 {
     sixel_palette_bin_entry_t *entry;
     uint64_t const *moments;
     uint32_t i, index;
 
     for (i = 1u; i <= contributions; ++i) {
-        if (!order[2u * i])
+        if (!order[2u * i]) {
+            if (sparse)
+                i = sixel_km_icc_next_ordinal(order, i + 1u,
+                                             contributions) - 1u;
             continue;
+        }
         if (!(order[2u * i + 1u] & 0x80000000u))
             return 0;
         index = (order[2u * i] & 0x7fffffffu) - 1u;
@@ -2773,7 +2826,7 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
     uint32_t *ordered;
     uint32_t hot_count, hot_min, page, jobs, words, clear_words;
     NSUInteger groups;
-    int direct, compact;
+    int direct, compact, sparse;
 
     pipelines = &sixel_km_metal_icc_pipelines;
     ordered = [order contents];
@@ -2839,13 +2892,16 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
             order, keys, scratch, nil, params, pipelines);
     }
     if (params[2]) {
-        if (hash)
+        if (hash) {
+            /* Bitmap marking reads the bindings left by hash ordering. */
             [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-        [encoder setBuffer:input offset:0 atIndex:0];
-        [encoder setBuffer:keys offset:0 atIndex:1];
-        [encoder setBuffer:order offset:0 atIndex:2];
-        [encoder setBuffer:scratch offset:0 atIndex:7];
-        [encoder setBytes:params length:4u * sizeof(*params) atIndex:3];
+        } else {
+            [encoder setBuffer:input offset:0 atIndex:0];
+            [encoder setBuffer:keys offset:0 atIndex:1];
+            [encoder setBuffer:order offset:0 atIndex:2];
+            [encoder setBuffer:scratch offset:0 atIndex:7];
+            [encoder setBytes:params length:4u * sizeof(*params) atIndex:3];
+        }
         [encoder setBuffer:masks offset:0 atIndex:9];
         [encoder setBytes:&page length:sizeof(page) atIndex:10];
         [encoder setComputePipelineState:sixel_km_metal_icc_hot_mark];
@@ -2886,9 +2942,10 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
             return 0;
         stats->hot_bins += hot_count;
     }
+    sparse = sixel_km_icc_sparse_ordinals(ordered, params[0]);
     if (ordered[0] > [seeds length] / 32u ||
             !sixel_km_metal_seed_icc(histogram, ordered, [seeds contents],
-                                    slots, params[0], allocator))
+                                    slots, params[0], sparse, allocator))
         return 0;
 
     command = [sixel_km_metal_queue commandBuffer];
@@ -2916,11 +2973,13 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
         [encoder dispatchThreadgroups:MTLSizeMake(hot_count * 4u, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(32u, 1, 1)];
         stats->compact_bins += hot_count;
-    } else if (!compact) {
+    } else if (hot_count) {
         /* All jobs have seeded slots before reusing the planes. Pages
          * contain disjoint bins and cannot change each other's seeds. */
         [encoder setBuffer:hot offset:0 atIndex:8];
         [encoder setBuffer:masks offset:0 atIndex:9];
+        if (hot_count > SIXEL_KM_ICC_HOT_PAGE)
+            [encoder setBuffer:scratch offset:0 atIndex:7];
         for (page = 0u; page < hot_count; page += SIXEL_KM_ICC_HOT_PAGE) {
             jobs = hot_count - page;
             if (jobs > SIXEL_KM_ICC_HOT_PAGE)
@@ -2935,8 +2994,6 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
                              MTLSizeMake((clear_words + 127u) / 128u, 1, 1)
                          threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
                 [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-                [encoder setBuffer:keys offset:0 atIndex:1];
-                [encoder setBuffer:scratch offset:0 atIndex:7];
                 [encoder setBytes:&page length:sizeof(page) atIndex:10];
                 [encoder setComputePipelineState:sixel_km_metal_icc_hot_mark];
                 [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
@@ -2944,7 +3001,9 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
             }
             if (page || !direct)
                 [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-            [encoder setBytes:&page length:sizeof(page) atIndex:10];
+            /* Later pages already bound their index for bitmap marking. */
+            if (!page)
+                [encoder setBytes:&page length:sizeof(page) atIndex:10];
             [encoder setComputePipelineState:sixel_km_metal_icc_hot_finish];
             [encoder dispatchThreadgroups:MTLSizeMake(jobs * 4u, 1, 1)
                      threadsPerThreadgroup:MTLSizeMake(32u, 1, 1)];
@@ -2960,7 +3019,7 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
     if (stats->trace)
         stats->moments_gpu += command.GPUEndTime - command.GPUStartTime;
     return sixel_km_metal_store_icc(histogram, ordered, [seeds contents],
-                                 slots, params[0]);
+                                 slots, params[0], sparse);
 }
 
 SIXELSTATUS
