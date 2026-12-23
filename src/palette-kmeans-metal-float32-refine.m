@@ -1254,6 +1254,7 @@ static char const sixel_km_metal_icc_hash_kernels[] =
     " constant uint4 &p [[buffer(3)]],\n"
     " device ICCHashBin *table [[buffer(7)]],\n"
     " device ICCHot *hot [[buffer(8)]],\n"
+    " constant uint &hot_min [[buffer(10)]],\n"
     " uint i [[thread_position_in_grid]]) {\n"
     " if (i >= p.x || nodes[i].bucket == 0xffffffffu) return;\n"
     " uint bucket = nodes[i].bucket;\n"
@@ -1266,11 +1267,12 @@ static char const sixel_km_metal_icc_hash_kernels[] =
     "   // Bound the probe of the suffix before committing to a bitmap.\n"
     "   if (p.z == 1u) {\n"
     "    uint end = head;\n"
-    "    for (uint n=64u; end && n<1024u; ++n) end = nodes[end-1u].next;\n"
+    "    for (uint n=64u; end && n+1u<hot_min; ++n)\n"
+    "     end = nodes[end-1u].next;\n"
     "    if (end) {\n"
     "     uint job = atomic_fetch_add_explicit(&hot->count,1u,\n"
     "                                           memory_order_relaxed);\n"
-    "     // At most 255 lists of 1025 fit in the contribution window.\n"
+    "     // The host caps the number of tags via the minimum length.\n"
     "     uint key = atomic_load_explicit(&table[bucket].key,\n"
     "                                         memory_order_relaxed);\n"
     "     hot->keys[job] = key-1u;\n"
@@ -2556,7 +2558,10 @@ sixel_km_metal_store_icc(sixel_palette_bin_histogram_t *histogram,
 
 enum {
     SIXEL_KM_ICC_HOT_PAGE = 64, SIXEL_KM_ICC_HOT_TAPS = 32,
-    SIXEL_KM_ICC_HOT_MIN = 1025, SIXEL_KM_ICC_HOT_JOBS = 256
+    SIXEL_KM_ICC_HOT_MIN = 1025, SIXEL_KM_ICC_HOT_JOBS = 256,
+    SIXEL_KM_ICC_HOT_SHORT_SLOTS = 131072,
+    SIXEL_KM_ICC_HOT_SHORT_MIN = 705,
+    SIXEL_KM_ICC_HOT_SHORT_JOBS = 2 * SIXEL_KM_ICC_HOT_PAGE
 };
 
 typedef struct sixel_km_icc_hot {
@@ -2618,7 +2623,7 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
     id<MTLComputeCommandEncoder> encoder;
     id<MTLBuffer> sorted;
     uint32_t *ordered;
-    uint32_t hot_count, page, jobs, words, clear_words;
+    uint32_t hot_count, hot_min, page, jobs, words, clear_words;
     NSUInteger groups;
     int direct;
 
@@ -2627,6 +2632,15 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
     groups = (params[0] + 127u) / 128u;
     direct = params[2] == 2u;
     hot_count = page = 0u;
+    /* Shorter windows can amortize bitmap preparation over shorter lists.
+     * Bound the number of such lists to two pages. More pages can cost
+     * more than the local merge even when the ordering command is faster. */
+    hot_min = SIXEL_KM_ICC_HOT_MIN;
+    if (params[0] <= SIXEL_KM_ICC_HOT_SHORT_SLOTS) {
+        hot_min = params[0] / (SIXEL_KM_ICC_HOT_SHORT_JOBS + 1u) + 1u;
+        if (hot_min < SIXEL_KM_ICC_HOT_SHORT_MIN)
+            hot_min = SIXEL_KM_ICC_HOT_SHORT_MIN;
+    }
     words = (params[0] + 31u) / 32u;
     command = [sixel_km_metal_queue commandBuffer];
     blit = [command blitCommandEncoder];
@@ -2656,6 +2670,7 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
         [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
         [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+        [encoder setBytes:&hot_min length:sizeof(hot_min) atIndex:10];
         [encoder setComputePipelineState:sixel_km_metal_icc_hash_order];
         [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
@@ -2682,7 +2697,7 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
         [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
         [encoder setComputePipelineState:sixel_km_metal_icc_hot_order];
         jobs = direct ? ((sixel_km_icc_hot_t *)[hot contents])->count :
-                        params[0] / SIXEL_KM_ICC_HOT_MIN;
+                        params[0] / hot_min;
         if (jobs)
             [encoder dispatchThreadgroups:MTLSizeMake(jobs, 1, 1)
                      threadsPerThreadgroup:MTLSizeMake(32u, 1, 1)];

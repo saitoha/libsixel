@@ -110,8 +110,8 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     double sample[3], mapped[3];
     uint32_t state;
     unsigned int i, c, pass, slot, bits, patterned, count, expected;
-    unsigned int cluster[3];
-    int result, interleaved, selective, concentrated, paged;
+    unsigned int cluster[3], group, visible;
+    int result, interleaved, selective, concentrated, paged, tail;
 
     if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
         return 77;
@@ -124,9 +124,13 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     selective = argc == 2 && strcmp(argv[1], "selective") == 0;
     concentrated = argc == 2 && strcmp(argv[1], "concentrated") == 0;
     paged = argc == 2 && strcmp(argv[1], "paged") == 0;
+    tail = argc == 2 && strcmp(argv[1], "tail") == 0;
     count = patterned + 12000u;
     expected = 131072u;
-    if (selective || concentrated || paged) {
+    if (tail) {
+        patterned = 0u;
+        count = 60075u;
+    } else if (selective || concentrated || paged) {
         patterned = 0u;
         count = paged ? 69000u : 68000u;
         expected = paged ? 131072u : 524288u;
@@ -152,21 +156,30 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     }
     state = 314159265u;
     for (i = 0u; i < count; ++i) {
-        mask[i] = i % 19u == 0u;
+        mask[i] = i % (tail ? 4u : 19u) == 0u;
         config.visible_sample_count += mask[i] == 0u;
         /* The prefix crosses power-of-two boundaries in common bins.
          * The interleaved case alternates both signs there, then ends
          * with enough distinct colors to exercise the hash window. */
         pass = interleaved ? (i & 3u) : (i >> 17u);
-        if (paged) {
-            cluster[0] = i % 5u;
-            cluster[1] = (i % 30u) / 5u % 3u;
-            cluster[2] = (i % 30u) / 15u;
+        if (paged || tail) {
+            group = i % 30u;
+            if (tail) {
+                visible = (i / 4u) * 3u + (i % 4u ? i % 4u - 1u : 0u);
+                group = visible % 16u;
+                /* Keep eight short lists alongside the 128 dense lists
+                 * in the second window to exercise the decision boundary. */
+                if (visible >= 32768u && (visible - 32768u) % 171u == 0u)
+                    group = 16u;
+            }
+            cluster[0] = group % 5u;
+            cluster[1] = group / 5u % 3u;
+            cluster[2] = group / 15u;
         }
         for (c = 0u; c < 3u; ++c) {
-            if (paged) {
-                /* Thirty distinct trilinear neighborhoods cover 240
-                 * long lists in each window. Jitter stays inside a cell. */
+            if (paged || tail) {
+                /* Distinct trilinear neighborhoods give eight lists each.
+                 * Jitter stays inside a cell. */
                 pixels[3u * i + c] = (float)(((19.375 + 9.0 * cluster[c]) *
                     (255.0 / 127.0) - config.offset[c]) / config.scale[c]) +
                     (float)(i + 1u) * 0x1p-26f;
@@ -194,7 +207,8 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
         }
     }
 
-    for (bits = 7u; bits <= ((concentrated || paged) ? 7u : 8u); ++bits) {
+    for (bits = 7u; bits <= ((concentrated || paged || tail) ? 7u : 8u);
+            ++bits) {
         if (sixel_palette_bin_histogram_init(&cpu, expected, bits,
                                             allocator) != SIXEL_OK ||
                 sixel_palette_bin_histogram_init_sparse(&metal, expected,
@@ -218,7 +232,8 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
         }
         if (sixel_kmeans_metal_icc_soft_bins(&metal, pixels, mask, count,
                 &config, allocator) != SIXEL_OK ||
-                metal.size != cpu.size || (!paged && metal.capacity <= 8192u) ||
+                metal.size != cpu.size ||
+                (!(paged || tail) && metal.capacity <= 8192u) ||
                 metal.reference_mask != cpu.mask)
             goto cleanup;
         for (slot = 0u; slot < metal.capacity; ++slot) {
