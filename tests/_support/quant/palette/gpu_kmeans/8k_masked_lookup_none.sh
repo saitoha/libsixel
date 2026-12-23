@@ -60,8 +60,14 @@ trace=$(LC_ALL=C "${AWK:-awk}" "$raster" |
     exit 0
 }
 test "${masked_icc-}" != 1 ||
-    test "${trace#*'LSXICC1|stage=clustering-samples|input=shared-masked'*'LSXBSTAT1|bits=5|source_points=24883200|'}" != "$trace" || {
+    test "${trace#*'LSXICC1|stage=clustering-samples|input=shared-masked'*"LSXBSTAT1|bits=${masked_binbits:-8}|source_points=24883200|"}" != "$trace" || {
     printf '%s\n' 'not ok 1 - expected shared ICC input and visible-only binning'
+    printf '%s\n' "$trace" >&2
+    exit 0
+}
+test -z "${masked_reference_slots-}" ||
+    test "${trace#*"LSXBSPARSE1|bits=${masked_binbits:-8}|"*"|slots=8192|reference_slots=${masked_reference_slots}"}" != "$trace" || {
+    printf '%s\n' 'not ok 1 - expected sparse bins in CPU reference slot order'
     printf '%s\n' "$trace" >&2
     exit 0
 }

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "src/palette-bin-histogram.h"
 #include "src/palette-common-merge.h"
 #if defined(HAVE_METAL)
 #include "src/frame-private.h"
@@ -18,6 +19,77 @@ test_kmgpu_available(int argc, char **argv)
     (void)argc;
     (void)argv;
     return sixel_kmeans_gpu_is_available() ? EXIT_SUCCESS : 77;
+}
+
+int
+test_kmeans_sparse_soft_moments(int argc, char **argv)
+{
+    sixel_palette_bin_histogram_t cpu, sparse;
+    sixel_palette_bin_entry_t const *entry, *reference;
+    sixel_allocator_t *allocator;
+    uint32_t state;
+    double sample[3], mapped[3];
+    unsigned int slots, i, pass, c;
+    int result;
+
+    (void)argc;
+    (void)argv;
+    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
+        return EXIT_FAILURE;
+    sixel_palette_bin_histogram_clear(&cpu);
+    sixel_palette_bin_histogram_clear(&sparse);
+    result = EXIT_FAILURE;
+    if (sixel_palette_bin_histogram_init(&cpu, 65536u, 8u, allocator) !=
+            SIXEL_OK ||
+            sixel_palette_bin_histogram_init_sparse(&sparse, 65536u, 8u,
+                allocator) != SIXEL_OK)
+        goto cleanup;
+    slots = sparse.capacity;
+    /* Revisit the same fractional addresses with different coordinates
+     * after growth. Negative sums and cancellation exercise FP64 rounding. */
+    for (pass = 0u; pass < 3u; ++pass) {
+        state = 314159265u;
+        for (i = 0u; i < 2400u; ++i) {
+            for (c = 0u; c < 3u; ++c) {
+                state ^= state << 13u;
+                state ^= state >> 17u;
+                state ^= state << 5u;
+                mapped[c] = (double)(state >> 16u) / 65535.0;
+                sample[c] = (mapped[c] - 0.55) * (pass == 1u ? -1.01 : 1.0);
+            }
+            if (sixel_palette_bin_histogram_add_soft_trilinear(&cpu,
+                    sample, mapped, 1.0, allocator) != SIXEL_OK ||
+                    sixel_palette_bin_histogram_add_soft_trilinear(&sparse,
+                        sample, mapped, 1.0, allocator) != SIXEL_OK)
+                goto cleanup;
+        }
+    }
+    if (sparse.size != cpu.size || sparse.capacity <= slots ||
+            sparse.capacity >= cpu.capacity || sparse.reference_mask !=
+                cpu.mask)
+        goto cleanup;
+    for (i = 0u; i < sparse.capacity; ++i) {
+        entry = sparse.entries + i;
+        if (entry->weight == 0.0)
+            continue;
+        if (entry->reference_slot >= cpu.capacity)
+            goto cleanup;
+        reference = cpu.entries + entry->reference_slot;
+        if (entry->key != reference->key ||
+                memcmp(&entry->weight, &reference->weight,
+                       sizeof(entry->weight)) != 0 ||
+                memcmp(entry->sum, reference->sum, sizeof(entry->sum)) != 0) {
+            fprintf(stderr, "Soft histogram differs at reference slot %u\n",
+                    entry->reference_slot);
+            goto cleanup;
+        }
+    }
+    result = EXIT_SUCCESS;
+cleanup:
+    sixel_palette_bin_histogram_dispose(&sparse, allocator);
+    sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    sixel_allocator_unref(allocator);
+    return result;
 }
 
 int

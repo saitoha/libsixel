@@ -294,7 +294,23 @@ Soft cover grew the 8K mixed-alpha palettes from 15 to 22 emitted registers in b
 
 An output-only Display P3 ICC comparison retained 380 Metal Q31 batches and matched the CPU-stage SSE of `334818.3775611734` and every SIXEL byte. This single comparison measured 6.35 s CPU and 3.31 s Metal for binning, and 16.73 s and 13.77 s end to end.
 
-The ICC route uses the built-in allocator and the same 33554432-pixel shared Metal frame limit. The nominal 8-bit Display P3 clustering ICC matched the CPU objective and SIXEL bytes at 8K. The narrow-P3 control expanded the addressing range and reached the existing CPU histogram allocation limit at both 7 and 8 bits in the shared and copying paths. ICC-transformed construction uses the CPU histogram and the solver's ordinary numeric-domain checks. Input-profile decoding, gamut-aimed diffusion and construction, and retained output keep their existing preparation paths.
+The nominal 8-bit Display P3 clustering ICC matched the CPU objective and SIXEL bytes at 8K. Expanded 7- and 8-bit ICC grids can now grow the existing CPU hash table from observed occupancy when the full capacity estimate exceeds the allocator cap. A bit set records the legacy linear-probe slot on the first positive contribution. The histogram still accumulates visible samples and trilinear corners in raster order with the same FP64 update. Table growth copies the stored moments and reference slot. Publishing in reference slot order preserves the weighted point order seen by K-means.
+
+On the same 8K mixed-alpha FS and soft edge cover fixture, the narrow-P3 clustering ICC matched every SIXEL byte and the FP64 objective of the copying CPU reference at both bit depths. For that control, the reference allocator also admitted the full legacy histogram. Both sparse tables used 8192 physical entries. The working sets below include the histogram entries and any reference occupancy bit set. They exclude publication, solver and application storage.
+
+| Bin bits | Occupied bins | FP64 SSE | Full table (MiB) | Sparse table and bit set (MiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 7 | 3410 | `359554.2533703649` | 160 | 0.8125 |
+| 8 | 4479 | `337004.0750946154` | 1280 | 4.3125 |
+
+To isolate the table change, a second CPU reference retained the shared FP32 frame and the same ICC path at `64dd7a12c4`. Its allocator admitted the two full reference table sizes. The ordinary build at that revision failed at both depths. One full/sparse pair per depth on Apple M3 Max also matched the FP64 objective and every SIXEL byte. CPU seconds are process user plus system time. Concurrent host work was present during both wall-time measurements.
+
+| Bin bits | CPU time, full / sparse (s) | Wall, full / sparse (s) | Binning wall, full / sparse (s) | Maximum RSS, full / sparse (MiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 7 | 44.14 / 39.92 | 76.04 / 105.61 | 24.02 / 24.21 | 719.16 / 559.92 |
+| 8 | 40.75 / 36.77 | 63.72 / 60.40 | 19.30 / 23.87 | 1839.25 / 603.28 |
+
+The ICC route uses the built-in allocator and the same 33554432-pixel shared Metal frame limit. The CPU allocator cap still applies to the table of occupied bins and solver storage. An expanded job with enough distinct occupied bins can reach that cap. ICC-transformed samples stay outside the nominal Q31 Metal path. The solver keeps its ordinary numeric-domain checks. Input-profile decoding, gamut-aimed diffusion and construction, and retained output keep their existing preparation paths.
 
 The separate [forced resident palette path](../execution-map/README.md#forced-resident-palette-path) also runs sampling, binning, initialization and lookup on the device. Its Metal RGB888 configuration can include Ward merging, snap and cover. Metal FP32 admits explicit `-Gforce -Qkmeans:backend=gpu:inittype=pca:binbits=B:iter=N -5hard` with adaptive-grid sampling without solid samples, uniform hard bins with `B` from 4 through 8, up to 32 restarts and 100 primary iterations per restart, 32768 sampled pixels and 256 palette colors. The 7-bit and 8-bit paths sort sample keys and compact occupied bins without a dense histogram. For multiple restarts the first uses the ordinary PCA buckets and later restarts use seeded shifts of the internal bucket boundaries. Metal scores converged centers by weighted SSE and keeps the earliest lowest-scoring candidate before Ward, snap, cover and palette application.
 
@@ -464,6 +480,9 @@ A started GPU iteration batch is drained to completion. Result adoption and pale
 | GK-0173 | An 8K masked soft K-means encode with exhaustive FS lookup borrows the FP32 frame, bins only visible samples and matches the CPU-stage objective and SIXEL bytes with omission. | [tests/palette/kmeans/0173_metal_staged_8k_q31_soft_lookup_none_masked_fs.t](../../../tests/palette/kmeans/0173_metal_staged_8k_q31_soft_lookup_none_masked_fs.t) |
 | GK-0174 | An 8K masked soft K-means encode with exhaustive FS lookup and explicit soft cover borrows the FP32 frame and matches the CPU-stage objective and SIXEL bytes. | [tests/palette/kmeans/0174_metal_staged_8k_q31_soft_lookup_none_masked_cover.t](../../../tests/palette/kmeans/0174_metal_staged_8k_q31_soft_lookup_none_masked_cover.t) |
 | GK-0175 | An 8K masked soft K-means encode with working ICC, exhaustive FS lookup and explicit soft cover matches the FP64 objective and SIXEL bytes across stage profiles using the shared FP32 frame. | [tests/palette/kmeans/0175_metal_staged_8k_soft_lookup_none_masked_icc.t](../../../tests/palette/kmeans/0175_metal_staged_8k_soft_lookup_none_masked_icc.t) |
+| GK-0176 | Sparse soft bins preserve every FP64 moment and reference slot through physical table growth. | [tests/palette/kmeans/0176_sparse_soft_bin_reference_slots.t](../../../tests/palette/kmeans/0176_sparse_soft_bin_reference_slots.t) |
+| GK-0177 | An expanded 7-bit ICC grid uses sparse bins and preserves masked 8K soft cover and exhaustive FS output. | [tests/palette/kmeans/0177_staged_8k_expanded_icc_soft_7bit.t](../../../tests/palette/kmeans/0177_staged_8k_expanded_icc_soft_7bit.t) |
+| GK-0178 | An expanded 8-bit ICC grid uses sparse bins and preserves masked 8K soft cover and exhaustive FS output. | [tests/palette/kmeans/0178_staged_8k_expanded_icc_soft_8bit.t](../../../tests/palette/kmeans/0178_staged_8k_expanded_icc_soft_8bit.t) |
 
 ### Quality regression tests
 

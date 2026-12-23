@@ -91,6 +91,8 @@ sixel_palette_bin_histogram_clear(
         return;
     }
     histogram->entries = NULL;
+    histogram->reference_occupied = NULL;
+    histogram->reference_mask = 0u;
     histogram->capacity = 0u;
     histogram->mask = 0u;
     histogram->size = 0u;
@@ -202,6 +204,36 @@ sixel_palette_bin_histogram_init(
     return SIXEL_OK;
 }
 
+SIXELSTATUS
+sixel_palette_bin_histogram_init_sparse(
+    sixel_palette_bin_histogram_t *histogram,
+    size_t expected_entries, unsigned int bits_per_axis,
+    sixel_allocator_t *allocator)
+{
+    SIXELSTATUS status;
+    unsigned int reference_capacity;
+    size_t initial_entries;
+
+    initial_entries = expected_entries < 4096u ? expected_entries : 4096u;
+    status = sixel_palette_bin_histogram_init(histogram, initial_entries,
+                                             bits_per_axis, allocator);
+    if (SIXEL_FAILED(status))
+        return status;
+
+    /* One bit per legacy slot is enough to replay its linear probing.
+     * The FP64 moments only occupy the growing physical hash table. */
+    reference_capacity = sixel_palette_bin_recommended_capacity(
+        expected_entries);
+    histogram->reference_occupied = sixel_allocator_calloc(allocator, 1u,
+        reference_capacity / 8u);
+    if (histogram->reference_occupied == NULL) {
+        sixel_palette_bin_histogram_dispose(histogram, allocator);
+        return SIXEL_BAD_ALLOCATION;
+    }
+    histogram->reference_mask = reference_capacity - 1u;
+    return SIXEL_OK;
+}
+
 void
 sixel_palette_bin_histogram_dispose(
     sixel_palette_bin_histogram_t *histogram,
@@ -213,6 +245,8 @@ sixel_palette_bin_histogram_dispose(
     if (histogram->entries != NULL) {
         sixel_allocator_free(allocator, histogram->entries);
     }
+    if (histogram->reference_occupied != NULL)
+        sixel_allocator_free(allocator, histogram->reference_occupied);
     sixel_palette_bin_histogram_clear(histogram);
 }
 
@@ -277,6 +311,28 @@ sixel_palette_bin_histogram_grow(
     return SIXEL_OK;
 }
 
+/* Only the first positive contribution claims a reference slot. Growing the
+ * physical table copies that slot along with the unchanged FP64 moments. */
+static void
+sixel_palette_bin_record_entry(sixel_palette_bin_histogram_t *histogram,
+    sixel_palette_bin_entry_t *entry, uint32_t key)
+{
+    unsigned char *occupied;
+    unsigned int slot;
+
+    entry->key = key;
+    ++histogram->size;
+    occupied = histogram->reference_occupied;
+    if (occupied == NULL)
+        return;
+
+    slot = sixel_palette_bin_hash_u32(key) & histogram->reference_mask;
+    while ((occupied[slot >> 3] & (1u << (slot & 7u))) != 0u)
+        slot = (slot + 1u) & histogram->reference_mask;
+    occupied[slot >> 3] |= (unsigned char)(1u << (slot & 7u));
+    entry->reference_slot = slot;
+}
+
 void
 sixel_palette_bin_histogram_insert_moments(
     sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
@@ -289,10 +345,9 @@ sixel_palette_bin_histogram_insert_moments(
     while (histogram->entries[slot].weight != 0.0)
         slot = (slot + 1u) & histogram->mask;
     entry = histogram->entries + slot;
-    entry->key = key;
+    sixel_palette_bin_record_entry(histogram, entry, key);
     entry->weight = weight;
     memcpy(entry->sum, sum, sizeof(entry->sum));
-    ++histogram->size;
 }
 
 /* Keep the reference CPU loop's per-contribution lookup inline. */
@@ -335,10 +390,8 @@ sixel_palette_bin_histogram_add_bounded(
     double *sum;
 
     entry = sixel_palette_bin_find_entry(histogram, key);
-    if (entry->weight == 0.0) {
-        entry->key = key;
-        histogram->size += 1u;
-    }
+    if (entry->weight == 0.0)
+        sixel_palette_bin_record_entry(histogram, entry, key);
     entry->weight += weight;
     sum = entry->sum;
     sum[0] += sample[0] * weight;

@@ -36,18 +36,30 @@
 
 typedef struct sixel_palette_bin_entry {
     uint32_t key;
+    uint32_t reference_slot;
     double weight;
     double sum[3];
 } sixel_palette_bin_entry_t;
 
 typedef struct sixel_palette_bin_histogram {
     sixel_palette_bin_entry_t *entries;
+    unsigned char *reference_occupied;
+    unsigned int reference_mask;
     unsigned int capacity;
     unsigned int mask;
     unsigned int size;
     unsigned int bits_per_axis;
     unsigned int bin_count;
 } sixel_palette_bin_histogram_t;
+
+/* Grow the physical table by observed occupancy while assigning each bin
+ * the slot it would have occupied in the full expected-capacity table.
+ * EXPECTED_ENTRIES bounds the number of distinct keys in the input. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_bin_histogram_init_sparse(
+    sixel_palette_bin_histogram_t *histogram,
+    size_t expected_entries, unsigned int bits_per_axis,
+    sixel_allocator_t *allocator);
 
 /* Insert exact, pre-aggregated moments in first-occurrence order. The
  * caller guarantees a new key and enough capacity for every insertion. */

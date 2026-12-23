@@ -1632,6 +1632,18 @@ sixel_filter_binning_compare_entry_key(void const *lhs,
     return 0;
 }
 
+static int
+sixel_filter_binning_compare_reference_slot(void const *lhs, void const *rhs)
+{
+    sixel_palette_bin_entry_t const *const *first;
+    sixel_palette_bin_entry_t const *const *second;
+
+    first = (sixel_palette_bin_entry_t const *const *)lhs;
+    second = (sixel_palette_bin_entry_t const *const *)rhs;
+    return ((*first)->reference_slot > (*second)->reference_slot) -
+           ((*first)->reference_slot < (*second)->reference_slot);
+}
+
 static SIXELSTATUS
 sixel_filter_binning_publish(
     sixel_palette_bin_histogram_t const *histogram,
@@ -1697,8 +1709,8 @@ sixel_filter_binning_publish(
         goto cleanup;
     }
 
-    if (output_order ==
-            SIXEL_FILTER_BINNING_OUTPUT_BIN_KEY_ASCENDING) {
+    if (output_order == SIXEL_FILTER_BINNING_OUTPUT_BIN_KEY_ASCENDING ||
+            histogram->reference_occupied != NULL) {
         ordered_entries =
             (sixel_palette_bin_entry_t const **)sixel_allocator_malloc(
                 allocator,
@@ -1722,7 +1734,9 @@ sixel_filter_binning_publish(
         qsort(ordered_entries,
               histogram->size,
               sizeof(*ordered_entries),
-              sixel_filter_binning_compare_entry_key);
+              output_order == SIXEL_FILTER_BINNING_OUTPUT_BIN_KEY_ASCENDING
+                  ? sixel_filter_binning_compare_entry_key
+                  : sixel_filter_binning_compare_reference_slot);
         output_index = 0u;
         for (index = 0u; index < histogram->size; ++index) {
             entry = ordered_entries[index];
@@ -2039,21 +2053,26 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
      * here would make a small hard grid allocate in proportion to image size.
      */
     expected_entries = binning->entry_capacity_bound;
+    limit = sixel_palette_bin_histogram_entry_limit();
     if (policy == SIXEL_PALETTE_BINNING_SOFT &&
             state->config.quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
-            sixel_filter_binning_nominal_fp32(&state->config)) {
-        /* Eight corners per sample can overestimate occupancy. Let the
-         * largest supported table admit sparse large grids. A full table
-         * still uses the ordinary capacity check and allocation error. */
-        limit = sixel_palette_bin_histogram_entry_limit();
-        if (expected_entries > limit)
+            expected_entries > limit &&
+            !sixel_filter_binning_nominal_fp32(&state->config) &&
+            state->config.icc_samples != NULL) {
+        /* Expanded ICC grids need the original CPU slot order. A smaller
+         * table alone would change the point order seen by the solver. */
+        status = sixel_palette_bin_histogram_init_sparse(&histogram,
+            expected_entries, binning->bits_per_axis, allocator);
+    } else {
+        if (policy == SIXEL_PALETTE_BINNING_SOFT &&
+                state->config.quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+                sixel_filter_binning_nominal_fp32(&state->config) &&
+                expected_entries > limit) {
             expected_entries = limit;
+        }
+        status = sixel_palette_bin_histogram_init(&histogram,
+            expected_entries, binning->bits_per_axis, allocator);
     }
-    status = sixel_palette_bin_histogram_init(
-        &histogram,
-        expected_entries,
-        binning->bits_per_axis,
-        allocator);
     if (SIXEL_FAILED(status)) {
         goto cleanup;
     }
@@ -2077,6 +2096,12 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
             "sixel_filter_binning_apply: no visible samples.");
         status = SIXEL_BAD_INPUT;
         goto cleanup;
+    }
+    if (histogram.reference_occupied != NULL) {
+        sixel_trace_topic_message("palette_contract",
+            "LSXBSPARSE1|bits=%u|bins=%u|slots=%u|reference_slots=%u",
+            binning->bits_per_axis, histogram.size, histogram.capacity,
+            histogram.reference_mask + 1u);
     }
     status = sixel_filter_binning_publish(&histogram,
                                           output,
