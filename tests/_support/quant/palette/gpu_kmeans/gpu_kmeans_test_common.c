@@ -8,6 +8,7 @@
 #include "src/palette-common-merge.h"
 #if defined(HAVE_METAL)
 #include "src/frame-private.h"
+#include "src/palette.h"
 #include "src/palette-kmeans-metal-float32-refine.h"
 #endif
 #include "src/palette-kmeans-refine.h"
@@ -90,6 +91,135 @@ cleanup:
     sixel_palette_bin_histogram_dispose(&cpu, allocator);
     sixel_allocator_unref(allocator);
     return result;
+}
+
+int
+test_kmgpu_icc_soft_moments(int argc, char **argv)
+{
+#if defined(HAVE_METAL)
+    enum { LONG_RUNS = 1u << 20, COUNT = LONG_RUNS + 12000u };
+    sixel_palette_bin_histogram_t cpu, metal;
+    sixel_palette_bin_entry_t const *entry, *reference;
+    sixel_palette_binning_state_t binning;
+    sixel_filter_binning_config_t config;
+    sixel_palette_icc_samples_t icc;
+    sixel_palette_icc_sample_cache_t cache;
+    sixel_color_def_t *linear;
+    sixel_allocator_t *allocator;
+    unsigned char *mask;
+    float *pixels, converted[3];
+    double sample[3], mapped[3];
+    uint32_t state;
+    unsigned int i, c, pass, slot, bits;
+    int result;
+
+    if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
+        return 77;
+    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
+        return EXIT_FAILURE;
+    result = EXIT_FAILURE;
+    linear = sixel_color_def_new_named("srgb-linear");
+    pixels = malloc(COUNT * 3u * sizeof(float));
+    mask = malloc(COUNT);
+    sixel_palette_bin_histogram_clear(&cpu);
+    sixel_palette_bin_histogram_clear(&metal);
+    if (linear == NULL || pixels == NULL || mask == NULL)
+        goto cleanup;
+
+    memset(&config, 0, sizeof(config));
+    memset(&binning, 0, sizeof(binning));
+    icc.source = linear;
+    icc.destination = linear;
+    icc.linearize = 0;
+    config.icc_samples = &icc;
+    config.binning = &binning;
+    binning.grid_map = SIXEL_PALETTE_BINNING_GRID_UNIFORM;
+    for (c = 0u; c < 3u; ++c) {
+        config.scale[c] = 73.0;
+        config.offset[c] = 117.75;
+    }
+    state = 314159265u;
+    for (i = 0u; i < COUNT; ++i) {
+        mask[i] = i % 19u == 0u;
+        config.visible_sample_count += mask[i] == 0u;
+        /* Long repeated runs change the sign and cross power-of-two
+         * boundaries while contributing to common bins. End with many
+         * different keys to force growth after Metal has seeded bins. */
+        pass = i >> 17u;
+        for (c = 0u; c < 3u; ++c) {
+            if (i < LONG_RUNS) {
+                pixels[3u * i + c] = (float)(1u + c) * 0x1.3bc79p-11f *
+                    ((pass & 1u) ? -1.03125f : 1.0f);
+                continue;
+            }
+            state ^= state << 13u;
+            state ^= state >> 17u;
+            state ^= state << 5u;
+            pixels[3u * i + c] = (float)(state >> 8u) * 0x1p-22f - 1.5f;
+        }
+    }
+
+    for (bits = 7u; bits <= 8u; ++bits) {
+        if (sixel_palette_bin_histogram_init(&cpu, 131072u, bits,
+                                            allocator) != SIXEL_OK ||
+                sixel_palette_bin_histogram_init_sparse(&metal, 131072u,
+                    bits, allocator) != SIXEL_OK)
+            goto cleanup;
+        cache.valid = 0;
+        for (i = 0u; i < COUNT; ++i) {
+            if (mask[i])
+                continue;
+            if (sixel_palette_read_icc_sample(converted, pixels + 3u * i,
+                    &icc, &cache) != SIXEL_OK)
+                goto cleanup;
+            for (c = 0u; c < 3u; ++c) {
+                sample[c] = converted[c];
+                mapped[c] = sixel_palette_bin_map_sample_to_unit(sample[c],
+                    1, c, config.scale, config.offset, binning.grid_map);
+            }
+            if (sixel_palette_bin_histogram_add_soft_trilinear(&cpu, sample,
+                    mapped, 1.0, allocator) != SIXEL_OK)
+                goto cleanup;
+        }
+        if (sixel_kmeans_metal_icc_soft_bins(&metal, pixels, mask, COUNT,
+                &config, allocator) != SIXEL_OK ||
+                metal.size != cpu.size || metal.capacity <= 8192u ||
+                metal.reference_mask != cpu.mask)
+            goto cleanup;
+        for (slot = 0u; slot < metal.capacity; ++slot) {
+            entry = metal.entries + slot;
+            if (entry->weight == 0.0)
+                continue;
+            if (entry->reference_slot >= cpu.capacity)
+                goto cleanup;
+            reference = cpu.entries + entry->reference_slot;
+            if (entry->key != reference->key ||
+                    memcmp(&entry->weight, &reference->weight,
+                           sizeof(entry->weight)) != 0 ||
+                    memcmp(entry->sum, reference->sum, sizeof(entry->sum))) {
+                fprintf(stderr, "%u-bit ICC moments differ at slot %u\n",
+                        bits, entry->reference_slot);
+                goto cleanup;
+            }
+        }
+        sixel_palette_bin_histogram_dispose(&metal, allocator);
+        sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    }
+    result = EXIT_SUCCESS;
+cleanup:
+    sixel_palette_bin_histogram_dispose(&metal, allocator);
+    sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    free(mask);
+    free(pixels);
+    if (linear != NULL)
+        sixel_color_def_free(linear);
+    sixel_allocator_unref(allocator);
+    return result;
+#else
+    (void)argc;
+    (void)argv;
+    return 77;
+#endif
 }
 
 int

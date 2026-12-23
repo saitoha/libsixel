@@ -438,6 +438,17 @@ sixel_palette_bin_histogram_fma_mask(void)
 }
 #endif
 
+SIXELSTATUS
+sixel_palette_bin_histogram_reserve_next(
+    sixel_palette_bin_histogram_t *histogram, sixel_allocator_t *allocator)
+{
+    if ((size_t)(histogram->size + 1u) * 10u >
+            (size_t)histogram->capacity * 7u) {
+        return sixel_palette_bin_histogram_grow(histogram, allocator);
+    }
+    return SIXEL_OK;
+}
+
 static SIXELSTATUS
 sixel_palette_bin_histogram_add(
     sixel_palette_bin_histogram_t *histogram,
@@ -456,13 +467,9 @@ sixel_palette_bin_histogram_add(
         return SIXEL_OK;
     }
 
-    if ((size_t)(histogram->size + 1u) * 10u >
-            (size_t)histogram->capacity * 7u) {
-        status = sixel_palette_bin_histogram_grow(histogram, allocator);
-        if (SIXEL_FAILED(status)) {
-            return status;
-        }
-    }
+    status = sixel_palette_bin_histogram_reserve_next(histogram, allocator);
+    if (SIXEL_FAILED(status))
+        return status;
     sixel_palette_bin_histogram_add_bounded(histogram, key, weight, sample);
     return SIXEL_OK;
 }
@@ -1245,6 +1252,43 @@ sixel_palette_bin_histogram_add_uniform(
     return SIXEL_OK;
 }
 
+/* Produce corners in the reference raster order, with one rounding per
+ * multiplication. A zero weight suppresses an unused corner. */
+void
+sixel_palette_bin_soft_contributions(unsigned int bits, double const mapped[3],
+    double source_weight, uint32_t keys[8], double weights[8])
+{
+    double coordinate, fraction;
+    unsigned int low[3], high[3], limit, c, corner;
+    double axis_weight[3][2];
+    unsigned int first, second, third;
+
+    limit = (1u << bits) - 1u;
+    for (c = 0u; c < 3u; ++c) {
+        coordinate = mapped[c] * (double)limit;
+        if (coordinate < 0.0)
+            coordinate = 0.0;
+        if (coordinate > (double)limit)
+            coordinate = (double)limit;
+        low[c] = (unsigned int)floor(coordinate);
+        high[c] = low[c] < limit ? low[c] + 1u : low[c];
+        fraction = high[c] == low[c] ? 0.0 : coordinate - (double)low[c];
+        axis_weight[c][0] = 1.0 - fraction;
+        axis_weight[c][1] = fraction;
+    }
+
+    for (corner = 0u; corner < 8u; ++corner) {
+        first = corner >> 2u;
+        second = (corner >> 1u) & 1u;
+        third = corner & 1u;
+        weights[corner] = source_weight * axis_weight[0][first] *
+            axis_weight[1][second] * axis_weight[2][third];
+        keys[corner] = sixel_palette_bin_pack_key(
+            first ? high[0] : low[0], second ? high[1] : low[1],
+            third ? high[2] : low[2], bits);
+    }
+}
+
 SIXELSTATUS
 sixel_palette_bin_histogram_add_soft_trilinear(
     sixel_palette_bin_histogram_t *histogram,
@@ -1254,103 +1298,26 @@ sixel_palette_bin_histogram_add_soft_trilinear(
     sixel_allocator_t *allocator)
 {
     SIXELSTATUS status;
-    double coordinate[3];
-    double fraction[3];
-    unsigned int low[3];
-    unsigned int high[3];
-    double axis_weight[3][2];
-    unsigned int first;
-    unsigned int second;
-    unsigned int third;
-    unsigned int index0;
-    unsigned int index1;
-    unsigned int index2;
-    double weight;
-    double low_as_double;
-    uint32_t key;
+    uint32_t keys[8];
+    double weights[8];
+    unsigned int corner;
 
-    status = SIXEL_OK;
-    memset(coordinate, 0, sizeof(coordinate));
-    memset(fraction, 0, sizeof(fraction));
-    memset(low, 0, sizeof(low));
-    memset(high, 0, sizeof(high));
-    memset(axis_weight, 0, sizeof(axis_weight));
-    first = 0u;
-    second = 0u;
-    third = 0u;
-    index0 = 0u;
-    index1 = 0u;
-    index2 = 0u;
-    weight = 0.0;
-    low_as_double = 0.0;
-    key = 0u;
     if (histogram == NULL || sample == NULL || mapped == NULL ||
             allocator == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (source_weight <= 0.0) {
+    if (source_weight <= 0.0)
         return SIXEL_OK;
+    sixel_palette_bin_soft_contributions(histogram->bits_per_axis, mapped,
+                                        source_weight, keys, weights);
+    for (corner = 0u; corner < 8u; ++corner) {
+        if (weights[corner] <= 0.0)
+            continue;
+        status = sixel_palette_bin_histogram_add(histogram, keys[corner],
+                    weights[corner], sample, allocator);
+        if (SIXEL_FAILED(status))
+            return status;
     }
-
-    for (first = 0u; first < 3u; ++first) {
-        coordinate[first] = mapped[first] *
-            (double)(histogram->bin_count - 1u);
-        if (coordinate[first] < 0.0) {
-            coordinate[first] = 0.0;
-        }
-        if (coordinate[first] >
-                (double)(histogram->bin_count - 1u)) {
-            coordinate[first] =
-                (double)(histogram->bin_count - 1u);
-        }
-        low_as_double = floor(coordinate[first]);
-        if (low_as_double < 0.0) {
-            low_as_double = 0.0;
-        }
-        if (low_as_double > (double)(histogram->bin_count - 1u)) {
-            low_as_double = (double)(histogram->bin_count - 1u);
-        }
-        low[first] = (unsigned int)low_as_double;
-        high[first] = low[first];
-        if (high[first] + 1u < histogram->bin_count) {
-            high[first] += 1u;
-        }
-        fraction[first] = coordinate[first] - (double)low[first];
-        if (high[first] == low[first]) {
-            fraction[first] = 0.0;
-        }
-        axis_weight[first][0] = 1.0 - fraction[first];
-        axis_weight[first][1] = fraction[first];
-    }
-
-    for (first = 0u; first < 2u; ++first) {
-        for (second = 0u; second < 2u; ++second) {
-            for (third = 0u; third < 2u; ++third) {
-                index0 = first == 0u ? low[0] : high[0];
-                index1 = second == 0u ? low[1] : high[1];
-                index2 = third == 0u ? low[2] : high[2];
-                weight = source_weight * axis_weight[0][first] *
-                    axis_weight[1][second] * axis_weight[2][third];
-                if (weight <= 0.0) {
-                    continue;
-                }
-                key = sixel_palette_bin_pack_key(
-                    index0,
-                    index1,
-                    index2,
-                    histogram->bits_per_axis);
-                status = sixel_palette_bin_histogram_add(histogram,
-                                                         key,
-                                                         weight,
-                                                         sample,
-                                                         allocator);
-                if (SIXEL_FAILED(status)) {
-                    return status;
-                }
-            }
-        }
-    }
-
     return SIXEL_OK;
 }
 

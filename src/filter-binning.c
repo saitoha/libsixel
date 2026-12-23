@@ -1340,10 +1340,15 @@ sixel_filter_binning_add_stream(
     /* The packed raster and optional mask preserve the reference sample
      * order without allocating a second frame-sized coordinate buffer. */
     if (input_is_float32 && policy == SIXEL_PALETTE_BINNING_SOFT &&
-            config->metal_uniform && config->icc_samples == NULL &&
-            stream->storage == SIXEL_SAMPLE_STREAM_BORROWED_BUFFER &&
-            sixel_filter_binning_nominal_fp32(config)) {
-        if (transparency.transparent_mask == NULL)
+            config->metal_uniform &&
+            stream->storage == SIXEL_SAMPLE_STREAM_BORROWED_BUFFER) {
+        if (config->icc_samples != NULL)
+            status = sixel_kmeans_metal_icc_soft_bins(histogram,
+                view.pixels_float32, transparency.transparent_mask,
+                stream->point_count, config, allocator);
+        else if (!sixel_filter_binning_nominal_fp32(config))
+            status = SIXEL_FALSE;
+        else if (transparency.transparent_mask == NULL)
             status = sixel_kmeans_metal_soft_bins(histogram,
                 view.pixels_float32, stream->point_count, 1);
         else if (config->visible_sample_count != 0u)

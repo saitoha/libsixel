@@ -4,6 +4,7 @@
 #include <sixel.h>
 #include <6cells.h>
 #include "palette-bin-histogram.h"
+#include "filter-binning.h"
 
 SIXEL_INTERNAL_API int
 sixel_kmeans_metal_staged_enabled(void);
@@ -25,6 +26,11 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_kmeans_metal_masked_soft_bins(sixel_palette_bin_histogram_t *histogram,
     float const *samples, unsigned char const *mask, size_t extent,
     size_t visible_count);
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_kmeans_metal_icc_soft_bins(sixel_palette_bin_histogram_t *histogram,
+    float const *samples, unsigned char const *mask, size_t extent,
+    sixel_filter_binning_config_t const *config, sixel_allocator_t *allocator);
 
 typedef struct sixel_kmeans_projection_entry {
     double projection;

@@ -71,6 +71,12 @@ test -z "${masked_reference_slots-}" ||
     printf '%s\n' "$trace" >&2
     exit 0
 }
+test -z "${masked_reference_slots-}" ||
+    test "${trace#*'LSXKMSOFTBINICCMETAL1|samples=24883200|'*'|replayed_bins=0|'}" != "$trace" || {
+    printf '%s\n' 'not ok 1 - expected complete Metal ICC reduction'
+    printf '%s\n' "$trace" >&2
+    exit 0
+}
 test "${masked_icc-}" = 1 ||
     test "${trace#*'LSXKMSOFTBINQ31METAL1|samples=24883200|'*'|replayed_bins=0|'*'|batches=380|'}" != "$trace" || {
     printf '%s\n' 'not ok 1 - expected 380 Metal batches of visible samples without CPU aggregation'

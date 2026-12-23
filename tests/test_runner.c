@@ -2608,6 +2608,7 @@ int test_kmgpu_0014_request_isolation(int argc, char **argv);
 int test_kmgpu_available(int argc, char **argv);
 int test_kmgpu_resident_available(int argc, char **argv);
 int test_kmgpu_soft_q31_moments(int argc, char **argv);
+int test_kmgpu_icc_soft_moments(int argc, char **argv);
 int test_kmeans_sparse_soft_moments(int argc, char **argv);
 int test_gpu_ward_available(int argc, char **argv);
 int test_kmgpu_resident_playback(int argc, char **argv);
@@ -11414,6 +11415,7 @@ static test_entry_t const test_entries[] = {
       test_kmgpu_available },
     { "gpu-kmeans/resident-available", test_kmgpu_resident_available },
     { "gpu-kmeans/soft-q31-moments", test_kmgpu_soft_q31_moments },
+    { "gpu-kmeans/icc-soft-moments", test_kmgpu_icc_soft_moments },
     { "kmeans/sparse-soft-moments", test_kmeans_sparse_soft_moments },
     { "palette/gpu-ward-available", test_gpu_ward_available },
     { "gpu-kmeans/resident-playback", test_kmgpu_resident_playback },
