@@ -97,7 +97,6 @@ int
 test_kmgpu_icc_soft_moments(int argc, char **argv)
 {
 #if defined(HAVE_METAL)
-    enum { LONG_RUNS = 1u << 20, COUNT = LONG_RUNS + 12000u };
     sixel_palette_bin_histogram_t cpu, metal;
     sixel_palette_bin_entry_t const *entry, *reference;
     sixel_palette_binning_state_t binning;
@@ -110,8 +109,8 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     float *pixels, converted[3];
     double sample[3], mapped[3];
     uint32_t state;
-    unsigned int i, c, pass, slot, bits;
-    int result;
+    unsigned int i, c, pass, slot, bits, patterned, count;
+    int result, interleaved;
 
     if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
         return 77;
@@ -119,8 +118,11 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
         return EXIT_FAILURE;
     result = EXIT_FAILURE;
     linear = sixel_color_def_new_named("srgb-linear");
-    pixels = malloc(COUNT * 3u * sizeof(float));
-    mask = malloc(COUNT);
+    interleaved = argc == 2 && strcmp(argv[1], "interleaved") == 0;
+    patterned = interleaved ? (1u << 17u) : (1u << 20u);
+    count = patterned + 12000u;
+    pixels = malloc(count * 3u * sizeof(float));
+    mask = malloc(count);
     sixel_palette_bin_histogram_clear(&cpu);
     sixel_palette_bin_histogram_clear(&metal);
     if (linear == NULL || pixels == NULL || mask == NULL)
@@ -139,17 +141,21 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
         config.offset[c] = 117.75;
     }
     state = 314159265u;
-    for (i = 0u; i < COUNT; ++i) {
+    for (i = 0u; i < count; ++i) {
         mask[i] = i % 19u == 0u;
         config.visible_sample_count += mask[i] == 0u;
         /* Long repeated runs change the sign and cross power-of-two
          * boundaries while contributing to common bins. End with many
          * different keys to force growth after Metal has seeded bins. */
-        pass = i >> 17u;
+        /* The interleaved case alternates both signs inside common bins.
+         * The final high-occupancy segment also exhausts the color map. */
+        pass = interleaved ? (i & 3u) : (i >> 17u);
         for (c = 0u; c < 3u; ++c) {
-            if (i < LONG_RUNS) {
+            if (i < patterned) {
                 pixels[3u * i + c] = (float)(1u + c) * 0x1.3bc79p-11f *
                     ((pass & 1u) ? -1.03125f : 1.0f);
+                if (interleaved && (pass & 2u))
+                    pixels[3u * i + c] *= 1.015625f;
                 continue;
             }
             state ^= state << 13u;
@@ -166,7 +172,7 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
                     bits, allocator) != SIXEL_OK)
             goto cleanup;
         cache.valid = 0;
-        for (i = 0u; i < COUNT; ++i) {
+        for (i = 0u; i < count; ++i) {
             if (mask[i])
                 continue;
             if (sixel_palette_read_icc_sample(converted, pixels + 3u * i,
@@ -181,7 +187,7 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
                     mapped, 1.0, allocator) != SIXEL_OK)
                 goto cleanup;
         }
-        if (sixel_kmeans_metal_icc_soft_bins(&metal, pixels, mask, COUNT,
+        if (sixel_kmeans_metal_icc_soft_bins(&metal, pixels, mask, count,
                 &config, allocator) != SIXEL_OK ||
                 metal.size != cpu.size || metal.capacity <= 8192u ||
                 metal.reference_mask != cpu.mask)
