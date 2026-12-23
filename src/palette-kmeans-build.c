@@ -964,6 +964,8 @@ sixel_kmeans_build_point_set(
 #else
     (void)gpu_policy;
 #endif
+    if (stream != NULL && stream->transparency.transparent_mask != NULL)
+        config.visible_sample_count = sample_count;
     config.requested_colors = requested_colors;
     config.quantize_model = SIXEL_QUANTIZE_MODEL_KMEANS;
     config.input_is_float32 = input_is_float32;
@@ -976,7 +978,9 @@ sixel_kmeans_build_point_set(
          * convergence tolerances and compatibility byte projections. */
         status = sixel_palette_bin_expand_bounds(
             stream == NULL ? (void const *)samples : stream->buffer,
-            sample_count, stream != NULL,
+            stream == NULL ? sample_count : (unsigned int)stream->point_count,
+            stream != NULL,
+            stream == NULL ? NULL : stream->transparency.transparent_mask,
             config.scale, config.offset);
         if (SIXEL_FAILED(status)) {
             goto cleanup;
@@ -1093,7 +1097,7 @@ sixel_kmeans_apply_histogram_feedback(
     if (input_is_float32) {
         /* Residual bins must distinguish out-of-range samples too. Keep
          * their source moments and the solver's distance scales unchanged. */
-        status = sixel_palette_bin_expand_bounds(samples, sample_count, 0,
+        status = sixel_palette_bin_expand_bounds(samples, sample_count, 0, NULL,
             bin_scale, bin_offset);
         if (SIXEL_FAILED(status)) {
             goto cleanup;
@@ -1260,6 +1264,7 @@ typedef struct sixel_palette_kmeans_build_request {
     sixel_allocator_t *allocator;
     int pixelformat;
     int treat_input_as_float32;
+    unsigned char const *construction_mask;
     sixel_timeline_logger_t *logger;
     int *job_seq;
     char const *engine_name;
@@ -1510,6 +1515,9 @@ sixel_kmeans_find_donor(sixel_kmeans_donor_cache_t *cache,
 static SIXELSTATUS
 build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
 {
+    static float const black[3] = {0.0f, 0.0f, 0.0f};
+    sixel_frame_transparency_t transparency;
+    size_t visible_count;
     sixel_sample_statistics_t *statistics;
     SIXELSTATUS status;
     SIXELSTATUS gpu_status;
@@ -1910,7 +1918,30 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
      * reservoir sampling here.
      */
     sample_cap = pixel_count;
-    if (sample_cap > SIXEL_ALLOCATE_BYTES_MAX / (3u * sizeof(double)) &&
+    if (request->construction_mask != NULL) {
+        memset(&transparency, 0, sizeof(transparency));
+        transparency.transparent_mask = request->construction_mask;
+        transparency.transparent_mask_size = pixel_count;
+        visible_count = 0;
+        for (index = 0u; index < pixel_count; ++index)
+            visible_count += request->construction_mask[index] == 0u;
+        if (visible_count == 0u) {
+            /* A completely hidden frame uses the legacy black candidate. */
+            status = sixel_sample_stream_bind_borrowed_buffer(&sample_stream,
+                black, sizeof(black), pixelformat, SIXEL_COLORSPACE_SRGB, NULL,
+                SIXEL_PALETTE_SAMPLING_FULL_FRAME,
+                SIXEL_PALETTE_SAMPLING_SOURCE_PREPROCESSED_FRAME);
+            visible_count = 1;
+        } else {
+            status = sixel_sample_stream_bind_borrowed_buffer(&sample_stream,
+                data, length, pixelformat, SIXEL_COLORSPACE_SRGB, &transparency,
+                SIXEL_PALETTE_SAMPLING_FULL_FRAME,
+                SIXEL_PALETTE_SAMPLING_SOURCE_PREPROCESSED_FRAME);
+        }
+        if (SIXEL_FAILED(status))
+            goto end;
+        valid_seen = sample_count = (unsigned int)visible_count;
+    } else if (sample_cap > SIXEL_ALLOCATE_BYTES_MAX / (3u * sizeof(double)) &&
             input_is_float32 && channels == 3u && binning_state != NULL &&
             binning_state->policy.requested == SIXEL_PALETTE_BINNING_SOFT) {
         /* Packed FP32 soft-bin input already has samples in raster order.
@@ -3870,6 +3901,8 @@ sixel_palette_build_kmeans_internal(
         context->attempt != NULL
             ? &context->attempt->binning
             : NULL;
+    if (context->attempt != NULL)
+        build_request.construction_mask = context->attempt->construction_mask;
     build_request.statistics = sixel_palette_sample_statistics_for(
         context->attempt, data, length, pixelformat);
     build_request.allocator = work_allocator;

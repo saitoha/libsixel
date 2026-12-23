@@ -406,6 +406,26 @@ sixel_frame_allocate_pixels(sixel_allocator_t *allocator, size_t bytes,
     return sixel_allocator_malloc(allocator, bytes);
 }
 
+/* Large staged sRGB frames use Metal storage owned by the frame. The
+ * exception applies only to the prepared RGB plane and built-in allocator. */
+static void *
+sixel_frame_allocate_large_srgb(sixel_allocator_t *allocator, size_t count,
+    size_t bytes, void **metal)
+{
+#if defined(HAVE_METAL)
+    if (bytes > SIXEL_ALLOCATE_BYTES_MAX && count <= (1u << 25) &&
+            allocator->fn_malloc == malloc && allocator->fn_free == free) {
+        return sixel_gpu_metal_allocate_frame_pixels(bytes, metal, 1);
+    }
+#else
+    (void)allocator;
+    (void)count;
+    (void)bytes;
+    (void)metal;
+#endif
+    return NULL;
+}
+
 SIXEL_INTERNAL_API void
 sixel_frame_free_pixels(sixel_allocator_t *allocator, void *pixels,
     void *metal)
@@ -896,10 +916,12 @@ sixel_frame_alpha_layout(int format)
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_frame_unpack_alpha(sixel_frame_t *frame,
                           unsigned char const *background,
-                          int require_float)
+                          int require_float, int allow_metal)
 {
     unsigned char const *source;
     void *pixels;
+    void *metal;
+    size_t bytes;
     unsigned char *mask;
     size_t count;
     size_t i;
@@ -959,13 +981,23 @@ sixel_frame_unpack_alpha(sixel_frame_t *frame,
             / 1000u;
         bg[1] = bg[2] = bg[0];
     }
-    pixels = sixel_allocator_malloc(frame->allocator,
-        count * 3u * (require_float ? sizeof(float) : 1u));
+    bytes = count * 3u * (require_float ? sizeof(float) : 1u);
+    metal = NULL;
+    pixels = NULL;
+    if (allow_metal && require_float && frame->format.rgb == NULL) {
+        pixels = sixel_frame_allocate_large_srgb(frame->allocator, count,
+                                                 bytes, &metal);
+    }
+    if (pixels == NULL) {
+        pixels = sixel_frame_allocate_pixels(frame->allocator, bytes,
+            allow_metal && require_float && frame->format.rgb == NULL
+                ? &metal : NULL);
+    }
     mask = interpret || frame->transparent_mask != NULL
         ? sixel_allocator_malloc(frame->allocator, count) : NULL;
     if (pixels == NULL ||
             ((interpret || frame->transparent_mask != NULL) && mask == NULL)) {
-        sixel_allocator_free(frame->allocator, pixels);
+        sixel_frame_free_pixels(frame->allocator, pixels, metal);
         sixel_allocator_free(frame->allocator, mask);
         return SIXEL_BAD_ALLOCATION;
     }
@@ -993,7 +1025,8 @@ sixel_frame_unpack_alpha(sixel_frame_t *frame,
     }
     sixel_frame_release_owned_pixels(frame);
     frame->pixels.u8ptr = pixels;
-    frame->pixel_extent = count * 3u * (require_float ? sizeof(float) : 1u);
+    frame->metal_pixels = metal;
+    frame->pixel_extent = bytes;
     frame->owns_pixels = 1;
     sixel_allocator_free(frame->allocator, frame->transparent_mask);
     frame->transparent_mask = mask;
@@ -2897,7 +2930,9 @@ sixel_frame_convert_metal_srgb(sixel_frame_t *frame, int allow_large_srgb_frame)
     if (frame != NULL && frame->format.layout == SIXEL_PIXELFORMAT_RGB888 &&
             frame->format.coordinates == SIXEL_COLORSPACE_SRGB &&
             frame->format.rgb == NULL && frame->alpha == NULL &&
-            frame->transparent_mask == NULL && frame->transparent < 0) {
+            (frame->transparent_mask == NULL || allow_large_srgb_frame) &&
+            (frame->transparent < 0 ||
+             (allow_large_srgb_frame && frame->transparent_mask != NULL))) {
         saved_preference = frame->prefer_metal_pixels;
         frame->prefer_metal_pixels = SIXEL_PIXELFORMAT_RGBFLOAT32;
         if (allow_large_srgb_frame && frame->pixels.u8ptr != NULL &&
@@ -4990,18 +5025,10 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space,
     bytes = pixel_total * 3u * sizeof(float);
     metal = NULL;
     float_pixels = NULL;
-#if defined(HAVE_METAL)
-    /* The opaque sRGB soft-bin path can share one prepared 8K-class
-     * working frame. Keep the general and custom-allocator limits. */
-    if (allow_large_srgb_frame && bytes > SIXEL_ALLOCATE_BYTES_MAX &&
-            pixel_total <= (1u << 25) &&
-            frame->allocator->fn_malloc == malloc &&
-            frame->allocator->fn_free == free) {
-        float_pixels = sixel_gpu_metal_allocate_frame_pixels(bytes, &metal, 1);
+    if (allow_large_srgb_frame) {
+        float_pixels = sixel_frame_allocate_large_srgb(frame->allocator,
+            pixel_total, bytes, &metal);
     }
-#else
-    (void)allow_large_srgb_frame;
-#endif
     if (float_pixels == NULL) {
         float_pixels = sixel_frame_allocate_pixels(frame->allocator, bytes,
             frame->prefer_metal_pixels == SIXEL_PIXELFORMAT_RGBFLOAT32

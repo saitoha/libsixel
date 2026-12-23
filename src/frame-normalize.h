@@ -107,11 +107,12 @@ sixel_frame_ycbcr_matches(sixel_frame_t const *frame,
  * retains the legacy gamma-domain/background-gray convention, without byte
  * rounding. NULL background means black, as on the legacy packed path.
  * With no fractional blend and REQUIRE_FLOAT false, publish exact RGB888.
+ * ALLOW_METAL permits shared storage for the staged sRGB RGB plane.
  * Failure leaves pixels, masks and metadata unchanged. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_frame_unpack_alpha(sixel_frame_t *frame,
                           unsigned char const *background,
-                          int require_float);
+                          int require_float, int allow_metal);
 
 #ifdef __cplusplus
 }

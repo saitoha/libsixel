@@ -1334,17 +1334,26 @@ sixel_filter_binning_add_stream(
     }
 
 #if defined(HAVE_METAL)
-    /* A packed unmasked FP32 stream already has the order and precision
-     * needed by Q31. The CPU loop below remains the reference fallback. */
+    /* The packed raster and optional mask preserve the reference sample
+     * order without allocating a second frame-sized coordinate buffer. */
     if (input_is_float32 && policy == SIXEL_PALETTE_BINNING_SOFT &&
             config->metal_uniform &&
             stream->storage == SIXEL_SAMPLE_STREAM_BORROWED_BUFFER &&
-            transparency.transparent_mask == NULL &&
-            sixel_filter_binning_nominal_fp32(config) &&
-            sixel_kmeans_metal_soft_bins(histogram, view.pixels_float32,
-                                         stream->point_count, 1) == SIXEL_OK) {
-        *total_weight_out = (double)stream->point_count;
-        return SIXEL_OK;
+            sixel_filter_binning_nominal_fp32(config)) {
+        if (transparency.transparent_mask == NULL)
+            status = sixel_kmeans_metal_soft_bins(histogram,
+                view.pixels_float32, stream->point_count, 1);
+        else if (config->visible_sample_count != 0u)
+            status = sixel_kmeans_metal_masked_soft_bins(histogram,
+                view.pixels_float32, transparency.transparent_mask,
+                stream->point_count, config->visible_sample_count);
+        else
+            status = SIXEL_FALSE;
+        if (status == SIXEL_OK) {
+            *total_weight_out = (double)(config->visible_sample_count != 0u
+                ? config->visible_sample_count : stream->point_count);
+            return SIXEL_OK;
+        }
     }
 #endif
 
@@ -1930,6 +1939,13 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
             return SIXEL_LOGIC_ERROR;
         }
         source_point_count = samples->point_count;
+        if (state->config.visible_sample_count != 0u) {
+            if (samples->storage != SIXEL_SAMPLE_STREAM_BORROWED_BUFFER ||
+                    samples->transparency.transparent_mask == NULL ||
+                    state->config.visible_sample_count > source_point_count)
+                return SIXEL_BAD_ARGUMENT;
+            source_point_count = state->config.visible_sample_count;
+        }
     }
     policy = (sixel_palette_binning_policy_t)binning->policy.effective;
     if ((policy != SIXEL_PALETTE_BINNING_NONE &&

@@ -77,6 +77,8 @@ typedef struct sixel_filter_binning_config {
     double offset[3];
     int adaptive_range;
     int metal_uniform;
+    /* Nonzero when the borrowed raster contains a separate omission mask. */
+    size_t visible_sample_count;
     unsigned int requested_colors;
     int quantize_model;
     sixel_filter_binning_output_order_t output_order;

@@ -689,6 +689,7 @@ struct sixel_palette_build_request {
     int consumer_pixelformat;
     int output_palette_type;
     int source_alpha_key;
+    int shared_masked_kmeans;
     uint64_t configuration_revision;
     sixel_palette_frame_state_t initial_state;
     sixel_palette_quantizer_selection_t quantizer;
@@ -3145,6 +3146,28 @@ static int
 sixel_encoder_refresh_enabled(sixel_encoder_t const *encoder)
 {
     return encoder->refresh_frames != 0u || encoder->refresh_periods[3] != 0u;
+}
+
+/* The ordinary masked CPU writer can consume this Metal frame directly.
+ * Retained, profiled and alternate output paths have their own preparation. */
+static int
+sixel_encoder_shared_masked_kmeans(sixel_encoder_t const *encoder)
+{
+    return (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+            encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+        sixel_encoder_cluster_space(encoder) == SIXEL_COLORSPACE_SRGB &&
+        encoder->working_icc == NULL && encoder->clustering_icc == NULL &&
+        encoder->gamut_mapper == NULL &&
+        encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
+        encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
+        encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
+        encoder->palette_binning_override &&
+        encoder->palette_binning_policy == SIXEL_PALETTE_BINNING_SOFT &&
+        !encoder->sixdelta_enabled && !encoder->residual_enabled &&
+        !sixel_encoder_refresh_enabled(encoder) &&
+        !encoder->fdrcs && !encoder->ormode && !encoder->output_is_png &&
+        sixel_encoder_gpu_kmeans(encoder);
 }
 
 /* Spatial analysis measures the target in the legacy sRGB output domain. */
@@ -7533,7 +7556,10 @@ sixel_encode_dag_node_preplan(sixel_encode_dag_context_t *context)
     context->colors_config.allow_large_srgb_frame =
         context->encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
         context->encoder->palette_binning_override &&
-        context->encoder->palette_binning_policy == SIXEL_PALETTE_BINNING_SOFT;
+        context->encoder->palette_binning_policy ==
+            SIXEL_PALETTE_BINNING_SOFT &&
+        (!sixel_encoder_frame_has_transparent_mask(context->frame) ||
+         sixel_encoder_shared_masked_kmeans(context->encoder));
 
     height = sixel_frame_get_height(context->frame);
     if (height < 0) {
@@ -10863,6 +10889,7 @@ sixel_palette_build_request_new(sixel_palette_build_request_t **out,
     request->initial_state.delta_alpha_key = request->delta_alpha_key;
     request->from_map_image = from_map_image;
     request->source_alpha_key = sixel_encoder_frame_preserves_alpha_key(frame);
+    request->shared_masked_kmeans = sixel_encoder_shared_masked_kmeans(encoder);
     request->configuration_revision = encoder->configuration_revision;
     request->capacity = sixel_encoder_palette_capacity(encoder);
     request->reserved_palette_count = encoder->reserved_palette_count;
@@ -11351,6 +11378,8 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
 
     unsigned char *palette_pixels;
     unsigned char *visible_pixels;
+    sixel_frame_transparency_t transparency;
+    int construction_cover;
     unsigned char *icc_pixels;
     int cover_scope;
     int palette_pixelformat;
@@ -11711,13 +11740,30 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
             (request->clustering_icc != NULL || (*dither)->use_rgb101_palette ||
              (palette_pixelformat == SIXEL_PIXELFORMAT_RGB888 &&
               request->native_candidate))) {
-        status = sixel_encoder_visible_palette_pixels(palette_frame,
-            request->allocator, &visible_pixels, &palette_width);
-        if (SIXEL_FAILED(status)) {
-            goto end;
+        construction_cover = request->cover_policy_override
+            ? request->cover_policy : sixel_palette_cover_policy();
+        if (request->shared_masked_kmeans &&
+                palette_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                effective_quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+                requested_binning == SIXEL_PALETTE_BINNING_SOFT &&
+                sixel_palette_cover_float_budget(construction_cover,
+                    SIXEL_PALETTE_MAX) == 0u &&
+                sixel_frame_metal_pixels(palette_frame, palette_pixels)) {
+            status = sixel_encoder_frame_get_transparency(palette_frame,
+                                                          &transparency);
+            if (SIXEL_FAILED(status)) {
+                goto end;
+            }
+            build_attempt.construction_mask = transparency.transparent_mask;
+        } else {
+            status = sixel_encoder_visible_palette_pixels(palette_frame,
+                request->allocator, &visible_pixels, &palette_width);
+            if (SIXEL_FAILED(status)) {
+                goto end;
+            }
+            palette_pixels = visible_pixels;
+            palette_height = 1;
         }
-        palette_pixels = visible_pixels;
-        palette_height = 1;
     }
     source_point_count =
         (size_t)palette_width * (size_t)palette_height;
@@ -13452,12 +13498,16 @@ sixel_encoder_output_without_macro(
         (work_rows == 0 ||
          (encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
           !dither->diffuse_on_gpu)) &&
-        dither->keycolor < 0 && sixel_encoder_gpu_kmeans(encoder) &&
+        (dither->keycolor < 0
+         ? !sixel_encoder_frame_has_transparent_mask(frame)
+         : (dither->keycolor < SIXEL_PALETTE_MAX &&
+            sixel_encoder_shared_masked_kmeans(encoder) &&
+            sixel_encoder_frame_has_transparent_mask(frame))) &&
+        sixel_encoder_gpu_kmeans(encoder) &&
         !encoder->sixdelta_enabled && !encoder->residual_enabled &&
         !sixel_encoder_refresh_enabled(encoder) &&
         !encoder->fdrcs && !encoder->ormode && !encoder->output_is_png &&
         encoder->working_icc == NULL &&
-        !sixel_encoder_frame_has_transparent_mask(frame) &&
         sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
     borrowed |= metal_input || lookup_none_readonly;
     status = sixel_encoder_set_encoder_core_format(output,
@@ -14142,7 +14192,8 @@ sixel_encoder_frame_job_prepare(
                 SIXEL_PALETTE_OUTPUT_LEGACY ||
             encoder->working->space != SIXEL_COLORSPACE_SRGB ||
             (encoder->color_option != SIXEL_COLOR_OPTION_HIGHCOLOR &&
-             sixel_encoder_cluster_space(encoder) != SIXEL_COLORSPACE_SRGB));
+             sixel_encoder_cluster_space(encoder) != SIXEL_COLORSPACE_SRGB),
+            sixel_encoder_shared_masked_kmeans(encoder));
         if (SIXEL_FAILED(status)) {
             goto end;
         }
@@ -15088,7 +15139,7 @@ sixel_encoder_prepare_repair(sixel_encoder_t *encoder,
             encoder->output_color_definition ==
                 SIXEL_PALETTE_OUTPUT_DISPLAY_P3 ||
             encoder->working->space != SIXEL_COLORSPACE_SRGB ||
-            sixel_encoder_cluster_space(encoder) != SIXEL_COLORSPACE_SRGB);
+            sixel_encoder_cluster_space(encoder) != SIXEL_COLORSPACE_SRGB, 0);
         if (SIXEL_FAILED(status)) {
             goto end;
         }

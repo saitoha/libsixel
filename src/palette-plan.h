@@ -165,6 +165,9 @@ typedef struct sixel_palette_build_attempt {
     /* Slots appended by the caller after construction, outside RGB geometry.
      * Zero preserves the ordinary 256-color growth ceiling. */
     unsigned int reserved_colors;
+    /* The staged soft-bin builder consumes visible RGB FP32 in raster order.
+     * The mask covers the entire borrowed construction input. */
+    unsigned char const *construction_mask;
     /* Active ICC cover publishes linear sRGB entries in the float RGB
      * carrier. Soft mode borrows the original linear sample population. */
     struct sixel_color_def const *cover_icc;

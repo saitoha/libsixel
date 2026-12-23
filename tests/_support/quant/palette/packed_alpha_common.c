@@ -141,7 +141,7 @@ test_packed_unit(int format, int mode)
         pa_fail_after = mode - 6;
     }
     status = sixel_frame_unpack_alpha(frame,
-        mode == 1 ? NULL : pa_background, mode != 3);
+        mode == 1 ? NULL : pa_background, mode != 3, 0);
     if (mode == 6 || mode == 7 || mode == 8) {
         if (SIXEL_FAILED(iface->vtbl->get_transparency(iface,
                 &transparency)) ||
@@ -162,7 +162,7 @@ test_packed_unit(int format, int mode)
             goto end;
         }
         pa_fail_after = 0;
-        status = sixel_frame_unpack_alpha(frame, pa_background, 1);
+        status = sixel_frame_unpack_alpha(frame, pa_background, 1, 0);
     }
     if (SIXEL_FAILED(status) || memcmp(input, saved, sizeof(input)) != 0) {
         goto end;
