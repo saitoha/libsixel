@@ -14212,6 +14212,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	tools/tap/data/todo_end.txt tools/tap/data/todo_reason.txt \
 	tools/tap/data/todo_word_boundary.txt \
 	_support/tools/tap-directive.sh data/palette/kmeans \
+	_support/quant/palette/gpu_kmeans/8k_lookup_none.sh \
 	_static/sh/staticcheck-test-image-size.sh \
 	_static/awk/test-image-size.awk \
 	_static/data/test-image-size-legacy.tsv build/image-size \

@@ -154,6 +154,19 @@ clamp_test_kernel(int method)
         sixel_dither_policy_sierra3_float32_new,
         sixel_dither_policy_lso2_float32_new
     };
+    static SIXELSTATUS (*const readonly_apply[])(
+        sixel_dither_policy_interface_t *,
+        sixel_dither_policy_apply_request_t const *) = {
+        sixel_dither_policy_fs_float32_apply_readonly,
+        sixel_dither_policy_atkinson_float32_apply_readonly,
+        sixel_dither_policy_jajuni_float32_apply_readonly,
+        sixel_dither_policy_stucki_float32_apply_readonly,
+        sixel_dither_policy_burkes_float32_apply_readonly,
+        sixel_dither_policy_sierra1_float32_apply_readonly,
+        sixel_dither_policy_sierra2_float32_apply_readonly,
+        sixel_dither_policy_sierra3_float32_apply_readonly,
+        sixel_dither_policy_lso2_float32_apply_readonly
+    };
     static int const lab_formats[] = {
         SIXEL_PIXELFORMAT_OKLABFLOAT32, SIXEL_PIXELFORMAT_CIELABFLOAT32,
         SIXEL_PIXELFORMAT_DIN99DFLOAT32
@@ -162,7 +175,11 @@ clamp_test_kernel(int method)
         { 1.0 / 8.0, 1.0 / 8.0 },   /* Atkinson */
         { 7.0 / 48.0, 5.0 / 48.0 }, /* Jarvis, Judice, and Ninke */
         { 8.0 / 42.0, 4.0 / 42.0 }, /* Stucki */
-        { 1.0 / 4.0, 0.0 }         /* Burkes */
+        { 1.0 / 4.0, 0.0 },        /* Burkes */
+        { 1.0 / 4.0, 0.0 },        /* Sierra 1 */
+        { 3.0 / 16.0, 0.0 },       /* Sierra 2 */
+        { 5.0 / 32.0, 3.0 / 32.0 }, /* Sierra 3 */
+        { 744.0 / 3520.0, 964.0 / 3520.0 } /* LSO2 rows 128, 154, 195 */
     };
     sixel_allocator_t *allocator;
     sixel_dither_t *dither;
@@ -223,7 +240,7 @@ clamp_test_kernel(int method)
             expected[n] = grid[3];
         }
     }
-    if (method >= 8) {
+    if (!vertical && method >= 8) {
         /* The tuned LSO2 right tap crosses 1.05 for this input. */
         threshold = 1.05;
         for (n = 0; n < 3; ++n) {
@@ -315,21 +332,7 @@ clamp_test_kernel(int method)
         memcpy(expected_result, result, sizeof(result));
         memcpy(pixels, original, sizeof(pixels));
         calls = 0;
-        if (method == 1)
-            status = sixel_dither_policy_atkinson_float32_apply_readonly(
-                policy, &request);
-        else if (method == 2)
-            status = sixel_dither_policy_jajuni_float32_apply_readonly(
-                policy, &request);
-        else if (method == 3)
-            status = sixel_dither_policy_stucki_float32_apply_readonly(
-                policy, &request);
-        else if (method == 4)
-            status = sixel_dither_policy_burkes_float32_apply_readonly(
-                policy, &request);
-        else
-            status = sixel_dither_policy_fs_float32_apply_readonly(policy,
-                                                                   &request);
+        status = readonly_apply[method](policy, &request);
         ok = SIXEL_SUCCEEDED(status) && calls == 4 &&
             memcmp(pixels, original, sizeof(pixels)) == 0 &&
             memcmp(seen, expected_seen, sizeof(seen)) == 0 &&

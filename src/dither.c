@@ -54,6 +54,10 @@
 #include "dither-policy-jajuni-cpu-float32.h"
 #include "dither-policy-stucki-cpu-float32.h"
 #include "dither-policy-burkes-cpu-float32.h"
+#include "dither-policy-sierra1-cpu-float32.h"
+#include "dither-policy-sierra2-cpu-float32.h"
+#include "dither-policy-sierra3-cpu-float32.h"
+#include "dither-policy-lso2-cpu-float32.h"
 #include "cms.h"
 #include "palette-common-snap.h"
 #include "palette-factory.h"
@@ -857,25 +861,46 @@ sixel_dither_apply_cpu_policy(sixel_dither_t const *dither,
     if (dither->pipeline_readonly_pixels) {
         if (pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32)
             return SIXEL_LOGIC_ERROR;
-        if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS)
-            return sixel_dither_policy_fs_float32_apply_readonly(policy,
-                                                                request);
-        if (dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON)
+        switch (dither->method_for_diffuse) {
+        case SIXEL_DIFFUSE_FS:
+            return sixel_dither_policy_fs_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_ATKINSON:
             return sixel_dither_policy_atkinson_float32_apply_readonly(
                 policy, request);
-        if (dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI)
-            return sixel_dither_policy_jajuni_float32_apply_readonly(policy,
-                                                                    request);
-        if (dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI)
-            return sixel_dither_policy_stucki_float32_apply_readonly(policy,
-                                                                    request);
-        if (dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES)
-            return sixel_dither_policy_burkes_float32_apply_readonly(policy,
-                                                                    request);
-        if (dither->method_for_diffuse == SIXEL_DIFFUSE_NONE)
-            return sixel_dither_policy_none_float32_apply_readonly(policy,
-                                                                  request);
-        return SIXEL_LOGIC_ERROR;
+        case SIXEL_DIFFUSE_JAJUNI:
+            return sixel_dither_policy_jajuni_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_STUCKI:
+            return sixel_dither_policy_stucki_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_BURKES:
+            return sixel_dither_policy_burkes_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_SIERRA1:
+            return sixel_dither_policy_sierra1_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_SIERRA2:
+            return sixel_dither_policy_sierra2_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_SIERRA3:
+            return sixel_dither_policy_sierra3_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_LSO2:
+            return sixel_dither_policy_lso2_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_NONE:
+            return sixel_dither_policy_none_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_A_DITHER:
+        case SIXEL_DIFFUSE_X_DITHER:
+        case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+            /* Positional policies bias a local query and do not write
+             * into the FP32 frame, including when blue noise reads a map. */
+            return policy->vtbl->apply(policy, request);
+        default:
+            return SIXEL_LOGIC_ERROR;
+        }
     }
     return policy->vtbl->apply(policy, request);
 }
