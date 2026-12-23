@@ -109,8 +109,8 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     float *pixels, converted[3];
     double sample[3], mapped[3];
     uint32_t state;
-    unsigned int i, c, pass, slot, bits, patterned, count;
-    int result, interleaved;
+    unsigned int i, c, pass, slot, bits, patterned, count, expected;
+    int result, interleaved, selective;
 
     if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
         return 77;
@@ -120,7 +120,14 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     linear = sixel_color_def_new_named("srgb-linear");
     interleaved = argc == 2 && strcmp(argv[1], "interleaved") == 0;
     patterned = interleaved ? (1u << 17u) : (1u << 20u);
+    selective = argc == 2 && strcmp(argv[1], "selective") == 0;
     count = patterned + 12000u;
+    expected = 131072u;
+    if (selective) {
+        patterned = 0u;
+        count = 68000u;
+        expected = 524288u;
+    }
     pixels = malloc(count * 3u * sizeof(float));
     mask = malloc(count);
     sixel_palette_bin_histogram_clear(&cpu);
@@ -156,6 +163,13 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
                     pixels[3u * i + c] *= 1.015625f;
                 continue;
             }
+            /* Distinct signed values revisit the same bins across both
+             * windows, interspersed with the ordinary short hash lists. */
+            if (selective && (i % 32u) < 2u) {
+                pixels[3u * i + c] = (float)(1u + c) * 0x1p-12f +
+                    ((i & 1u) ? -1.0f : 1.0f) * (float)i * 0x1p-28f;
+                continue;
+            }
             state ^= state << 13u;
             state ^= state >> 17u;
             state ^= state << 5u;
@@ -164,9 +178,9 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     }
 
     for (bits = 7u; bits <= 8u; ++bits) {
-        if (sixel_palette_bin_histogram_init(&cpu, 131072u, bits,
+        if (sixel_palette_bin_histogram_init(&cpu, expected, bits,
                                             allocator) != SIXEL_OK ||
-                sixel_palette_bin_histogram_init_sparse(&metal, 131072u,
+                sixel_palette_bin_histogram_init_sparse(&metal, expected,
                     bits, allocator) != SIXEL_OK)
             goto cleanup;
         cache.valid = 0;
