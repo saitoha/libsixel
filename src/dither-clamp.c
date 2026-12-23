@@ -32,6 +32,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "dither-clamp.h"
+#include "dither.h"
 
 static SIXELSTATUS
 sixel_dither_clamp_init_source(sixel_dither_clamp_t *clamp,
@@ -120,10 +121,17 @@ sixel_dither_clamp_init(sixel_dither_clamp_t *clamp,
 SIXELSTATUS
 sixel_dither_clamp_init_borrowed(sixel_dither_clamp_t *clamp,
     float const *pixels, int width, int height, int depth, int pixelformat,
-    int policy, double threshold)
+    int policy, double threshold, struct sixel_icc_workspace const *icc)
 {
-    return sixel_dither_clamp_init_source(clamp, pixels, width, height, depth,
+    SIXELSTATUS status;
+
+    if (icc != NULL && depth != 3)
+        return SIXEL_BAD_ARGUMENT;
+    status = sixel_dither_clamp_init_source(clamp, pixels, width, height, depth,
         pixelformat, policy, threshold, NULL, 1);
+    if (SIXEL_SUCCEEDED(status))
+        clamp->icc = icc;
+    return status;
 }
 
 void
@@ -141,6 +149,9 @@ sixel_dither_clamp_pixel(sixel_dither_clamp_t const *clamp,
                          size_t pixel, float *corrected)
 {
     double source[SIXEL_MAX_CHANNELS];
+    float transformed[3];
+    float const *original;
+    SIXELSTATUS status;
     double delta[SIXEL_MAX_CHANNELS];
     double lower;
     double upper;
@@ -174,6 +185,15 @@ sixel_dither_clamp_pixel(sixel_dither_clamp_t const *clamp,
             return SIXEL_OK;
         }
     }
+    original = clamp->source != NULL ? clamp->source + base : NULL;
+    if (clamp->policy != SIXEL_DITHER_CLAMP_NONE && clamp->icc != NULL) {
+        /* Only the full clamp needs the uncorrected ICC triplet. */
+        status = sixel_dither_readonly_load(transformed, original, 1u,
+                                           clamp->icc);
+        if (SIXEL_FAILED(status))
+            return status;
+        original = transformed;
+    }
     ratio = 1.0;
     for (n = 0; n < clamp->depth; ++n) {
         if (!isfinite(corrected[n])) {
@@ -182,7 +202,7 @@ sixel_dither_clamp_pixel(sixel_dither_clamp_t const *clamp,
         if (clamp->policy == SIXEL_DITHER_CLAMP_NONE) {
             continue;
         }
-        source[n] = clamp->source[base + (size_t)n];
+        source[n] = original[n];
         if (!isfinite(source[n])) {
             return SIXEL_BAD_INPUT;
         }

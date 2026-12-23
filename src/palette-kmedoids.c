@@ -11842,8 +11842,8 @@ build_palette_kmedoids(unsigned char **result,
         /* Candidate addresses may expand; Ward still uses the nominal
          * channel scales. Reusing bin bounds there would change its metric
          * according to this image's extrema, even without any clipping. */
-        status = sixel_palette_bin_expand_bounds(data, pixel_count, 1, NULL,
-            bin_scale, bin_offset);
+        status = sixel_palette_bin_expand_bounds(data, pixel_count, 1,
+            NULL, NULL, bin_scale, bin_offset);
         if (SIXEL_FAILED(status)) {
             return status;
         }

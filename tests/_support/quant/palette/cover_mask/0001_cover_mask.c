@@ -39,7 +39,7 @@ cm_capacity(unsigned int capacity, unsigned int initial, int grow, int hard)
         goto end;
     }
     status = sixel_palette_cover_float(entries, &count, samples,
-        sizeof(samples), NULL, SIXEL_PIXELFORMAT_RGBFLOAT32,
+        sizeof(samples), NULL, 0, SIXEL_PIXELFORMAT_RGBFLOAT32,
         SIXEL_PALETTE_COVER_CORNERS, hard ? SIXEL_PALETTE_COVER_MODE_HARD :
         SIXEL_PALETTE_COVER_MODE_SOFT, grow, capacity, allocator);
     if (capacity == 0 || initial > capacity || capacity > 256) {
@@ -395,11 +395,11 @@ cm_soft_visible_population(void)
     memcpy(masked, compact, sizeof(compact));
     compact_count = masked_count = 2u;
     ok = SIXEL_SUCCEEDED(sixel_palette_cover_float(compact, &compact_count,
-             visible, sizeof(visible), NULL, SIXEL_PIXELFORMAT_RGBFLOAT32,
+             visible, sizeof(visible), NULL, 0, SIXEL_PIXELFORMAT_RGBFLOAT32,
              SIXEL_PALETTE_COVER_CORNERS, SIXEL_PALETTE_COVER_MODE_SOFT,
              1, 3, allocator)) &&
         SIXEL_SUCCEEDED(sixel_palette_cover_float(masked, &masked_count,
-             raster, sizeof(raster), mask, SIXEL_PIXELFORMAT_RGBFLOAT32,
+             raster, sizeof(raster), mask, 0, SIXEL_PIXELFORMAT_RGBFLOAT32,
              SIXEL_PALETTE_COVER_CORNERS, SIXEL_PALETTE_COVER_MODE_SOFT,
              1, 3, allocator)) &&
         compact_count == 3u && masked_count == compact_count &&

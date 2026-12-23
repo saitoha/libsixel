@@ -33,8 +33,11 @@
 
 /* Hard/soft float requests use an immutable source, either borrowed or
  * copied from writable input. NONE needs no source. */
+struct sixel_icc_workspace;
+
 typedef struct sixel_dither_clamp {
     float const *source;
+    struct sixel_icc_workspace const *icc;
     float *snapshot;
     size_t samples;
     int depth;
@@ -60,7 +63,7 @@ sixel_dither_clamp_init(sixel_dither_clamp_t *clamp,
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_dither_clamp_init_borrowed(sixel_dither_clamp_t *clamp,
     float const *pixels, int width, int height, int depth, int pixelformat,
-    int policy, double threshold);
+    int policy, double threshold, struct sixel_icc_workspace const *icc);
 
 SIXEL_INTERNAL_API void
 sixel_dither_clamp_finish(sixel_dither_clamp_t *clamp);

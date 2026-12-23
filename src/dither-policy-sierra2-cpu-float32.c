@@ -153,7 +153,7 @@ sixel_dither_apply_sierra2_float32(
     int x;
     float const *target_offset;
     int pos;
-    size_t row_samples, row_bytes;
+    size_t row_samples;
     float *row, *next, *source_pixel;
     float working_float[SIXEL_MAX_CHANNELS] = { 0.0f };
     int color_index;
@@ -222,9 +222,13 @@ sixel_dither_apply_sierra2_float32(
     }
 
     row_samples = (size_t)context->width * (size_t)context->depth;
-    row_bytes = row_samples * sizeof(float);
-    if (rows != NULL)
-        memcpy(rows, data, row_bytes);
+    if (rows != NULL) {
+        status = sixel_dither_readonly_load(rows, data,
+            (size_t)context->width,
+            dither->icc_workspace);
+        if (SIXEL_FAILED(status))
+            return status;
+    }
     lookup_hint = -1;
     for (y = 0; y < context->height; ++y) {
         if (rows != NULL) {
@@ -234,7 +238,11 @@ sixel_dither_apply_sierra2_float32(
             next = NULL;
             if (y + 1 < context->height) {
                 next = rows + (size_t)((y + 1) & 1) * row_samples;
-                memcpy(next, data + (size_t)(y + 1) * row_samples, row_bytes);
+                status = sixel_dither_readonly_load(next,
+                    data + (size_t)(y + 1) * row_samples,
+                    (size_t)context->width, dither->icc_workspace);
+                if (SIXEL_FAILED(status))
+                    return status;
             }
         } else {
             row = data + (size_t)y * row_samples;
@@ -567,7 +575,8 @@ sixel_dither_policy_sierra2_apply_float32_impl(
         status = sixel_dither_clamp_init_borrowed(
             &context.clamp, context.pixels_float, context.width,
             context.height, context.depth, context.pixelformat,
-            effective.dither->clamp_policy, effective.dither->clamp_threshold);
+            effective.dither->clamp_policy, effective.dither->clamp_threshold,
+            effective.dither->icc_workspace);
         if (SIXEL_FAILED(status))
             return status;
         row_bytes = (size_t)context.width * context.depth * sizeof(float);

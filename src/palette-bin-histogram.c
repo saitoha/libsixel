@@ -33,6 +33,7 @@
 #include <sixel.h>
 
 #include "palette-bin-histogram.h"
+#include "palette.h"
 #include "options.h"
 #include "loader-common.h"
 #include "palette-common-snap.h"
@@ -443,53 +444,65 @@ sixel_palette_bin_expand_bounds(
     unsigned int sample_count,
     int input_is_float32,
     unsigned char const *mask,
+    sixel_palette_icc_samples_t const *icc,
     double scale[3],
     double offset[3])
 {
-    double lower;
-    double upper;
-    double minimum;
-    double maximum;
+    double lower[3];
+    double upper[3];
+    double minimum[3];
+    double maximum[3];
     double value;
+    float converted[3];
+    sixel_palette_icc_sample_cache_t icc_cache;
+    SIXELSTATUS status;
     unsigned int channel;
     unsigned int index;
+    size_t base;
 
     if (samples == NULL || scale == NULL || offset == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    /* These are addressing bounds, not clustering coordinates. Start with
-     * the nominal interval so in-range jobs retain their established grid.
-     * Extend it only where required: saturating the address would merge
-     * distinct wide-gamut colors into the same edge cell at every bin depth.
-     * Binary32 source extrema and their differences fit safely in double. */
+    /* Extend only addresses outside the nominal interval. Transform each
+     * visible ICC sample once and observe all three rounded components. */
     for (channel = 0u; channel < 3u; ++channel) {
         if (!isfinite(scale[channel]) || scale[channel] <= 0.0 ||
                 !isfinite(offset[channel])) {
             return SIXEL_BAD_ARGUMENT;
         }
-        lower = -offset[channel] / scale[channel];
-        upper = lower + 255.0 / scale[channel];
-        minimum = lower;
-        maximum = upper;
-        for (index = 0u; index < sample_count; ++index) {
-            if (mask != NULL && mask[index] != 0u)
-                continue;
-            value = input_is_float32
-                ? ((float const *)samples)[(size_t)index * 3u + channel]
-                : ((double const *)samples)[(size_t)index * 3u + channel];
-            if (!isfinite(value)) {
-                return SIXEL_BAD_INPUT;
-            }
-            if (value < minimum) {
-                minimum = value;
-            }
-            if (value > maximum) {
-                maximum = value;
-            }
+        lower[channel] = -offset[channel] / scale[channel];
+        upper[channel] = lower[channel] + 255.0 / scale[channel];
+        minimum[channel] = lower[channel];
+        maximum[channel] = upper[channel];
+    }
+    icc_cache.valid = 0;
+    for (index = 0u; index < sample_count; ++index) {
+        if (mask != NULL && mask[index] != 0u)
+            continue;
+        base = (size_t)index * 3u;
+        if (icc != NULL) {
+            status = sixel_palette_read_icc_sample(converted,
+                (float const *)samples + base, icc, &icc_cache);
+            if (SIXEL_FAILED(status))
+                return status;
         }
-        if (minimum < lower || maximum > upper) {
-            scale[channel] = 255.0 / (maximum - minimum);
-            offset[channel] = -minimum * scale[channel];
+        for (channel = 0u; channel < 3u; ++channel) {
+            value = icc != NULL ? converted[channel] : input_is_float32
+                ? ((float const *)samples)[base + channel]
+                : ((double const *)samples)[base + channel];
+            if (!isfinite(value))
+                return SIXEL_BAD_INPUT;
+            if (value < minimum[channel])
+                minimum[channel] = value;
+            if (value > maximum[channel])
+                maximum[channel] = value;
+        }
+    }
+    for (channel = 0u; channel < 3u; ++channel) {
+        if (minimum[channel] < lower[channel] ||
+                maximum[channel] > upper[channel]) {
+            scale[channel] = 255.0 / (maximum[channel] - minimum[channel]);
+            offset[channel] = -minimum[channel] * scale[channel];
         }
     }
     return SIXEL_OK;

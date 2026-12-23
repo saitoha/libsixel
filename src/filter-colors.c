@@ -119,7 +119,7 @@ sixel_filter_colors_convert(const sixel_filter_colors_config_t *config,
                 config->allow_large_srgb_frame);
         else
             status = sixel_frame_convert_metal_workspace(frame,
-                target_colorspace);
+                target_colorspace, config->allow_large_srgb_frame);
     }
     if (status != SIXEL_OK) {
         status = sixel_frame_convert_pixels(frame, config->target_layout,

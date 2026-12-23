@@ -88,7 +88,8 @@ sixel_frame_convert_metal_srgb(sixel_frame_t *frame,
                                int allow_large_srgb_frame);
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space);
+sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space,
+                                    int allow_large_srgb_frame);
 
 /* Decode the original raster coordinates selected by a sampling grid.
  * A full decode can reuse the same source's previously decoded grid. */

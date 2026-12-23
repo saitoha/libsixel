@@ -111,7 +111,13 @@ struct sixel_icc_workspace {
     sixel_color_def_t const *linear;
     sixel_palette_t *wire_palette;
     int reuse_fhedt;
+    int readonly_source;
 };
+
+/* Read canonical linear pixels into an ICC work row, or copy a native row. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_dither_readonly_load(float *output, float const *input, size_t count,
+    struct sixel_icc_workspace const *workspace);
 
 /* dither context object */
 struct sixel_dither {

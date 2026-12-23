@@ -40,6 +40,7 @@
 #include "compat_stub.h"
 #include "loader-common.h"
 #include "palette-bin-histogram.h"
+#include "palette.h"
 #include "palette-kmeans-metal-float32-refine.h"
 #include "palette-common-snap.h"
 #include "palette-sample.h"
@@ -1291,6 +1292,8 @@ sixel_filter_binning_add_stream(
     int input_is_float32;
     int visible;
     double sample[3];
+    float converted[3];
+    sixel_palette_icc_sample_cache_t icc_cache;
     double mapped[3];
     double total_weight;
     sixel_palette_bin_range_t range;
@@ -1337,7 +1340,7 @@ sixel_filter_binning_add_stream(
     /* The packed raster and optional mask preserve the reference sample
      * order without allocating a second frame-sized coordinate buffer. */
     if (input_is_float32 && policy == SIXEL_PALETTE_BINNING_SOFT &&
-            config->metal_uniform &&
+            config->metal_uniform && config->icc_samples == NULL &&
             stream->storage == SIXEL_SAMPLE_STREAM_BORROWED_BUFFER &&
             sixel_filter_binning_nominal_fp32(config)) {
         if (transparency.transparent_mask == NULL)
@@ -1379,6 +1382,7 @@ sixel_filter_binning_add_stream(
         adaptive = range.active[0] || range.active[1] || range.active[2];
     }
 
+    icc_cache.valid = 0;
     for (index = 0u; index < stream->point_count; ++index) {
         status = sixel_sample_stream_read(
             &view,
@@ -1393,6 +1397,16 @@ sixel_filter_binning_add_stream(
         }
         if (!visible) {
             continue;
+        }
+        if (config->icc_samples != NULL) {
+            status = sixel_palette_read_icc_sample(converted,
+                view.pixels_float32 + index * 3u, config->icc_samples,
+                &icc_cache);
+            if (SIXEL_FAILED(status))
+                return status;
+            sample[0] = converted[0];
+            sample[1] = converted[1];
+            sample[2] = converted[2];
         }
         for (channel = 0u; channel < 3u; ++channel) {
             mapped[channel] = sixel_palette_bin_map_sample_to_unit(

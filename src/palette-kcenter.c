@@ -6346,7 +6346,7 @@ sixel_kcenter_build_binned_points(
     if (rt->input_is_float32 &&
             policy == SIXEL_PALETTE_BINNING_HARD) {
         status = sixel_palette_bin_expand_bounds(sample_data,
-            sample_length / (3u * sizeof(float)), 1, NULL,
+            sample_length / (3u * sizeof(float)), 1, NULL, NULL,
             config.scale, config.offset);
         if (SIXEL_FAILED(status)) {
             goto cleanup;

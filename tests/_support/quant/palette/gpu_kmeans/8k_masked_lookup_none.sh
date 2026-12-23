@@ -21,8 +21,8 @@ test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}" || {
 shared="LSXFP32APPLY1|backend=cpu|lookup=none|input=shared|frame_copy_bytes=0|dither=fs|work_bytes_per_band=184320|width=7680|height=4320"
 set -- -.float32 -Goffload -Wsrgb -Xsrgb -Fnone -p8 -dfs -Lbuiltin! --alpha-policy=keep \
     --lookup-policy=none -4full-frame -5soft \
-    -Qkmeans:backend=gpu:mapping=uniform:inittype=pca:binbits=8:iter=1 \
-    -_none "$1" -=greedy:global_budget=2
+    "-Qkmeans:backend=gpu:mapping=uniform:inittype=pca:binbits=${masked_binbits:-8}:iter=1" \
+    -_none -=greedy:global_budget=2 "$@"
 # Generate a top-origin RLE TGA without an intermediate image file.
 raster='BEGIN {
     printf "%c%c%c", 0, 0, 10
@@ -44,7 +44,7 @@ raster='BEGIN {
             printf "%s%c", packet[y % 12,v], alpha[y % 12,v]
 }'
 reference=$(LC_ALL=C "${AWK:-awk}" "$raster" |
-    SIXEL_TRACE_TOPIC=kmeans_backend,dither_contract SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
+    SIXEL_TRACE_TOPIC=kmeans_backend,dither_contract,palette_contract SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" \
     -o "${ARTIFACT_LOCAL_DIR}/cpu.six" "$@" 2>&1) || {
     printf '%s\n' 'not ok 1 - 8K CPU reference encode failed'
@@ -52,14 +52,21 @@ reference=$(LC_ALL=C "${AWK:-awk}" "$raster" |
     exit 0
 }
 trace=$(LC_ALL=C "${AWK:-awk}" "$raster" |
-    SIXEL_TRACE_TOPIC=kmeans_backend,dither_contract SIXEL_KMEANS_GPU_PROFILE='' \
+    SIXEL_TRACE_TOPIC=kmeans_backend,dither_contract,palette_contract SIXEL_KMEANS_GPU_PROFILE='' \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" \
     -o "${ARTIFACT_LOCAL_DIR}/metal.six" "$@" 2>&1) || {
     printf '%s\n' 'not ok 1 - 8K Metal encode failed'
     printf '%s\n' "$trace" >&2
     exit 0
 }
-test "${trace#*'LSXKMSOFTBINQ31METAL1|samples=24883200|'*'|replayed_bins=0|'*'|batches=380|'}" != "$trace" || {
+test "${masked_icc-}" != 1 ||
+    test "${trace#*'LSXICC1|stage=clustering-samples|input=shared-masked'*'LSXBSTAT1|bits=5|source_points=24883200|'}" != "$trace" || {
+    printf '%s\n' 'not ok 1 - expected shared ICC input and visible-only binning'
+    printf '%s\n' "$trace" >&2
+    exit 0
+}
+test "${masked_icc-}" = 1 ||
+    test "${trace#*'LSXKMSOFTBINQ31METAL1|samples=24883200|'*'|replayed_bins=0|'*'|batches=380|'}" != "$trace" || {
     printf '%s\n' 'not ok 1 - expected 380 Metal batches of visible samples without CPU aggregation'
     printf '%s\n' "$trace" >&2
     exit 0

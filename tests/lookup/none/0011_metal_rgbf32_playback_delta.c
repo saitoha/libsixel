@@ -97,7 +97,7 @@ playback_spatial_activity(void)
             status = sixel_frame_init_borrowed(frame, rgb, WIDTH, HEIGHT,
                 SIXEL_PIXELFORMAT_RGB888, NULL, -1);
         if (status == SIXEL_OK)
-            status = sixel_frame_convert_metal_workspace(frame, spaces[i]);
+            status = sixel_frame_convert_metal_workspace(frame, spaces[i], 0);
         if (status == SIXEL_OK)
             status = sixel_refresh_spatial_metal_float32_build(&activity,
                 frame, metal);
@@ -139,7 +139,7 @@ playback_workspace_input(int space)
         status = sixel_frame_init_borrowed(frame, rgb, COUNT, 1,
             SIXEL_PIXELFORMAT_RGB888, NULL, -1);
     if (status == SIXEL_OK)
-        status = sixel_frame_convert_metal_workspace(frame, space);
+        status = sixel_frame_convert_metal_workspace(frame, space, 0);
     maximum = 0.0;
     if (status == SIXEL_OK) {
         converted = (const float *)sixel_frame_get_pixels(frame);

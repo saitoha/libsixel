@@ -2309,7 +2309,7 @@ sixel_geometry_convert(double out[3], double const in[3],
                        sixel_color_geometry_t const *target);
 
 static SIXELSTATUS
-sixel_convert_pixels_via_linear_float_chunk(float *pixels,
+sixel_convert_pixels_via_linear_float_chunk(float const *pixels,
                                             size_t pixel_total,
                                             int colorspace_src,
                                             int colorspace_dst,
@@ -2399,6 +2399,24 @@ sixel_convert_pixels_via_linear_float_chunk(float *pixels,
         }
     }
     return SIXEL_OK;
+}
+
+/* Use the same normalized RGB888 lookup and FP32 store as frame conversion.
+ * The caller can provide one triplet or an entire packed span. */
+SIXELSTATUS
+sixel_color_linearize_rgbf32(float *output, float const *input, size_t count)
+{
+    SIXELSTATUS status;
+
+    if (output == input) {
+        status = sixel_convert_pixels_via_linear_float_chunk(input, count,
+            SIXEL_COLORSPACE_SRGB, SIXEL_COLORSPACE_SRGB_LINEAR, NULL, NULL);
+        if (SIXEL_FAILED(status)) {
+            return status;
+        }
+    }
+    return sixel_convert_pixels_via_linear_float_chunk(input, count,
+        SIXEL_COLORSPACE_SRGB, SIXEL_COLORSPACE_SRGB_LINEAR, output, NULL);
 }
 
 /* A serial call owns one optional memo through validation and writeback.

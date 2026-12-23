@@ -2977,19 +2977,33 @@ sixel_frame_convert_metal_srgb(sixel_frame_t *frame, int allow_large_srgb_frame)
 }
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space)
+sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space,
+                                    int allow_large_srgb_frame)
 {
 #if defined(HAVE_METAL)
     void *storage, *input;
     float *working;
     size_t count, bytes;
     int pixelformat;
+    int saved_preference;
     SIXELSTATUS status;
 
     if (space != SIXEL_COLORSPACE_SRGB_LINEAR &&
             space != SIXEL_COLORSPACE_OKLAB &&
             space != SIXEL_COLORSPACE_LAB_D65 &&
             space != SIXEL_COLORSPACE_DIN99D) return SIXEL_FALSE;
+    if (allow_large_srgb_frame && space == SIXEL_COLORSPACE_SRGB_LINEAR &&
+            frame != NULL && frame->transparent_mask != NULL &&
+            frame->format.layout == SIXEL_PIXELFORMAT_RGB888 &&
+            frame->format.coordinates == SIXEL_COLORSPACE_SRGB &&
+            frame->format.rgb == NULL && frame->alpha == NULL &&
+            frame->pixels.u8ptr != NULL && frame->ycbcr == NULL) {
+        saved_preference = frame->prefer_metal_pixels;
+        frame->prefer_metal_pixels = SIXEL_PIXELFORMAT_RGBFLOAT32;
+        status = sixel_frame_promote_to_float32(frame, space, 1);
+        frame->prefer_metal_pixels = saved_preference;
+        return status;
+    }
     pixelformat = sixel_pixelformat_for_colorspace(space, 1);
     if (frame == NULL || frame->format.layout != SIXEL_PIXELFORMAT_RGB888 ||
             frame->format.coordinates != SIXEL_COLORSPACE_SRGB ||
@@ -3023,6 +3037,7 @@ sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space)
 #else
     (void)frame;
     (void)space;
+    (void)allow_large_srgb_frame;
     return SIXEL_FALSE;
 #endif
 }
@@ -3281,10 +3296,18 @@ sixel_frame_convert_pixels(sixel_frame_t *frame, int layout,
              * its scoped worker budget without clipping to a byte cube.
              * Failed conversion preserves all pixels and the old tags.
              */
-            status = sixel_color_convert_frame_rgbf32(frame->pixels.f32ptr,
-                                                pixel_total,
-                                                source_colorspace,
-                                                target_colorspace);
+            if (frame->transparent_mask != NULL &&
+                    source_colorspace == SIXEL_COLORSPACE_SRGB &&
+                    target_colorspace == SIXEL_COLORSPACE_SRGB_LINEAR &&
+                    sixel_frame_metal_pixels(frame, pixels) != NULL) {
+                /* Validate the shared raster before in-place writeback.
+                 * The masked ICC path needs no transaction-sized copy. */
+                status = sixel_color_linearize_rgbf32(frame->pixels.f32ptr,
+                    frame->pixels.f32ptr, pixel_total);
+            } else {
+                status = sixel_color_convert_frame_rgbf32(frame->pixels.f32ptr,
+                    pixel_total, source_colorspace, target_colorspace);
+            }
         } else {
             status = sixel_helper_convert_colorspace(pixels,
                                                      pixel_size,
@@ -5117,8 +5140,16 @@ sixel_frame_promote_to_float32(sixel_frame_t *frame, int target_space,
     }
 
     if (source_space != target_space) {
-        status = sixel_color_convert_frame_rgbf32(float_pixels, pixel_total,
-                                                  source_space, target_space);
+        if (metal != NULL && allow_large_srgb_frame &&
+                source_space == SIXEL_COLORSPACE_SRGB &&
+                target_space == SIXEL_COLORSPACE_SRGB_LINEAR) {
+            /* The final Metal buffer already owns the normalized samples. */
+            status = sixel_color_linearize_rgbf32(float_pixels, float_pixels,
+                                                  pixel_total);
+        } else {
+            status = sixel_color_convert_frame_rgbf32(float_pixels,
+                pixel_total, source_space, target_space);
+        }
         if (SIXEL_FAILED(status)) {
             goto failed;
         }

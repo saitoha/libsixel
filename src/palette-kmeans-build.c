@@ -810,6 +810,7 @@ static SIXELSTATUS
 sixel_kmeans_build_point_set(
     double *samples,
     sixel_sample_stream_t *stream,
+    sixel_palette_icc_samples_t const *icc,
     unsigned int sample_count,
     unsigned int requested_colors,
     int input_is_float32,
@@ -955,6 +956,7 @@ sixel_kmeans_build_point_set(
         sixel_sample_statistics_ref(statistics);
     }
     config.binning = binning;
+    config.icc_samples = icc;
     config.adaptive_range = requested == SIXEL_PALETTE_BINNING_AUTO;
 #if defined(HAVE_METAL)
     config.metal_uniform = sixel_kmeans_metal_staged_enabled() &&
@@ -981,7 +983,7 @@ sixel_kmeans_build_point_set(
             stream == NULL ? sample_count : (unsigned int)stream->point_count,
             stream != NULL,
             stream == NULL ? NULL : stream->transparency.transparent_mask,
-            config.scale, config.offset);
+            icc, config.scale, config.offset);
         if (SIXEL_FAILED(status)) {
             goto cleanup;
         }
@@ -1097,8 +1099,8 @@ sixel_kmeans_apply_histogram_feedback(
     if (input_is_float32) {
         /* Residual bins must distinguish out-of-range samples too. Keep
          * their source moments and the solver's distance scales unchanged. */
-        status = sixel_palette_bin_expand_bounds(samples, sample_count, 0, NULL,
-            bin_scale, bin_offset);
+        status = sixel_palette_bin_expand_bounds(samples, sample_count, 0,
+            NULL, NULL, bin_scale, bin_offset);
         if (SIXEL_FAILED(status)) {
             goto cleanup;
         }
@@ -1265,6 +1267,7 @@ typedef struct sixel_palette_kmeans_build_request {
     int pixelformat;
     int treat_input_as_float32;
     unsigned char const *construction_mask;
+    sixel_palette_icc_samples_t const *construction_icc;
     sixel_timeline_logger_t *logger;
     int *job_seq;
     char const *engine_name;
@@ -1928,13 +1931,15 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
         if (visible_count == 0u) {
             /* A completely hidden frame uses the legacy black candidate. */
             status = sixel_sample_stream_bind_borrowed_buffer(&sample_stream,
-                black, sizeof(black), pixelformat, SIXEL_COLORSPACE_SRGB, NULL,
+                black, sizeof(black), pixelformat,
+                sixel_pixelformat_get_colorspace(pixelformat), NULL,
                 SIXEL_PALETTE_SAMPLING_FULL_FRAME,
                 SIXEL_PALETTE_SAMPLING_SOURCE_PREPROCESSED_FRAME);
             visible_count = 1;
         } else {
             status = sixel_sample_stream_bind_borrowed_buffer(&sample_stream,
-                data, length, pixelformat, SIXEL_COLORSPACE_SRGB, &transparency,
+                data, length, pixelformat,
+                sixel_pixelformat_get_colorspace(pixelformat), &transparency,
                 SIXEL_PALETTE_SAMPLING_FULL_FRAME,
                 SIXEL_PALETTE_SAMPLING_SOURCE_PREPROCESSED_FRAME);
         }
@@ -2073,6 +2078,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     status = sixel_kmeans_build_point_set(samples,
                                           samples == NULL ? &sample_stream
                                                           : NULL,
+                                          request->construction_icc,
                                           sample_count,
                                           reqcolors,
                                           input_is_float32,
@@ -3901,8 +3907,10 @@ sixel_palette_build_kmeans_internal(
         context->attempt != NULL
             ? &context->attempt->binning
             : NULL;
-    if (context->attempt != NULL)
+    if (context->attempt != NULL) {
         build_request.construction_mask = context->attempt->construction_mask;
+        build_request.construction_icc = context->attempt->construction_icc;
+    }
     build_request.statistics = sixel_palette_sample_statistics_for(
         context->attempt, data, length, pixelformat);
     build_request.allocator = work_allocator;

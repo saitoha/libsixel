@@ -328,7 +328,7 @@ Placement repeats for at most four sweeps because merging a pair can move an ent
 
 `cover_grow=1` first appends missing anchors while entries remain below the caller's usable color capacity. This is 256 normally, or 255 when the encoder will append one omission slot after construction. It may therefore return more real colors than the quantizer request, by at most the policy budget, while the final palette including reserved slots never exceeds 256. The reservation is per build attempt, independent of `-p`; it does not change the anchor budget or distance metric. With `cover_grow=0`, repair retains the quantizer's actual entry count. If only some anchors fit near the ceiling, the remaining anchors use the same merge-funded placement as fixed-size mode.
 
-For the [selected native masked path](../../output/output-colorspace.md#separate-alpha-zero-masks), soft cover receives the same compact visible samples as the quantizer. The omission slot is appended only after cover and never participates in anchor nomination or closest-pair funding. Hard cover still uses its fixed anchors. A separate source mask is not passed into either cover algorithm.
+For the [selected native masked path](../../output/output-colorspace.md#separate-alpha-zero-masks), soft cover receives the same visible population as the quantizer. The compact path packs visible samples. Staged soft K-means can read them in raster order from a shared FP32 frame and its omission mask. With ICC clustering, shared gamma RGB is rounded to linear sRGB FP32 before evaluating cover, matching the compact path. The omission slot is appended after cover and never participates in anchor nomination or closest-pair funding. Hard cover uses the palette and its fixed anchors.
 
 ## Cost model
 

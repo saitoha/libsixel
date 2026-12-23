@@ -184,6 +184,7 @@ sixel_dither_apply_none_float32(
      * only its own sample; after the row is mapped we preserve the historical
      * replacement of each writable sample by its native palette entry. */
     if (sixel_lookup_policy_select_batch(dither->method_for_diffuse)
+            && !(readonly && dither->icc_workspace != NULL)
             && !use_transparent_fence && !dither->pipeline_6delta_enabled
             && context->band_origin >= context->output_start
             && context->band_origin >= 0
@@ -263,7 +264,14 @@ sixel_dither_apply_none_float32(
 
             source_pixel = data + base;
             /* Lookup and retained comparison consume one RGB triplet. */
-            memcpy(working_float, source_pixel, 3u * sizeof(float));
+            if (readonly && dither->icc_workspace != NULL) {
+                status = sixel_dither_readonly_load(working_float,
+                    source_pixel, 1u, dither->icc_workspace);
+                if (SIXEL_FAILED(status))
+                    return status;
+            } else {
+                memcpy(working_float, source_pixel, 3u * sizeof(float));
+            }
 
             lookup_pixel = (unsigned char const *)(void const *)
                 working_float;

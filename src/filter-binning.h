@@ -71,6 +71,7 @@ typedef SIXELSTATUS (*sixel_filter_binning_record_fn)(void *context,
     struct sixel_filter_sample_grid const *grid);
 
 typedef struct sixel_filter_binning_config {
+    sixel_palette_icc_samples_t const *icc_samples;
     sixel_palette_binning_state_t *binning;
     int input_is_float32;
     double scale[3];

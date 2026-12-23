@@ -72,10 +72,17 @@ sixel_cover_native_nearest(double const *rgb, double entries[][3],
 }
 
 static int
-sixel_cover_native_rgb(double rgb[3], float const *input, int space)
+sixel_cover_native_rgb(double rgb[3], float const *input, int space,
+                       int linearize)
 {
     double native[3];
+    float linear[3];
 
+    if (linearize) {
+        if (SIXEL_FAILED(sixel_color_linearize_rgbf32(linear, input, 1u)))
+            return 0;
+        input = linear;
+    }
     native[0] = input[0];
     native[1] = input[1];
     native[2] = input[2];
@@ -87,7 +94,8 @@ sixel_cover_native_rgb(double rgb[3], float const *input, int space)
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_cover_float(float *entries, unsigned int *entry_count,
                            float const *data, unsigned int length,
-                           unsigned char const *mask, int pixelformat,
+                           unsigned char const *mask, int linearize,
+                           int pixelformat,
                            int policy, int mode, int grow,
                            unsigned int capacity,
                            sixel_allocator_t *allocator)
@@ -148,7 +156,7 @@ sixel_palette_cover_float(float *entries, unsigned int *entry_count,
     space = sixel_pixelformat_get_colorspace(pixelformat);
     samples = length / (3u * sizeof(float));
     for (i = 0; i < count; ++i) {
-        if (!sixel_cover_native_rgb(palette[i], entries + i * 3u, space)) {
+        if (!sixel_cover_native_rgb(palette[i], entries + i * 3u, space, 0)) {
             return SIXEL_BAD_INPUT;
         }
     }
@@ -180,7 +188,7 @@ sixel_palette_cover_float(float *entries, unsigned int *entry_count,
             continue;
         }
         ++visible;
-        if (!sixel_cover_native_rgb(rgb, data + i * 3u, space)) {
+        if (!sixel_cover_native_rgb(rgb, data + i * 3u, space, linearize)) {
             return SIXEL_BAD_INPUT;
         }
         for (channel = 0; channel < 3; ++channel) {
@@ -207,7 +215,7 @@ sixel_palette_cover_float(float *entries, unsigned int *entry_count,
         if (mask != NULL && mask[i] != 0u) {
             continue;
         }
-        if (!sixel_cover_native_rgb(rgb, data + i * 3u, space)) {
+        if (!sixel_cover_native_rgb(rgb, data + i * 3u, space, linearize)) {
             goto end;
         }
         key = 0;

@@ -59,7 +59,7 @@ test_auto_cover_values(unsigned int count, unsigned int capacity,
     auto_cover_deny = 1;
     actual = count;
     status = sixel_palette_cover_float(entries, &actual, samples,
-        sizeof(samples), NULL, format, SIXEL_PALETTE_COVER_AUTO,
+        sizeof(samples), NULL, 0, format, SIXEL_PALETTE_COVER_AUTO,
         mode, grow, capacity, allocator);
     auto_cover_deny = 0;
     ok = SIXEL_SUCCEEDED(status) && actual == count &&
@@ -93,14 +93,14 @@ test_auto_cover_explicit(void)
     }
     memcpy(original, entries, sizeof(entries));
     if (SIXEL_FAILED(sixel_palette_cover_float(entries, &count, samples,
-            sizeof(samples), NULL, SIXEL_PIXELFORMAT_RGBFLOAT32,
+            sizeof(samples), NULL, 0, SIXEL_PIXELFORMAT_RGBFLOAT32,
             SIXEL_PALETTE_COVER_AUTO, SIXEL_PALETTE_COVER_MODE_SOFT,
             1, 256, allocator)) || count != 32 ||
             memcmp(entries, original, sizeof(entries))) {
         goto end;
     }
     if (SIXEL_FAILED(sixel_palette_cover_float(entries, &count, samples,
-            sizeof(samples), NULL, SIXEL_PIXELFORMAT_RGBFLOAT32,
+            sizeof(samples), NULL, 0, SIXEL_PIXELFORMAT_RGBFLOAT32,
             SIXEL_PALETTE_COVER_CORNERS, SIXEL_PALETTE_COVER_MODE_SOFT,
             1, 256, allocator)) || count != 33 ||
             memcmp(entries, original, 32 * 3 * sizeof(float)) ||
@@ -110,7 +110,7 @@ test_auto_cover_explicit(void)
     /* AUTO after an explicit call has no lingering budget or mode state. */
     memcpy(original, entries, sizeof(entries));
     ok = SIXEL_SUCCEEDED(sixel_palette_cover_float(entries, &count, samples,
-        sizeof(samples), NULL, SIXEL_PIXELFORMAT_RGBFLOAT32,
+        sizeof(samples), NULL, 0, SIXEL_PIXELFORMAT_RGBFLOAT32,
         SIXEL_PALETTE_COVER_AUTO, SIXEL_PALETTE_COVER_MODE_HARD,
         1, 256, allocator)) && count == 33 &&
         memcmp(entries, original, sizeof(entries)) == 0;

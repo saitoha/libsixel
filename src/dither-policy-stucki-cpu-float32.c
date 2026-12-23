@@ -157,7 +157,7 @@ sixel_dither_apply_stucki_float32(
     int x;
     float const *target_offset;
     int pos;
-    size_t row_samples, row_bytes;
+    size_t row_samples;
     float *row, *next, *second, *source_pixel;
     float working_float[SIXEL_MAX_CHANNELS] = { 0.0f };
     int color_index;
@@ -226,9 +226,13 @@ sixel_dither_apply_stucki_float32(
     }
 
     row_samples = (size_t)context->width * (size_t)context->depth;
-    row_bytes = row_samples * sizeof(float);
-    if (rows != NULL)
-        memcpy(rows, data, (context->height > 1 ? 2u : 1u) * row_bytes);
+    if (rows != NULL) {
+        status = sixel_dither_readonly_load(rows, data,
+            (size_t)context->width * (context->height > 1 ? 2u : 1u),
+            dither->icc_workspace);
+        if (SIXEL_FAILED(status))
+            return status;
+    }
     lookup_hint = -1;
     for (y = 0; y < context->height; ++y) {
         if (rows != NULL) {
@@ -240,8 +244,11 @@ sixel_dither_apply_stucki_float32(
              * Load row y+2 before it receives its first correction. */
             if (y < context->height - 2) {
                 second = rows + (size_t)((y + 2) % 3) * row_samples;
-                memcpy(second, data + (size_t)(y + 2) * row_samples,
-                       row_bytes);
+                status = sixel_dither_readonly_load(second,
+                    data + (size_t)(y + 2) * row_samples,
+                    (size_t)context->width, dither->icc_workspace);
+                if (SIXEL_FAILED(status))
+                    return status;
             }
         } else {
             row = data + (size_t)y * row_samples;
@@ -576,7 +583,8 @@ sixel_dither_policy_stucki_apply_float32_impl(
         status = sixel_dither_clamp_init_borrowed(
             &context.clamp, context.pixels_float, context.width,
             context.height, context.depth, context.pixelformat,
-            effective.dither->clamp_policy, effective.dither->clamp_threshold);
+            effective.dither->clamp_policy, effective.dither->clamp_threshold,
+            effective.dither->icc_workspace);
         if (SIXEL_FAILED(status))
             return status;
         row_bytes = (size_t)context.width * context.depth * sizeof(float);

@@ -196,6 +196,7 @@ sixel_palette_bin_expand_bounds(void const *samples,
                                unsigned int sample_count,
                                int input_is_float32,
                                unsigned char const *mask,
+                               sixel_palette_icc_samples_t const *icc,
                                double scale[3], double offset[3]);
 
 SIXEL_INTERNAL_API double
