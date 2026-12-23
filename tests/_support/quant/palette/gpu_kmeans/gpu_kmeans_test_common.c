@@ -111,7 +111,9 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     uint32_t state;
     unsigned int i, c, pass, slot, bits, patterned, count, expected;
     unsigned int cluster[3], group, visible;
-    int result, interleaved, selective, concentrated, paged, tail;
+    double coordinate;
+    float jitter;
+    int result, interleaved, selective, concentrated, paged, tail, compact;
 
     if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
         return 77;
@@ -124,7 +126,8 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     selective = argc == 2 && strcmp(argv[1], "selective") == 0;
     concentrated = argc == 2 && strcmp(argv[1], "concentrated") == 0;
     paged = argc == 2 && strcmp(argv[1], "paged") == 0;
-    tail = argc == 2 && strcmp(argv[1], "tail") == 0;
+    compact = argc == 2 && strcmp(argv[1], "compact") == 0;
+    tail = compact || (argc == 2 && strcmp(argv[1], "tail") == 0);
     count = patterned + 12000u;
     expected = 131072u;
     if (tail) {
@@ -162,14 +165,16 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
          * The interleaved case alternates both signs there, then ends
          * with enough distinct colors to exercise the hash window. */
         pass = interleaved ? (i & 3u) : (i >> 17u);
+        visible = 0u;
         if (paged || tail) {
             group = i % 30u;
             if (tail) {
                 visible = (i / 4u) * 3u + (i % 4u ? i % 4u - 1u : 0u);
-                group = visible % 16u;
+                group = visible % (compact ? 23u : 16u);
                 /* Keep eight short lists alongside the 128 dense lists
                  * in the second window to exercise the decision boundary. */
-                if (visible >= 32768u && (visible - 32768u) % 171u == 0u)
+                if (!compact && visible >= 32768u &&
+                        (visible - 32768u) % 171u == 0u)
                     group = 16u;
             }
             cluster[0] = group % 5u;
@@ -180,9 +185,17 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
             if (paged || tail) {
                 /* Distinct trilinear neighborhoods give eight lists each.
                  * Jitter stays inside a cell. */
-                pixels[3u * i + c] = (float)(((19.375 + 9.0 * cluster[c]) *
-                    (255.0 / 127.0) - config.offset[c]) / config.scale[c]) +
-                    (float)(i + 1u) * 0x1p-26f;
+                coordinate = 19.375 + 9.0 * cluster[c];
+                jitter = (float)(i + 1u) * 0x1p-26f;
+                if (compact && visible >= 32768u && group == 0u && c == 0u) {
+                    /* The shared bin receives different corner ordinals
+                     * on opposite sides of the cell boundary. */
+                    coordinate = 19.0;
+                    if ((visible / 23u) & 1u)
+                        jitter = -jitter;
+                }
+                pixels[3u * i + c] = (float)((coordinate * (255.0 / 127.0) -
+                    config.offset[c]) / config.scale[c]) + jitter;
                 continue;
             }
             if (i < patterned) {

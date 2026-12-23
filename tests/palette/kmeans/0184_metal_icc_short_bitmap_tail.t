@@ -20,8 +20,9 @@ test "${trace#*'|hot_ready=0|'}" = "$trace" || {
     printf '%s\n' 'ok 1 # SKIP Metal bitmap pipeline is unavailable'
     exit 0
 }
-test "${trace#*'|hash_batches=2|local_sorts=8|hot_bins=256|hot_pages=4|'}" != "$trace" || {
-    printf '%s\n' 'not ok 1 - expected two bitmap pages and eight short lists in the tail'
+test "${trace#*'|hash_batches=2|local_sorts=8|hot_bins=256|hot_pages=4|'}" != "$trace" ||
+test "${trace#*'|hash_batches=2|local_sorts=8|hot_bins=256|hot_pages=2|compact_bins=128|'}" != "$trace" || {
+    printf '%s\n' 'not ok 1 - expected bitmap processing and eight short lists in the tail'
     printf '%s\n' "$trace" >&2
     exit 0
 }

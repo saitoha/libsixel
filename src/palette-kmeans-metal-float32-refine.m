@@ -62,6 +62,8 @@ static id<MTLComputePipelineState> sixel_km_metal_icc_hash_finish;
 static id<MTLComputePipelineState> sixel_km_metal_icc_hot_clear;
 static id<MTLComputePipelineState> sixel_km_metal_icc_hot_mark;
 static id<MTLComputePipelineState> sixel_km_metal_icc_hot_order;
+static id<MTLComputePipelineState> sixel_km_metal_icc_compact_order;
+static id<MTLComputePipelineState> sixel_km_metal_icc_compact_finish;
 static id<MTLComputePipelineState> sixel_km_metal_icc_hot_finish;
 static id<MTLComputePipelineState> sixel_km_metal_tiles, sixel_km_metal_merge;
 static int sixel_km_metal_initialized = 0;
@@ -1265,7 +1267,7 @@ static char const sixel_km_metal_icc_hash_kernels[] =
     " for (uint count=0u; head; ++count) {\n"
     "  if (count == 64u) {\n"
     "   // Bound the probe of the suffix before committing to a bitmap.\n"
-    "   if (p.z == 1u) {\n"
+    "   if (p.z == 1u || p.z == 3u) {\n"
     "    uint end = head;\n"
     "    for (uint n=64u; end && n+1u<hot_min; ++n)\n"
     "     end = nodes[end-1u].next;\n"
@@ -1377,6 +1379,13 @@ static char const sixel_km_metal_icc_hot_bits[] =
     "  if (!id) return;\n"
     "  job = id-1u;\n"
     " }\n"
+    " if (p.z == 3u) {\n"
+    "  // Exactly one nonzero corner of a tap can address a given bin.\n"
+    "  uint record = i/8u, words = (p.x/8u+31u)/32u;\n"
+    "  atomic_fetch_or_explicit(masks+job*words+record/32u,\n"
+    "                           1u<<(record%32u),memory_order_relaxed);\n"
+    "  return;\n"
+    " }\n"
     " if (job >= page && job-page < 64u) {\n"
     "  uint words = (p.x+31u)/32u;\n"
     "  atomic_fetch_or_explicit(masks+(job-page)*words+i/32u,1u<<(i%32u),\n"
@@ -1446,6 +1455,23 @@ static char const sixel_km_metal_icc_hot_moments[] =
     " return km_q31_increments(term,ulp-power);\n"
     "}\n"
     "\n"
+    "static uint km_icc_hot_prefix(thread ulong &sum, ulong2 delta,\n"
+    "                              ushort lane) {\n"
+    " for (ushort n=1; n<32; n*=2) {\n"
+    "  uint4 previous = simd_shuffle_up(as_type<uint4>(delta),n);\n"
+    "  ulong2 before = as_type<ulong2>(previous);\n"
+    "  if (lane >= n) delta = km_q31_join(before,delta);\n"
+    " }\n"
+    " ulong amount = delta[sum & 1u];\n"
+    " ulong room = 0xffffffffffffful-(sum & 0xffffffffffffful);\n"
+    " uint used = simd_max(amount <= room ? uint(lane)+1u : 0u);\n"
+    " if (used) {\n"
+    "  uint2 chosen = simd_shuffle(as_type<uint2>(amount),ushort(used-1u));\n"
+    "  sum += as_type<ulong>(chosen);\n"
+    " }\n"
+    " return used;\n"
+    "}\n"
+    "\n"
     "kernel void km_stage_icc_hot_finish(\n"
     " device const ICCTaps *input [[buffer(0)]],\n"
     " device uint *order [[buffer(2)]], constant uint4 &p [[buffer(3)]],\n"
@@ -1477,18 +1503,8 @@ static char const sixel_km_metal_icc_hot_moments[] =
     "     delta = km_icc_hot_delta(sum,tap.weights[i%8u],tap.color[c],\n"
     "                              fused,mass,record.repeat);\n"
     "    }\n"
-    "    for (ushort n=1; n<32; n*=2) {\n"
-    "     uint4 previous = simd_shuffle_up(as_type<uint4>(delta),n);\n"
-    "     ulong2 before = as_type<ulong2>(previous);\n"
-    "     if (lane >= n) delta = km_q31_join(before,delta);\n"
-    "    }\n"
-    "    ulong amount = delta[sum & 1u];\n"
-    "    ulong room = 0xffffffffffffful-(sum & 0xffffffffffffful);\n"
-    "    uint used = simd_max(amount <= room ? uint(lane)+1u : 0u);\n"
+    "    uint used = km_icc_hot_prefix(sum,delta,lane);\n"
     "    if (used) {\n"
-    "     uint2 chosen = simd_shuffle(as_type<uint2>(amount),\n"
-    "                                 ushort(used-1u));\n"
-    "     sum += as_type<ulong>(chosen);\n"
     "     if (used == 32u) break;\n"
     "     mask &= 0xffffffffu << used;\n"
     "    }\n"
@@ -1506,6 +1522,127 @@ static char const sixel_km_metal_icc_hot_moments[] =
     "    mask &= mask-1u;\n"
     "   }\n"
     "  }\n"
+    " }\n"
+    " if (lane == 0u) {\n"
+    "  seeds[seed] = sum;\n"
+    "  if (mass) order[2u*first+1u] |= 0x80000000u;\n"
+    " }\n"
+    "}\n";
+
+/* Pack each bin's record bitmap in ordinal order. The threadgroup prefix
+ * assigns disjoint output spans without sorting or revisiting the frame. */
+/* Accel: KMEANS-STAGED-ICC-SOFT-BINS metal-fp32 */
+static char const sixel_km_metal_icc_compact_order_source[] =
+    "struct ICCCompact {\n"
+    " atomic_uint head;\n"
+    " uint begin[256], end[256];\n"
+    "};\n"
+    "\n"
+    "kernel void km_stage_icc_compact_order(\n"
+    " device const ICCTaps *input [[buffer(0)]],\n"
+    " device atomic_uint *order [[buffer(2)]],\n"
+    " constant uint4 &p [[buffer(3)]],\n"
+    " device const ICCSource *source [[buffer(5)]],\n"
+    " device const ICCHot &hot [[buffer(8)]],\n"
+    " device const uint *masks [[buffer(9)]],\n"
+    " device ICCCompact &out [[buffer(11)]],\n"
+    " uint job [[threadgroup_position_in_grid]],\n"
+    " uint thread_id [[thread_index_in_threadgroup]],\n"
+    " ushort lane [[thread_index_in_simdgroup]]) {\n"
+    " uint count_jobs = atomic_load_explicit(&hot.count,\n"
+    "                                        memory_order_relaxed);\n"
+    " if (job >= count_jobs) return;\n"
+    " uint words = (p.x/8u+31u)/32u;\n"
+    " device const uint *bits = masks+job*words;\n"
+    " uint begin = words*thread_id/128u, end = words*(thread_id+1u)/128u;\n"
+    " uint count = 0u;\n"
+    " for (uint word=begin; word<end; ++word) count += popcount(bits[word]);\n"
+    " uint in_group = simd_prefix_exclusive_sum(count);\n"
+    " uint group = thread_id/32u;\n"
+    " threadgroup uint sizes[4], destination;\n"
+    " if (lane == 31u) sizes[group] = in_group+count;\n"
+    " threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+    " if (thread_id == 0u) {\n"
+    "  uint total = sizes[0]+sizes[1]+sizes[2]+sizes[3];\n"
+    "  destination = atomic_fetch_add_explicit(&out.head,total,\n"
+    "                                           memory_order_relaxed);\n"
+    "  out.begin[job] = destination;\n"
+    "  out.end[job] = destination+total;\n"
+    " }\n"
+    " threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+    " uint rank = in_group;\n"
+    " for (uint g=0u; g<group; ++g) rank += sizes[g];\n"
+    " device uint *ordinals = (device uint *)(&out+1);\n"
+    " uint key = hot.keys[job];\n"
+    " for (uint word=begin; word<end; ++word) {\n"
+    "  for (uint mask=bits[word]; mask; mask&=mask-1u) {\n"
+    "   uint record = 32u*word+ctz(mask);\n"
+    "   device const ICCTaps &tap = input[source[record].tap];\n"
+    "   uint corner = 0u;\n"
+    "   for (; corner<8u; ++corner)\n"
+    "    if (tap.keys[corner] == key && tap.weights[corner]) break;\n"
+    "   if (corner == 8u) {\n"
+    "    atomic_store_explicit(order,1u,memory_order_relaxed);\n"
+    "    return;\n"
+    "   }\n"
+    "   uint ordinal = record*8u+corner;\n"
+    "   ordinals[destination+rank] = ordinal;\n"
+    "   if (!rank) {\n"
+    "    uint at = 2u*(ordinal+1u);\n"
+    "    atomic_store_explicit(order+at,(ordinal+1u)|0x80000000u,\n"
+    "                         memory_order_relaxed);\n"
+    "    atomic_store_explicit(order+at+1u,key,memory_order_relaxed);\n"
+    "   }\n"
+    "   ++rank;\n"
+    "  }\n"
+    " }\n"
+    "}\n";
+
+/* Compact ordinals fill a SIMD group even when the original records are
+ * far apart. The existing FP64 prefix and scalar boundary rules still apply. */
+/* Accel: KMEANS-STAGED-ICC-SOFT-BINS metal-fp32 */
+static char const sixel_km_metal_icc_compact_finish_source[] =
+    "kernel void km_stage_icc_compact_finish(\n"
+    " device const ICCTaps *input [[buffer(0)]],\n"
+    " device uint *order [[buffer(2)]], constant uint4 &p [[buffer(3)]],\n"
+    " device const ICCSource *source [[buffer(5)]],\n"
+    " device ulong *seeds [[buffer(6)]],\n"
+    " device const ICCCompact &out [[buffer(11)]],\n"
+    " uint group [[threadgroup_position_in_grid]],\n"
+    " ushort lane [[thread_index_in_simdgroup]]) {\n"
+    " uint job = group/4u, channel = group%4u;\n"
+    " uint at = out.begin[job], end = out.end[job];\n"
+    " if (at == end) return;\n"
+    " device const uint *ordinals = (device const uint *)(&out+1);\n"
+    " uint first = ordinals[at]+1u;\n"
+    " uint seed = 4u*(first-1u)+channel;\n"
+    " ulong sum = seeds[seed];\n"
+    " bool mass = channel == 0u;\n"
+    " uint c = mass ? 0u : channel-1u;\n"
+    " bool fused = (p.w & (1u<<c)) != 0u;\n"
+    " while (at < end) {\n"
+    "  if (sum) {\n"
+    "   ulong2 delta = 0u;\n"
+    "   if (at+lane < end) {\n"
+    "    uint i = ordinals[at+lane];\n"
+    "    ICCSource record = source[i/8u];\n"
+    "    device const ICCTaps &tap = input[record.tap];\n"
+    "    delta = km_icc_hot_delta(sum,tap.weights[i%8u],tap.color[c],\n"
+    "                             fused,mass,record.repeat);\n"
+    "   }\n"
+    "   uint used = km_icc_hot_prefix(sum,delta,lane);\n"
+    "   at += min(used,end-at);\n"
+    "   if (used == 32u || at == end) continue;\n"
+    "  }\n"
+    "  if (lane == 0u) {\n"
+    "   uint i = ordinals[at];\n"
+    "   ICCSource record = source[i/8u];\n"
+    "   device const ICCTaps &tap = input[record.tap];\n"
+    "   sum = km_icc_repeat(sum,tap.weights[i%8u],tap.color[c],fused,mass,\n"
+    "                       record.repeat);\n"
+    "  }\n"
+    "  sum = as_type<ulong>(simd_broadcast_first(as_type<uint2>(sum)));\n"
+    "  ++at;\n"
     " }\n"
     " if (lane == 0u) {\n"
     "  seeds[seed] = sum;\n"
@@ -1876,6 +2013,8 @@ sixel_km_metal_prepare_icc(void)
     [source appendString:@(sixel_km_metal_q31_parity_math)];
     [source appendString:@(sixel_km_metal_icc_hot_bits)];
     [source appendString:@(sixel_km_metal_icc_hot_moments)];
+    [source appendString:@(sixel_km_metal_icc_compact_order_source)];
+    [source appendString:@(sixel_km_metal_icc_compact_finish_source)];
     error = nil;
     library = [sixel_km_metal_device newLibraryWithSource:source
                                                  options:nil error:&error];
@@ -1909,6 +2048,10 @@ sixel_km_metal_prepare_icc(void)
         @"km_stage_icc_hot_order");
     sixel_km_metal_icc_hot_finish = sixel_km_metal_optional_pipeline(library,
         @"km_stage_icc_hot_finish");
+    sixel_km_metal_icc_compact_order = sixel_km_metal_optional_pipeline(library,
+        @"km_stage_icc_compact_order");
+    sixel_km_metal_icc_compact_finish = sixel_km_metal_optional_pipeline(
+        library, @"km_stage_icc_compact_finish");
     [library release];
 }
 
@@ -2561,7 +2704,12 @@ enum {
     SIXEL_KM_ICC_HOT_MIN = 1025, SIXEL_KM_ICC_HOT_JOBS = 256,
     SIXEL_KM_ICC_HOT_SHORT_SLOTS = 131072,
     SIXEL_KM_ICC_HOT_SHORT_MIN = 705,
-    SIXEL_KM_ICC_HOT_SHORT_JOBS = 2 * SIXEL_KM_ICC_HOT_PAGE
+    SIXEL_KM_ICC_HOT_SHORT_JOBS = 2 * SIXEL_KM_ICC_HOT_PAGE,
+    SIXEL_KM_ICC_COMPACT_MIN = 513,
+    /* The largest record bitmaps use 512 KiB. The following region
+     * holds one ordinal per contribution slot and the per-bin ranges. */
+    SIXEL_KM_ICC_COMPACT_OFFSET =
+        SIXEL_KM_ICC_HOT_SHORT_SLOTS / 8 / 8 * SIXEL_KM_ICC_HOT_JOBS
 };
 
 typedef struct sixel_km_icc_hot {
@@ -2604,7 +2752,7 @@ sixel_km_icc_hot_plan(sixel_km_icc_hot_t *hot, sixel_km_icc_taps_t *taps,
 }
 
 typedef struct sixel_km_icc_batch_stats {
-    size_t local_sorts, hot_bins, hot_pages;
+    size_t local_sorts, hot_bins, hot_pages, compact_bins;
     double order_gpu, moments_gpu;
     int trace;
 } sixel_km_icc_batch_stats_t;
@@ -2625,12 +2773,13 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
     uint32_t *ordered;
     uint32_t hot_count, hot_min, page, jobs, words, clear_words;
     NSUInteger groups;
-    int direct;
+    int direct, compact;
 
     pipelines = &sixel_km_metal_icc_pipelines;
     ordered = [order contents];
     groups = (params[0] + 127u) / 128u;
     direct = params[2] == 2u;
+    compact = params[2] == 3u;
     hot_count = page = 0u;
     /* Shorter windows can amortize bitmap preparation over shorter lists.
      * Bound the number of such lists to two pages. More pages can cost
@@ -2641,6 +2790,8 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
         if (hot_min < SIXEL_KM_ICC_HOT_SHORT_MIN)
             hot_min = SIXEL_KM_ICC_HOT_SHORT_MIN;
     }
+    if (compact)
+        hot_min = SIXEL_KM_ICC_COMPACT_MIN;
     words = (params[0] + 31u) / 32u;
     command = [sixel_km_metal_queue commandBuffer];
     blit = [command blitCommandEncoder];
@@ -2651,9 +2802,15 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
     if (hash)
         [blit fillBuffer:scratch range:NSMakeRange(0, (params[1] + 1u) * 8u)
                                 value:0];
-    if (params[2])
+    if (compact) {
+        clear_words = ((params[0] / 8u + 31u) / 32u) * (params[0] / hot_min);
+        [blit fillBuffer:masks range:NSMakeRange(0, clear_words * 4u) value:0];
+        [blit fillBuffer:masks range:NSMakeRange(SIXEL_KM_ICC_COMPACT_OFFSET,
+                                                sizeof(uint32_t)) value:0];
+    } else if (params[2]) {
         [blit fillBuffer:masks range:NSMakeRange(0,
             words * SIXEL_KM_ICC_HOT_PAGE * 4u) value:0];
+    }
     [blit endEncoding];
     encoder = [command computeCommandEncoder];
     if (encoder == nil)
@@ -2695,12 +2852,19 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
         [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
         [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-        [encoder setComputePipelineState:sixel_km_metal_icc_hot_order];
         jobs = direct ? ((sixel_km_icc_hot_t *)[hot contents])->count :
                         params[0] / hot_min;
-        if (jobs)
+        if (compact) {
+            [encoder setBuffer:masks offset:SIXEL_KM_ICC_COMPACT_OFFSET
+                      atIndex:11];
+            [encoder setComputePipelineState:sixel_km_metal_icc_compact_order];
+            [encoder dispatchThreadgroups:MTLSizeMake(jobs, 1, 1)
+                     threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+        } else if (jobs) {
+            [encoder setComputePipelineState:sixel_km_metal_icc_hot_order];
             [encoder dispatchThreadgroups:MTLSizeMake(jobs, 1, 1)
                      threadsPerThreadgroup:MTLSizeMake(32u, 1, 1)];
+        }
     }
     [encoder endEncoding];
     [command commit];
@@ -2745,38 +2909,47 @@ sixel_km_metal_icc_batch(sixel_palette_bin_histogram_t *histogram,
                      MTLSizeMake((params[0] * 4u + 127u) / 128u, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
     }
-    /* All jobs have seeded slots before the planes are reused. Pages
-     * contain disjoint bins, so their execution order cannot change seeds. */
-    [encoder setBuffer:hot offset:0 atIndex:8];
-    [encoder setBuffer:masks offset:0 atIndex:9];
-    for (page = 0u; page < hot_count; page += SIXEL_KM_ICC_HOT_PAGE) {
-        jobs = hot_count - page;
-        if (jobs > SIXEL_KM_ICC_HOT_PAGE)
-            jobs = SIXEL_KM_ICC_HOT_PAGE;
-        if (page) {
-            [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-            clear_words = jobs * words;
-            [encoder setBytes:&clear_words length:sizeof(clear_words)
-                      atIndex:10];
-            [encoder setComputePipelineState:sixel_km_metal_icc_hot_clear];
-            [encoder dispatchThreadgroups:
-                         MTLSizeMake((clear_words + 127u) / 128u, 1, 1)
-                     threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
-            [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-            [encoder setBuffer:keys offset:0 atIndex:1];
-            [encoder setBuffer:scratch offset:0 atIndex:7];
-            [encoder setBytes:&page length:sizeof(page) atIndex:10];
-            [encoder setComputePipelineState:sixel_km_metal_icc_hot_mark];
-            [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
-                     threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
-        }
-        if (page || !direct)
-            [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-        [encoder setBytes:&page length:sizeof(page) atIndex:10];
-        [encoder setComputePipelineState:sixel_km_metal_icc_hot_finish];
-        [encoder dispatchThreadgroups:MTLSizeMake(jobs * 4u, 1, 1)
+    if (compact && hot_count) {
+        [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+        [encoder setBuffer:masks offset:SIXEL_KM_ICC_COMPACT_OFFSET atIndex:11];
+        [encoder setComputePipelineState:sixel_km_metal_icc_compact_finish];
+        [encoder dispatchThreadgroups:MTLSizeMake(hot_count * 4u, 1, 1)
                  threadsPerThreadgroup:MTLSizeMake(32u, 1, 1)];
-        ++stats->hot_pages;
+        stats->compact_bins += hot_count;
+    } else if (!compact) {
+        /* All jobs have seeded slots before reusing the planes. Pages
+         * contain disjoint bins and cannot change each other's seeds. */
+        [encoder setBuffer:hot offset:0 atIndex:8];
+        [encoder setBuffer:masks offset:0 atIndex:9];
+        for (page = 0u; page < hot_count; page += SIXEL_KM_ICC_HOT_PAGE) {
+            jobs = hot_count - page;
+            if (jobs > SIXEL_KM_ICC_HOT_PAGE)
+                jobs = SIXEL_KM_ICC_HOT_PAGE;
+            if (page) {
+                [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+                clear_words = jobs * words;
+                [encoder setBytes:&clear_words length:sizeof(clear_words)
+                          atIndex:10];
+                [encoder setComputePipelineState:sixel_km_metal_icc_hot_clear];
+                [encoder dispatchThreadgroups:
+                             MTLSizeMake((clear_words + 127u) / 128u, 1, 1)
+                         threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+                [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+                [encoder setBuffer:keys offset:0 atIndex:1];
+                [encoder setBuffer:scratch offset:0 atIndex:7];
+                [encoder setBytes:&page length:sizeof(page) atIndex:10];
+                [encoder setComputePipelineState:sixel_km_metal_icc_hot_mark];
+                [encoder dispatchThreadgroups:MTLSizeMake(groups, 1, 1)
+                         threadsPerThreadgroup:MTLSizeMake(128u, 1, 1)];
+            }
+            if (page || !direct)
+                [encoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+            [encoder setBytes:&page length:sizeof(page) atIndex:10];
+            [encoder setComputePipelineState:sixel_km_metal_icc_hot_finish];
+            [encoder dispatchThreadgroups:MTLSizeMake(jobs * 4u, 1, 1)
+                     threadsPerThreadgroup:MTLSizeMake(32u, 1, 1)];
+            ++stats->hot_pages;
+        }
     }
     [encoder endEncoding];
     [command commit];
@@ -2813,6 +2986,7 @@ sixel_kmeans_metal_icc_soft_bins(sixel_palette_bin_histogram_t *histogram,
     size_t window_visible;
     double started, phase, packing, dispatch;
     int trace, fma_mask, hash_ready, hash, completed, workers, hot_ready;
+    int compact_ready;
     SIXELSTATUS status;
 
     if (histogram->size || histogram->bits_per_axis < 7u ||
@@ -2876,6 +3050,11 @@ sixel_kmeans_metal_icc_soft_bins(sixel_palette_bin_histogram_t *histogram,
             options:MTLResourceStorageModePrivate];
     }
     hot_ready = hot != nil && masks != nil;
+    compact_ready = hot_ready &&
+        sixel_km_metal_icc_compact_order.threadExecutionWidth == 32u &&
+        sixel_km_metal_icc_compact_order.maxTotalThreadsPerThreadgroup >=
+            128u &&
+        sixel_km_metal_icc_compact_finish.threadExecutionWidth == 32u;
     status = SIXEL_FALSE;
     dictionary = NULL;
     locations = NULL;
@@ -2943,14 +3122,17 @@ sixel_kmeans_metal_icc_soft_bins(sixel_palette_bin_histogram_t *histogram,
             continue;
         params[0] = used * 8u;
         params[1] = histogram->bits_per_axis;
-        /* The bitmap source is either tagged hash buckets (1) or job
-         * indices stored in a small tap dictionary (2). */
+        /* Bitmap jobs use hash buckets (1), a small tap dictionary (2),
+         * or hash buckets with packed ordinals (3). */
         params[2] = 0u;
         hash = hash_ready && distinct * 8u >= used * 7u;
         if (hot_ready) {
             ((sixel_km_icc_hot_t *)[hot contents])->count = 0u;
-            if (hash)
-                params[2] = 1u;
+            if (hash) {
+                params[2] = compact_ready &&
+                    params[0] <= SIXEL_KM_ICC_HOT_SHORT_SLOTS &&
+                    used >= SIXEL_KM_ICC_COMPACT_MIN ? 3u : 1u;
+            }
             else if (used >= 2048u && distinct <= SIXEL_KM_ICC_HOT_TAPS &&
                     visible - window_visible <= used + used / 8u &&
                     sixel_km_icc_hot_plan([hot contents], taps, distinct))
@@ -2992,13 +3174,14 @@ sixel_kmeans_metal_icc_soft_bins(sixel_palette_bin_histogram_t *histogram,
         fprintf(stderr, "LSXKMSOFTBINICCMETAL1|samples=%zu|bins=%u|bits=%u|"
             "records=%zu|batches=%u|replayed_bins=0|fma_mask=%d|"
             "prepared=%zu|hash_batches=%u|local_sorts=%zu|hot_bins=%zu|"
-            "hot_pages=%zu|hot_ready=%d|prepare_ms=%.6f|submit_ms=%.6f|"
+            "hot_pages=%zu|compact_bins=%zu|hot_ready=%d|compact_ready=%d|"
+            "prepare_ms=%.6f|submit_ms=%.6f|"
             "order_gpu_ms=%.6f|"
             "moments_gpu_ms=%.6f|wall_ms=%.6f|\n",
             visible, histogram->size, histogram->bits_per_axis, records,
             batches, fma_mask, prepared, hash_batches, stats.local_sorts,
-            stats.hot_bins, stats.hot_pages, hot_ready,
-            packing * 1000.0, dispatch * 1000.0,
+            stats.hot_bins, stats.hot_pages, stats.compact_bins, hot_ready,
+            compact_ready, packing * 1000.0, dispatch * 1000.0,
             stats.order_gpu * 1000.0, stats.moments_gpu * 1000.0,
             (sixel_timer_now() - started) * 1000.0);
 

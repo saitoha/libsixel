@@ -415,6 +415,25 @@ For the 8K bitmap-page control, the final rule replaces all 128 local merges in 
 
 The full-frame figures include other windows and host work. The final build ran in a separate measurement block from the CPU and previous Metal controls. The directly instrumented tail measures the effect of the rule. The bitmap storage remains 2 MiB, and the new rule does not add any buffers.
 
+The 7-bit compact route handles hash windows of at most 16384 source records and selects lists of at least 513 contributions. It marks record positions for all selected bins in one pass. At most one nonzero corner of a record belongs to a particular bin, so each bit identifies one contribution. Metal scans each record bitmap in order, recovers the corner, and packs source/corner ordinals into a contiguous list. The host still seeds each bin using its first ordinal across the entire window. The SIMD accumulator consumes adjacent list entries and uses the same parity transitions, with the same scalar updates across signed binades.
+
+The compact route uses the existing 2 MiB of storage. The record bitmaps use up to 512 KiB. The ordinal array uses up to 512 KiB and the compact bin ranges use about 2 KiB. This path needs 32-lane SIMD groups and a 128-thread packing group. The shorter-window threshold and paging rule remain available if this pipeline is unavailable. Lists below 513 contributions use the existing local ordering. Full-size windows and the direct tap-dictionary route retain their bitmap paths.
+
+The compact 8K control uses the bitmap-page profile, mask, anchors and FS cover settings. It changes the raster to 23 blue neighborhoods, with `b = v%23`, `j = v/23` and blue derived from the linear value `0.045 + 0.041*b`. The 12288-record tail produces 184 lists of about 534 contributions. The native control also moves one group across a cell boundary so a bin receives either of two different corners. In 12 interleaved pairs, this native tail's median time fell from 4.88 to 2.87 ms with all moments and slots equal to the CPU reference.
+
+Three interleaved 8K triplets on Apple M3 Max match the CPU FP64 SSE `23303.843480854302` and all 62990543 SIXEL bytes. Both Metal builds use all 760 hash windows with no CPU replay. The updated build compacts the remaining 184 lists in the tail. The mask, explicit cover, FS and `--lookup-policy=none` use shared masked input with zero FP32 frame-copy bytes.
+
+| 8K compact control, median | CPU | Metal at `efd1a425f9` | Metal with compact lists |
+| --- | ---: | ---: | ---: |
+| Tail GPU ordering and preparation (ms) | | 1.79 | 0.27 |
+| Tail GPU accumulation (ms) | | 0.73 | 0.06 |
+| Tail batch including preparation, waits and publication (ms) | | 4.01 | 1.53 |
+| Full-frame binning (s) | 14.11 | 12.91 | 13.12 |
+| Total wall time (s) | 32.43 | 31.22 | 31.48 |
+| Maximum process RSS range (MiB) | 711–712 | 655–720 | 720 |
+
+The median tail saves 2.49 ms in a frame with 759 larger windows. Full-frame medians increased in these triplets, so the measured speedup applies to the tail. The 2 MiB allocation and the larger-window threshold are the same.
+
 The ICC route uses the built-in allocator and the same 33554432-pixel shared Metal frame limit. The CPU allocator cap still applies to the table of occupied bins and solver storage. An expanded job with enough distinct occupied bins can reach that cap. The signed Metal reducer requires nearest-even rounding, a recognized CPU contraction mode, zero or normal binary32 coordinates and nonzero weights of at least 2⁻²⁵⁶. Unsupported coordinates, unsupported arithmetic modes and Metal resource failures retry the complete CPU histogram. When no bitmap is available, a concentrated bin still orders its list and accumulates each channel serially within the bounded window. ICC conversion, bounds, trilinear preparation, cover and exhaustive application run on the CPU. The solver keeps its ordinary numeric-domain checks. Input-profile decoding, gamut-aimed diffusion and construction, and retained output keep their existing preparation paths.
 
 The separate [forced resident palette path](../execution-map/README.md#forced-resident-palette-path) also runs sampling, binning, initialization and lookup on the device. Its Metal RGB888 configuration can include Ward merging, snap and cover. Metal FP32 admits explicit `-Gforce -Qkmeans:backend=gpu:inittype=pca:binbits=B:iter=N -5hard` with adaptive-grid sampling without solid samples, uniform hard bins with `B` from 4 through 8, up to 32 restarts and 100 primary iterations per restart, 32768 sampled pixels and 256 palette colors. The 7-bit and 8-bit paths sort sample keys and compact occupied bins without a dense histogram. For multiple restarts the first uses the ordinary PCA buckets and later restarts use seeded shifts of the internal bucket boundaries. Metal scores converged centers by weighted SSE and keeps the earliest lowest-scoring candidate before Ward, snap, cover and palette application.
@@ -593,7 +612,8 @@ A started GPU iteration batch is drained to completion. Result adoption and pale
 | GK-0181 | Concentrated ICC bins use local merges in two hash windows at both depths and match the CPU FP64 moments and slots. | [tests/palette/kmeans/0181_metal_icc_selective_moments.t](../../../tests/palette/kmeans/0181_metal_icc_selective_moments.t) |
 | GK-0182 | Concentrated 7-bit ICC bins use ordinal bitmaps in two hash windows and match CPU FP64 moments and slots across mixed signs and windows. | [tests/palette/kmeans/0182_metal_icc_concentrated_moments.t](../../../tests/palette/kmeans/0182_metal_icc_concentrated_moments.t) |
 | GK-0183 | Two 7-bit hash windows with 240 long bin lists each reuse four bitmap pages per window and preserve every CPU FP64 moment and slot. | [tests/palette/kmeans/0183_metal_icc_bitmap_pages.t](../../../tests/palette/kmeans/0183_metal_icc_bitmap_pages.t) |
-| GK-0184 | The 7-bit hash uses two bitmap pages for the dense lists in a 12288-record tail, retains eight shorter local merges, and reproduces CPU moments and slots. | [tests/palette/kmeans/0184_metal_icc_short_bitmap_tail.t](../../../tests/palette/kmeans/0184_metal_icc_short_bitmap_tail.t) |
+| GK-0184 | The 7-bit hash processes the dense lists in a 12288-record tail, retains eight shorter local merges, and reproduces CPU moments and slots. | [tests/palette/kmeans/0184_metal_icc_short_bitmap_tail.t](../../../tests/palette/kmeans/0184_metal_icc_short_bitmap_tail.t) |
+| GK-0185 | The 7-bit compact path preserves CPU FP64 moments and slots for lists of about 534 contributions, including a bin reached by two different corners. | [tests/palette/kmeans/0185_metal_icc_compact_short_lists.t](../../../tests/palette/kmeans/0185_metal_icc_compact_short_lists.t) |
 
 ### Quality regression tests
 
