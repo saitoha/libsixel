@@ -81,6 +81,12 @@ SIXEL_INTERNAL_API void
 sixel_palette_bin_soft_contributions(unsigned int bits, double const mapped[3],
     double source_weight, uint32_t keys[8], double weights[8]);
 
+/* Claim a host slot before device aggregation. INSERTED indicates a
+ * reservation whose actual incoming moments are all zero. */
+SIXEL_INTERNAL_API sixel_palette_bin_entry_t *
+sixel_palette_bin_histogram_claim(sixel_palette_bin_histogram_t *histogram,
+    uint32_t key, sixel_allocator_t *allocator, int *inserted);
+
 /* Add one positive contribution with capacity already guaranteed. */
 SIXEL_INTERNAL_API void
 sixel_palette_bin_histogram_add_bounded(

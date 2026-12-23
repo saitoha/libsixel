@@ -374,6 +374,30 @@ sixel_palette_bin_histogram_entry(sixel_palette_bin_histogram_t *histogram,
     return sixel_palette_bin_find_entry(histogram, key);
 }
 
+sixel_palette_bin_entry_t *
+sixel_palette_bin_histogram_claim(sixel_palette_bin_histogram_t *histogram,
+    uint32_t key, sixel_allocator_t *allocator, int *inserted)
+{
+    sixel_palette_bin_entry_t *entry;
+    unsigned int capacity;
+
+    entry = sixel_palette_bin_find_entry(histogram, key);
+    *inserted = entry->weight == 0.0;
+    if (!*inserted)
+        return entry;
+
+    capacity = histogram->capacity;
+    if (SIXEL_FAILED(sixel_palette_bin_histogram_reserve_next(histogram,
+                                                              allocator)))
+        return NULL;
+    if (capacity != histogram->capacity)
+        entry = sixel_palette_bin_find_entry(histogram, key);
+    sixel_palette_bin_record_entry(histogram, entry, key);
+    /* Keep a new slot occupied until Metal writes the actual weight. */
+    entry->weight = 1.0;
+    return entry;
+}
+
 #if defined(HAVE_METAL) && defined(__clang__)
 /* Keep the CPU reference and the contraction probe on the same compiled
  * update, even when their callers are optimized together. */

@@ -16,10 +16,15 @@ test "$run_status" -eq 0 || {
     printf '%s\n' "$trace" >&2
     exit 0
 }
-test "${trace#*'|bits=7|records=135541|batches=6|replayed_bins=0|'*'|bits=8|records=135541|batches=6|replayed_bins=0|'}" != "$trace" || {
-    printf '%s\n' 'not ok 1 - expected six Metal windows per bin depth'
+test "${trace#*'|bits=7|records=135541|batches=5|replayed_bins=0|'*'|bits=8|records=135541|batches=5|replayed_bins=0|'}" != "$trace" || {
+    printf '%s\n' 'not ok 1 - expected five Metal windows per bin depth'
     printf '%s\n' "$trace" >&2
     exit 0
 }
-printf '%s\n' 'ok 1 - interleaved ICC moments match in six windows'
+test "${trace#*'|hash_batches=1|'*'|hash_batches=1|'}" != "$trace" || {
+    printf '%s\n' 'not ok 1 - expected one hash window per bin depth'
+    printf '%s\n' "$trace" >&2
+    exit 0
+}
+printf '%s\n' 'ok 1 - merged and hashed ICC windows match CPU moments and slots'
 exit 0

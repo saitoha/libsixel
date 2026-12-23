@@ -144,11 +144,9 @@ test_kmgpu_icc_soft_moments(int argc, char **argv)
     for (i = 0u; i < count; ++i) {
         mask[i] = i % 19u == 0u;
         config.visible_sample_count += mask[i] == 0u;
-        /* Long repeated runs change the sign and cross power-of-two
-         * boundaries while contributing to common bins. End with many
-         * different keys to force growth after Metal has seeded bins. */
-        /* The interleaved case alternates both signs inside common bins.
-         * The final high-occupancy segment also exhausts the color map. */
+        /* The prefix crosses power-of-two boundaries in common bins.
+         * The interleaved case alternates both signs there, then ends
+         * with enough distinct colors to exercise the hash window. */
         pass = interleaved ? (i & 3u) : (i >> 17u);
         for (c = 0u; c < 3u; ++c) {
             if (i < patterned) {
