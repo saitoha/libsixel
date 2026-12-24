@@ -2607,6 +2607,8 @@ int test_kmgpu_0006_option_atomicity(int argc, char **argv);
 int test_kmgpu_0014_request_isolation(int argc, char **argv);
 int test_kmgpu_available(int argc, char **argv);
 int test_kmgpu_resident_available(int argc, char **argv);
+int test_kmgpu_emit_raster(int argc, char **argv);
+int test_kmgpu_restart_trace(int argc, char **argv);
 int test_kmgpu_soft_q31_moments(int argc, char **argv);
 int test_kmgpu_icc_soft_moments(int argc, char **argv);
 int test_kmeans_sparse_soft_moments(int argc, char **argv);
@@ -11414,6 +11416,8 @@ static test_entry_t const test_entries[] = {
     { "gpu-kmeans/available",
       test_kmgpu_available },
     { "gpu-kmeans/resident-available", test_kmgpu_resident_available },
+    { "gpu-kmeans/emit-raster", test_kmgpu_emit_raster },
+    { "gpu-kmeans/restart-trace", test_kmgpu_restart_trace },
     { "gpu-kmeans/soft-q31-moments", test_kmgpu_soft_q31_moments },
     { "gpu-kmeans/icc-soft-moments", test_kmgpu_icc_soft_moments },
     { "kmeans/sparse-soft-moments", test_kmeans_sparse_soft_moments },

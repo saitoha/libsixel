@@ -15,6 +15,120 @@
 #include "src/palette-resident-vulkan-8bit.h"
 
 int
+test_kmgpu_emit_raster(int argc, char **argv)
+{
+    static unsigned char const tga_header[18] = {
+        0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 224, 16, 32, 40
+    };
+    unsigned char row[7680 * 3];
+    unsigned char packets[12][64 * 5];
+    uint32_t state;
+    int i;
+    int x;
+    int y;
+    int v;
+
+    if (argc != 2)
+        return EXIT_FAILURE;
+    if (strcmp(argv[1], "adaptive") == 0) {
+        /* The dark ramp and bright stripes activate the range policy. */
+        puts("P3\n64 64\n255");
+        for (y = 0; y < 64; ++y) {
+            for (x = 0; x < 64; ++x) {
+                v = x < 61 ? (x + y) % 24 :
+                    x == 61 ? 244 : x == 62 ? 250 : 255;
+                printf("%d %d %d\n", v, v, v);
+            }
+        }
+    } else if (strcmp(argv[1], "continued") == 0) {
+        puts("P3\n129 129\n255");
+        for (i = 0; i < 256; ++i)
+            puts("13 29 41");
+        for (i = 0; i < 4097; ++i)
+            printf("%d %d 0\n", 13 + i % 3, 29 + i % 3);
+        state = 1u;
+        for (i = 0; i < (129 * 129 - 256 - 4097) * 3; ++i) {
+            state = state * 1664525u + 1013904223u;
+            printf("%u\n", (unsigned int)(state >> 24));
+        }
+    } else if (strcmp(argv[1], "large") == 0) {
+        puts("P3\n512 384\n255");
+        for (i = 0; i < 32768; ++i)
+            puts("13 29 41");
+        for (i = 0; i < 512 * 384 - 32768; ++i)
+            printf("%d %d %d\n", 13 * i % 256, 29 * i % 256, 41 * i % 256);
+    } else if (strcmp(argv[1], "8k") == 0) {
+        puts("P6\n7680 4320\n255");
+        for (x = 0; x < 7680; ++x) {
+            v = x / 120;
+            row[3 * x] = (unsigned char)(13 + v);
+            row[3 * x + 1] = (unsigned char)(10 + (29 + v * 3) % 228);
+            row[3 * x + 2] = (unsigned char)(10 + (41 + v * 5) % 226);
+        }
+        for (y = 0; y < 4320; ++y) {
+            if (fwrite(row, 1, sizeof(row), stdout) != sizeof(row))
+                return EXIT_FAILURE;
+        }
+    } else if (strcmp(argv[1], "8k-masked") == 0) {
+        /* Each packet encodes 120 identical BGRA pixels. */
+        for (y = 0; y < 12; ++y) {
+            for (v = 0; v < 64; ++v) {
+                i = v * 5;
+                packets[y][i] = 247;
+                packets[y][i + 1] =
+                    (unsigned char)(13 + (41 + v * 11 + y * 7) % 230);
+                packets[y][i + 2] =
+                    (unsigned char)(12 + (29 + v * 7 + y * 5) % 231);
+                packets[y][i + 3] =
+                    (unsigned char)(10 + (13 + v * 3 + y * 3) % 235);
+                packets[y][i + 4] = (unsigned char)(
+                    (v + y / 3) % 4 == 0 ? 0 :
+                    (v + y) % 7 == 0 ? 129 : 255);
+            }
+        }
+        if (fwrite(tga_header, 1, sizeof(tga_header), stdout) !=
+                sizeof(tga_header))
+            return EXIT_FAILURE;
+        for (y = 0; y < 4320; ++y) {
+            if (fwrite(packets[y % 12], 1, sizeof(packets[0]), stdout) !=
+                    sizeof(packets[0]))
+                return EXIT_FAILURE;
+        }
+    } else {
+        return EXIT_FAILURE;
+    }
+    return fflush(stdout) == 0 && !ferror(stdout) ? EXIT_SUCCESS
+                                                  : EXIT_FAILURE;
+}
+
+int
+test_kmgpu_restart_trace(int argc, char **argv)
+{
+    char line[512];
+    char const *record;
+    unsigned int requested;
+    unsigned int completed;
+    unsigned int winner;
+    double first;
+    double best;
+
+    (void)argc;
+    (void)argv;
+    while (fgets(line, sizeof(line), stdin) != NULL) {
+        record = strstr(line, "LSXKMF32RESTART1|");
+        if (record != NULL &&
+                sscanf(record, "LSXKMF32RESTART1|requested=%u|completed=%u|"
+                    "winner=%u|first_sse=%lf|best_sse=%lf", &requested,
+                    &completed, &winner, &first, &best) == 5 &&
+                requested == 32 && completed == 32 &&
+                winner > 1 && winner <= 32 && best < first) {
+            return EXIT_SUCCESS;
+        }
+    }
+    return EXIT_FAILURE;
+}
+
+int
 test_kmgpu_available(int argc, char **argv)
 {
     (void)argc;

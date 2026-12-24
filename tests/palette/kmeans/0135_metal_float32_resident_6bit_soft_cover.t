@@ -4,17 +4,17 @@ set -eux
 echo '1..1'
 set -v
 test "${HAVE_IMG2SIXEL-}" = 1 && test "${HAVE_METAL-}" = 1 || {
-    printf '%s\n' 'ok 1 # SKIP requires img2sixel and Metal'
+    printf '\n%s\n' 'ok 1 # SKIP requires img2sixel and Metal'
     exit 0
 }
 probe_status=0
 ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/resident-available || probe_status=$?
 test "$probe_status" -ne 77 || {
-    printf '%s\n' 'ok 1 # SKIP Metal device is unavailable'
+    printf '\n%s\n' 'ok 1 # SKIP Metal device is unavailable'
     exit 0
 }
 test "$probe_status" -eq 0 || {
-    printf '%s\n' 'not ok 1 - Metal availability probe failed'
+    printf '\n%s\n' 'not ok 1 - Metal availability probe failed'
     exit 0
 }
 trace=$(set +xv; SIXEL_TRACE_TOPIC=palette_resident \
@@ -23,7 +23,7 @@ trace=$(set +xv; SIXEL_TRACE_TOPIC=palette_resident \
     -Qkmeans:backend=gpu:inittype=pca:binbits=6:iter=6 -_none \
     -acorners:cover_mode=soft:cover_grow=1 -o /dev/null \
     "${TOP_SRCDIR}/tests/data/inputs/snake_64.png" 2>&1) || {
-    printf '%s\n' 'not ok 1 - FP32 encoding failed'
+    printf '\n%s\n' 'not ok 1 - FP32 encoding failed'
     printf '%s\n' "$trace" >&2
     exit 0
 }
@@ -32,9 +32,9 @@ case "$trace" in
     *'LSXKMF32RES1|'*'|colors=2'[0-4]'|'*'|published=1|'*'|cover_soft=1'*) true ;;
     *) false ;;
 esac || {
-    printf '%s\n' 'not ok 1 - Metal soft cover did not grow the FP32 palette'
+    printf '\n%s\n' 'not ok 1 - Metal soft cover did not grow the FP32 palette'
     printf '%s\n' "$trace" >&2
     exit 0
 }
-printf '%s\n' 'ok 1 - Metal soft cover grows the FP32 palette with 6-bit bins'
+printf '\n%s\n' 'ok 1 - Metal soft cover grows the FP32 palette with 6-bit bins'
 exit 0

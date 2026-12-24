@@ -5,17 +5,17 @@ set -eux
 echo '1..1'
 set -v
 test "${HAVE_IMG2SIXEL-}" = 1 && test "${HAVE_METAL-}" = 1 || {
-    printf '%s\n' 'ok 1 # SKIP requires img2sixel and Metal'
+    printf '\n%s\n' 'ok 1 # SKIP requires img2sixel and Metal'
     exit 0
 }
 probe_status=0
 ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/resident-available || probe_status=$?
 test "$probe_status" -ne 77 || {
-    printf '%s\n' 'ok 1 # SKIP Metal device is unavailable'
+    printf '\n%s\n' 'ok 1 # SKIP Metal device is unavailable'
     exit 0
 }
 test "$probe_status" -eq 0 || {
-    printf '%s\n' 'not ok 1 - Metal availability probe failed'
+    printf '\n%s\n' 'not ok 1 - Metal availability probe failed'
     exit 0
 }
 set -- -.float32 -L 'builtin!' -Goffload -Wsrgb -Xsrgb -Fnone -p32 -dnone \
@@ -24,40 +24,37 @@ set -- -.float32 -L 'builtin!' -Goffload -Wsrgb -Xsrgb -Fnone -p32 -dnone \
     -_none -aoff
 set +x
 # Exceed both the old Metal sample limit and the conservative CPU bound.
-input=$("${AWK:-awk}" 'BEGIN {
-    print "P3\n512 384\n255"
-    for (i = 0; i < 32768; i++)
-        print "13 29 41"
-    for (i = 0; i < 512 * 384 - 32768; i++)
-        print (13 * i) % 256, (29 * i) % 256, (41 * i) % 256
-}')
+input=$(${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/emit-raster large) || {
+    printf '\n%s\n' 'not ok 1 - raster generation failed'
+    exit 0
+}
 reference=$(printf '%s\n' "$input" | SIXEL_TRACE_TOPIC=kmeans_backend \
     SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" "$@" 2>/dev/null) || {
-    printf '%s\n' 'not ok 1 - CPU stage reference failed'
+    printf '\n%s\n' 'not ok 1 - CPU stage reference failed'
     exit 0
 }
 metal=$(printf '%s\n' "$input" | SIXEL_TRACE_TOPIC=kmeans_backend \
     SIXEL_KMEANS_GPU_PROFILE='' \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" "$@" 2>/dev/null) || {
-    printf '%s\n' 'not ok 1 - Q31 Metal encode failed'
+    printf '\n%s\n' 'not ok 1 - Q31 Metal encode failed'
     exit 0
 }
 test -n "$metal" && test "$metal" = "$reference" || {
-    printf '%s\n' 'not ok 1 - Q31 Metal and CPU SIXEL differ'
+    printf '\n%s\n' 'not ok 1 - Q31 Metal and CPU SIXEL differ'
     exit 0
 }
 reference_trace=$(printf '%s\n' "$input" | SIXEL_TRACE_TOPIC=kmeans_backend \
     SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -o /dev/null "$@" 2>&1) || {
-    printf '%s\n' 'not ok 1 - CPU stage trace failed'
+    printf '\n%s\n' 'not ok 1 - CPU stage trace failed'
     printf '%s\n' "$reference_trace" >&2
     exit 0
 }
 trace=$(printf '%s\n' "$input" | SIXEL_TRACE_TOPIC=kmeans_backend \
     SIXEL_KMEANS_GPU_PROFILE='' \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -o /dev/null "$@" 2>&1) || {
-    printf '%s\n' 'not ok 1 - Metal stage trace failed'
+    printf '\n%s\n' 'not ok 1 - Metal stage trace failed'
     printf '%s\n' "$trace" >&2
     exit 0
 }
@@ -65,18 +62,25 @@ case "$trace" in
     *'LSXKMSOFTBINQ31METAL1|samples=196608|'*'|replayed_bins=0|'*'|continued_bins='[1-9]*) true ;;
     *) false ;;
 esac || {
-    printf '%s\n' 'not ok 1 - expected all large soft bins to finish on Metal'
+    printf '\n%s\n' 'not ok 1 - expected all large soft bins to finish on Metal'
     printf '%s\n' "$trace" >&2
     exit 0
 }
-reference_sse=${reference_trace##*|sse=}
-metal_sse=${trace##*|sse=}
-test "$reference_sse" != "$reference_trace" &&
-    test "$metal_sse" != "$trace" &&
-    test "${metal_sse%%|*}" = "${reference_sse%%|*}" || {
-    printf '%s\n' 'not ok 1 - Q31 Metal and CPU FP64 objectives differ'
+case "$reference_trace
+$trace" in
+    *'|sse='*'
+'*'|sse='*) true ;;
+    *) false ;;
+esac || {
+    printf '\n%s\n' 'not ok 1 - missing FP64 objective in trace'
+    exit 0
+}
+reference_sse=${reference_trace##*\|sse=}
+metal_sse=${trace##*\|sse=}
+test "${metal_sse%%\|*}" = "${reference_sse%%\|*}" || {
+    printf '\n%s\n' 'not ok 1 - Q31 Metal and CPU FP64 objectives differ'
     printf '%s\n' "$reference_trace" "$trace" >&2
     exit 0
 }
-printf '%s\n' 'ok 1 - large RGB888 Metal soft bins preserve CPU SSE and SIXEL'
+printf '\n%s\n' 'ok 1 - large RGB888 Metal soft bins preserve CPU SSE and SIXEL'
 exit 0

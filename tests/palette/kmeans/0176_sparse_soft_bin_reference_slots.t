@@ -5,8 +5,8 @@ set -eux
 echo '1..1'
 set -v
 ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" kmeans/sparse-soft-moments || {
-    printf '%s\n' 'not ok 1 - sparse soft histogram differs from full CPU table'
+    printf '\n%s\n' 'not ok 1 - sparse soft histogram differs from full CPU table'
     exit 0
 }
-printf '%s\n' 'ok 1 - sparse soft histogram preserves CPU slots and moments'
+printf '\n%s\n' 'ok 1 - sparse soft histogram preserves CPU slots and moments'
 exit 0

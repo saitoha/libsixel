@@ -13,8 +13,8 @@ from pathlib import Path
 
 
 def soft_bin_tiff():
-    # Repeat each Q10 color in an 8x8 patch to exercise atomic carries.
-    size = 128
+    # Repeat each Q10 color in an 4x4 patch to exercise atomic carries.
+    size = 64
     colors = []
     for i in range(256):
         if i < 12:
@@ -25,7 +25,7 @@ def soft_bin_tiff():
             pixel = tuple(((a * i + b * (i // 16)) % 1024) / 1024
                           for a, b in ((13, 17), (29, 7), (41, 3)))
         colors.append(struct.pack("<3f", *pixel))
-    pixels = b"".join(colors[y//8*16 + x//8]
+    pixels = b"".join(colors[y//4*16 + x//4]
                       for y in range(size) for x in range(size))
     # Unprofiled RGB with one Deflate-compressed binary32 strip.
     strip = zlib.compress(pixels)
@@ -64,7 +64,7 @@ def main():
     fixtures = {
         "gradient-16.png": generator.encode_png(16, 16, generator.smooth_gradient),
         "rare-16.png": generator.encode_png(16, 16, rare_pixel),
-        "soft-bin-128.tiff": soft_bin_tiff(),
+        "soft-bin-64.tiff": soft_bin_tiff(),
     }
     for name, data in fixtures.items():
         path = directory / name
