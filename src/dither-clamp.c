@@ -163,7 +163,9 @@ sixel_dither_clamp_pixel(sixel_dither_clamp_t const *clamp,
 
     if (clamp == NULL || corrected == NULL || clamp->depth <= 0 ||
             clamp->depth > SIXEL_MAX_CHANNELS ||
-            pixel >= clamp->samples / (size_t)clamp->depth) {
+            pixel >= clamp->samples / (size_t)clamp->depth ||
+            (clamp->policy != SIXEL_DITHER_CLAMP_NONE &&
+             clamp->source == NULL)) {
         return SIXEL_BAD_ARGUMENT;
     }
     base = pixel * (size_t)clamp->depth;

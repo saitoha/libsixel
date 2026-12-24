@@ -1923,7 +1923,9 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     sample_cap = pixel_count;
     if (request->construction_mask != NULL) {
         memset(&transparency, 0, sizeof(transparency));
-        transparency.transparent_mask = request->construction_mask;
+        /* Sample streams only read the borrowed frame mask. */
+        transparency.transparent_mask =
+            (unsigned char *)request->construction_mask;
         transparency.transparent_mask_size = pixel_count;
         visible_count = 0;
         for (index = 0u; index < pixel_count; ++index)

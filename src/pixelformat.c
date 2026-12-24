@@ -1219,8 +1219,9 @@ sixel_expand_palette_fallback(unsigned char *restrict dst,
 
     bits_per_byte = 8 / bpp;
     mask = (1 << bpp) - 1;
-    bytes_per_row = width * bpp / 8;
-    remainder = width - bytes_per_row * bits_per_byte;
+    /* Divide by pixels per byte to keep wide rows within the int range. */
+    bytes_per_row = width / bits_per_byte;
+    remainder = width % bits_per_byte;
 
     for (y = 0; y < height; ++y) {
         for (x = 0; x < bytes_per_row; ++x) {

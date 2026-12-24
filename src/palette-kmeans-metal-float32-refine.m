@@ -2341,9 +2341,9 @@ sixel_kmeans_metal_hard_bins(sixel_palette_bin_histogram_t *histogram,
         [input release];
     }
     if (trace && status == SIXEL_OK)
-        fprintf(stderr, "LSXKMBINMETAL1|samples=%zu|bins=%u|wall_ms=%.6f|"
-            "bits=%u|layout=%s|adaptive=%u|\n",
-            count, histogram->size,
+        fprintf(stderr, "LSXKMBINMETAL1|samples=%" SIXEL_PRI_SIZE
+            "|bins=%u|wall_ms=%.6f|bits=%u|layout=%s|adaptive=%u|\n",
+            SIXEL_PRINTF_SIZE(count), histogram->size,
             (sixel_timer_now() - started) * 1000.0, histogram->bits_per_axis,
             sparse ? "sparse" : "dense", (unsigned int)(range != NULL));
     return status;
@@ -3230,16 +3230,22 @@ sixel_kmeans_metal_icc_soft_bins(sixel_palette_bin_histogram_t *histogram,
         goto cleanup;
     status = SIXEL_OK;
     if (trace)
-        fprintf(stderr, "LSXKMSOFTBINICCMETAL1|samples=%zu|bins=%u|bits=%u|"
-            "records=%zu|batches=%u|replayed_bins=0|fma_mask=%d|"
-            "prepared=%zu|hash_batches=%u|local_sorts=%zu|hot_bins=%zu|"
-            "hot_pages=%zu|compact_bins=%zu|hot_ready=%d|compact_ready=%d|"
-            "prepare_ms=%.6f|submit_ms=%.6f|"
+        fprintf(stderr, "LSXKMSOFTBINICCMETAL1|samples=%" SIXEL_PRI_SIZE
+            "|bins=%u|bits=%u|records=%" SIXEL_PRI_SIZE
+            "|batches=%u|replayed_bins=0|fma_mask=%d|prepared=%" SIXEL_PRI_SIZE
+            "|hash_batches=%u|local_sorts=%" SIXEL_PRI_SIZE
+            "|hot_bins=%" SIXEL_PRI_SIZE "|hot_pages=%" SIXEL_PRI_SIZE
+            "|compact_bins=%" SIXEL_PRI_SIZE
+            "|hot_ready=%d|compact_ready=%d|prepare_ms=%.6f|submit_ms=%.6f|"
             "order_gpu_ms=%.6f|"
             "moments_gpu_ms=%.6f|wall_ms=%.6f|\n",
-            visible, histogram->size, histogram->bits_per_axis, records,
-            batches, fma_mask, prepared, hash_batches, stats.local_sorts,
-            stats.hot_bins, stats.hot_pages, stats.compact_bins, hot_ready,
+            SIXEL_PRINTF_SIZE(visible), histogram->size,
+            histogram->bits_per_axis, SIXEL_PRINTF_SIZE(records),
+            batches, fma_mask, SIXEL_PRINTF_SIZE(prepared), hash_batches,
+            SIXEL_PRINTF_SIZE(stats.local_sorts),
+            SIXEL_PRINTF_SIZE(stats.hot_bins),
+            SIXEL_PRINTF_SIZE(stats.hot_pages),
+            SIXEL_PRINTF_SIZE(stats.compact_bins), hot_ready,
             compact_ready, packing * 1000.0, dispatch * 1000.0,
             stats.order_gpu * 1000.0, stats.moments_gpu * 1000.0,
             (sixel_timer_now() - started) * 1000.0);
@@ -3423,10 +3429,11 @@ sixel_km_metal_soft_q31_batches(sixel_palette_bin_histogram_t *histogram,
     }
     status = SIXEL_OK;
     if (trace)
-        fprintf(stderr, "LSXKMSOFTBINQ31METAL1|samples=%zu|bins=%u|"
-            "wall_ms=%.6f|bits=%u|device_bins=%u|replayed_bins=0|"
+        fprintf(stderr, "LSXKMSOFTBINQ31METAL1|samples=%" SIXEL_PRI_SIZE
+            "|bins=%u|wall_ms=%.6f|bits=%u|device_bins=%u|replayed_bins=0|"
             "fma_mask=%d|continued_bins=%u|largest_run=%u|batches=%u|\n",
-            count, histogram->size, (sixel_timer_now() - started) * 1000.0,
+            SIXEL_PRINTF_SIZE(count), histogram->size,
+            (sixel_timer_now() - started) * 1000.0,
             histogram->bits_per_axis, histogram->size, fma_mask, continued,
             longest, batches);
 
@@ -3696,16 +3703,17 @@ sixel_kmeans_metal_soft_bins_impl(sixel_palette_bin_histogram_t *histogram,
         [input release];
     }
     if (trace && status == SIXEL_OK && q31)
-        fprintf(stderr, "LSXKMSOFTBINQ31METAL1|samples=%zu|bins=%u|"
-            "wall_ms=%.6f|bits=%u|device_bins=%u|ordered_bins=%u|"
+        fprintf(stderr, "LSXKMSOFTBINQ31METAL1|samples=%" SIXEL_PRI_SIZE
+            "|bins=%u|wall_ms=%.6f|bits=%u|device_bins=%u|ordered_bins=%u|"
             "replayed_bins=%u|long_bins=%u|fma_mask=%d|"
-            "continued_bins=%u|largest_run=%u|\n", count,
+            "continued_bins=%u|largest_run=%u|\n", SIXEL_PRINTF_SIZE(count),
             histogram->size, (sixel_timer_now() - started) * 1000.0, bits,
             completed, reduced, histogram->size - completed, long_bins,
             fma_mask, continued, largest_run);
     else if (trace && status == SIXEL_OK)
-        fprintf(stderr, "LSXKMSOFTBINMETAL1|samples=%zu|bins=%u|wall_ms=%.6f|"
-            "bits=%u|fraction_bits=%u|layout=%s|\n", count, histogram->size,
+        fprintf(stderr, "LSXKMSOFTBINMETAL1|samples=%" SIXEL_PRI_SIZE
+            "|bins=%u|wall_ms=%.6f|bits=%u|fraction_bits=%u|layout=%s|\n",
+            SIXEL_PRINTF_SIZE(count), histogram->size,
             (sixel_timer_now() - started) * 1000.0, bits, q,
             sparse ? "sparse" : "dense");
     return status;

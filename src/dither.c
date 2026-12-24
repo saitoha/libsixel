@@ -1000,7 +1000,7 @@ sixel_dither_parallel_worker(sixel_thread_pool_job_t job,
     sixel_palette_float32_entries_view_t float32_view;
 
     plan = (sixel_parallel_dither_plan_t *)userdata;
-    if (plan == NULL) {
+    if (plan == NULL || plan->dither == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
     if (plan->dither_policy == NULL || plan->dither_policy->vtbl == NULL) {
