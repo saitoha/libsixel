@@ -14,6 +14,66 @@
 #include "src/palette-kmeans-refine.h"
 #include "src/palette-resident-vulkan-8bit.h"
 
+/* Emit the minimum eligible Q10 sample population. Using the CLI resizer
+ * would round-trip the profile and change the exact binary32 coordinates. */
+static int
+test_kmgpu_emit_q10_tiff(void)
+{
+    static unsigned char const header[] = {
+        'I', 'I', 42, 0, 8, 0, 0, 0, 11, 0,
+        0, 1, 4, 0, 1, 0, 0, 0, 128, 0, 0, 0, /* Width */
+        1, 1, 4, 0, 1, 0, 0, 0, 128, 0, 0, 0, /* Height */
+        2, 1, 3, 0, 3, 0, 0, 0, 146, 0, 0, 0, /* BitsPerSample */
+        3, 1, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0,   /* Compression */
+        6, 1, 3, 0, 1, 0, 0, 0, 2, 0, 0, 0,   /* Photometric */
+        17, 1, 4, 0, 1, 0, 0, 0, 158, 0, 0, 0, /* StripOffsets */
+        21, 1, 3, 0, 1, 0, 0, 0, 3, 0, 0, 0,  /* SamplesPerPixel */
+        22, 1, 4, 0, 1, 0, 0, 0, 128, 0, 0, 0, /* RowsPerStrip */
+        23, 1, 4, 0, 1, 0, 0, 0, 0, 0, 3, 0,  /* StripByteCounts */
+        28, 1, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0,  /* PlanarConfiguration */
+        83, 1, 3, 0, 3, 0, 0, 0, 152, 0, 0, 0, /* SampleFormat */
+        0, 0, 0, 0, 32, 0, 32, 0, 32, 0, 3, 0, 3, 0, 3, 0
+    };
+    static unsigned int const strides[3] = {13u, 29u, 41u};
+    static unsigned int const rows[3] = {17u, 7u, 3u};
+    static unsigned int const endpoint[3] = {0u, 1024u, 512u};
+    unsigned char row[128 * 3 * 4];
+    unsigned char colors[16][3 * 4];
+    uint32_t bits;
+    float coordinate;
+    unsigned int x;
+    unsigned int y;
+    unsigned int i;
+    unsigned int c;
+    unsigned int value;
+
+    if (sizeof(float) != sizeof(bits) ||
+            fwrite(header, 1, sizeof(header), stdout) != sizeof(header))
+        return EXIT_FAILURE;
+    for (y = 0u; y < 16u; ++y) {
+        for (x = 0u; x < 16u; ++x) {
+            i = y * 16u + x;
+            for (c = 0u; c < 3u; ++c) {
+                value = i < 12u ? 1023u : i == 12u ? endpoint[c] :
+                    (strides[c] * i + rows[c] * y) % 1024u;
+                coordinate = (float)value / 1024.0f;
+                memcpy(&bits, &coordinate, sizeof(bits));
+                colors[x][4u * c] = (unsigned char)bits;
+                colors[x][4u * c + 1u] = (unsigned char)(bits >> 8u);
+                colors[x][4u * c + 2u] = (unsigned char)(bits >> 16u);
+                colors[x][4u * c + 3u] = (unsigned char)(bits >> 24u);
+            }
+        }
+        for (x = 0u; x < 128u; ++x)
+            memcpy(row + 12u * x, colors[x / 8u], sizeof(colors[0]));
+        for (i = 0u; i < 8u; ++i) {
+            if (fwrite(row, 1, sizeof(row), stdout) != sizeof(row))
+                return EXIT_FAILURE;
+        }
+    }
+    return fflush(stdout) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
 int
 test_kmgpu_emit_raster(int argc, char **argv)
 {
@@ -30,6 +90,8 @@ test_kmgpu_emit_raster(int argc, char **argv)
 
     if (argc != 2)
         return EXIT_FAILURE;
+    if (strcmp(argv[1], "q10") == 0)
+        return test_kmgpu_emit_q10_tiff();
     if (strcmp(argv[1], "adaptive") == 0) {
         /* The dark ramp and bright stripes activate the range policy. */
         puts("P3\n64 64\n255");
