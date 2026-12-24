@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "src/compat_stub.h"
 #include "src/palette-bin-histogram.h"
 #include "src/palette-common-merge.h"
 #if defined(HAVE_METAL)
@@ -179,7 +180,8 @@ test_kmgpu_restart_trace(int argc, char **argv)
     while (fgets(line, sizeof(line), stdin) != NULL) {
         record = strstr(line, "LSXKMF32RESTART1|");
         if (record != NULL &&
-                sscanf(record, "LSXKMF32RESTART1|requested=%u|completed=%u|"
+                sixel_compat_sscanf(record,
+                    "LSXKMF32RESTART1|requested=%u|completed=%u|"
                     "winner=%u|first_sse=%lf|best_sse=%lf", &requested,
                     &completed, &winner, &first, &best) == 5 &&
                 requested == 32 && completed == 32 &&
