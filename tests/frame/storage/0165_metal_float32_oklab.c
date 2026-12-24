@@ -49,7 +49,8 @@ test_frame_metal_float32_oklab(int argc, char **argv)
                 SIXEL_PIXELFORMAT_RGB888, NULL, -1) != SIXEL_OK ||
             sixel_frame_convert_pixels(cpu, SIXEL_PIXELFORMAT_RGBFLOAT32,
                 SIXEL_COLORSPACE_OKLAB) != SIXEL_OK ||
-            sixel_frame_convert_metal_workspace(metal, SIXEL_COLORSPACE_OKLAB)
+            sixel_frame_convert_metal_workspace(
+                metal, SIXEL_COLORSPACE_OKLAB, 0)
                 != SIXEL_OK) {
         fprintf(stderr, "Could not prepare CPU and Metal OKLab frames\n");
         goto end;

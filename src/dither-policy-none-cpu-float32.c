@@ -92,8 +92,8 @@ none_sixel_dither_scanline_params_fixed_float32(int serpentine,
 static SIXELSTATUS
 sixel_dither_apply_none_float32(
     sixel_dither_t *dither,
-    sixel_dither_policy_none_context_t *context
-    )
+    sixel_dither_policy_none_context_t *context,
+    int readonly)
 {
     void *workspace;
     size_t workspace_size;
@@ -182,8 +182,9 @@ sixel_dither_apply_none_float32(
 
     /* Mapping must precede mutation of the float work row. A lookup reads
      * only its own sample; after the row is mapped we preserve the historical
-     * replacement of every sample by its selected native palette entry. */
+     * replacement of each writable sample by its native palette entry. */
     if (sixel_lookup_policy_select_batch(dither->method_for_diffuse)
+            && !(readonly && dither->icc_workspace != NULL)
             && !use_transparent_fence && !dither->pipeline_6delta_enabled
             && context->band_origin >= context->output_start
             && context->band_origin >= 0
@@ -219,7 +220,7 @@ sixel_dither_apply_none_float32(
                 (unsigned char const *)(void const *)(data + pos * 3),
                 (size_t)context->width, step * 3 * (int)sizeof(float),
                 context->result + pos, step, workspace);
-            for (x = 0; x < context->width; ++x) {
+            for (x = 0; !readonly && x < context->width; ++x) {
                 pos = y * context->width + x;
                 color_index = context->result[pos];
                 for (n = 0; n < 3; ++n) {
@@ -263,7 +264,14 @@ sixel_dither_apply_none_float32(
 
             source_pixel = data + base;
             /* Lookup and retained comparison consume one RGB triplet. */
-            memcpy(working_float, source_pixel, 3u * sizeof(float));
+            if (readonly && dither->icc_workspace != NULL) {
+                status = sixel_dither_readonly_load(working_float,
+                    source_pixel, 1u, dither->icc_workspace);
+                if (SIXEL_FAILED(status))
+                    return status;
+            } else {
+                memcpy(working_float, source_pixel, 3u * sizeof(float));
+            }
 
             lookup_pixel = (unsigned char const *)(void const *)
                 working_float;
@@ -295,7 +303,7 @@ sixel_dither_apply_none_float32(
                 context->result[pos] = (sixel_index_t)output_index;
             }
             /* NONE has no residual taps. A kept sample needs no mutation. */
-            if (keep) {
+            if (keep || readonly) {
                 continue;
             }
 
@@ -494,9 +502,10 @@ sixel_dither_policy_none_build_context(
 }
 
 static SIXELSTATUS
-sixel_dither_policy_none_apply_float32(
+sixel_dither_policy_none_apply_float32_impl(
     sixel_dither_policy_interface_t *policy,
-    sixel_dither_policy_apply_request_t const *request)
+    sixel_dither_policy_apply_request_t const *request,
+    int readonly)
 {
     SIXELSTATUS status;
     sixel_dither_policy_effective_t effective;
@@ -520,7 +529,23 @@ sixel_dither_policy_none_apply_float32(
 
     return sixel_dither_apply_none_float32(
         effective.dither,
-        &context);
+        &context, readonly);
+}
+
+SIXELSTATUS
+sixel_dither_policy_none_float32_apply_readonly(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_none_apply_float32_impl(policy, request, 1);
+}
+
+static SIXELSTATUS
+sixel_dither_policy_none_apply_float32(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_none_apply_float32_impl(policy, request, 0);
 }
 
 static sixel_dither_policy_supports_parallel_result_t

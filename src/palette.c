@@ -355,9 +355,12 @@ sixel_palette_replace_heckbert_native(sixel_palette_t *palette,
     storage = SIXEL_PALETTE_STORAGE(palette);
     context = SIXEL_PALETTE_CONTEXT(palette);
     attempt = context->attempt;
+    /* For sRGB the caller must admit the staged solver even if it has a
+     * native input buffer. Delta uses the reference Heckbert palette. */
     if (attempt == NULL ||
-            (attempt->metal_heckbert_input == NULL &&
-             !attempt->metal_heckbert_samples) ||
+            (!attempt->metal_heckbert_samples &&
+             (attempt->metal_heckbert_input == NULL ||
+              pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32)) ||
             context->force_palette || context->use_reversible ||
             context->method_for_largest != SIXEL_LARGE_NORM ||
             (context->method_for_rep != SIXEL_REP_AUTO &&
@@ -439,10 +442,7 @@ sixel_palette_build_heckbert_dispatch(sixel_palette_t *palette,
     }
 
     context = SIXEL_PALETTE_CONTEXT(palette);
-    if (pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32 ||
-            pixelformat == SIXEL_PIXELFORMAT_CIELABFLOAT32 ||
-            pixelformat == SIXEL_PIXELFORMAT_DIN99DFLOAT32 ||
-            pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32) {
+    if (SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat)) {
         status = sixel_palette_replace_heckbert_native(palette, data, length,
             pixelformat, work_allocator);
         if (status != SIXEL_FALSE) return status;
@@ -1350,30 +1350,70 @@ sixel_palette_set_entries_float32(sixel_palette_t *palette,
 }
 
 SIXELSTATUS
-sixel_palette_convert_icc_rgbf32(float *pixels, size_t count,
-    sixel_color_def_t const *source, sixel_color_def_t const *destination)
+sixel_palette_read_icc_sample(float *pixels, float const *source,
+    sixel_palette_icc_samples_t const *icc,
+    sixel_palette_icc_sample_cache_t *cache)
 {
     double input[3];
     double output[3];
-    size_t i;
+    float linear[3];
+    SIXELSTATUS status;
     int c;
 
-    for (i = 0; i < count; ++i, pixels += 3) {
-        for (c = 0; c < 3; ++c) {
-            input[c] = pixels[c];
+    if (!cache->valid ||
+            memcmp(cache->input, source, sizeof(cache->input)) != 0) {
+        if (icc->linearize) {
+            /* Match the FP32 store in the CPU frame conversion. */
+            status = sixel_color_linearize_rgbf32(linear, source, 1u);
+            if (SIXEL_FAILED(status))
+                return status;
         }
-        if (!sixel_cdef_convert_intermediate(source, destination,
+        for (c = 0; c < 3; ++c)
+            input[c] = icc->linearize ? linear[c] : source[c];
+        if (!sixel_cdef_convert_intermediate(icc->source, icc->destination,
                                              input, output)) {
             return SIXEL_BAD_INPUT;
         }
         for (c = 0; c < 3; ++c) {
-            if (fabs(output[c]) > FLT_MAX) {
+            if (fabs(output[c]) > FLT_MAX)
                 return SIXEL_BAD_INPUT;
-            }
-            pixels[c] = (float)output[c];
         }
+        memcpy(cache->input, source, sizeof(cache->input));
+        for (c = 0; c < 3; ++c)
+            cache->output[c] = (float)output[c];
+        cache->valid = 1;
+    }
+    memcpy(pixels, cache->output, sizeof(cache->output));
+    return SIXEL_OK;
+}
+
+SIXELSTATUS
+sixel_palette_read_icc_rgbf32(float *pixels, float const *source, size_t count,
+    sixel_palette_icc_samples_t const *icc)
+{
+    sixel_palette_icc_sample_cache_t cache;
+    SIXELSTATUS status;
+    size_t i;
+
+    cache.valid = 0;
+    for (i = 0; i < count; ++i, pixels += 3, source += 3) {
+        status = sixel_palette_read_icc_sample(pixels, source, icc, &cache);
+        if (SIXEL_FAILED(status))
+            return status;
     }
     return SIXEL_OK;
+}
+
+SIXELSTATUS
+sixel_palette_convert_icc_rgbf32(float *pixels, size_t count,
+    sixel_color_def_t const *source, sixel_color_def_t const *destination)
+{
+    sixel_palette_icc_samples_t icc;
+
+    icc.source = source;
+    icc.destination = destination;
+    icc.linearize = 0;
+    return sixel_palette_read_icc_rgbf32(pixels, pixels, count, &icc);
 }
 
 /* Publish cover in both palette views only after the native repair and
@@ -1421,8 +1461,12 @@ sixel_palette_repair_native(sixel_palette_t *palette,
     }
     repaired_count = *ncolors;
     status = sixel_palette_cover_float(repaired, &repaired_count,
-        samples, request->length, request->pixelformat,
-        sixel_palette_cover_policy(), sixel_palette_cover_mode(),
+        samples, request->length,
+        attempt != NULL ? attempt->construction_mask : NULL,
+        attempt != NULL && attempt->construction_icc != NULL &&
+            attempt->construction_icc->linearize,
+        request->pixelformat, sixel_palette_cover_policy(),
+        sixel_palette_cover_mode(),
         sixel_palette_cover_grow_enabled(),
         capacity,
         work_allocator);

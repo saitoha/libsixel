@@ -288,7 +288,7 @@ $$
 t = \max\left(2, \left\lfloor\frac{N}{1024}\right\rfloor\right),
 $$
 
-where $N$ is the inspected pixel count. This threshold prevents a single hot pixel, cursor pixel, or compression artifact from nominating an anchor.
+where $N$ is the inspected pixel count. This threshold prevents a single hot pixel, cursor pixel, or compression artifact from nominating an anchor. For a staged shared sRGB FP32 frame with an omission mask, only visible pixels count toward $N$ and contribute to extrema and cell sums. The CPU visits them in raster order, as it does for a compact visible array. Full omission retains the single black construction candidate.
 
 On the selected native path, samples and palette entries are converted from their typed clustering coordinates to extended gamma-encoded sRGB for cover geometry. This is independent of `-X`, `-W`, and the output color definition. Each histogram axis starts at `[0,1]` and expands to include the inspected source samples; only the resulting cell addresses are bounded. Negative and above-one RGB values remain in double channel sums, cell means, pair midpoints and candidate distances. An extreme source sample can therefore change cell membership even when it cannot itself meet the minimum population. No empty box corner is synthesized.
 
@@ -328,7 +328,7 @@ Placement repeats for at most four sweeps because merging a pair can move an ent
 
 `cover_grow=1` first appends missing anchors while entries remain below the caller's usable color capacity. This is 256 normally, or 255 when the encoder will append one omission slot after construction. It may therefore return more real colors than the quantizer request, by at most the policy budget, while the final palette including reserved slots never exceeds 256. The reservation is per build attempt, independent of `-p`; it does not change the anchor budget or distance metric. With `cover_grow=0`, repair retains the quantizer's actual entry count. If only some anchors fit near the ceiling, the remaining anchors use the same merge-funded placement as fixed-size mode.
 
-For the [selected native masked path](../../output/output-colorspace.md#separate-alpha-zero-masks), soft cover receives the same compact visible samples as the quantizer. The omission slot is appended only after cover and never participates in anchor nomination or closest-pair funding. Hard cover still uses its fixed anchors. A separate source mask is not passed into either cover algorithm.
+For the [selected native masked path](../../output/output-colorspace.md#separate-alpha-zero-masks), soft cover receives the same visible population as the quantizer. The compact path packs visible samples. Staged soft K-means can read them in raster order from a shared FP32 frame and its omission mask. With ICC clustering, shared gamma RGB is rounded to linear sRGB FP32 before evaluating cover, matching the compact path. The omission slot is appended after cover and never participates in anchor nomination or closest-pair funding. Hard cover uses the palette and its fixed anchors.
 
 ## Cost model
 
@@ -546,6 +546,7 @@ Each automated contract has a stable ID and an owning test. The reciprocal `Poli
 | CP-134 | Hard cover retains all six sRGB face centers through ICC construction and Oklab application. | [tests/palette/cover/0146_hard_icc_srgb_anchors.t](../../../../tests/palette/cover/0146_hard_icc_srgb_anchors.t) |
 | CP-135 | Soft cover evaluates the original visible source colors, including red and blue outside the clustering ICC gamut. | [tests/palette/cover/0147_soft_icc_srgb_anchors.t](../../../../tests/palette/cover/0147_soft_icc_srgb_anchors.t) |
 | CP-136 | Apply-time destination snapping sees the repaired ICC palette in linear sRGB. | [tests/palette/cover/0148_icc_cover_apply_snap.t](../../../../tests/palette/cover/0148_icc_cover_apply_snap.t) |
+| CP-137 | Native soft cover matches the compact visible population, omits invalid hidden coordinates, and uses visible support for the threshold. | [tests/palette/cover/0149_soft_visible_population.t](../../../../tests/palette/cover/0149_soft_visible_population.t) |
 
 ### Coverage audit boundary
 

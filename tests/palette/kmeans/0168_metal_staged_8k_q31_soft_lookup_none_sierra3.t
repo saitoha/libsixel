@@ -1,0 +1,9 @@
+#!/bin/sh
+# Verify 8K exhaustive sierra3 lookup borrows FP32 pixels.
+# Policy: docs/encoder/palette-construction/gpu-kmeans.md
+set -eux
+echo '1..1'
+set -v
+set -- 'sierra:variant=3' 'sierra3' 276480
+# shellcheck source=tests/_support/quant/palette/gpu_kmeans/8k_lookup_none.sh
+. "${TOP_SRCDIR}/tests/_support/quant/palette/gpu_kmeans/8k_lookup_none.sh"

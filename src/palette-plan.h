@@ -141,6 +141,12 @@ typedef struct sixel_heckbert_options {
     double weights[3];
 } sixel_heckbert_options_t;
 
+typedef struct sixel_palette_icc_samples {
+    struct sixel_color_def const *source;
+    struct sixel_color_def const *destination;
+    int linearize;
+} sixel_palette_icc_samples_t;
+
 typedef struct sixel_palette_build_attempt {
     /* Borrowed from the producing stream for this synchronous build call.
      * The binding keys prevent reuse after a solver changes its population
@@ -165,6 +171,10 @@ typedef struct sixel_palette_build_attempt {
     /* Slots appended by the caller after construction, outside RGB geometry.
      * Zero preserves the ordinary 256-color growth ceiling. */
     unsigned int reserved_colors;
+    /* Staged soft bins and native cover read visible RGB FP32 in raster
+     * order. The mask covers the entire borrowed construction input. */
+    unsigned char const *construction_mask;
+    sixel_palette_icc_samples_t const *construction_icc;
     /* Active ICC cover publishes linear sRGB entries in the float RGB
      * carrier. Soft mode borrows the original linear sample population. */
     struct sixel_color_def const *cover_icc;

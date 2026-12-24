@@ -18,6 +18,7 @@ typedef struct sixel_cover_metal_float32 {
     id<MTLComputePipelineState> repair, gather, score;
     id<MTLBuffer> histogram, cells, source, decode;
     sixel_cover_metal_float32_grid_t grid;
+    unsigned int histogram_binbits;
 } sixel_cover_metal_float32_t;
 
 SIXEL_INTERNAL_API int

@@ -36,18 +36,69 @@
 
 typedef struct sixel_palette_bin_entry {
     uint32_t key;
+    uint32_t reference_slot;
     double weight;
     double sum[3];
 } sixel_palette_bin_entry_t;
 
 typedef struct sixel_palette_bin_histogram {
     sixel_palette_bin_entry_t *entries;
+    unsigned char *reference_occupied;
+    unsigned int reference_mask;
     unsigned int capacity;
     unsigned int mask;
     unsigned int size;
     unsigned int bits_per_axis;
     unsigned int bin_count;
 } sixel_palette_bin_histogram_t;
+
+/* Grow the physical table by observed occupancy while assigning each bin
+ * the slot it would have occupied in the full expected-capacity table.
+ * EXPECTED_ENTRIES bounds the number of distinct keys in the input. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_bin_histogram_init_sparse(
+    sixel_palette_bin_histogram_t *histogram,
+    size_t expected_entries, unsigned int bits_per_axis,
+    sixel_allocator_t *allocator);
+
+/* Insert exact, pre-aggregated moments in first-occurrence order. The
+ * caller guarantees a new key and enough capacity for every insertion. */
+SIXEL_INTERNAL_API void
+sixel_palette_bin_histogram_insert_moments(
+    sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
+    double const sum[3]);
+
+/* Find an existing entry or the empty slot where this key belongs. */
+SIXEL_INTERNAL_API sixel_palette_bin_entry_t *
+sixel_palette_bin_histogram_entry(sixel_palette_bin_histogram_t *histogram,
+                                  uint32_t key);
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_bin_histogram_reserve_next(
+    sixel_palette_bin_histogram_t *histogram, sixel_allocator_t *allocator);
+
+SIXEL_INTERNAL_API void
+sixel_palette_bin_soft_contributions(unsigned int bits, double const mapped[3],
+    double source_weight, uint32_t keys[8], double weights[8]);
+
+/* Claim a host slot before device aggregation. INSERTED indicates a
+ * reservation whose actual incoming moments are all zero. */
+SIXEL_INTERNAL_API sixel_palette_bin_entry_t *
+sixel_palette_bin_histogram_claim(sixel_palette_bin_histogram_t *histogram,
+    uint32_t key, sixel_allocator_t *allocator, int *inserted);
+
+/* Add one positive contribution with capacity already guaranteed. */
+SIXEL_INTERNAL_API void
+sixel_palette_bin_histogram_add_bounded(
+    sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
+    double const sample[3]);
+
+#if defined(HAVE_METAL)
+/* Probe the reference CPU update. Bits 0 through 2 identify fused color
+ * updates. A negative value means it cannot be reproduced on Metal. */
+SIXEL_INTERNAL_API int
+sixel_palette_bin_histogram_fma_mask(void);
+#endif
 
 /* A frame-local refinement of the nominal hard grid. Each occupied interval
  * keeps at least one address; only empty intervals donate addresses. Thus a
@@ -149,6 +200,10 @@ SIXEL_INTERNAL_API void
 sixel_palette_bin_histogram_clear(
     sixel_palette_bin_histogram_t *histogram);
 
+/* Maximum occupancy at the load limit of an allocatable reference table. */
+SIXEL_INTERNAL_API size_t
+sixel_palette_bin_histogram_entry_limit(void);
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_bin_histogram_init(
     sixel_palette_bin_histogram_t *histogram,
@@ -166,6 +221,8 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_bin_expand_bounds(void const *samples,
                                unsigned int sample_count,
                                int input_is_float32,
+                               unsigned char const *mask,
+                               sixel_palette_icc_samples_t const *icc,
                                double scale[3], double offset[3]);
 
 SIXEL_INTERNAL_API double

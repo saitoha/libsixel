@@ -56,6 +56,7 @@
 #include "palette-common-merge.h"
 #include "palette-common-snap.h"
 #include "palette-kmeans.h"
+#include "palette-kmeans-metal-float32-refine.h"
 #include "palette-kmeans-build.h"
 #include "palette-private.h"
 #include "palette.h"
@@ -241,12 +242,6 @@ sixel_kmeans_override_lock_release(int acquired)
 }
 
 #undef SIXEL_KMEANS_TLS_AVAILABLE
-
-typedef struct sixel_kmeans_projection_entry {
-    double projection;
-    double weight;
-    unsigned int index;
-} sixel_kmeans_projection_entry_t;
 
 int
 sixel_palette_kmeans_log_start(sixel_timeline_logger_t *logger,
@@ -1306,7 +1301,7 @@ sixel_kmeans_seed_pca(double *centers,
                       unsigned int sample_count,
                       int use_reversible,
                       int pixelformat,
-                      sixel_allocator_t *allocator)
+                      sixel_allocator_t *allocator, int gpu_policy)
 {
     sixel_kmeans_projection_entry_t *projections = NULL;
     double covariance[3][3];
@@ -1364,10 +1359,22 @@ sixel_kmeans_seed_pca(double *centers,
         projections[cursor].weight = weight;
         projections[cursor].index = cursor;
     }
-    qsort(projections,
-          (size_t)sample_count,
-          sizeof(sixel_kmeans_projection_entry_t),
-          sixel_kmeans_projection_compare);
+#if defined(HAVE_METAL)
+    if (!SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) ||
+            !sixel_kmeans_metal_staged_enabled() ||
+            (gpu_policy != SIXEL_GPU_POLICY_OFFLOAD &&
+         gpu_policy != SIXEL_GPU_POLICY_FORCE) ||
+            sixel_get_kmeans_backend() == SIXEL_PALETTE_KMEANS_BACKEND_CPU ||
+            !sixel_kmeans_metal_sort_projections(projections, weights,
+                                                sample_count))
+#else
+    (void)gpu_policy;
+#endif
+    {
+        qsort(projections, (size_t)sample_count,
+              sizeof(sixel_kmeans_projection_entry_t),
+              sixel_kmeans_projection_compare);
+    }
 
     cumulative = 0.0;
     cursor = 0u;
@@ -1613,7 +1620,8 @@ sixel_kmeans_choose_initial_centroids(double *centers,
                                       double *distance_cache,
                                       sixel_allocator_t *allocator,
                                       sixel_kmeans_init_type init_type,
-                                      uint32_t *rng_state)
+                                      uint32_t *rng_state,
+                                      int gpu_policy)
 {
     sixel_kmeans_init_type resolved;
     SIXELSTATUS status;
@@ -1641,7 +1649,7 @@ sixel_kmeans_choose_initial_centroids(double *centers,
                                             sample_count,
                                             use_reversible,
                                             pixelformat,
-                                            allocator);
+                                            allocator, gpu_policy);
         if (seed_status == 0) {
             return SIXEL_OK;
         }

@@ -72,10 +72,17 @@ sixel_cover_native_nearest(double const *rgb, double entries[][3],
 }
 
 static int
-sixel_cover_native_rgb(double rgb[3], float const *input, int space)
+sixel_cover_native_rgb(double rgb[3], float const *input, int space,
+                       int linearize)
 {
     double native[3];
+    float linear[3];
 
+    if (linearize) {
+        if (SIXEL_FAILED(sixel_color_linearize_rgbf32(linear, input, 1u)))
+            return 0;
+        input = linear;
+    }
     native[0] = input[0];
     native[1] = input[1];
     native[2] = input[2];
@@ -87,10 +94,13 @@ sixel_cover_native_rgb(double rgb[3], float const *input, int space)
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_cover_float(float *entries, unsigned int *entry_count,
                            float const *data, unsigned int length,
-                           int pixelformat, int policy, int mode, int grow,
+                           unsigned char const *mask, int linearize,
+                           int pixelformat,
+                           int policy, int mode, int grow,
                            unsigned int capacity,
                            sixel_allocator_t *allocator)
 {
+    static float const black[3] = {0.0f, 0.0f, 0.0f};
     unsigned int const side = 1u << SIXEL_PALETTE_COVER_CANDIDATE_BITS;
     unsigned int const cells_count = 1u <<
         (3u * SIXEL_PALETTE_COVER_CANDIDATE_BITS);
@@ -112,6 +122,7 @@ sixel_palette_cover_float(float *entries, unsigned int *entry_count,
     SIXELSTATUS status;
     unsigned int count;
     unsigned int samples;
+    unsigned int visible;
     unsigned int budget;
     unsigned int threshold;
     unsigned int found;
@@ -145,7 +156,7 @@ sixel_palette_cover_float(float *entries, unsigned int *entry_count,
     space = sixel_pixelformat_get_colorspace(pixelformat);
     samples = length / (3u * sizeof(float));
     for (i = 0; i < count; ++i) {
-        if (!sixel_cover_native_rgb(palette[i], entries + i * 3u, space)) {
+        if (!sixel_cover_native_rgb(palette[i], entries + i * 3u, space, 0)) {
             return SIXEL_BAD_INPUT;
         }
     }
@@ -169,9 +180,15 @@ sixel_palette_cover_float(float *entries, unsigned int *entry_count,
         goto place;
     }
     /* Only histogram addresses are bounded. Keep source coordinates intact,
-     * including negative and above-one values supplied by loader CMS. */
+     * including negative and above-one values supplied by loader CMS.
+     * Skip masked samples before observing coordinates or support counts. */
+    visible = 0;
     for (i = 0; i < samples; ++i) {
-        if (!sixel_cover_native_rgb(rgb, data + i * 3u, space)) {
+        if (mask != NULL && mask[i] != 0u) {
+            continue;
+        }
+        ++visible;
+        if (!sixel_cover_native_rgb(rgb, data + i * 3u, space, linearize)) {
             return SIXEL_BAD_INPUT;
         }
         for (channel = 0; channel < 3; ++channel) {
@@ -183,13 +200,22 @@ sixel_palette_cover_float(float *entries, unsigned int *entry_count,
             }
         }
     }
+    if (visible == 0u) {
+        /* The compact construction path uses one black sample in this case. */
+        data = black;
+        mask = NULL;
+        samples = visible = 1u;
+    }
     cells = sixel_allocator_calloc(allocator, cells_count, sizeof(*cells));
     if (cells == NULL) {
         return SIXEL_BAD_ALLOCATION;
     }
     status = SIXEL_BAD_INPUT;
     for (i = 0; i < samples; ++i) {
-        if (!sixel_cover_native_rgb(rgb, data + i * 3u, space)) {
+        if (mask != NULL && mask[i] != 0u) {
+            continue;
+        }
+        if (!sixel_cover_native_rgb(rgb, data + i * 3u, space, linearize)) {
             goto end;
         }
         key = 0;
@@ -204,7 +230,7 @@ sixel_palette_cover_float(float *entries, unsigned int *entry_count,
             cells[key].rgb[channel] += rgb[channel];
         }
     }
-    threshold = samples / SIXEL_PALETTE_COVER_CANDIDATE_SHARE;
+    threshold = visible / SIXEL_PALETTE_COVER_CANDIDATE_SHARE;
     if (threshold < SIXEL_PALETTE_COVER_CANDIDATE_MIN) {
         threshold = SIXEL_PALETTE_COVER_CANDIDATE_MIN;
     }

@@ -84,10 +84,12 @@ SIXEL_INTERNAL_API int
 sixel_frame_has_metal_linear_srgb(sixel_frame_t const *frame);
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_metal_srgb(sixel_frame_t *frame);
+sixel_frame_convert_metal_srgb(sixel_frame_t *frame,
+                               int allow_large_srgb_frame);
 
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space);
+sixel_frame_convert_metal_workspace(sixel_frame_t *frame, int space,
+                                    int allow_large_srgb_frame);
 
 /* Decode the original raster coordinates selected by a sampling grid.
  * A full decode can reuse the same source's previously decoded grid. */
@@ -106,11 +108,12 @@ sixel_frame_ycbcr_matches(sixel_frame_t const *frame,
  * retains the legacy gamma-domain/background-gray convention, without byte
  * rounding. NULL background means black, as on the legacy packed path.
  * With no fractional blend and REQUIRE_FLOAT false, publish exact RGB888.
+ * ALLOW_METAL permits shared storage for the staged sRGB RGB plane.
  * Failure leaves pixels, masks and metadata unchanged. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_frame_unpack_alpha(sixel_frame_t *frame,
                           unsigned char const *background,
-                          int require_float);
+                          int require_float, int allow_metal);
 
 #ifdef __cplusplus
 }

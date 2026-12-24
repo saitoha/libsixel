@@ -181,6 +181,7 @@ static void float_fault_free(void *memory)
 #define sixel_color_from_output fault_color_from_output
 #define sixel_color_convert_rgbf32 fault_color_convert_rgbf32
 #define sixel_color_convert_frame_rgbf32 fault_color_convert_frame_rgbf32
+#define sixel_color_linearize_rgbf32 fault_color_linearize_rgbf32
 #define gamma_to_linear_lut cff_gamma_to_linear_lut
 #define linear_to_gamma_lut cff_linear_to_gamma_lut
 #define linear_to_smptec_lut cff_linear_to_smptec_lut
@@ -197,6 +198,8 @@ SIXEL_INTERNAL_API int sixel_color_convert_output(double out[3],
 SIXEL_INTERNAL_API int sixel_color_from_output(double out[3],
                                                double const in[3], int source,
                                                int target);
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_color_linearize_rgbf32(float *output, float const *input, size_t count);
 #define calloc float_fault_calloc
 #define free float_fault_free
 #include "src/colorspace.c"
@@ -327,6 +330,7 @@ SIXEL_INTERNAL_API int sixel_color_from_output(double out[3],
 #undef sixel_color_from_output
 #undef sixel_color_convert_rgbf32
 #undef sixel_color_convert_frame_rgbf32
+#undef sixel_color_linearize_rgbf32
 
 static sixel_thread_pool_create_request_t float_fault_request;
 static int float_fault_pushes;

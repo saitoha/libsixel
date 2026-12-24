@@ -4,9 +4,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "src/palette-bin-histogram.h"
 #include "src/palette-common-merge.h"
 #if defined(HAVE_METAL)
 #include "src/frame-private.h"
+#include "src/palette.h"
+#include "src/palette-kmeans-metal-float32-refine.h"
 #endif
 #include "src/palette-kmeans-refine.h"
 #include "src/palette-resident-vulkan-8bit.h"
@@ -17,6 +20,419 @@ test_kmgpu_available(int argc, char **argv)
     (void)argc;
     (void)argv;
     return sixel_kmeans_gpu_is_available() ? EXIT_SUCCESS : 77;
+}
+
+int
+test_kmeans_sparse_soft_moments(int argc, char **argv)
+{
+    sixel_palette_bin_histogram_t cpu, sparse;
+    sixel_palette_bin_entry_t const *entry, *reference;
+    sixel_allocator_t *allocator;
+    uint32_t state;
+    double sample[3], mapped[3];
+    unsigned int slots, i, pass, c;
+    int result;
+
+    (void)argc;
+    (void)argv;
+    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
+        return EXIT_FAILURE;
+    sixel_palette_bin_histogram_clear(&cpu);
+    sixel_palette_bin_histogram_clear(&sparse);
+    result = EXIT_FAILURE;
+    if (sixel_palette_bin_histogram_init(&cpu, 65536u, 8u, allocator) !=
+            SIXEL_OK ||
+            sixel_palette_bin_histogram_init_sparse(&sparse, 65536u, 8u,
+                allocator) != SIXEL_OK)
+        goto cleanup;
+    slots = sparse.capacity;
+    /* Revisit the same fractional addresses with different coordinates
+     * after growth. Negative sums and cancellation exercise FP64 rounding. */
+    for (pass = 0u; pass < 3u; ++pass) {
+        state = 314159265u;
+        for (i = 0u; i < 2400u; ++i) {
+            for (c = 0u; c < 3u; ++c) {
+                state ^= state << 13u;
+                state ^= state >> 17u;
+                state ^= state << 5u;
+                mapped[c] = (double)(state >> 16u) / 65535.0;
+                sample[c] = (mapped[c] - 0.55) * (pass == 1u ? -1.01 : 1.0);
+            }
+            if (sixel_palette_bin_histogram_add_soft_trilinear(&cpu,
+                    sample, mapped, 1.0, allocator) != SIXEL_OK ||
+                    sixel_palette_bin_histogram_add_soft_trilinear(&sparse,
+                        sample, mapped, 1.0, allocator) != SIXEL_OK)
+                goto cleanup;
+        }
+    }
+    if (sparse.size != cpu.size || sparse.capacity <= slots ||
+            sparse.capacity >= cpu.capacity || sparse.reference_mask !=
+                cpu.mask)
+        goto cleanup;
+    for (i = 0u; i < sparse.capacity; ++i) {
+        entry = sparse.entries + i;
+        if (entry->weight == 0.0)
+            continue;
+        if (entry->reference_slot >= cpu.capacity)
+            goto cleanup;
+        reference = cpu.entries + entry->reference_slot;
+        if (entry->key != reference->key ||
+                memcmp(&entry->weight, &reference->weight,
+                       sizeof(entry->weight)) != 0 ||
+                memcmp(entry->sum, reference->sum, sizeof(entry->sum)) != 0) {
+            fprintf(stderr, "Soft histogram differs at reference slot %u\n",
+                    entry->reference_slot);
+            goto cleanup;
+        }
+    }
+    result = EXIT_SUCCESS;
+cleanup:
+    sixel_palette_bin_histogram_dispose(&sparse, allocator);
+    sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    sixel_allocator_unref(allocator);
+    return result;
+}
+
+int
+test_kmgpu_icc_soft_moments(int argc, char **argv)
+{
+#if defined(HAVE_METAL)
+    sixel_palette_bin_histogram_t cpu, metal;
+    sixel_palette_bin_entry_t const *entry, *reference;
+    sixel_palette_binning_state_t binning;
+    sixel_filter_binning_config_t config;
+    sixel_palette_icc_samples_t icc;
+    sixel_palette_icc_sample_cache_t cache;
+    sixel_color_def_t *linear;
+    sixel_allocator_t *allocator;
+    unsigned char *mask;
+    float *pixels, converted[3];
+    double sample[3], mapped[3];
+    uint32_t state;
+    unsigned int i, c, pass, slot, bits, patterned, count, expected;
+    unsigned int cluster[3], group, visible;
+    double coordinate;
+    float jitter;
+    int result, interleaved, selective, concentrated, paged, tail, compact;
+
+    if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
+        return 77;
+    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
+        return EXIT_FAILURE;
+    result = EXIT_FAILURE;
+    linear = sixel_color_def_new_named("srgb-linear");
+    interleaved = argc == 2 && strcmp(argv[1], "interleaved") == 0;
+    patterned = interleaved ? (1u << 17u) : (1u << 20u);
+    selective = argc == 2 && strcmp(argv[1], "selective") == 0;
+    concentrated = argc == 2 && strcmp(argv[1], "concentrated") == 0;
+    paged = argc == 2 && strcmp(argv[1], "paged") == 0;
+    compact = argc == 2 && strcmp(argv[1], "compact") == 0;
+    tail = compact || (argc == 2 && strcmp(argv[1], "tail") == 0);
+    count = patterned + 12000u;
+    expected = 131072u;
+    if (tail) {
+        patterned = 0u;
+        count = 60075u;
+    } else if (selective || concentrated || paged) {
+        patterned = 0u;
+        count = paged ? 69000u : 68000u;
+        expected = paged ? 131072u : 524288u;
+    }
+    pixels = malloc(count * 3u * sizeof(float));
+    mask = malloc(count);
+    sixel_palette_bin_histogram_clear(&cpu);
+    sixel_palette_bin_histogram_clear(&metal);
+    if (linear == NULL || pixels == NULL || mask == NULL)
+        goto cleanup;
+
+    memset(&config, 0, sizeof(config));
+    memset(&binning, 0, sizeof(binning));
+    icc.source = linear;
+    icc.destination = linear;
+    icc.linearize = 0;
+    config.icc_samples = &icc;
+    config.binning = &binning;
+    binning.grid_map = SIXEL_PALETTE_BINNING_GRID_UNIFORM;
+    for (c = 0u; c < 3u; ++c) {
+        config.scale[c] = 73.0;
+        config.offset[c] = 117.75;
+    }
+    state = 314159265u;
+    for (i = 0u; i < count; ++i) {
+        mask[i] = i % (tail ? 4u : 19u) == 0u;
+        config.visible_sample_count += mask[i] == 0u;
+        /* The prefix crosses power-of-two boundaries in common bins.
+         * The interleaved case alternates both signs there, then ends
+         * with enough distinct colors to exercise the hash window. */
+        pass = interleaved ? (i & 3u) : (i >> 17u);
+        visible = 0u;
+        if (paged || tail) {
+            group = i % 30u;
+            if (tail) {
+                visible = (i / 4u) * 3u + (i % 4u ? i % 4u - 1u : 0u);
+                group = visible % (compact ? 23u : 16u);
+                /* Keep eight short lists alongside the 128 dense lists
+                 * in the second window to exercise the decision boundary. */
+                if (!compact && visible >= 32768u &&
+                        (visible - 32768u) % 171u == 0u)
+                    group = 16u;
+            }
+            cluster[0] = group % 5u;
+            cluster[1] = group / 5u % 3u;
+            cluster[2] = group / 15u;
+        }
+        for (c = 0u; c < 3u; ++c) {
+            if (paged || tail) {
+                /* Distinct trilinear neighborhoods give eight lists each.
+                 * Jitter stays inside a cell. */
+                coordinate = 19.375 + 9.0 * cluster[c];
+                jitter = (float)(i + 1u) * 0x1p-26f;
+                if (compact && visible >= 32768u && group == 0u && c == 0u) {
+                    /* The shared bin receives different corner ordinals
+                     * on opposite sides of the cell boundary. */
+                    coordinate = 19.0;
+                    if ((visible / 23u) & 1u)
+                        jitter = -jitter;
+                }
+                pixels[3u * i + c] = (float)((coordinate * (255.0 / 127.0) -
+                    config.offset[c]) / config.scale[c]) + jitter;
+                continue;
+            }
+            if (i < patterned) {
+                pixels[3u * i + c] = (float)(1u + c) * 0x1.3bc79p-11f *
+                    ((pass & 1u) ? -1.03125f : 1.0f);
+                if (interleaved && (pass & 2u))
+                    pixels[3u * i + c] *= 1.015625f;
+                continue;
+            }
+            /* Distinct signed values revisit the same bins across both
+             * windows, interspersed with the ordinary short hash lists. */
+            if ((selective && (i % 128u) < 2u) ||
+                    (concentrated && (i % 8u) < 2u)) {
+                pixels[3u * i + c] = (float)c * 0x1p-12f +
+                    ((i & 1u) ? -1.0f : 1.0f) * (float)(i + 1u) * 0x1p-28f;
+                continue;
+            }
+            state ^= state << 13u;
+            state ^= state >> 17u;
+            state ^= state << 5u;
+            pixels[3u * i + c] = (float)(state >> 8u) * 0x1p-22f - 1.5f;
+        }
+    }
+
+    for (bits = 7u; bits <= ((concentrated || paged || tail) ? 7u : 8u);
+            ++bits) {
+        if (sixel_palette_bin_histogram_init(&cpu, expected, bits,
+                                            allocator) != SIXEL_OK ||
+                sixel_palette_bin_histogram_init_sparse(&metal, expected,
+                    bits, allocator) != SIXEL_OK)
+            goto cleanup;
+        cache.valid = 0;
+        for (i = 0u; i < count; ++i) {
+            if (mask[i])
+                continue;
+            if (sixel_palette_read_icc_sample(converted, pixels + 3u * i,
+                    &icc, &cache) != SIXEL_OK)
+                goto cleanup;
+            for (c = 0u; c < 3u; ++c) {
+                sample[c] = converted[c];
+                mapped[c] = sixel_palette_bin_map_sample_to_unit(sample[c],
+                    1, c, config.scale, config.offset, binning.grid_map);
+            }
+            if (sixel_palette_bin_histogram_add_soft_trilinear(&cpu, sample,
+                    mapped, 1.0, allocator) != SIXEL_OK)
+                goto cleanup;
+        }
+        if (sixel_kmeans_metal_icc_soft_bins(&metal, pixels, mask, count,
+                &config, allocator) != SIXEL_OK ||
+                metal.size != cpu.size ||
+                (!(paged || tail) && metal.capacity <= 8192u) ||
+                metal.reference_mask != cpu.mask)
+            goto cleanup;
+        for (slot = 0u; slot < metal.capacity; ++slot) {
+            entry = metal.entries + slot;
+            if (entry->weight == 0.0)
+                continue;
+            if (entry->reference_slot >= cpu.capacity)
+                goto cleanup;
+            reference = cpu.entries + entry->reference_slot;
+            if (entry->key != reference->key ||
+                    memcmp(&entry->weight, &reference->weight,
+                           sizeof(entry->weight)) != 0 ||
+                    memcmp(entry->sum, reference->sum, sizeof(entry->sum))) {
+                fprintf(stderr, "%u-bit ICC moments differ at slot %u\n",
+                        bits, entry->reference_slot);
+                goto cleanup;
+            }
+        }
+        sixel_palette_bin_histogram_dispose(&metal, allocator);
+        sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    }
+    result = EXIT_SUCCESS;
+cleanup:
+    sixel_palette_bin_histogram_dispose(&metal, allocator);
+    sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    free(mask);
+    free(pixels);
+    if (linear != NULL)
+        sixel_color_def_free(linear);
+    sixel_allocator_unref(allocator);
+    return result;
+#else
+    (void)argc;
+    (void)argv;
+    return 77;
+#endif
+}
+
+int
+test_kmgpu_soft_q31_moments(int argc, char **argv)
+{
+#if defined(HAVE_METAL)
+    sixel_palette_bin_histogram_t cpu, metal;
+    sixel_allocator_t *allocator;
+    double *samples, sample[3], mapped[3];
+    float *fp32, *pixel;
+    double const scale[3] = {255.0, 255.0, 255.0};
+    double const offset[3] = {0.0, 0.0, 0.0};
+    unsigned int const mixed[3][3] = {{13u, 29u, 0u}, {14u, 30u, 0u},
+                                     {12u, 28u, 0u}};
+    uint32_t state;
+    size_t expected, limit;
+    unsigned int i, c, bits, slot, count, value;
+    int batched, native_fp32;
+    int result;
+    SIXELSTATUS status;
+
+    if (test_kmgpu_available(argc, argv) != EXIT_SUCCESS)
+        return 77;
+    count = 16385u;
+    if (argc == 2 && strcmp(argv[1], "batches") == 0)
+        count = 524289u;
+    if (argc == 2 && strcmp(argv[1], "full-hd") == 0)
+        count = 1920u * 1080u;
+    if (argc == 2 && strcmp(argv[1], "4k") == 0)
+        count = 3840u * 2160u;
+    if (argc == 2 && strcmp(argv[1], "8k") == 0)
+        count = 7680u * 4320u;
+    native_fp32 = count >= 3840u * 2160u;
+    batched = count > 16385u;
+    status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
+    if (SIXEL_FAILED(status))
+        return EXIT_FAILURE;
+    sixel_palette_bin_histogram_clear(&cpu);
+    sixel_palette_bin_histogram_clear(&metal);
+    samples = NULL;
+    /* Fixture storage intentionally exceeds the allocator's single-buffer
+     * limit at 8K. The production path borrows a prepared working frame. */
+    fp32 = malloc(count * 3u * sizeof(float));
+    result = EXIT_FAILURE;
+    if (fp32 == NULL)
+        goto cleanup;
+    state = 314159265u;
+    /* Include repeated and singleton runs, zero-weight corners, and an
+     * incomplete sort tile. The high bytes of the PRNG form RGB888 colors. */
+    for (i = 0u; i < count; ++i) {
+        pixel = fp32 + 3u * i;
+        if (i > 0u && i % 16u == 0u) {
+            memcpy(pixel, pixel - 3u, 3u * sizeof(float));
+            continue;
+        }
+        for (c = 0u; c < 3u; ++c) {
+            state ^= state << 13u;
+            state ^= state >> 17u;
+            state ^= state << 5u;
+            value = state >> 24u;
+            if (batched)
+                value &= 0xf0u;
+            pixel[c] = (float)((double)value / 255.0);
+        }
+    }
+    /* Exercise the short reducer and a run crossing a continuation pass. */
+    for (i = 1u; i <= 4353u; ++i) {
+        pixel = fp32 + 3u * i;
+        pixel[0] = i <= 256u ? (float)(13.0 / 255.0) : (float)(220.0 / 255.0);
+        pixel[1] = i <= 256u ? (float)(29.0 / 255.0) : (float)(173.0 / 255.0);
+        pixel[2] = i <= 256u ? (float)(41.0 / 255.0) : (float)(131.0 / 255.0);
+    }
+    /* Interleave nearby colors in one long bin, including a zero channel. */
+    for (; i <= 8706u; ++i)
+        for (c = 0u; c < 3u; ++c)
+            fp32[3u * i + c] = (float)(mixed[i % 3u][c] / 255.0);
+    fp32[0] = 0.0f;
+    fp32[1] = 1.0f;
+    fp32[2] = (float)(1.0 / 255.0);
+    /* The ninth batch is a singleton in bins already populated earlier.
+     * Its products must be rounded against the carried FP64 accumulators. */
+    if (count == 524289u)
+        memcpy(fp32 + 3u * (count - 1u), fp32 + 3u, 3u * sizeof(float));
+    if (count == 7680u * 4320u) {
+        /* Reserve new corner keys in the last, partial batch. */
+        pixel = fp32 + 3u * (count - 1u);
+        pixel[0] = (float)(241.0 / 255.0);
+        pixel[1] = (float)(123.0 / 255.0);
+        pixel[2] = (float)(7.0 / 255.0);
+    }
+    if (!native_fp32) {
+        samples = sixel_allocator_malloc(allocator,
+                                         count * 3u * sizeof(double));
+        if (samples == NULL)
+            goto cleanup;
+        for (i = 0u; i < count * 3u; ++i)
+            samples[i] = fp32[i];
+    }
+
+    expected = count * 8u;
+    limit = sixel_palette_bin_histogram_entry_limit();
+    if (expected > limit)
+        expected = limit;
+    for (bits = batched ? 8u : 4u; bits <= 8u; ++bits) {
+        if (sixel_palette_bin_histogram_init(&cpu, expected, bits,
+                                            allocator) != SIXEL_OK ||
+                sixel_palette_bin_histogram_init(&metal, expected, bits,
+                                                 allocator) != SIXEL_OK)
+            goto cleanup;
+        for (i = 0u; i < count; ++i) {
+            for (c = 0u; c < 3u; ++c) {
+                sample[c] = fp32[3u * i + c];
+                mapped[c] = sixel_palette_bin_map_sample_to_unit(sample[c],
+                    1, c, scale, offset, SIXEL_PALETTE_BINNING_GRID_UNIFORM);
+            }
+            if (sixel_palette_bin_histogram_add_soft_trilinear(&cpu,
+                    sample, mapped, 1.0, allocator) != SIXEL_OK)
+                goto cleanup;
+        }
+        if (sixel_kmeans_metal_soft_bins(&metal,
+                native_fp32 ? (void const *)fp32 : samples, count,
+                native_fp32) != SIXEL_OK ||
+                metal.size != cpu.size || metal.capacity != cpu.capacity)
+            goto cleanup;
+        for (slot = 0u; slot < cpu.capacity; ++slot) {
+            if (cpu.entries[slot].weight != metal.entries[slot].weight ||
+                    cpu.entries[slot].key != metal.entries[slot].key ||
+                    memcmp(cpu.entries[slot].sum, metal.entries[slot].sum,
+                           sizeof(mapped)) != 0) {
+                fprintf(stderr, "%u-bit Q31 histogram differs at slot %u\n",
+                        bits, slot);
+                goto cleanup;
+            }
+        }
+        sixel_palette_bin_histogram_dispose(&metal, allocator);
+        sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    }
+    result = EXIT_SUCCESS;
+cleanup:
+    sixel_palette_bin_histogram_dispose(&metal, allocator);
+    sixel_palette_bin_histogram_dispose(&cpu, allocator);
+    sixel_allocator_free(allocator, samples);
+    free(fp32);
+    sixel_allocator_unref(allocator);
+    return result;
+#else
+    (void)argc;
+    (void)argv;
+    return 77;
+#endif
 }
 
 int
@@ -311,7 +727,7 @@ inflight_done(sixel_playback_result_t const *result, void *context)
 }
 
 static int
-test_kmgpu_inflight_playback(int ward)
+test_kmgpu_inflight_playback(int ward, int wide)
 {
     enum { WIDTH = 128, HEIGHT = 96, FRAMES = 8 };
     static struct {
@@ -386,6 +802,10 @@ test_kmgpu_inflight_playback(int ward)
         for (i = 0; i < sizeof(options) / sizeof(options[0]); ++i)
             INFLIGHT_CHECK(sixel_encoder_setopt(encoder, options[i].option,
                                                options[i].value));
+        if (wide)
+            INFLIGHT_CHECK(sixel_encoder_setopt(encoder,
+                SIXEL_OPTFLAG_QUANTIZE_MODEL,
+                "kmeans:backend=gpu:inittype=pca:binbits=8:iter=6:restarts=4"));
         if (ward) {
             INFLIGHT_CHECK(sixel_encoder_setopt(encoder,
                 SIXEL_OPTFLAG_MERGE_POLICY, "ward:O2:L2"));
@@ -438,10 +858,12 @@ int
 test_kmgpu_resident_playback(int argc, char **argv)
 {
     if (argc > 1 && (strcmp(argv[1], "inflight") == 0 ||
-            strcmp(argv[1], "inflight-ward") == 0)) {
+            strcmp(argv[1], "inflight-ward") == 0 ||
+            strcmp(argv[1], "inflight-wide") == 0)) {
 #if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
-        return test_kmgpu_inflight_playback(strcmp(argv[1],
-                                                  "inflight-ward") == 0);
+        return test_kmgpu_inflight_playback(
+            strcmp(argv[1], "inflight-ward") == 0,
+            strcmp(argv[1], "inflight-wide") == 0);
 #else
         return 77;
 #endif

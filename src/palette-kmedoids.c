@@ -11843,7 +11843,7 @@ build_palette_kmedoids(unsigned char **result,
          * channel scales. Reusing bin bounds there would change its metric
          * according to this image's extrema, even without any clipping. */
         status = sixel_palette_bin_expand_bounds(data, pixel_count, 1,
-            bin_scale, bin_offset);
+            NULL, NULL, bin_scale, bin_offset);
         if (SIXEL_FAILED(status)) {
             return status;
         }

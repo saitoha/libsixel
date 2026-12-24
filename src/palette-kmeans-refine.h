@@ -55,6 +55,12 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_kmeans_gpu_refine(sixel_kmeans_refine_request_t const *request,
                         unsigned int *iterations);
 
+/* Optional point_count hints identify uniquely nearest centers. UINT_MAX
+ * leaves a point for the reference FP64 search, including exact ties. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_kmeans_gpu_refine_hints(sixel_kmeans_refine_request_t const *request,
+    unsigned int *iterations, unsigned int *hints);
+
 #ifdef __cplusplus
 }
 #endif

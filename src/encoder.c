@@ -689,6 +689,7 @@ struct sixel_palette_build_request {
     int consumer_pixelformat;
     int output_palette_type;
     int source_alpha_key;
+    int shared_masked_kmeans;
     uint64_t configuration_revision;
     sixel_palette_frame_state_t initial_state;
     sixel_palette_quantizer_selection_t quantizer;
@@ -3145,6 +3146,34 @@ static int
 sixel_encoder_refresh_enabled(sixel_encoder_t const *encoder)
 {
     return encoder->refresh_frames != 0u || encoder->refresh_periods[3] != 0u;
+}
+
+/* The ordinary masked CPU writer can consume this Metal frame directly.
+ * Keep retained output and gamut-aimed application on their own paths. */
+static int
+sixel_encoder_shared_masked_kmeans(sixel_encoder_t const *encoder)
+{
+    int cluster_space;
+
+    cluster_space = sixel_encoder_cluster_space(encoder);
+    return (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+            encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        (encoder->working->space == SIXEL_COLORSPACE_SRGB ||
+         (encoder->working->space == SIXEL_COLORSPACE_SRGB_LINEAR &&
+          (encoder->working_icc != NULL || encoder->clustering_icc != NULL))) &&
+        (cluster_space == SIXEL_COLORSPACE_SRGB ||
+         (cluster_space == SIXEL_COLORSPACE_SRGB_LINEAR &&
+          (encoder->clustering_icc != NULL || encoder->working_icc != NULL))) &&
+        encoder->gamut_mapper == NULL &&
+        encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
+        encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
+        encoder->lut_policy == SIXEL_LUT_POLICY_NONE &&
+        encoder->palette_binning_override &&
+        encoder->palette_binning_policy == SIXEL_PALETTE_BINNING_SOFT &&
+        !encoder->sixdelta_enabled && !encoder->residual_enabled &&
+        !sixel_encoder_refresh_enabled(encoder) &&
+        !encoder->fdrcs && !encoder->ormode && !encoder->output_is_png &&
+        sixel_encoder_gpu_kmeans(encoder);
 }
 
 /* Spatial analysis measures the target in the legacy sRGB output domain. */
@@ -5989,8 +6018,8 @@ sixel_encoder_kmeans_metal_float32_position(sixel_encoder_t const *encoder,
     return isfinite(request->strength);
 }
 
-/* Restrict native K-means to the same explicit uniform PCA model as the
- * byte resident component. Other K-means requests keep the staged solver. */
+/* The resident solver uses explicit uniform hard bins and PCA seeding.
+ * Other initialization and binning models use the staged solver. */
 static int
 sixel_encoder_kmeans_metal_float32_request(
     sixel_encode_dag_context_t *context,
@@ -6010,7 +6039,8 @@ sixel_encoder_kmeans_metal_float32_request(
             encoder->quantize_model_kmeans_init_type !=
                 SIXEL_PALETTE_KMEANS_INIT_PCA ||
             !encoder->quantize_model_kmeans_binbits_override ||
-            encoder->quantize_model_kmeans_binbits != 5u ||
+            encoder->quantize_model_kmeans_binbits < 4u ||
+            encoder->quantize_model_kmeans_binbits > 8u ||
             !encoder->quantize_model_kmeans_iter_override)
         return 0;
 
@@ -6023,9 +6053,6 @@ sixel_encoder_kmeans_metal_float32_request(
             encoder->quantize_model_kmeans_mapping_mode :
             (int)sixel_get_kmeans_mapping_mode()) ==
                 SIXEL_PALETTE_KMEANS_MAPPING_UNIFORM &&
-        (encoder->quantize_model_kmeans_restarts_override ?
-            encoder->quantize_model_kmeans_restarts :
-            sixel_get_kmeans_restarts()) <= 1u &&
         (encoder->quantize_model_kmeans_polish_iter_override ?
             encoder->quantize_model_kmeans_polish_iter :
             sixel_get_kmeans_polish_iter()) == 0u &&
@@ -6038,6 +6065,11 @@ sixel_encoder_kmeans_metal_float32_request(
         prune != SIXEL_PALETTE_KMEANS_PRUNE_YINYANG;
     memset(request, 0, sizeof(*request));
     request->colors = (unsigned int)encoder->reqcolors;
+    request->binbits = encoder->quantize_model_kmeans_binbits;
+    request->restarts = encoder->quantize_model_kmeans_restarts_override ?
+        encoder->quantize_model_kmeans_restarts : sixel_get_kmeans_restarts();
+    request->seed = encoder->quantize_model_kmeans_seed_override ?
+        encoder->quantize_model_kmeans_seed : sixel_get_kmeans_seed();
     request->iterations = encoder->quantize_model_kmeans_iter;
     request->minimum_iterations =
         encoder->quantize_model_kmeans_miniter_override ?
@@ -6487,7 +6519,7 @@ sixel_encoder_palette_metal_float32(sixel_encode_dag_context_t *context)
                                               &gamma);
         if (status != SIXEL_OK)
             goto end;
-        status = sixel_frame_convert_metal_srgb(gamma);
+        status = sixel_frame_convert_metal_srgb(gamma, 0);
         if (status != SIXEL_OK)
             goto end;
         status = sixel_encoder_run_palette_metal_float32(gamma, &grid,
@@ -7527,6 +7559,13 @@ sixel_encode_dag_node_preplan(sixel_encode_dag_context_t *context)
     context->resize_config.method_for_resampling =
         context->encoder->method_for_resampling;
     context->colors_config.gpu_policy = context->encoder->gpu_policy;
+    context->colors_config.allow_large_srgb_frame =
+        context->encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+        context->encoder->palette_binning_override &&
+        context->encoder->palette_binning_policy ==
+            SIXEL_PALETTE_BINNING_SOFT &&
+        (!sixel_encoder_frame_has_transparent_mask(context->frame) ||
+         sixel_encoder_shared_masked_kmeans(context->encoder));
 
     height = sixel_frame_get_height(context->frame);
     if (height < 0) {
@@ -10856,6 +10895,7 @@ sixel_palette_build_request_new(sixel_palette_build_request_t **out,
     request->initial_state.delta_alpha_key = request->delta_alpha_key;
     request->from_map_image = from_map_image;
     request->source_alpha_key = sixel_encoder_frame_preserves_alpha_key(frame);
+    request->shared_masked_kmeans = sixel_encoder_shared_masked_kmeans(encoder);
     request->configuration_revision = encoder->configuration_revision;
     request->capacity = sixel_encoder_palette_capacity(encoder);
     request->reserved_palette_count = encoder->reserved_palette_count;
@@ -10888,13 +10928,15 @@ sixel_palette_build_request_new(sixel_palette_build_request_t **out,
     request->gpu_palette_threshold = encoder->gpu_palette_threshold;
     request->gpu_policy = encoder->gpu_policy;
 #if defined(HAVE_METAL)
-    /* Compact clustering samples do not depend on the apply provider.
-     * The sRGB resident planner owns its own sampling and solver. */
-    request->metal_heckbert_samples = (encoder->playback_attached ||
-        sixel_encoder_workspace_metal_apply(encoder)) &&
+    /* The sRGB delta route keeps the reference palette geometry. For
+     * ordinary sRGB encoding the staged solver can offload compact samples
+     * independently of the palette application provider. */
+    request->metal_heckbert_samples = (request->clustering->space ==
+            SIXEL_COLORSPACE_SRGB ? !encoder->sixdelta_enabled :
+            (encoder->playback_attached ||
+             sixel_encoder_workspace_metal_apply(encoder))) &&
         !request->from_map_image && !request->source_alpha_key &&
-        encoder->prefer_float32 && request->clustering->space !=
-            SIXEL_COLORSPACE_SRGB &&
+        encoder->prefer_float32 &&
         encoder->working_icc == NULL && request->clustering_icc == NULL &&
         (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
@@ -11342,7 +11384,11 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
 
     unsigned char *palette_pixels;
     unsigned char *visible_pixels;
+    sixel_frame_transparency_t transparency;
     unsigned char *icc_pixels;
+    sixel_palette_icc_samples_t shared_icc;
+    int shared_icc_samples;
+    int shared_icc_source_space;
     int cover_scope;
     int palette_pixelformat;
     int palette_target_pixelformat;
@@ -11590,14 +11636,28 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
             sixel_geometry_format(request->clustering, 1);
     }
 
+    shared_icc_source_space = sixel_frame_get_colorspace(frame);
+    shared_icc_samples = request->clustering_icc != NULL &&
+        request->shared_masked_kmeans && reserve_alpha_key &&
+        !request->from_map_image &&
+        effective_quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+        requested_binning == SIXEL_PALETTE_BINNING_SOFT && !cluster_target &&
+        clustering_colorspace == SIXEL_COLORSPACE_SRGB_LINEAR &&
+        ((sixel_frame_format(frame) == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+          shared_icc_source_space == SIXEL_COLORSPACE_SRGB) ||
+         (sixel_frame_format(frame) == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32 &&
+          shared_icc_source_space == SIXEL_COLORSPACE_SRGB_LINEAR)) &&
+        sixel_encoder_frame_has_transparent_mask(frame) &&
+        sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
     colors_config.target_layout =
         SIXEL_WORKFORMAT_IS_FLOAT32(palette_target_pixelformat)
         ? SIXEL_PIXELFORMAT_RGBFLOAT32 : palette_target_pixelformat;
     colors_config.target_colorspace = clustering_colorspace;
-    colors_config.convert =
-        sixel_frame_format(frame) != palette_target_pixelformat ||
-        sixel_frame_get_colorspace(frame) != clustering_colorspace;
-    colors_config.copy_payload = request->clustering_icc != NULL ||
+    colors_config.convert = !shared_icc_samples &&
+        (sixel_frame_format(frame) != palette_target_pixelformat ||
+         sixel_frame_get_colorspace(frame) != clustering_colorspace);
+    colors_config.copy_payload =
+        (request->clustering_icc != NULL && !shared_icc_samples) ||
         cluster_target ||
         (request->gamut_mapper != NULL &&
          (!reserve_alpha_key || (*dither)->use_rgb101_palette));
@@ -11685,7 +11745,8 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
     (*dither)->quantize_model = effective_quantize_model;
 
     palette_pixels = sixel_frame_get_pixels(palette_frame);
-    palette_pixelformat = sixel_frame_format(palette_frame);
+    palette_pixelformat = shared_icc_samples ? palette_target_pixelformat
+        : sixel_frame_format(palette_frame);
     /* Finish fallible sample preparation before installing temporary
      * quantizer overrides. Allocation failure must not leave them active. */
     palette_width = sixel_frame_get_width(palette_frame);
@@ -11702,13 +11763,38 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
             (request->clustering_icc != NULL || (*dither)->use_rgb101_palette ||
              (palette_pixelformat == SIXEL_PIXELFORMAT_RGB888 &&
               request->native_candidate))) {
-        status = sixel_encoder_visible_palette_pixels(palette_frame,
-            request->allocator, &visible_pixels, &palette_width);
-        if (SIXEL_FAILED(status)) {
-            goto end;
+        if (request->shared_masked_kmeans &&
+                (palette_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+                 palette_pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32) &&
+                effective_quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+                requested_binning == SIXEL_PALETTE_BINNING_SOFT &&
+                sixel_frame_metal_pixels(palette_frame, palette_pixels)) {
+            status = sixel_encoder_frame_get_transparency(palette_frame,
+                                                          &transparency);
+            if (SIXEL_FAILED(status)) {
+                goto end;
+            }
+            build_attempt.construction_mask = transparency.transparent_mask;
+            if (shared_icc_samples) {
+                /* Bounds and bins transform only visible samples; native
+                 * cover reads the original shared frame in the same order. */
+                shared_icc.source = request->linear_srgb;
+                shared_icc.destination = request->clustering_icc;
+                shared_icc.linearize =
+                    shared_icc_source_space == SIXEL_COLORSPACE_SRGB;
+                build_attempt.construction_icc = &shared_icc;
+                sixel_trace_topic_message("palette_contract",
+                    "LSXICC1|stage=clustering-samples|input=shared-masked");
+            }
+        } else {
+            status = sixel_encoder_visible_palette_pixels(palette_frame,
+                request->allocator, &visible_pixels, &palette_width);
+            if (SIXEL_FAILED(status)) {
+                goto end;
+            }
+            palette_pixels = visible_pixels;
+            palette_height = 1;
         }
-        palette_pixels = visible_pixels;
-        palette_height = 1;
     }
     source_point_count =
         (size_t)palette_width * (size_t)palette_height;
@@ -11746,7 +11832,8 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
                                              1u) != 0u) {
         build_attempt.cover_icc = request->clustering_icc;
         build_attempt.cover_linear = request->linear_srgb;
-        if (sixel_palette_cover_mode() == SIXEL_PALETTE_COVER_MODE_SOFT) {
+        if (!shared_icc_samples &&
+                sixel_palette_cover_mode() == SIXEL_PALETTE_COVER_MODE_SOFT) {
             /* Retain exact source colors and their coverage before
              * converting the solver's private sample copy. */
             if (source_point_count > SIZE_MAX / (3u * sizeof(float))) {
@@ -11764,7 +11851,7 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
             palette_pixels = icc_pixels;
         }
     }
-    if (request->clustering_icc != NULL) {
+    if (request->clustering_icc != NULL && !shared_icc_samples) {
         trace_icc = sixel_trace_topic_is_enabled("palette_contract");
         icc_started = trace_icc ? sixel_timer_now() : 0.0;
         status = sixel_palette_convert_icc_rgbf32((float *)palette_pixels,
@@ -13166,6 +13253,7 @@ sixel_encoder_encode_pixels(sixel_encoder_t *encoder, unsigned char *pixels,
     workspace.linear = encoder->working_linear;
     workspace.wire_palette = dither->palette;
     workspace.reuse_fhedt = dither == encoder->dither_cache;
+    workspace.readonly_source = dither->pipeline_readonly_pixels;
     dither->icc_workspace = &workspace;
     status = sixel_encode(pixels, width, height, depth, dither, output);
     dither->icc_workspace = NULL;
@@ -13282,6 +13370,33 @@ sixel_encoder_metal_byte_pixels(sixel_encoder_t const *encoder)
 #endif
 }
 
+/* Maximum number of mutable source rows per band for exhaustive CPU
+ * palette application. Negative means the method cannot borrow the frame. */
+static int
+sixel_encoder_readonly_dither_rows(int diffuse)
+{
+    switch (diffuse) {
+    case SIXEL_DIFFUSE_NONE:
+    case SIXEL_DIFFUSE_A_DITHER:
+    case SIXEL_DIFFUSE_X_DITHER:
+    case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+        return 0;
+    case SIXEL_DIFFUSE_FS:
+    case SIXEL_DIFFUSE_BURKES:
+    case SIXEL_DIFFUSE_SIERRA1:
+    case SIXEL_DIFFUSE_SIERRA2:
+        return 2;
+    case SIXEL_DIFFUSE_ATKINSON:
+    case SIXEL_DIFFUSE_JAJUNI:
+    case SIXEL_DIFFUSE_STUCKI:
+    case SIXEL_DIFFUSE_SIERRA3:
+    case SIXEL_DIFFUSE_LSO2:
+        return 3;
+    default:
+        return -1;
+    }
+}
+
 static SIXELSTATUS
 sixel_encoder_output_without_macro(
     sixel_frame_t       /* in */ *frame,
@@ -13313,6 +13428,8 @@ sixel_encoder_output_without_macro(
     sixel_encode_session_t session;
     SIXELSTATUS binding_status;
     int borrowed, published, gpu_source, metal_input, workspace_input;
+    int lookup_none_readonly;
+    int work_rows;
 
     status = sixel_output_publish_prepared(output, &published);
     if (published)
@@ -13401,7 +13518,35 @@ sixel_encoder_output_without_macro(
         metal_input = sixel_frame_metal_pixels(frame,
             sixel_frame_get_pixels(frame)) != NULL;
     }
-    borrowed |= metal_input;
+    /* Native K-means uses CPU palette application. Spatial diffusion
+     * keeps corrected samples in rows and clamps against the source. */
+    work_rows = sixel_encoder_readonly_dither_rows(dither->method_for_diffuse);
+    lookup_none_readonly = !borrowed && !metal_input &&
+        ((pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+          frame_colorspace == SIXEL_COLORSPACE_SRGB &&
+          encoder->working_icc == NULL) ||
+         (pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32 &&
+          frame_colorspace == SIXEL_COLORSPACE_SRGB_LINEAR &&
+          (encoder->working_icc != NULL || encoder->clustering_icc != NULL) &&
+          dither->keycolor >= 0)) &&
+        dither->use_rgb101_palette && !dither->apply_8bit &&
+        dither->gpu_policy == SIXEL_GPU_POLICY_OFF &&
+        dither->lut_policy == SIXEL_LUT_POLICY_NONE &&
+        work_rows >= 0 &&
+        (work_rows == 0 ||
+         (encoder->output_gamut_diffusion == SIXEL_TARGET_COLOR_AIM_SOURCE &&
+          !dither->diffuse_on_gpu)) &&
+        (dither->keycolor < 0
+         ? !sixel_encoder_frame_has_transparent_mask(frame)
+         : (dither->keycolor < SIXEL_PALETTE_MAX &&
+            sixel_encoder_shared_masked_kmeans(encoder) &&
+            sixel_encoder_frame_has_transparent_mask(frame))) &&
+        sixel_encoder_gpu_kmeans(encoder) &&
+        !encoder->sixdelta_enabled && !encoder->residual_enabled &&
+        !sixel_encoder_refresh_enabled(encoder) &&
+        !encoder->fdrcs && !encoder->ormode && !encoder->output_is_png &&
+        sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
+    borrowed |= metal_input || lookup_none_readonly;
     status = sixel_encoder_set_encoder_core_format(output,
                                              pixelformat,
                                              frame_colorspace,
@@ -13501,6 +13646,7 @@ sixel_encoder_output_without_macro(
     if (!borrowed) memcpy(p, pixbuf, size);
     /* The frame stays alive until synchronous palette application returns. */
     dither->pipeline_metal_frame = metal_input ? frame : NULL;
+    dither->pipeline_readonly_pixels = lookup_none_readonly;
 
     if (sixel_encoder_is_cancel_requested(encoder) != 0) {
         goto end;
@@ -13564,6 +13710,22 @@ sixel_encoder_output_without_macro(
     if (status != SIXEL_OK) {
         goto end;
     }
+    if (lookup_none_readonly &&
+            dither->method_for_diffuse != SIXEL_DIFFUSE_NONE) {
+        if (work_rows > height)
+            work_rows = height;
+        sixel_trace_topic_message("dither_contract",
+            "LSXFP32APPLY1|backend=cpu|lookup=none|input=shared|"
+            "frame_copy_bytes=0|dither=%s|work_bytes_per_band=%"
+            SIXEL_PRI_SIZE "|width=%d|height=%d",
+            sixel_encoder_dither_diffuse_name(dither->method_for_diffuse),
+            SIXEL_PRINTF_SIZE((size_t)width * 3u * sizeof(float) * work_rows),
+            width, height);
+    } else if (lookup_none_readonly) {
+        sixel_trace_topic_message("dither_contract",
+            "LSXFP32APPLY1|backend=cpu|lookup=none|input=shared|"
+            "input_copy_bytes=0|width=%d|height=%d", width, height);
+    }
     if (encoder->palette_output != NULL && !dither->use_rgb101_palette) {
         status = sixel_encoder_capture_palette(
             encoder,
@@ -13620,6 +13782,7 @@ end:
                                               output_colorspace);
     }
     dither->pipeline_metal_frame = NULL;
+    dither->pipeline_readonly_pixels = 0;
     if (!borrowed && p != NULL) {
         sixel_allocator_free(encoder->allocator, p);
     }
@@ -14066,7 +14229,8 @@ sixel_encoder_frame_job_prepare(
                 SIXEL_PALETTE_OUTPUT_LEGACY ||
             encoder->working->space != SIXEL_COLORSPACE_SRGB ||
             (encoder->color_option != SIXEL_COLOR_OPTION_HIGHCOLOR &&
-             sixel_encoder_cluster_space(encoder) != SIXEL_COLORSPACE_SRGB));
+             sixel_encoder_cluster_space(encoder) != SIXEL_COLORSPACE_SRGB),
+            sixel_encoder_shared_masked_kmeans(encoder));
         if (SIXEL_FAILED(status)) {
             goto end;
         }
@@ -15012,7 +15176,7 @@ sixel_encoder_prepare_repair(sixel_encoder_t *encoder,
             encoder->output_color_definition ==
                 SIXEL_PALETTE_OUTPUT_DISPLAY_P3 ||
             encoder->working->space != SIXEL_COLORSPACE_SRGB ||
-            sixel_encoder_cluster_space(encoder) != SIXEL_COLORSPACE_SRGB);
+            sixel_encoder_cluster_space(encoder) != SIXEL_COLORSPACE_SRGB, 0);
         if (SIXEL_FAILED(status)) {
             goto end;
         }
@@ -15067,6 +15231,7 @@ sixel_encoder_prepare_repair(sixel_encoder_t *encoder,
     colors.target_layout = SIXEL_PIXELFORMAT_RGBFLOAT32;
     colors.target_colorspace = encoder->working->space;
     colors.gpu_policy = SIXEL_GPU_POLICY_OFF;
+    colors.allow_large_srgb_frame = 0;
     status = sixel_filter_colors_convert(&colors, context.frame, NULL);
     if (SIXEL_FAILED(status)) {
         goto end;
@@ -16552,9 +16717,8 @@ sixel_encoder_set_geometry_icc(sixel_encoder_t *encoder, int option,
         return SIXEL_OK;
     }
     encoder->clustering_icc = profile;
-    /* Stage the frame in linear sRGB float storage. The request applies
-     * the profile only to its private palette samples, never to the frame
-     * used later for lookup and error diffusion. */
+    /* Stage clustering through linear sRGB FP32. The ICC profile affects
+     * construction coordinates without modifying the application frame. */
     encoder->clustering_override =
         sixel_color_geometry(SIXEL_COLORSPACE_SRGB_LINEAR);
     /* Cached animation palettes have already finished construction.

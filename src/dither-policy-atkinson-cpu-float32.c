@@ -69,24 +69,13 @@ typedef struct sixel_dither_policy_atkinson_context_float32 {
 } sixel_dither_policy_atkinson_context_t_float32;
 
 static void
-atkinson_error_diffuse_float_float32(float *data,
-                    int pos,
-                    int depth,
-                    float error,
-                    int numerator,
-                    int denominator,
-                    int pixelformat,
-                    int channel_index)
+atkinson_error_diffuse_float_float32(float *channel, float error)
 {
-    float *channel;
     float delta;
 
-    channel = data + ((size_t)pos * (size_t)depth);
-    delta = error * ((float)numerator / (float)denominator);
+    delta = error * (1.0f / 8.0f);
     *channel += delta;
     /* Limiting happens once before lookup, after all incoming taps. */
-    (void)pixelformat;
-    (void)channel_index;
 }
 
 static void
@@ -111,105 +100,42 @@ atkinson_sixel_dither_scanline_params_fixed_float32(int serpentine,
     }
 }
 
-/*
- * Atkinson's kernel spreads the error within a 3x3 neighborhood using
- * symmetric 1/8 weights.  The float variant mirrors the integer version
- * but keeps the higher precision samples intact.
- */
 static void
-atkinson_diffuse_atkinson_float_float32(float *data,
-                       int width,
-                       int height,
-                       int x,
-                       int y,
-                       int depth,
-                       float error,
-                       int direction,
-                       int pixelformat,
-                       int channel_index)
+atkinson_diffuse_atkinson_float_float32(float *row, float *next,
+    float *second, int width, int x, int depth, float error, int step)
 {
-    int pos;
-    int sign;
-    int row;
+    int ahead, farther, behind;
 
-    pos = y * width + x;
-    sign = direction >= 0 ? 1 : -1;
+    ahead = x + step;
+    farther = x + 2 * step;
+    behind = x - step;
 
-    if (x + sign >= 0 && x + sign < width) {
-        atkinson_error_diffuse_float_float32(data,
-                            pos + sign,
-                            depth,
-                            error,
-                            1,
-                            8,
-                            pixelformat,
-                            channel_index);
+    /* Round each of the six taps into its destination in CPU scan order. */
+    if (ahead >= 0 && ahead < width)
+        atkinson_error_diffuse_float_float32(row + (size_t)ahead * depth,
+                                               error);
+    if (farther >= 0 && farther < width)
+        atkinson_error_diffuse_float_float32(row + (size_t)farther * depth,
+                                               error);
+    if (next != NULL) {
+        if (behind >= 0 && behind < width)
+            atkinson_error_diffuse_float_float32(
+                next + (size_t)behind * depth, error);
+        atkinson_error_diffuse_float_float32(next + (size_t)x * depth, error);
+        if (ahead >= 0 && ahead < width)
+            atkinson_error_diffuse_float_float32(
+                next + (size_t)ahead * depth, error);
     }
-    if (x + sign * 2 >= 0 && x + sign * 2 < width) {
-        atkinson_error_diffuse_float_float32(data,
-                            pos + sign * 2,
-                            depth,
-                            error,
-                            1,
-                            8,
-                            pixelformat,
-                            channel_index);
-    }
-    if (y < height - 1) {
-        row = pos + width;
-        if (x - sign >= 0 && x - sign < width) {
-            atkinson_error_diffuse_float_float32(data,
-                                row - sign,
-                                depth,
-                                error,
-                                1,
-                                8,
-                                pixelformat,
-                                channel_index);
-        }
-        atkinson_error_diffuse_float_float32(data,
-                            row,
-                            depth,
-                            error,
-                            1,
-                            8,
-                            pixelformat,
-                            channel_index);
-        if (x + sign >= 0 && x + sign < width) {
-            atkinson_error_diffuse_float_float32(data,
-                                row + sign,
-                                depth,
-                                error,
-                                1,
-                                8,
-                                pixelformat,
-                                channel_index);
-        }
-    }
-    if (y < height - 2) {
-        atkinson_error_diffuse_float_float32(data,
-                            pos + width * 2,
-                            depth,
-                            error,
-                            1,
-                            8,
-                            pixelformat,
-                            channel_index);
-    }
+    if (second != NULL)
+        atkinson_error_diffuse_float_float32(second + (size_t)x * depth,
+                                               error);
 }
-
-/*
- * Shared helper that applies a row of diffusion weights to neighbors on the
- * current or subsequent scanlines.  Each caller provides the offset table and
- * numerator/denominator pairs so the classic kernels can be described using a
- * compact table instead of open-coded loops.
- */
 
 static SIXELSTATUS
 sixel_dither_apply_atkinson_float32(
     sixel_dither_t *dither,
-    sixel_dither_policy_atkinson_context_t_float32 *context
-    )
+    sixel_dither_policy_atkinson_context_t_float32 *context,
+    float *rows)
 {
     int lookup_hint;
     SIXELSTATUS status;
@@ -228,8 +154,8 @@ sixel_dither_apply_atkinson_float32(
     int x;
     float const *target_offset;
     int pos;
-    size_t base;
-    float *source_pixel;
+    size_t row_samples;
+    float *row, *next, *second, *source_pixel;
     float working_float[SIXEL_MAX_CHANNELS] = { 0.0f };
     int color_index;
     int output_index;
@@ -296,8 +222,36 @@ sixel_dither_apply_atkinson_float32(
         have_palette_float = 0;
     }
 
+    row_samples = (size_t)context->width * (size_t)context->depth;
+    if (rows != NULL) {
+        status = sixel_dither_readonly_load(rows, data,
+            (size_t)context->width * (context->height > 1 ? 2u : 1u),
+            dither->icc_workspace);
+        if (SIXEL_FAILED(status))
+            return status;
+    }
     lookup_hint = -1;
     for (y = 0; y < context->height; ++y) {
+        if (rows != NULL) {
+            row = rows + (size_t)(y % 3) * row_samples;
+            next = y + 1 < context->height
+                ? rows + (size_t)((y + 1) % 3) * row_samples : NULL;
+            second = NULL;
+            /* The two closer rows already hold earlier rounded taps.
+             * Load row y+2 before it receives its first correction. */
+            if (y < context->height - 2) {
+                second = rows + (size_t)((y + 2) % 3) * row_samples;
+                status = sixel_dither_readonly_load(second,
+                    data + (size_t)(y + 2) * row_samples,
+                    (size_t)context->width, dither->icc_workspace);
+                if (SIXEL_FAILED(status))
+                    return status;
+            }
+        } else {
+            row = data + (size_t)y * row_samples;
+            next = y + 1 < context->height ? row + row_samples : NULL;
+            second = y < context->height - 2 ? row + 2u * row_samples : NULL;
+        }
         absolute_y = context->band_origin + y;
         atkinson_sixel_dither_scanline_params_fixed_float32(
             serpentine, absolute_y, context->width,
@@ -306,7 +260,6 @@ sixel_dither_apply_atkinson_float32(
             pos = y * context->width + x;
             target_offset = sixel_dither_target_offset_at(
                 dither, x, absolute_y, context->width);
-            base = (size_t)pos * (size_t)context->depth;
             is_transparent = 0;
             if (use_transparent_fence && absolute_y >= 0) {
                 absolute_index = (size_t)absolute_y
@@ -324,7 +277,7 @@ sixel_dither_apply_atkinson_float32(
                 continue;
             }
 
-            source_pixel = data + base;
+            source_pixel = row + (size_t)x * (size_t)context->depth;
             for (n = 0; n < context->depth; ++n) {
                 working_float[n] = source_pixel[n];
             }
@@ -393,16 +346,10 @@ sixel_dither_apply_atkinson_float32(
                     error += target_offset[n];
                 }
                 source_pixel[n] = palette_value_float;
-                atkinson_diffuse_atkinson_float_float32(data + (size_t)n,
-                          context->width,
-                          context->height,
-                          x,
-                          y,
-                          context->depth,
-                          error,
-                          direction,
-                          context->pixelformat,
-                          n);
+                atkinson_diffuse_atkinson_float_float32(row + n,
+                    next != NULL ? next + n : NULL,
+                    second != NULL ? second + n : NULL, context->width, x,
+                    context->depth, error, direction);
             }
         }
         if (absolute_y >= context->output_start) {
@@ -599,13 +546,16 @@ sixel_dither_policy_atkinson_build_context_float32(
 }
 
 static SIXELSTATUS
-sixel_dither_policy_atkinson_apply_float32(
+sixel_dither_policy_atkinson_apply_float32_impl(
     sixel_dither_policy_interface_t *policy,
-    sixel_dither_policy_apply_request_t const *request)
+    sixel_dither_policy_apply_request_t const *request,
+    int readonly)
 {
     SIXELSTATUS status;
     sixel_dither_policy_effective_t effective;
     sixel_dither_policy_atkinson_context_t_float32 context;
+    float *rows;
+    size_t row_bytes, row_count;
 
     status = SIXEL_FALSE;
     memset(&effective, 0, sizeof(effective));
@@ -626,18 +576,53 @@ sixel_dither_policy_atkinson_apply_float32(
     if (effective.dither == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    status = sixel_dither_clamp_init(
-        &context.clamp, context.pixels_float, context.width, context.height,
-        context.depth, context.pixelformat, effective.dither->clamp_policy,
-        effective.dither->clamp_threshold, effective.dither->allocator);
-    if (SIXEL_FAILED(status)) {
-        return status;
+    rows = NULL;
+    if (readonly) {
+        status = sixel_dither_clamp_init_borrowed(
+            &context.clamp, context.pixels_float, context.width,
+            context.height, context.depth, context.pixelformat,
+            effective.dither->clamp_policy, effective.dither->clamp_threshold,
+            effective.dither->icc_workspace);
+        if (SIXEL_FAILED(status))
+            return status;
+        row_bytes = (size_t)context.width * context.depth * sizeof(float);
+        row_count = context.height < 3 ? (size_t)context.height : 3u;
+        rows = sixel_allocator_malloc(effective.dither->allocator,
+                                     row_count * row_bytes);
+        if (rows == NULL) {
+            sixel_dither_clamp_finish(&context.clamp);
+            return SIXEL_BAD_ALLOCATION;
+        }
+    } else {
+        status = sixel_dither_clamp_init(
+            &context.clamp, context.pixels_float, context.width,
+            context.height, context.depth, context.pixelformat,
+            effective.dither->clamp_policy, effective.dither->clamp_threshold,
+            effective.dither->allocator);
+        if (SIXEL_FAILED(status))
+            return status;
     }
-    status = sixel_dither_apply_atkinson_float32(
-        effective.dither,
-        &context);
+    status = sixel_dither_apply_atkinson_float32(effective.dither, &context,
+                                                 rows);
+    sixel_allocator_free(effective.dither->allocator, rows);
     sixel_dither_clamp_finish(&context.clamp);
     return status;
+}
+
+SIXELSTATUS
+sixel_dither_policy_atkinson_float32_apply_readonly(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_atkinson_apply_float32_impl(policy, request, 1);
+}
+
+static SIXELSTATUS
+sixel_dither_policy_atkinson_apply_float32(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_atkinson_apply_float32_impl(policy, request, 0);
 }
 
 static sixel_dither_policy_supports_parallel_result_t

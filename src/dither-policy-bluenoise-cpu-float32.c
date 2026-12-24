@@ -330,6 +330,9 @@ sixel_dither_apply_bluenoise_float32(sixel_dither_t *dither,
     float gradient_weight;
     float jitter_scale;
     float noise;
+    float transformed[3];
+    float const *source;
+    SIXELSTATUS transform_status;
     float val;
     float lookup_pixel_float[SIXEL_MAX_CHANNELS];
     float retained[3];
@@ -429,11 +432,20 @@ sixel_dither_apply_bluenoise_float32(sixel_dither_t *dither,
                     bluenoise_conf.gradient_factor);
             }
 
+            source = context->pixels_float + pos * context->depth;
+            if (dither->icc_workspace != NULL &&
+                    dither->icc_workspace->readonly_source) {
+                transform_status = sixel_dither_readonly_load(transformed,
+                    source, 1u, dither->icc_workspace);
+                if (SIXEL_FAILED(transform_status))
+                    return transform_status;
+                source = transformed;
+            }
             for (d = 0; d < context->depth; ++d) {
                 noise = sixel_dither_bluenoise_noise_float32(&bluenoise_conf,
                     x, absolute_y, d)
                     * gradient_weight;
-                val = context->pixels_float[pos * context->depth + d]
+                val = source[d]
                     + noise * jitter_scale;
                 /* Positional bias has no error-feedback limiter. Keep
                  * extended source coordinates and the unrounded query. */

@@ -6,13 +6,49 @@ struct KFGeometry {
     uint width, stride, columns, pixels, samples, colors, minimum;
     float threshold;
     uint byte_input, linear, first, entries, build_groups, small_build_groups;
-    uint oversplit;
+    uint oversplit, binbits, cover_histogram;
 };
 
 struct KFCell {
     atomic_uint sum[6];
     atomic_uint count;
 };
+
+static void kf_add_bin(device KFCell &cell, ulong3 sums, uint count)
+{
+    // Q40 moments fit in 56 bits. Add the carry to the high word; no
+    // consumer reads either word until the histogram dispatch completes.
+    for (uint j = 0; j < 3; ++j) {
+        uint low = uint(sums[j]);
+        uint old = atomic_fetch_add_explicit(&cell.sum[2u * j], low,
+                                              memory_order_relaxed);
+        uint high = uint(sums[j] >> 32u) + uint(old > UINT_MAX - low);
+        atomic_fetch_add_explicit(&cell.sum[2u * j + 1u], high,
+                                  memory_order_relaxed);
+    }
+    atomic_fetch_add_explicit(&cell.count, count, memory_order_relaxed);
+}
+
+static bool kf_sample(device const uchar *rgb, uint i,
+    constant KFGeometry &g, constant float *decode,
+    device const float4 *table, constant srgb_repair_entry *exact,
+    device State &state, device atomic_uint *repair, thread float3 &color)
+{
+    uint pixel = ((i / g.columns) * g.width + i % g.columns) * g.stride;
+    bool miss;
+    color = resident_grid_color(rgb, pixel, g.byte_input, g.linear,
+        g.first, g.entries, decode, table, exact, repair, miss);
+    if (miss || !all(isfinite(color)) || any(color < 0) || any(color > 1)) {
+        atomic_fetch_or_explicit(&state.failed, miss ? 2u : 1u,
+                                 memory_order_relaxed);
+        return false;
+    }
+    if (any(float3(ulong3(color * 0x1p40f)) * 0x1p-40f != color)) {
+        atomic_fetch_or_explicit(&state.failed, 1u, memory_order_relaxed);
+        return false;
+    }
+    return true;
+}
 
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_histogram(device const uchar *rgb KF(10),
@@ -23,42 +59,20 @@ kernel void kf_histogram(device const uchar *rgb KF(10),
 {
     if (i >= g.samples)
         return;
-    uint pixel = ((i / g.columns) * g.width + i % g.columns) * g.stride;
-    bool miss;
-    float3 c = resident_grid_color(rgb, pixel, g.byte_input, g.linear, g.first, g.entries,
-                        decode, table, exact, repair, miss);
-    if (miss || !all(isfinite(c)) || any(c < 0) || any(c > 1)) {
-        atomic_fetch_or_explicit(&state.failed, miss ? 2u : 1u,
-                                 memory_order_relaxed);
-        return;
-    }
-    uint3 b = min(uint3(c * 32.0f), uint3(31));
-    uint key = (b.x << 10) | (b.y << 5) | b.z;
-    // Q40 sums preserve each admitted input exactly and stay below 2^56.
-    // Separate atomic low and high words are read only after this pass.
-    for (uint j = 0; j < 3; ++j) {
-        ulong q = ulong(c[j] * 0x1p40f);
-        if (float(q) * 0x1p-40f != c[j]) {
-            atomic_fetch_or_explicit(&state.failed, 1u, memory_order_relaxed);
-            return;
-        }
-        uint low = uint(q);
-        uint old = atomic_fetch_add_explicit(&hist[key].sum[2 * j], low,
-                                              memory_order_relaxed);
-        uint high = uint(q >> 32) + uint(old > UINT_MAX - low);
-        atomic_fetch_add_explicit(&hist[key].sum[2 * j + 1], high,
-                                  memory_order_relaxed);
-    }
-    atomic_fetch_add_explicit(&hist[key].count, 1u, memory_order_relaxed);
+    float3 c;
+    if (kf_sample(rgb, i, g, decode, table, exact, state, repair, c))
+        kf_add_bin(hist[km_bin_key(c, g.binbits)], ulong3(c * 0x1p40f), 1u);
 }
 
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_count(device const uint *hist KF(11),
-    device uint *offset KF(12), KF_ID)
+    device uint *offset KF(12), constant KFGeometry &g KF(22), KF_ID)
 {
+    // Use the same contiguous key blocks for counting and ordered compaction.
+    uint block = (1u << (3u * g.binbits)) / 256u;
     uint n = 0;
-    for (uint j = 0; j < 128; ++j)
-        n += hist[7 * (128 * i + j) + 6] != 0;
+    for (uint j = 0; j < block; ++j)
+        n += hist[7 * (block * i + j) + 6] != 0;
     offset[i] = n;
 }
 
@@ -91,13 +105,15 @@ kernel void kf_prefix(device uint *offset KF(12), device Params &p KF(9),
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_compact(device const uint *hist KF(11),
     device const uint *offset KF(12), device packed_float3 *pts KF(0),
-    device float *w KF(1), constant Params &p KF(9), KF_ID)
+    device float *w KF(1), constant Params &p KF(9),
+    constant KFGeometry &g KF(22), KF_ID)
 {
     if (!p.points)
         return;
     uint out = offset[i];
-    for (uint j = 0; j < 128; ++j) {
-        device const uint *cell = hist + 7 * (128 * i + j);
+    uint block = (1u << (3u * g.binbits)) / 256u;
+    for (uint j = 0; j < block; ++j) {
+        device const uint *cell = hist + 7 * (block * i + j);
         uint mass = cell[6];
         if (!mass)
             continue;
@@ -153,69 +169,130 @@ kernel void kf_axis(device const Moment *part KF(14), device float4 *v KF(15),
     }
     v[0] = float4(a, m.s.w);
 }
-struct Key {
-    float proj;
-    uint idx;
-};
-bool less_key(Key a, Key b)
-{
-    return a.proj < b.proj || (a.proj == b.proj && a.idx < b.idx);
-}
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_tiles(device const packed_float3 *pts KF(0),
-                  device const float4 *v KF(15), device Key *out KF(17),
+                  device const float4 *v KF(15), device KMKey *out KF(17),
                   constant Params &p KF(9), KF_ID,
                   uint t [[thread_index_in_threadgroup]])
 {
-    threadgroup Key a[128];
-    Key k = {INFINITY, i};
+    threadgroup KMKey a[128];
+    KMKey k = {INFINITY, i};
     if (i < p.points)
         k.proj = dot(float3(pts[i]), v[0].xyz);
-    a[t] = k;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint n = 2; n <= 128; n *= 2)
-        for (uint h = n / 2; h; h /= 2) {
-            uint u = t ^ h;
-            if (t < u && less_key(a[u], a[t]) != bool(t & n)) {
-                Key tmp = a[t];
-                a[t] = a[u];
-                a[u] = tmp;
-            }
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-        }
+    km_sort_tile(a, k, t);
     out[i] = a[t];
+}
+
+// Wide bins sort one key per sample instead of allocating 2^(3 * bits)
+// cells. Up to 24 key bits are represented exactly by the FP32 sort key.
+/* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
+kernel void kf_sparse_tiles(device const uchar *rgb KF(10),
+    device KMKey *out KF(17), constant KFGeometry &g KF(22),
+    constant float *decode KF(23), device const float4 *table KF(19),
+    constant srgb_repair_entry *exact KF(20), device State &state KF(7),
+    device atomic_uint *repair KF(25), device packed_float3 *samples KF(30),
+    KF_ID,
+    uint t [[thread_index_in_threadgroup]])
+{
+    threadgroup KMKey a[128];
+    KMKey key = {INFINITY, i};
+    float3 c;
+    if (i < g.samples &&
+            kf_sample(rgb, i, g, decode, table, exact, state, repair, c)) {
+        key.proj = float(km_bin_key(c, g.binbits));
+        samples[i] = packed_float3(c);
+    }
+    km_sort_tile(a, key, t);
+    out[i] = a[t];
+}
+
+/* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
+kernel void kf_sparse_init(device Params &p KF(9),
+    constant KFGeometry &g KF(22))
+{
+    p.points = g.samples;
 }
 // Merge adjacent sorted runs by binary-searching each key's other run.
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
-kernel void kf_merge_keys(device Key *out KF(16), device const Key *in KF(17),
-                       constant Params &p KF(9), constant uint &n KF(24), KF_ID)
+kernel void kf_merge_keys(device KMKey *out KF(16),
+    device const KMKey *in KF(17), constant Params &p KF(9),
+    constant uint &n KF(24), KF_ID)
 {
     if (i >= p.points)
         return;
-    uint base = (i / n) * n, other = base ^ n, lo = other,
-         hi = min(other + n, p.points);
-    Key key = in[i];
-    while (lo < hi) {
-        uint mid = (lo + hi) / 2;
-        if (less_key(in[mid], key))
-            lo = mid + 1;
-        else
-            hi = mid;
+    km_merge_key(out, in, p.points, n, i);
+}
+
+/* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
+kernel void kf_sparse_count(device const KMKey *keys KF(17),
+    device uint *offset KF(12), constant KFGeometry &g KF(22), KF_ID)
+{
+    uint end = g.samples * (i + 1u) / 256u;
+    uint count = 0;
+    for (uint j = g.samples * i / 256u; j < end; ++j)
+        count += km_bin_start(keys, j);
+    offset[i] = count;
+}
+
+/* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
+kernel void kf_sparse_compact(device const KMKey *keys KF(17),
+    device const uint *offset KF(12), device packed_float3 *pts KF(0),
+    device float *w KF(1), constant Params &p KF(9),
+    constant KFGeometry &g KF(22), device KFCell *cover KF(11),
+    device const packed_float3 *samples KF(30), KF_ID)
+{
+    if (!p.points)
+        return;
+    uint out = offset[i];
+    uint end = g.samples * (i + 1u) / 256u;
+    for (uint j = g.samples * i / 256u; j < end; ++j) {
+        if (!km_bin_start(keys, j))
+            continue;
+        // The lane owning the start also consumes the tail of a bin that
+        // crosses a block boundary. Compaction follows ascending key order.
+        uint next;
+        ulong3 sums = km_bin_moments(keys, samples, g.samples, j,
+                                     0x1p40f, next);
+        uint mass = next - j;
+        w[out] = float(mass);
+        pts[out++] = packed_float3(float3(sums) / (float(mass) * 0x1p40f));
+        if (g.cover_histogram) {
+            uint bits = g.binbits;
+            uint key = uint(keys[j].proj);
+            uint3 b = uint3(key >> (2u * bits), key >> bits, key);
+            b = (b & ((1u << bits) - 1u)) >> (bits - 4u);
+            kf_add_bin(cover[(b.x << 8u) | (b.y << 4u) | b.z], sums, mass);
+        }
+        j = next - 1u;
     }
-    out[min(base, other) + (i - base) + (lo - other)] = key;
 }
 /* Accel: KMEANS-RESIDENT-FLOAT32 metal-fp32 */
 kernel void kf_seed(device const packed_float3 *pts KF(0),
                  device const float *w KF(1),
                  device packed_float3 *centers KF(2),
-                 device const Key *keys KF(17), device const float4 *v KF(15),
-                 constant Params &p KF(9), KF_ID)
+                 device const KMKey *keys KF(17), device const float4 *v KF(15),
+                 constant Params &p KF(9), device State &state KF(7),
+                 constant uint2 &restart KF(24))
 {
+    if (!p.points || atomic_load_explicit(&state.failed, memory_order_relaxed))
+        return;
+    state.done = state.iterations = state.repairs = 0;
+    state.delta = 0;
     uint cursor = 0;
     float cumulative = 0;
+    uint rng = restart.y;
     for (uint c = 0; c < p.centers; ++c) {
         float4 sum = 0;
         float end = v[0].w * (c + 1) / p.centers;
+        if (restart.x != 0u && c + 1u < p.centers) {
+            // Shift internal PCA bucket boundaries by less than half a
+            // bucket so they stay ordered and still cover every sample.
+            rng ^= rng << 13u;
+            rng ^= rng >> 17u;
+            rng ^= rng << 5u;
+            float jitter = float(rng >> 8u) * 0x1p-24f - 0.5f;
+            end += (0.75f * jitter) * (v[0].w / float(p.centers));
+        }
         while (cursor < p.points && cumulative < end) {
             uint j = keys[cursor++].idx;
             sum += float4(float3(pts[j]), 1) * w[j];
@@ -224,5 +301,91 @@ kernel void kf_seed(device const packed_float3 *pts KF(0),
         float3 mean =
             sum.w > 0 ? sum.xyz / sum.w : float3(pts[keys[cursor - 1].idx]);
         centers[c] = mean;
+    }
+}
+
+struct KFBest {
+    float first, score;
+    uint completed, index, iterations, repairs, save;
+};
+
+/* Accel: KMEANS-RESIDENT-OBJECTIVE metal-fp32 */
+kernel void kf_rescore(device State &state KF(7), constant Params &p KF(9))
+{
+    // Reuse Lloyd assignment with the converged centers and the last
+    // membership, which preserves the current owner on exact ties.
+    state.done = !p.points ||
+        atomic_load_explicit(&state.failed, memory_order_relaxed) != 0;
+}
+
+/* Accel: KMEANS-RESIDENT-OBJECTIVE metal-fp32 */
+kernel void kf_score_tiles(device const float *distances KF(4),
+    device float *scores KF(14), constant Params &p KF(9),
+    device const State &state KF(7), KF_ID)
+{
+    if (state.done || i >= (p.points + 63u) / 64u)
+        return;
+    float sum = 0;
+    for (uint j = i * 64u; j < min((i + 1u) * 64u, p.points); ++j)
+        sum += distances[j];
+    scores[i] = sum;
+}
+
+/* Accel: KMEANS-RESIDENT-OBJECTIVE metal-fp32 */
+kernel void kf_score(device const float *scores KF(14), device KFBest &best KF(28),
+    device State &state KF(7), constant Params &p KF(9),
+    constant uint2 &restart KF(24))
+{
+    best.save = 0;
+    if (state.done || atomic_load_explicit(&state.failed, memory_order_relaxed))
+        return;
+    float score = 0;
+    for (uint i = 0; i < (p.points + 63u) / 64u; ++i)
+        score += scores[i];
+    if (!isfinite(score)) {
+        atomic_store_explicit(&state.failed, 1u, memory_order_relaxed);
+        return;
+    }
+    if (best.completed == 0)
+        best.first = score;
+    // Strict comparison preserves the earliest restart on a tie.
+    if (best.completed++ == 0 || score < best.score) {
+        best.score = score;
+        best.index = restart.x;
+        best.iterations = state.iterations;
+        best.repairs = state.repairs;
+        best.save = 1;
+    }
+}
+
+/* Accel: KMEANS-RESIDENT-OBJECTIVE metal-fp32 */
+kernel void kf_save(device const KFBest &best KF(28), constant Params &p KF(9),
+    device const packed_float3 *centers KF(2), device packed_float3 *kept KF(29),
+    device const uint *members KF(3), device uint *owners KF(16), KF_ID)
+{
+    if (best.save) {
+        if (i < p.centers)
+            kept[i] = centers[i];
+        if (i < p.points)
+            owners[i] = members[i];
+    }
+}
+
+/* Accel: KMEANS-RESIDENT-OBJECTIVE metal-fp32 */
+kernel void kf_restore(device const KFBest &best KF(28), constant Params &p KF(9),
+    device packed_float3 *centers KF(2), device const packed_float3 *kept KF(29),
+    device uint *members KF(3), device const uint *owners KF(16),
+    device State &state KF(7), KF_ID)
+{
+    if (!best.completed)
+        return;
+    if (i < p.centers)
+        centers[i] = kept[i];
+    if (i < p.points)
+        members[i] = owners[i];
+    if (i == 0) {
+        state.iterations = best.iterations;
+        state.repairs = best.repairs;
+        state.done = 1;
     }
 }

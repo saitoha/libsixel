@@ -33,6 +33,7 @@
 #include <sixel.h>
 
 #include "palette-bin-histogram.h"
+#include "palette.h"
 #include "options.h"
 #include "loader-common.h"
 #include "palette-common-snap.h"
@@ -90,6 +91,8 @@ sixel_palette_bin_histogram_clear(
         return;
     }
     histogram->entries = NULL;
+    histogram->reference_occupied = NULL;
+    histogram->reference_mask = 0u;
     histogram->capacity = 0u;
     histogram->mask = 0u;
     histogram->size = 0u;
@@ -127,6 +130,18 @@ sixel_palette_bin_recommended_capacity(size_t expected)
     }
 
     return capacity;
+}
+
+size_t
+sixel_palette_bin_histogram_entry_limit(void)
+{
+    size_t max_slots, capacity;
+
+    max_slots = SIXEL_ALLOCATE_BYTES_MAX / sizeof(sixel_palette_bin_entry_t);
+    capacity = 8u;
+    while (capacity <= max_slots / 2u)
+        capacity *= 2u;
+    return capacity * 7u / 10u;
 }
 
 static int
@@ -189,6 +204,36 @@ sixel_palette_bin_histogram_init(
     return SIXEL_OK;
 }
 
+SIXELSTATUS
+sixel_palette_bin_histogram_init_sparse(
+    sixel_palette_bin_histogram_t *histogram,
+    size_t expected_entries, unsigned int bits_per_axis,
+    sixel_allocator_t *allocator)
+{
+    SIXELSTATUS status;
+    unsigned int reference_capacity;
+    size_t initial_entries;
+
+    initial_entries = expected_entries < 4096u ? expected_entries : 4096u;
+    status = sixel_palette_bin_histogram_init(histogram, initial_entries,
+                                             bits_per_axis, allocator);
+    if (SIXEL_FAILED(status))
+        return status;
+
+    /* One bit per legacy slot is enough to replay its linear probing.
+     * The FP64 moments only occupy the growing physical hash table. */
+    reference_capacity = sixel_palette_bin_recommended_capacity(
+        expected_entries);
+    histogram->reference_occupied = sixel_allocator_calloc(allocator, 1u,
+        reference_capacity / 8u);
+    if (histogram->reference_occupied == NULL) {
+        sixel_palette_bin_histogram_dispose(histogram, allocator);
+        return SIXEL_BAD_ALLOCATION;
+    }
+    histogram->reference_mask = reference_capacity - 1u;
+    return SIXEL_OK;
+}
+
 void
 sixel_palette_bin_histogram_dispose(
     sixel_palette_bin_histogram_t *histogram,
@@ -200,6 +245,8 @@ sixel_palette_bin_histogram_dispose(
     if (histogram->entries != NULL) {
         sixel_allocator_free(allocator, histogram->entries);
     }
+    if (histogram->reference_occupied != NULL)
+        sixel_allocator_free(allocator, histogram->reference_occupied);
     sixel_palette_bin_histogram_clear(histogram);
 }
 
@@ -264,6 +311,168 @@ sixel_palette_bin_histogram_grow(
     return SIXEL_OK;
 }
 
+/* Only the first positive contribution claims a reference slot. Growing the
+ * physical table copies that slot along with the unchanged FP64 moments. */
+static void
+sixel_palette_bin_record_entry(sixel_palette_bin_histogram_t *histogram,
+    sixel_palette_bin_entry_t *entry, uint32_t key)
+{
+    unsigned char *occupied;
+    unsigned int slot;
+
+    entry->key = key;
+    ++histogram->size;
+    occupied = histogram->reference_occupied;
+    if (occupied == NULL)
+        return;
+
+    slot = sixel_palette_bin_hash_u32(key) & histogram->reference_mask;
+    while ((occupied[slot >> 3] & (1u << (slot & 7u))) != 0u)
+        slot = (slot + 1u) & histogram->reference_mask;
+    occupied[slot >> 3] |= (unsigned char)(1u << (slot & 7u));
+    entry->reference_slot = slot;
+}
+
+void
+sixel_palette_bin_histogram_insert_moments(
+    sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
+    double const sum[3])
+{
+    unsigned int slot;
+    sixel_palette_bin_entry_t *entry;
+
+    slot = sixel_palette_bin_hash_u32(key) & histogram->mask;
+    while (histogram->entries[slot].weight != 0.0)
+        slot = (slot + 1u) & histogram->mask;
+    entry = histogram->entries + slot;
+    sixel_palette_bin_record_entry(histogram, entry, key);
+    entry->weight = weight;
+    memcpy(entry->sum, sum, sizeof(entry->sum));
+}
+
+/* Keep the reference CPU loop's per-contribution lookup inline. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline sixel_palette_bin_entry_t *
+sixel_palette_bin_find_entry(sixel_palette_bin_histogram_t *histogram,
+                             uint32_t key)
+{
+    unsigned int slot;
+
+    slot = sixel_palette_bin_hash_u32(key) & histogram->mask;
+    while (histogram->entries[slot].weight != 0.0 &&
+            histogram->entries[slot].key != key)
+        slot = (slot + 1u) & histogram->mask;
+    return histogram->entries + slot;
+}
+
+sixel_palette_bin_entry_t *
+sixel_palette_bin_histogram_entry(sixel_palette_bin_histogram_t *histogram,
+                                  uint32_t key)
+{
+    return sixel_palette_bin_find_entry(histogram, key);
+}
+
+sixel_palette_bin_entry_t *
+sixel_palette_bin_histogram_claim(sixel_palette_bin_histogram_t *histogram,
+    uint32_t key, sixel_allocator_t *allocator, int *inserted)
+{
+    sixel_palette_bin_entry_t *entry;
+    unsigned int capacity;
+
+    entry = sixel_palette_bin_find_entry(histogram, key);
+    *inserted = entry->weight == 0.0;
+    if (!*inserted)
+        return entry;
+
+    capacity = histogram->capacity;
+    if (SIXEL_FAILED(sixel_palette_bin_histogram_reserve_next(histogram,
+                                                              allocator)))
+        return NULL;
+    if (capacity != histogram->capacity)
+        entry = sixel_palette_bin_find_entry(histogram, key);
+    sixel_palette_bin_record_entry(histogram, entry, key);
+    /* Keep a new slot occupied until Metal writes the actual weight. */
+    entry->weight = 1.0;
+    return entry;
+}
+
+#if defined(HAVE_METAL) && defined(__clang__)
+/* Keep the CPU reference and the contraction probe on the same compiled
+ * update, even when their callers are optimized together. */
+__attribute__((noinline))
+#endif
+void
+sixel_palette_bin_histogram_add_bounded(
+    sixel_palette_bin_histogram_t *histogram,
+    uint32_t key,
+    double weight,
+    double const sample[3])
+{
+    sixel_palette_bin_entry_t *entry;
+    double *sum;
+
+    entry = sixel_palette_bin_find_entry(histogram, key);
+    if (entry->weight == 0.0)
+        sixel_palette_bin_record_entry(histogram, entry, key);
+    entry->weight += weight;
+    sum = entry->sum;
+    sum[0] += sample[0] * weight;
+    sum[1] += sample[1] * weight;
+    sum[2] += sample[2] * weight;
+}
+
+#if defined(HAVE_METAL)
+int
+sixel_palette_bin_histogram_fma_mask(void)
+{
+#if defined(__clang__) && !defined(__FAST_MATH__)
+    sixel_palette_bin_entry_t entry;
+    sixel_palette_bin_histogram_t histogram;
+    volatile double operands[] = {0x1.ffffffcp-2, 0x1.0000002p-1, 0x1.8p-54};
+    double sample[3], weight;
+    unsigned int c, mask;
+
+    /* The exact product lies halfway below 1/4. A separate product rounds
+     * to 1/4, making the final add round up at its halfway point. Fusing
+     * the product and sum leaves the result one binary64 step lower. */
+    entry.key = 0u;
+    entry.weight = 1.0;
+    memset(&histogram, 0, sizeof(histogram));
+    histogram.entries = &entry;
+    histogram.capacity = histogram.size = 1u;
+    for (c = 0u; c < 3u; ++c) {
+        sample[c] = operands[0];
+        entry.sum[c] = operands[2];
+    }
+    weight = operands[1];
+    sixel_palette_bin_histogram_add_bounded(&histogram, 0u, weight, sample);
+    mask = 0u;
+    for (c = 0u; c < 3u; ++c) {
+        if (entry.sum[c] == 0x1.0000000000001p-2)
+            mask |= 1u << c;
+        else if (entry.sum[c] != 0x1.0000000000002p-2)
+            return -1;
+    }
+    return (int)mask;
+#else
+    return -1;
+#endif
+}
+#endif
+
+SIXELSTATUS
+sixel_palette_bin_histogram_reserve_next(
+    sixel_palette_bin_histogram_t *histogram, sixel_allocator_t *allocator)
+{
+    if ((size_t)(histogram->size + 1u) * 10u >
+            (size_t)histogram->capacity * 7u) {
+        return sixel_palette_bin_histogram_grow(histogram, allocator);
+    }
+    return SIXEL_OK;
+}
+
 static SIXELSTATUS
 sixel_palette_bin_histogram_add(
     sixel_palette_bin_histogram_t *histogram,
@@ -273,12 +482,7 @@ sixel_palette_bin_histogram_add(
     sixel_allocator_t *allocator)
 {
     SIXELSTATUS status;
-    unsigned int slot;
-    double *sum;
 
-    status = SIXEL_OK;
-    slot = 0u;
-    sum = NULL;
     if (histogram == NULL || histogram->entries == NULL ||
             sample == NULL || allocator == NULL) {
         return SIXEL_BAD_ARGUMENT;
@@ -287,29 +491,10 @@ sixel_palette_bin_histogram_add(
         return SIXEL_OK;
     }
 
-    if ((size_t)(histogram->size + 1u) * 10u >
-            (size_t)histogram->capacity * 7u) {
-        status = sixel_palette_bin_histogram_grow(histogram, allocator);
-        if (SIXEL_FAILED(status)) {
-            return status;
-        }
-    }
-
-    slot = sixel_palette_bin_hash_u32(key) & histogram->mask;
-    while (histogram->entries[slot].weight != 0.0 &&
-            histogram->entries[slot].key != key) {
-        slot = (slot + 1u) & histogram->mask;
-    }
-    if (histogram->entries[slot].weight == 0.0) {
-        histogram->entries[slot].key = key;
-        histogram->size += 1u;
-    }
-    histogram->entries[slot].weight += weight;
-    sum = histogram->entries[slot].sum;
-    sum[0] += sample[0] * weight;
-    sum[1] += sample[1] * weight;
-    sum[2] += sample[2] * weight;
-
+    status = sixel_palette_bin_histogram_reserve_next(histogram, allocator);
+    if (SIXEL_FAILED(status))
+        return status;
+    sixel_palette_bin_histogram_add_bounded(histogram, key, weight, sample);
     return SIXEL_OK;
 }
 
@@ -342,51 +527,66 @@ sixel_palette_bin_expand_bounds(
     void const *samples,
     unsigned int sample_count,
     int input_is_float32,
+    unsigned char const *mask,
+    sixel_palette_icc_samples_t const *icc,
     double scale[3],
     double offset[3])
 {
-    double lower;
-    double upper;
-    double minimum;
-    double maximum;
+    double lower[3];
+    double upper[3];
+    double minimum[3];
+    double maximum[3];
     double value;
+    float converted[3];
+    sixel_palette_icc_sample_cache_t icc_cache;
+    SIXELSTATUS status;
     unsigned int channel;
     unsigned int index;
+    size_t base;
 
     if (samples == NULL || scale == NULL || offset == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    /* These are addressing bounds, not clustering coordinates. Start with
-     * the nominal interval so in-range jobs retain their established grid.
-     * Extend it only where required: saturating the address would merge
-     * distinct wide-gamut colors into the same edge cell at every bin depth.
-     * Binary32 source extrema and their differences fit safely in double. */
+    /* Extend only addresses outside the nominal interval. Transform each
+     * visible ICC sample once and observe all three rounded components. */
     for (channel = 0u; channel < 3u; ++channel) {
         if (!isfinite(scale[channel]) || scale[channel] <= 0.0 ||
                 !isfinite(offset[channel])) {
             return SIXEL_BAD_ARGUMENT;
         }
-        lower = -offset[channel] / scale[channel];
-        upper = lower + 255.0 / scale[channel];
-        minimum = lower;
-        maximum = upper;
-        for (index = 0u; index < sample_count; ++index) {
-            value = input_is_float32
-                ? ((float const *)samples)[(size_t)index * 3u + channel]
-                : ((double const *)samples)[(size_t)index * 3u + channel];
-            if (!isfinite(value)) {
-                return SIXEL_BAD_INPUT;
-            }
-            if (value < minimum) {
-                minimum = value;
-            }
-            if (value > maximum) {
-                maximum = value;
-            }
+        lower[channel] = -offset[channel] / scale[channel];
+        upper[channel] = lower[channel] + 255.0 / scale[channel];
+        minimum[channel] = lower[channel];
+        maximum[channel] = upper[channel];
+    }
+    icc_cache.valid = 0;
+    for (index = 0u; index < sample_count; ++index) {
+        if (mask != NULL && mask[index] != 0u)
+            continue;
+        base = (size_t)index * 3u;
+        if (icc != NULL) {
+            status = sixel_palette_read_icc_sample(converted,
+                (float const *)samples + base, icc, &icc_cache);
+            if (SIXEL_FAILED(status))
+                return status;
         }
-        if (minimum < lower || maximum > upper) {
-            scale[channel] = 255.0 / (maximum - minimum);
-            offset[channel] = -minimum * scale[channel];
+        for (channel = 0u; channel < 3u; ++channel) {
+            value = icc != NULL ? converted[channel] : input_is_float32
+                ? ((float const *)samples)[base + channel]
+                : ((double const *)samples)[base + channel];
+            if (!isfinite(value))
+                return SIXEL_BAD_INPUT;
+            if (value < minimum[channel])
+                minimum[channel] = value;
+            if (value > maximum[channel])
+                maximum[channel] = value;
+        }
+    }
+    for (channel = 0u; channel < 3u; ++channel) {
+        if (minimum[channel] < lower[channel] ||
+                maximum[channel] > upper[channel]) {
+            scale[channel] = 255.0 / (maximum[channel] - minimum[channel]);
+            offset[channel] = -minimum[channel] * scale[channel];
         }
     }
     return SIXEL_OK;
@@ -1076,6 +1276,43 @@ sixel_palette_bin_histogram_add_uniform(
     return SIXEL_OK;
 }
 
+/* Produce corners in the reference raster order, with one rounding per
+ * multiplication. A zero weight suppresses an unused corner. */
+void
+sixel_palette_bin_soft_contributions(unsigned int bits, double const mapped[3],
+    double source_weight, uint32_t keys[8], double weights[8])
+{
+    double coordinate, fraction;
+    unsigned int low[3], high[3], limit, c, corner;
+    double axis_weight[3][2];
+    unsigned int first, second, third;
+
+    limit = (1u << bits) - 1u;
+    for (c = 0u; c < 3u; ++c) {
+        coordinate = mapped[c] * (double)limit;
+        if (coordinate < 0.0)
+            coordinate = 0.0;
+        if (coordinate > (double)limit)
+            coordinate = (double)limit;
+        low[c] = (unsigned int)floor(coordinate);
+        high[c] = low[c] < limit ? low[c] + 1u : low[c];
+        fraction = high[c] == low[c] ? 0.0 : coordinate - (double)low[c];
+        axis_weight[c][0] = 1.0 - fraction;
+        axis_weight[c][1] = fraction;
+    }
+
+    for (corner = 0u; corner < 8u; ++corner) {
+        first = corner >> 2u;
+        second = (corner >> 1u) & 1u;
+        third = corner & 1u;
+        weights[corner] = source_weight * axis_weight[0][first] *
+            axis_weight[1][second] * axis_weight[2][third];
+        keys[corner] = sixel_palette_bin_pack_key(
+            first ? high[0] : low[0], second ? high[1] : low[1],
+            third ? high[2] : low[2], bits);
+    }
+}
+
 SIXELSTATUS
 sixel_palette_bin_histogram_add_soft_trilinear(
     sixel_palette_bin_histogram_t *histogram,
@@ -1085,103 +1322,26 @@ sixel_palette_bin_histogram_add_soft_trilinear(
     sixel_allocator_t *allocator)
 {
     SIXELSTATUS status;
-    double coordinate[3];
-    double fraction[3];
-    unsigned int low[3];
-    unsigned int high[3];
-    double axis_weight[3][2];
-    unsigned int first;
-    unsigned int second;
-    unsigned int third;
-    unsigned int index0;
-    unsigned int index1;
-    unsigned int index2;
-    double weight;
-    double low_as_double;
-    uint32_t key;
+    uint32_t keys[8];
+    double weights[8];
+    unsigned int corner;
 
-    status = SIXEL_OK;
-    memset(coordinate, 0, sizeof(coordinate));
-    memset(fraction, 0, sizeof(fraction));
-    memset(low, 0, sizeof(low));
-    memset(high, 0, sizeof(high));
-    memset(axis_weight, 0, sizeof(axis_weight));
-    first = 0u;
-    second = 0u;
-    third = 0u;
-    index0 = 0u;
-    index1 = 0u;
-    index2 = 0u;
-    weight = 0.0;
-    low_as_double = 0.0;
-    key = 0u;
     if (histogram == NULL || sample == NULL || mapped == NULL ||
             allocator == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    if (source_weight <= 0.0) {
+    if (source_weight <= 0.0)
         return SIXEL_OK;
+    sixel_palette_bin_soft_contributions(histogram->bits_per_axis, mapped,
+                                        source_weight, keys, weights);
+    for (corner = 0u; corner < 8u; ++corner) {
+        if (weights[corner] <= 0.0)
+            continue;
+        status = sixel_palette_bin_histogram_add(histogram, keys[corner],
+                    weights[corner], sample, allocator);
+        if (SIXEL_FAILED(status))
+            return status;
     }
-
-    for (first = 0u; first < 3u; ++first) {
-        coordinate[first] = mapped[first] *
-            (double)(histogram->bin_count - 1u);
-        if (coordinate[first] < 0.0) {
-            coordinate[first] = 0.0;
-        }
-        if (coordinate[first] >
-                (double)(histogram->bin_count - 1u)) {
-            coordinate[first] =
-                (double)(histogram->bin_count - 1u);
-        }
-        low_as_double = floor(coordinate[first]);
-        if (low_as_double < 0.0) {
-            low_as_double = 0.0;
-        }
-        if (low_as_double > (double)(histogram->bin_count - 1u)) {
-            low_as_double = (double)(histogram->bin_count - 1u);
-        }
-        low[first] = (unsigned int)low_as_double;
-        high[first] = low[first];
-        if (high[first] + 1u < histogram->bin_count) {
-            high[first] += 1u;
-        }
-        fraction[first] = coordinate[first] - (double)low[first];
-        if (high[first] == low[first]) {
-            fraction[first] = 0.0;
-        }
-        axis_weight[first][0] = 1.0 - fraction[first];
-        axis_weight[first][1] = fraction[first];
-    }
-
-    for (first = 0u; first < 2u; ++first) {
-        for (second = 0u; second < 2u; ++second) {
-            for (third = 0u; third < 2u; ++third) {
-                index0 = first == 0u ? low[0] : high[0];
-                index1 = second == 0u ? low[1] : high[1];
-                index2 = third == 0u ? low[2] : high[2];
-                weight = source_weight * axis_weight[0][first] *
-                    axis_weight[1][second] * axis_weight[2][third];
-                if (weight <= 0.0) {
-                    continue;
-                }
-                key = sixel_palette_bin_pack_key(
-                    index0,
-                    index1,
-                    index2,
-                    histogram->bits_per_axis);
-                status = sixel_palette_bin_histogram_add(histogram,
-                                                         key,
-                                                         weight,
-                                                         sample,
-                                                         allocator);
-                if (SIXEL_FAILED(status)) {
-                    return status;
-                }
-            }
-        }
-    }
-
     return SIXEL_OK;
 }
 

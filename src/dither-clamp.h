@@ -31,11 +31,14 @@
 /* Keep a small correction margin at nominal working-space boundaries. */
 #define SIXEL_DITHER_CLAMP_THRESHOLD 1.01
 
-/* Hard/soft float requests own an immutable source snapshot; NONE does not
- * allocate one. Work bands never share writable limiter state, including
- * during overlap warm-up. */
+/* Hard/soft float requests use an immutable source, either borrowed or
+ * copied from writable input. NONE needs no source. */
+struct sixel_icc_workspace;
+
 typedef struct sixel_dither_clamp {
-    float *source;
+    float const *source;
+    struct sixel_icc_workspace const *icc;
+    float *snapshot;
     size_t samples;
     int depth;
     int policy;
@@ -56,6 +59,11 @@ sixel_dither_clamp_init(sixel_dither_clamp_t *clamp,
                         float const *pixels, int width, int height,
                         int depth, int pixelformat, int policy,
                         double threshold, sixel_allocator_t *allocator);
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_dither_clamp_init_borrowed(sixel_dither_clamp_t *clamp,
+    float const *pixels, int width, int height, int depth, int pixelformat,
+    int policy, double threshold, struct sixel_icc_workspace const *icc);
 
 SIXEL_INTERNAL_API void
 sixel_dither_clamp_finish(sixel_dither_clamp_t *clamp);

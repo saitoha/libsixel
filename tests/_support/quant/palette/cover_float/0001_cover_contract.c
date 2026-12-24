@@ -82,7 +82,7 @@ cover_native_midpoint(sixel_allocator_t *allocator, int space)
     }
     count = 2;
     if (SIXEL_FAILED(sixel_palette_cover_float(entries, &count, samples,
-            sizeof(samples), cover_native_formats[space],
+            sizeof(samples), NULL, 0, cover_native_formats[space],
             SIXEL_PALETTE_COVER_CORNERS, SIXEL_PALETTE_COVER_MODE_SOFT,
             0, SIXEL_PALETTE_MAX, allocator)) || count != 2) {
         return 0;
@@ -193,7 +193,7 @@ cover_native_values(sixel_allocator_t *allocator, int mode, int space)
     memcpy(original, entries, sizeof(entries));
     memcpy(input_copy, samples, sizeof(samples));
     status = sixel_palette_cover_float(entries, &count, samples, length,
-        cover_native_formats[space], policy,
+        NULL, 0, cover_native_formats[space], policy,
         SIXEL_PALETTE_COVER_MODE_SOFT, grow, SIXEL_PALETTE_MAX, allocator);
     if (memcmp(samples, input_copy, sizeof(samples)) != 0) {
         return 0;
@@ -207,7 +207,7 @@ cover_native_values(sixel_allocator_t *allocator, int mode, int space)
         /* A failed selected repair must not poison the next operation. */
         samples[11] = .5f;
         status = sixel_palette_cover_float(entries, &count, samples, length,
-            cover_native_formats[space], policy,
+            NULL, 0, cover_native_formats[space], policy,
             SIXEL_PALETTE_COVER_MODE_SOFT, grow, SIXEL_PALETTE_MAX, allocator);
     }
     if (SIXEL_FAILED(status)) {
@@ -341,7 +341,7 @@ cover_native_hard(sixel_allocator_t *allocator, int mode, int space)
     previous = count;
     memcpy(original, entries, sizeof(entries));
     status = sixel_palette_cover_float(entries, &count, samples,
-        sizeof(samples), cover_native_formats[space], policy,
+        sizeof(samples), NULL, 0, cover_native_formats[space], policy,
         SIXEL_PALETTE_COVER_MODE_HARD, grow, SIXEL_PALETTE_MAX, allocator);
     if (mode == 7) {
         if (status != SIXEL_BAD_INPUT || count != previous ||
@@ -351,7 +351,7 @@ cover_native_hard(sixel_allocator_t *allocator, int mode, int space)
         entries[0] = original[0] =
             (float)color_palette_space[space].samples[0][0];
         status = sixel_palette_cover_float(entries, &count, samples,
-            sizeof(samples), cover_native_formats[space], policy,
+            sizeof(samples), NULL, 0, cover_native_formats[space], policy,
             SIXEL_PALETTE_COVER_MODE_HARD, grow, SIXEL_PALETTE_MAX, allocator);
     }
     if (SIXEL_FAILED(status)) {

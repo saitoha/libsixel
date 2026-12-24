@@ -109,13 +109,18 @@ kernel void resident_cover_cells_float32(
         atomic_load_explicit(failed, memory_order_relaxed))
         return;
     uint3 b = uint3(i >> 8u, (i >> 4u) & 15u, i & 15u);
-    uint bins = params.y != 0u ? 8u : 1u;
+    // A cover cell collects every finer histogram bin inside its 4-bit
+    // edges. Merge the integer moments before rounding the anchor mean.
+    uint bits = params.y;
+    uint shift = bits - 4u;
+    uint side = 1u << shift;
+    uint bins = side * side * side;
     ulong total[3] = {};
     uint mass = 0u;
     for (uint j = 0u; j < bins; ++j) {
-        uint3 fine = 2u * b + uint3(j >> 2u, (j >> 1u) & 1u, j & 1u);
-        uint key = bins == 8u ?
-            ((fine.x << 10u) | (fine.y << 5u) | fine.z) : i;
+        uint3 fine = side * b + uint3(j >> (2u * shift),
+            (j >> shift) & (side - 1u), j & (side - 1u));
+        uint key = (fine.x << (2u * bits)) | (fine.y << bits) | fine.z;
         device const uint *cell = hist + 7u * key;
         mass += cell[6];
         for (uint c = 0u; c < 3u; ++c)

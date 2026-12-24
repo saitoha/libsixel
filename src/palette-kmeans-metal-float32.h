@@ -10,7 +10,9 @@
 
 typedef struct sixel_kmeans_metal_float32_request {
     sixel_filter_sample_grid_t const *grid;
-    unsigned int colors, iterations, minimum_iterations;
+    unsigned int colors, iterations, minimum_iterations, binbits;
+    unsigned int restarts;
+    uint32_t seed;
     unsigned int ward_colors, ward_iterations, cover_anchors, cover_capacity;
     int strength_fixed, cover_grow, cover_soft;
     double snap_rate;
@@ -97,5 +99,8 @@ typedef struct sixel_km_metal_state {
  * FP32 code and buffers. */
 SIXEL_INTERNAL_API void
 sixel_kmeans_metal_append_lloyd_shader(void *source);
+
+SIXEL_INTERNAL_API void
+sixel_kmeans_metal_append_sparse_shader(void *source);
 
 #endif

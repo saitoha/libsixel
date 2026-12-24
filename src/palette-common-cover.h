@@ -211,14 +211,19 @@ sixel_palette_cover_candidates_supported(int pixelformat);
 
 /* Repair a typed native palette in extended gamma RGB geometry. ENTRIES has
  * room for CAPACITY triples, at most SIXEL_PALETTE_MAX. The caller excludes
- * any slots it will append later. DATA and ENTRIES share PIXELFORMAT.
+ * any slots it will append later. DATA and ENTRIES share PIXELFORMAT,
+ * except that LINEARIZE requests the frame's FP32 sRGB decode for DATA.
  * Hard mode only inspects ENTRIES; soft mode also reads source DATA.
+ * A non-null MASK has one byte per RGB triple and omits nonzero entries
+ * from the source extrema, histogram and support threshold.
  * Failure leaves entries/count unchanged; untouched entries never round-trip.
  * The caller publishes the compatibility byte view only after success. */
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_cover_float(float *entries, unsigned int *entry_count,
                            float const *data, unsigned int length,
-                           int pixelformat, int policy, int mode, int grow,
+                           unsigned char const *mask, int linearize,
+                           int pixelformat,
+                           int policy, int mode, int grow,
                            unsigned int capacity,
                            sixel_allocator_t *allocator);
 

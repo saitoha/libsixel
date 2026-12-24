@@ -48,6 +48,16 @@
 #include "dither.h"
 #include "target-color.h"
 #include "dither-policy-private.h"
+#include "dither-policy-none-cpu-float32.h"
+#include "dither-policy-fs-cpu-float32.h"
+#include "dither-policy-atkinson-cpu-float32.h"
+#include "dither-policy-jajuni-cpu-float32.h"
+#include "dither-policy-stucki-cpu-float32.h"
+#include "dither-policy-burkes-cpu-float32.h"
+#include "dither-policy-sierra1-cpu-float32.h"
+#include "dither-policy-sierra2-cpu-float32.h"
+#include "dither-policy-sierra3-cpu-float32.h"
+#include "dither-policy-lso2-cpu-float32.h"
 #include "cms.h"
 #include "palette-common-snap.h"
 #include "palette-factory.h"
@@ -843,6 +853,75 @@ sixel_dither_prepare_dither_policy(
     return SIXEL_OK;
 }
 
+SIXELSTATUS
+sixel_dither_readonly_load(float *output, float const *input, size_t count,
+    struct sixel_icc_workspace const *workspace)
+{
+    sixel_palette_icc_samples_t icc;
+
+    if (workspace == NULL) {
+        memcpy(output, input, count * 3u * sizeof(float));
+        return SIXEL_OK;
+    }
+    icc.source = workspace->linear;
+    icc.destination = workspace->profile;
+    icc.linearize = 0;
+    return sixel_palette_read_icc_rgbf32(output, input, count, &icc);
+}
+
+static SIXELSTATUS
+sixel_dither_apply_cpu_policy(sixel_dither_t const *dither,
+    sixel_dither_policy_interface_t *policy, int pixelformat,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    if (dither->pipeline_readonly_pixels) {
+        if (pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+                pixelformat != SIXEL_PIXELFORMAT_LINEARRGBFLOAT32)
+            return SIXEL_LOGIC_ERROR;
+        switch (dither->method_for_diffuse) {
+        case SIXEL_DIFFUSE_FS:
+            return sixel_dither_policy_fs_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_ATKINSON:
+            return sixel_dither_policy_atkinson_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_JAJUNI:
+            return sixel_dither_policy_jajuni_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_STUCKI:
+            return sixel_dither_policy_stucki_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_BURKES:
+            return sixel_dither_policy_burkes_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_SIERRA1:
+            return sixel_dither_policy_sierra1_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_SIERRA2:
+            return sixel_dither_policy_sierra2_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_SIERRA3:
+            return sixel_dither_policy_sierra3_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_LSO2:
+            return sixel_dither_policy_lso2_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_NONE:
+            return sixel_dither_policy_none_float32_apply_readonly(
+                policy, request);
+        case SIXEL_DIFFUSE_A_DITHER:
+        case SIXEL_DIFFUSE_X_DITHER:
+        case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+            /* Positional policies bias a local query and do not write
+             * into the FP32 frame, including when blue noise reads a map. */
+            return policy->vtbl->apply(policy, request);
+        default:
+            return SIXEL_LOGIC_ERROR;
+        }
+    }
+    return policy->vtbl->apply(policy, request);
+}
+
 #if SIXEL_ENABLE_THREADS
 typedef struct sixel_parallel_dither_plan {
     sixel_index_t *dest;
@@ -957,7 +1036,7 @@ sixel_dither_parallel_worker(sixel_thread_pool_job_t job,
     offset = (size_t)in0 * plan->row_bytes;
     copy = NULL;
     source = plan->pixels + offset;
-    if (plan->overlap > 0) {
+    if (plan->overlap > 0 && !plan->dither->pipeline_readonly_pixels) {
         copy = (unsigned char *)malloc(required);
         if (copy == NULL) {
             return SIXEL_BAD_ALLOCATION;
@@ -1062,9 +1141,8 @@ sixel_dither_parallel_worker(sixel_thread_pool_job_t job,
         &apply_request_execution);
     apply_request_execution.working_palette = plan->palette;
     apply_request.execution = &apply_request_execution;
-    status = plan->dither_policy->vtbl->apply(
-        plan->dither_policy,
-        &apply_request);
+    status = sixel_dither_apply_cpu_policy(plan->dither, plan->dither_policy,
+                                          plan->pixelformat, &apply_request);
     if (SIXEL_FAILED(status)) {
         goto cleanup;
     }
@@ -1392,7 +1470,8 @@ sixel_dither_resolve_indexes(
     sixel_dither_policy_capture_execution(dither, &apply_request_execution);
     apply_request_execution.working_palette = palette;
     apply_request.execution = &apply_request_execution;
-    status = dither_policy->vtbl->apply(dither_policy, &apply_request);
+    status = sixel_dither_apply_cpu_policy(dither, dither_policy, pixelformat,
+                                          &apply_request);
 
     return status;
 }
@@ -2266,6 +2345,7 @@ sixel_dither_new(
     (*ppdither)->clamp_threshold = SIXEL_DITHER_CLAMP_THRESHOLD;
     (*ppdither)->palette_snap_exact = 0;
     (*ppdither)->pipeline_metal_frame = NULL;
+    (*ppdither)->pipeline_readonly_pixels = 0;
     (*ppdither)->resident_indexed = 0;
     (*ppdither)->resident_gpu_colors = 0;
     (*ppdither)->use_rgb101_palette = 0;
@@ -4874,51 +4954,63 @@ sixel_dither_apply_palette(
             status = SIXEL_BAD_ARGUMENT;
             goto end;
         }
-        if (!owns_float_pipeline) {
-            float_size = total_pixels * 3u * sizeof(float);
-            float_pipeline_pixels = sixel_allocator_malloc(dither->allocator,
-                                                           float_size);
-            if (float_pipeline_pixels == NULL) {
-                status = SIXEL_BAD_ALLOCATION;
+        if (dither->pipeline_readonly_pixels) {
+            /* Band workers convert source triplets as they load them. */
+            if (target_needed ||
+                    sixel_pixelformat_get_colorspace(pipeline_pixelformat) !=
+                        SIXEL_COLORSPACE_SRGB_LINEAR) {
+                status = SIXEL_LOGIC_ERROR;
                 goto end;
             }
-            memcpy(float_pipeline_pixels, input_pixels, float_size);
-            owns_float_pipeline = 1;
-        }
-        if (sixel_pixelformat_get_colorspace(pipeline_pixelformat) !=
-                SIXEL_COLORSPACE_SRGB_LINEAR) {
-            status = sixel_color_convert_frame_rgbf32(float_pipeline_pixels,
-                total_pixels, sixel_pixelformat_get_colorspace(
-                    pipeline_pixelformat), SIXEL_COLORSPACE_SRGB_LINEAR);
-            if (SIXEL_FAILED(status)) goto end;
-        }
-        if (target_needed) {
-            /* The -U round trip is defined outside the working ICC. Map a
-             * linear copy, then express both views through the same ICC
-             * so the offset does not include the profile's own A2B/B2A
-             * asymmetry. */
-            target_pixels = sixel_allocator_malloc(dither->allocator,
-                total_pixels * 3u * sizeof(float));
-            if (target_pixels == NULL) {
-                status = SIXEL_BAD_ALLOCATION;
-                goto end;
+        } else {
+            if (!owns_float_pipeline) {
+                float_size = total_pixels * 3u * sizeof(float);
+                float_pipeline_pixels = sixel_allocator_malloc(
+                    dither->allocator, float_size);
+                if (float_pipeline_pixels == NULL) {
+                    status = SIXEL_BAD_ALLOCATION;
+                    goto end;
+                }
+                memcpy(float_pipeline_pixels, input_pixels, float_size);
+                owns_float_pipeline = 1;
             }
-            memcpy(target_pixels, float_pipeline_pixels,
-                   total_pixels * 3u * sizeof(float));
-            status = sixel_target_color_map_rgbf32(dither->target_color,
-                target_pixels, total_pixels, SIXEL_COLORSPACE_SRGB_LINEAR,
-                dither->pipeline_transparent_mask,
-                dither->pipeline_transparent_mask_size);
-            if (SIXEL_FAILED(status)) goto end;
-            status = sixel_palette_convert_icc_rgbf32(target_pixels,
+            if (sixel_pixelformat_get_colorspace(pipeline_pixelformat) !=
+                    SIXEL_COLORSPACE_SRGB_LINEAR) {
+                status = sixel_color_convert_frame_rgbf32(
+                    float_pipeline_pixels, total_pixels,
+                    sixel_pixelformat_get_colorspace(pipeline_pixelformat),
+                    SIXEL_COLORSPACE_SRGB_LINEAR);
+                if (SIXEL_FAILED(status)) goto end;
+            }
+            if (target_needed) {
+                /* The -U round trip is defined outside the working ICC. Map a
+                 * linear copy, then express both views through the same ICC
+                 * so the offset does not include the profile's own A2B/B2A
+                 * asymmetry. */
+                target_pixels = sixel_allocator_malloc(dither->allocator,
+                    total_pixels * 3u * sizeof(float));
+                if (target_pixels == NULL) {
+                    status = SIXEL_BAD_ALLOCATION;
+                    goto end;
+                }
+                memcpy(target_pixels, float_pipeline_pixels,
+                       total_pixels * 3u * sizeof(float));
+                status = sixel_target_color_map_rgbf32(dither->target_color,
+                    target_pixels, total_pixels, SIXEL_COLORSPACE_SRGB_LINEAR,
+                    dither->pipeline_transparent_mask,
+                    dither->pipeline_transparent_mask_size);
+                if (SIXEL_FAILED(status)) goto end;
+                status = sixel_palette_convert_icc_rgbf32(target_pixels,
+                    total_pixels, dither->icc_workspace->linear,
+                    dither->icc_workspace->profile);
+                if (SIXEL_FAILED(status)) goto end;
+            }
+            status = sixel_palette_convert_icc_rgbf32(float_pipeline_pixels,
                 total_pixels, dither->icc_workspace->linear,
                 dither->icc_workspace->profile);
             if (SIXEL_FAILED(status)) goto end;
+            input_pixels = (unsigned char *)float_pipeline_pixels;
         }
-        status = sixel_palette_convert_icc_rgbf32(float_pipeline_pixels,
-            total_pixels, dither->icc_workspace->linear,
-            dither->icc_workspace->profile);
-        if (SIXEL_FAILED(status)) goto end;
         status = sixel_dither_icc_palette(&icc_palette, dither);
         if (SIXEL_FAILED(status)) goto end;
         /* Float FHEDT owns its palette coordinates and checks the grid
@@ -4931,7 +5023,6 @@ sixel_dither_apply_palette(
             dither->lookup_policy = NULL;
         }
         palette = icc_palette;
-        input_pixels = (unsigned char *)float_pipeline_pixels;
         /* Use the unit-scale RGB float layout for the three ICC axes.
          * Delta crosses the actual profile before any wire comparison. */
         pipeline_pixelformat = sixel_pixelformat_for_colorspace(
@@ -5413,7 +5504,10 @@ sixel_dither_apply_palette(
         plan.width = width;
         plan.height = height;
         plan.band_height = adjusted_height;
-        plan.overlap = adjusted_overlap;
+        /* Spatial diffusion keeps its warm-up rows on borrowed input. */
+        plan.overlap = dither->pipeline_readonly_pixels &&
+            dither->method_for_diffuse == SIXEL_DIFFUSE_NONE
+            ? 0 : adjusted_overlap;
         plan.method_for_scan = method_for_scan;
         plan.lut_policy = dither->lut_policy;
         plan.lookup_shared_instance_enabled = shared_lut;

@@ -154,9 +154,32 @@ clamp_test_kernel(int method)
         sixel_dither_policy_sierra3_float32_new,
         sixel_dither_policy_lso2_float32_new
     };
+    static SIXELSTATUS (*const readonly_apply[])(
+        sixel_dither_policy_interface_t *,
+        sixel_dither_policy_apply_request_t const *) = {
+        sixel_dither_policy_fs_float32_apply_readonly,
+        sixel_dither_policy_atkinson_float32_apply_readonly,
+        sixel_dither_policy_jajuni_float32_apply_readonly,
+        sixel_dither_policy_stucki_float32_apply_readonly,
+        sixel_dither_policy_burkes_float32_apply_readonly,
+        sixel_dither_policy_sierra1_float32_apply_readonly,
+        sixel_dither_policy_sierra2_float32_apply_readonly,
+        sixel_dither_policy_sierra3_float32_apply_readonly,
+        sixel_dither_policy_lso2_float32_apply_readonly
+    };
     static int const lab_formats[] = {
         SIXEL_PIXELFORMAT_OKLABFLOAT32, SIXEL_PIXELFORMAT_CIELABFLOAT32,
         SIXEL_PIXELFORMAT_DIN99DFLOAT32
+    };
+    static double const vertical_weights[][2] = {
+        { 1.0 / 8.0, 1.0 / 8.0 },   /* Atkinson */
+        { 7.0 / 48.0, 5.0 / 48.0 }, /* Jarvis, Judice, and Ninke */
+        { 8.0 / 42.0, 4.0 / 42.0 }, /* Stucki */
+        { 1.0 / 4.0, 0.0 },        /* Burkes */
+        { 1.0 / 4.0, 0.0 },        /* Sierra 1 */
+        { 3.0 / 16.0, 0.0 },       /* Sierra 2 */
+        { 5.0 / 32.0, 3.0 / 32.0 }, /* Sierra 3 */
+        { 744.0 / 3520.0, 964.0 / 3520.0 } /* LSO2 rows 128, 154, 195 */
     };
     sixel_allocator_t *allocator;
     sixel_dither_t *dither;
@@ -169,9 +192,12 @@ clamp_test_kernel(int method)
     void *object;
     float pixels[12] = { .99f, .99f, .99f, .99f, .99f, .99f };
     float seen[12];
+    float original[12], expected_seen[12];
+    sixel_index_t expected_result[4];
     double grid[4] = { .95, 1.1, .603125, .7669921875 };
     double expected[3] = { 1.1, 1.1, 1.1 };
     double threshold;
+    double next_weight, second_weight;
     int pixelformat;
     float last[3] = { 0.0f, 0.0f, 0.0f };
     unsigned char palette[6] = { 0, 0, 0, 255, 255, 255 };
@@ -181,25 +207,40 @@ clamp_test_kernel(int method)
     int n;
     int spatial;
     int serpentine;
+    int vertical;
 
     pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
     threshold = 1.1;
     spatial = method >= 12;
     serpentine = method == 13;
+    vertical = method >= 14;
+    if (vertical)
+        method -= 13;
     if (spatial) {
-        method = 0;
-        for (n = 0; n < 12; ++n) {
-            pixels[n] = n < 6 ? .95f : .1f;
-        }
-        if (serpentine) {
-            grid[2] = .503125;
-            grid[3] = .8232421875;
+        if (vertical) {
+            /* One column isolates the downward center taps. */
+            next_weight = vertical_weights[method - 1][0];
+            second_weight = vertical_weights[method - 1][1];
+            grid[0] = .5;
+            grid[1] = .5 + grid[0] * next_weight;
+            grid[2] = .5 + grid[0] * second_weight + grid[1] * next_weight;
+            grid[3] = .5 + grid[1] * second_weight + grid[2] * next_weight;
+            for (n = 0; n < 12; ++n)
+                pixels[n] = .5f;
+        } else {
+            method = 0;
+            for (n = 0; n < 12; ++n)
+                pixels[n] = n < 6 ? .95f : .1f;
+            if (serpentine) {
+                grid[2] = .503125;
+                grid[3] = .8232421875;
+            }
         }
         for (n = 0; n < 3; ++n) {
             expected[n] = grid[3];
         }
     }
-    if (method >= 8) {
+    if (!vertical && method >= 8) {
         /* The tuned LSO2 right tap crosses 1.05 for this input. */
         threshold = 1.05;
         for (n = 0; n < 3; ++n) {
@@ -257,18 +298,20 @@ clamp_test_kernel(int method)
     }
     sixel_dither_policy_capture_execution(dither, &request_execution);
     request.execution = &request_execution;
-    request.width = 2;
-    request.height = spatial ? 2 : 1;
+    request.width = vertical ? 1 : 2;
+    request.height = vertical ? 4 : spatial ? 2 : 1;
     request.depth = 3;
     request.data = (unsigned char *)(void *)pixels;
     request.palette = palette;
     request.result = result;
     request.lookup_policy = &lookup.base;
+    if (spatial)
+        memcpy(original, pixels, sizeof(original));
     status = policy->vtbl->apply(policy, &request);
     ok = SIXEL_SUCCEEDED(status) && calls == (spatial ? 4 : 2);
     if (spatial) {
-        /* Analytic FS taps: 7/16 right, 3/16 down-left, 5/16 down,
-         * 1/16 down-right. Pixel 1 clips to 1.1; propagate that residual. */
+        /* FS propagates the limited 1.1 residual at pixel 1. The
+         * vertical grids check the second-row tap and row reuse. */
         for (n = 0; n < 12; ++n) {
             if (!isfinite(seen[n]) ||
                     fabs(seen[n] - grid[n / 3]) > .000001) {
@@ -282,6 +325,18 @@ clamp_test_kernel(int method)
                     method, n, (double)last[n], expected[n]);
             ok = 0;
         }
+    }
+    if (spatial && ok) {
+        /* The read-only rows must deliver the same FP32 lookup queries. */
+        memcpy(expected_seen, seen, sizeof(seen));
+        memcpy(expected_result, result, sizeof(result));
+        memcpy(pixels, original, sizeof(pixels));
+        calls = 0;
+        status = readonly_apply[method](policy, &request);
+        ok = SIXEL_SUCCEEDED(status) && calls == 4 &&
+            memcmp(pixels, original, sizeof(pixels)) == 0 &&
+            memcmp(seen, expected_seen, sizeof(seen)) == 0 &&
+            memcmp(result, expected_result, sizeof(result)) == 0;
     }
 end:
     if (policy != NULL) {

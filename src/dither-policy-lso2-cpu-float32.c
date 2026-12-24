@@ -126,34 +126,8 @@ sixel_varcoeff_safe_denom_float32(int value)
 }
 
 static void
-diffuse_varerr_apply_direct_float_float32(float *target,
-                                  int depth,
-                                  size_t offset,
-                                  float delta,
-                                  int pixelformat,
-                                  int channel)
-{
-    size_t index;
-
-    index = offset * (size_t)depth;
-    target[index] += delta;
-    /* Limiting happens once before lookup, after all incoming taps. */
-    (void)pixelformat;
-    (void)channel;
-}
-
-static void
-diffuse_lso2_float_float32(float *data,
-                    int width,
-                    int height,
-                    int x,
-                    int y,
-                    int depth,
-                    float error,
-                    int index,
-                    int direction,
-                    int pixelformat,
-                    int channel)
+diffuse_lso2_float_float32(float *row, float *next, float *second,
+    int width, int x, int depth, float error, int index, int direction)
 {
     const int (*table)[7];
     const int *entry;
@@ -169,15 +143,6 @@ diffuse_lso2_float_float32(float *data,
     int has_two_left;
     int has_right;
     int has_two_right;
-    int has_next;
-    int has_far;
-    size_t row_curr;
-    size_t row_next;
-    size_t row_far;
-    size_t base_curr;
-    size_t base_next;
-    size_t base_far;
-    size_t offset;
 
     if (error == 0.0f) {
         return;
@@ -206,134 +171,49 @@ diffuse_lso2_float_float32(float *data,
     term_dr = factor * (float)entry[4];
     term_d2 = factor * (float)entry[5];
 
-    row_curr = (size_t)y * (size_t)width;
-    row_next = (size_t)(y + 1) * (size_t)width;
-    row_far = (size_t)(y + 2) * (size_t)width;
-    base_curr = row_curr + (size_t)x;
-    base_next = row_next + (size_t)x;
-    base_far = row_far + (size_t)x;
-    /*
-     * Precompute neighborhood availability and row bases to avoid repeating
-     * multiplications or bounds checks for every kernel tap.  Keeping the
-     * inner branch conditions simple helps the compiler schedule the
-     * diffusion math more effectively when processing wide images.
-     */
+    /* Keep the original tap sequence for each scan direction. */
     has_left = (x - 1) >= 0;
     has_two_left = (x - 2) >= 0;
     has_right = (x + 1) < width;
     has_two_right = (x + 2) < width;
-    has_next = (y + 1) < height;
-    has_far = (y + 2) < height;
 
     if (direction >= 0) {
         if (has_right) {
-            offset = base_curr + 1;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_r,
-                                              pixelformat,
-                                              channel);
+            row[(size_t)(x + 1) * depth] += term_r;
         }
         if (has_two_right) {
-            offset = base_curr + 2;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_r2,
-                                              pixelformat,
-                                              channel);
+            row[(size_t)(x + 2) * depth] += term_r2;
         }
-        if (has_next && has_left) {
-            offset = base_next - 1;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_dl,
-                                              pixelformat,
-                                              channel);
+        if (next != NULL && has_left) {
+            next[(size_t)(x - 1) * depth] += term_dl;
         }
-        if (has_next) {
-            offset = base_next;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_d,
-                                              pixelformat,
-                                              channel);
+        if (next != NULL) {
+            next[(size_t)x * depth] += term_d;
         }
-        if (has_next && has_right) {
-            offset = base_next + 1;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_dr,
-                                              pixelformat,
-                                              channel);
+        if (next != NULL && has_right) {
+            next[(size_t)(x + 1) * depth] += term_dr;
         }
-        if (has_far) {
-            offset = base_far;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_d2,
-                                              pixelformat,
-                                              channel);
+        if (second != NULL) {
+            second[(size_t)x * depth] += term_d2;
         }
     } else {
         if (has_left) {
-            offset = base_curr - 1;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_r,
-                                              pixelformat,
-                                              channel);
+            row[(size_t)(x - 1) * depth] += term_r;
         }
         if (has_two_left) {
-            offset = base_curr - 2;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_r2,
-                                              pixelformat,
-                                              channel);
+            row[(size_t)(x - 2) * depth] += term_r2;
         }
-        if (has_next && has_right) {
-            offset = base_next + 1;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_dl,
-                                              pixelformat,
-                                              channel);
+        if (next != NULL && has_right) {
+            next[(size_t)(x + 1) * depth] += term_dl;
         }
-        if (has_next) {
-            offset = base_next;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_d,
-                                              pixelformat,
-                                              channel);
+        if (next != NULL) {
+            next[(size_t)x * depth] += term_d;
         }
-        if (has_next && has_left) {
-            offset = base_next - 1;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_dr,
-                                              pixelformat,
-                                              channel);
+        if (next != NULL && has_left) {
+            next[(size_t)(x - 1) * depth] += term_dr;
         }
-        if (has_far) {
-            offset = base_far;
-            diffuse_varerr_apply_direct_float_float32(data,
-                                              depth,
-                                              offset,
-                                              term_d2,
-                                              pixelformat,
-                                              channel);
+        if (second != NULL) {
+            second[(size_t)x * depth] += term_d2;
         }
     }
 }
@@ -341,8 +221,8 @@ diffuse_lso2_float_float32(float *data,
 static SIXELSTATUS
 sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
                                 sixel_dither_policy_lso2_context_t_float32
-                                    *context
-                                )
+                                    *context,
+                                float *rows)
 {
     int lookup_hint;
     SIXELSTATUS status;
@@ -367,7 +247,8 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
     int x;
     float const *target_offset;
     int pos;
-    size_t base;
+    size_t row_samples;
+    float *row, *next, *second;
     int depth;
     int channel_count;
     int n;
@@ -405,7 +286,6 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
     direction = 0;
     x = 0;
     pos = 0;
-    base = 0u;
     depth = 0;
     channel_count = 0;
     n = 0;
@@ -462,8 +342,36 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
     }
 
     serpentine = (method_for_scan == SIXEL_SCAN_SERPENTINE);
+    row_samples = (size_t)context->width * (size_t)depth;
+    if (rows != NULL) {
+        status = sixel_dither_readonly_load(rows, data,
+            (size_t)context->width * (context->height > 1 ? 2u : 1u),
+            dither->icc_workspace);
+        if (SIXEL_FAILED(status))
+            return status;
+    }
     lookup_hint = -1;
     for (y = 0; y < context->height; ++y) {
+        if (rows != NULL) {
+            row = rows + (size_t)(y % 3) * row_samples;
+            next = y + 1 < context->height
+                ? rows + (size_t)((y + 1) % 3) * row_samples : NULL;
+            second = NULL;
+            /* The two closer rows already hold earlier rounded taps.
+             * Load row y+2 before it receives its first correction. */
+            if (y < context->height - 2) {
+                second = rows + (size_t)((y + 2) % 3) * row_samples;
+                status = sixel_dither_readonly_load(second,
+                    data + (size_t)(y + 2) * row_samples,
+                    (size_t)context->width, dither->icc_workspace);
+                if (SIXEL_FAILED(status))
+                    return status;
+            }
+        } else {
+            row = data + (size_t)y * row_samples;
+            next = y + 1 < context->height ? row + row_samples : NULL;
+            second = y < context->height - 2 ? row + 2u * row_samples : NULL;
+        }
         absolute_y = context->band_origin + y;
         sixel_dither_scanline_params_varcoeff_float32(serpentine,
                                      absolute_y,
@@ -476,7 +384,6 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
             pos = y * context->width + x;
             target_offset = sixel_dither_target_offset_at(
                 dither, x, absolute_y, context->width);
-            base = (size_t)pos * (size_t)depth;
             is_transparent = 0;
             if (use_transparent_fence && absolute_y >= 0) {
                 absolute_index = (size_t)absolute_y * (size_t)context->width
@@ -493,7 +400,7 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
                 continue;
             }
 
-            source_pixel = data + base;
+            source_pixel = row + (size_t)x * (size_t)depth;
             for (n = 0; n < channel_count; ++n) {
                 if (n >= SIXEL_MAX_CHANNELS) {
                     break;
@@ -590,17 +497,10 @@ sixel_dither_apply_lso2_float32(sixel_dither_t *dither,
                     diff = (int)(error * 255.0f + 0.5f);
                 }
                 table_index = diff;
-                diffuse_lso2_float_float32(data + n,
-                                   context->width,
-                                   context->height,
-                                   x,
-                                   y,
-                                   depth,
-                                   error,
-                                   table_index,
-                                   direction,
-                                   context->pixelformat,
-                                   n);
+                diffuse_lso2_float_float32(row + n,
+                    next != NULL ? next + n : NULL,
+                    second != NULL ? second + n : NULL, context->width, x,
+                    depth, error, table_index, direction);
             }
         }
 
@@ -804,13 +704,16 @@ sixel_dither_policy_lso2_build_context_float32(
 }
 
 static SIXELSTATUS
-sixel_dither_policy_lso2_apply_float32(
+sixel_dither_policy_lso2_apply_float32_impl(
     sixel_dither_policy_interface_t *policy,
-    sixel_dither_policy_apply_request_t const *request)
+    sixel_dither_policy_apply_request_t const *request,
+    int readonly)
 {
     SIXELSTATUS status;
     sixel_dither_policy_effective_t effective;
     sixel_dither_policy_lso2_context_t_float32 context;
+    float *rows;
+    size_t row_bytes, row_count;
 
     status = SIXEL_FALSE;
     memset(&effective, 0, sizeof(effective));
@@ -831,18 +734,54 @@ sixel_dither_policy_lso2_apply_float32(
     if (effective.dither == NULL) {
         return SIXEL_BAD_ARGUMENT;
     }
-    status = sixel_dither_clamp_init(
-        &context.clamp, context.pixels_float, context.width, context.height,
-        context.depth, context.pixelformat, effective.dither->clamp_policy,
-        effective.dither->clamp_threshold, effective.dither->allocator);
-    if (SIXEL_FAILED(status)) {
-        return status;
+    rows = NULL;
+    if (readonly) {
+        status = sixel_dither_clamp_init_borrowed(
+            &context.clamp, context.pixels_float, context.width,
+            context.height, context.depth, context.pixelformat,
+            effective.dither->clamp_policy, effective.dither->clamp_threshold,
+            effective.dither->icc_workspace);
+        if (SIXEL_FAILED(status))
+            return status;
+        row_bytes = (size_t)context.width * context.depth * sizeof(float);
+        row_count = context.height < 3 ? (size_t)context.height : 3u;
+        rows = sixel_allocator_malloc(effective.dither->allocator,
+                                     row_count * row_bytes);
+        if (rows == NULL) {
+            sixel_dither_clamp_finish(&context.clamp);
+            return SIXEL_BAD_ALLOCATION;
+        }
+    } else {
+        status = sixel_dither_clamp_init(
+            &context.clamp, context.pixels_float, context.width,
+            context.height, context.depth, context.pixelformat,
+            effective.dither->clamp_policy, effective.dither->clamp_threshold,
+            effective.dither->allocator);
+        if (SIXEL_FAILED(status))
+            return status;
     }
     status = sixel_dither_apply_lso2_float32(
-        effective.dither,
-        &context);
+        effective.dither, &context, rows);
+    if (rows != NULL)
+        sixel_allocator_free(effective.dither->allocator, rows);
     sixel_dither_clamp_finish(&context.clamp);
     return status;
+}
+
+SIXELSTATUS
+sixel_dither_policy_lso2_float32_apply_readonly(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_lso2_apply_float32_impl(policy, request, 1);
+}
+
+static SIXELSTATUS
+sixel_dither_policy_lso2_apply_float32(
+    sixel_dither_policy_interface_t *policy,
+    sixel_dither_policy_apply_request_t const *request)
+{
+    return sixel_dither_policy_lso2_apply_float32_impl(policy, request, 0);
 }
 
 static sixel_dither_policy_supports_parallel_result_t

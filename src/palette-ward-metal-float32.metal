@@ -40,7 +40,7 @@ reduce_simd(RowMinimum value)
 }
 
 // Initialize the row-minimum cache in independent SIMD groups.
-/* Accel: PALETTE-WARD metal */
+/* Accel: PALETTE-WARD metal metal-fp32 */
 kernel void
 ward_rows(device const float4 *centers [[buffer(0)]],
           device RowMinimum *rows [[buffer(1)]],
@@ -68,7 +68,7 @@ ward_rows(device const float4 *centers [[buffer(0)]],
 
 // Record the ordered merge pairs. The caller applies them to the original
 // double-precision centroids and optional representative statistics.
-/* Accel: PALETTE-WARD metal */
+/* Accel: PALETTE-WARD metal metal-fp32 */
 kernel void
 ward_merge(device const float4 *centers [[buffer(0)]],
            device const RowMinimum *rows [[buffer(1)]],

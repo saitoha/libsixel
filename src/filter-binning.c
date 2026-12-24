@@ -40,6 +40,8 @@
 #include "compat_stub.h"
 #include "loader-common.h"
 #include "palette-bin-histogram.h"
+#include "palette.h"
+#include "palette-kmeans-metal-float32-refine.h"
 #include "palette-common-snap.h"
 #include "palette-sample.h"
 #include "pixelformat.h"
@@ -1141,6 +1143,16 @@ sixel_filter_binning_add_exact(
     return SIXEL_OK;
 }
 
+static int
+sixel_filter_binning_nominal_fp32(sixel_filter_binning_config_t const *config)
+{
+    return config->input_is_float32 &&
+        config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM &&
+        config->scale[0] == 255.0 && config->scale[1] == 255.0 &&
+        config->scale[2] == 255.0 && config->offset[0] == 0.0 &&
+        config->offset[1] == 0.0 && config->offset[2] == 0.0;
+}
+
 static SIXELSTATUS
 sixel_filter_binning_add_samples(
     sixel_palette_bin_histogram_t *histogram,
@@ -1197,11 +1209,26 @@ sixel_filter_binning_add_samples(
         adaptive = range.active[0] || range.active[1] || range.active[2];
     }
 
-    if (!adaptive && policy == SIXEL_PALETTE_BINNING_HARD &&
-            config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM) {
+#if defined(HAVE_METAL)
+    if (config->metal_uniform && sixel_filter_binning_nominal_fp32(config)) {
+        /* Nominal unit mapping preserves the accepted binary32 coordinates
+         * across the reference double multiply and divide by 255. */
+        status = SIXEL_FALSE;
+        if (policy == SIXEL_PALETTE_BINNING_SOFT)
+            status = sixel_kmeans_metal_soft_bins(histogram, input->coordinates,
+                                                 input->point_count, 0);
+        else if (policy == SIXEL_PALETTE_BINNING_HARD &&
+                 (adaptive || !config->adaptive_range))
+            status = sixel_kmeans_metal_hard_bins(histogram, input->coordinates,
+                input->point_count, adaptive ? &range : NULL);
+        if (status == SIXEL_OK)
+            return status;
+    }
+#endif
+    if (policy == SIXEL_PALETTE_BINNING_HARD && !adaptive &&
+            config->binning->grid_map == SIXEL_PALETTE_BINNING_GRID_UNIFORM)
         return sixel_palette_bin_histogram_add_uniform(histogram, input,
             config->input_is_float32, config->scale, config->offset, allocator);
-    }
 
     for (index = 0u; index < input->point_count; ++index) {
         for (channel = 0u; channel < 3u; ++channel) {
@@ -1265,6 +1292,8 @@ sixel_filter_binning_add_stream(
     int input_is_float32;
     int visible;
     double sample[3];
+    float converted[3];
+    sixel_palette_icc_sample_cache_t icc_cache;
     double mapped[3];
     double total_weight;
     sixel_palette_bin_range_t range;
@@ -1307,6 +1336,35 @@ sixel_filter_binning_add_stream(
         return SIXEL_BAD_ARGUMENT;
     }
 
+#if defined(HAVE_METAL)
+    /* The packed raster and optional mask preserve the reference sample
+     * order without allocating a second frame-sized coordinate buffer. */
+    if (input_is_float32 && policy == SIXEL_PALETTE_BINNING_SOFT &&
+            config->metal_uniform &&
+            stream->storage == SIXEL_SAMPLE_STREAM_BORROWED_BUFFER) {
+        if (config->icc_samples != NULL)
+            status = sixel_kmeans_metal_icc_soft_bins(histogram,
+                view.pixels_float32, transparency.transparent_mask,
+                stream->point_count, config, allocator);
+        else if (!sixel_filter_binning_nominal_fp32(config))
+            status = SIXEL_FALSE;
+        else if (transparency.transparent_mask == NULL)
+            status = sixel_kmeans_metal_soft_bins(histogram,
+                view.pixels_float32, stream->point_count, 1);
+        else if (config->visible_sample_count != 0u)
+            status = sixel_kmeans_metal_masked_soft_bins(histogram,
+                view.pixels_float32, transparency.transparent_mask,
+                stream->point_count, config->visible_sample_count);
+        else
+            status = SIXEL_FALSE;
+        if (status == SIXEL_OK) {
+            *total_weight_out = (double)(config->visible_sample_count != 0u
+                ? config->visible_sample_count : stream->point_count);
+            return SIXEL_OK;
+        }
+    }
+#endif
+
     strength = sixel_palette_bin_range_get_strength();
     adaptive = strength != 0u && config->adaptive_range &&
         policy == SIXEL_PALETTE_BINNING_HARD;
@@ -1329,6 +1387,7 @@ sixel_filter_binning_add_stream(
         adaptive = range.active[0] || range.active[1] || range.active[2];
     }
 
+    icc_cache.valid = 0;
     for (index = 0u; index < stream->point_count; ++index) {
         status = sixel_sample_stream_read(
             &view,
@@ -1343,6 +1402,16 @@ sixel_filter_binning_add_stream(
         }
         if (!visible) {
             continue;
+        }
+        if (config->icc_samples != NULL) {
+            status = sixel_palette_read_icc_sample(converted,
+                view.pixels_float32 + index * 3u, config->icc_samples,
+                &icc_cache);
+            if (SIXEL_FAILED(status))
+                return status;
+            sample[0] = converted[0];
+            sample[1] = converted[1];
+            sample[2] = converted[2];
         }
         for (channel = 0u; channel < 3u; ++channel) {
             mapped[channel] = sixel_palette_bin_map_sample_to_unit(
@@ -1568,6 +1637,18 @@ sixel_filter_binning_compare_entry_key(void const *lhs,
     return 0;
 }
 
+static int
+sixel_filter_binning_compare_reference_slot(void const *lhs, void const *rhs)
+{
+    sixel_palette_bin_entry_t const *const *first;
+    sixel_palette_bin_entry_t const *const *second;
+
+    first = (sixel_palette_bin_entry_t const *const *)lhs;
+    second = (sixel_palette_bin_entry_t const *const *)rhs;
+    return ((*first)->reference_slot > (*second)->reference_slot) -
+           ((*first)->reference_slot < (*second)->reference_slot);
+}
+
 static SIXELSTATUS
 sixel_filter_binning_publish(
     sixel_palette_bin_histogram_t const *histogram,
@@ -1633,8 +1714,8 @@ sixel_filter_binning_publish(
         goto cleanup;
     }
 
-    if (output_order ==
-            SIXEL_FILTER_BINNING_OUTPUT_BIN_KEY_ASCENDING) {
+    if (output_order == SIXEL_FILTER_BINNING_OUTPUT_BIN_KEY_ASCENDING ||
+            histogram->reference_occupied != NULL) {
         ordered_entries =
             (sixel_palette_bin_entry_t const **)sixel_allocator_malloc(
                 allocator,
@@ -1658,7 +1739,9 @@ sixel_filter_binning_publish(
         qsort(ordered_entries,
               histogram->size,
               sizeof(*ordered_entries),
-              sixel_filter_binning_compare_entry_key);
+              output_order == SIXEL_FILTER_BINNING_OUTPUT_BIN_KEY_ASCENDING
+                  ? sixel_filter_binning_compare_entry_key
+                  : sixel_filter_binning_compare_reference_slot);
         output_index = 0u;
         for (index = 0u; index < histogram->size; ++index) {
             entry = ordered_entries[index];
@@ -1822,6 +1905,7 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
     sixel_palette_bin_histogram_t histogram;
     sixel_filter_exact_table_t exact_table;
     size_t expected_entries;
+    size_t limit;
     size_t source_point_count;
     double total_weight;
     int completed;
@@ -1888,6 +1972,13 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
             return SIXEL_LOGIC_ERROR;
         }
         source_point_count = samples->point_count;
+        if (state->config.visible_sample_count != 0u) {
+            if (samples->storage != SIXEL_SAMPLE_STREAM_BORROWED_BUFFER ||
+                    samples->transparency.transparent_mask == NULL ||
+                    state->config.visible_sample_count > source_point_count)
+                return SIXEL_BAD_ARGUMENT;
+            source_point_count = state->config.visible_sample_count;
+        }
     }
     policy = (sixel_palette_binning_policy_t)binning->policy.effective;
     if ((policy != SIXEL_PALETTE_BINNING_NONE &&
@@ -1967,11 +2058,26 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
      * here would make a small hard grid allocate in proportion to image size.
      */
     expected_entries = binning->entry_capacity_bound;
-    status = sixel_palette_bin_histogram_init(
-        &histogram,
-        expected_entries,
-        binning->bits_per_axis,
-        allocator);
+    limit = sixel_palette_bin_histogram_entry_limit();
+    if (policy == SIXEL_PALETTE_BINNING_SOFT &&
+            state->config.quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+            expected_entries > limit &&
+            !sixel_filter_binning_nominal_fp32(&state->config) &&
+            state->config.icc_samples != NULL) {
+        /* Expanded ICC grids need the original CPU slot order. A smaller
+         * table alone would change the point order seen by the solver. */
+        status = sixel_palette_bin_histogram_init_sparse(&histogram,
+            expected_entries, binning->bits_per_axis, allocator);
+    } else {
+        if (policy == SIXEL_PALETTE_BINNING_SOFT &&
+                state->config.quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
+                sixel_filter_binning_nominal_fp32(&state->config) &&
+                expected_entries > limit) {
+            expected_entries = limit;
+        }
+        status = sixel_palette_bin_histogram_init(&histogram,
+            expected_entries, binning->bits_per_axis, allocator);
+    }
     if (SIXEL_FAILED(status)) {
         goto cleanup;
     }
@@ -1995,6 +2101,12 @@ sixel_filter_binning_apply(sixel_filter_t *filter,
             "sixel_filter_binning_apply: no visible samples.");
         status = SIXEL_BAD_INPUT;
         goto cleanup;
+    }
+    if (histogram.reference_occupied != NULL) {
+        sixel_trace_topic_message("palette_contract",
+            "LSXBSPARSE1|bits=%u|bins=%u|slots=%u|reference_slots=%u",
+            binning->bits_per_axis, histogram.size, histogram.capacity,
+            histogram.reference_mask + 1u);
     }
     status = sixel_filter_binning_publish(&histogram,
                                           output,

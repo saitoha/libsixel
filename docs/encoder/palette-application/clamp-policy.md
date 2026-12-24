@@ -53,11 +53,11 @@ A float source, a non-gamma working space, an authoritative float palette, or an
 
 On the selected Display P3 and ordinary sRGB float paths, sources can hold extended coordinates outside the sRGB cube and the residual is computed against the unrounded working palette; the limiter bounds only the feedback and keeps those original coordinates, while `-0none` propagates the unrestricted residual. See [Output color space](../output/output-colorspace.md#display-p3-selected-cpu-float-path).
 
-Each hard/soft float diffusion request owns an immutable source snapshot. Unlimited feedback (`none`) needs no source-dependent bound and allocates no snapshot. Parallel bands do not share mutable limiter state. Band boundaries can still change incoming errors, so use a fixed worker count, scan order, and palette when comparing policies.
+Hard/soft float diffusion needs an immutable source for its bounds. Traditional writable requests own a source snapshot. [Shared-frame RGB FP32 diffusion](../palette-construction/gpu-kmeans.md#pipeline-boundary) borrows the prepared source. FS, Burkes, and Sierra variants 1 and 2 each use two work rows per band. Atkinson, Jarvis–Judice–Ninke, Stucki, Sierra variant 3, and LSO2 each use three. With a separate omission mask, borrowed rows retain the CPU rule that hidden pixels do not emit a lookup result or propagate their accumulated error. Unlimited feedback (`none`) needs no source-dependent bound and allocates no snapshot. Parallel bands do not share mutable limiter state. Band boundaries can still change incoming errors, so use a fixed worker count, scan order, and palette when comparing policies.
 
 ### Snapshot storage and process memory
 
-For an RGB float request covering `W` by `H` pixels, hard and soft each allocate one `W * H * 3 * sizeof(float)` snapshot. With binary32 components this is 12 bytes per pixel. The snapshot preserves the original coordinates exactly and owns independent storage; allocation failure is reported and does not select another policy. Finishing a failed or already finished snapshot does not free source pixels. The original source is needed by hard as well as soft because both expand their bounds to contain extended source coordinates. Byte carry diffusion limits feedback without a source snapshot.
+For a writable RGB float request covering `W` by `H` pixels, hard and soft each allocate one `W * H * 3 * sizeof(float)` snapshot. With binary32 components this is 12 bytes per pixel. The snapshot preserves the original coordinates exactly and owns independent storage; allocation failure is reported and does not select another policy. Finishing a failed or already finished snapshot does not free source pixels. The original source is needed by hard as well as soft because both expand their bounds to contain extended source coordinates. Byte carry diffusion limits feedback without a source snapshot.
 
 | Full-image RGB request | Hard or soft snapshot | None snapshot |
 | --- | ---: | ---: |
@@ -87,14 +87,14 @@ The default threshold 1.01 retains a small correction margin. It is a compromise
 | DC-06 | negative headroom | [tests/dither/clamp/0006_negative_headroom.t](../../../tests/dither/clamp/0006_negative_headroom.t) |
 | DC-07 | zero headroom | [tests/dither/clamp/0007_zero_headroom.t](../../../tests/dither/clamp/0007_zero_headroom.t) |
 | DC-08 | kernel fs | [tests/dither/clamp/0008_kernel_fs.t](../../../tests/dither/clamp/0008_kernel_fs.t) |
-| DC-09 | kernel atkinson | [tests/dither/clamp/0009_kernel_atkinson.t](../../../tests/dither/clamp/0009_kernel_atkinson.t) |
-| DC-10 | kernel jajuni | [tests/dither/clamp/0010_kernel_jajuni.t](../../../tests/dither/clamp/0010_kernel_jajuni.t) |
-| DC-11 | kernel stucki | [tests/dither/clamp/0011_kernel_stucki.t](../../../tests/dither/clamp/0011_kernel_stucki.t) |
-| DC-12 | kernel burkes | [tests/dither/clamp/0012_kernel_burkes.t](../../../tests/dither/clamp/0012_kernel_burkes.t) |
-| DC-13 | kernel sierra1 | [tests/dither/clamp/0013_kernel_sierra1.t](../../../tests/dither/clamp/0013_kernel_sierra1.t) |
-| DC-14 | kernel sierra2 | [tests/dither/clamp/0014_kernel_sierra2.t](../../../tests/dither/clamp/0014_kernel_sierra2.t) |
-| DC-15 | kernel sierra3 | [tests/dither/clamp/0015_kernel_sierra3.t](../../../tests/dither/clamp/0015_kernel_sierra3.t) |
-| DC-16 | kernel lso2 | [tests/dither/clamp/0016_kernel_lso2.t](../../../tests/dither/clamp/0016_kernel_lso2.t) |
+| DC-09 | Atkinson clamps before lookup. Borrowed work rows preserve the source and match the writable path through both vertical taps. | [tests/dither/clamp/0009_kernel_atkinson.t](../../../tests/dither/clamp/0009_kernel_atkinson.t) |
+| DC-10 | Jarvis–Judice–Ninke clamps before lookup. Borrowed rows preserve the source and match the writable queries and indexes through both vertical taps. | [tests/dither/clamp/0010_kernel_jajuni.t](../../../tests/dither/clamp/0010_kernel_jajuni.t) |
+| DC-11 | Stucki clamps before lookup and preserves vertical feedback when borrowing FP32 rows. | [tests/dither/clamp/0011_kernel_stucki.t](../../../tests/dither/clamp/0011_kernel_stucki.t) |
+| DC-12 | Burkes clamps before lookup and preserves vertical feedback when borrowing FP32 rows. | [tests/dither/clamp/0012_kernel_burkes.t](../../../tests/dither/clamp/0012_kernel_burkes.t) |
+| DC-13 | Sierra variant 1 clamps before lookup and preserves vertical feedback when borrowing FP32 rows. | [tests/dither/clamp/0013_kernel_sierra1.t](../../../tests/dither/clamp/0013_kernel_sierra1.t) |
+| DC-14 | Sierra variant 2 clamps before lookup and preserves vertical feedback when borrowing FP32 rows. | [tests/dither/clamp/0014_kernel_sierra2.t](../../../tests/dither/clamp/0014_kernel_sierra2.t) |
+| DC-15 | Sierra variant 3 clamps before lookup and preserves vertical feedback when borrowing FP32 rows. | [tests/dither/clamp/0015_kernel_sierra3.t](../../../tests/dither/clamp/0015_kernel_sierra3.t) |
+| DC-16 | LSO2 clamps before lookup and preserves vertical feedback when borrowing FP32 rows. | [tests/dither/clamp/0016_kernel_lso2.t](../../../tests/dither/clamp/0016_kernel_lso2.t) |
 | DC-17 | keep fs | [tests/dither/clamp/0017_keep_fs.t](../../../tests/dither/clamp/0017_keep_fs.t) |
 | DC-18 | keep atkinson | [tests/dither/clamp/0018_keep_atkinson.t](../../../tests/dither/clamp/0018_keep_atkinson.t) |
 | DC-19 | keep jajuni | [tests/dither/clamp/0019_keep_jajuni.t](../../../tests/dither/clamp/0019_keep_jajuni.t) |
@@ -116,8 +116,8 @@ The default threshold 1.01 retains a small correction margin. It is a compromise
 | DC-36 | Invalid low-level updates preserve both settings. | [tests/dither/clamp/0035_api_invalid.t](../../../tests/dither/clamp/0035_api_invalid.t) |
 | DC-37 | Low-level dither settings survive another instance changing and being destroyed. | [tests/dither/clamp/0036_dither_instances.t](../../../tests/dither/clamp/0036_dither_instances.t) |
 | DC-38 | Encoder clamp settings survive another instance changing and being destroyed. | [tests/dither/clamp/0037_encoder_instances.t](../../../tests/dither/clamp/0037_encoder_instances.t) |
-| DC-41 | FS vertical taps propagate the limited residual in raster order. | [tests/dither/clamp/0038_fs_vertical_residual.t](../../../tests/dither/clamp/0038_fs_vertical_residual.t) |
-| DC-42 | FS reverses horizontal taps while propagating limited residuals in serpentine order. | [tests/dither/clamp/0039_fs_serpentine_residual.t](../../../tests/dither/clamp/0039_fs_serpentine_residual.t) |
+| DC-41 | FS vertical taps propagate the limited residual in raster order. Borrowed rows preserve the source and match the writable FP32 queries and indexes. | [tests/dither/clamp/0038_fs_vertical_residual.t](../../../tests/dither/clamp/0038_fs_vertical_residual.t) |
+| DC-42 | FS reverses horizontal taps while propagating limited residuals in serpentine order. Borrowed rows match the writable FP32 queries and indexes. | [tests/dither/clamp/0039_fs_serpentine_residual.t](../../../tests/dither/clamp/0039_fs_serpentine_residual.t) |
 | DC-43 | Native float soft-clamp FS bands match independent raster indexes after overlap warm-up, with a short final band and two/three workers. | [tests/dither/clamp/0040_parallel_overlap.t](../../../tests/dither/clamp/0040_parallel_overlap.t) |
 | DC-44 | FS with odd overlap preserves absolute-row serpentine parity while each worker rebuilds private limiter history. | [tests/dither/clamp/0041_parallel_serpentine_overlap.t](../../../tests/dither/clamp/0041_parallel_serpentine_overlap.t) |
 | DC-45 | FS with a requested two-row work band uses the effective six-row geometry for soft-clamp feedback. | [tests/dither/clamp/0042_parallel_minimum_band.t](../../../tests/dither/clamp/0042_parallel_minimum_band.t) |

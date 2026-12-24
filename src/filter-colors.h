@@ -33,6 +33,7 @@ typedef struct sixel_filter_colors_config {
     int target_layout;
     int target_colorspace;
     int gpu_policy;
+    int allow_large_srgb_frame;
 } sixel_filter_colors_config_t;
 
 SIXELSTATUS sixel_filter_colors_convert(

@@ -78,8 +78,23 @@ typedef struct sixel_palette_telemetry {
     int merge_mode;
 } sixel_palette_telemetry_t;
 
-/* Both construction buffers are private to the attempt and discarded
- * if an invalid coordinate prevents completing their conversion. */
+/* One reader owns its last triplet for a fixed transform. Compare the
+ * input bits so signed zeros and adjacent FP32 values stay distinct. */
+typedef struct sixel_palette_icc_sample_cache {
+    float input[3];
+    float output[3];
+    int valid;
+} sixel_palette_icc_sample_cache_t;
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_read_icc_sample(float *output, float const *input,
+    sixel_palette_icc_samples_t const *icc,
+    sixel_palette_icc_sample_cache_t *cache);
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_palette_read_icc_rgbf32(float *output, float const *input, size_t count,
+    sixel_palette_icc_samples_t const *icc);
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_convert_icc_rgbf32(float *pixels, size_t count,
     struct sixel_color_def const *source,
