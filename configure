@@ -25297,6 +25297,29 @@ else
   HAVE_METAL_FALSE=
 fi
 
+if test x$have_metal = xyes
+then :
+
+    cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+#if !defined(__clang__) || defined(__FAST_MATH__)
+#error The histogram probe requires Clang with ordered floating point
+#endif
+__attribute__((noinline)) int sixel_probe_noinline(void) { return 0; }
+
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+
+
+printf "%s\n" "#define HAVE_METAL_KMEANS_FMA_PROBE 1" >>confdefs.h
+
+
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+
+fi
 
 # The C and Objective-C compilers can support different diagnostic pragmas.
 if test "x$have_metal" = xyes

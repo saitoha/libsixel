@@ -430,6 +430,9 @@
 /* whether Metal GPU palette apply is available */
 #undef HAVE_METAL
 
+/* Define if Metal K-means can probe FP64 contraction */
+#undef HAVE_METAL_KMEANS_FMA_PROBE
+
 /* Define to 1 if you have the `mkdir' function. */
 #undef HAVE_MKDIR
 

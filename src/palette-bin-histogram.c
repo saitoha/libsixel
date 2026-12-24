@@ -351,7 +351,7 @@ sixel_palette_bin_histogram_insert_moments(
 }
 
 /* Keep the reference CPU loop's per-contribution lookup inline. */
-#if defined(__GNUC__) || defined(__clang__)
+#if defined(HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE)
 __attribute__((always_inline))
 #endif
 static inline sixel_palette_bin_entry_t *
@@ -398,7 +398,7 @@ sixel_palette_bin_histogram_claim(sixel_palette_bin_histogram_t *histogram,
     return entry;
 }
 
-#if defined(HAVE_METAL) && defined(__clang__)
+#if defined(HAVE_METAL_KMEANS_FMA_PROBE)
 /* Keep the CPU reference and the contraction probe on the same compiled
  * update, even when their callers are optimized together. */
 __attribute__((noinline))
@@ -427,7 +427,7 @@ sixel_palette_bin_histogram_add_bounded(
 int
 sixel_palette_bin_histogram_fma_mask(void)
 {
-#if defined(__clang__) && !defined(__FAST_MATH__)
+#if defined(HAVE_METAL_KMEANS_FMA_PROBE)
     sixel_palette_bin_entry_t entry;
     sixel_palette_bin_histogram_t histogram;
     volatile double operands[] = {0x1.ffffffcp-2, 0x1.0000002p-1, 0x1.8p-54};

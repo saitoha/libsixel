@@ -1994,6 +1994,17 @@ if host_system == 'darwin'
                          dependencies: metal_dep)
           conf.set('HAVE_METAL', 1)
           have_metal = true
+          if cc.compiles('''
+            #if !defined(__clang__) || defined(__FAST_MATH__)
+            #error The histogram probe requires Clang with ordered floating point
+            #endif
+            __attribute__((noinline)) int sixel_probe_noinline(void)
+            {
+              return 0;
+            }
+          ''', name: 'Metal K-means FP64 contraction probe')
+            conf.set('HAVE_METAL_KMEANS_FMA_PROBE', 1)
+          endif
           deps += metal_dep
           link_libs += metal_dep
           private_frameworks += metal_modules

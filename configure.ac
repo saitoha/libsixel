@@ -4134,6 +4134,17 @@ esac
 AC_SUBST(METAL_CFLAGS)
 AC_SUBST(METAL_LIBS)
 AM_CONDITIONAL([HAVE_METAL], [test x$have_metal = xyes])
+AS_IF([test x$have_metal = xyes], [
+    AC_COMPILE_IFELSE([AC_LANG_SOURCE([[
+#if !defined(__clang__) || defined(__FAST_MATH__)
+#error The histogram probe requires Clang with ordered floating point
+#endif
+__attribute__((noinline)) int sixel_probe_noinline(void) { return 0; }
+    ]])], [
+        AC_DEFINE([HAVE_METAL_KMEANS_FMA_PROBE], [1],
+                  [Define if Metal K-means can probe FP64 contraction])
+    ])
+])
 
 # The C and Objective-C compilers can support different diagnostic pragmas.
 AS_IF([test "x$have_metal" = xyes], [
