@@ -1841,6 +1841,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     softdist_mode = SIXEL_PALETTE_KMEANS_SOFTDIST_TRILINEAR;
     feedback_mode = SIXEL_PALETTE_KMEANS_FEEDBACK_OFF;
     prune_policy = SIXEL_PALETTE_KMEANS_PRUNE_HAMERLY;
+    gpu_completed = 0;
     aabb = NULL;
     aabb_prepared = 0;
     auto_prune = 0;
