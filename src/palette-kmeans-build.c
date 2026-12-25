@@ -806,12 +806,18 @@ sixel_kmeans_binning_grid_from_mapping(sixel_kmeans_mapping_mode mode)
     return SIXEL_PALETTE_BINNING_GRID_UNIFORM;
 }
 
+/* Keep the source metadata together and the helper below PCC's
+ * 17-parameter limit when emitting debug information. */
+typedef struct sixel_kmeans_point_source {
+    double *samples;
+    sixel_sample_stream_t *stream;
+    sixel_palette_icc_samples_t const *icc;
+    unsigned int sample_count;
+} sixel_kmeans_point_source_t;
+
 static SIXELSTATUS
 sixel_kmeans_build_point_set(
-    double *samples,
-    sixel_sample_stream_t *stream,
-    sixel_palette_icc_samples_t const *icc,
-    unsigned int sample_count,
+    sixel_kmeans_point_source_t const *source,
     unsigned int requested_colors,
     int input_is_float32,
     int pixelformat,
@@ -842,9 +848,15 @@ sixel_kmeans_build_point_set(
     sixel_weighted_point_set_t raw_points;
     sixel_filter_binning_config_t config;
     sixel_filter_t *filter;
+    double *samples;
+    sixel_sample_stream_t *stream;
+    unsigned int sample_count;
     int colorspace, trace;
     double bin_start;
 
+    samples = source->samples;
+    stream = source->stream;
+    sample_count = source->sample_count;
     status = SIXEL_FALSE;
     requested = SIXEL_PALETTE_BINNING_AUTO;
     effective = SIXEL_PALETTE_BINNING_AUTO;
@@ -956,7 +968,7 @@ sixel_kmeans_build_point_set(
         sixel_sample_statistics_ref(statistics);
     }
     config.binning = binning;
-    config.icc_samples = icc;
+    config.icc_samples = source->icc;
     config.adaptive_range = requested == SIXEL_PALETTE_BINNING_AUTO;
 #if defined(HAVE_METAL)
     config.metal_uniform = sixel_kmeans_metal_staged_enabled() &&
@@ -983,7 +995,7 @@ sixel_kmeans_build_point_set(
             stream == NULL ? sample_count : (unsigned int)stream->point_count,
             stream != NULL,
             stream == NULL ? NULL : stream->transparency.transparent_mask,
-            icc, config.scale, config.offset);
+            source->icc, config.scale, config.offset);
         if (SIXEL_FAILED(status)) {
             goto cleanup;
         }
@@ -1686,6 +1698,7 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
     uint32_t *rng_state_ptr;
     sixel_weighted_point_set_t point_set;
     sixel_sample_stream_t sample_stream;
+    sixel_kmeans_point_source_t point_source;
 
     memset(&bounds, 0, sizeof(bounds));
     status = SIXEL_BAD_ARGUMENT;
@@ -2078,11 +2091,11 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
             goto end;
         }
     }
-    status = sixel_kmeans_build_point_set(samples,
-                                          samples == NULL ? &sample_stream
-                                                          : NULL,
-                                          request->construction_icc,
-                                          sample_count,
+    point_source.samples = samples;
+    point_source.stream = samples == NULL ? &sample_stream : NULL;
+    point_source.icc = request->construction_icc;
+    point_source.sample_count = sample_count;
+    status = sixel_kmeans_build_point_set(&point_source,
                                           reqcolors,
                                           input_is_float32,
                                           pixelformat,
