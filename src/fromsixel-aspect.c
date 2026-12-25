@@ -54,7 +54,7 @@ sixel_aspect_enable_ormode(image_buffer_t *image,
 /* Select the capture contract at the parser entry, not for each row. */
 #if defined(_MSC_VER)
 static __forceinline SIXELSTATUS
-#elif defined(__GNUC__) || defined(__clang__)
+#elif defined(HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE)
 static inline __attribute__((always_inline)) SIXELSTATUS
 #else
 static inline SIXELSTATUS

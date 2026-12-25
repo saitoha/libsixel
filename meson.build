@@ -586,7 +586,8 @@ if cc.links('''
   conf.set('HAVE_BUILTIN_PREFETCH', 1)
 endif
 
-if cc.has_function_attribute('always_inline')
+# PCC accepts the attribute but warns when its inliner declines a call.
+if not is_pcc_backend and cc.has_function_attribute('always_inline')
   conf.set('HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE', 1)
 endif
 

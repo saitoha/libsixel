@@ -19602,6 +19602,10 @@ fi
     if test x$ax_cv_have_var_attribute_deprecated != x; then
         attr_var_deprecated='__attribute__((deprecated))'
     fi
+    # PCC accepts the attribute but warns when its inliner declines a call.
+    if test "x$ac_cv_sixel_cc_is_pcc" != "xyes"
+then :
+
 
 
 
@@ -19657,6 +19661,8 @@ fi
 
 
 
+
+fi
 
 
 
