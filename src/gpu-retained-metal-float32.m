@@ -28,6 +28,7 @@
 #include "dither-policy-sierra3-metal-float32.h"
 #include "dither-policy-lso2-metal-float32.h"
 #include "dither-policy-private.h"
+#include "dither-cost-metal-float32.h"
 #include "filter-colors-metal-float32.h"
 #include "gpu-retained-metal-float32.h"
 #include "pixelformat.h"
@@ -74,6 +75,7 @@ static sixel_metal_float32_diffusion_scratch_t g_retained_sierra1_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_retained_sierra2_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_retained_sierra3_scratch;
 static sixel_metal_float32_diffusion_scratch_t g_retained_lso2_scratch;
+static sixel_metal_float32_diffusion_scratch_t g_retained_cost_scratch;
 static id<MTLBuffer> g_retained_noise, g_retained_gradient;
 static char const *const *g_retained_component;
 static char const *const *g_retained_exhaustive_component;
@@ -1044,6 +1046,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     id<MTLBuffer> workspace, noise, gradient, queries, failure;
     sixel_fs_metal_float32_resident_options_t fs_options;
     sixel_metal_float32_diffusion_record_t diffusion;
+    sixel_dither_cost_metal_float32_record_t cost;
     sixel_dither_policy_options_t dither_options;
     sixel_gpu_retained_metal_float32_solution_t const *solved;
     id<MTLComputePipelineState> pipeline;
@@ -1063,7 +1066,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
     int trace_wait, preindexed, diffuse, space, native_palette, fused;
-    int body_ready, workspace_fhedt;
+    int body_ready, workspace_fhedt, weighted;
     SIXELSTATUS status;
 
     fused = 0;
@@ -1085,6 +1088,13 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         return SIXEL_FEATURE_ERROR;
     if (space) lookup = sixel_metal_retained_workspace_lookup(space, lookup,
         dither->method_for_diffuse);
+    weighted = run->delta.byte_weight != 0 &&
+        sixel_gpu_retained_metal_float32_supports_diffusion(lookup,
+            dither->method_for_diffuse);
+    /* The byte cost asks for one color at a time, which block culling cannot
+     * answer. The ordered search finds the same colors. */
+    if (weighted && lookup == SIXEL_LUT_POLICY_BLOCKCULL)
+        lookup = SIXEL_LUT_POLICY_ORDERED;
     workspace_fhedt = space && lookup == SIXEL_LUT_POLICY_FHEDT;
     if (!SIXEL_WORKFORMAT_IS_FLOAT32(input.pixelformat) ||
             input.pixels_float32 == NULL ||
@@ -1212,7 +1222,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     for (i = 0; i < 256; ++i) {
         levels[i] = (float)(i / 255.0);
         levels_low[i] = (float)(i / 255.0 - (double)levels[i]);
-        if (space) {
+        if (space || weighted) {
             decoded = sixel_color_decode_srgb(levels[i]);
             linear[2 * i] = (float)decoded;
             linear[2 * i + 1] = (float)(decoded - linear[2 * i]);
@@ -1220,7 +1230,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     }
     bytes = frame->pixels * 3 * sizeof(float);
     palette_bytes = params.colors * 3 * sizeof(float);
-    solved = component->solved_diffusion;
+    /* Every weighted choice reads the retained plane. */
+    solved = weighted ? NULL : component->solved_diffusion;
     /* The ordered pass may bind a different palette or working frame.
      * Reuse only the inputs that produced these exact carried residuals. */
     if (solved != NULL && (solved->pixels != input.pixels_float32 ||
@@ -1256,8 +1267,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         setup_start = trace_wait ? sixel_timer_monotonic() : 0.0;
         if (!sixel_metal_retained_prepare_device(
                 sixel_gpu_metal_device(frame->gpu_device)) ||
-                !sixel_metal_retained_prepare_pipeline(component, program,
-                    preindexed, space))
+                (!weighted && !sixel_metal_retained_prepare_pipeline(
+                    component, program, preindexed, space)))
             goto end;
         setup_end = trace_wait ? sixel_timer_monotonic() : 0.0;
         indexes = sixel_gpu_metal_buffer(frame->gpu_device,
@@ -1303,7 +1314,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         } else if (diffuse) {
             /* Error diffusion compares its corrected sample, including
              * compare=target in this gamma RGB route. */
-            if (params.enabled) {
+            if (params.enabled && !weighted) {
                 queries = sixel_metal_retained_reserve(
                     &g_retained_diffusion_query, bytes);
                 if (queries == nil) goto end;
@@ -1314,7 +1325,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             *(uint32_t *)[failure contents] = 0;
             /* End the phase encoder before the gate reads final indexes.
              * Both passes publish through the same command completion. */
-            if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS) {
+            if (dither->method_for_diffuse == SIXEL_DIFFUSE_FS && !weighted) {
                 fs_options.scan = dither->method_for_scan;
                 fs_options.clamp = sixel_metal_retained_clamp(
                     dither_options.clamp_policy, space);
@@ -1351,7 +1362,29 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
                 diffusion.options.clamp_policy =
                     sixel_metal_retained_clamp(dither_options.clamp_policy,
                         space);
-                switch (dither->method_for_diffuse) {
+                if (weighted) {
+                    cost = (sixel_dither_cost_metal_float32_record_t){
+                        .diffusion = diffusion,
+                        .method = dither->method_for_diffuse,
+                        .space = space,
+                        .byte_weight = run->delta.byte_weight,
+                        .diffuse_kept = run->delta.error_mode ==
+                            SIXEL_6DELTA_ERROR_DIFFUSE,
+                        .skip = skip, .history = old, .valid = valid,
+                        .retained_source = gpu_rgbf32_retained_source,
+                        .delta = &params, .delta_size = sizeof(params),
+                        .wire = rgb, .levels = levels, .linear = linear,
+                        .thresholds = thresholds,
+                        .thresholds_size = params.tiled
+                            ? sizeof(thresholds) : sizeof(uint32_t),
+                        .activity = params.tiled >= 2
+                            ? spatial.cells : &no_activity,
+                        .activity_size = params.tiled >= 2
+                            ? sizeof(spatial.cells) : sizeof(no_activity)
+                    };
+                    status = sixel_dither_cost_metal_float32_encode(&cost,
+                        &g_retained_cost_scratch);
+                } else switch (dither->method_for_diffuse) {
                 case SIXEL_DIFFUSE_ATKINSON:
                     status = sixel_atkinson_metal_float32_record_retained(
                         &diffusion, &g_retained_atkinson_scratch);
@@ -1395,6 +1428,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
             }
             status = SIXEL_RUNTIME_ERROR;
         }
+        /* The weighted dither has compared the retained plane already. */
+        if (weighted) goto recorded;
         if (program != NULL)
             pipeline = g_retained_lookup_delta_pipeline;
         if (program != NULL && !preindexed && program->tile_edge == 0) {
@@ -1538,6 +1573,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
         [compute dispatchThreadgroups:MTLSizeMake(groups, rows, 1)
                  threadsPerThreadgroup:MTLSizeMake(lanes, 1, 1)];
         [compute endEncoding];
+    recorded:
         if (space && component->retained_update != NULL) {
             status = sixel_retained_update_metal_encode(
                 component->retained_update, frame, (__bridge void *)command,

@@ -35,9 +35,6 @@ static char const * const lso2_gpu_cost_chunks[] = {
 #include <generated-metal/dither-cost-metal-8bit-shader.inc.h>
 };
 
-/* Columns one thread of the byte-cost kernel owns in a SIXEL band. */
-#define LSO2_GPU_COST_SEGMENT 128u
-
 typedef struct lso2_gpu_params {
     uint32_t width, height, ncolors, step;
     uint32_t tiles_x, keycolor, delta, threshold;
@@ -286,16 +283,18 @@ lso2_gpu_borrow(lso2_gpu_plan_t *plan, id<MTLDevice> device,
 static pthread_mutex_t lso2_gpu_code_gate = PTHREAD_MUTEX_INITIALIZER;
 static NSMutableDictionary *lso2_gpu_code_cache;
 
-/* Name the taps of METHOD for the cost kernel. */
-static SIXELSTATUS
-lso2_gpu_append_cost_taps(NSMutableString *source, int method, int perturb)
+/* Name the taps of METHOD for a cost kernel. */
+SIXELSTATUS
+sixel_dither_cost_metal_append_taps(void *target, int method, int perturb)
 {
     static sixel_dither_carry_kernel_t const lso2 = {
         1, 3, 6, {{1,0,0}, {2,0,0}, {-1,1,0}, {0,1,0}, {1,1,0}, {0,2,0}}
     };
     sixel_dither_carry_kernel_t const *kernel;
+    NSMutableString *source;
     int n;
 
+    source = (NSMutableString *)target;
     kernel = method == SIXEL_DIFFUSE_LSO2 ? &lso2
         : sixel_dither_carry_kernel(method);
     if (kernel == NULL) return SIXEL_FEATURE_ERROR;
@@ -304,7 +303,7 @@ lso2_gpu_append_cost_taps(NSMutableString *source, int method, int perturb)
                           "#define DITHER_COST_PERTURB %d\n"
                           "#define DITHER_COST_TAPS %du\n"
                           "constant int2 dither_cost_taps[] = {",
-                         LSO2_GPU_COST_SEGMENT, method == SIXEL_DIFFUSE_LSO2,
+                         SIXEL_COST_METAL_SEGMENT, method == SIXEL_DIFFUSE_LSO2,
                          perturb, kernel->count];
     for (n = 0; n < kernel->count; ++n)
         [source appendFormat:@"int2(%d,%d),", kernel->taps[n].dx,
@@ -360,7 +359,7 @@ lso2_gpu_compile(id<MTLDevice> device,
         [source appendString:@(view->chunks[i])];
     }
     if (cost) {
-        status = lso2_gpu_append_cost_taps(source, method, perturb);
+        status = sixel_dither_cost_metal_append_taps(source, method, perturb);
         if (status != SIXEL_OK) return status;
         status = SIXEL_FEATURE_ERROR;
     }
@@ -913,7 +912,7 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
                 cost.retained_x = params.retained_x;
                 cost.retained_y = params.retained_y;
                 /* Staggered bands need one more segment on the right. */
-                cost.segments = (params.width - 1u) / LSO2_GPU_COST_SEGMENT +
+                cost.segments = (params.width - 1u) / SIXEL_COST_METAL_SEGMENT +
                     2u;
                 cost.gate = params.threshold != 0u;
                 [encoder setBytes:&cost length:sizeof(cost) atIndex:4];

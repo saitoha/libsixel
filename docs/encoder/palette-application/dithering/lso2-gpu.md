@@ -57,6 +57,8 @@ Before its own columns, a thread runs the 16 preceding ones to develop residuals
 
 Every choice reads the retained plane. The plan therefore exposes no deferred facet, and playback solves the frame in the stage that owns history.
 
+Metal float32 has its own kernel with the same scan, [`src/dither-cost-metal-float32.metal`](../../../../src/dither-cost-metal-float32.metal). It replaces both the phased solver and the comparison pass of the retained route, and writes the same index and skip planes. The kernel converts each corrected sample to gamma output RGB to weigh colors, while the residual stays in the working space. Its sample limiter and deadzone are those of the float32 solvers. In a native working space, FHEDT receives a query outside its grid as the nearest point of the grid, since an exhaustive search would stall the neighboring threads. An active weight also cancels the solve ahead of the stage that owns history.
+
 ## Test coverage
 
 <!-- test-coverage: enforced -->

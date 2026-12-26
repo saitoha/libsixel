@@ -439,9 +439,12 @@ sixel_playback_independent_solve(void *context)
         }
 #if defined(HAVE_METAL)
         /* A speculative solve has no history side effects. R can still run
-         * the combined provider when no usable result was published. */
+         * the combined provider when no usable result was published. A byte
+         * weight reads the history for every choice, so only R can run it. */
         if (r->slot.status == SIXEL_OK && c->float32 && c->diffusion_ahead &&
                 r->job.context.dither != NULL &&
+                !sixel_encoder_byte_weight_active(c->pipeline->encoder,
+                    r->job.context.dither->method_for_diffuse) &&
                 !sixel_playback_independent_cancelled(r) &&
                 sixel_gpu_retained_metal_float32_solve(
                     r->job.context.dither,

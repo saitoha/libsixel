@@ -182,6 +182,8 @@ A threshold compares colors only. It ignores that an isolated pixel costs far mo
 
 over the retained color and the palette candidates, where the distance is Euclidean in 8-bit gamma RGB.
 
+Float32 dithers use the same rule and the same unit, so N means the same at both precisions. They convert the corrected sample from the working space to gamma output RGB without rounding or clipping it, and compare it with emitted palette colors there. The lookup policy still searches in the working space, and the error of the winner is taken and diffused there.
+
 | Candidate | CPU bytes | Metal bytes |
 | --- | ---: | ---: |
 | Keep the retained color | 0 | 0 |
@@ -203,11 +205,10 @@ The weight is independent of the other options. Where nothing can use it, the ou
 | Configuration | Reason |
 | --- | --- |
 | `none`, `a_dither`, `x_dither`, `bluenoise` | These dithers carry no error, so nothing would ever repay a kept pixel. |
-| Float32 precision, including every working space other than gamma sRGB | The float32 dithers have no byte cost. |
 | High color | It has no shared palette and retains no plane. |
 | Progressive repair | Its passes exist to approach the exact image. |
 | A forced Vulkan or WebGPU device | Those dithers have no byte cost. The automatic GPU policy uses the CPU there instead and keeps the weight. |
-| A Metal device whose lookup answers only whole tiles | The cost kernel asks for one color at a time. |
+| RGB8 on a Metal device whose lookup answers only whole tiles | The cost kernel asks for one color at a time. For float32 it uses the ordered search instead, which finds the same colors. |
 
 The two scans differ, so their output differs. The CPU follows image rows. Metal follows the columns of each SIXEL band, as described for the [GPU component](../palette-application/dithering/lso2-gpu.md#byte-weighted-delta-on-metal). On two 1080p film scenes at `W65`, Metal output was 9–14% larger than CPU output, with equal or higher measured quality and weaker horizontal streaks.
 
@@ -1027,6 +1028,12 @@ The IDs below map to existing assertions. A representative fixture establishes i
 | DC-73 | Metal byte weight serves every lookup policy | [tests/delta/comparison/0092_byte_weight_lookups_metal.t](../../../tests/delta/comparison/0092_byte_weight_lookups_metal.t) |
 | DC-74 | positional dithers ignore the byte weight | [tests/delta/comparison/0093_byte_weight_positional.t](../../../tests/delta/comparison/0093_byte_weight_positional.t) |
 | DC-75 | Metal positional dithers ignore the byte weight | [tests/delta/comparison/0094_byte_weight_positional_metal.t](../../../tests/delta/comparison/0094_byte_weight_positional_metal.t) |
+| DC-76 | float32 byte weight serves every error diffusion | [tests/delta/comparison/0095_byte_weight_float32_diffusions.t](../../../tests/delta/comparison/0095_byte_weight_float32_diffusions.t) |
+| DC-77 | Metal float32 byte weight serves every error diffusion | [tests/delta/comparison/0096_byte_weight_float32_diffusions_metal.t](../../../tests/delta/comparison/0096_byte_weight_float32_diffusions_metal.t) |
+| DC-78 | float32 byte weight serves every lookup policy | [tests/delta/comparison/0097_byte_weight_float32_lookups.t](../../../tests/delta/comparison/0097_byte_weight_float32_lookups.t) |
+| DC-79 | Metal float32 byte weight serves every lookup policy | [tests/delta/comparison/0098_byte_weight_float32_lookups_metal.t](../../../tests/delta/comparison/0098_byte_weight_float32_lookups_metal.t) |
+| DC-80 | byte weight serves every native working space | [tests/delta/comparison/0099_byte_weight_float32_spaces.t](../../../tests/delta/comparison/0099_byte_weight_float32_spaces.t) |
+| DC-81 | Metal byte weight serves every native working space | [tests/delta/comparison/0100_byte_weight_float32_spaces_metal.t](../../../tests/delta/comparison/0100_byte_weight_float32_spaces_metal.t) |
 | DC-67 | Short and environment routes bind the byte weight and produce identical nonempty output. | [tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t](../../../tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t) |
 | DC-68 | Short and environment routes bind query comparison and produce identical nonempty output. | [tests/cli/output-options/0025_update_delta_compare_image_regression.t](../../../tests/cli/output-options/0025_update_delta_compare_image_regression.t) |
 

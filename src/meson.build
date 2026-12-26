@@ -246,6 +246,7 @@ srcs = [
   'dither-clamp.c',
   'dither-carry.c',
   'dither-cost.c',
+  'dither-cost-float32.c',
   'dither-clamp.h',
   'dither-carry.h',
   'dither-cost.h',
@@ -299,6 +300,7 @@ srcs = [
   'dither-policy-sierra2-metal-float32.h',
   'dither-policy-sierra3-metal-float32.h',
   'dither-policy-lso2-metal-float32.h',
+  'dither-cost-metal-float32.h',
   'dither-policy-a-dither-metal-8bit.c',
   'dither-policy-a-dither-vulkan-8bit.c',
   'dither-policy-a-dither-webgpu-8bit.c',
@@ -717,7 +719,8 @@ if have_metal
            'dither-policy-sierra1-metal-float32.m',
            'dither-policy-sierra2-metal-float32.m',
            'dither-policy-sierra3-metal-float32.m',
-           'dither-policy-lso2-metal-float32.m']
+           'dither-policy-lso2-metal-float32.m',
+           'dither-cost-metal-float32.m']
 endif
 
 if have_vulkan

@@ -7229,6 +7229,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
     weighted = sixel_encoder_byte_weight_active(context->encoder,
         context->encoder->method_for_diffuse);
     if (!context->fs_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_FS &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
@@ -7246,6 +7247,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             sixel_frame_get_height(context->frame));
     }
     if (!context->atkinson_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
@@ -7277,6 +7279,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame));
     }
     if (!context->jajuni_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
@@ -7305,6 +7308,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame));
     }
     if (!context->stucki_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_STUCKI &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
@@ -7333,6 +7337,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame));
     }
     if (!context->burkes_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_BURKES &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
@@ -7351,6 +7356,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame), workspace_bound);
     }
     if (!context->sierra1_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
@@ -7369,6 +7375,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame), workspace_bound);
     }
     if (!context->sierra2_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 &&
             sixel_encoder_metal_float_pixels(context->encoder)) {
@@ -7387,6 +7394,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame), workspace_bound);
     }
     if (!context->sierra3_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 &&
             sixel_encoder_metal_float_pixels(context->encoder)) {

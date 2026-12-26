@@ -82,6 +82,9 @@ SIXEL_INTERNAL_API void
 sixel_dither_perturb_weights(sixel_dither_perturb_t const *context,
                              int x, int absolute_y, int num[4]);
 SIXEL_INTERNAL_API void
+sixel_dither_perturb_float_init(sixel_dither_perturb_t *context,
+                                float amount, int seed);
+SIXEL_INTERNAL_API void
 sixel_dither_perturb_float(sixel_dither_perturb_t const *context,
                            int x, int absolute_y, float weights[4]);
 
@@ -489,6 +492,17 @@ sixel_dither_pipeline_6delta_try_keep_after_lookup(
     int record_result,
     unsigned char const **accumulation_rgb_out,
     int *keycolor_out);
+
+SIXEL_INTERNAL_API int
+sixel_dither_6delta_to_output(sixel_dither_t const *dither, int pixelformat,
+                              double const *working, double *output);
+
+SIXEL_INTERNAL_API int
+sixel_dither_6delta_from_output(sixel_dither_t const *dither, int pixelformat,
+                                double const *output, double *working);
+
+SIXEL_INTERNAL_API unsigned char const *
+sixel_dither_6delta_wire(sixel_dither_t const *dither, unsigned int *count);
 
 SIXEL_INTERNAL_API int
 sixel_dither_6delta_keep_float(

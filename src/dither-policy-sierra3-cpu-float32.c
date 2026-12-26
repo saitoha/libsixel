@@ -36,6 +36,7 @@
 
 #include "compat_stub.h"
 #include "dither-policy-sierra3-cpu-float32.h"
+#include "dither-cost.h"
 #include "dither.h"
 #include "dither-policy-private.h"
 #include "dither-carry.h"
@@ -567,6 +568,11 @@ sixel_dither_policy_sierra3_apply_float32_impl(
                                                              &effective);
     if (SIXEL_FAILED(status)) {
         return status;
+    }
+
+    if (sixel_dither_cost_float32_active(&effective)) {
+        return sixel_dither_cost_float32_apply(&effective,
+                                               SIXEL_DIFFUSE_SIERRA3);
     }
 
     status = sixel_dither_policy_sierra3_build_context_float32(&effective,

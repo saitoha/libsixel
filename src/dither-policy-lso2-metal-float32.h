@@ -25,4 +25,9 @@ sixel_lso2_metal_float32_record_retained(
     struct sixel_metal_float32_diffusion_record const *,
     struct sixel_metal_float32_diffusion_scratch *);
 
+/* Return the coefficients of every residual size, one row per tap, as a
+ * retained MTLBuffer on the default device. GAIN is a sixel_lso2_gain_t. */
+void *
+sixel_lso2_rgbf32_cost_weights(int gain);
+
 #endif

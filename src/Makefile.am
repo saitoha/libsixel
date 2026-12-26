@@ -14,6 +14,7 @@ SIXEL_SHEBANG_HELPER = $(top_srcdir)/build-aux/sixel-apply-shebang.sh
 SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-lso2-metal-8bit.metal \
     $(srcdir)/dither-cost-metal-8bit.metal \
+    $(srcdir)/dither-cost-metal-float32.metal \
     $(srcdir)/dither-policy-fs-metal-8bit.metal \
     $(srcdir)/dither-policy-atkinson-metal-8bit.metal \
     $(srcdir)/dither-policy-jajuni-metal-8bit.metal \
@@ -359,6 +360,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-sierra2-metal-float32.lo \
     libsixel_la-dither-policy-sierra3-metal-float32.lo \
     libsixel_la-dither-policy-lso2-metal-float32.lo \
+    libsixel_la-dither-cost-metal-float32.lo \
     libsixel_la-palette-heckbert-metal-8bit.lo
 $(SIXEL_METAL_CONSUMERS): $(SIXEL_METAL_FRAGMENTS)
 
@@ -759,6 +761,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-clamp.c \
                 $(srcdir)/dither-carry.c \
                 $(srcdir)/dither-cost.c \
+                $(srcdir)/dither-cost-float32.c \
                 $(srcdir)/dither-clamp.h \
                 $(srcdir)/dither-carry.h \
                 $(srcdir)/dither-cost.h \
@@ -806,6 +809,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-sierra2-metal-float32.h \
                 $(srcdir)/dither-policy-sierra3-metal-float32.h \
                 $(srcdir)/dither-policy-lso2-metal-float32.h \
+                $(srcdir)/dither-cost-metal-float32.h \
                 $(srcdir)/dither-policy-a-dither-metal-8bit.c \
                 $(srcdir)/dither-policy-a-dither-vulkan-8bit.c \
                 $(srcdir)/dither-policy-a-dither-webgpu-8bit.c \
@@ -1221,6 +1225,7 @@ $(srcdir)/dither-policy-sierra1-metal-float32.m \
 $(srcdir)/dither-policy-sierra2-metal-float32.m \
 $(srcdir)/dither-policy-sierra3-metal-float32.m \
 $(srcdir)/dither-policy-lso2-metal-float32.m \
+$(srcdir)/dither-cost-metal-float32.m \
 $(srcdir)/encoder-body-metal-8bit.m \
 $(srcdir)/retained-plane-metal-8bit.m \
 $(srcdir)/filter-sample-metal-8bit.m \
@@ -1428,6 +1433,7 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-sierra2-metal-float32.h \
     $(srcdir)/dither-policy-sierra3-metal-float32.h \
     $(srcdir)/dither-policy-lso2-metal-float32.h \
+    $(srcdir)/dither-cost-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-metal-8bit.h \
     $(srcdir)/dither-policy-a-dither-vulkan-8bit.h \
     $(srcdir)/dither-policy-a-dither-webgpu-8bit.h \

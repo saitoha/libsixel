@@ -167,6 +167,7 @@ host_triplet = @host@
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra2-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-sierra3-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-policy-lso2-metal-float32.m \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-cost-metal-float32.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/encoder-body-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/retained-plane-metal-8bit.m \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-sample-metal-8bit.m \
@@ -558,9 +559,9 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-bluenoise-cpu-8bit.h \
 	$(srcdir)/dither-policy-bluenoise-cpu-float32.h \
 	$(srcdir)/dither-clamp.c $(srcdir)/dither-carry.c \
-	$(srcdir)/dither-cost.c $(srcdir)/dither-clamp.h \
-	$(srcdir)/dither-carry.h $(srcdir)/dither-cost.h \
-	$(srcdir)/dither-common-pipeline.c \
+	$(srcdir)/dither-cost.c $(srcdir)/dither-cost-float32.c \
+	$(srcdir)/dither-clamp.h $(srcdir)/dither-carry.h \
+	$(srcdir)/dither-cost.h $(srcdir)/dither-common-pipeline.c \
 	$(srcdir)/dither-common-pipeline.h $(srcdir)/gpu-dequant.c \
 	$(srcdir)/gpu-dequant.h $(srcdir)/delta-residual.c \
 	$(srcdir)/delta-residual.h $(srcdir)/refresh-horizontal8.h \
@@ -600,6 +601,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-sierra2-metal-float32.h \
 	$(srcdir)/dither-policy-sierra3-metal-float32.h \
 	$(srcdir)/dither-policy-lso2-metal-float32.h \
+	$(srcdir)/dither-cost-metal-float32.h \
 	$(srcdir)/dither-policy-a-dither-metal-8bit.c \
 	$(srcdir)/dither-policy-a-dither-vulkan-8bit.c \
 	$(srcdir)/dither-policy-a-dither-webgpu-8bit.c \
@@ -860,6 +862,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-sierra2-metal-float32.m \
 	$(srcdir)/dither-policy-sierra3-metal-float32.m \
 	$(srcdir)/dither-policy-lso2-metal-float32.m \
+	$(srcdir)/dither-cost-metal-float32.m \
 	$(srcdir)/encoder-body-metal-8bit.m \
 	$(srcdir)/retained-plane-metal-8bit.m \
 	$(srcdir)/filter-sample-metal-8bit.m \
@@ -947,6 +950,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra2-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-sierra3-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-policy-lso2-metal-float32.lo \
+@HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-cost-metal-float32.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-encoder-body-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-retained-plane-metal-8bit.lo \
 @HAVE_METAL_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-sample-metal-8bit.lo \
@@ -1106,6 +1110,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-clamp.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-carry.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-cost.lo \
+@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-cost-float32.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-common-pipeline.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-gpu-dequant.lo \
 @WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-delta-residual.lo \
@@ -1326,6 +1331,8 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-dither-carry.Plo \
 	./$(DEPDIR)/libsixel_la-dither-clamp.Plo \
 	./$(DEPDIR)/libsixel_la-dither-common-pipeline.Plo \
+	./$(DEPDIR)/libsixel_la-dither-cost-float32.Plo \
+	./$(DEPDIR)/libsixel_la-dither-cost-metal-float32.Plo \
 	./$(DEPDIR)/libsixel_la-dither-cost.Plo \
 	./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo \
 	./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-8bit.Plo \
@@ -2017,6 +2024,7 @@ zshcompletiondir = @zshcompletiondir@
 SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-lso2-metal-8bit.metal \
     $(srcdir)/dither-cost-metal-8bit.metal \
+    $(srcdir)/dither-cost-metal-float32.metal \
     $(srcdir)/dither-policy-fs-metal-8bit.metal \
     $(srcdir)/dither-policy-atkinson-metal-8bit.metal \
     $(srcdir)/dither-policy-jajuni-metal-8bit.metal \
@@ -2347,6 +2355,7 @@ SIXEL_METAL_CONSUMERS = \
     libsixel_la-dither-policy-sierra2-metal-float32.lo \
     libsixel_la-dither-policy-sierra3-metal-float32.lo \
     libsixel_la-dither-policy-lso2-metal-float32.lo \
+    libsixel_la-dither-cost-metal-float32.lo \
     libsixel_la-palette-heckbert-metal-8bit.lo
 
 @WANT_AMALGAMATED_LIB_TRUE@AMALGAMATION_SIXEL = $(top_builddir)/amalgamation/sixel.c
@@ -2700,6 +2709,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-clamp.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-carry.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-cost.c \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-cost-float32.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-clamp.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-carry.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-cost.h \
@@ -2747,6 +2757,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-sierra2-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-sierra3-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-lso2-metal-float32.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-cost-metal-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-a-dither-metal-8bit.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-a-dither-vulkan-8bit.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-a-dither-webgpu-8bit.c \
@@ -3271,6 +3282,7 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-sierra2-metal-float32.h \
     $(srcdir)/dither-policy-sierra3-metal-float32.h \
     $(srcdir)/dither-policy-lso2-metal-float32.h \
+    $(srcdir)/dither-cost-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-metal-8bit.h \
     $(srcdir)/dither-policy-a-dither-vulkan-8bit.h \
     $(srcdir)/dither-policy-a-dither-webgpu-8bit.h \
@@ -3600,6 +3612,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-carry.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-clamp.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-common-pipeline.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-cost-float32.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-cost-metal-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-cost.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-8bit.Plo@am__quote@ # am--include-marker
@@ -4933,6 +4947,13 @@ libsixel_la-dither-cost.lo: dither-cost.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-cost.c' object='libsixel_la-dither-cost.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-cost.lo `test -f 'dither-cost.c' || echo '$(srcdir)/'`dither-cost.c
+
+libsixel_la-dither-cost-float32.lo: dither-cost-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-cost-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-cost-float32.Tpo -c -o libsixel_la-dither-cost-float32.lo `test -f 'dither-cost-float32.c' || echo '$(srcdir)/'`dither-cost-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-cost-float32.Tpo $(DEPDIR)/libsixel_la-dither-cost-float32.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither-cost-float32.c' object='libsixel_la-dither-cost-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-dither-cost-float32.lo `test -f 'dither-cost-float32.c' || echo '$(srcdir)/'`dither-cost-float32.c
 
 libsixel_la-dither-common-pipeline.lo: dither-common-pipeline.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-common-pipeline.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-common-pipeline.Tpo -c -o libsixel_la-dither-common-pipeline.lo `test -f 'dither-common-pipeline.c' || echo '$(srcdir)/'`dither-common-pipeline.c
@@ -6519,6 +6540,13 @@ libsixel_la-dither-policy-lso2-metal-float32.lo: dither-policy-lso2-metal-float3
 @AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-policy-lso2-metal-float32.lo `test -f 'dither-policy-lso2-metal-float32.m' || echo '$(srcdir)/'`dither-policy-lso2-metal-float32.m
 
+libsixel_la-dither-cost-metal-float32.lo: dither-cost-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-dither-cost-metal-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-cost-metal-float32.Tpo -c -o libsixel_la-dither-cost-metal-float32.lo `test -f 'dither-cost-metal-float32.m' || echo '$(srcdir)/'`dither-cost-metal-float32.m
+@am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-cost-metal-float32.Tpo $(DEPDIR)/libsixel_la-dither-cost-metal-float32.Plo
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	$(AM_V_OBJC)source='dither-cost-metal-float32.m' object='libsixel_la-dither-cost-metal-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepOBJC_FALSE@	DEPDIR=$(DEPDIR) $(OBJCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepOBJC_FALSE@	$(AM_V_OBJC@am__nodep@)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -c -o libsixel_la-dither-cost-metal-float32.lo `test -f 'dither-cost-metal-float32.m' || echo '$(srcdir)/'`dither-cost-metal-float32.m
+
 libsixel_la-encoder-body-metal-8bit.lo: encoder-body-metal-8bit.m
 @am__fastdepOBJC_TRUE@	$(AM_V_OBJC)$(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(OBJC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(AM_OBJCFLAGS) $(OBJCFLAGS) -MT libsixel_la-encoder-body-metal-8bit.lo -MD -MP -MF $(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Tpo -c -o libsixel_la-encoder-body-metal-8bit.lo `test -f 'encoder-body-metal-8bit.m' || echo '$(srcdir)/'`encoder-body-metal-8bit.m
 @am__fastdepOBJC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Tpo $(DEPDIR)/libsixel_la-encoder-body-metal-8bit.Plo
@@ -6891,6 +6919,8 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-carry.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-clamp.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-common-pipeline.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-cost-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-cost-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-cost.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-8bit.Plo
@@ -7317,6 +7347,8 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-carry.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-clamp.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-common-pipeline.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-cost-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-dither-cost-metal-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-cost.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-diffusion-webgpu-8bit.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-dither-policy-a-dither-cpu-8bit.Plo

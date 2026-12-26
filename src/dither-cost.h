@@ -107,7 +107,26 @@ sixel_dither_cost_select(sixel_dither_cost_t *cost,
                          unsigned char const *sample, int x,
                          unsigned char const **retained);
 
+/* Nonzero when a float32 REQUEST must use the byte cost. */
+SIXEL_INTERNAL_API int
+sixel_dither_cost_float32_active(
+    sixel_dither_policy_effective_t const *request);
+
+/* Dither REQUEST with METHOD and the byte cost. Colors compete in 8-bit
+ * gamma RGB units without rounding the sample, and the residual stays in the
+ * working space. The source is read only. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_dither_cost_float32_apply(
+    sixel_dither_policy_effective_t const *request, int method);
+
 #if defined(HAVE_METAL)
+/* Columns that one thread of a Metal cost kernel owns. */
+#define SIXEL_COST_METAL_SEGMENT  128u
+
+/* Append the diffusion taps of METHOD to SOURCE, an NSMutableString. */
+SIXELSTATUS
+sixel_dither_cost_metal_append_taps(void *source, int method, int perturb);
+
 /* Prepare the shared cost kernel for the diffusion CONFIGURATION names.
  * SIXEL_FEATURE_ERROR means that the ordinary plan must serve it, because
  * W is zero or the lookup answers whole tiles only. */

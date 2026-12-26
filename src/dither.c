@@ -1859,6 +1859,89 @@ sixel_dither_pipeline_6delta_try_keep_after_lookup(
 }
 
 
+/* Map a working RGB triplet to the gamma output coordinates of the retained
+ * plane, or back. Both return 0 when a transform fails. */
+SIXEL_INTERNAL_API int
+sixel_dither_6delta_to_output(sixel_dither_t const *dither, int pixelformat,
+                              double const *working, double *output)
+{
+    struct sixel_icc_workspace const *icc;
+    sixel_palette_t *wire_palette;
+    int colorspace;
+    int n;
+
+    icc = dither->icc_workspace;
+    wire_palette = icc != NULL ? icc->wire_palette : dither->palette;
+    colorspace = sixel_pixelformat_get_colorspace(pixelformat);
+    for (n = 0; n < 3; ++n) {
+        output[n] = working[n];
+    }
+    if (icc != NULL && !sixel_cdef_convert_intermediate(icc->profile,
+            icc->linear, output, output)) {
+        return 0;
+    }
+    if (dither->use_rgb101_palette &&
+            (icc != NULL || !sixel_palette_output_is_gamma(wire_palette))) {
+        return sixel_palette_to_output(wire_palette, output, output,
+                                       colorspace);
+    }
+    return colorspace == SIXEL_COLORSPACE_SRGB ||
+        sixel_color_convert(output, output, colorspace,
+                            SIXEL_COLORSPACE_SRGB);
+}
+
+SIXEL_INTERNAL_API int
+sixel_dither_6delta_from_output(sixel_dither_t const *dither, int pixelformat,
+                                double const *output, double *working)
+{
+    struct sixel_icc_workspace const *icc;
+    sixel_palette_t *wire_palette;
+    int colorspace;
+    int n;
+
+    icc = dither->icc_workspace;
+    wire_palette = icc != NULL ? icc->wire_palette : dither->palette;
+    colorspace = sixel_pixelformat_get_colorspace(pixelformat);
+    if (dither->use_rgb101_palette &&
+            (icc != NULL || !sixel_palette_output_is_gamma(wire_palette))) {
+        if (!sixel_palette_from_output(wire_palette, working, output,
+                                       colorspace)) {
+            return 0;
+        }
+    } else if (colorspace != SIXEL_COLORSPACE_SRGB) {
+        if (!sixel_color_convert(working, output, SIXEL_COLORSPACE_SRGB,
+                                 colorspace)) {
+            return 0;
+        }
+    } else {
+        for (n = 0; n < 3; ++n) {
+            working[n] = output[n];
+        }
+    }
+    return icc == NULL || sixel_cdef_convert_intermediate(icc->linear,
+        icc->profile, working, working);
+}
+
+/* The registers of the wire palette as percentages, or NULL. */
+SIXEL_INTERNAL_API unsigned char const *
+sixel_dither_6delta_wire(sixel_dither_t const *dither, unsigned int *count)
+{
+    sixel_palette_t *wire_palette;
+    unsigned char const *wire;
+
+    wire_palette = dither->icc_workspace != NULL
+        ? dither->icc_workspace->wire_palette : dither->palette;
+    wire = NULL;
+    *count = 0u;
+    if (wire_palette == NULL ||
+            SIXEL_FAILED(dither->pipeline_6delta_hls
+                ? sixel_palette_get_hls_rgb101(wire_palette, &wire, count)
+                : sixel_palette_get_rgb101(wire_palette, &wire, count))) {
+        return NULL;
+    }
+    return wire;
+}
+
 /* Compare without clipping or rounding the corrected sample. The native
  * caller admits sRGB or P3 gamma RGB output; keep comparisons stay in the
  * selected output coordinates regardless of the workspace. Non-threshold
@@ -1874,7 +1957,6 @@ sixel_dither_6delta_keep_float(
     float const *rgb, float const *chosen, int chosen_index, int record,
     float *retained)
 {
-    sixel_palette_t *wire_palette;
     struct sixel_icc_workspace const *icc;
     unsigned char const *pixel;
     unsigned char const *wire;
@@ -1894,6 +1976,8 @@ sixel_dither_6delta_keep_float(
     int within;
     int n;
 
+    /* The wire register, not the working entry, is what a keep replaces. */
+    (void)chosen;
     if (!SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) ||
             dither == NULL || !dither->use_rgb101_palette) {
         return 0;
@@ -1903,38 +1987,20 @@ sixel_dither_6delta_keep_float(
         return 0;
     }
     icc = dither->icc_workspace;
-    wire_palette = icc != NULL ? icc->wire_palette : dither->palette;
-    wire = NULL;
-    wire_count = 0u;
-    if (dither->use_rgb101_palette &&
-            (SIXEL_FAILED(dither->pipeline_6delta_hls
-                ? sixel_palette_get_hls_rgb101(wire_palette,
-                    &wire, &wire_count)
-                : sixel_palette_get_rgb101(wire_palette,
-                    &wire, &wire_count)) || wire == NULL || chosen_index < 0 ||
-             (unsigned int)chosen_index >= wire_count)) {
+    wire = sixel_dither_6delta_wire(dither, &wire_count);
+    if (wire == NULL || chosen_index < 0 ||
+            (unsigned int)chosen_index >= wire_count) {
         return 0;
     }
     colorspace = sixel_pixelformat_get_colorspace(pixelformat);
-    output_transform = dither->use_rgb101_palette &&
-        (icc != NULL || !sixel_palette_output_is_gamma(wire_palette));
+    output_transform = icc != NULL ||
+        !sixel_palette_output_is_gamma(dither->palette);
     for (n = 0; n < 3; ++n) {
         query[n] = rgb[n];
     }
     /* A failed transform cannot establish a safe keep. Repaint the chosen
      * entry instead, without publishing a keep bit or a clipped query. */
-    if (icc != NULL && !sixel_cdef_convert_intermediate(icc->profile,
-            icc->linear, query, query)) {
-        return 0;
-    }
-    if (output_transform) {
-        if (!sixel_palette_to_output(wire_palette, query, query,
-                colorspace)) {
-            return 0;
-        }
-    } else if (colorspace != SIXEL_COLORSPACE_SRGB &&
-            !sixel_color_convert(query, query, colorspace,
-                SIXEL_COLORSPACE_SRGB)) {
+    if (!sixel_dither_6delta_to_output(dither, pixelformat, query, query)) {
         return 0;
     }
     threshold = (double)sixel_delta_mask_threshold_float32(
@@ -1952,10 +2018,8 @@ sixel_dither_6delta_keep_float(
         /* Match the byte projection used to update the retained plane.
          * Cast the quotient to float so excess intermediate precision cannot
          * distinguish identical wire colors. Never round the RGB sample. */
-        candidate = wire != NULL
-            ? (float)(((wire[chosen_index * 3 + n] * 255u + 50u) / 100u)
-                / 255.0)
-            : chosen[n];
+        candidate = (float)(((wire[chosen_index * 3 + n] * 255u + 50u)
+            / 100u) / 255.0);
         emitted[n] = candidate;
         delta = query[n] - candidate;
         chosen_distance += delta * delta;
@@ -1964,13 +2028,8 @@ sixel_dither_6delta_keep_float(
         return 0;
     }
     if (output_transform || colorspace != SIXEL_COLORSPACE_SRGB) {
-        if (output_transform ? !sixel_palette_from_output(wire_palette,
-                working, history, colorspace) : !sixel_color_convert(working,
-                history, SIXEL_COLORSPACE_SRGB, colorspace)) {
-            return 0;
-        }
-        if (icc != NULL && !sixel_cdef_convert_intermediate(icc->linear,
-                icc->profile, working, working)) {
+        if (!sixel_dither_6delta_from_output(dither, pixelformat, history,
+                                             working)) {
             return 0;
         }
         if (!within) {
@@ -1980,13 +2039,8 @@ sixel_dither_6delta_keep_float(
              * Compare both emitted colors in working units too; do not
              * clamp the query or substitute the unrounded centroid. The
              * explicit output threshold remains the approximation gate. */
-            if (output_transform ? !sixel_palette_from_output(wire_palette,
-                    target, emitted, colorspace) : !sixel_color_convert(target,
-                    emitted, SIXEL_COLORSPACE_SRGB, colorspace)) {
-                return 0;
-            }
-            if (icc != NULL && !sixel_cdef_convert_intermediate(icc->linear,
-                    icc->profile, target, target)) {
+            if (!sixel_dither_6delta_from_output(dither, pixelformat,
+                                                 emitted, target)) {
                 return 0;
             }
             keep_distance = 0.0;

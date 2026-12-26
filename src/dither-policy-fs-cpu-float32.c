@@ -36,6 +36,7 @@
 
 #include "compat_stub.h"
 #include "dither-policy-fs-cpu-float32.h"
+#include "dither-cost.h"
 #include "dither.h"
 #include "dither-policy-private.h"
 #include "dither-carry.h"
@@ -100,9 +101,9 @@ sixel_dither_perturb_hash_float32(int x, int absolute_y, uint32_t seed,
     return h;
 }
 
-static void
-sixel_dither_perturb_init_float32(sixel_dither_perturb_t *context,
-                          float amount, int seed)
+void
+sixel_dither_perturb_float_init(sixel_dither_perturb_t *context,
+                                float amount, int seed)
 {
     context->enabled = amount > 0.0f;
     context->seed = (uint32_t)seed;
@@ -586,9 +587,9 @@ sixel_dither_policy_fs_build_context_float32(
 
     dither = request->dither;
     if (dither != NULL) {
-        sixel_dither_perturb_init_float32(&context->perturb,
-                                  dither->diffusion_perturb,
-                                  dither->diffusion_perturb_seed);
+        sixel_dither_perturb_float_init(&context->perturb,
+                                        dither->diffusion_perturb,
+                                        dither->diffusion_perturb_seed);
     }
     if (dither != NULL && dither->palette != NULL) {
         palette_object = dither->palette;
@@ -642,6 +643,11 @@ sixel_dither_policy_fs_apply_float32_impl(
                                                              &effective);
     if (SIXEL_FAILED(status)) {
         return status;
+    }
+
+    if (sixel_dither_cost_float32_active(&effective)) {
+        return sixel_dither_cost_float32_apply(&effective,
+                                               SIXEL_DIFFUSE_FS);
     }
 
     status = sixel_dither_policy_fs_build_context_float32(&effective,

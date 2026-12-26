@@ -36,6 +36,7 @@
 
 #include "compat_stub.h"
 #include "dither-policy-jajuni-cpu-float32.h"
+#include "dither-cost.h"
 #include "dither.h"
 #include "dither-policy-private.h"
 #include "dither-carry.h"
@@ -567,6 +568,11 @@ sixel_dither_policy_jajuni_apply_float32_impl(
                                                              &effective);
     if (SIXEL_FAILED(status)) {
         return status;
+    }
+
+    if (sixel_dither_cost_float32_active(&effective)) {
+        return sixel_dither_cost_float32_apply(&effective,
+                                               SIXEL_DIFFUSE_JAJUNI);
     }
 
     status = sixel_dither_policy_jajuni_build_context_float32(&effective,

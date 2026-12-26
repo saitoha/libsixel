@@ -380,6 +380,13 @@ sixel_lso2_rgbf32_weights(sixel_lso2_gain_t mode, int feedback)
     return buffer;
 }
 
+void *
+sixel_lso2_rgbf32_cost_weights(int gain)
+{
+    if (sixel_lso2_rgbf32_get_device() == nil) return NULL;
+    return sixel_lso2_rgbf32_weights((sixel_lso2_gain_t)gain, 1);
+}
+
 static id<MTLBuffer>
 sixel_lso2_rgbf32_lookup(float const *palette, unsigned int colors)
 {

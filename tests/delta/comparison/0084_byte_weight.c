@@ -56,23 +56,54 @@ bw_scene(unsigned char *rgb, int frame)
     }
 }
 
+/* Draw the frame at BYTES over SHOWN as a terminal would. Playback keeps its
+ * retained plane to itself. */
+static int
+bw_draw(unsigned char *bytes, size_t size, unsigned char *shown)
+{
+    unsigned char *pixels;
+    int width;
+    int height;
+    int n;
+
+    pixels = NULL;
+    BW_REQUIRE(sixel_decode_direct(bytes, (int)size, &pixels, &width,
+        &height, NULL) == SIXEL_OK);
+    BW_REQUIRE(width == BW_WIDTH && height >= BW_HEIGHT);
+    for (n = 0; n < BW_WIDTH * BW_HEIGHT; ++n) {
+        if (pixels[n * 4 + 3] != 0u) {
+            memcpy(shown + n * 3, pixels + n * 4, 3u);
+        }
+    }
+    free(pixels);
+    return 0;
+}
+
 /* Encode the moving scene with the -d and -~ arguments DITHER and LOOKUP.
  * Without a PRECISION the output is high color, which retains no plane.
+ * SPACE names a working space. Metal keeps its native coordinates only for
+ * playback, so such frames go through it.
  * A negative LIMIT leaves the runtime threshold uncapped.
  * Delta bytes exclude frame 0, which paints everything under every policy. */
 static int
 bw_encode_with(char const *policy, char const *gpu, char const *dither,
-               char const *lookup, char const *precision, int limit,
-               bw_output_t *out, size_t *delta, unsigned char *shown)
+               char const *lookup, char const *precision, char const *space,
+               int limit, bw_output_t *out, size_t *delta,
+               unsigned char *shown)
 {
+    sixel_playback_config_t config;
+    sixel_playback_options_t submit;
+    sixel_playback_t *playback;
     sixel_encoder_t *encoder;
     sixel_output_t *output;
     sixel_frame_t *frame;
     unsigned char *rgb;
+    size_t start;
     int n;
 
     encoder = NULL;
     output = NULL;
+    playback = NULL;
     out->size = 0u;
     *delta = 0u;
     BW_REQUIRE(sixel_encoder_new(&encoder, NULL) == SIXEL_OK);
@@ -88,16 +119,29 @@ bw_encode_with(char const *policy, char const *gpu, char const *dither,
     } else {
         BW_REQUIRE(sixel_encoder_setopt(encoder, 'I', NULL) == SIXEL_OK);
     }
+    if (space != NULL) {
+        BW_REQUIRE(sixel_encoder_setopt(encoder, 'W', space) == SIXEL_OK);
+    }
     BW_REQUIRE(sixel_encoder_setopt(encoder, 'Z', policy) == SIXEL_OK);
     BW_REQUIRE(sixel_output_new(&output, bw_write, out, NULL) == SIXEL_OK);
     if (limit >= 0) {
         BW_REQUIRE(sixel_encoder_set_6delta_threshold_limit(encoder, limit)
             == SIXEL_OK);
     }
+    if (space != NULL && strcmp(gpu, "force") == 0) {
+        BW_REQUIRE(sixel_playback_config_init(&config, sizeof(config))
+            == SIXEL_OK);
+        BW_REQUIRE(sixel_playback_options_init(&submit, sizeof(submit))
+            == SIXEL_OK);
+        config.palette_mode = SIXEL_PLAYBACK_PALETTE_PER_FRAME;
+        BW_REQUIRE(sixel_playback_new(&playback, encoder, output, &config,
+            NULL) == SIXEL_OK);
+    }
     for (n = 0; n < BW_FRAMES; ++n) {
         if (n == 1) {
             *delta = out->size;
         }
+        start = out->size;
         rgb = malloc(BW_WIDTH * BW_HEIGHT * 3);
         BW_REQUIRE(rgb != NULL);
         bw_scene(rgb, n);
@@ -105,16 +149,25 @@ bw_encode_with(char const *policy, char const *gpu, char const *dither,
         BW_REQUIRE(sixel_frame_new(&frame, NULL) == SIXEL_OK);
         BW_REQUIRE(sixel_frame_init(frame, rgb, BW_WIDTH, BW_HEIGHT,
             SIXEL_PIXELFORMAT_RGB888, NULL, 0) == SIXEL_OK);
-        BW_REQUIRE(sixel_encoder_encode_frame(encoder, frame, output)
-            == SIXEL_OK);
+        if (playback != NULL) {
+            BW_REQUIRE(sixel_playback_submit(playback, frame,
+                SIXEL_PLAYBACK_WAIT, -1, &submit) == SIXEL_OK);
+            BW_REQUIRE(sixel_playback_drain(playback, -1) == SIXEL_OK);
+            BW_REQUIRE(bw_draw(out->data + start, out->size - start, shown)
+                == 0);
+        } else {
+            BW_REQUIRE(sixel_encoder_encode_frame(encoder, frame, output)
+                == SIXEL_OK);
+        }
         sixel_frame_unref(frame);
     }
     *delta = out->size - *delta;
-    if (precision != NULL) {
+    if (precision != NULL && playback == NULL) {
         BW_REQUIRE(encoder->accumulation_pixels != NULL &&
             encoder->accumulation_pixels_size >= BW_WIDTH * BW_HEIGHT * 3);
         memcpy(shown, encoder->accumulation_pixels, BW_WIDTH * BW_HEIGHT * 3);
     }
+    sixel_playback_unref(playback);
     sixel_output_unref(output);
     sixel_encoder_unref(encoder);
     return 0;
@@ -124,8 +177,8 @@ static int
 bw_encode(char const *policy, char const *gpu, int limit, bw_output_t *out,
           size_t *delta, unsigned char *shown)
 {
-    return bw_encode_with(policy, gpu, "lso2", NULL, "8bit", limit, out,
-        delta, shown);
+    return bw_encode_with(policy, gpu, "lso2", NULL, "8bit", NULL, limit,
+        out, delta, shown);
 }
 
 /* Largest difference between 12x12 block means of the source and the
@@ -191,25 +244,29 @@ bw_metal(void)
     return metal;
 }
 
-/* The weight must shrink updates by a quarter and keep local means. */
+/* The weight must shrink updates by a quarter and keep local means. Errors
+ * diffused in a nonlinear SPACE conserve its mean, not exactly that of RGB. */
 static int
-bw_effective(char const *gpu, char const *dither, char const *lookup)
+bw_effective(char const *gpu, char const *dither, char const *lookup,
+             char const *precision, char const *space)
 {
     static bw_output_t plain;
     static bw_output_t weighted;
     static unsigned char shown[2][BW_WIDTH * BW_HEIGHT * 3];
     size_t bytes[2];
 
-    BW_REQUIRE(bw_encode_with("delta", gpu, dither, lookup, "8bit", -1,
-        &plain, bytes, shown[0]) == 0);
-    BW_REQUIRE(bw_encode_with("delta:W65", gpu, dither, lookup, "8bit", -1,
-        &weighted, bytes + 1, shown[1]) == 0);
-    fprintf(stderr, "%s %s %s: bytes %lu -> %lu, block mean error %d -> %d\n",
-        gpu, dither, lookup != NULL ? lookup : "auto",
+    BW_REQUIRE(bw_encode_with("delta", gpu, dither, lookup, precision, space,
+        -1, &plain, bytes, shown[0]) == 0);
+    BW_REQUIRE(bw_encode_with("delta:W65", gpu, dither, lookup, precision,
+        space, -1, &weighted, bytes + 1, shown[1]) == 0);
+    fprintf(stderr, "%s %s %s %s %s: bytes %lu -> %lu, "
+        "block mean error %d -> %d\n",
+        gpu, dither, lookup != NULL ? lookup : "auto", precision,
+        space != NULL ? space : "srgb",
         (unsigned long)bytes[0], (unsigned long)bytes[1],
         bw_mean_error(shown[0]), bw_mean_error(shown[1]));
     BW_REQUIRE(bytes[1] * 4u < bytes[0] * 3u);
-    BW_REQUIRE(bw_mean_error(shown[1]) <= 6);
+    BW_REQUIRE(bw_mean_error(shown[1]) <= (space != NULL ? 9 : 6));
     return 0;
 }
 
@@ -227,9 +284,9 @@ bw_inert(char const *policy, char const *gpu, char const *dither,
     (void)snprintf(value, sizeof(value), "%s:W65", policy);
     fprintf(stderr, "%s %s %s %s\n", value, gpu, dither,
         precision != NULL ? precision : "highcolor");
-    BW_REQUIRE(bw_encode_with(policy, gpu, dither, NULL, precision, -1,
+    BW_REQUIRE(bw_encode_with(policy, gpu, dither, NULL, precision, NULL, -1,
         &plain, &bytes, shown) == 0);
-    BW_REQUIRE(bw_encode_with(value, gpu, dither, NULL, precision, -1,
+    BW_REQUIRE(bw_encode_with(value, gpu, dither, NULL, precision, NULL, -1,
         &weighted, &bytes, shown) == 0);
     BW_REQUIRE(plain.size == weighted.size &&
         memcmp(plain.data, weighted.data, plain.size) == 0);
@@ -253,6 +310,9 @@ test_delta_compare_0084(int argc, char **argv)
     static char const *const lookups[] = {
         "none", "ordered", "delaunay", "fhedt", "5bit", "6bit", "gridlut",
         "certlut", "eytzinger", "vptree", "rbc", "mahalanobis", "blockcull"
+    };
+    static char const *const spaces[] = {
+        "srgb-linear", "oklab", "lab-d65", "din99d"
     };
     char const *gpu;
     size_t bytes[2];
@@ -307,18 +367,49 @@ test_delta_compare_0084(int argc, char **argv)
             shown[1]) == 0);
         BW_REQUIRE(plain.size == weighted.size &&
             memcmp(plain.data, weighted.data, plain.size) == 0);
+        BW_REQUIRE(bw_encode_with("delta", "off", "lso2", NULL, "float32",
+            NULL, 0, &plain, bytes, shown[0]) == 0);
+        BW_REQUIRE(bw_encode_with("delta:W10000", "off", "lso2", NULL,
+            "float32", NULL, 0, &weighted, bytes + 1, shown[1]) == 0);
+        BW_REQUIRE(plain.size == weighted.size &&
+            memcmp(plain.data, weighted.data, plain.size) == 0);
     } else if (strcmp(argv[1], "diffusions") == 0) {
         for (n = 0u; n < sizeof(diffusions) / sizeof(*diffusions); ++n) {
-            BW_REQUIRE(bw_effective(gpu, diffusions[n], NULL) == 0);
+            BW_REQUIRE(bw_effective(gpu, diffusions[n], NULL, "8bit",
+                NULL) == 0);
         }
     } else if (strcmp(argv[1], "lookups") == 0) {
         for (n = 0u; n < sizeof(lookups) / sizeof(*lookups); ++n) {
-            BW_REQUIRE(bw_effective(gpu, "lso2", lookups[n]) == 0);
-            BW_REQUIRE(bw_effective(gpu, "fs", lookups[n]) == 0);
+            BW_REQUIRE(bw_effective(gpu, "lso2", lookups[n], "8bit",
+                NULL) == 0);
+            BW_REQUIRE(bw_effective(gpu, "fs", lookups[n], "8bit",
+                NULL) == 0);
+        }
+    } else if (strcmp(argv[1], "float32-diffusions") == 0) {
+        /* Forced Metal wants a named lookup for float32 samples. */
+        for (n = 0u; n < sizeof(diffusions) / sizeof(*diffusions); ++n) {
+            BW_REQUIRE(bw_effective(gpu, diffusions[n], "ordered", "float32",
+                NULL) == 0);
+        }
+    } else if (strcmp(argv[1], "float32-lookups") == 0) {
+        for (n = 0u; n < sizeof(lookups) / sizeof(*lookups); ++n) {
+            BW_REQUIRE(bw_effective(gpu, "lso2", lookups[n], "float32",
+                NULL) == 0);
+        }
+    } else if (strcmp(argv[1], "float32-spaces") == 0) {
+        for (n = 0u; n < sizeof(spaces) / sizeof(*spaces); ++n) {
+            BW_REQUIRE(bw_effective(gpu, "lso2", "ordered", "float32",
+                spaces[n]) == 0);
+            BW_REQUIRE(bw_effective(gpu, "fs", "fhedt", "float32",
+                spaces[n]) == 0);
         }
     } else if (strcmp(argv[1], "positional") == 0) {
         for (n = 0u; n < sizeof(positional) / sizeof(*positional); ++n) {
             BW_REQUIRE(bw_inert("delta", gpu, positional[n], "8bit") == 0);
+        }
+        for (n = 0u; strcmp(gpu, "off") == 0 &&
+                n < sizeof(positional) / sizeof(*positional); ++n) {
+            BW_REQUIRE(bw_inert("delta", gpu, positional[n], "float32") == 0);
         }
     } else {
         BW_REQUIRE(strcmp(argv[1], "options") == 0);
@@ -332,7 +423,6 @@ test_delta_compare_0084(int argc, char **argv)
         BW_REQUIRE(bw_inert("delta:P1", "off", "lso2", "8bit") == 0);
         BW_REQUIRE(bw_inert("delta:T8:R1:Drgb241", "off", "none",
             "8bit") == 0);
-        BW_REQUIRE(bw_inert("delta", "off", "lso2", "float32") == 0);
         BW_REQUIRE(bw_inert("delta", "off", "lso2", NULL) == 0);
         BW_REQUIRE(bw_rejected("delta:W10001") == 0);
     }
