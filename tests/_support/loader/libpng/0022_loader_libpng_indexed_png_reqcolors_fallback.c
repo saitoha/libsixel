@@ -9,8 +9,8 @@
 #if HAVE_LIBPNG
 /* Match the actual two-byte pixel allocation to the loader's output view.
  * A logical size calculation alone also passes for an oversized buffer. */
-static void *packed_pixels;
-static void *packed_palette;
+static void *packed_test_pixels;
+static void *packed_test_palette;
 
 static void *
 record_packed_malloc(size_t size)
@@ -18,9 +18,9 @@ record_packed_malloc(size_t size)
     void *p = malloc(size);
 
     if (size == 2) {
-        packed_pixels = p;
+        packed_test_pixels = p;
     } else if (size == 6) {
-        packed_palette = p;
+        packed_test_palette = p;
     }
     return p;
 }
@@ -43,7 +43,8 @@ check_packed_png(sixel_frame_t *frame, void *context)
     }
     if (*mode == 0) {
         if (view.pixelformat != SIXEL_PIXELFORMAT_PAL1 ||
-            view.pixels != packed_pixels || view.palette != packed_palette ||
+            view.pixels != packed_test_pixels ||
+            view.palette != packed_test_palette ||
             view.pixels[0] != 0 || view.pixels[1] != 1 ||
             SIXEL_FAILED(iface->vtbl->measure_storage(iface, &size)) ||
             size != 2 + sizeof(palette)) {
@@ -88,7 +89,7 @@ test_packed_png(int mirror)
     int mode = mirror;
     int result = EXIT_FAILURE;
 
-    packed_pixels = packed_palette = NULL;
+    packed_test_pixels = packed_test_palette = NULL;
     if (SIXEL_SUCCEEDED(sixel_allocator_new(&allocator, record_packed_malloc,
             calloc, realloc, free)) &&
         SIXEL_SUCCEEDED(sixel_loader_new(&loader, allocator)) &&

@@ -401,6 +401,12 @@ jobs:
             check_target: staticcheck
             extra_packages: >-
               clang
+              pkg-config
+              libpng-dev
+              libtiff-dev
+              libwebp-dev
+              libjpeg-dev
+              liblcms2-dev
               shellcheck
               codespell
               curl
@@ -419,6 +425,12 @@ jobs:
             extra_packages: >-
               meson
               clang
+              pkg-config
+              libpng-dev
+              libtiff-dev
+              libwebp-dev
+              libjpeg-dev
+              liblcms2-dev
               shellcheck
               codespell
               curl

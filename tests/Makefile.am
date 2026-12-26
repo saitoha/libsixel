@@ -10130,7 +10130,9 @@ EXTRA_DIST += _static/sh/staticcheck-compiler-link-boundary.sh \
 
 EXTRA_DIST += _static/sh/staticcheck-ci-clang-pgo-input-list.sh \
     _static/sh/staticcheck-no-threads.sh \
+    _static/sh/c-build-common.sh \
     _static/sh/staticcheck-c-minimal-build.sh \
+    _static/sh/staticcheck-c-unity-build.sh \
     _static/sh/staticcheck-metal-heckbert.sh \
     _static/sh/staticcheck-metal-simd-widths.sh \
     _static/sh/staticcheck-metal-ward-simd.sh \
