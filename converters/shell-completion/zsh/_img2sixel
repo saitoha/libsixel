@@ -189,6 +189,7 @@ _updatepolicy() {
     'delta:R1:T8:H1.5:K0:F3[residual threshold profile]' \
     'delta:refresh_mask=bluenoise[pixel-scale refresh phases]' \
     'delta:refresh_mask=horizontal8[horizontal eight-pixel phases]' \
+    'delta:byte_weight=65[charge color distance per output byte]' \
     'delta:compare=target[compare unperturbed positional source]' \
     'delta:compare=query[compare positional lookup query]' \
     'delta:threshold_metric=auto[resolve metric from residual policy]' \

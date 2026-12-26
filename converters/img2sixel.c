@@ -1040,6 +1040,9 @@ static cli_option_help_t const g_option_help_table[] = {
         "                      threshold=0..255 (:Tvalue),\n"
         "                      compare=target|query (:Cvalue, default target),\n"
         "                      error=diffuse|skip (:Evalue).\n"
+        "                      byte_weight=0..10000 (:Wvalue, default 0/off)\n"
+        "    W charges squared RGB distance per estimated output byte, as in\n"
+        "    -Zdelta:W65. CPU lso2 with gamma RGB8 only. It replaces T.\n"
         "    Residual controls (delta only):\n"
         "      residual=0|1 (:Rvalue, default 0)\n"
         "      threshold_metric=auto|max|rgb241 (:Dvalue, default auto)\n"
@@ -1631,6 +1634,11 @@ static cli_env_help_t const g_env_help_table[] = {
         "SIXEL_UPDATE_DELTA_THRESHOLD",
         "set delta:threshold (0..255, default 0). Does not enable delta.\n"
         "The update-policy suboption takes precedence."
+    },
+    {
+        "SIXEL_UPDATE_DELTA_BYTE_WEIGHT",
+        "set delta:byte_weight (0..10000, default 0/off).\n"
+        "Does not enable delta. Explicit suboptions take precedence."
     },
     {
         "SIXEL_UPDATE_DELTA_COMPARE",

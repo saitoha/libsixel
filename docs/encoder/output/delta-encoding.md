@@ -26,8 +26,10 @@ The first frame establishes history. Subsequent frames in the same encoder insta
 | `delta:threshold=N` (short key `T`) | Set the early-keep tolerance, an integer from 0 through 255. | `0`. |
 | `delta:compare=MODE` (short key `C`) | Choose `target` or `query` (unique value prefixes accepted) as the keep comparison sample. | `target`. |
 | `delta:error=MODE` (short key `E`) | Choose `diffuse` or `skip` for kept-pixel error handling. | `diffuse`. |
+| `delta:byte_weight=N` (short key `W`) | Charge a squared RGB distance per estimated output byte, 0 through 10000. | `0` (off). |
 | `SIXEL_UPDATE_POLICY` | Select the initial base policy, `full` or `delta`, without suboptions. | Invalid values leave `full`. |
 | `SIXEL_UPDATE_DELTA_THRESHOLD` | Set the delta threshold default without enabling delta. | Invalid values leave `0`. |
+| `SIXEL_UPDATE_DELTA_BYTE_WEIGHT` | Set the byte weight default without enabling delta. | Invalid values leave `0`. |
 | `SIXEL_UPDATE_DELTA_COMPARE` | Set the comparison default without enabling delta. | Invalid values leave `target`. |
 | `SIXEL_UPDATE_DELTA_ERROR` | Set the delta error-mode default without enabling delta. | Invalid values leave `diffuse`. |
 | `--alpha-policy=auto` | Resolve to `keep` for delta, requesting `P2=1`. | `auto`. |
@@ -171,6 +173,30 @@ For example, consider gray samples, written as one value repeated in all three R
 In the last row, `T=30` would keep 100 before discovering the better palette color 128. This illustrates the extra accuracy tradeoff introduced by a positive threshold.
 
 At zero, a post-lookup keep is no farther from this sample under the helper's RGB metric than the selected palette candidate. That local statement is not a guarantee of identical output, global perceptual quality, or a smaller complete SIXEL stream. Palette reservation, diffusion, future frames, and serialization can all change the result.
+
+### Byte-weighted selection
+
+A threshold compares colors only. It ignores that an isolated pixel costs far more output than one extending a neighboring SIXEL cell, since the writer must select its color and skip the columns between. The experimental `byte_weight=N` (`:WN`) replaces both keep decisions in the CPU `lso2` dither. For each pixel it minimizes
+
+`distance² + N × scale × estimated bytes`
+
+over the retained color and the palette candidates, where the distance is Euclidean in 8-bit gamma RGB.
+
+| Candidate | Estimated bytes |
+| --- | ---: |
+| Keep the retained color | 0 |
+| A color already painted in the same column of this six-row band | 0.3 |
+| A color painted in an adjacent column | 2.0 |
+| A color painted 2 to 6 columns back along the scan | 3.0 |
+| The nearest palette color, found by the lookup policy | 5.0 |
+
+The scale is `1 + variance / 25`, capped at 24, from the green component of each block of 8 columns by one band. Fine texture hides coarser color, whereas flat areas need closer agreement.
+
+The dither diffuses the error of the winner, kept or painted. Small differences therefore add up in neighboring pixels until one of them pays for an update, so local mean colors follow the source while most pixels stay unpainted. The visible cost is grain, which becomes horizontal streaks in flat areas at large N. `W65` is a starting point for playback, not a calibrated preset.
+
+The estimates describe typical output and never affect its validity. The history still records what was painted. `delta:error=skip` stops diffusion from kept pixels and with it the preservation of local means. A runtime threshold limit of 0 suspends the weight, so an idle caller still gets an exact refinement.
+
+The weight needs opaque or masked gamma RGB8 input, a legacy palette and `lso2`. It rejects a nonzero threshold, refresh, residual control, progressive repair, float32 precision and a forced GPU. Automatic GPU policy keeps the dither on the CPU.
 
 ### Dither samples and kept-pixel error
 
@@ -977,7 +1003,12 @@ The IDs below map to existing assertions. A representative fixture establishes i
 | DC-60 | query limit gpu | [tests/delta/comparison/0081_query_limit_gpu.t](../../../tests/delta/comparison/0081_query_limit_gpu.t) |
 | DC-61 | query none gpu | [tests/delta/comparison/0082_query_none_gpu.t](../../../tests/delta/comparison/0082_query_none_gpu.t) |
 | DC-62 | query fs cpu | [tests/delta/comparison/0083_query_fs_cpu.t](../../../tests/delta/comparison/0083_query_fs_cpu.t) |
-| DC-63 | Short and environment routes bind query comparison and produce identical nonempty output. | [tests/cli/output-options/0025_update_delta_compare_image_regression.t](../../../tests/cli/output-options/0025_update_delta_compare_image_regression.t) |
+| DC-63 | byte weight shrinks updates and keeps block means | [tests/delta/comparison/0084_byte_weight_size.t](../../../tests/delta/comparison/0084_byte_weight_size.t) |
+| DC-64 | byte weight zero keeps ordinary delta output | [tests/delta/comparison/0085_byte_weight_off.t](../../../tests/delta/comparison/0085_byte_weight_off.t) |
+| DC-65 | threshold limit zero suspends the byte weight | [tests/delta/comparison/0086_byte_weight_limit.t](../../../tests/delta/comparison/0086_byte_weight_limit.t) |
+| DC-66 | byte weight rejects unsupported combinations | [tests/delta/comparison/0087_byte_weight_reject.t](../../../tests/delta/comparison/0087_byte_weight_reject.t) |
+| DC-67 | Short and environment routes bind the byte weight and produce identical nonempty output. | [tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t](../../../tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t) |
+| DC-68 | Short and environment routes bind query comparison and produce identical nonempty output. | [tests/cli/output-options/0025_update_delta_compare_image_regression.t](../../../tests/cli/output-options/0025_update_delta_compare_image_regression.t) |
 
 ### GPU emitted-candidate comparison tests
 

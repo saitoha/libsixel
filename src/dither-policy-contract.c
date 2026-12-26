@@ -128,6 +128,7 @@ sixel_dither_policy_capture_execution(sixel_dither_t const *dither,
     execution->delta_threshold = dither->pipeline_6delta_threshold;
     execution->delta_metric = dither->pipeline_6delta_metric;
     execution->delta_compare = dither->pipeline_6delta_compare;
+    execution->delta_byte_weight = dither->pipeline_6delta_byte_weight;
     execution->delta_error_mode = dither->pipeline_6delta_error_mode;
     execution->delta_keycolor = dither->pipeline_accumulation_keycolor;
     execution->delta_rgb101 = dither->pipeline_6delta_rgb101;
@@ -230,6 +231,7 @@ sixel_dither_policy_bind(sixel_dither_policy_object_t const *policy,
     dither->pipeline_6delta_threshold = execution->delta_threshold;
     dither->pipeline_6delta_metric = execution->delta_metric;
     dither->pipeline_6delta_compare = execution->delta_compare;
+    dither->pipeline_6delta_byte_weight = execution->delta_byte_weight;
     dither->pipeline_6delta_error_mode = execution->delta_error_mode;
     dither->pipeline_6delta_rgb101 = execution->delta_rgb101;
     dither->pipeline_6delta_hls = execution->delta_hls;

@@ -282,6 +282,8 @@ struct sixel_dither {
     unsigned int pipeline_6delta_threshold; /* early-keep threshold */
     int pipeline_6delta_metric;
     int pipeline_6delta_compare; /* target or positional lookup query */
+    /* Squared RGB distance charged per estimated SIXEL byte; 0 disables. */
+    unsigned int pipeline_6delta_byte_weight;
     sixel_delta_mask_t pipeline_residual_mask;
     int pipeline_6delta_error_mode; /* kept-pixel error handling */
     /* Nonzero omits the pixel. Bit 1 additionally records a nonexact

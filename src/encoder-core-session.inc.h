@@ -1032,6 +1032,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     run.delta.threshold = dither->pipeline_6delta_threshold;
     run.delta.metric = dither->pipeline_6delta_metric;
     run.delta.compare = dither->pipeline_6delta_compare;
+    run.delta.byte_weight = dither->pipeline_6delta_byte_weight;
     run.delta.selection = execution.selection;
     graph.apply = apply;
     graph.rgbf32_dither = rgbf32 ? dither : NULL;

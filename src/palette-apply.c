@@ -819,6 +819,7 @@ sixel_palette_apply_run(sixel_palette_apply_interface_t *self,
     execution->selection = request->delta.selection;
     execution->delta_metric = request->delta.metric;
     execution->delta_compare = request->delta.compare;
+    execution->delta_byte_weight = request->delta.byte_weight;
     execution->delta_error_mode = request->delta.error_mode;
     execution->delta_threshold = request->delta.threshold;
     /* An explicit emitted table also covers legacy HLS and percentage RGB

@@ -1922,6 +1922,12 @@ static sixel_suboption_key_t const g_suboptions[] = {
         "compare", 'C', "SIXEL_UPDATE_DELTA_COMPARE", NULL, NULL,
         g_update_compare_choices,
         sixdelta_compare, sixdelta_compare_override),
+    SIXEL_REGISTRY_ENCODER_UINT(
+        SIXEL_OPTION_SCHEMA_UPDATE_POLICY, g_update_policy_values + 1,
+        "byte_weight", 'W', "SIXEL_UPDATE_DELTA_BYTE_WEIGHT", NULL, NULL,
+        0.0, 10000.0, 1,
+        "byte_weight must be an integer in range 0..10000.",
+        byte_weight, byte_weight_override),
     SIXEL_REGISTRY_ENCODER_DOUBLE(
         SIXEL_OPTION_SCHEMA_UPDATE_POLICY, g_update_policy_values + 1,
         "residual_threshold", 'H', "SIXEL_UPDATE_DELTA_RESIDUAL_THRESHOLD",

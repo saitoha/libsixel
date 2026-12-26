@@ -155,6 +155,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	encoder/highcolor/0095_byte_x_dither_coordinates.c \
 	encoder/highcolor/0096_byte_fs_saturation.c \
 	_support/lso2-gpu/retained_common.c \
+	delta/comparison/0084_byte_weight.c \
 	delta/refresh/0128_horizontal_lso2_gpu_dispatch.c \
 	delta/refresh/0127_horizontal_gpu_a1_mask.c \
 	delta/refresh/0126_horizontal_gpu_a0_mask.c \
@@ -1646,6 +1647,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/highcolor/test_runner-0095_byte_x_dither_coordinates.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/highcolor/test_runner-0096_byte_fs_saturation.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	_support/lso2-gpu/test_runner-retained_common.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	delta/comparison/test_runner-0084_byte_weight.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0128_horizontal_lso2_gpu_dispatch.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0127_horizontal_gpu_a1_mask.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0126_horizontal_gpu_a0_mask.$(OBJEXT) \
@@ -4933,6 +4935,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	delta/comparison/$(DEPDIR)/test_runner-0015_filter_gpu_6delta_disabled_reject.Po \
 	delta/comparison/$(DEPDIR)/test_runner-0016_filter_dither_6delta_bluenoise_gpu_exact_plane.Po \
 	delta/comparison/$(DEPDIR)/test_runner-0017_filter_dither_6delta_bluenoise_gpu_partial_plane.Po \
+	delta/comparison/$(DEPDIR)/test_runner-0084_byte_weight.Po \
 	delta/output-representation/$(DEPDIR)/test_runner-0003_delta_p3_or_recovery.Po \
 	delta/output-representation/$(DEPDIR)/test_runner-0038_delta_hls_syntax_reuse.Po \
 	delta/output-representation/$(DEPDIR)/test_runner-0039_delta_hls_field_model.Po \
@@ -6370,6 +6373,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0125_HORIZONTAL_OUTPUT_FAILURE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0126_HORIZONTAL_GPU_A0_MASK \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0127_HORIZONTAL_GPU_A1_MASK \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0084_BYTE_WEIGHT \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0128_HORIZONTAL_LSO2_GPU_DISPATCH \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_HORIZONTAL_TEST_COMMON \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_SPATIAL_TEST_COMMON \
@@ -12053,6 +12057,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/highcolor/0095_byte_x_dither_coordinates.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/highcolor/0096_byte_fs_saturation.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    _support/lso2-gpu/retained_common.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    delta/comparison/0084_byte_weight.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0128_horizontal_lso2_gpu_dispatch.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0127_horizontal_gpu_a1_mask.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0126_horizontal_gpu_a0_mask.c \
@@ -20500,6 +20505,15 @@ _support/lso2-gpu/$(DEPDIR)/$(am__dirstamp):
 _support/lso2-gpu/test_runner-retained_common.$(OBJEXT):  \
 	_support/lso2-gpu/$(am__dirstamp) \
 	_support/lso2-gpu/$(DEPDIR)/$(am__dirstamp)
+delta/comparison/$(am__dirstamp):
+	@$(MKDIR_P) delta/comparison
+	@: >>delta/comparison/$(am__dirstamp)
+delta/comparison/$(DEPDIR)/$(am__dirstamp):
+	@$(MKDIR_P) delta/comparison/$(DEPDIR)
+	@: >>delta/comparison/$(DEPDIR)/$(am__dirstamp)
+delta/comparison/test_runner-0084_byte_weight.$(OBJEXT):  \
+	delta/comparison/$(am__dirstamp) \
+	delta/comparison/$(DEPDIR)/$(am__dirstamp)
 delta/refresh/$(am__dirstamp):
 	@$(MKDIR_P) delta/refresh
 	@: >>delta/refresh/$(am__dirstamp)
@@ -22662,12 +22676,6 @@ encoder/pipeline/test_runner-0038_filter_encode.$(OBJEXT):  \
 encoder/pipeline/test_runner-0039_filter_encode_accumulation_buffer.$(OBJEXT):  \
 	encoder/pipeline/$(am__dirstamp) \
 	encoder/pipeline/$(DEPDIR)/$(am__dirstamp)
-delta/comparison/$(am__dirstamp):
-	@$(MKDIR_P) delta/comparison
-	@: >>delta/comparison/$(am__dirstamp)
-delta/comparison/$(DEPDIR)/$(am__dirstamp):
-	@$(MKDIR_P) delta/comparison/$(DEPDIR)
-	@: >>delta/comparison/$(DEPDIR)/$(am__dirstamp)
 delta/comparison/test_runner-0001_filter_encode_6delta_plane.$(OBJEXT):  \
 	delta/comparison/$(am__dirstamp) \
 	delta/comparison/$(DEPDIR)/$(am__dirstamp)
@@ -28793,6 +28801,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@delta/comparison/$(DEPDIR)/test_runner-0015_filter_gpu_6delta_disabled_reject.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/comparison/$(DEPDIR)/test_runner-0016_filter_dither_6delta_bluenoise_gpu_exact_plane.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/comparison/$(DEPDIR)/test_runner-0017_filter_dither_6delta_bluenoise_gpu_partial_plane.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@delta/comparison/$(DEPDIR)/test_runner-0084_byte_weight.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/output-representation/$(DEPDIR)/test_runner-0003_delta_p3_or_recovery.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/output-representation/$(DEPDIR)/test_runner-0038_delta_hls_syntax_reuse.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/output-representation/$(DEPDIR)/test_runner-0039_delta_hls_field_model.Po@am__quote@ # am--include-marker
@@ -29685,6 +29694,20 @@ _support/lso2-gpu/test_runner-retained_common.obj: _support/lso2-gpu/retained_co
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='_support/lso2-gpu/retained_common.c' object='_support/lso2-gpu/test_runner-retained_common.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o _support/lso2-gpu/test_runner-retained_common.obj `if test -f '_support/lso2-gpu/retained_common.c'; then $(CYGPATH_W) '_support/lso2-gpu/retained_common.c'; else $(CYGPATH_W) '$(srcdir)/_support/lso2-gpu/retained_common.c'; fi`
+
+delta/comparison/test_runner-0084_byte_weight.o: delta/comparison/0084_byte_weight.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/comparison/test_runner-0084_byte_weight.o -MD -MP -MF delta/comparison/$(DEPDIR)/test_runner-0084_byte_weight.Tpo -c -o delta/comparison/test_runner-0084_byte_weight.o `test -f 'delta/comparison/0084_byte_weight.c' || echo '$(srcdir)/'`delta/comparison/0084_byte_weight.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) delta/comparison/$(DEPDIR)/test_runner-0084_byte_weight.Tpo delta/comparison/$(DEPDIR)/test_runner-0084_byte_weight.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='delta/comparison/0084_byte_weight.c' object='delta/comparison/test_runner-0084_byte_weight.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o delta/comparison/test_runner-0084_byte_weight.o `test -f 'delta/comparison/0084_byte_weight.c' || echo '$(srcdir)/'`delta/comparison/0084_byte_weight.c
+
+delta/comparison/test_runner-0084_byte_weight.obj: delta/comparison/0084_byte_weight.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/comparison/test_runner-0084_byte_weight.obj -MD -MP -MF delta/comparison/$(DEPDIR)/test_runner-0084_byte_weight.Tpo -c -o delta/comparison/test_runner-0084_byte_weight.obj `if test -f 'delta/comparison/0084_byte_weight.c'; then $(CYGPATH_W) 'delta/comparison/0084_byte_weight.c'; else $(CYGPATH_W) '$(srcdir)/delta/comparison/0084_byte_weight.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) delta/comparison/$(DEPDIR)/test_runner-0084_byte_weight.Tpo delta/comparison/$(DEPDIR)/test_runner-0084_byte_weight.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='delta/comparison/0084_byte_weight.c' object='delta/comparison/test_runner-0084_byte_weight.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o delta/comparison/test_runner-0084_byte_weight.obj `if test -f 'delta/comparison/0084_byte_weight.c'; then $(CYGPATH_W) 'delta/comparison/0084_byte_weight.c'; else $(CYGPATH_W) '$(srcdir)/delta/comparison/0084_byte_weight.c'; fi`
 
 delta/refresh/test_runner-0128_horizontal_lso2_gpu_dispatch.o: delta/refresh/0128_horizontal_lso2_gpu_dispatch.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/refresh/test_runner-0128_horizontal_lso2_gpu_dispatch.o -MD -MP -MF delta/refresh/$(DEPDIR)/test_runner-0128_horizontal_lso2_gpu_dispatch.Tpo -c -o delta/refresh/test_runner-0128_horizontal_lso2_gpu_dispatch.o `test -f 'delta/refresh/0128_horizontal_lso2_gpu_dispatch.c' || echo '$(srcdir)/'`delta/refresh/0128_horizontal_lso2_gpu_dispatch.c

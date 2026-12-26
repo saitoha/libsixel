@@ -1469,10 +1469,21 @@ sixel_encoder_effective_diffuse(sixel_encoder_t const *encoder)
     return encoder->method_for_diffuse;
 }
 
+/* A zero threshold limit asks for an exact update, so it also suspends the
+ * byte cost, just as it caps an ordinary threshold. */
+static int
+sixel_encoder_byte_weight_active(sixel_encoder_t const *encoder)
+{
+    return encoder->sixdelta_enabled && encoder->byte_weight != 0u &&
+        encoder->sixdelta_threshold_limit != 0u;
+}
+
 static int
 sixel_encoder_gpu_diffusion_eligible(sixel_encoder_t const *encoder,
                                     int method)
 {
+    /* Only the CPU LSO2 component charges the estimated byte cost. */
+    if (encoder->sixdelta_enabled && encoder->byte_weight != 0u) return 0;
     switch (method) {
     case SIXEL_DIFFUSE_LSO2:
         /* The LSO2 GPU coefficients assume serpentine order. */
@@ -3123,6 +3134,8 @@ sixel_encoder_residual_defaults(sixel_encoder_t *encoder)
     encoder->sixdelta_metric_override = 0;
     encoder->sixdelta_compare = SIXEL_DELTA_COMPARE_TARGET;
     encoder->sixdelta_compare_override = 0;
+    encoder->byte_weight = 0u;
+    encoder->byte_weight_override = 0;
     encoder->residual_threshold = 1.5;
     encoder->residual_threshold_override = 0;
     encoder->residual_keep_threshold = 0u;
@@ -3193,9 +3206,41 @@ sixel_encoder_float_refresh_supported(sixel_encoder_t const *encoder)
 }
 
 static SIXELSTATUS
+sixel_encoder_validate_byte_weight(sixel_encoder_t const *encoder,
+    int attached_repair)
+{
+    if (!encoder->sixdelta_enabled || encoder->byte_weight == 0u) {
+        return SIXEL_OK;
+    }
+    if (encoder->sixdelta_threshold != 0u || encoder->residual_enabled ||
+            sixel_encoder_refresh_enabled(encoder) ||
+            sixel_encoder_delta_metric(encoder) ==
+                SIXEL_DELTA_METRIC_RGB241 ||
+            encoder->progressive_enabled || attached_repair) {
+        sixel_helper_set_additional_message(
+            "delta byte_weight replaces threshold, refresh and residual. "
+            "It cannot combine with them or with progressive.");
+        return SIXEL_BAD_ARGUMENT;
+    }
+    if ((encoder->method_for_diffuse != SIXEL_DIFFUSE_AUTO &&
+             encoder->method_for_diffuse != SIXEL_DIFFUSE_LSO2) ||
+            encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 ||
+            encoder->working->space != SIXEL_COLORSPACE_SRGB ||
+            encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
+            encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY) {
+        sixel_helper_set_additional_message(
+            "delta byte_weight requires gamma RGB8 and CPU lso2 dither.");
+        return SIXEL_BAD_ARGUMENT;
+    }
+    return SIXEL_OK;
+}
+
+static SIXELSTATUS
 sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
     int attached_repair)
 {
+    SIXELSTATUS status;
     int diffuse;
     int dither_limited;
     int spatial_supported;
@@ -3223,6 +3268,8 @@ sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
             "Use refresh_curve=1 for a fixed frame period.");
         return SIXEL_BAD_ARGUMENT;
     }
+    status = sixel_encoder_validate_byte_weight(encoder, attached_repair);
+    if (SIXEL_FAILED(status)) return status;
     if (!encoder->residual_enabled && !sixel_encoder_refresh_enabled(encoder) &&
             sixel_encoder_delta_metric(encoder) != SIXEL_DELTA_METRIC_RGB241) {
         return SIXEL_OK;
@@ -3300,6 +3347,21 @@ sixel_encoder_prepare_residual(sixel_encoder_t *encoder,
     int history_valid;
     SIXELSTATUS status;
 
+    if (encoder->sixdelta_enabled && encoder->byte_weight != 0u) {
+        status = sixel_encoder_validate_byte_weight(encoder,
+            encoder->progressive_context != NULL);
+        if (SIXEL_FAILED(status)) return status;
+        if (sixel_frame_format(frame) != SIXEL_PIXELFORMAT_RGB888 ||
+                sixel_frame_get_colorspace(frame) != SIXEL_COLORSPACE_SRGB ||
+                dither->use_rgb101_palette ||
+                (dither->method_for_diffuse != SIXEL_DIFFUSE_LSO2 &&
+                 dither->method_for_diffuse != SIXEL_DIFFUSE_NONE)) {
+            sixel_helper_set_additional_message(
+                "delta byte_weight needs an RGB8 target and lso2 dither.");
+            return SIXEL_BAD_ARGUMENT;
+        }
+        return SIXEL_OK;
+    }
     if (!encoder->residual_enabled && !sixel_encoder_refresh_enabled(encoder) &&
             sixel_encoder_delta_metric(encoder) != SIXEL_DELTA_METRIC_RGB241) {
         return SIXEL_OK;
@@ -13699,6 +13761,8 @@ sixel_encoder_output_without_macro(
     }
     dither->pipeline_6delta_metric = sixel_encoder_delta_metric(encoder);
     dither->pipeline_6delta_compare = encoder->sixdelta_compare;
+    dither->pipeline_6delta_byte_weight =
+        sixel_encoder_byte_weight_active(encoder) ? encoder->byte_weight : 0u;
     if (encoder->residual_enabled || sixel_encoder_refresh_enabled(encoder)) {
         dither->pipeline_residual_mask = encoder->residual_state.mask;
     }
@@ -19315,6 +19379,7 @@ end:
     if (status == SIXEL_OK) {
         /* Reapplying the same effective policy preserves persistence. */
         if (encoder->sixdelta_compare != destination->sixdelta_compare ||
+                encoder->byte_weight != destination->byte_weight ||
                 encoder->refresh_frames != destination->refresh_frames ||
                 memcmp(encoder->refresh_periods, destination->refresh_periods,
                     sizeof(encoder->refresh_periods)) != 0 ||

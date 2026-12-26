@@ -1383,6 +1383,7 @@ struct dither_execution {
     struct sixel_icc_workspace const *icc_workspace;
     float const *target_offset;
     size_t target_offset_size;
+    unsigned int delta_byte_weight; /* Squared RGB per byte; 0 is off. */
 };
 
 struct dither_policy_apply_request {
@@ -1424,6 +1425,7 @@ struct palette_apply_delta {
     int metric;
     delta_threshold_map selection;
     delta_compare compare;
+    unsigned int byte_weight; /* See dither_execution.delta_byte_weight. */
 };
 
 /* Lookup preparation consumes a palette view only for this call. Successful

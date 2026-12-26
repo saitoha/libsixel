@@ -494,6 +494,8 @@ struct sixel_encoder {
     int sixdelta_metric_override;
     int sixdelta_compare;
     int sixdelta_compare_override;
+    unsigned int byte_weight; /* squared RGB distance per SIXEL byte */
+    int byte_weight_override;
     double residual_threshold;
     int residual_threshold_override;
     unsigned int residual_keep_threshold;

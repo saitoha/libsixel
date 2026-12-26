@@ -1095,6 +1095,8 @@ SIXEL_UPDATE_POLICY       default full or delta (without suboptions).
                            Overridden by -Z/--update-policy.
 SIXEL_UPDATE_DELTA_THRESHOLD
                            delta:threshold default (0..255, default 0).
+SIXEL_UPDATE_DELTA_BYTE_WEIGHT
+                           delta:byte_weight default (0..10000, default 0).
 SIXEL_UPDATE_DELTA_ERROR   delta:error default (diffuse or skip).
                            Delta tuning does not enable delta; explicit
                            update-policy suboptions take precedence.

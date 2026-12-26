@@ -5464,6 +5464,7 @@ int test_delta_compare_0080(int argc, char **argv);
 int test_delta_compare_0081(int argc, char **argv);
 int test_delta_compare_0082(int argc, char **argv);
 int test_delta_compare_0083(int argc, char **argv);
+int test_delta_compare_0084(int argc, char **argv);
 
 typedef int (*test_runner_fn)(int argc, char **argv);
 
@@ -7218,6 +7219,7 @@ static test_entry_t const test_entries[] = {
     { "delta/comparison/0081_query_limit_gpu", test_delta_compare_0081 },
     { "delta/comparison/0082_query_none_gpu", test_delta_compare_0082 },
     { "delta/comparison/0083_query_fs_cpu", test_delta_compare_0083 },
+    { "delta/comparison/0084_byte_weight", test_delta_compare_0084 },
     { "delta/comparison/0022_query_a_early_bypass", test_delta_compare_0022 },
     { "delta/comparison/0023_query_a_post_replace", test_delta_compare_0023 },
     { "delta/comparison/0024_query_a_early_keep", test_delta_compare_0024 },

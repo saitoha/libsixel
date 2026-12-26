@@ -3637,6 +3637,7 @@ sixel_dither_clear_pipeline_accumulation_buffer_hint(
     dither->pipeline_6delta_threshold = 0u;
     dither->pipeline_6delta_metric = SIXEL_DELTA_METRIC_MAX;
     dither->pipeline_6delta_compare = SIXEL_DELTA_COMPARE_TARGET;
+    dither->pipeline_6delta_byte_weight = 0u;
     memset(&dither->pipeline_residual_mask, 0,
            sizeof(dither->pipeline_residual_mask));
     dither->pipeline_6delta_error_mode = SIXEL_6DELTA_ERROR_DIFFUSE;
