@@ -47,6 +47,16 @@ The optional deferred facet splits the same algorithm into a history-free solve 
 
 A completed solution owns its source-derived state, frozen wire palette and geometry. Solve drains and releases the lookup lease before returning, so a ready solution does not obstruct another job sharing that lookup plan. Its prepared facet survives release or reconfiguration of the outer PaletteApply object. The plan remains exclusive until the last solution reference is released. Argument rejection before execution leaves it ready; execution, including cancellation, consumes it once. PaletteApply seals a failed resolve without publishing rows. [Animation threading](../../../threading/animation.md) owns admission, bounded handoffs and ordered disposal; direct encoder calls retain synchronous application.
 
+## Byte-weighted delta on Metal
+
+[Byte-weighted selection](../../output/delta-encoding.md#byte-weighted-selection) needs kept residuals to accumulate until one pixel pays for an update. The phased solver moves an error only a few pixels, so Metal RGB8 uses a separate kernel, [`src/dither-policy-lso2-metal-8bit-cost.metal`](../../../../src/dither-policy-lso2-metal-8bit-cost.metal), when the weight is active.
+
+One thread owns 128 columns of a six-row SIXEL band. It walks down one column and up the next, applying the same six LSO2 taps with rows and columns exchanged. A tap that would leave the band folds back into it, so each band conserves its own mean color. Error therefore reaches pixels of the same SIXEL cell first, where another painted pixel is cheapest.
+
+Before its own columns, a thread runs the 16 preceding ones to develop residuals and discards their results. Segment boundaries shift between bands, so they do not align vertically. The thread remembers the eight most recent colors painted in the band and queries the lookup only when a new color could still win. Lookups that support only whole-tile batches are not eligible.
+
+Every choice reads the retained plane. The plan therefore exposes no deferred facet, and playback solves the frame in the stage that owns history.
+
 ## Test coverage
 
 <!-- test-coverage: enforced -->
@@ -111,6 +121,10 @@ A completed solution owns its source-derived state, frozen wire palette and geom
 
 | LG-54 | Cancelled origin updates do not leak into later admissions. | [tests/dither/lso2-gpu/0054_playback_cancel_origin.t](../../../../tests/dither/lso2-gpu/0054_playback_cancel_origin.t) |
 | LG-55 | Later admissions inherit the last successfully applied origin. | [tests/dither/lso2-gpu/0055_playback_inherited_origin.t](../../../../tests/dither/lso2-gpu/0055_playback_inherited_origin.t) |
+| LG-56 | Byte-weighted indexes and skips match an independent scalar scan. | [tests/dither/lso2-gpu/0090_byte_weight_full.t](../../../../tests/dither/lso2-gpu/0090_byte_weight_full.t) |
+| LG-57 | A byte-weighted partial frame reads its own region of the retained plane. | [tests/dither/lso2-gpu/0091_byte_weight_offset.t](../../../../tests/dither/lso2-gpu/0091_byte_weight_offset.t) |
+| LG-58 | The byte weight uses the point query of an inline batch lookup. | [tests/dither/lso2-gpu/0092_byte_weight_blockcull.t](../../../../tests/dither/lso2-gpu/0092_byte_weight_blockcull.t) |
+| LG-59 | Playback with a byte weight matches sequential output. | [tests/dither/lso2-gpu/0093_byte_weight_playback.t](../../../../tests/dither/lso2-gpu/0093_byte_weight_playback.t) |
 
 | LGLUT-01 | `none` preserves the independent GPU LSO2 reference indexes with T48 and spatial T0 refresh selection. | [tests/dither/lso2-gpu/0068_none_refresh.t](../../../../tests/dither/lso2-gpu/0068_none_refresh.t) |
 | LGLUT-02 | `delaunay` preserves the independent GPU LSO2 reference indexes with T48 and spatial T0 refresh selection. | [tests/dither/lso2-gpu/0069_delaunay_refresh.t](../../../../tests/dither/lso2-gpu/0069_delaunay_refresh.t) |

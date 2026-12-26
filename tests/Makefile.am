@@ -377,6 +377,8 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0126_HORIZONTAL_GPU_A0_MASK \
     -DBUILD_TEST_0127_HORIZONTAL_GPU_A1_MASK \
     -DBUILD_TEST_0084_BYTE_WEIGHT \
+    -DBUILD_TEST_0090_BYTE_WEIGHT \
+    -DBUILD_TEST_0093_BYTE_WEIGHT_PLAYBACK \
     -DBUILD_TEST_0128_HORIZONTAL_LSO2_GPU_DISPATCH \
     -DBUILD_HORIZONTAL_TEST_COMMON \
     -DBUILD_SPATIAL_TEST_COMMON \
@@ -6033,6 +6035,8 @@ test_runner_SOURCES = \
     encoder/highcolor/0096_byte_fs_saturation.c \
     _support/lso2-gpu/retained_common.c \
     delta/comparison/0084_byte_weight.c \
+    dither/lso2-gpu/0090_byte_weight.c \
+    dither/lso2-gpu/0093_byte_weight_playback.c \
     delta/refresh/0128_horizontal_lso2_gpu_dispatch.c \
     delta/refresh/0127_horizontal_gpu_a1_mask.c \
     delta/refresh/0126_horizontal_gpu_a0_mask.c \

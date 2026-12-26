@@ -1329,6 +1329,7 @@ struct dither_policy_options {
     int bluenoise_size;
     float bluenoise_gradient_factor;
     lso2_gain lso2_gain;
+    unsigned int delta_byte_weight; /* Zero, or W of the LSO2 byte cost. */
 };
 
 struct dither_policy_prepare_request {

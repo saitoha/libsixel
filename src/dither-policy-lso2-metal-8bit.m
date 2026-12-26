@@ -28,6 +28,13 @@ static char const * const lso2_gpu_chunks[] = {
 #include <generated-metal/dither-policy-lso2-metal-8bit-shader.inc.h>
 };
 
+static char const * const lso2_gpu_cost_chunks[] = {
+#include <generated-metal/dither-policy-lso2-metal-8bit-cost-shader.inc.h>
+};
+
+/* Columns one thread of the byte-cost kernel owns in a SIXEL band. */
+#define LSO2_GPU_COST_SEGMENT 128u
+
 typedef struct lso2_gpu_params {
     uint32_t width, height, ncolors, step;
     uint32_t tiles_x, keycolor, delta, threshold;
@@ -38,6 +45,13 @@ typedef struct lso2_gpu_params {
     /* Retained pixel of output pixel i, row-major in a plane this wide. */
     uint32_t retained_stride, retained_x, retained_y;
 } lso2_gpu_params_t;
+
+typedef struct lso2_gpu_cost_params {
+    uint32_t width, height, ncolors, keycolor;
+    uint32_t delta, diffuse_kept, weight, opaque;
+    uint32_t source_split, retained_stride, retained_x, retained_y;
+    uint32_t segments;
+} lso2_gpu_cost_params_t;
 
 typedef struct lso2_gpu_plan {
     sixel_gpu_dither_plan_interface_t iface;
@@ -52,6 +66,7 @@ typedef struct lso2_gpu_plan {
     sixel_gpu_lookup_plan_interface_t *lookup;
     sixel_gpu_lookup_program_view_t view;
     int inline_lookup;
+    uint32_t byte_weight; /* Nonzero selects the single-pass cost kernel. */
     sixel_indexed_frame_description_t output;
     id<MTLCommandQueue> queue;
     NSArray *pipelines;
@@ -232,7 +247,7 @@ static NSMutableDictionary *lso2_gpu_code_cache;
 static SIXELSTATUS
 lso2_gpu_compile(id<MTLDevice> device,
     sixel_gpu_lookup_program_view_t const *view, int inline_lookup,
-    NSArray **result)
+    int cost, NSArray **result)
 {
     NSMutableString *source, *key;
     NSMutableArray *pipelines;
@@ -245,7 +260,7 @@ lso2_gpu_compile(id<MTLDevice> device,
     unsigned char opaque;
     NSError *error;
     MTLSize limits;
-    size_t i, j, threads;
+    size_t i, j, threads, count;
     SIXELSTATUS status;
 
     *result = nil;
@@ -257,7 +272,13 @@ lso2_gpu_compile(id<MTLDevice> device,
     constants = nil;
     error = nil;
     status = SIXEL_FEATURE_ERROR;
-    [source appendFormat:@"#define LSO2_GPU_BATCH %d\n", view->batch != NULL];
+    if (cost) {
+        [source appendFormat:@"#define LSO2_COST_SEGMENT %u\n",
+                             LSO2_GPU_COST_SEGMENT];
+    } else {
+        [source appendFormat:@"#define LSO2_GPU_BATCH %d\n",
+                             view->batch != NULL];
+    }
     [source appendFormat:@"#define SIXEL_GPU_INLINE_LOOKUP %d\n",
                          inline_lookup];
     if (view->batch != NULL && (view->batch->entry_point == NULL ||
@@ -268,9 +289,14 @@ lso2_gpu_compile(id<MTLDevice> device,
         if (view->chunks[i] == NULL) return SIXEL_BAD_ARGUMENT;
         [source appendString:@(view->chunks[i])];
     }
-    for (i = 0; i < sizeof(lso2_gpu_chunks)/sizeof(*lso2_gpu_chunks); ++i) {
-        [source appendString:@(lso2_gpu_chunks[i])];
+    count = cost ? sizeof(lso2_gpu_cost_chunks)/sizeof(*lso2_gpu_cost_chunks)
+        : sizeof(lso2_gpu_chunks)/sizeof(*lso2_gpu_chunks);
+    for (i = 0; i < count; ++i) {
+        [source appendString:@(cost ? lso2_gpu_cost_chunks[i]
+                                    : lso2_gpu_chunks[i])];
     }
+    /* Pipelines that follow the lookup builders. */
+    count = cost ? 1u : view->batch != NULL ? 6u : 7u;
     [key appendFormat:@"%p:%@", (void *)device, source];
     for (i = 0; i < view->build_pass_count; ++i) {
         if (view->build_passes[i].entry_point == NULL)
@@ -300,8 +326,7 @@ lso2_gpu_compile(id<MTLDevice> device,
         }
         pipelines = [NSMutableArray array];
         constants = [MTLFunctionConstantValues new];
-        for (i = 0; i < view->build_pass_count +
-                (view->batch != NULL ? 6u : 7u); ++i) {
+        for (i = 0; i < view->build_pass_count + count; ++i) {
             opaque = view->batch == NULL &&
                 i >= view->build_pass_count + 5u;
             entry = opaque
@@ -311,11 +336,12 @@ lso2_gpu_compile(id<MTLDevice> device,
                 ? @(view->batch->entry_point)
                 : i < view->build_pass_count
                 ? @(view->build_passes[i].entry_point)
+                : cost ? @"lso2_gpu_cost"
                 : @[@"lso2_gpu_initialize", @"lso2_gpu_iterate",
                     @"lso2_gpu_finish", @"lso2_gpu_solve_tail",
                     @"lso2_gpu_resolve"][i-view->build_pass_count];
-            if (i == view->build_pass_count ||
-                    i == view->build_pass_count + 1u || opaque) {
+            if (!cost && (i == view->build_pass_count ||
+                    i == view->build_pass_count + 1u || opaque)) {
                 [constants setConstantValue:&opaque type:MTLDataTypeBool
                                     atIndex:0];
                 function = [library newFunctionWithName:entry
@@ -581,6 +607,7 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
     id<MTLComputeCommandEncoder> encoder;
     id<MTLComputePipelineState> pipeline;
     lso2_gpu_params_t params;
+    lso2_gpu_cost_params_t cost;
     size_t pixels, i, y, offset, count, threads, stage, stages;
     size_t borrowed, input_bytes;
     uint32_t ncolors, zero;
@@ -599,7 +626,8 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
     if (request->cancel != NULL && request->cancel(request->cancel_context))
         return SIXEL_INTERRUPTED;
     /* Ordinary output writes its final planes in the second cycle. */
-    params.fused_output = mode == 0 && !params.delta;
+    params.fused_output = mode == 0 && !params.delta &&
+        plan->byte_weight == 0u;
     /* Only finish and resolve read the threshold tile. Both complete
      * before this plan's scratch storage can be reused. */
     if (params.variable)
@@ -625,7 +653,7 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
                 (transparency.transparent_mask_size < pixels ||
                  plan->output.keycolor < 0)) return SIXEL_BAD_ARGUMENT;
         /* Retained passes still use the materialized transparency plane. */
-        params.opaque = params.fused_output &&
+        params.opaque = (params.fused_output || plan->byte_weight != 0u) &&
             transparency.transparent_mask == NULL;
         if (transparency.transparent_mask != NULL) {
             memcpy([plan->buffers[8] contents], transparency.transparent_mask,
@@ -755,9 +783,10 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
     /* Point dispatches share a serial encoder. Batch lookup still
      * ends each stage before handing the query plane to another encoder. */
     encoder = nil;
-    for (i = mode == 2 ? 9 : 0; i < (params.fused_output ? 9u : 10u); ++i) {
+    for (i = mode == 2 || plan->byte_weight != 0u ? 9 : 0;
+            i < (params.fused_output ? 9u : 10u); ++i) {
         pipeline = plan->pipelines[plan->view.build_pass_count+
-            (i == 0 ? 0 : i == 9 ? (mode == 0 ? 2 :
+            (i == 0 || plan->byte_weight != 0u ? 0 : i == 9 ? (mode == 0 ? 2 :
                 mode == 1 ? 3 : 4) : 1)];
         if (i < 9u && params.fused_output && params.opaque &&
                 params.source_split == pixels && plan->view.batch == NULL &&
@@ -791,10 +820,35 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
                         [encoder setBuffer:plan->buffers[y] offset:0 atIndex:y];
                     }
                 }
-                if (i < 9u)
+                if (i < 9u || plan->byte_weight != 0u)
                     [encoder setBuffer:plan->buffers[0] offset:0 atIndex:19];
             }
             [encoder setComputePipelineState:pipeline];
+            if (plan->byte_weight != 0u) {
+                cost.width = params.width;
+                cost.height = params.height;
+                cost.ncolors = params.ncolors;
+                cost.keycolor = params.keycolor;
+                cost.delta = params.delta;
+                cost.diffuse_kept = request->delta.error_mode ==
+                    SIXEL_6DELTA_ERROR_DIFFUSE;
+                cost.weight = plan->byte_weight;
+                cost.opaque = params.opaque;
+                cost.source_split = params.source_split;
+                cost.retained_stride = params.retained_stride;
+                cost.retained_x = params.retained_x;
+                cost.retained_y = params.retained_y;
+                /* Staggered bands need one more segment on the right. */
+                cost.segments = (params.width - 1u) / LSO2_GPU_COST_SEGMENT +
+                    2u;
+                [encoder setBytes:&cost length:sizeof(cost) atIndex:4];
+                /* These threads run long. Small groups reach every core. */
+                [encoder dispatchThreads:MTLSizeMake((size_t)cost.segments *
+                        ((params.height - 1u) / 6u + 1u), 1, 1)
+                    threadsPerThreadgroup:MTLSizeMake(
+                        [pipeline threadExecutionWidth], 1, 1)];
+                continue;
+            }
             [encoder setBytes:&params length:sizeof(params) atIndex:4];
             count = i == 0 || i == 9 || plan->view.batch != NULL ? pixels
                 : (size_t)params.tiles_x*((params.height+63)/64)*1024;
@@ -1003,6 +1057,8 @@ lso2_gpu_get_deferred(sixel_gpu_dither_plan_interface_t const *self,
 
     if (self == NULL || deferred == NULL) return SIXEL_BAD_ARGUMENT;
     plan = (lso2_gpu_plan_t *)self;
+    /* Every byte-cost choice depends on the retained color. */
+    if (plan->byte_weight != 0u) return SIXEL_FEATURE_ERROR;
     lso2_gpu_plan_ref(&plan->iface);
     *deferred = &plan->deferred;
     return SIXEL_OK;
@@ -1080,6 +1136,7 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     sixel_allocator_ref(allocator);
     plan->device = request->device;
     plan->device->vtbl->ref(plan->device);
+    plan->byte_weight = configuration->options.delta_byte_weight;
     plan->output = request->output;
     sixel_wire_palette_ref(plan->output.palette);
     palette = NULL;
@@ -1097,9 +1154,16 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     lookup_request.pixelformat = request->pixelformat;
     lookup_request.colorspace = request->colorspace;
     lookup_request.query_kind = SIXEL_GPU_LOOKUP_QUERY_FRACTIONAL;
-    lookup_request.allow_batch = 1;
+    /* The cost kernel queries one color at a time. */
+    lookup_request.allow_batch = plan->byte_weight == 0u;
     status = request->lookup->vtbl->prepare(request->lookup, &lookup_request,
         request->device, &plan->lookup);
+    if (status == SIXEL_FEATURE_ERROR && !lookup_request.allow_batch) {
+        /* An inline batch program also carries the point query. */
+        lookup_request.allow_batch = 1;
+        status = request->lookup->vtbl->prepare(request->lookup,
+            &lookup_request, request->device, &plan->lookup);
+    }
     if (status != SIXEL_OK) goto end;
     if (plan->lookup == NULL) { status = SIXEL_LOGIC_ERROR; goto end; }
     status = plan->lookup->vtbl->describe(plan->lookup, &plan->view);
@@ -1131,8 +1195,12 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
         strcmp(plan->view.chunks[0],
                SIXEL_METAL_LOOKUP_INLINE_V1) == 0;
     if (plan->inline_lookup) plan->view.batch = NULL;
+    if (plan->byte_weight != 0u && plan->view.batch != NULL) {
+        status = SIXEL_FEATURE_ERROR;
+        goto end;
+    }
     status = lso2_gpu_compile(device, &plan->view, plan->inline_lookup,
-                            &plan->pipelines);
+        plan->byte_weight != 0u, &plan->pipelines);
     if (status != SIXEL_OK) goto end;
     /* Reserve lookup capacity during preparation. No builder is submitted,
      * so an unbuilt cache must not be marked valid by this temporary lease. */
@@ -1145,7 +1213,8 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     if (status != SIXEL_OK) goto end;
     memset(lengths, 0, sizeof(lengths));
     lengths[0] = pixels*3; lengths[1] = plan->view.palette_size;
-    lengths[2] = lengths[3] = pixels * 4u * sizeof(uint32_t);
+    if (plan->byte_weight == 0u)
+        lengths[2] = lengths[3] = pixels * 4u * sizeof(uint32_t);
     lengths[18] = 1024 * sizeof(uint32_t);
     lengths[5] = sizeof(phase); lengths[6] = sizeof(positions);
     lengths[7] = sizeof(weights); lengths[8] = pixels;
@@ -1170,7 +1239,7 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     if (plan->queue == nil) { status = SIXEL_BAD_ALLOCATION; goto end; }
 #if __has_include(<Metal/MTLResidencySet.h>)
     if (@available(macOS 15.0, iOS 18.0, *)) {
-        if (plan->residual_residency == nil &&
+        if (plan->residual_residency == nil && plan->byte_weight == 0u &&
                 [plan->buffers[2] length] <= 40u * 1024u * 1024u &&
                 [plan->buffers[3] length] <= 40u * 1024u * 1024u) {
             /* Request residency while the indexed plan is being prepared. */

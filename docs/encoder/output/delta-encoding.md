@@ -176,19 +176,19 @@ At zero, a post-lookup keep is no farther from this sample under the helper's RG
 
 ### Byte-weighted selection
 
-A threshold compares colors only. It ignores that an isolated pixel costs far more output than one extending a neighboring SIXEL cell, since the writer must select its color and skip the columns between. The experimental `byte_weight=N` (`:WN`) replaces both keep decisions in the CPU `lso2` dither. For each pixel it minimizes
+A threshold compares colors only. It ignores that an isolated pixel costs far more output than one extending a neighboring SIXEL cell, since the writer must select its color and skip the columns between. The experimental `byte_weight=N` (`:WN`) replaces both keep decisions in the `lso2` dither on the CPU and on Metal. For each pixel it minimizes
 
 `distance² + N × scale × estimated bytes`
 
 over the retained color and the palette candidates, where the distance is Euclidean in 8-bit gamma RGB.
 
-| Candidate | Estimated bytes |
-| --- | ---: |
-| Keep the retained color | 0 |
-| A color already painted in the same column of this six-row band | 0.3 |
-| A color painted in an adjacent column | 2.0 |
-| A color painted 2 to 6 columns back along the scan | 3.0 |
-| The nearest palette color, found by the lookup policy | 5.0 |
+| Candidate | CPU bytes | Metal bytes |
+| --- | ---: | ---: |
+| Keep the retained color | 0 | 0 |
+| A color already painted in the same column of this six-row band | 0.3 | 0.3 |
+| A color painted in an adjacent column | 2.0 | 1.0 |
+| A color painted 2 to 6 columns back along the scan | 3.0 | 3.0 |
+| The nearest palette color, found by the lookup policy | 5.0 | 5.0 |
 
 The scale is `1 + variance / 25`, capped at 24, from the green component of each block of 8 columns by one band. Fine texture hides coarser color, whereas flat areas need closer agreement.
 
@@ -196,7 +196,9 @@ The dither diffuses the error of the winner, kept or painted. Small differences 
 
 The estimates describe typical output and never affect its validity. The history still records what was painted. `delta:error=skip` stops diffusion from kept pixels and with it the preservation of local means. A runtime threshold limit of 0 suspends the weight, so an idle caller still gets an exact refinement.
 
-The weight needs opaque or masked gamma RGB8 input, a legacy palette and `lso2`. It rejects a nonzero threshold, refresh, residual control, progressive repair, float32 precision and a forced GPU. Automatic GPU policy keeps the dither on the CPU.
+The weight needs opaque or masked gamma RGB8 input, a legacy palette and `lso2`. It rejects a nonzero threshold, refresh, residual control, progressive repair and float32 precision. Vulkan and WebGPU have no byte-weighted dither: automatic GPU policy uses the CPU there, and a forced GPU is rejected.
+
+The two scans differ, so their output differs. The CPU follows image rows. Metal follows the columns of each SIXEL band, as described for the [GPU component](../palette-application/dithering/lso2-gpu.md#byte-weighted-delta-on-metal). On two 1080p film scenes at `W65`, Metal output was 9–14% larger than CPU output, with equal or higher measured quality and weaker horizontal streaks.
 
 ### Dither samples and kept-pixel error
 
@@ -1007,6 +1009,7 @@ The IDs below map to existing assertions. A representative fixture establishes i
 | DC-64 | byte weight zero keeps ordinary delta output | [tests/delta/comparison/0085_byte_weight_off.t](../../../tests/delta/comparison/0085_byte_weight_off.t) |
 | DC-65 | threshold limit zero suspends the byte weight | [tests/delta/comparison/0086_byte_weight_limit.t](../../../tests/delta/comparison/0086_byte_weight_limit.t) |
 | DC-66 | byte weight rejects unsupported combinations | [tests/delta/comparison/0087_byte_weight_reject.t](../../../tests/delta/comparison/0087_byte_weight_reject.t) |
+| DC-69 | Metal byte weight shrinks updates, keeps block means and honors a suspended limit | [tests/delta/comparison/0088_byte_weight_metal.t](../../../tests/delta/comparison/0088_byte_weight_metal.t) |
 | DC-67 | Short and environment routes bind the byte weight and produce identical nonempty output. | [tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t](../../../tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t) |
 | DC-68 | Short and environment routes bind query comparison and produce identical nonempty output. | [tests/cli/output-options/0025_update_delta_compare_image_regression.t](../../../tests/cli/output-options/0025_update_delta_compare_image_regression.t) |
 

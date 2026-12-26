@@ -116,7 +116,9 @@ lso2_gpu_playback_compare_impl(char const *method, char const *delta,
         == SIXEL_OK);
     /* Serial builds dispatch GPU work directly without deferring frames. */
 #if SIXEL_ENABLE_THREADS
-    expect_deferred = capacity > 1 && resize != 2;
+    /* A byte weight needs history, which only the resolving stage owns. */
+    expect_deferred = capacity > 1 && resize != 2 &&
+        (delta == NULL || strstr(delta, "byte_weight") == NULL);
 #else
     expect_deferred = 0;
 #endif
@@ -166,6 +168,21 @@ lso2_gpu_playback_compare(char const *method, char const *delta,
     unsigned int capacity)
 {
     return lso2_gpu_playback_compare_impl(method, delta, capacity, 0, 0);
+}
+
+int
+lso2_gpu_playback_byte_weight(void)
+{
+    sixel_gpu_device_interface_t *device;
+    int metal;
+
+    device = NULL;
+    if (sixel_gpu_device_acquire(&device) != SIXEL_OK) return 77;
+    metal = strcmp(device->vtbl->program_format(device),
+        "metal.lookup-rgb8.v1") == 0;
+    device->vtbl->unref(device);
+    if (!metal) return 77;
+    return lso2_gpu_playback_compare("lso2", "delta:byte_weight=40", 2);
 }
 
 int

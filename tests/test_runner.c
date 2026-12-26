@@ -1992,6 +1992,8 @@ int test_gpu_certlut_fractional_exact(int, char **);
 int test_gpu_certlut_fractional_ties(int, char **);
 int test_lso2_gpu_partial_rectangle(int, char **);
 int test_lso2_gpu_retained_immutable(int, char **);
+int test_lso2_gpu_byte_weight(int, char **);
+int test_lso2_gpu_byte_weight_playback(int, char **);
 int test_gpu_rows_ordered_indexes(int, char **);
 int test_gpu_rows_rbc_indexes(int, char **);
 int test_gpu_rows_mahalanobis_indexes(int, char **);
@@ -8982,6 +8984,9 @@ static test_entry_t const test_entries[] = {
     { "gpu/certlut_fractional_ties", test_gpu_certlut_fractional_ties },
     { "lso2_gpu/partial_rectangle", test_lso2_gpu_partial_rectangle },
     { "lso2_gpu/retained_immutable", test_lso2_gpu_retained_immutable },
+    { "lso2_gpu/byte_weight", test_lso2_gpu_byte_weight },
+    { "lso2_gpu/byte_weight_playback",
+      test_lso2_gpu_byte_weight_playback },
     { "component/gpu_rows_ordered_indexes",
       test_gpu_rows_ordered_indexes },
     { "component/gpu_rows_rbc_indexes",

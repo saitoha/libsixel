@@ -13,6 +13,7 @@ SIXEL_SHEBANG_HELPER = $(top_srcdir)/build-aux/sixel-apply-shebang.sh
 # Metal text is translated into build-tree C literals, not runtime files.
 SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-lso2-metal-8bit.metal \
+    $(srcdir)/dither-policy-lso2-metal-8bit-cost.metal \
     $(srcdir)/dither-policy-fs-metal-8bit.metal \
     $(srcdir)/dither-policy-atkinson-metal-8bit.metal \
     $(srcdir)/dither-policy-jajuni-metal-8bit.metal \

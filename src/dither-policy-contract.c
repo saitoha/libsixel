@@ -32,6 +32,8 @@ sixel_dither_policy_capture_options(sixel_dither_t const *dither,
     sixel_dither_policy_options_t *options)
 {
     options->lso2_gain = dither->lso2_gain;
+    options->delta_byte_weight = dither->pipeline_6delta_enabled
+        ? dither->pipeline_6delta_byte_weight : 0u;
     options->method_for_diffuse = dither->method_for_diffuse;
     options->ncolors = dither->ncolors;
     options->keycolor_reserved = dither->keycolor_reserved;

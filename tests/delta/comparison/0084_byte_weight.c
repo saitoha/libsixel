@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sixel.h>
 #include "src/encoder.h"
+#include "src/gpu-palette.h"
 
 #define BW_WIDTH   96
 #define BW_HEIGHT  72
@@ -59,8 +60,8 @@ bw_scene(unsigned char *rgb, int frame)
  * runtime threshold uncapped.
  * Delta bytes exclude frame 0, which paints everything under every policy. */
 static int
-bw_encode(char const *policy, int limit, bw_output_t *out, size_t *delta,
-          unsigned char *shown)
+bw_encode(char const *policy, char const *gpu, int limit, bw_output_t *out,
+          size_t *delta, unsigned char *shown)
 {
     sixel_encoder_t *encoder;
     sixel_output_t *output;
@@ -73,7 +74,7 @@ bw_encode(char const *policy, int limit, bw_output_t *out, size_t *delta,
     out->size = 0u;
     *delta = 0u;
     BW_REQUIRE(sixel_encoder_new(&encoder, NULL) == SIXEL_OK);
-    BW_REQUIRE(sixel_encoder_setopt(encoder, 'G', "off") == SIXEL_OK);
+    BW_REQUIRE(sixel_encoder_setopt(encoder, 'G', gpu) == SIXEL_OK);
     BW_REQUIRE(sixel_encoder_setopt(encoder, 'p', "64") == SIXEL_OK);
     BW_REQUIRE(sixel_encoder_setopt(encoder, 'd', "lso2") == SIXEL_OK);
     BW_REQUIRE(sixel_encoder_setopt(encoder, '.', "8bit") == SIXEL_OK);
@@ -157,6 +158,23 @@ bw_rejected(char const *policy, int option, char const *value)
     return 0;
 }
 
+static int
+bw_metal(void)
+{
+    sixel_gpu_device_interface_t *device;
+    char const *format;
+    int metal;
+
+    device = NULL;
+    if (sixel_gpu_device_acquire(&device) != SIXEL_OK) {
+        return 0;
+    }
+    format = device->vtbl->program_format(device);
+    metal = format != NULL && strcmp(format, "metal.lookup-rgb8.v1") == 0;
+    device->vtbl->unref(device);
+    return metal;
+}
+
 int
 test_delta_compare_0084(int argc, char **argv)
 {
@@ -167,23 +185,46 @@ test_delta_compare_0084(int argc, char **argv)
 
     BW_REQUIRE(argc >= 2);
     if (strcmp(argv[1], "size") == 0) {
-        BW_REQUIRE(bw_encode("delta", -1, &plain, bytes, shown[0]) == 0);
-        BW_REQUIRE(bw_encode("delta:W65", -1, &weighted, bytes + 1,
+        BW_REQUIRE(bw_encode("delta", "off", -1, &plain, bytes,
+            shown[0]) == 0);
+        BW_REQUIRE(bw_encode("delta:W65", "off", -1, &weighted, bytes + 1,
             shown[1]) == 0);
         fprintf(stderr, "bytes %lu -> %lu, block mean error %d -> %d\n",
             (unsigned long)bytes[0], (unsigned long)bytes[1],
             bw_mean_error(shown[0]), bw_mean_error(shown[1]));
         BW_REQUIRE(bytes[1] * 2u < bytes[0]);
         BW_REQUIRE(bw_mean_error(shown[1]) <= 4);
+    } else if (strcmp(argv[1], "metal") == 0) {
+        if (!bw_metal()) {
+            return 77;
+        }
+        /* Twelve bands place the segment joints at different columns. */
+        BW_REQUIRE(bw_encode("delta", "force", -1, &plain, bytes,
+            shown[0]) == 0);
+        BW_REQUIRE(bw_encode("delta:W65", "force", -1, &weighted, bytes + 1,
+            shown[1]) == 0);
+        fprintf(stderr, "bytes %lu -> %lu, block mean error %d -> %d\n",
+            (unsigned long)bytes[0], (unsigned long)bytes[1],
+            bw_mean_error(shown[0]), bw_mean_error(shown[1]));
+        BW_REQUIRE(bytes[1] * 2u < bytes[0]);
+        BW_REQUIRE(bw_mean_error(shown[1]) <= 4);
+        /* The suspended weight is the ordinary phased solver again. */
+        BW_REQUIRE(bw_encode("delta", "force", 0, &plain, bytes,
+            shown[0]) == 0);
+        BW_REQUIRE(bw_encode("delta:W65", "force", 0, &weighted, bytes + 1,
+            shown[1]) == 0);
+        BW_REQUIRE(plain.size == weighted.size &&
+            memcmp(plain.data, weighted.data, plain.size) == 0);
     } else if (strcmp(argv[1], "off") == 0) {
-        BW_REQUIRE(bw_encode("delta", -1, &plain, bytes, shown[0]) == 0);
-        BW_REQUIRE(bw_encode("delta:byte_weight=0", -1, &weighted,
+        BW_REQUIRE(bw_encode("delta", "off", -1, &plain, bytes,
+            shown[0]) == 0);
+        BW_REQUIRE(bw_encode("delta:byte_weight=0", "off", -1, &weighted,
             bytes + 1, shown[1]) == 0);
         BW_REQUIRE(plain.size == weighted.size &&
             memcmp(plain.data, weighted.data, plain.size) == 0);
     } else if (strcmp(argv[1], "limit") == 0) {
-        BW_REQUIRE(bw_encode("delta", 0, &plain, bytes, shown[0]) == 0);
-        BW_REQUIRE(bw_encode("delta:W10000", 0, &weighted, bytes + 1,
+        BW_REQUIRE(bw_encode("delta", "off", 0, &plain, bytes, shown[0]) == 0);
+        BW_REQUIRE(bw_encode("delta:W10000", "off", 0, &weighted, bytes + 1,
             shown[1]) == 0);
         BW_REQUIRE(plain.size == weighted.size &&
             memcmp(plain.data, weighted.data, plain.size) == 0);
@@ -196,7 +237,9 @@ test_delta_compare_0084(int argc, char **argv)
         BW_REQUIRE(bw_rejected("delta:W65:Drgb241", 0, NULL) == 0);
         BW_REQUIRE(bw_rejected("delta:W10001", 0, NULL) == 0);
         BW_REQUIRE(bw_rejected("delta:W65", 'd', "fs") == 0);
-        BW_REQUIRE(bw_rejected("delta:W65", 'G', "force") == 0);
+        /* Among GPU backends only Metal charges the byte cost. */
+        BW_REQUIRE(bw_metal() ||
+            bw_rejected("delta:W65", 'G', "force") == 0);
     }
     return 0;
 }

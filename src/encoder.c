@@ -1479,11 +1479,34 @@ sixel_encoder_byte_weight_active(sixel_encoder_t const *encoder)
 }
 
 static int
+sixel_encoder_byte_weight_on_gpu(void)
+{
+#if defined(HAVE_METAL)
+    sixel_gpu_device_interface_t *device;
+    char const *format;
+    int metal;
+
+    device = NULL;
+    if (sixel_gpu_device_acquire(&device) != SIXEL_OK) return 0;
+    format = device->vtbl->program_format(device);
+    metal = format != NULL && strcmp(format, "metal.lookup-rgb8.v1") == 0;
+    device->vtbl->unref(device);
+    return metal;
+#else
+    return 0;
+#endif
+}
+
+static int
 sixel_encoder_gpu_diffusion_eligible(sixel_encoder_t const *encoder,
                                     int method)
 {
-    /* Only the CPU LSO2 component charges the estimated byte cost. */
-    if (encoder->sixdelta_enabled && encoder->byte_weight != 0u) return 0;
+    /* Among GPU components only Metal LSO2 charges the byte cost. */
+    if (encoder->sixdelta_enabled && encoder->byte_weight != 0u &&
+            (method != SIXEL_DIFFUSE_LSO2 ||
+             !sixel_encoder_byte_weight_on_gpu())) {
+        return 0;
+    }
     switch (method) {
     case SIXEL_DIFFUSE_LSO2:
         /* The LSO2 GPU coefficients assume serpentine order. */
@@ -3224,13 +3247,14 @@ sixel_encoder_validate_byte_weight(sixel_encoder_t const *encoder,
     }
     if ((encoder->method_for_diffuse != SIXEL_DIFFUSE_AUTO &&
              encoder->method_for_diffuse != SIXEL_DIFFUSE_LSO2) ||
-            encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+            (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE &&
+             !sixel_encoder_byte_weight_on_gpu()) ||
             encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 ||
             encoder->working->space != SIXEL_COLORSPACE_SRGB ||
             encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY) {
         sixel_helper_set_additional_message(
-            "delta byte_weight requires gamma RGB8 and CPU lso2 dither.");
+            "delta byte_weight requires gamma RGB8 and CPU or Metal lso2.");
         return SIXEL_BAD_ARGUMENT;
     }
     return SIXEL_OK;
@@ -7452,6 +7476,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame));
     }
     if (!context->lso2_byte_residual_lease &&
+            !sixel_encoder_byte_weight_active(context->encoder) &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_LSO2 &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
