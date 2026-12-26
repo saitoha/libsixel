@@ -10,6 +10,8 @@ lookup(color candidate, completed palette) -> palette index
 
 It is not a SIXEL wire-format term and does not mean reading a palette register whose index is already known.
 
+Vulkan FP32 accepts all named lookups for full, opaque sRGB frames under explicit offload or force. Automatic lookup selects the VP-tree. The [host](../../../../src/lookup-vulkan-float32.c) packs the projection heap, VP-tree or ball cover. The [shader](../../../../src/dither-point-vulkan-float32.glsl) builds distance-ordered rows, palette block bounds, conservative Delaunay adjacency or cell candidate masks. The 5bit and 6bit cells have 32 and 64 divisions per axis. Gridlut and Mahalanobis use the affine distance bound on 16 divisions. Certlut refines ambiguous cells with 32 divisions. Queries outside the unit cube scan the palette. FHEDT has its own [grid and refinement rules](fhedt.md).
+
 All named GPU lookup policies support spatial [GPU diffusion](../dithering/README.md) over an emitted RGB8 palette. FHEDT still requires its supported GPU settings. Fractional code-value queries in `[0,255]^3` are separate from native float32 image and colorspace support.
 
 | Fractional GPU policies | Search semantics |

@@ -79,6 +79,7 @@ srcs = [
   'palette-kmeans-refine.c',
   'palette-kmeans-vulkan-float32-refine.c',
   'palette-ward-vulkan-float32.c',
+  'lookup-vulkan-float32.c',
   'dither-point-vulkan-float32.c',
   'palette-resident-vulkan-8bit.c',
   'palette-kmeans-refine.h',

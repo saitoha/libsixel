@@ -377,9 +377,29 @@ test_vulkan_float32_diffusion_phases(int argc, char **argv)
     if (status == SIXEL_FEATURE_ERROR) return 77;
     if (status != SIXEL_OK) return 1;
     device->vtbl->unref(device);
-    (void)argc;
-    (void)argv;
-    return phased_test_run(SIXEL_LUT_POLICY_NONE);
+    if (argc == 2 && strcmp(argv[1], "--5bit") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_5BIT);
+    if (argc == 2 && strcmp(argv[1], "--6bit") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_6BIT);
+    if (argc == 2 && strcmp(argv[1], "--gridlut") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_GRIDLUT);
+    if (argc == 2 && strcmp(argv[1], "--certlut") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_CERTLUT);
+    if (argc == 2 && strcmp(argv[1], "--eytzinger") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_EYTZINGER);
+    if (argc == 2 && strcmp(argv[1], "--vptree") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_VPTREE);
+    if (argc == 2 && strcmp(argv[1], "--rbc") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_RBC);
+    if (argc == 2 && strcmp(argv[1], "--mahalanobis") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_MAHALANOBIS);
+    if (argc == 2 && strcmp(argv[1], "--delaunay") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_DELAUNAY);
+    if (argc == 2 && strcmp(argv[1], "--ordered") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_ORDERED);
+    if (argc == 2 && strcmp(argv[1], "--blockcull") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_BLOCKCULL);
+    return argc == 1 ? phased_test_run(SIXEL_LUT_POLICY_NONE) : 1;
 #else
     (void)argc;
     (void)argv;

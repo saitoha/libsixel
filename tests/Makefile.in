@@ -14122,6 +14122,27 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	dither/fs-gpu/0028_metal_float32_ordered_wire.t \
 	dither/fs-gpu/0029_metal_float32_blockcull_indexes.t \
 	dither/fs-gpu/0030_metal_float32_blockcull_wire.t \
+	dither/gpu-direct/0106_vulkan_float32_5bit_phases.t \
+	dither/gpu-direct/0107_vulkan_float32_6bit_phases.t \
+	dither/gpu-direct/0108_vulkan_float32_gridlut_phases.t \
+	dither/gpu-direct/0109_vulkan_float32_certlut_phases.t \
+	dither/gpu-direct/0110_vulkan_float32_eytzinger_phases.t \
+	dither/gpu-direct/0111_vulkan_float32_vptree_phases.t \
+	dither/gpu-direct/0112_vulkan_float32_rbc_phases.t \
+	dither/gpu-direct/0113_vulkan_float32_mahalanobis_phases.t \
+	dither/gpu-direct/0114_vulkan_float32_delaunay_phases.t \
+	dither/gpu-direct/0115_vulkan_float32_ordered_phases.t \
+	dither/gpu-direct/0116_vulkan_float32_blockcull_phases.t \
+	lookup/fhedt/0184_vulkan_float32_indexes.t \
+	lookup/fhedt/0185_vulkan_float32_fs_indexes.t \
+	lookup/fhedt/0186_vulkan_float32_atkinson_indexes.t \
+	lookup/fhedt/0187_vulkan_float32_jajuni_indexes.t \
+	lookup/fhedt/0188_vulkan_float32_stucki_indexes.t \
+	lookup/fhedt/0189_vulkan_float32_burkes_indexes.t \
+	lookup/fhedt/0190_vulkan_float32_sierra1_indexes.t \
+	lookup/fhedt/0191_vulkan_float32_sierra2_indexes.t \
+	lookup/fhedt/0192_vulkan_float32_sierra3_indexes.t \
+	lookup/fhedt/0193_vulkan_float32_lso2_indexes.t \
 	dither/gpu-direct/0105_vulkan_float32_diffusion_phases.t \
 	dither/gpu-direct/0102_metal_float32_diffusion_phases.t \
 	dither/atkinson-gpu/0015_metal_float32_wire.t \

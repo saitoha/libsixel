@@ -28,8 +28,11 @@ SIXEL_INTERNAL_API int sixel_gpu_palette_vulkan_is_available(void);
 SIXEL_INTERNAL_API SIXELSTATUS sixel_gpu_palette_vulkan_apply(
     sixel_gpu_palette_request_t const *request);
 
+SIXEL_INTERNAL_API void sixel_gpu_vulkan_lookup_pack(
+    uint32_t *out, int policy, float const *palette, unsigned int colors);
 SIXEL_INTERNAL_API SIXELSTATUS sixel_gpu_vulkan_map_rgbf32(
-    sixel_gpu_palette_request_t const *request);
+    sixel_gpu_palette_request_t const *request,
+    sixel_gpu_bluenoise_rgbf32_request_t const *blue);
 
 /* Nonzero for the Vulkan runtime device. */
 SIXEL_INTERNAL_API int sixel_gpu_vulkan_is_device(

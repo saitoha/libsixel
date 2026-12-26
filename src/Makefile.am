@@ -1172,6 +1172,7 @@ $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 $(srcdir)/scale-ycbcr-vulkan-8bit.c \
 $(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 $(srcdir)/palette-ward-vulkan-float32.c \
+$(srcdir)/lookup-vulkan-float32.c \
 $(srcdir)/dither-point-vulkan-float32.c \
 $(srcdir)/palette-resident-vulkan-8bit.c \
 $(srcdir)/palette-resident-vulkan-8bit.h \

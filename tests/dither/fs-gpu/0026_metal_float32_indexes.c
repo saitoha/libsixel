@@ -12,7 +12,7 @@
 #include "src/gpu-palette.h"
 #include "src/lso2-device-coefficients.h"
 
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 enum { fs_test_width = 69, fs_test_height = 67, fs_test_colors = 3 };
 enum { fs_test_count = fs_test_width * fs_test_height };
 
@@ -51,7 +51,9 @@ fs_test_reference(float const *pixels, float const *palette,
     int colors, int serpentine, sixel_index_t *indexes,
     sixel_lookup_policy_interface_t *lookup, int method, int small_gain)
 {
+#if defined(__clang__)
 #pragma clang fp contract(off)
+#endif
     static int const dx[4] = { 1, -1, 0, 1 };
     static int const dy[4] = { 0, 1, 1, 1 };
     static int const weight[4] = { 7, 3, 5, 1 };
@@ -213,7 +215,18 @@ fs_test_fhedt_indexes(int method)
     SIXELSTATUS status;
     sixel_index_t second;
 
+#if !defined(HAVE_METAL)
+    sixel_gpu_device_interface_t *device;
+#endif
+
+#if defined(HAVE_METAL)
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+#else
+    status = sixel_gpu_device_acquire(&device);
+    if (status == SIXEL_FEATURE_ERROR) return 77;
+    if (status != SIXEL_OK) return 1;
+    device->vtbl->unref(device);
+#endif
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return 1;
     lookup = NULL;
@@ -306,7 +319,7 @@ fs_test_fhedt_indexes(int method)
                 for (i = 0; i < fs_test_count; ++i) {
                     if (expect[i] == actual[i]) continue;
                     fprintf(stderr, "FHEDT R%d mode %d scan %d pixel %zu:"
-                        " expected %u, Metal %u\n", sizes[r], mode, scan, i,
+                        " expected %u, GPU %u\n", sizes[r], mode, scan, i,
                         (unsigned int)expect[i], (unsigned int)actual[i]);
                     goto end;
                 }
@@ -373,7 +386,7 @@ fs_test_fhedt_indexes(int method)
             }
             if (actual[0] != 0 || actual[1] != second) {
                 fprintf(stderr, "FHEDT Sierra deadzone case %u: "
-                        "expected 0,%u, Metal %u,%u\n", (unsigned int)i,
+                        "expected 0,%u, GPU %u,%u\n", (unsigned int)i,
                         (unsigned int)second, (unsigned int)actual[0],
                         (unsigned int)actual[1]);
                 goto end;
@@ -629,4 +642,34 @@ test_fs_metal_float32_indexes(int argc, char **argv)
         fs_test_metal_float32_indexes("--rbc") ||
         fs_test_metal_float32_indexes("--mahalanobis") ||
         fs_test_metal_float32_indexes("--delaunay");
+}
+
+int
+test_vulkan_float32_fhedt_phases(int argc, char **argv)
+{
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    if (argc == 2 && strcmp(argv[1], "--fs") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_FS);
+    if (argc == 2 && strcmp(argv[1], "--atkinson") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_ATKINSON);
+    if (argc == 2 && strcmp(argv[1], "--jajuni") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_JAJUNI);
+    if (argc == 2 && strcmp(argv[1], "--stucki") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_STUCKI);
+    if (argc == 2 && strcmp(argv[1], "--burkes") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_BURKES);
+    if (argc == 2 && strcmp(argv[1], "--sierra1") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_SIERRA1);
+    if (argc == 2 && strcmp(argv[1], "--sierra2") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_SIERRA2);
+    if (argc == 2 && strcmp(argv[1], "--sierra3") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_SIERRA3);
+    if (argc == 2 && strcmp(argv[1], "--lso2") == 0)
+        return fs_test_fhedt_indexes(SIXEL_DIFFUSE_LSO2);
+    return 1;
+#else
+    (void)argc;
+    (void)argv;
+    return 77;
+#endif
 }
