@@ -187,8 +187,9 @@ test_lookup_0017_none_batch_fences(int argc, char **argv)
                             goto end;
                         }
                         for (i = 0; i < 51 * 3; ++i) {
+                            /* Compare at the precision of the stored pixel. */
                             if (pixels_float[i] !=
-                                    (float)original[i] / 255.0f) {
+                                    (float)((float)original[i] / 255.0f)) {
                                 goto end;
                             }
                         }
