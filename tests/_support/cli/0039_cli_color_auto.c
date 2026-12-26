@@ -670,12 +670,17 @@ color_auto_empty(int fd)
 static int
 color_auto_finish(color_auto_peer_t *peer, int valid, int expected_exit)
 {
+    pid_t waited;
     int status;
     int count;
     int unavailable;
     fd_set ready;
     struct timeval wait;
 
+    /* A zero return from WNOHANG and a failed wait both leave status
+     * unspecified. Only a successful wait can establish an exit code. */
+    waited = 0;
+    status = 0;
     if (valid) {
         /* PTY EOF does not establish the guard's exit status. Wait for
          * process exit while rejecting unexpected bytes; the guard checks
@@ -687,11 +692,14 @@ color_auto_finish(color_auto_peer_t *peer, int valid, int expected_exit)
                 valid = 0;
                 break;
             }
-            count = (int)waitpid(peer->child, &status, WNOHANG);
-            if (count == peer->child) {
+            waited = waitpid(peer->child, &status, WNOHANG);
+            if (waited == peer->child) {
                 break;
             }
-            if (count < 0 || color_auto_now() >= peer->deadline) {
+            if (waited < 0 && errno == EINTR) {
+                waited = 0;
+            }
+            if (waited < 0 || color_auto_now() >= peer->deadline) {
                 valid = color_auto_error("child did not exit");
                 break;
             }
@@ -708,18 +716,25 @@ color_auto_finish(color_auto_peer_t *peer, int valid, int expected_exit)
             valid = 0;
         }
     }
-    if (!valid) {
+    /* The trailing output check can fail after the child was reaped.
+     * Do not signal a recycled process group or wait for it twice. */
+    if (!valid && waited == 0) {
         kill(-peer->child, SIGKILL);
         if (peer->data == peer->master) {
             peer->data = -1;
         }
         close(peer->master);
         peer->master = -1;
-        waitpid(peer->child, &status, 0);
+        do {
+            waited = waitpid(peer->child, &status, 0);
+        } while (waited < 0 && errno == EINTR);
     }
-    unavailable = WIFEXITED(status) && WEXITSTATUS(status) == 77;
-    if (!unavailable &&
-        (!WIFEXITED(status) || WEXITSTATUS(status) != expected_exit)) {
+    unavailable = waited == peer->child && WIFEXITED(status) &&
+        WEXITSTATUS(status) == 77;
+    if (waited != peer->child) {
+        valid = color_auto_error("could not reap child");
+    } else if (!unavailable &&
+               (!WIFEXITED(status) || WEXITSTATUS(status) != expected_exit)) {
         valid = color_auto_error("unexpected child exit status");
     }
     if (peer->errors >= 0) {
