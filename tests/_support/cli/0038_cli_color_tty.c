@@ -128,7 +128,7 @@ static int color_tty_ready(int fd, int writing, int timeout_seconds)
             return 0;
         }
         timeout.tv_sec = (long)left;
-        timeout.tv_usec = (long)((left - timeout.tv_sec) * 1000000.0);
+        timeout.tv_usec = (int)((left - timeout.tv_sec) * 1000000.0);
         FD_ZERO(&ready);
         FD_SET(fd, &ready);
         result = select(fd + 1, writing ? NULL : &ready,
@@ -905,7 +905,7 @@ int test_cli_0038_color_tty(int argc, char **argv)
     int extra;
     pid_t child;
     char const *path;
-    char byte;
+    char byte = '\0';
     struct termios mode;
 
     if (argc != 2) {

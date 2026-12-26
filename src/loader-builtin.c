@@ -384,7 +384,15 @@ stbi_free(void *p)
 #  pragma GCC diagnostic ignored "-Wunused-but-set-variable"
 # endif
 #endif
+/* Keep the Clang preflight's narrowing check outside vendor code. */
+#if defined(HAVE_DIAGNOSTIC_IMPLICIT_INT_CONVERSION)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wimplicit-int-conversion"
+#endif
 #include "stb_image.h"
+#if defined(HAVE_DIAGNOSTIC_IMPLICIT_INT_CONVERSION)
+# pragma clang diagnostic pop
+#endif
 #if HAVE_DIAGNOSTIC_UNUSED_BUT_SET_VARIABLE
 # if defined(__GNUC__) && !defined(__PCC__)
 #  pragma GCC diagnostic pop
@@ -1964,7 +1972,7 @@ end:
 static SIXELSTATUS
 sixel_builtin_count_gif_frames(sixel_chunk_t const *pchunk, int *frame_count)
 {
-    static size_t const gif_color_table_bytes[8] = {
+    static size_t const builtin_gif_table_bytes[8] = {
         6u, 12u, 24u, 48u, 96u, 192u, 384u, 768u
     };
     SIXELSTATUS status;
@@ -2005,7 +2013,7 @@ sixel_builtin_count_gif_frames(sixel_chunk_t const *pchunk, int *frame_count)
     packed = p[10];
     p += 13;
     if ((packed & 0x80) != 0) {
-        gct_size = gif_color_table_bytes[(size_t)packed & 0x07u];
+        gct_size = builtin_gif_table_bytes[(size_t)packed & 0x07u];
         if ((size_t)(end - p) < gct_size) {
             status = SIXEL_BAD_INPUT;
             goto end;
@@ -2028,7 +2036,7 @@ sixel_builtin_count_gif_frames(sixel_chunk_t const *pchunk, int *frame_count)
             packed = p[8];
             p += 9;
             if ((packed & 0x80) != 0) {
-                lct_size = gif_color_table_bytes[(size_t)packed & 0x07u];
+                lct_size = builtin_gif_table_bytes[(size_t)packed & 0x07u];
                 if ((size_t)(end - p) < lct_size) {
                     status = SIXEL_BAD_INPUT;
                     goto end;

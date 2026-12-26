@@ -71,7 +71,15 @@
 #  pragma GCC diagnostic ignored "-Wdouble-promotion"
 # endif
 #endif
+/* Keep the Clang preflight's narrowing check outside vendor code. */
+#if defined(HAVE_DIAGNOSTIC_IMPLICIT_INT_CONVERSION)
+# pragma clang diagnostic push
+# pragma clang diagnostic ignored "-Wimplicit-int-conversion"
+#endif
 #include "stb_image_write.h"
+#if defined(HAVE_DIAGNOSTIC_IMPLICIT_INT_CONVERSION)
+# pragma clang diagnostic pop
+#endif
 #if HAVE_DIAGNOSTIC_DOUBLE_PROMOTION
 # if defined(__GNUC__) && !defined(__PCC__)
 #  pragma GCC diagnostic pop

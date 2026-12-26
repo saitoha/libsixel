@@ -400,6 +400,7 @@ jobs:
               PATH="$HOME/.local/bin:$PATH"
             check_target: staticcheck
             extra_packages: >-
+              clang
               shellcheck
               codespell
               curl
@@ -417,6 +418,7 @@ jobs:
             check_target: compile staticcheck
             extra_packages: >-
               meson
+              clang
               shellcheck
               codespell
               curl

@@ -9,7 +9,6 @@
 #define STAGE SIXEL_PLANNER_STAGE_WEBGPU_BODY
 
 static sixel_planner_work_t const work = { 1024, 1024, 16 };
-static sixel_planner_work_t const other = { 640, 480, 16 };
 
 static sixel_planner_placement_t
 place(int policy, sixel_planner_work_t const *unit)
@@ -47,6 +46,7 @@ frame(int policy, double cpu, double gpu)
 int
 test_planner_feedback_paced(int argc, char **argv)
 {
+    static sixel_planner_work_t const other = { 640, 480, 16 };
     sixel_planner_placement_t placement;
     int i;
 
@@ -122,3 +122,5 @@ test_planner_feedback_paced(int argc, char **argv)
     sixel_planner_feedback_reset();
     return 0;
 }
+
+#undef STAGE

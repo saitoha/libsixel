@@ -89,7 +89,7 @@ color_auto_byte(color_auto_peer_t *peer, char *byte)
             return color_auto_error("script deadline");
         }
         wait.tv_sec = (time_t)left;
-        wait.tv_usec = (long)((left - wait.tv_sec) * 1000000.0);
+        wait.tv_usec = (int)((left - wait.tv_sec) * 1000000.0);
         FD_ZERO(&ready);
         FD_SET(peer->data, &ready);
         maximum = peer->data;

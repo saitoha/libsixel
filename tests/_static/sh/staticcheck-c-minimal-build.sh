@@ -1,7 +1,6 @@
 #!/bin/sh
-# Check both file boundaries that change which private helpers are visible.
-# The standalone build also catches empty translation units. In an
-# amalgamation Clang diagnoses unused inline helpers from embedded headers.
+# Check the library alone, the complete C runner and individual library units.
+# Each boundary exposes different unused helpers, macro leaks and collisions.
 set -eux
 echo '1..1'
 set -v
@@ -52,18 +51,79 @@ cd "$src_root" || {
     echo 'not ok 1 - minimal C source directory'
     exit 0
 }
-sh tools/gen-amalgamation.sh "$work/sixel.c" . "$work" src/*.c >&2 || {
-    echo 'not ok 1 - minimal library amalgamation generation'
+# Use the production inventory once for both consumers. Without BUILD_*
+# the generated file still exposes only the library implementation.
+sh tools/gen-amalgamation.sh "$work/sixel.c" . "$work" >&2 || {
+    echo 'not ok 1 - minimal amalgamation generation'
+    exit 0
+}
+awk -f build-aux/test-runner-amalgamation-defines.awk tests/Makefile.am \
+    >"$work/runner.h" || {
+    echo 'not ok 1 - test runner selection header'
     exit 0
 }
 
 # Restrict fatal diagnostics to the portability checks. Configurations
 # generated with another compiler can enable unrelated vendor attributes.
-set -- clang -std=c99 -fsyntax-only -DHAVE_CONFIG_H -D_POSIX_C_SOURCE=200809L \
+set -- clang -std=c99 -DHAVE_CONFIG_H -D_POSIX_C_SOURCE=200809L \
     -I"$work" -I"$work/include" -I"$work/src" -I. -Iinclude -Isrc \
-    -Werror=unused-function -Werror=unused-variable -Werror=unused-parameter \
-    -Werror=empty-translation-unit -Werror=uninitialized
+    -Werror=uninitialized -Werror=conditional-uninitialized -Werror=shadow \
+    -Werror=constant-conversion -Werror=array-bounds \
+    -Werror=incompatible-pointer-types-discards-qualifiers
+# Probe the actual checker, which can differ from the configured compiler.
+# The two embedded stb implementations scope this warning to project code.
+clang -Werror=unknown-warning-option -Wimplicit-int-conversion \
+        -fsyntax-only -x c /dev/null 2>/dev/null &&
+    set -- "$@" -Werror=implicit-int-conversion \
+        -DHAVE_DIAGNOSTIC_IMPLICIT_INT_CONVERSION=1
+
+# A private, allocator-instrumented stb copy lives outside the amalgamation.
+# Read the extra units from Automake so their definitions also count.
+extra=$(awk '
+/^dist_test_runner_SOURCES[[:space:]]*=/ { active = 1 }
+active {
+    for (i = 1; i <= NF; i++)
+        if ($i ~ /^[[:alnum:]_.\/-]+\.c$/) print "tests/" $i
+    if ($0 !~ /\\[[:space:]]*$/) active = 0
+}' tests/Makefile.am) || {
+    echo 'not ok 1 - separate test runner sources'
+    exit 0
+}
 failed=0
+# A declaration alone satisfies syntax checking. Inspect the emitted calls
+# and definitions before linking, so missing runner cases fail even on hosts
+# without the target linker or SDK. Propagate compiler failures through awk
+# explicitly: POSIX pipelines otherwise return only the last exit status.
+{
+    "$@" -S -emit-llvm -o - -include "$work/runner.h" \
+        -DGDK_PIXBUF_ENABLE_BACKEND -DSIXEL_PIXBUF_LOADER_TESTING \
+        -DSIXEL_ENABLE_GDK_PIXBUF_LOADER_TESTS "$work/sixel.c" ||
+        echo compile-failed
+    for unit in $extra; do
+        "$@" -S -emit-llvm -o - "$unit" || echo compile-failed
+    done
+} | LC_ALL=C awk '
+/^compile-failed$/ { failed = 1 }
+/^define .*@main\(/ { runner = 1 }
+/^(define|declare) / && match($0, /@test_[[:alnum:]_]+\(/) {
+    name = substr($0, RSTART + 1, RLENGTH - 2)
+    if ($1 == "define") defined[name] = 1
+    else required[name] = 1
+}
+END {
+    if (!runner) print "missing main in the amalgamated test runner"
+    for (name in required) {
+        if (name in defined) continue
+        print "missing test runner definition: " name
+        failed = 1
+    }
+    exit failed || !runner
+}' >&2 || failed=1
+
+# Test-only helpers can be unused without the optional SDKs. Keep the
+# library's stricter unused-code checks independent of the test selection.
+set -- "$@" -fsyntax-only -Werror=unused-function -Werror=unused-variable \
+    -Werror=unused-parameter -Werror=empty-translation-unit
 "$@" "$work/sixel.c" || failed=1
 
 # Only unconditional sources must compile as separate, nonempty C units
@@ -86,10 +146,10 @@ END { exit !complete || !count }
 }
 # Each matched token is a simple relative source name with no whitespace.
 # shellcheck disable=SC2086
-"$@" -Werror=shadow $units || failed=1
+"$@" $units || failed=1
 test "$failed" = 0 || {
-    echo 'not ok 1 - serial CPU library compiles separately and amalgamated'
+    echo 'not ok 1 - serial CPU library and amalgamated C test runner compile'
     exit 0
 }
-echo 'ok 1 - serial CPU library compiles separately and amalgamated'
+echo 'ok 1 - serial CPU library and amalgamated C test runner compile'
 exit 0

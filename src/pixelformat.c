@@ -437,6 +437,8 @@ sixel_pixelformat_pack_rgb(unsigned char *dst, unsigned char const *src,
 }
 
 
+/* The masks leave five or six bits. After alignment each channel fits
+ * one byte, independently of the width of the promoted shift result. */
 static void
 sixel_rgb_from_rgb555(unsigned char const *data,
                       unsigned char *r,
@@ -447,9 +449,9 @@ sixel_rgb_from_rgb555(unsigned char const *data,
 
     pixels = sixel_rgb_read16(data);
 
-    *r = ((pixels >> 10) & 0x1f) << 3;
-    *g = ((pixels >> 5) & 0x1f) << 3;
-    *b = ((pixels >> 0) & 0x1f) << 3;
+    *r = (unsigned char)(((pixels >> 10) & 0x1f) << 3);
+    *g = (unsigned char)(((pixels >> 5) & 0x1f) << 3);
+    *b = (unsigned char)(((pixels >> 0) & 0x1f) << 3);
 }
 
 
@@ -463,9 +465,9 @@ sixel_rgb_from_rgb565(unsigned char const *data,
 
     pixels = sixel_rgb_read16(data);
 
-    *r = ((pixels >> 11) & 0x1f) << 3;
-    *g = ((pixels >> 5) & 0x3f) << 2;
-    *b = ((pixels >> 0) & 0x1f) << 3;
+    *r = (unsigned char)(((pixels >> 11) & 0x1f) << 3);
+    *g = (unsigned char)(((pixels >> 5) & 0x3f) << 2);
+    *b = (unsigned char)(((pixels >> 0) & 0x1f) << 3);
 }
 
 
@@ -479,9 +481,9 @@ sixel_rgb_from_bgr555(unsigned char const *data,
 
     pixels = sixel_rgb_read16(data);
 
-    *r = ((pixels >> 0) & 0x1f) << 3;
-    *g = ((pixels >> 5) & 0x1f) << 3;
-    *b = ((pixels >> 10) & 0x1f) << 3;
+    *r = (unsigned char)(((pixels >> 0) & 0x1f) << 3);
+    *g = (unsigned char)(((pixels >> 5) & 0x1f) << 3);
+    *b = (unsigned char)(((pixels >> 10) & 0x1f) << 3);
 }
 
 
@@ -495,9 +497,9 @@ sixel_rgb_from_bgr565(unsigned char const *data,
 
     pixels = sixel_rgb_read16(data);
 
-    *r = ((pixels >> 0) & 0x1f) << 3;
-    *g = ((pixels >> 5) & 0x3f) << 2;
-    *b = ((pixels >> 11) & 0x1f) << 3;
+    *r = (unsigned char)(((pixels >> 0) & 0x1f) << 3);
+    *g = (unsigned char)(((pixels >> 5) & 0x3f) << 2);
+    *b = (unsigned char)(((pixels >> 11) & 0x1f) << 3);
 }
 
 

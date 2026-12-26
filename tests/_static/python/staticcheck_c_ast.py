@@ -292,6 +292,57 @@ class NonfiniteStaticInitializerRule(Rule):
                     pending.extend(reversed(child.named_children))
 
 
+class SignedCharLiteralRule(Rule):
+    """MSVC C4310 also affects SIMD paths inactive on the checking host."""
+
+    name = "signed-char-literal"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        # A byte mask like (char)0xff truncates a constant on MSVC. Match
+        # only direct integer literals, never an intentional runtime cast.
+        if not re.search(rb"\bchar\s*\)", unit.source):
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type != "cast_expression":
+                continue
+            target = node.child_by_field_name("type")
+            if target is None or unit.text(target).split() not in (
+                    ["char"], ["signed", "char"]):
+                continue
+            value = node.child_by_field_name("value")
+            while value is not None and value.type == "parenthesized_expression":
+                value = value.named_child(0)
+            if value is None or value.type != "number_literal":
+                continue
+            literal = unit.text(value).rstrip("uUlL")
+            if not re.fullmatch(r"0[xX][0-9a-fA-F]+|0[0-7]*|[1-9][0-9]*", literal):
+                continue
+            if int(literal, 8 if re.fullmatch(r"0[0-7]+", literal) else 0) > 127:
+                yield Finding(unit.path, unit.line(node),
+                              "constant exceeds signed char range (MSVC C4310)")
+
+
+def check_signed_char_fixtures(src_root: Path, parser) -> None:
+    source = b"""void f(void) {
+#if SIXEL_SIMD_SSE2
+    broadcast((char)0xff);
+#endif
+    broadcast((signed char)(128u));
+    broadcast((char)0377);
+    broadcast((unsigned char)255);
+    broadcast((char)127);
+    broadcast((char)-1);
+    broadcast((char)value);
+    log_text("(char)255"); /* (char)255 */
+}"""
+    unit = SourceUnit(src_root, src_root / "src/staticcheck-fixture.c",
+                      parser, source)
+    actual = [finding.line for finding in SignedCharLiteralRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [3, 5, 6]:
+        raise RuntimeError(f"signed char fixture: unexpected lines {actual}")
+
+
 class DiscardedIoRule(Rule):
     name = "discarded-io"
     path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
@@ -712,10 +763,12 @@ def main(argv: Sequence[str]) -> int:
     check_conditional_initializer_fixtures(src_root, parser)
     check_pcc_parameter_fixtures(src_root, parser)
     check_discarded_io_fixtures(src_root, parser)
+    check_signed_char_fixtures(src_root, parser)
     parameters = PccParameterRule()
     rules: Sequence[Rule] = (
         parameters,
         DiscardedIoRule(),
+        SignedCharLiteralRule(),
         TimelineLogPathRule(),
         StatusAdditionalMessageStorageRule(),
         NonfiniteStaticInitializerRule(),
