@@ -544,7 +544,7 @@ static SIXELSTATUS
 sixel_dither_policy_burkes_apply_float32_impl(
     sixel_dither_policy_interface_t *policy,
     sixel_dither_policy_apply_request_t const *request,
-    int readonly)
+    int read_only)
 {
     SIXELSTATUS status;
     sixel_dither_policy_effective_t effective;
@@ -577,7 +577,7 @@ sixel_dither_policy_burkes_apply_float32_impl(
         return SIXEL_BAD_ARGUMENT;
     }
     rows = NULL;
-    if (readonly) {
+    if (read_only) {
         status = sixel_dither_clamp_init_borrowed(
             &context.clamp, context.pixels_float, context.width,
             context.height, context.depth, context.pixelformat,

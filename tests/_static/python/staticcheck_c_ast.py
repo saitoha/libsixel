@@ -292,6 +292,38 @@ class NonfiniteStaticInitializerRule(Rule):
                     pending.extend(reversed(child.named_children))
 
 
+class OpenVmsReadonlyRule(Rule):
+    """VSI C parses readonly as a storage class modifier, even in parameters."""
+
+    name = "openvms-readonly"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        if b"readonly" not in unit.source:
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type in ("identifier", "field_identifier", "type_identifier",
+                             "statement_identifier") and unit.text(node) == "readonly":
+                yield Finding(unit.path, unit.line(node),
+                              "VSI C reserves 'readonly' on OpenVMS; use 'read_only'")
+
+
+def check_openvms_readonly_fixtures(src_root: Path, parser) -> None:
+    source = b"""struct options { int readonly; };
+int f(int readonly) {
+    return readonly;
+}
+int apply_readonly(int read_only) {
+    log_text("readonly"); /* readonly */
+    return read_only;
+}"""
+    unit = SourceUnit(src_root, src_root / "src/staticcheck-fixture.c",
+                      parser, source)
+    actual = [finding.line for finding in OpenVmsReadonlyRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [1, 2, 3]:
+        raise RuntimeError(f"OpenVMS readonly fixture: unexpected lines {actual}")
+
+
 class SignedCharLiteralRule(Rule):
     """MSVC C4310 also affects SIMD paths inactive on the checking host."""
 
@@ -974,6 +1006,7 @@ def main(argv: Sequence[str]) -> int:
     src_root = Path(argv[1]).resolve()
     parser = make_parser()
     check_nonfinite_initializer_fixtures(src_root, parser)
+    check_openvms_readonly_fixtures(src_root, parser)
     check_conditional_initializer_fixtures(src_root, parser)
     check_pcc_parameter_fixtures(src_root, parser)
     check_pcc_shadow_fixtures(src_root, parser)
@@ -992,6 +1025,7 @@ def main(argv: Sequence[str]) -> int:
         TimelineLogPathRule(),
         StatusAdditionalMessageStorageRule(),
         NonfiniteStaticInitializerRule(),
+        OpenVmsReadonlyRule(),
         ConditionalBracedInitializerRule(),
     )
     findings: List[Finding] = []
