@@ -24545,6 +24545,25 @@ sixel_playback_palette_source_matches(sixel_frame_t *frame,
     return sixel_cdef_same_rgb(image.rgb_definition, palette.rgb_definition);
 }
 
+/* Take a reference to FRAME, or a private copy when encoding would write to
+ * pixels that the caller declared read-only. */
+static SIXELSTATUS
+sixel_playback_hold_frame(sixel_playback_t *playback, sixel_frame_t *frame,
+                          int flags, sixel_frame_t **held)
+{
+    sixel_encoder_t *encoder;
+
+    encoder = playback->encoder;
+    if ((flags & SIXEL_PLAYBACK_OPTION_READONLY) != 0 &&
+            (encoder->gamut_mapper != NULL ||
+             sixel_encoder_handoff_needs_preplan_clone(encoder, frame))) {
+        return sixel_encoder_frame_clone(frame, encoder->allocator, held);
+    }
+    sixel_frame_ref(frame);
+    *held = frame;
+    return SIXEL_OK;
+}
+
 SIXELAPI SIXELSTATUS
 sixel_playback_submit_reserved(sixel_playback_t *playback,
                                sixel_playback_ticket_t *ticket,
@@ -24577,6 +24596,12 @@ sixel_playback_submit_reserved(sixel_playback_t *playback,
                                                defaults.palette_source)) {
         sixel_playback_release_reservation(playback, ticket);
         return SIXEL_BAD_ARGUMENT;
+    }
+    status = sixel_playback_hold_frame(playback, frame, defaults.flags,
+                                       &frame);
+    if (SIXEL_FAILED(status)) {
+        sixel_playback_release_reservation(playback, ticket);
+        return status;
     }
 
     memset(&metadata, 0, sizeof(metadata));
@@ -24624,10 +24649,10 @@ sixel_playback_submit_reserved(sixel_playback_t *playback,
         if (SIXEL_FAILED(status) && playback->failure == SIXEL_OK) {
             playback->failure = status;
         }
+        sixel_frame_unref(frame);
         return status;
     }
 
-    sixel_frame_ref(frame);
     sixel_mutex_lock(&playback->pipeline.mutex);
     --playback->reserved;
     status = playback->pipeline.worker_status;

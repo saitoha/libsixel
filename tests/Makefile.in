@@ -874,6 +874,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	encoder/scheduling/0030_ready_empty.c \
 	encoder/scheduling/0031_ready_wrap.c \
 	encoder/scheduling/0032_ready_slot_release.c \
+	encoder/planning/0200_playback_readonly.c \
 	encoder/scheduling/0033_late_first_band.c \
 	encoder/scheduling/0034_late_middle_band.c \
 	dither/lso2-gpu/0053_playback_solve_without_credit.c \
@@ -2318,6 +2319,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/scheduling/test_runner-0030_ready_empty.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/scheduling/test_runner-0031_ready_wrap.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/scheduling/test_runner-0032_ready_slot_release.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	encoder/planning/test_runner-0200_playback_readonly.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/scheduling/test_runner-0033_late_first_band.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/scheduling/test_runner-0034_late_middle_band.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/lso2-gpu/test_runner-0053_playback_solve_without_credit.$(OBJEXT) \
@@ -5284,6 +5286,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	encoder/planning/$(DEPDIR)/test_runner-0190_prepare_ahead_cancel_new_admission.Po \
 	encoder/planning/$(DEPDIR)/test_runner-0191_prepare_ahead_write_failure_drain.Po \
 	encoder/planning/$(DEPDIR)/test_runner-0192_gpu_ahead_explicit_serial.Po \
+	encoder/planning/$(DEPDIR)/test_runner-0200_playback_readonly.Po \
 	encoder/progressive-refinement/$(DEPDIR)/test_runner-0001_source_snapshot.Po \
 	encoder/progressive-refinement/$(DEPDIR)/test_runner-0002_history_revisions.Po \
 	encoder/progressive-refinement/$(DEPDIR)/test_runner-0008_operation_priority.Po \
@@ -6929,6 +6932,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0032_READY_SLOT_RELEASE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0033_LATE_FIRST_BAND \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0034_LATE_MIDDLE_BAND \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0200_PLAYBACK_READONLY \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0096_RESIDENCY_REUSE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0040_PLAYBACK_SOLVE_OVERLAP \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0041_PLAYBACK_CANCEL_READY \
@@ -12799,6 +12803,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/scheduling/0030_ready_empty.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/scheduling/0031_ready_wrap.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/scheduling/0032_ready_slot_release.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    encoder/planning/0200_playback_readonly.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/scheduling/0033_late_first_band.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/scheduling/0034_late_middle_band.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/lso2-gpu/0053_playback_solve_without_credit.c \
@@ -23061,6 +23066,9 @@ encoder/scheduling/test_runner-0031_ready_wrap.$(OBJEXT):  \
 encoder/scheduling/test_runner-0032_ready_slot_release.$(OBJEXT):  \
 	encoder/scheduling/$(am__dirstamp) \
 	encoder/scheduling/$(DEPDIR)/$(am__dirstamp)
+encoder/planning/test_runner-0200_playback_readonly.$(OBJEXT):  \
+	encoder/planning/$(am__dirstamp) \
+	encoder/planning/$(DEPDIR)/$(am__dirstamp)
 encoder/scheduling/test_runner-0033_late_first_band.$(OBJEXT):  \
 	encoder/scheduling/$(am__dirstamp) \
 	encoder/scheduling/$(DEPDIR)/$(am__dirstamp)
@@ -29180,6 +29188,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/planning/$(DEPDIR)/test_runner-0190_prepare_ahead_cancel_new_admission.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/planning/$(DEPDIR)/test_runner-0191_prepare_ahead_write_failure_drain.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/planning/$(DEPDIR)/test_runner-0192_gpu_ahead_explicit_serial.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@encoder/planning/$(DEPDIR)/test_runner-0200_playback_readonly.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/progressive-refinement/$(DEPDIR)/test_runner-0001_source_snapshot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/progressive-refinement/$(DEPDIR)/test_runner-0002_history_revisions.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@encoder/progressive-refinement/$(DEPDIR)/test_runner-0008_operation_priority.Po@am__quote@ # am--include-marker
@@ -39063,6 +39072,20 @@ encoder/scheduling/test_runner-0032_ready_slot_release.obj: encoder/scheduling/0
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder/scheduling/0032_ready_slot_release.c' object='encoder/scheduling/test_runner-0032_ready_slot_release.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o encoder/scheduling/test_runner-0032_ready_slot_release.obj `if test -f 'encoder/scheduling/0032_ready_slot_release.c'; then $(CYGPATH_W) 'encoder/scheduling/0032_ready_slot_release.c'; else $(CYGPATH_W) '$(srcdir)/encoder/scheduling/0032_ready_slot_release.c'; fi`
+
+encoder/planning/test_runner-0200_playback_readonly.o: encoder/planning/0200_playback_readonly.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT encoder/planning/test_runner-0200_playback_readonly.o -MD -MP -MF encoder/planning/$(DEPDIR)/test_runner-0200_playback_readonly.Tpo -c -o encoder/planning/test_runner-0200_playback_readonly.o `test -f 'encoder/planning/0200_playback_readonly.c' || echo '$(srcdir)/'`encoder/planning/0200_playback_readonly.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) encoder/planning/$(DEPDIR)/test_runner-0200_playback_readonly.Tpo encoder/planning/$(DEPDIR)/test_runner-0200_playback_readonly.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder/planning/0200_playback_readonly.c' object='encoder/planning/test_runner-0200_playback_readonly.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o encoder/planning/test_runner-0200_playback_readonly.o `test -f 'encoder/planning/0200_playback_readonly.c' || echo '$(srcdir)/'`encoder/planning/0200_playback_readonly.c
+
+encoder/planning/test_runner-0200_playback_readonly.obj: encoder/planning/0200_playback_readonly.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT encoder/planning/test_runner-0200_playback_readonly.obj -MD -MP -MF encoder/planning/$(DEPDIR)/test_runner-0200_playback_readonly.Tpo -c -o encoder/planning/test_runner-0200_playback_readonly.obj `if test -f 'encoder/planning/0200_playback_readonly.c'; then $(CYGPATH_W) 'encoder/planning/0200_playback_readonly.c'; else $(CYGPATH_W) '$(srcdir)/encoder/planning/0200_playback_readonly.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) encoder/planning/$(DEPDIR)/test_runner-0200_playback_readonly.Tpo encoder/planning/$(DEPDIR)/test_runner-0200_playback_readonly.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='encoder/planning/0200_playback_readonly.c' object='encoder/planning/test_runner-0200_playback_readonly.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o encoder/planning/test_runner-0200_playback_readonly.obj `if test -f 'encoder/planning/0200_playback_readonly.c'; then $(CYGPATH_W) 'encoder/planning/0200_playback_readonly.c'; else $(CYGPATH_W) '$(srcdir)/encoder/planning/0200_playback_readonly.c'; fi`
 
 encoder/scheduling/test_runner-0033_late_first_band.o: encoder/scheduling/0033_late_first_band.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT encoder/scheduling/test_runner-0033_late_first_band.o -MD -MP -MF encoder/scheduling/$(DEPDIR)/test_runner-0033_late_first_band.Tpo -c -o encoder/scheduling/test_runner-0033_late_first_band.o `test -f 'encoder/scheduling/0033_late_first_band.c' || echo '$(srcdir)/'`encoder/scheduling/0033_late_first_band.c

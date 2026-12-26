@@ -196,8 +196,11 @@ Before attaching playback, enable delta and declare the whole surface with `sixe
 | --- | --- | --- |
 | `SIXEL_PLAYBACK_OPTION_ORIGIN` | `origin_x`, `origin_y` | Place this frame in the retained canvas's coordinates. |
 | `SIXEL_PLAYBACK_OPTION_THRESHOLD_LIMIT` | `threshold_limit` | Cap the effective delta threshold. Zero requests exact-threshold refinement; 255 removes the runtime cap. Values above 255 are rejected. |
+| `SIXEL_PLAYBACK_OPTION_READONLY` | none | Never write to the frame's borrowed pixels. |
 
-Combine flags with `|` when both are needed. Setting a field without its flag does not apply that field. Applied origin and threshold limits persist until changed; set them explicitly for updates that need different values. The queue copies these choices at submission, so later changes to your options variable do not move an earlier frame.
+A frame that borrows your pixels normally lets the encoder convert them in place. Set `SIXEL_PLAYBACK_OPTION_READONLY` when something else reads the same pixels, for example a `palette_source` frame that borrows the same buffer. Playback then encodes a private copy whenever a crop, a resize, or a color conversion would change the pixels, and uses your buffer directly otherwise. Keep the pixels alive and unchanged until the callback in either case.
+
+Combine flags with `|` when more than one is needed. Setting a field without its flag does not apply that field. Applied origin and threshold limits persist until changed; set them explicitly for updates that need different values. The queue copies these choices at submission, so later changes to your options variable do not move an earlier frame.
 
 The origin does **not** move the terminal cursor or add SIXEL padding. Your application must place the output at the matching terminal location, in the same order as the queued frames. Declare coordinates for the pixels after any crop or resize. If something else changes the displayed surface, its remembered history may no longer be valid. Follow [C API and partial updates](output/delta-encoding.md#c-api-and-partial-updates) for placement, invalidation, and recovery.
 

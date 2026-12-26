@@ -2700,6 +2700,10 @@ typedef struct sixel_playback sixel_playback_t;
 /* sixel_playback_options_t.flags */
 #define SIXEL_PLAYBACK_OPTION_ORIGIN          0x1  /* apply origin_x/y */
 #define SIXEL_PLAYBACK_OPTION_THRESHOLD_LIMIT 0x2  /* apply threshold_limit */
+/* The submitted frame borrows pixels that the caller also reads elsewhere,
+ * for example through palette_source. Playback never writes to them; it
+ * encodes a private copy when a crop, resize or color conversion would. */
+#define SIXEL_PLAYBACK_OPTION_READONLY        0x4
 
 typedef struct sixel_playback_result {
     size_t struct_size;
