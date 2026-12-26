@@ -849,6 +849,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0004_GPU_NONE_FRACTIONAL_EXACT \
     -DBUILD_TEST_0005_GPU_NONE_FRACTIONAL_TIES \
     -DBUILD_TEST_0006_GPU_NONE_FRACTIONAL_CACHE \
+    -DBUILD_TEST_0024_VULKAN_RGBF32_INDEXES \
     -DBUILD_TEST_0010_METAL_RGBF32_INDEXES \
     -DBUILD_TEST_0011_METAL_RGBF32_PLAYBACK_DELTA \
     -DBUILD_TEST_0091_METAL_RGBF32_INDEXES \
@@ -6802,6 +6803,7 @@ test_runner_SOURCES = \
     lookup/blockcull/0046_blockcull_vulkan_streamed_tiles.c \
     lookup/blockcull/0047_blockcull_vulkan_byte_opt_in.c \
     lookup/none/0006_gpu_none_fractional_cache.c \
+    lookup/none/0024_vulkan_rgbf32_indexes.c \
     lookup/none/0010_metal_rgbf32_indexes.c \
     lookup/none/0011_metal_rgbf32_playback_delta.c \
     lookup/ordered/0091_metal_rgbf32_indexes.c \
@@ -10258,7 +10260,11 @@ EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
     lookup/none/0011_metal_rgbf32_playback_delta.t \
     lookup/none/0012_metal_rgbf32_independent_delta.t \
     lookup/none/0022_metal_rgbf32_refresh.t \
-    lookup/none/0023_metal_rgbf32_ahead_stages.t
+    lookup/none/0023_metal_rgbf32_ahead_stages.t \
+    lookup/none/0024_vulkan_rgbf32_indexes.t \
+    dither/a-dither/0051_vulkan_float32_wire.t \
+    dither/x-dither/0057_vulkan_float32_wire.t \
+    dither/bluenoise/0069_vulkan_float32_wire.t
 EXTRA_DIST += lookup/ordered/0090_metal_rgbf32_wire.t \
     lookup/ordered/0091_metal_rgbf32_indexes.t \
     lookup/ordered/0094_metal_rgbf32_delta_refresh.t \

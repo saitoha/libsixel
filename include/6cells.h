@@ -3761,6 +3761,14 @@ struct sixel_gpu_dither_rgbf32_interface {
  * };
  */
 
+/*
+ * IDL coclass:
+ * [classid("dither/none.vulkan.float32")]
+ * coclass dither_policy_none_vulkan_float32 {
+ *     [default] interface gpu_dither_rgbf32;
+ * };
+ */
+
 /* Synchronous positional dither uses full-frame coordinates and the
  * caller's optional strength override. It borrows dense RGB triples. */
     /* Scratch indexes cannot alias an input and can change on error. */
@@ -3885,8 +3893,24 @@ struct sixel_gpu_positional_dither_rgbf32_interface {
 
 /*
  * IDL coclass:
+ * [classid("dither/a_dither.vulkan.float32")]
+ * coclass dither_policy_a_dither_vulkan_float32 {
+ *     [default] interface gpu_positional_dither_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
  * [classid("dither/x_dither.metal.float32")]
  * coclass dither_policy_x_dither_metal_float32 {
+ *     [default] interface gpu_positional_dither_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/x_dither.vulkan.float32")]
+ * coclass dither_policy_x_dither_vulkan_float32 {
  *     [default] interface gpu_positional_dither_rgbf32;
  * };
  */
@@ -3991,6 +4015,14 @@ struct sixel_gpu_bluenoise_dither_rgbf32_interface {
  * IDL coclass:
  * [classid("dither/bluenoise.metal.float32")]
  * coclass dither_policy_bluenoise_metal_float32 {
+ *     [default] interface gpu_bluenoise_dither_rgbf32;
+ * };
+ */
+
+/*
+ * IDL coclass:
+ * [classid("dither/bluenoise.vulkan.float32")]
+ * coclass dither_policy_bluenoise_vulkan_float32 {
  *     [default] interface gpu_bluenoise_dither_rgbf32;
  * };
  */

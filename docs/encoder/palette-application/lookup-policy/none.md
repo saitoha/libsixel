@@ -73,6 +73,8 @@ For a SIXEL palette, `K` is bounded, but the factor remains important because th
 
 `none` is a libsixel descriptive name: no lookup acceleration. It is not the claim that palette application does no work.
 
+The [Vulkan FP32 shader](../../../../src/dither-point-vulkan-float32.glsl) reads packed float triples, optionally adds arithmetic, XOR or blue noise, and compares squared distances. It returns 256 when the best distance interval overlaps another or overflows. The [host](../../../../src/dither-point-vulkan-float32.c) recomputes those queries from the original samples and uses double distances in palette order.
+
 The CPU components are [`lookup-policy-none-cpu-8bit.c`](../../../../src/lookup-policy-none-cpu-8bit.c) and [`lookup-policy-none-cpu-float32.c`](../../../../src/lookup-policy-none-cpu-float32.c), and selector-level monochrome handling is in [`lookup-policy.c`](../../../../src/lookup-policy.c). The [GPU lookup selector](../../../../src/lookup-policy-device-select.c) uses the device program format to resolve the concrete class ID in the component factory. The [Metal](../../../../src/lookup-policy-none-metal-8bit.c), [Vulkan](../../../../src/lookup-policy-none-vulkan-8bit.c) and [WebGPU](../../../../src/lookup-policy-none-webgpu-8bit.c) preparers each own their plan and bindings. Metal uses [`lookup-policy-none-metal-8bit-host.inc.h`](../../../../src/lookup-policy-none-metal-8bit-host.inc.h) for byte lookup, including the matrix-product path. [`dither-policy-none-metal-float32.m`](../../../../src/dither-policy-none-metal-float32.m) owns the distinct FP32 application path, with [`dither-policy-none-metal-float32.metal`](../../../../src/dither-policy-none-metal-float32.metal) for the lookup.
 
 ## Test coverage
@@ -88,3 +90,9 @@ These cases use the [fractional GPU oracle and verification limits](README.md#fr
 | NONEF-01 | Fractional candidate selection agrees with the independent nearest-color oracle. | [tests/lookup/none/0004_gpu_none_fractional_exact.t](../../../../tests/lookup/none/0004_gpu_none_fractional_exact.t) |
 | NONEF-02 | Equal-distance queries and duplicate colors retain the lowest index. | [tests/lookup/none/0005_gpu_none_fractional_ties.t](../../../../tests/lookup/none/0005_gpu_none_fractional_ties.t) |
 | NONEF-03 | Changing query precision creates a separate plan without mutating the held byte plan. | [tests/lookup/none/0006_gpu_none_fractional_cache.t](../../../../tests/lookup/none/0006_gpu_none_fractional_cache.t) |
+
+### Native FP32 queries
+
+| ID | Contract | Owning test |
+| --- | --- | --- |
+| NONEF-04 | Vulkan distinguishes sub-byte colors and register 255 and resolves ties and overflow in double precision. | [tests/lookup/none/0024_vulkan_rgbf32_indexes.t](../../../../tests/lookup/none/0024_vulkan_rgbf32_indexes.t) |

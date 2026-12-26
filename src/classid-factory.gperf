@@ -192,6 +192,7 @@
 #include "lookup-policy-mahalanobis-metal-float32.h"
 #include "lookup-policy-delaunay-metal-float32.h"
 #include "lookup-policy-fhedt-metal-float32.h"
+#include "dither-point-vulkan-float32.h"
 
 typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
     sixel_allocator_t *allocator,
@@ -1137,6 +1138,26 @@ typedef SIXELSTATUS (*sixel_factory_class_new_fn)(
 #else
 # define SIXEL_FACTORY_CLASSID_CREATE_188 0
 #endif
+#if HAVE_VULKAN
+# define SIXEL_FACTORY_CLASSID_CREATE_189 sixel_dither_policy_none_vulkan_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_189 0
+#endif
+#if HAVE_VULKAN
+# define SIXEL_FACTORY_CLASSID_CREATE_190 sixel_dither_policy_a_dither_vulkan_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_190 0
+#endif
+#if HAVE_VULKAN
+# define SIXEL_FACTORY_CLASSID_CREATE_191 sixel_dither_policy_x_dither_vulkan_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_191 0
+#endif
+#if HAVE_VULKAN
+# define SIXEL_FACTORY_CLASSID_CREATE_192 sixel_dither_policy_bluenoise_vulkan_float32_new
+#else
+# define SIXEL_FACTORY_CLASSID_CREATE_192 0
+#endif
 %}
 struct sixel_factory_classid_entry {
     char const *name;
@@ -1331,4 +1352,8 @@ lookup/rbc.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_185
 lookup/mahalanobis.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_186
 lookup/delaunay.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_187
 lookup/fhedt.metal.float32, SIXEL_FACTORY_CLASSID_CREATE_188
+dither/none.vulkan.float32, SIXEL_FACTORY_CLASSID_CREATE_189
+dither/a_dither.vulkan.float32, SIXEL_FACTORY_CLASSID_CREATE_190
+dither/x_dither.vulkan.float32, SIXEL_FACTORY_CLASSID_CREATE_191
+dither/bluenoise.vulkan.float32, SIXEL_FACTORY_CLASSID_CREATE_192
 %%

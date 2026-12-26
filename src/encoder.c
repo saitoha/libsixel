@@ -10417,6 +10417,19 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
                   SIXEL_TARGET_COLOR_CLUSTER_SOURCE))) {
         gpu_blocks_native_palette = 0;
     }
+#elif defined(HAVE_VULKAN)
+    /* The point kernels consume only dense gamma RGB and a native palette.
+     * Retained output and transformed workspaces have separate contracts. */
+    if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
+            encoder->working->space == SIXEL_COLORSPACE_SRGB &&
+            encoder->working_icc == NULL && !encoder->sixdelta_enabled &&
+            encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
+            encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
+            sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+                encoder->method_for_diffuse))
+        gpu_blocks_native_palette = 0;
 #endif
     if (gpu_blocks_native_palette) {
         return "display-p3 does not support GPU encoding.";

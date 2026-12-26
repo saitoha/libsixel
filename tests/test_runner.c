@@ -1766,6 +1766,7 @@ int test_delaunay_metal_float32_indexes(int, char **);
 int test_fhedt_metal_float32_indexes(int, char **);
 int test_none_gpu_scalar_equivalence(int, char **);
 int test_none_metal_rgbf32_indexes(int, char **);
+int test_none_vulkan_rgbf32_indexes(int, char **);
 int test_none_metal_rgbf32_playback_delta(int, char **);
 int test_ordered_metal_rgbf32_indexes(int, char **);
 int test_blockcull_metal_rgbf32_indexes(int, char **);
@@ -8700,6 +8701,7 @@ static test_entry_t const test_entries[] = {
     { "fhedt/metal_float32_indexes", test_fhedt_metal_float32_indexes },
     { "none/gpu_scalar_equivalence", test_none_gpu_scalar_equivalence },
     { "none/metal_rgbf32_indexes", test_none_metal_rgbf32_indexes },
+    { "none/vulkan_rgbf32_indexes", test_none_vulkan_rgbf32_indexes },
     { "none/metal_rgbf32_playback_delta", test_none_metal_rgbf32_playback_delta },
     { "ordered/metal_rgbf32_indexes", test_ordered_metal_rgbf32_indexes },
     { "blockcull/metal_rgbf32_indexes", test_blockcull_metal_rgbf32_indexes },
