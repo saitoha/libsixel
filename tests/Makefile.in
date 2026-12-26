@@ -14057,9 +14057,11 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	_static/sh/staticcheck-metal-simd-widths.sh \
 	_static/sh/staticcheck-metal-ward-simd.sh \
 	_static/sh/staticcheck-gpu-default-lookup-tests.sh \
+	_static/sh/buildcheck-clang-analyzer.sh \
 	_static/sh/buildcheck-refresh-spatial-clang-analyzer.sh \
 	_static/sh/buildcheck-refresh-spatial-rpc-macro.sh \
 	_static/sh/buildcheck-pty-coverage-exec.sh \
+	_static/sh/buildcheck-pty-bsd-namespace.sh \
 	dither/gpu-direct/0017_gpu_none_snapshot.t \
 	dither/gpu-direct/0018_gpu_none_reject_method.t \
 	dither/gpu-direct/0019_gpu_none_isolation.t \

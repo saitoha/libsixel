@@ -10141,10 +10141,12 @@ EXTRA_DIST += _static/sh/staticcheck-ci-clang-pgo-input-list.sh \
     _static/sh/staticcheck-metal-simd-widths.sh \
     _static/sh/staticcheck-metal-ward-simd.sh \
     _static/sh/staticcheck-gpu-default-lookup-tests.sh \
+    _static/sh/buildcheck-clang-analyzer.sh \
     _static/sh/buildcheck-refresh-spatial-clang-analyzer.sh \
     _static/sh/buildcheck-refresh-spatial-rpc-macro.sh
 
-EXTRA_DIST += _static/sh/buildcheck-pty-coverage-exec.sh
+EXTRA_DIST += _static/sh/buildcheck-pty-coverage-exec.sh \
+    _static/sh/buildcheck-pty-bsd-namespace.sh
 
 EXTRA_DIST += dither/gpu-direct/0017_gpu_none_snapshot.t
 

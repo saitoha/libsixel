@@ -13,10 +13,12 @@ esac
 
 src_root=${1:-}
 build_root=${2:-}
-actionlint_bin=${3:-}
-shellcheck_driver=${4:-}
-shellcheck_bin=${5:-}
-codespell_bin=${6:-}
+# Configuration can predate installation of the CI tools. Keep explicit
+# selections, but let an empty probe use the worker's current PATH.
+actionlint_bin=${3:-actionlint}
+shellcheck_driver=${4:-$src_root/tests/_static/sh/shellcheck.sh}
+shellcheck_bin=${5:-shellcheck}
+codespell_bin=${6:-codespell}
 python_bin=${7:-}
 have_tree_sitter_c=${8:-auto}
 
@@ -668,6 +670,36 @@ run_case_tap "buildcheck-dither-policy-warning-compile" \
 run_case_tap "buildcheck-refresh-spatial-rpc-macro" \
     sh "$src_root/tests/_static/sh/buildcheck-refresh-spatial-rpc-macro.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
+
+# Keep these probes separate so each worker can report its own source
+# and the jobserver controls analysis alongside the other compiler checks.
+run_case_tap "buildcheck-fromsixel-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "fromsixel" || fail_and_exit $?
+
+run_case_tap "buildcheck-palette-heckbert-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "palette-heckbert" || fail_and_exit $?
+
+run_case_tap "buildcheck-palette-kmeans-build-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "palette-kmeans-build" || fail_and_exit $?
+
+run_case_tap "buildcheck-palette-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "palette" || fail_and_exit $?
+
+run_case_tap "buildcheck-encoder-palette-store-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "encoder-palette-store" || fail_and_exit $?
+
+run_case_tap "buildcheck-filter-sample-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "filter-sample" || fail_and_exit $?
+
+run_case_tap "buildcheck-lookup-fhedt-8bit-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "lookup-fhedt-8bit" || fail_and_exit $?
 
 run_case_tap "buildcheck-refresh-spatial-clang-analyzer" \
     sh "$src_root/tests/_static/sh/buildcheck-refresh-spatial-clang-analyzer.sh" \
@@ -1432,6 +1464,10 @@ run_case_tap "staticcheck-dragonfly-feature-namespace" \
 
 run_case_tap "staticcheck-pty-open-flags" \
     sh "$src_root/tests/_static/sh/staticcheck-pty-open-flags.sh" \
+    "$src_root" || fail_and_exit $?
+
+run_case_tap "buildcheck-pty-bsd-namespace" \
+    sh "$src_root/tests/_static/sh/buildcheck-pty-bsd-namespace.sh" \
     "$src_root" || fail_and_exit $?
 
 run_case_tap "buildcheck-pty-coverage-exec" \

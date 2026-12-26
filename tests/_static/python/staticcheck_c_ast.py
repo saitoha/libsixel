@@ -572,6 +572,89 @@ def check_pcc_shadow_fixtures(src_root: Path, parser) -> None:
         raise RuntimeError(f"PCC shadow fixtures: expected [4, 4, 6, 10], got {actual}")
 
 
+class MatrixRowAddressRule(Rule):
+    name = "matrix-row-address"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    @staticmethod
+    def matrix_parameter(unit: SourceUnit, param) -> bool:
+        # The first bracket is the innermost declarator. An omitted row
+        # count, a single row or a pointer to the whole array is distinct
+        # from the multi-row parameter that triggered GCC's size warning.
+        decl = param.child_by_field_name("declarator")
+        if decl is None or decl.type != "array_declarator":
+            return False
+        first = decl.child_by_field_name("declarator")
+        if first is None or first.type != "array_declarator":
+            return False
+        name = first.child_by_field_name("declarator")
+        rows = first.child_by_field_name("size")
+        if name is None or name.type != "identifier" or rows is None:
+            return False
+        return (rows.type == "identifier" or
+                re.fullmatch(r"(?:[2-9]|[1-9][0-9]+)[uUlL]*", unit.text(rows)) is not None)
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        if b"&" not in unit.source or b"[" not in unit.source:
+            return
+        # Match the argument position of direct calls within this file.
+        # A normal &array[0] passed to a scalar pointer is unaffected.
+        positions = {}
+        for name, params, _ in function_definitions(unit):
+            if params.has_error:
+                continue
+            args = (c for c in params.named_children if c.type == "parameter_declaration")
+            for i, param in enumerate(args):
+                if self.matrix_parameter(unit, param):
+                    positions.setdefault(unit.text(name), set()).add(i)
+        if not positions:
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type != "call_expression":
+                continue
+            callee = node.child_by_field_name("function")
+            if callee is None or callee.type != "identifier":
+                continue
+            name = unit.text(callee)
+            if name not in positions:
+                continue
+            args = node.child_by_field_name("arguments")
+            values = (c for c in args.named_children if c.type != "comment")
+            for i, arg in enumerate(values):
+                if i not in positions[name] or arg.type != "pointer_expression":
+                    continue
+                row = arg.child_by_field_name("argument")
+                if row is None or row.type != "subscript_expression":
+                    continue
+                index = row.child_by_field_name("index")
+                if (arg.children[0].type == "&" and index is not None and
+                        re.fullmatch(r"0[uUlL]*", unit.text(index))):
+                    yield Finding(unit.path, unit.line(arg),
+                                  f"{name} argument {i + 1}: GCC can see only "
+                                  "the first row; pass a pointer to the whole matrix")
+
+
+def check_matrix_row_fixtures(src_root: Path, parser) -> None:
+    source = b"""void fill(int *p, int out[ROWS][COLS]) {}
+void invert(double out[3][3]) {}
+void whole(double (*out)[3][3]) {}
+void row(int out[1][3]) {}
+void open_rows(int out[][3]) {}
+void run(void) {
+    fill(&data[0], /* destination */ &matrix[0]);
+    invert(&values[0u]);
+    whole(&values);
+    row(&matrix[0]);
+    open_rows(&matrix[0]);
+    fill(&data[0], matrix);
+    other(&matrix[0]);
+}"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser, source)
+    actual = [f.line for f in MatrixRowAddressRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [7, 8]:
+        raise RuntimeError(f"Matrix row fixtures: expected [7, 8], got {actual}")
+
+
 class PccRowPointerRule(Rule):
     name = "pcc-row-pointer"
     path_prefixes = ("src/",)
@@ -895,6 +978,7 @@ def main(argv: Sequence[str]) -> int:
     check_pcc_parameter_fixtures(src_root, parser)
     check_pcc_shadow_fixtures(src_root, parser)
     check_pcc_call_fixtures(src_root, parser)
+    check_matrix_row_fixtures(src_root, parser)
     check_discarded_io_fixtures(src_root, parser)
     check_signed_char_fixtures(src_root, parser)
     parameters = PccParameterRule()
@@ -902,6 +986,7 @@ def main(argv: Sequence[str]) -> int:
         parameters,
         PccLocalShadowRule(),
         PccRowPointerRule(),
+        MatrixRowAddressRule(),
         DiscardedIoRule(),
         SignedCharLiteralRule(),
         TimelineLogPathRule(),

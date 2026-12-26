@@ -21,6 +21,13 @@ BEGIN {
         "chrm-validation/0001_integer_grid_roundtrip.t"
 
     file = "example/0001_normal.t"
+    shell_control("if test -n value; then echo yes; fi", "if")
+    shell_control("  if\ttest 1 = 1; then :; fi", "if")
+    shell_control("validate2 () { :; }", "validate2()")
+    shell_control("function validate { :; }", "function")
+    shell_control("printf '%s' 'if test; then' # validate()", "")
+    shell_control("cat <<'EOF'\nif test -n abc; then :; fi\nEOF", "")
+    shell_control("test -n value || { echo fail; exit 0; }", "")
     shell_control(". \"${TOP_SRCDIR}/helper.sh\"", ".")
     shell_control("source helper", "source")
     shell_control("./helper.sh", "./helper.sh")
@@ -105,6 +112,13 @@ function scan_words(words, count,    i, raw, word, nested, runtime,
         raw = words[i]
         nested = scan_substitutions(raw)
         if (nested != "") return nested
+        # Check shell structure even when the optional ShellCheck binary
+        # is absent. Match only command positions, never quoted operands,
+        # heredoc bodies or the text of diagnostics.
+        if (command && raw ~ /^(if|elif|function)$/) return raw
+        if (command && raw ~ /^[A-Za-z_][A-Za-z_0-9]*$/ && i + 2 <= count &&
+                words[i + 1] == "(" && words[i + 2] == ")")
+            return raw "()"
         if (raw ~ /^(;|;;|\||\|\||&|&&|\(|\)|\{|if|elif|then|else|do|while|until|!)$/) {
             command = 1
             wrapper = ""
@@ -150,7 +164,7 @@ function inspect_tokens(logical, raw, number, words, starts, ends, count,
         return
     }
     if (violation != "") {
-        print FILENAME ":" number ": shell invocation is forbidden in TAP tests: " violation
+        print FILENAME ":" number ": forbidden shell construct in TAP test: " violation
         failed = 1
     }
 }
