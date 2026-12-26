@@ -388,6 +388,16 @@ sixel_dither_cost_select(sixel_dither_cost_t *cost,
     return choice;
 }
 
+/* The float32 unit uses bytes instead of tenths of a byte. Either unit
+ * can come first in a unity or amalgamated build. */
+#undef SIXEL_COST_CELL
+#undef SIXEL_COST_SIDE
+#undef SIXEL_COST_NEAR
+#undef SIXEL_COST_NEW
+#undef SIXEL_COST_REACH
+#undef SIXEL_COST_ONE
+#undef SIXEL_COST_MAX
+
 /* emacs Local Variables:      */
 /* emacs mode: c               */
 /* emacs tab-width: 4          */

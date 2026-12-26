@@ -1,5 +1,5 @@
-# Function-like test macros share one namespace in the amalgamated runner.
-# Inspect every conditional branch; do not attempt to evaluate target macros.
+# Test helpers and library constants each share an amalgamated namespace.
+# Check each inventory independently, including all branches for test helpers.
 function reset(    key) {
     for (key in variants) delete variants[key]
     for (key in variant_count) delete variant_count[key]
@@ -10,7 +10,7 @@ function reset(    key) {
 }
 function begin_unit(path,    key) {
     file = path
-    comment = 0
+    comment = depth = 0
     pending = ""
     for (key in active) delete active[key]
 }
@@ -51,6 +51,13 @@ function consume(line,    name, body, key) {
     if (!comment && line !~ /^[[:space:]]*#/ && line !~ /\/\*/) return
     line = strip_comments(line)
     sub(/^[[:space:]]*/, "", line)
+    # Platform selectors often repeat the same conditional alternatives
+    # across library sources. Compare only unconditional library definitions.
+    if (library) {
+        if (line ~ /^#[[:space:]]*if(n?def)?[[:space:](]/) ++depth
+        if (line ~ /^#[[:space:]]*endif([[:space:]]|$)/) --depth
+        if (depth) return
+    }
     if (line ~ /^#[[:space:]]*undef[[:space:]]+/) {
         sub(/^#[[:space:]]*undef[[:space:]]+/, "", line)
         sub(/[^A-Za-z0-9_].*$/, "", line)
@@ -62,8 +69,12 @@ function consume(line,    name, body, key) {
     name = line
     sub(/[^A-Za-z0-9_].*$/, "", name)
     body = substr(line, length(name) + 1)
-    if (substr(body, 1, 1) != "(") return
     sub(/[[:space:]]*$/, "", body)
+    if (substr(body, 1, 1) != "(") {
+        if (!library) return
+        sub(/^[[:space:]]+/, "", body)
+        if (body !~ /^[0-9]+([.][0-9]+)?[fFuUlL]*$/) return
+    }
     active[name] = 1
     key = name SUBSEP file
     if (!(key in units)) {
@@ -117,6 +128,17 @@ BEGIN {
     specimen("b", "#define CHECK(x) \\\nsecond(x)")
     if (!violations(0)) control_failed = 1
     reset()
+    if (library) {
+        specimen("integer", "#define COST 3")
+        specimen("float", "#define COST 0.3f")
+        if (!violations(0)) control_failed = 1
+        reset()
+        specimen("integer", "#define COST 3\n#undef COST")
+        specimen("float", "#define COST 0.3f\n#undef COST")
+        specimen("platform", "#if DEBUG\n#define COST 0\n#endif")
+        if (violations(0)) control_failed = 1
+        reset()
+    }
     if (control_failed) {
         print "test macro isolation scanner controls failed"
         exit 1

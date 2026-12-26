@@ -750,6 +750,15 @@ end:
     return status;
 }
 
+/* Keep these byte estimates local when the integer unit follows us. */
+#undef SIXEL_COST_CELL
+#undef SIXEL_COST_SIDE
+#undef SIXEL_COST_NEAR
+#undef SIXEL_COST_NEW
+#undef SIXEL_COST_REACH
+#undef SIXEL_COST_PAD
+#undef SIXEL_COST_ROWS
+
 /* emacs Local Variables:      */
 /* emacs mode: c               */
 /* emacs tab-width: 4          */

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Differing function-like test macros must not leak across source units.
+# Differing test and library macros must not leak across source units.
 # Policy: docs/build/autotools.md
 # Policy: docs/testing/staticcheck.md
 set -eux
@@ -22,5 +22,15 @@ awk -f "$src_root/tests/_static/awk/test-macro-isolation.awk" \
     echo 'not ok 1 - differing test macros remain local to their source units'
     exit 0
 }
-echo 'ok 1 - differing test macros remain local to their source units'
+sh "$src_root/tests/_static/sh/list-source-files.sh" "$src_root/src" \
+    --name '*.c' > "$inventory" || {
+    echo 'not ok 1 - cannot enumerate library macro owners'
+    exit 0
+}
+awk -v library=1 -f "$src_root/tests/_static/awk/test-macro-isolation.awk" \
+    "$inventory" >&2 || {
+    echo 'not ok 1 - differing library macros remain local to their source units'
+    exit 0
+}
+echo 'ok 1 - differing macros remain local to their source units'
 exit 0

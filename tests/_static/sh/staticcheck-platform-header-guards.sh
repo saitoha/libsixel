@@ -1,5 +1,5 @@
 #!/bin/sh
-# Platform headers must protect their own system imports before hoisting.
+# Platform headers must protect their own system imports and types before hoisting.
 # Policy: docs/build/autotools.md
 # Policy: docs/testing/staticcheck.md
 set -eux
@@ -46,6 +46,10 @@ function valid(text,    n, lines, i, line, depth, win, metal) {
             !win[depth]) return 0
         if (line ~ /^#[ \t]*(include|import)[ \t]*[<"](Metal|Foundation)\// &&
             !metal[depth]) return 0
+        # A project include may supply the Metal types indirectly. A
+        # hoisted declaration still needs its own feature guard.
+        if (line ~ /(^|[^[:alnum:]_])id[ \t]*<[ \t]*MTL[A-Za-z]/ &&
+            !metal[depth]) return 0
     }
     return depth == 0
 }
@@ -57,7 +61,7 @@ function check_unit(    unit, line, result) {
     while ((result = (getline line < name)) > 0) unit = unit line "\n"
     close(name)
     if (result < 0 || !valid(unit)) {
-        print "unguarded platform system header or unbalanced condition: " name
+        print "unguarded platform header or type or unbalanced condition: " name
         bad = 1
     }
 }
@@ -71,6 +75,9 @@ BEGIN {
     ternary = "#if defined(_WIN32) && DEBUG ? 1 : 1\n" body "#endif\n"
     negated = "#if !defined(_WIN32)\n" body "#endif\n"
     metal = "#import <Metal/Metal.h>\n"
+    buffer = "id<MTLBuffer> history;\n"
+    if (valid(buffer) || valid("#ifdef HAVE_METAL\n#else\n" buffer "#endif\n") ||
+        !valid("#if defined(HAVE_METAL)\n" buffer "#endif\n")) bad = 1
     if (!valid(guarded) || !valid(nested) || !valid(alternate) ||
         valid(body) || valid(wrong) || valid(broad) || valid(ternary) ||
         valid(negated) ||
@@ -82,10 +89,12 @@ FNR == 1 {
     candidate = 0
 }
 /#[ \t]*(include|import)[ \t]*[<"]((windows|winternl)\.h[>"]|(Metal|Foundation)\/)/ { candidate = 1 }
+# Inline fragments retain the enclosing source guard and are not hoisted.
+FILENAME !~ /[.]inc[.]h$/ && /(^|[^[:alnum:]_])id[ \t]*<[ \t]*MTL[A-Za-z]/ { candidate = 1 }
 END { if (NR) check_unit(); exit bad || NR == 0 }
 ' "$1"/include/*.h "$1"/src/*.h "$1"/converters/*.h >&2 || {
-    echo 'not ok 1 - platform headers protect their system imports'
+    echo 'not ok 1 - platform headers protect system imports and Metal types'
     exit 0
 }
-echo 'ok 1 - platform headers protect their system imports'
+echo 'ok 1 - platform headers protect system imports and Metal types'
 exit 0

@@ -2,6 +2,9 @@
 #ifndef LIBSIXEL_DITHER_COST_METAL_FLOAT32_H
 #define LIBSIXEL_DITHER_COST_METAL_FLOAT32_H
 
+/* The amalgamation emits this header before its Objective-C callers.
+ * Keep Metal types out of the portable C translation unit. */
+#if defined(HAVE_METAL)
 #include <stddef.h>
 #include <stdint.h>
 #include "gpu-runtime-metal.h"
@@ -39,4 +42,5 @@ sixel_dither_cost_metal_float32_encode(
     sixel_dither_cost_metal_float32_record_t const *record,
     sixel_metal_float32_diffusion_scratch_t *scratch);
 
+#endif /* HAVE_METAL */
 #endif
