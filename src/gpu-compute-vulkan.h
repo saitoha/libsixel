@@ -129,5 +129,12 @@ SIXEL_INTERNAL_API SIXELSTATUS
 sixel_vk_run_steps(sixel_vk_steps_t *stage, char const *const *source,
     size_t chunks, char const *entry, int fp64, sixel_vk_io_t const *io,
     unsigned int slots, uint32_t const *jobs, unsigned int steps);
+
+/* Bind a coherent output plane owned by the caller through completion. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_vk_run_steps_bound(sixel_vk_steps_t *stage, char const *const *source,
+    size_t chunks, char const *entry, int fp64, sixel_vk_io_t const *io,
+    unsigned int slots, uint32_t const *jobs, unsigned int steps,
+    unsigned int slot, sixel_vk_buffer_t const *native);
 #endif
 #endif

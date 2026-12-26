@@ -42,6 +42,7 @@
 #include "palette-bin-histogram.h"
 #include "palette.h"
 #include "palette-kmeans-metal-float32-refine.h"
+#include "palette-kmeans-vulkan-float32-staged.h"
 #include "palette-common-snap.h"
 #include "palette-sample.h"
 #include "pixelformat.h"
@@ -1210,7 +1211,7 @@ sixel_filter_binning_add_samples(
     }
 
 #if defined(HAVE_METAL)
-    if (config->metal_uniform && sixel_filter_binning_nominal_fp32(config)) {
+    if (config->gpu_uniform && sixel_filter_binning_nominal_fp32(config)) {
         /* Nominal unit mapping preserves the accepted binary32 coordinates
          * across the reference double multiply and divide by 255. */
         status = SIXEL_FALSE;
@@ -1223,6 +1224,15 @@ sixel_filter_binning_add_samples(
                 input->point_count, adaptive ? &range : NULL);
         if (status == SIXEL_OK)
             return status;
+    }
+#elif defined(HAVE_VULKAN)
+    if (config->gpu_uniform && config->input_is_float32 &&
+            (policy == SIXEL_PALETTE_BINNING_HARD ||
+             policy == SIXEL_PALETTE_BINNING_SOFT)) {
+        status = sixel_vk_kmeans_bins(histogram, input->coordinates,
+            NULL, NULL, input->point_count, config, adaptive ? &range : NULL,
+            policy == SIXEL_PALETTE_BINNING_SOFT, allocator);
+        if (status != SIXEL_FALSE) return status;
     }
 #endif
     if (policy == SIXEL_PALETTE_BINNING_HARD && !adaptive &&
@@ -1340,7 +1350,7 @@ sixel_filter_binning_add_stream(
     /* The packed raster and optional mask preserve the reference sample
      * order without allocating a second frame-sized coordinate buffer. */
     if (input_is_float32 && policy == SIXEL_PALETTE_BINNING_SOFT &&
-            config->metal_uniform &&
+            config->gpu_uniform &&
             stream->storage == SIXEL_SAMPLE_STREAM_BORROWED_BUFFER) {
         if (config->icc_samples != NULL)
             status = sixel_kmeans_metal_icc_soft_bins(histogram,
@@ -1387,6 +1397,23 @@ sixel_filter_binning_add_stream(
         adaptive = range.active[0] || range.active[1] || range.active[2];
     }
 
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    if (input_is_float32 && config->gpu_uniform && channels == 3u &&
+            stream->storage == SIXEL_SAMPLE_STREAM_BORROWED_BUFFER &&
+            (policy == SIXEL_PALETTE_BINNING_HARD ||
+             policy == SIXEL_PALETTE_BINNING_SOFT)) {
+        status = sixel_vk_kmeans_bins(histogram, NULL, view.pixels_float32,
+            transparency.transparent_mask, stream->point_count, config,
+            adaptive ? &range : NULL, policy == SIXEL_PALETTE_BINNING_SOFT,
+            allocator);
+        if (status == SIXEL_OK) {
+            *total_weight_out = (double)(transparency.transparent_mask ?
+                config->visible_sample_count : stream->point_count);
+            return status;
+        }
+        if (status != SIXEL_FALSE) return status;
+    }
+#endif
     icc_cache.valid = 0;
     for (index = 0u; index < stream->point_count; ++index) {
         status = sixel_sample_stream_read(

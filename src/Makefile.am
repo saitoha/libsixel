@@ -165,6 +165,7 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/palette-kmeans-vulkan-float32.glsl \
     $(srcdir)/palette-ward-vulkan-float32.glsl \
     $(srcdir)/filter-colors-vulkan-float32.glsl \
+    $(srcdir)/palette-kmeans-vulkan-float32-staged.glsl \
     $(srcdir)/dither-point-vulkan-float32.glsl \
     $(srcdir)/palette-resident-vulkan-8bit.glsl \
     $(srcdir)/palette-ward-vulkan-float32-resident.glsl \
@@ -251,6 +252,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
     libsixel_la-palette-ward-vulkan-float32.lo \
     libsixel_la-filter-colors-vulkan-float32.lo \
+    libsixel_la-palette-kmeans-vulkan-float32-staged.lo \
     libsixel_la-dither-point-vulkan-float32.lo \
     libsixel_la-palette-resident-vulkan-8bit.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
@@ -786,6 +788,7 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-none-metal-8bit.h \
                 $(srcdir)/dither-policy-none-vulkan-8bit.h \
                 $(srcdir)/filter-colors-vulkan-float32.h \
+                $(srcdir)/palette-kmeans-vulkan-float32-staged.h \
                 $(srcdir)/dither-point-vulkan-float32.h \
                 $(srcdir)/dither-policy-none-webgpu-8bit.h \
                 $(srcdir)/dither-policy-none-metal-float32.h \
@@ -1177,6 +1180,7 @@ $(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 $(srcdir)/palette-ward-vulkan-float32.c \
 $(srcdir)/lookup-vulkan-float32.c \
 $(srcdir)/filter-colors-vulkan-float32.c \
+$(srcdir)/palette-kmeans-vulkan-float32-staged.c \
 $(srcdir)/dither-point-vulkan-float32.c \
 $(srcdir)/palette-resident-vulkan-8bit.c \
 $(srcdir)/palette-resident-vulkan-8bit.h \

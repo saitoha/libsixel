@@ -499,6 +499,16 @@ sixel_vk_run_steps(sixel_vk_steps_t *stage, char const *const *source,
     size_t chunks, char const *entry, int fp64, sixel_vk_io_t const *io,
     unsigned int slots, uint32_t const *jobs, unsigned int steps)
 {
+    return sixel_vk_run_steps_bound(stage, source, chunks, entry, fp64,
+        io, slots, jobs, steps, slots, NULL);
+}
+
+SIXELSTATUS
+sixel_vk_run_steps_bound(sixel_vk_steps_t *stage, char const *const *source,
+    size_t chunks, char const *entry, int fp64, sixel_vk_io_t const *io,
+    unsigned int slots, uint32_t const *jobs, unsigned int steps,
+    unsigned int slot, sixel_vk_buffer_t const *native)
+{
     sixel_vk_runtime_t *runtime;
     sixel_vk_buffer_t const *bound[SIXEL_VK_COMPUTE_BINDINGS];
     sixel_vk_buffer_t *buffer;
@@ -522,6 +532,16 @@ sixel_vk_run_steps(sixel_vk_steps_t *stage, char const *const *source,
         chunks, entry, slots);
     if (status != SIXEL_OK) goto end;
     for (i = 0; i < slots; ++i) {
+        if (native && i == slot) {
+            if (native->mapped != io[i].output || io[i].input ||
+                    native->capacity < io[i].size || native->noncoherent ||
+                    native->staging != VK_NULL_HANDLE) {
+                status = SIXEL_BAD_ARGUMENT;
+                goto end;
+            }
+            bound[i] = native;
+            continue;
+        }
         buffer = stage->buffers + i;
         bound[i] = buffer;
         status = io[i].input || io[i].output ?
@@ -556,7 +576,7 @@ end:
     sixel_vk_unlock();
     if (status == SIXEL_OK) {
         for (i = 0; i < slots; ++i)
-            if (io[i].output)
+            if (io[i].output && bound[i] != native)
                 memcpy(io[i].output, bound[i]->mapped, io[i].size);
     }
     sixel_vk_submission_leave(&stage->submission);

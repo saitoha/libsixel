@@ -115,7 +115,8 @@ sixel_filter_colors_convert(const sixel_filter_colors_config_t *config,
          config->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
         config->target_layout == SIXEL_PIXELFORMAT_RGBFLOAT32) {
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
-        status = sixel_frame_convert_vulkan_workspace(frame, target_colorspace);
+        status = sixel_frame_convert_vulkan_workspace(frame, target_colorspace,
+            config->allow_large_srgb_frame);
 #else
         if (target_colorspace == SIXEL_COLORSPACE_SRGB)
             status = sixel_frame_convert_metal_srgb(frame,

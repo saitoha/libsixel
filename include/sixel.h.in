@@ -2133,6 +2133,36 @@ sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
     sixel_frame_t const *source, int width, int height,
     sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out);
 
+/* Convert equal-size, opaque SDR BT.709 I420 with sRGB primaries to
+ * linear sRGB using the neutral BT.1886 transfer. Reconstruct center-sited
+ * chroma with fixed-point bilinear filtering. Full and limited range and
+ * even dimensions from 32 to 8192 are supported.
+ * Run calls on a converter must be serialized. The source must stay valid
+ * until run returns. The completed RGBFLOAT32 frame owns its Vulkan buffer
+ * and can outlive both the source and the converter. */
+#define SIXEL_HAVE_YCBCR_RGBF32_VULKAN 1
+typedef struct sixel_ycbcr_rgbf32_vulkan sixel_ycbcr_rgbf32_vulkan_t;
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_vulkan_new(sixel_ycbcr_rgbf32_vulkan_t **converter);
+
+SIXELAPI void
+sixel_ycbcr_rgbf32_vulkan_free(sixel_ycbcr_rgbf32_vulkan_t *converter);
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_vulkan_run(sixel_ycbcr_rgbf32_vulkan_t *converter,
+    sixel_frame_t const *source, sixel_frame_t **out);
+
+/* Convert opaque I420 or NV12 with sRGB primaries on Vulkan. Bilinear filtering
+ * on the YCbCr planes precedes matrix conversion and the SDR transfer to
+ * linear RGBFLOAT32. Each axis may stay equal or shrink by up to 8:1.
+ * A NULL SDR definition selects neutral BT.1886. The result owns its buffer.
+ * Use the same serialization rules as the equal-size converter. */
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_vulkan_run_scaled(sixel_ycbcr_rgbf32_vulkan_t *converter,
+    sixel_frame_t const *source, int width, int height,
+    sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out);
+
 /* get pixels */
 SIXELAPI unsigned char *
 sixel_frame_get_pixels(sixel_frame_t /* in */ *frame);  /* frame object */

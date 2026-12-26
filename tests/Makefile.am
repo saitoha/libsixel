@@ -10225,7 +10225,12 @@ EXTRA_DIST += dither/fs-gpu/0025_metal_float32_wire.t \
     dither/fs-gpu/0030_metal_float32_blockcull_wire.t
 EXTRA_DIST += palette/kmeans/0186_vulkan_float32_staged_lab_ward.t \
     palette/heckbert/0172_vulkan_float32_staged_ward.t \
-    palette/kmeans/0187_vulkan_float32_lloyd_apply.t
+    palette/kmeans/0187_vulkan_float32_lloyd_apply.t \
+    palette/kmeans/0188_vulkan_float32_hard_bins.t \
+    palette/kmeans/0189_vulkan_float32_soft_bins.t \
+    palette/kmeans/0190_vulkan_float32_pca.t \
+    palette/kmeans/0191_vulkan_float32_score.t \
+    palette/kmeans/0192_vulkan_float32_icc_windows.t
 EXTRA_DIST += palette/working-space/0198_vulkan_float32_srgb_linear_auto.t \
     palette/working-space/0199_vulkan_float32_lab_d65_ordered.t \
     lookup/fhedt/0194_vulkan_float32_oklab_fhedt.t \
@@ -10504,3 +10509,5 @@ EXTRA_DIST += palette/kmeans/0130_metal_float32_resident_snap.t \
     palette/heckbert/0167_metal_float32_oklab_close_ranks.t \
     palette/heckbert/0168_metal_float32_cielab_sse.t \
     palette/heckbert/0169_metal_float32_din99d_sse.t
+EXTRA_DIST += frame/storage/0177_ycbcr_i420_rgbf32_vulkan.t
+EXTRA_DIST += frame/storage/0178_ycbcr_sdr_rgbf32_vulkan.t

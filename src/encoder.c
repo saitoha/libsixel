@@ -3220,7 +3220,19 @@ sixel_encoder_refresh_enabled(sixel_encoder_t const *encoder)
     return encoder->refresh_frames != 0u || encoder->refresh_periods[3] != 0u;
 }
 
-/* The ordinary masked CPU writer can consume this Metal frame directly.
+/* The staged Vulkan path compacts borrowed coordinates before submission.
+ * Metal requires shared storage to pass the original frame to the device. */
+static int
+sixel_encoder_can_share_samples(sixel_frame_t *frame, void const *pixels)
+{
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    return pixels && pixels == sixel_frame_get_pixels(frame);
+#else
+    return sixel_frame_metal_pixels(frame, pixels) != NULL;
+#endif
+}
+
+/* The ordinary masked CPU writer can consume this frame directly.
  * Keep retained output and gamut-aimed application on their own paths. */
 static int
 sixel_encoder_shared_masked_kmeans(sixel_encoder_t const *encoder)
@@ -11744,7 +11756,7 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
          (sixel_frame_format(frame) == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32 &&
           shared_icc_source_space == SIXEL_COLORSPACE_SRGB_LINEAR)) &&
         sixel_encoder_frame_has_transparent_mask(frame) &&
-        sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
+        sixel_encoder_can_share_samples(frame, sixel_frame_get_pixels(frame));
     colors_config.target_layout =
         SIXEL_WORKFORMAT_IS_FLOAT32(palette_target_pixelformat)
         ? SIXEL_PIXELFORMAT_RGBFLOAT32 : palette_target_pixelformat;
@@ -11864,7 +11876,8 @@ sixel_palette_request_build(sixel_palette_build_request_t const *request,
                  palette_pixelformat == SIXEL_PIXELFORMAT_LINEARRGBFLOAT32) &&
                 effective_quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
                 requested_binning == SIXEL_PALETTE_BINNING_SOFT &&
-                sixel_frame_metal_pixels(palette_frame, palette_pixels)) {
+                sixel_encoder_can_share_samples(palette_frame,
+                    palette_pixels)) {
             status = sixel_encoder_frame_get_transparency(palette_frame,
                                                           &transparency);
             if (SIXEL_FAILED(status)) {
@@ -13641,7 +13654,8 @@ sixel_encoder_output_without_macro(
         !encoder->sixdelta_enabled && !encoder->residual_enabled &&
         !sixel_encoder_refresh_enabled(encoder) &&
         !encoder->fdrcs && !encoder->ormode && !encoder->output_is_png &&
-        sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) != NULL;
+        (sixel_frame_metal_pixels(frame, sixel_frame_get_pixels(frame)) ||
+         sixel_frame_get_gpu_pixels(sixel_frame_as_interface(frame)));
     borrowed |= metal_input || lookup_none_readonly;
     status = sixel_encoder_set_encoder_core_format(output,
                                              pixelformat,

@@ -82,7 +82,8 @@ sixel_frame_view_profile_rgb(sixel_frame_t *frame,
 
 #if defined(HAVE_VULKAN)
 SIXEL_INTERNAL_API SIXELSTATUS
-sixel_frame_convert_vulkan_workspace(sixel_frame_t *frame, int space);
+sixel_frame_convert_vulkan_workspace(sixel_frame_t *frame, int space,
+    int allow_large_srgb_frame);
 #endif
 
 SIXEL_INTERNAL_API int

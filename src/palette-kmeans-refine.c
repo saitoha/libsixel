@@ -11,6 +11,7 @@
 
 #include "palette-kmeans-refine.h"
 #include "palette-kmeans-metal-float32-refine.h"
+#include "palette-kmeans-vulkan-float32-staged.h"
 #include "allocator.h"
 #include "compat_stub.h"
 #include "options.h"
@@ -279,6 +280,10 @@ sixel_kmeans_gpu_refine_hints(sixel_kmeans_refine_request_t const *request,
             status = SIXEL_FALSE;
         }
     }
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    if (hints && status == SIXEL_OK)
+        sixel_vk_score_hints(&attempt, hints);
+#endif
     if (trace) {
         fprintf(stderr, "LSXKMCALL1|M=%u|K=%u|check_ms=%.6f|"
             "gpu_wall_ms=%.6f|status=0x%04x|\n",

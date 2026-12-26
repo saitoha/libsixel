@@ -47,6 +47,9 @@ SIXEL_INTERNAL_API sixel_vk_buffer_t const *sixel_gpu_vulkan_frame_buffer(
     sixel_gpu_buffer_interface_t *buffer, void const *memory, size_t bytes);
 SIXEL_INTERNAL_API SIXELSTATUS sixel_gpu_vulkan_create_rgb_buffer(
     size_t bytes, sixel_gpu_buffer_interface_t **out);
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_gpu_vulkan_create_linear_buffer(size_t bytes,
+    sixel_gpu_buffer_interface_t **out);
 SIXEL_INTERNAL_API int sixel_gpu_vulkan_buffer_idle(
     sixel_gpu_buffer_interface_t *buffer);
 /* Verify a view against the ABI and the consumer's query kind. */

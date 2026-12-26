@@ -55,7 +55,15 @@ typedef struct sixel_ycbcr_gpu_ops {
 extern sixel_ycbcr_gpu_ops_t const sixel_ycbcr_gpu_metal;
 #endif
 #ifdef HAVE_VULKAN
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_ycbcr_gpu_linear_frame_new(sixel_frame_t **out, int width, int height,
+    void *mapping, sixel_gpu_buffer_interface_t *buffer,
+    sixel_color_def_t const *definition);
 extern sixel_ycbcr_gpu_ops_t const sixel_ycbcr_gpu_vulkan;
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_scale_ycbcr_vulkan_float32(sixel_ycbcr_rgbf32_vulkan_t *c,
+    sixel_ycbcr_frame_view_t const *view, sixel_ycbcr_gpu_params_t *p,
+    int nearest, int fixed, sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out);
 #endif
 
 void

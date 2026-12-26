@@ -322,8 +322,8 @@ sixel_gpu_vulkan_buffer_idle(sixel_gpu_buffer_interface_t *iface)
     return sixel_atomic_fetch_add_u32(&buffer->refs, 0u) == 1u;
 }
 
-SIXELSTATUS
-sixel_gpu_vulkan_create_rgb_buffer(size_t bytes,
+static SIXELSTATUS
+sixel_gpu_vulkan_create_plane(size_t bytes, int cached,
     sixel_gpu_buffer_interface_t **out)
 {
     sixel_gpu_vulkan_native_buffer_t *buffer;
@@ -336,9 +336,10 @@ sixel_gpu_vulkan_create_rgb_buffer(size_t bytes,
         return SIXEL_BAD_ALLOCATION;
     sixel_vk_lock();
     runtime = sixel_vk_runtime_get_locked();
-    status = runtime == NULL ? SIXEL_NOT_IMPLEMENTED :
+    status = runtime == NULL ? SIXEL_NOT_IMPLEMENTED : cached ?
+        sixel_vk_buffer_reserve_host(runtime, &buffer->storage, bytes) :
         sixel_vk_buffer_reserve(runtime, &buffer->storage, bytes, 1);
-    if (status == SIXEL_OK &&
+    if (status == SIXEL_OK && !cached &&
             (!buffer->storage.device_local || buffer->storage.noncoherent ||
              buffer->storage.staging != VK_NULL_HANDLE)) {
         sixel_vk_buffer_release(runtime, &buffer->storage);
@@ -355,6 +356,22 @@ sixel_gpu_vulkan_create_rgb_buffer(size_t bytes,
     buffer->size = bytes;
     *out = &buffer->iface;
     return SIXEL_OK;
+}
+
+SIXELSTATUS
+sixel_gpu_vulkan_create_rgb_buffer(size_t bytes,
+    sixel_gpu_buffer_interface_t **out)
+{
+    return sixel_gpu_vulkan_create_plane(bytes, 0, out);
+}
+
+SIXELSTATUS
+sixel_gpu_vulkan_create_linear_buffer(size_t bytes,
+    sixel_gpu_buffer_interface_t **out)
+{
+    /* ICC transforms read triplets on the host. Uncached device-local
+     * mappings impose a PCIe round trip on every scalar load. */
+    return sixel_gpu_vulkan_create_plane(bytes, 1, out);
 }
 
 /* --- builders ---------------------------------------------------------- */
