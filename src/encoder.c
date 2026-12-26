@@ -13834,6 +13834,8 @@ sixel_encoder_output_without_macro(
     } else {
         status = sixel_encoder_update_accumulation_from_frame(encoder,
             frame, dither);
+        /* A frame it cannot retain, such as high color, drops the plane. */
+        session.plane = encoder->retained_plane;
     }
     if (SIXEL_FAILED(status)) {
         goto end;
