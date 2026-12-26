@@ -287,6 +287,9 @@ sixel_vk_compute_create_specialized(sixel_vk_runtime_t *runtime,
     VkDescriptorSetLayoutBinding slots[SIXEL_VK_COMPUTE_BINDINGS];
     VkDescriptorSetLayoutCreateInfo set_info;
     VkPipelineLayoutCreateInfo layout_info;
+    static VkPushConstantRange const step = {
+        VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(uint32_t)
+    };
     VkDescriptorPoolSize size;
     VkDescriptorPoolCreateInfo pool_info;
     VkDescriptorSetAllocateInfo allocate;
@@ -342,6 +345,10 @@ sixel_vk_compute_create_specialized(sixel_vk_runtime_t *runtime,
     layout_info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     layout_info.setLayoutCount = 1;
     layout_info.pSetLayouts = &stage->set_layout;
+    /* A pass number can change between dispatches in one submission
+     * without changing the descriptor set or rewriting shared buffers. */
+    layout_info.pushConstantRangeCount = 1;
+    layout_info.pPushConstantRanges = &step;
     if (vkCreatePipelineLayout(runtime->device, &layout_info, NULL,
             &stage->layout) != VK_SUCCESS) goto end;
     size.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;

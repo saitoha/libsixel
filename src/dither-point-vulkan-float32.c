@@ -14,7 +14,10 @@
 #include "dither-common-pipeline.h"
 #include "dither-point-vulkan-float32.h"
 #include "dither-policy-bluenoise-cpu-8bit.h"
+#include "bluenoise_64x64.h"
 #include "gpu-compute-vulkan.h"
+#include "gpu-palette-vulkan.h"
+#include "lso2-device-coefficients.h"
 #include "loader-common.h"
 #include "options.h"
 
@@ -38,7 +41,7 @@ static sixel_vk_submission_t vk_point_submission =
     SIXEL_VK_SUBMISSION_INITIALIZER;
 enum {
     POINT_PIXELS, POINT_PALETTE, POINT_PARAMS, POINT_RESULT, POINT_BLUE,
-    POINT_BUFFERS
+    POINT_LOOKUP, POINT_DIFFUSION, POINT_A, POINT_B, POINT_BUFFERS
 };
 static sixel_vk_buffer_t vk_point_buffers[POINT_BUFFERS];
 
@@ -149,18 +152,179 @@ vk_point_recheck(int method, vk_point_params_t const *params, uint32_t id,
     return index;
 }
 
+/* Keep the scalar layout identical to the shader's std430 block. */
+typedef struct {
+    uint32_t taps, serpentine, clamp_policy, lso;
+    float margin, deadzone2, perturb;
+    uint32_t seed;
+    int32_t dx[12], dy[12];
+    float weights[12], adaptive[6 * 256];
+    uint32_t phases[4096], positions[4096];
+} vk_diffusion_t;
+
+typedef struct {
+    int method, taps, denominator;
+    int32_t dx[12], dy[12], numerator[12];
+} vk_stencil_t;
+
+static vk_stencil_t const vk_stencils[] = {
+    { SIXEL_DIFFUSE_FS, 4, 16, {1,-1,0,1}, {0,1,1,1}, {7,3,5,1} },
+    { SIXEL_DIFFUSE_ATKINSON, 6, 8,
+        {1,2,-1,0,1,0}, {0,0,1,1,1,2}, {1,1,1,1,1,1} },
+    { SIXEL_DIFFUSE_JAJUNI, 12, 48,
+        {1,2,-2,-1,0,1,2,-2,-1,0,1,2}, {0,0,1,1,1,1,1,2,2,2,2,2},
+        {7,5,3,5,7,5,3,1,3,5,3,1} },
+    { SIXEL_DIFFUSE_STUCKI, 12, 42,
+        {1,2,-2,-1,0,1,2,-2,-1,0,1,2}, {0,0,1,1,1,1,1,2,2,2,2,2},
+        {8,4,2,4,8,4,2,1,2,4,2,1} },
+    { SIXEL_DIFFUSE_BURKES, 7, 32,
+        {1,2,-2,-1,0,1,2}, {0,0,1,1,1,1,1}, {8,4,2,4,8,4,2} },
+    { SIXEL_DIFFUSE_SIERRA1, 3, 4, {1,-1,0}, {0,1,1}, {2,1,1} },
+    { SIXEL_DIFFUSE_SIERRA2, 7, 16,
+        {1,2,-2,-1,0,1,2}, {0,0,1,1,1,1,1}, {4,3,1,2,3,2,1} },
+    { SIXEL_DIFFUSE_SIERRA3, 10, 32,
+        {1,2,-2,-1,0,1,2,-1,0,1}, {0,0,1,1,1,1,1,2,2,2},
+        {5,3,2,4,5,4,2,2,3,2} },
+    { SIXEL_DIFFUSE_LSO2, 6, 1,
+        {1,4,-1,0,1,0}, {0,0,1,1,1,4}, {0} }
+};
+
+static void
+vk_lso_weights(float *table, int attenuate)
+{
+    unsigned int i, k, tap;
+    double gain;
+    float ratio;
+
+    k = 0;
+    for (i = 0; i < 256; ++i) {
+        gain = 1.0;
+        if (attenuate) {
+            while (k + 2 < sizeof(lso2_gpu_gain_knots) /
+                    sizeof(*lso2_gpu_gain_knots) &&
+                    i > lso2_gpu_gain_knots[k + 1][0]) ++k;
+            gain = lso2_gpu_gain_knots[k][1] +
+                (lso2_gpu_gain_knots[k + 1][1] - lso2_gpu_gain_knots[k][1]) *
+                ((double)i - lso2_gpu_gain_knots[k][0]) /
+                (lso2_gpu_gain_knots[k + 1][0] - lso2_gpu_gain_knots[k][0]);
+        }
+        for (tap = 0; tap < 6; ++tap) {
+            ratio = (float)lso2_gpu_ratios[i][tap] /
+                (float)lso2_gpu_ratios[i][6];
+            table[tap * 256 + i] = (float)((double)ratio * gain);
+        }
+    }
+}
+
+static SIXELSTATUS
+vk_diffusion_prepare(vk_diffusion_t *d, sixel_gpu_palette_request_t const *r)
+{
+    sixel_dither_policy_options_t const *o;
+    vk_stencil_t const *s;
+    uint32_t i, phase, counts[4] = {0};
+    int offset, scan;
+    float deadzone;
+
+    switch (r->method_for_diffuse) {
+    case SIXEL_DIFFUSE_FS:
+        o = r->fs_fp32_options;
+        offset = r->fs_fp32_target_offset;
+        break;
+    case SIXEL_DIFFUSE_ATKINSON:
+        o = r->atkinson_fp32_options;
+        offset = r->atkinson_fp32_target_offset;
+        break;
+    case SIXEL_DIFFUSE_JAJUNI:
+        o = r->jajuni_fp32_options;
+        offset = r->jajuni_fp32_target_offset;
+        break;
+    case SIXEL_DIFFUSE_STUCKI:
+        o = r->stucki_fp32_options;
+        offset = r->stucki_fp32_target_offset;
+        break;
+    case SIXEL_DIFFUSE_BURKES:
+        o = r->burkes_fp32_options;
+        offset = r->burkes_fp32_target_offset;
+        break;
+    case SIXEL_DIFFUSE_SIERRA1:
+        o = r->sierra1_fp32_options;
+        offset = r->sierra1_fp32_target_offset;
+        break;
+    case SIXEL_DIFFUSE_SIERRA2:
+        o = r->sierra2_fp32_options;
+        offset = r->sierra2_fp32_target_offset;
+        break;
+    case SIXEL_DIFFUSE_SIERRA3:
+        o = r->sierra3_fp32_options;
+        offset = r->sierra3_fp32_target_offset;
+        break;
+    case SIXEL_DIFFUSE_LSO2:
+        o = r->lso2_fp32_options;
+        offset = r->lso2_fp32_target_offset;
+        break;
+    default:
+        return SIXEL_FEATURE_ERROR;
+    }
+    if (offset || !o) return SIXEL_FEATURE_ERROR;
+    if (o->clamp_policy < SIXEL_DITHER_CLAMP_AUTO ||
+            o->clamp_policy > SIXEL_DITHER_CLAMP_NONE ||
+            !(o->clamp_threshold >= 1.0 && o->clamp_threshold <= 16.0))
+        return SIXEL_BAD_ARGUMENT;
+    for (s = vk_stencils; s->method != r->method_for_diffuse; ++s) {
+        if (s + 1 == vk_stencils + sizeof(vk_stencils) / sizeof(*s))
+            return SIXEL_FEATURE_ERROR;
+    }
+    d->lso = s->method == SIXEL_DIFFUSE_LSO2;
+    scan = r->method_for_scan;
+    if (scan == SIXEL_SCAN_AUTO)
+        scan = d->lso ? SIXEL_SCAN_SERPENTINE : SIXEL_SCAN_RASTER;
+    if (scan != SIXEL_SCAN_SERPENTINE && (d->lso || scan != SIXEL_SCAN_RASTER))
+        return SIXEL_FEATURE_ERROR;
+    d->serpentine = scan == SIXEL_SCAN_SERPENTINE;
+    d->clamp_policy = (uint32_t)o->clamp_policy;
+    d->margin = (float)(o->clamp_threshold - 1.0);
+    deadzone = d->lso ? 0.0f : (float)(o->diffusion_deadzone / 255.0);
+    d->deadzone2 = deadzone * deadzone;
+    d->perturb = s->method == SIXEL_DIFFUSE_FS ? o->diffusion_perturb : 0.0f;
+    if (!(d->perturb >= 0.0f && d->perturb <= 1.0f))
+        return SIXEL_BAD_ARGUMENT;
+    d->seed = (uint32_t)o->diffusion_perturb_seed;
+    d->taps = (uint32_t)s->taps;
+    for (i = 0; i < d->taps; ++i) {
+        d->dx[i] = s->dx[i];
+        d->dy[i] = s->dy[i];
+        d->weights[i] = (float)s->numerator[i] / (float)s->denominator;
+    }
+    if (d->lso) {
+        if (o->lso2_gain != SIXEL_LSO2_GAIN_STANDARD &&
+                o->lso2_gain != SIXEL_LSO2_GAIN_SMALL_ERROR)
+            return SIXEL_BAD_ARGUMENT;
+        vk_lso_weights(d->adaptive,
+            o->lso2_gain == SIXEL_LSO2_GAIN_SMALL_ERROR);
+    }
+    /* Translate the rank tile exactly as in the byte solver. */
+    for (i = 0; i < 4096; ++i) {
+        phase = sixel_bn64[((i / 64 + 7) & 63) * 64 + ((i + 43) & 63)] / 64u;
+        if (counts[phase] == 1024) return SIXEL_BAD_INPUT;
+        d->phases[i] = phase;
+        d->positions[phase * 1024 + counts[phase]++] = i;
+    }
+    return SIXEL_OK;
+}
+
 /* The runtime lock covers recording and submission, but CPU rechecks do
  * not need to block other Vulkan stages. */
 static SIXELSTATUS
 vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     vk_point_params_t const *params, float const *pixels, float const *palette,
-    vk_blue_data_t const *blue)
+    vk_blue_data_t const *blue, vk_diffusion_t const *diffusion)
 {
     sixel_vk_buffer_t const *bound[POINT_BUFFERS];
     void const *inputs[POINT_RESULT];
     size_t sizes[POINT_BUFFERS];
     VkCommandBuffer command;
     unsigned int i, bindings;
+    uint32_t step, groups, tiles;
     unsigned char *data;
     SIXELSTATUS status;
 
@@ -173,7 +337,14 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     sizes[POINT_PALETTE] = (size_t)params->colors * 3u * sizeof(float);
     sizes[POINT_PARAMS] = sizeof(*params);
     sizes[POINT_RESULT] = (size_t)params->count * sizeof(uint32_t);
-    bindings = blue ? POINT_BUFFERS : POINT_BLUE;
+    bindings = blue ? POINT_LOOKUP : POINT_BLUE;
+    if (diffusion) {
+        bindings = POINT_BUFFERS;
+        sizes[POINT_RESULT] += sizeof(uint32_t);
+        sizes[POINT_BLUE] = sizes[POINT_LOOKUP] = sizeof(uint32_t);
+        sizes[POINT_DIFFUSION] = sizeof(*diffusion);
+        sizes[POINT_A] = sizes[POINT_B] = sizes[POINT_PIXELS];
+    }
     if (blue) {
         sizes[POINT_BLUE] = sizeof(blue->table) +
             ((blue->table.size + 3u) & ~3u);
@@ -194,13 +365,19 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     inputs[POINT_PALETTE] = palette;
     inputs[POINT_PARAMS] = params;
     for (i = 0; i < bindings; ++i) {
-        status = sixel_vk_buffer_reserve(runtime, &vk_point_buffers[i],
-            sizes[i], i != POINT_RESULT);
+        if (i >= POINT_A)
+            status = sixel_vk_buffer_reserve_device(runtime,
+                &vk_point_buffers[i], sizes[i]);
+        else
+            status = sixel_vk_buffer_reserve(runtime, &vk_point_buffers[i],
+                sizes[i], i != POINT_RESULT);
         if (status != SIXEL_OK) return status;
         bound[i] = &vk_point_buffers[i];
         if (i < POINT_RESULT)
             memcpy(bound[i]->mapped, inputs[i], sizes[i]);
     }
+    if (diffusion)
+        memcpy(bound[POINT_DIFFUSION]->mapped, diffusion, sizeof(*diffusion));
     if (blue) {
         data = bound[POINT_BLUE]->mapped;
         memcpy(data, &blue->table, sizeof(blue->table));
@@ -216,12 +393,26 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     status = sixel_vk_submission_begin(runtime, &vk_point_submission, &command);
     if (status != SIXEL_OK) return status;
     for (i = 0; i < bindings; ++i) {
-        if (i != POINT_RESULT)
+        if (i < POINT_RESULT || (i == POINT_BLUE && blue) ||
+                i == POINT_DIFFUSION)
             sixel_vk_buffer_record_upload(command, bound[i], sizes[i]);
     }
-    sixel_vk_compute_barrier(command);
-    sixel_vk_compute_dispatch(command, &kernel->pipeline,
-        (params->count - 1u) / 128u + 1u);
+    groups = (params->count - 1u) / 128u + 1u;
+    tiles = 0;
+    if (diffusion) {
+        tiles = ((params->width + 63u) / 64u) *
+            ((params->count / params->width + 63u) / 64u);
+        vkCmdFillBuffer(command, bound[POINT_RESULT]->buffer,
+            sizes[POINT_RESULT] - sizeof(uint32_t), sizeof(uint32_t), 0);
+    }
+    for (step = 0; step <= (diffusion ? 8u : 0u); ++step) {
+        sixel_vk_compute_barrier(command);
+        if (diffusion)
+            vkCmdPushConstants(command, kernel->pipeline.layout,
+                VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(step), &step);
+        sixel_vk_compute_dispatch(command, &kernel->pipeline,
+            step == 0 ? groups : tiles * 8u);
+    }
     sixel_vk_compute_download_barrier(command);
     sixel_vk_buffer_record_download(command, bound[POINT_RESULT],
         sizes[POINT_RESULT]);
@@ -232,9 +423,12 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
 static SIXELSTATUS
 vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     uint32_t width, float const *palette, int colors, float strength,
-    sixel_gpu_bluenoise_rgbf32_request_t const *request, sixel_index_t *dest)
+    sixel_gpu_bluenoise_rgbf32_request_t const *request,
+    sixel_gpu_palette_request_t const *frame, sixel_index_t *dest)
 {
     static vk_blue_data_t blue_data;
+    static vk_diffusion_t diffusion_data;
+    vk_diffusion_t *diffusion;
     vk_blue_data_t *blue;
     vk_point_params_t params;
     uint32_t *indexes;
@@ -251,6 +445,12 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     params.width = width;
     params.strength = strength;
     sixel_vk_submission_enter(&vk_point_submission);
+    diffusion = NULL;
+    if (frame) {
+        diffusion = &diffusion_data;
+        status = vk_diffusion_prepare(diffusion, frame);
+        if (status != SIXEL_OK) goto done;
+    }
     blue = NULL;
     if (request) {
         blue = &blue_data;
@@ -259,13 +459,19 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     }
     sixel_vk_lock();
     status = vk_point_submit(sixel_vk_runtime_get_locked(), kernel, &params,
-        pixels, palette, blue);
+        pixels, palette, blue, diffusion);
     sixel_vk_unlock();
     if (status != SIXEL_OK) goto done;
 
     /* Keep the destination intact until all input reads have succeeded,
      * even when it aliases the input or the last query is invalid. */
     indexes = vk_point_buffers[POINT_RESULT].mapped;
+    if (diffusion && indexes[params.count]) {
+        sixel_helper_set_additional_message(
+            "Vulkan FP32 diffusion has no finite distance.");
+        status = SIXEL_BAD_INPUT;
+        goto done;
+    }
     rechecks = 0;
     for (i = 0; i < params.count; ++i) {
         if (indexes[i] < params.colors) continue;
@@ -293,6 +499,16 @@ done:
     return status;
 }
 
+SIXELSTATUS
+sixel_gpu_vulkan_map_rgbf32(sixel_gpu_palette_request_t const *r)
+{
+    static vk_point_kernel_t feedback = { 0, "diffuse", {0} };
+
+    return vk_point_map(&feedback, (float const *)r->pixels, r->pixel_count,
+        (uint32_t)r->width, r->palette_float, r->ncolors, 0.0f, NULL, r,
+        r->dest);
+}
+
 /* Factory instances have process lifetime and borrow all frame storage. */
 static void
 vk_plain_ref(sixel_gpu_dither_rgbf32_interface_t *self)
@@ -308,7 +524,7 @@ vk_plain_apply(sixel_gpu_dither_rgbf32_interface_t *self, float const *pixels,
 
     (void)self;
     return vk_point_map(&plain, pixels, count, 1u, palette, colors, 0.0f,
-        NULL, dest);
+        NULL, NULL, dest);
 }
 
 SIXELSTATUS
@@ -363,7 +579,7 @@ vk_positional_apply(vk_positional_t *self, float const *pixels, int width,
                     x_dither_strength_override), &strength);
     }
     return vk_point_map(kernel, pixels, (size_t)width * (size_t)height,
-        (uint32_t)width, palette, colors, strength, NULL, dest);
+        (uint32_t)width, palette, colors, strength, NULL, NULL, dest);
 }
 
 /* Only exhaustive lookup is supported. Never silently substitute it for
@@ -452,7 +668,7 @@ vk_blue_apply(vk_blue_t *self, sixel_gpu_bluenoise_rgbf32_request_t const *r,
     return vk_point_map(&kernel, r->pixels,
         (size_t)r->width * (size_t)r->height, (uint32_t)r->width,
         r->palette, r->ncolors,
-        r->options->bluenoise_strength, r, dest);
+        r->options->bluenoise_strength, r, NULL, dest);
 }
 
 static SIXELSTATUS

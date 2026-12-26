@@ -10418,7 +10418,7 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
         gpu_blocks_native_palette = 0;
     }
 #elif defined(HAVE_VULKAN)
-    /* The point kernels consume only dense gamma RGB and a native palette.
+    /* The FP32 kernels consume dense gamma RGB and a native palette.
      * Retained output and transformed workspaces have separate contracts. */
     if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&

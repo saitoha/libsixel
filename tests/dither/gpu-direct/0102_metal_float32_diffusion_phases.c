@@ -11,7 +11,7 @@
 #include "src/lso2-device-coefficients.h"
 #include "src/gpu-palette.h"
 
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 enum { phased_test_width = 69, phased_test_height = 67 };
 enum { phased_test_colors = 3 };
 enum { phased_test_count = phased_test_width * phased_test_height };
@@ -24,6 +24,10 @@ typedef struct phased_test_method {
 } phased_test_method_t;
 
 static const phased_test_method_t phased_test_methods[] = {
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    { SIXEL_DIFFUSE_FS, 4, { 1, -1, 0, 1 }, { 0, 1, 1, 1 },
+        { 7.0f / 16, 3.0f / 16, 5.0f / 16, 1.0f / 16 } },
+#endif
     { SIXEL_DIFFUSE_ATKINSON, 6,
        { 1, 2, -1, 0, 1, 0 },
        { 0, 0, 1, 1, 1, 2 },
@@ -184,6 +188,7 @@ phased_test_cell_rounding(int policy, int method,
     request.height = 1;
     request.ncolors = 2;
     request.method_for_diffuse = method;
+    request.fs_fp32_options = options;
     request.atkinson_fp32_options = options;
     request.method_for_scan = method == SIXEL_DIFFUSE_LSO2
         ? SIXEL_SCAN_SERPENTINE : SIXEL_SCAN_RASTER;
@@ -239,6 +244,7 @@ phased_test_run(int policy)
     request.palette_float_depth = 3 * (int)sizeof(float);
     request.width = phased_test_width;
     request.height = phased_test_height;
+    request.fs_fp32_options = &options;
     request.atkinson_fp32_options = &options;
     request.jajuni_fp32_options = &options;
     request.stucki_fp32_options = &options;
@@ -356,6 +362,27 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
         phased_test_run(SIXEL_LUT_POLICY_MAHALANOBIS) ||
         phased_test_run(SIXEL_LUT_POLICY_DELAUNAY);
 #else
+    return 77;
+#endif
+}
+
+int
+test_vulkan_float32_diffusion_phases(int argc, char **argv)
+{
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    sixel_gpu_device_interface_t *device;
+    SIXELSTATUS status;
+
+    status = sixel_gpu_device_acquire(&device);
+    if (status == SIXEL_FEATURE_ERROR) return 77;
+    if (status != SIXEL_OK) return 1;
+    device->vtbl->unref(device);
+    (void)argc;
+    (void)argv;
+    return phased_test_run(SIXEL_LUT_POLICY_NONE);
+#else
+    (void)argc;
+    (void)argv;
     return 77;
 #endif
 }

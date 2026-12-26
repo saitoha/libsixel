@@ -418,7 +418,10 @@ sixel_gpu_palette_policy_claims_apply_stage(int gpu_policy,
 int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(SIXEL_GPU_PALETTE_USE_VULKAN)
+#if defined(SIXEL_GPU_PALETTE_USE_VULKAN)
+    if (lut_policy != SIXEL_LUT_POLICY_NONE) return 0;
+#else
     if (lut_policy == SIXEL_LUT_POLICY_FHEDT)
         return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
             method_for_diffuse == SIXEL_DIFFUSE_FS ||
@@ -447,6 +450,7 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
             lut_policy != SIXEL_LUT_POLICY_DELAUNAY) {
         return 0;
     }
+#endif
     switch (method_for_diffuse) {
     case SIXEL_DIFFUSE_NONE:
     case SIXEL_DIFFUSE_FS:
@@ -465,12 +469,6 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
     default:
         return 0;
     }
-#elif defined(SIXEL_GPU_PALETTE_USE_VULKAN)
-    return lut_policy == SIXEL_LUT_POLICY_NONE &&
-        (method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-         method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-         method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-         method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER);
 #else
     (void)lut_policy;
     (void)method_for_diffuse;
@@ -1220,7 +1218,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
         class_id = "dither/bluenoise.vulkan.float32";
         break;
     default:
-        return SIXEL_FEATURE_ERROR;
+        return sixel_gpu_vulkan_map_rgbf32(request);
     }
     allocator = request->allocator;
     if (allocator == NULL) {
