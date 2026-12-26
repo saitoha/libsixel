@@ -9181,6 +9181,9 @@ jobs:
           - label: Meson-macos-aarch64-gcc
             buildtool: meson
             runner: macos-latest
+            # Match the Autotools smoke build's optimization level for 8K
+            # ICC binning and Floyd-Steinberg palette application.
+            setup_options: -Doptimization=2
             extra_packages: >-
               meson
             exec_type: bash

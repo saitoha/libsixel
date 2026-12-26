@@ -29,6 +29,7 @@ set -- -.float32 -Goffload -Wsrgb -Xsrgb -Fnone -p8 -dfs -Lbuiltin! --alpha-poli
     "-Qkmeans:backend=gpu:mapping=uniform:inittype=pca:binbits=8:iter=1" \
     -_none -=greedy:global_budget=2 "$@"
 # Generate a top-origin RLE TGA without an intermediate image file.
+printf '%s\n' '# 8K encode with CPU palette stages' >&2
 reference=$(${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/emit-raster 8k-masked |
     SIXEL_TRACE_TOPIC=kmeans_backend,dither_contract,palette_contract SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" \
@@ -37,6 +38,7 @@ reference=$(${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/emit-raster 8k-ma
     printf '%s\n' "$reference" >&2
     exit 0
 }
+printf '%s\n' '# 8K encode with Metal palette stages enabled' >&2
 trace=$(${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/emit-raster 8k-masked |
     SIXEL_TRACE_TOPIC=kmeans_backend,dither_contract,palette_contract SIXEL_KMEANS_GPU_PROFILE='' \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" \
