@@ -1193,7 +1193,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     SIXELSTATUS status;
 
     if (request->lut_policy != SIXEL_LUT_POLICY_NONE ||
-            request->transparent_mask ||
+            request->delta_queries || request->transparent_mask ||
             request->pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) {
         if (request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
             sixel_gpu_palette_blue_request(request, &blue_request);

@@ -108,6 +108,9 @@ sixel_indexed_run(sixel_indexed_subgraph_t *graph)
                 graph->run, dither->lut_policy, graph->update);
         }
     }
+#elif defined(HAVE_VULKAN)
+    if (graph->rgbf32_dither)
+        return sixel_vulkan_float32_delta(graph->rgbf32_dither, graph->run);
 #endif
     return graph->apply->vtbl->run(graph->apply, graph->run);
 }
@@ -826,6 +829,26 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
         status = sixel_gpu_device_acquire(&retained_device);
         if (status == SIXEL_OK) rgbf32 = 1;
     }
+#elif defined(HAVE_VULKAN)
+    /* Use the indexed session so history advances only after publication.
+     * A masked frame still follows the ordinary coverage-aware provider. */
+    if (session && dither->use_rgb101_palette && !clear &&
+            SIXEL_WORKFORMAT_IS_FLOAT32(dither->pixelformat) &&
+            output->colorspace == SIXEL_COLORSPACE_SRGB &&
+            output->palette_type != SIXEL_PALETTETYPE_HLS &&
+            !output->ormode && !dither->bodyonly &&
+            !dither->icc_workspace && !dither->pipeline_transparent_mask &&
+            (dither->keycolor < 0 || dither->keycolor_reserved) &&
+            !dither->pipeline_6delta_byte_weight &&
+            sixel_gpu_palette_supports_rgbf32(dither->lut_policy,
+                dither->method_for_diffuse) &&
+            (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+             saved_gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+            sixel_vulkan_float32_delta_available() &&
+            sixel_gpu_device_acquire(&retained_device) == SIXEL_OK) {
+        rgbf32 = 1;
+        native_workspace = 1;
+    }
 #endif
     if (rgbf32) clear = 0;
     body_gpu_policy = clear ||
@@ -993,6 +1016,8 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
     body.sink.context = output->writer;
     /* Full-origin RGB101 can spell from the same index and skip planes.
      * Keep the indexed consumer as a fallback before history publication. */
+    metal_body = 0;
+#if defined(HAVE_METAL)
     metal_body = rgbf32 && native_workspace && update != NULL &&
             dither->method_for_diffuse != SIXEL_DIFFUSE_NONE &&
             output->encode_policy != SIXEL_ENCODEPOLICY_SIZE &&
@@ -1002,6 +1027,7 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             description.encoded_x == 0 && description.encoded_y == 0 &&
             description.width == description.encoded_width &&
             description.height == description.encoded_height;
+#endif
     if (metal_body && prepared->capture == NULL) {
         graph.body = &resident_body;
         graph.body_limited = body.options.has_gri_arg_limit;

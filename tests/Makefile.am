@@ -3704,6 +3704,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0158_METAL_FLOAT32_SRGB \
     -DBUILD_TEST_0165_METAL_FLOAT32_OKLAB \
     -DBUILD_TEST_0169_ALLOCATED_FRAME \
+    -DBUILD_TEST_0170_VULKAN_FLOAT32_COLORS \
     -DBUILD_TEST_0128_COUNT_TABLE \
     -DBUILD_TEST_0018_PERTURB_KEEP_LOOKUP \
     -DBUILD_TEST_0017_PERTURB_KEEP_EARLY \
@@ -10382,6 +10383,13 @@ EXTRA_DIST += delta/refresh/0130_float32_metal_spatial.t \
     delta/workspace/0008_float32_oklab_g4_metal.t \
     delta/workspace/0009_float32_oklab_g4_horizontal8_metal.t \
     delta/workspace/0010_force_rejects_unsupported_oklab_fhedt_weights.t \
+    delta/workspace/0011_vulkan_float32_gamma.t \
+    delta/workspace/0012_vulkan_float32_damage.t \
+    delta/workspace/0013_vulkan_float32_oklab.t \
+    delta/workspace/0014_vulkan_float32_linear_g1.t \
+    delta/workspace/0015_vulkan_float32_lab_g2.t \
+    delta/workspace/0016_vulkan_float32_din99d_g3.t \
+    delta/workspace/0017_vulkan_float32_oklab_g4.t \
     frame/storage/0166_float32_srgb_linear_metal_input.t \
     frame/storage/0167_float32_lab_d65_metal_input.t \
     frame/storage/0168_float32_din99d_metal_input.t

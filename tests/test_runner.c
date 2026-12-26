@@ -8711,6 +8711,8 @@ static test_entry_t const test_entries[] = {
     { "none/metal_rgbf32_indexes", test_none_metal_rgbf32_indexes },
     { "none/vulkan_rgbf32_indexes", test_none_vulkan_rgbf32_indexes },
     { "none/metal_rgbf32_playback_delta", test_none_metal_rgbf32_playback_delta },
+    { "none/vulkan_rgbf32_playback_delta",
+      test_none_metal_rgbf32_playback_delta },
     { "ordered/metal_rgbf32_indexes", test_ordered_metal_rgbf32_indexes },
     { "blockcull/metal_rgbf32_indexes", test_blockcull_metal_rgbf32_indexes },
     { "blockcull/metal_positional_indexes",

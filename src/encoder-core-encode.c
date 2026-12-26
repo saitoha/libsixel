@@ -102,6 +102,8 @@
 #include "dither-policy-x-dither-metal-float32.h"
 #include "dither-policy-bluenoise-metal-float32.h"
 #include "gpu-retained-metal-float32.h"
+#elif defined(HAVE_VULKAN)
+#include "filter-colors-vulkan-float32.h"
 #endif
 #include "encoder-body-device.h"
 #include "planner.h"

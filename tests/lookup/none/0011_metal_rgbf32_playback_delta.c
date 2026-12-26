@@ -21,7 +21,11 @@
 #include "src/refresh-spatial.h"
 #include "../../_support/planner/pipeline/playback_test_common.h"
 
-#if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
+#if defined(HAVE_VULKAN)
+#include "src/filter-colors-vulkan-float32.h"
+#endif
+
+#if (defined(HAVE_METAL) || defined(HAVE_VULKAN)) && SIXEL_ENABLE_THREADS
 enum {
     PLAYBACK_DELTA_WIDTH = 96,
     PLAYBACK_DELTA_HEIGHT = 48,
@@ -34,6 +38,7 @@ typedef struct playback_delta_result {
     unsigned int completed;
 } playback_delta_result_t;
 
+#if defined(HAVE_METAL)
 static SIXELSTATUS
 playback_blockcull_probe(int ncolors)
 {
@@ -268,6 +273,8 @@ playback_delta_native_heckbert(unsigned int count, unsigned int limit,
     return ok && certified != 0 ? 0 : 1;
 }
 
+#endif
+
 static void
 playback_delta_done(sixel_playback_result_t const *result, void *context)
 {
@@ -319,7 +326,9 @@ playback_delta_encode(char const *gpu, char const *lookup,
     sixel_playback_t *playback;
     sixel_frame_t *frame;
     sixel_color_def_t *source_color;
+#if defined(HAVE_METAL)
     void *metal;
+#endif
     sixel_playback_config_t config;
     sixel_playback_options_t submit;
     sixel_playback_stage_sample_t stages;
@@ -474,12 +483,14 @@ playback_delta_encode(char const *gpu, char const *lookup,
                 rgb[n][i] = (unsigned char)(pixels[i] * 255.0f);
             status = sixel_frame_init_borrowed(frame, rgb[n], width, height,
                 SIXEL_PIXELFORMAT_RGB888, NULL, -1);
+#if defined(HAVE_METAL)
         } else if (independent && strcmp(gpu, "force") == 0) {
             status = sixel_frame_alloc_rgbf32_metal(frame,
                 width, height, source_color, &metal);
             if (status == SIXEL_OK)
                 memcpy(sixel_frame_get_pixels(frame), pixels,
                     (size_t)width * height * 3 * sizeof(*pixels));
+#endif
         } else {
             status = sixel_frame_init_rgbf32_borrowed(frame, pixels,
                 width, height, source_color);
@@ -566,8 +577,8 @@ end:
 int
 test_none_metal_rgbf32_playback_delta(int argc, char **argv)
 {
-#if defined(HAVE_METAL) && SIXEL_ENABLE_THREADS
-    playback_test_buffer_t cpu, metal;
+#if (defined(HAVE_METAL) || defined(HAVE_VULKAN)) && SIXEL_ENABLE_THREADS
+    playback_test_buffer_t cpu, gpu;
     SIXELSTATUS status;
     char const *lookup, *cluster_icc, *oklab_dither, *palette_colors;
     char const *working_space, *spatial;
@@ -594,6 +605,13 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     refresh = ahead_stages || (argc > 1 && strcmp(argv[1], "refresh") == 0);
     independent = refresh || cluster_icc != NULL ||
         (argc > 1 && strcmp(argv[1], "independent") == 0);
+#if defined(HAVE_VULKAN)
+    if (strstr(argv[0], "vulkan") != NULL) {
+        if (!sixel_vulkan_float32_delta_available()) return 77;
+    } else
+#endif
+    {
+#if defined(HAVE_METAL)
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
     if (strcmp(lookup, "blockcull") == 0) {
         /* Skip only when the device lacks the blockcull execution geometry.
@@ -623,18 +641,22 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "din99d-heckbert") == 0)
         return playback_delta_native_heckbert(8192, 32,
             SIXEL_PIXELFORMAT_DIN99DFLOAT32);
+#else
+        return 77;
+#endif
+    }
     memset(&cpu, 0, sizeof(cpu));
-    memset(&metal, 0, sizeof(metal));
+    memset(&gpu, 0, sizeof(gpu));
     if (argc > 1 && strcmp(argv[1], "reject-fhedt-weights") == 0) {
         status = playback_delta_encode("force", "fhedt:weights=2/1/1",
-            &metal, 0, 0, 0, 1, NULL, "lso2", 1, 1, 0, "16", "oklab",
+            &gpu, 0, 0, 0, 1, NULL, "lso2", 1, 1, 0, "16", "oklab",
             "delta:T16");
-        failed = status != SIXEL_FEATURE_ERROR || metal.size != 0;
+        failed = status != SIXEL_FEATURE_ERROR || gpu.size != 0;
         if (failed) {
             fprintf(stderr, "forced FHEDT status 0x%04x, output %zu bytes\n",
-                    (unsigned int)status, metal.size);
+                    (unsigned int)status, gpu.size);
         }
-        free(metal.bytes);
+        free(gpu.bytes);
         return failed;
     }
     status = playback_delta_encode("off", lookup, &cpu, independent, refresh,
@@ -643,7 +665,7 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
                                    oklab_diffusion, palette_colors,
                                    working_space, spatial);
     if (status == SIXEL_OK)
-        status = playback_delta_encode("force", lookup, &metal, independent,
+        status = playback_delta_encode("force", lookup, &gpu, independent,
                                        refresh, ahead_stages, exact_damage,
                                        cluster_icc, oklab_dither, oklab,
                                        oklab_independent, oklab_diffusion,
@@ -652,16 +674,16 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
         fprintf(stderr, "playback status 0x%04x: %s\n", (unsigned int)status,
                 sixel_helper_get_additional_message());
     }
-    /* Metal diffusion uses a parallel carry order. Both paths must paint the
+    /* GPU diffusion uses a parallel carry order. Both paths must paint the
      * damage rectangle and keep pixels on the next full submission. */
-    failed = status != SIXEL_OK || cpu.size == 0 || metal.size == 0 ||
+    failed = status != SIXEL_OK || cpu.size == 0 || gpu.size == 0 ||
         (!oklab_diffusion &&
-         (cpu.size != metal.size || memcmp(cpu.bytes, metal.bytes, cpu.size)));
+         (cpu.size != gpu.size || memcmp(cpu.bytes, gpu.bytes, cpu.size)));
     if (failed && status == SIXEL_OK) {
-        fprintf(stderr, "playback byte mismatch: CPU %zu, Metal %zu bytes\n",
-                cpu.size, metal.size);
+        fprintf(stderr, "playback byte mismatch: CPU %zu, GPU %zu bytes\n",
+                cpu.size, gpu.size);
     }
-    free(metal.bytes);
+    free(gpu.bytes);
     free(cpu.bytes);
     return failed;
 #else

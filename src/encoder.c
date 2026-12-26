@@ -1415,7 +1415,9 @@ sixel_encoder_vulkan_fp32_apply(sixel_encoder_t const *encoder)
         encoder->precision_requested != SIXEL_OPTION_PRECISION_8BIT &&
         encoder->prefer_float32 && !encoder->gamut_mapper &&
         !encoder->working_icc && !encoder->clustering_icc &&
-        !encoder->output_icc && !encoder->sixdelta_enabled &&
+        !encoder->output_icc && (!encoder->sixdelta_enabled ||
+            (encoder->playback_attached && !encoder->residual_enabled &&
+             encoder->palette_type != SIXEL_PALETTETYPE_HLS)) &&
         encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
         encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
         sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
@@ -1466,6 +1468,7 @@ sixel_encoder_native_delta_cpu_lookup(sixel_encoder_t const *encoder)
     return encoder->sixdelta_enabled &&
         encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
         !sixel_encoder_workspace_metal_apply(encoder) &&
+        !sixel_encoder_vulkan_fp32_apply(encoder) &&
         (encoder->working->space != SIXEL_COLORSPACE_SRGB ||
          encoder->working_icc != NULL || encoder->output_icc != NULL ||
          encoder->clustering_icc != NULL);

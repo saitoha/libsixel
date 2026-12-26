@@ -5,6 +5,14 @@
 #if defined(HAVE_VULKAN)
 #include "filter-colors-vulkan-float32.h"
 #include "colorspace.h"
+#include "dither-policy-private.h"
+#include "gpu-palette.h"
+#include "encode-result.h"
+#include "palette.h"
+#include "frame.h"
+#include "pixelformat.h"
+#include "options.h"
+#include <string.h>
 #include "gpu-compute-vulkan.h"
 #include "loader-common.h"
 
@@ -95,6 +103,206 @@ sixel_refresh_vulkan_float32(void const *input, int width, int height,
     if (status == SIXEL_OK)
         sixel_trace_topic_message("gpu_contract",
             "LSXGPU2|consumer=refresh|backend=vulkan|precision=float32");
+    return status;
+}
+
+/* Decide admission before the indexed provider acquires a history lease.
+ * An unavailable optional feature must not strand an offloaded frame. */
+int
+sixel_vulkan_float32_delta_available(void)
+{
+    sixel_vk_runtime_t *runtime;
+    int ready;
+
+    sixel_vk_lock();
+    runtime = sixel_vk_runtime_get_locked();
+    ready = runtime && runtime->shader_float64 &&
+        sixel_vk_has_cached_coherent(runtime);
+    sixel_vk_unlock();
+    return ready;
+}
+
+typedef struct vk_keep_schedule {
+    uint32_t stride, origin, threshold, tiled;
+    uint32_t activity[128];
+    unsigned char levels[4096], wire[768];
+} vk_keep_schedule_t;
+
+/* History remains leased until publication. Use the full canvas pitch
+ * for damage rectangles and compare with actual emitted RGB registers. */
+static SIXELSTATUS
+vk_keep_frame(sixel_palette_apply_run_request_t const *run,
+    sixel_wire_palette_view_t const *wire, void const *queries, int space)
+{
+    static sixel_vk_steps_t stage = SIXEL_VK_STEPS_INIT;
+    sixel_indexed_frame_t *image;
+    sixel_indexed_frame_description_t const *d;
+    sixel_delta_threshold_map_t const *map;
+    sixel_retained_read_view_t old;
+    vk_color_params_t p = {0};
+    vk_keep_schedule_t h = {0};
+    sixel_vk_io_t io[7];
+    uint32_t i, jobs, code;
+    size_t area;
+    SIXELSTATUS status;
+
+    image = run->result;
+    d = &image->description;
+    if (!run->delta.enabled || !run->baseline) {
+        memset(image->skip, SIXEL_INDEXED_PAINT, image->pixels);
+        return SIXEL_OK;
+    }
+    status = sixel_retained_read_get_view(run->baseline, &old);
+    if (status != SIXEL_OK) return status;
+    if (!old.sequence) {
+        memset(image->skip, SIXEL_INDEXED_PAINT, image->pixels);
+        return SIXEL_OK;
+    }
+    if (!old.rgb || !old.valid || d->plane_width < d->width ||
+            d->plane_height < d->height || d->origin_x < 0 ||
+            d->origin_y < 0 || d->origin_x > d->plane_width - d->width ||
+            d->origin_y > d->plane_height - d->height ||
+            old.description.width != d->plane_width ||
+            old.description.height != d->plane_height ||
+            old.rgb_stride != (size_t)d->plane_width * 3u ||
+            old.valid_stride != (size_t)d->plane_width ||
+            (size_t)d->plane_width > UINT32_MAX / 3u / d->plane_height ||
+            d->width > 0x03ffffff || d->height > 0x03ffffff ||
+            run->delta.threshold > 255u) return SIXEL_BAD_ARGUMENT;
+    area = (size_t)d->plane_width * d->plane_height;
+    p.width = d->width;
+    p.height = d->height;
+    p.space = space;
+    h.stride = d->plane_width;
+    h.origin = d->origin_y * h.stride + d->origin_x;
+    h.threshold = run->delta.threshold;
+    for (i = 0; i < wire->count; ++i)
+        memcpy(h.wire + 3u*i, wire->colors[i].emitted_rgb, 3);
+    for (i = 0; i < 256u; ++i)
+        p.decode[i] = sixel_color_decode_srgb((float)i / 255.0f);
+    map = &run->delta.selection;
+    if (map->columns) {
+        if (map->columns != 64 || map->rows != 64 || map->tiled < 1 ||
+                map->tiled > 3 || !map->words || map->word_count < 128 ||
+                map->width != d->width || map->height != d->height ||
+                (map->cell_thresholds && map->cell_threshold_count < 4096) ||
+                (map->tiled >= 2 && !map->cell_thresholds))
+            return SIXEL_BAD_ARGUMENT;
+        h.tiled = map->tiled;
+        memcpy(h.activity, map->words, sizeof(h.activity));
+        for (i = 0; i < 4096; ++i) {
+            code = map->cell_thresholds ? map->cell_thresholds[i] :
+                map->selected_threshold;
+            if (map->tiled == 1 &&
+                    !(map->words[i/32] & (1u << (i%32)))) code = h.threshold;
+            h.levels[i] = (unsigned char)code;
+        }
+    }
+    jobs = (uint32_t)image->pixels;
+    io[0] = (sixel_vk_io_t){&p, NULL, sizeof(p)};
+    io[1] = (sixel_vk_io_t){queries, NULL, jobs * 12u};
+    io[2] = (sixel_vk_io_t){NULL, image->skip, jobs};
+    io[3] = (sixel_vk_io_t){&h, NULL, sizeof(h)};
+    io[4] = (sixel_vk_io_t){old.rgb, NULL, area * 3u};
+    io[5] = (sixel_vk_io_t){old.valid, NULL, area};
+    io[6] = (sixel_vk_io_t){image->indexes, NULL, jobs};
+    return sixel_vk_run_steps(&stage, vk_color_source,
+        sizeof(vk_color_source) / sizeof(vk_color_source[0]),
+        "keep_frame", 1, io, 7, &jobs, 1);
+}
+
+SIXELSTATUS
+sixel_vulkan_float32_delta(sixel_dither_t *dither,
+    sixel_palette_apply_run_request_t const *run)
+{
+    sixel_gpu_palette_request_t r = {0};
+    sixel_frame_pixels_view_t input;
+    sixel_palette_float32_entries_view_t colors;
+    sixel_wire_palette_view_t wire;
+    sixel_lookup_policy_configuration_t lookup;
+    sixel_dither_policy_options_t options;
+    sixel_indexed_frame_t *image;
+    int method, point, space;
+    SIXELSTATUS status;
+
+    if (run->cancel && run->cancel(run->cancel_context))
+        return SIXEL_INTERRUPTED;
+    image = run->result;
+    status = sixel_frame_get_work_pixels(run->source, &input);
+    if (status != SIXEL_OK) return status;
+    status = dither->palette->vtbl->get_entries_float32(dither->palette,
+        &colors);
+    if (status != SIXEL_OK) return status;
+    status = sixel_wire_palette_get_view(image->description.palette, &wire);
+    if (status != SIXEL_OK) return status;
+    if (!input.pixels_float32 || input.width != image->description.width ||
+            input.height != image->description.height ||
+            !SIXEL_WORKFORMAT_IS_FLOAT32(input.pixelformat) ||
+            !wire.count || wire.count > 256 ||
+            wire.count != colors.entry_count ||
+            image->pixels > UINT32_MAX / 12u ||
+            (image->description.keycolor_reserved &&
+             image->description.keycolor != (int)wire.count - 1))
+        return SIXEL_BAD_ARGUMENT;
+    space = sixel_pixelformat_get_colorspace(input.pixelformat);
+    r.policy = SIXEL_GPU_POLICY_FORCE;
+    r.pixels = (unsigned char const *)input.pixels_float32;
+    r.width = input.width;
+    r.height = input.height;
+    r.pixelformat = input.pixelformat;
+    r.pixel_count = image->pixels;
+    r.palette_float = colors.entries;
+    r.palette_float_depth = colors.depth;
+    r.palette_float_size = colors.entries_size;
+    r.ncolors = (int)wire.count - !!image->description.keycolor_reserved;
+    r.lut_policy = dither->lut_policy;
+    status = sixel_dither_get_lookup_configuration(dither, r.pixelformat,
+        &lookup);
+    if (status != SIXEL_OK) return status;
+    sixel_gpu_palette_set_lookup_configuration(&r, &lookup);
+    r.dest = image->indexes;
+    r.allocator = dither->allocator;
+    r.method_for_diffuse = method = dither->method_for_diffuse;
+    r.method_for_scan = dither->method_for_scan;
+    sixel_dither_policy_capture_options(dither, &options);
+    r.fs_fp32_options = r.atkinson_fp32_options = &options;
+    r.jajuni_fp32_options = r.stucki_fp32_options = &options;
+    r.burkes_fp32_options = r.lso2_fp32_options = &options;
+    r.sierra1_fp32_options = r.sierra2_fp32_options = &options;
+    r.sierra3_fp32_options = r.bluenoise_fp32_options = &options;
+    r.bluenoise_gradient_map = dither->bluenoise_gradient_map;
+    r.bluenoise_gradient_map_size = dither->bluenoise_gradient_map_size;
+    r.bluenoise_gradient_width = dither->bluenoise_gradient_width;
+    r.bluenoise_gradient_height = dither->bluenoise_gradient_height;
+    r.positional_strength_override = method == SIXEL_DIFFUSE_A_DITHER ?
+        dither->a_dither_strength_override : dither->x_dither_strength_override;
+    r.positional_strength = method == SIXEL_DIFFUSE_A_DITHER ?
+        dither->a_dither_strength : dither->x_dither_strength;
+    point = method == SIXEL_DIFFUSE_A_DITHER ||
+        method == SIXEL_DIFFUSE_X_DITHER ||
+        method == SIXEL_DIFFUSE_BLUENOISE_DITHER;
+    /* Diffusion always compares its corrected target. Positional policies
+     * compare the original sample unless compare=query was requested. */
+    if (run->delta.enabled && method != SIXEL_DIFFUSE_NONE &&
+            (!point || run->delta.compare == SIXEL_DELTA_COMPARE_QUERY)) {
+        r.delta_queries = sixel_allocator_malloc(r.allocator,
+            image->pixels * 12u);
+        if (!r.delta_queries) return SIXEL_BAD_ALLOCATION;
+    }
+    status = sixel_gpu_palette_apply(&r);
+    if (status == SIXEL_OK)
+        status = vk_keep_frame(run, &wire, r.delta_queries ?
+            r.delta_queries : input.pixels_float32, space);
+    if (r.delta_queries) sixel_allocator_free(r.allocator, r.delta_queries);
+    if (status == SIXEL_OK && run->cancel && run->cancel(run->cancel_context))
+        status = SIXEL_INTERRUPTED;
+    if (status == SIXEL_OK) status = sixel_indexed_frame_publish_gpu(image);
+    if (status == SIXEL_OK) status = sixel_indexed_frame_complete(image);
+    if (status != SIXEL_OK) sixel_indexed_frame_fail(image);
+    else sixel_trace_topic_message("gpu_contract",
+        "LSXGPU2|consumer=delta|backend=vulkan|precision=float32"
+        "|space=%d|origin=%d,%d|tiled=%d", space, image->description.origin_x,
+        image->description.origin_y, run->delta.selection.tiled);
     return status;
 }
 #endif

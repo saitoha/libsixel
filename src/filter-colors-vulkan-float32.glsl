@@ -1,6 +1,6 @@
 #version 450
 /* SPDX-License-Identifier: MIT
- * vulkan-stages: convert_colors refresh_activity
+ * vulkan-stages: convert_colors refresh_activity keep_frame
  */
 #extension GL_EXT_shader_8bit_storage : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int8 : require
@@ -239,4 +239,75 @@ void refresh_activity()
             if (active_tile(32u * gid + i)) mask |= 1u << i;
         bits[gid] = mask;
     }
+}
+
+/* The retained history is in emitted gamma byte codes, independent of
+ * the search space. Partial images use their canvas origin for history
+ * and frame-local coordinates for the refresh schedule. */
+layout(std430, binding = 2) writeonly buffer Skip { uint8_t skip[]; };
+layout(std430, binding = 3) readonly buffer Schedule {
+    uint stride, origin, threshold, tiled;
+    uint activity[128];
+    uint8_t levels[4096];
+    uint8_t wire[768];
+};
+layout(std430, binding = 4) readonly buffer History { uint8_t history[]; };
+layout(std430, binding = 5) readonly buffer Validity { uint8_t valid[]; };
+layout(std430, binding = 6) readonly buffer Indexes { uint8_t index[]; };
+
+uint limit_at(uint x, uint y, dvec3 gap)
+{
+    if (tiled == 0u) return threshold;
+    uint code = uint(levels[(y & 63u)*64u+(x & 63u)]);
+    if (tiled == 1u || code == 255u) return min(code, threshold);
+    uint flags = code & 192u;
+    code &= 63u;
+    uint cell = (((y+1u)*64u-1u)/height)*64u+((x+1u)*64u-1u)/width;
+    if ((activity[cell/32u] & (1u << (cell & 31u))) != 0u) {
+        if ((flags & 128u) != 0u) code = 8u;
+        if ((flags & 64u) != 0u && (tiled == 2u ||
+                abs(dot(gap,dvec3(54,183,19))) <= 1024.0LF/255.0LF))
+            code = 16u;
+    }
+    return min(code,threshold);
+}
+
+dvec3 work_code(uvec3 code)
+{
+    return forward_color(dvec3(decode[code.x],decode[code.y],decode[code.z]));
+}
+
+void keep_frame()
+{
+    uint i = index1d();
+    if (i >= width*height) return;
+    skip[i] = uint8_t(0);
+    uint x = i % width, y = i / width;
+    uint pos = origin + y*stride + x;
+    if (uint(valid[pos]) == 0u) return;
+    uint a = 3u*i, b = 3u*pos, j = 3u*uint(index[i]);
+    uvec3 old = uvec3(history[b],history[b+1],history[b+2]);
+    uvec3 paint = uvec3(wire[j],wire[j+1],wire[j+2]);
+    dvec3 q = dvec3(src[a],src[a+1],src[a+2]);
+    dvec3 gamma = q;
+    if (space != 0u) {
+        dvec3 v = to_linear(q);
+        gamma = dvec3(encode(v.x),encode(v.y),encode(v.z));
+    }
+    dvec3 gap = gamma - dvec3(vec3(old)/255.0);
+    uint limit = limit_at(x,y,gap);
+    if (all(lessThanEqual(abs(gap), dvec3(double(limit)/255.0LF)))) {
+        skip[i] = uint8_t(any(notEqual(gap, dvec3(0))) ? 3 : 1);
+        return;
+    }
+    /* Keep on a distance tie. A named workspace requires agreement
+     * in both the emitted colors and the original working geometry. */
+    dvec3 diff = gamma - dvec3(vec3(paint)/255.0);
+    if (dot(gap,gap) > dot(diff,diff)) return;
+    if (space != 0u) {
+        gap = q - work_code(old);
+        diff = q - work_code(paint);
+        if (dot(gap,gap) > dot(diff,diff)) return;
+    }
+    skip[i] = uint8_t(1);
 }

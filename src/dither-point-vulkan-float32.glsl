@@ -19,7 +19,7 @@ layout(std430, binding = 2) readonly buffer Params {
     uint policy, edge, refine, dist2;
     uint seeds[256], links[256], extended;
     float chroma, scale;
-    uint luma, keyColor;
+    uint luma, keyColor, queries;
     uint omissions[];
 };
 layout(std430, binding = 3) buffer Result { uint indexes[]; };
@@ -499,6 +499,9 @@ void nearest(uint id, vec3 shift)
     uint p = id * 3u;
     vec3 rgb = vec3(pixels[p], pixels[p + 1u], pixels[p + 2u]);
     precise vec3 query = rgb + shift;
+    if (queries != 0u)
+        for (uint c = 0; c < 3; ++c)
+            indexes[count + 3u*id + c] = floatBitsToUint(query[c]);
     if (policy == edt && edtInside(query)) {
         indexes[id] = edtQuery(query);
         return;
@@ -744,7 +747,14 @@ void diffuse()
      * whole frame instead of repairing one index after propagation. */
     if (isinf(minimum)) atomicOr(indexes[count], 1u);
     vec3 e = isinf(minimum) ? vec3(0.0) : q - colorAt(best);
-    if (second) indexes[id] = best;
+    if (second) {
+        indexes[id] = best;
+        /* Only the final cycle owns the comparison plane. The preceding
+         * status word is shared by every phase. */
+        if (queries != 0u)
+            for (uint c = 0; c < 3; ++c)
+                indexes[count + 1u + p + c] = floatBitsToUint(q[c]);
+    }
     for (uint c = 0u; c < 3u; ++c) {
         if (second || step == 0u) a[p + c] = e[c];
         else b[p + c] = e[c];

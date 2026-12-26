@@ -2,7 +2,14 @@
 #ifndef LIBSIXEL_FILTER_COLORS_VULKAN_FLOAT32_H
 #define LIBSIXEL_FILTER_COLORS_VULKAN_FLOAT32_H
 #include <stdint.h>
-#include <sixel.h>
+#include <6cells.h>
+
+SIXEL_INTERNAL_API int
+sixel_vulkan_float32_delta_available(void);
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_vulkan_float32_delta(sixel_dither_t *dither,
+    sixel_palette_apply_run_request_t const *run);
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_filter_colors_vulkan_float32(void const *input, float *output,

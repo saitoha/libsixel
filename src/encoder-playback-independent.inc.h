@@ -746,6 +746,21 @@ sixel_encoder_frame_pipeline_run_deferred(
         !(encoder->clipwidth > 0 && encoder->clipheight > 0) &&
         encoder->pixelwidth < 0 && encoder->pixelheight < 0 &&
         encoder->percentwidth < 0 && encoder->percentheight < 0;
+#elif defined(HAVE_VULKAN)
+    /* RGB888 capture is promoted by the workspace filter. The indexed
+     * controller resolves native lookup and history in presentation order. */
+    native_workspace = encoder->sixdelta_enabled &&
+        sixel_encoder_vulkan_fp32_apply(encoder);
+    float32 = native_workspace &&
+        pipeline->policy.options.palette == SIXEL_THREADING_PALETTE_FRAME &&
+        encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
+        !encoder->presentation && !encoder->progressive_context &&
+        !encoder->fdrcs &&
+        sixel_encoder_resolve_transparent_policy(encoder) !=
+            SIXEL_ALPHA_POLICY_CLEAR &&
+        !(encoder->clipwidth > 0 && encoder->clipheight > 0) &&
+        encoder->pixelwidth < 0 && encoder->pixelheight < 0 &&
+        encoder->percentwidth < 0 && encoder->percentheight < 0;
 #endif
     if (pipeline->playback == NULL || pipeline->playback->capacity < 2 ||
             pipeline->output == NULL ||

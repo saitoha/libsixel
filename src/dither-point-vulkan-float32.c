@@ -30,7 +30,7 @@ typedef struct {
     uint32_t policy, edge, refine, dist2;
     uint32_t seeds[256], links[256], extended;
     float chroma, scale;
-    uint32_t luma, key;
+    uint32_t luma, key, queries;
 } vk_point_params_t;
 
 typedef struct {
@@ -477,6 +477,11 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
         sizes[POINT_DIFFUSION] = sizeof(*diffusion);
         sizes[POINT_A] = sizes[POINT_B] = sizes[POINT_PIXELS];
     }
+    if (params->queries) {
+        if (sizes[POINT_PIXELS] > SIZE_MAX - sizes[POINT_RESULT])
+            return SIXEL_FEATURE_ERROR;
+        sizes[POINT_RESULT] += sizes[POINT_PIXELS];
+    }
     if (blue) {
         sizes[POINT_BLUE] = sizeof(blue->table) +
             ((blue->table.size + 3u) & ~3u);
@@ -570,7 +575,7 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
         tiles = ((params->width + 63u) / 64u) *
             ((params->count / params->width + 63u) / 64u);
         vkCmdFillBuffer(command, bound[POINT_RESULT]->buffer,
-            sizes[POINT_RESULT] - sizeof(uint32_t), sizeof(uint32_t), 0);
+            params->count * sizeof(uint32_t), sizeof(uint32_t), 0);
     }
     for (step = 0; step <= (diffusion ? 8u : 0u); ++step) {
         sixel_vk_compute_barrier(command);
@@ -612,6 +617,7 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     params.colors = (uint32_t)colors;
     params.width = width;
     params.strength = strength;
+    params.queries = frame && frame->delta_queries;
     params.key = frame && frame->transparent_mask ?
         (uint32_t)frame->transparent_keycolor : 256u;
     status = vk_lookup_prepare(&plan, &params, frame, palette);
@@ -645,6 +651,9 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
         status = SIXEL_BAD_INPUT;
         goto done;
     }
+    if (params.queries)
+        memcpy(frame->delta_queries, indexes + count + (diffusion != NULL),
+            count * 3u * sizeof(float));
     rechecks = 0;
     for (i = 0; i < params.count; ++i) {
         if (indexes[i] < params.colors ||
