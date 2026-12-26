@@ -10,6 +10,8 @@ The serial path uses [ordinary band columns](../decoder/pipeline/README.md#ordin
 
 The default span lengths are nearly equal. `SIXEL_PARALLEL_SKEW` can bias the distribution by up to 20 percent so later workers receive systematically more or less input. Thread count is capped by payload length; a payload cannot have more non-empty initial spans than bytes.
 
+The budget is a ceiling, not a quota. An ordinary image also limits its workers to one plus one per 128 KiB of body and one per 512 Ki pixels of raster, but never to fewer than four. Below those shares, waking another worker costs more CPU time than its share saves in wall time. Undithering does more work per pixel and keeps the whole budget. So does a body with data after an early terminator, whose legacy result depends on the worker count.
+
 ## Parallel direct path
 
 The ordinary parallel path parses every owned band once into private column words:
@@ -42,7 +44,7 @@ An arbitrary split advances to the next `-` boundary unless it already follows o
 
 Column storage grows locally and never retains relative rows beyond the raster height. Even a tiny trusted raster with a very large encoded paint extent keeps bounded storage; the parser still tracks outside paint. Absolute clipping is applied after prefix resolution. Gather uses the shared serial materializer with a worker-local column source, preserves initialized unpainted pixels, fills paint coverage and resolves RGBA through the established palette. It does not interpret the input again.
 
-When a Metal decoder may parse a kept band-column block on the device, that attempt runs before the workers are split, and a declined body continues on this path; the [band-column output](../decoder/pipeline/README.md#band-column-output) owns its conditions. Palette definitions within the body, registers above 255, raster resets and unsafe numeric controls select serial fallback. Parse or allocation failure discards private columns before any shared write. All gather workers wait at a release barrier: partial worker creation aborts and joins the already-created workers while the output remains untouched. After release, gather performs no allocation or fallible parsing.
+When a Metal decoder may parse a kept band-column block on the device, that attempt runs before the workers are split, and a declined body continues on this path; the [band-column output](../decoder/pipeline/README.md#band-column-output) owns its conditions. Palette definitions within the body, registers above 255, raster resets and unsafe numeric controls select serial fallback. Parse or allocation failure discards private columns before any shared write. All gather workers wait at a release barrier: partial worker creation aborts and joins the already-created workers while the output remains untouched. The last worker to arrive opens the barrier, because its arrival proves that every launch succeeded. After release, gather performs no allocation or fallible parsing.
 
 ## Why a PNG phase appears
 
@@ -190,7 +192,7 @@ The ordinary timeline records paired starts and finishes for both parse and gath
 
 ## Workers kept by a decoder object
 
-A decode through a decoder object (`sixel_decoder_decode_mapped()`, `sixel_decoder_decode_pixels()`, `sixel_decoder_decode_body_mapped()` and the file decode) runs its parse, gather and undither workers on threads the object keeps between calls. The object starts with none; a parallel decode adds threads up to its worker count, and later decodes hand those threads new jobs through a condition variable instead of creating and joining threads for each image. A video player that decodes every frame through one object therefore stops paying thread creation per frame. Destroying the object joins the kept threads.
+A decode through a decoder object (`sixel_decoder_decode_mapped()`, `sixel_decoder_decode_pixels()`, `sixel_decoder_decode_body_mapped()` and the file decode) runs its parse, gather and undither workers on threads the object keeps between calls. The object starts with none; a parallel decode adds threads up to its worker count, and later decodes hand those threads new jobs instead of creating and joining threads for each image. Each thread sleeps on its own condition variable, so a job wakes only the thread that runs it. A video player that decodes every frame through one object therefore stops paying thread creation per frame. Destroying the object joins the kept threads.
 
 Only one decode at a time owns the kept set. A second decode that overlaps it on the same object, and every decode through the object-free `sixel_decode_pixels*()` calls, creates and joins its own threads as before. Each worker index keeps its own thread, so the gather barrier still sees every worker running at once. A launch failure joins the jobs already handed out, and the serial fallback leaves the set idle for the next call.
 
@@ -211,5 +213,6 @@ The checked-in timeline and two-size comparison are single diagnostic observatio
 | DTH-05 | Partial parse-worker creation joins started workers and returns a clean serial fallback. | [tests/decoder/parser/0112_parallel_parse_create_failure.t](../../tests/decoder/parser/0112_parallel_parse_create_failure.t) |
 | DTH-06 | Embedded ST followed by trailing data preserves legacy absolute offsets and overlap fallback at each tested worker budget. | [tests/decoder/parser/0113_parallel_early_st_compatibility.t](../../tests/decoder/parser/0113_parallel_early_st_compatibility.t) |
 | DTH-07 | A decoder object keeps its decode workers across calls without growing the set, matches per-call threads through the stream and bare-body entries, and stays reusable after overlapping decodes and a gather launch failure. | [tests/decoder/parser/0124_resident_workers.t](../../tests/decoder/parser/0124_resident_workers.t) |
+| DTH-08 | A budget above the useful worker count wakes only the bounded crew, a smaller budget is used as given, and both decode to the serial pixels. | [tests/decoder/parser/0128_useful_workers.t](../../tests/decoder/parser/0128_useful_workers.t) |
 
 The [decoder suite](../../tests/decoder/parser) also covers sparse bands, converging spans, palette redefinitions and partial worker creation; the [CLI suite](../../tests/cli/sixel2png) checks paired timeline spans and the all-ready gather barrier. Timing observations depend on the host and are not correctness assertions.

@@ -1318,7 +1318,13 @@ sixel_decoder_parallel_direct_worker(void *arg)
         }
         sixel_mutex_lock(&chain->mutex);
         chain->paint_ready += 1;
-        sixel_cond_broadcast(&chain->cond);
+        /* Every launch has succeeded once the last worker arrives, so that
+         * worker opens the barrier with the only wakeup of the round. */
+        if (chain->paint_ready == chain->thread_count &&
+                !chain->abort_requested) {
+            chain->paint_released = 1;
+            sixel_cond_broadcast(&chain->cond);
+        }
         while (!chain->paint_released && !chain->abort_requested) {
             sixel_cond_wait(&chain->cond, &chain->mutex);
         }
@@ -2406,7 +2412,11 @@ sixel_decoder_parallel_prepare_undither(
 #endif
 
 #if SIXEL_ENABLE_THREADS
+/* One side waits at a time: the worker while the slot is idle, the joining
+ * caller while its job is pending. One condition serves both directions and
+ * a state change never wakes the other workers of the set. */
 typedef struct sixel_decoder_resident_slot {
+    sixel_cond_t changed;
     sixel_thread_t thread;
     struct sixel_decoder_resident *owner;
     sixel_thread_fn fn;
@@ -2417,8 +2427,6 @@ typedef struct sixel_decoder_resident_slot {
 
 struct sixel_decoder_resident {
     sixel_mutex_t mutex;
-    sixel_cond_t wake;
-    sixel_cond_t done;
     sixel_decoder_resident_slot_t **slots;
     int count;
     int capacity;
@@ -2439,7 +2447,7 @@ sixel_decoder_resident_main(void *arg)
     sixel_mutex_lock(&resident->mutex);
     for (;;) {
         while (!slot->pending && !slot->stop) {
-            sixel_cond_wait(&resident->wake, &resident->mutex);
+            sixel_cond_wait(&slot->changed, &resident->mutex);
         }
         if (!slot->pending) {
             break;
@@ -2450,7 +2458,7 @@ sixel_decoder_resident_main(void *arg)
         (void)fn(job);
         sixel_mutex_lock(&resident->mutex);
         slot->pending = 0;
-        sixel_cond_broadcast(&resident->done);
+        sixel_cond_signal(&slot->changed);
     }
     sixel_mutex_unlock(&resident->mutex);
     return 0;
@@ -2470,17 +2478,6 @@ sixel_decoder_resident_new(sixel_decoder_resident_t **resident)
         free(created);
         return SIXEL_RUNTIME_ERROR;
     }
-    if (sixel_cond_init(&created->wake) != 0) {
-        sixel_mutex_destroy(&created->mutex);
-        free(created);
-        return SIXEL_RUNTIME_ERROR;
-    }
-    if (sixel_cond_init(&created->done) != 0) {
-        sixel_cond_destroy(&created->wake);
-        sixel_mutex_destroy(&created->mutex);
-        free(created);
-        return SIXEL_RUNTIME_ERROR;
-    }
     *resident = created;
     return SIXEL_OK;
 }
@@ -2496,16 +2493,15 @@ sixel_decoder_resident_destroy(sixel_decoder_resident_t *resident)
     sixel_mutex_lock(&resident->mutex);
     for (i = 0; i < resident->count; ++i) {
         resident->slots[i]->stop = 1;
+        sixel_cond_signal(&resident->slots[i]->changed);
     }
-    sixel_cond_broadcast(&resident->wake);
     sixel_mutex_unlock(&resident->mutex);
     for (i = 0; i < resident->count; ++i) {
         sixel_thread_join(&resident->slots[i]->thread);
+        sixel_cond_destroy(&resident->slots[i]->changed);
         free(resident->slots[i]);
     }
     free(resident->slots);
-    sixel_cond_destroy(&resident->done);
-    sixel_cond_destroy(&resident->wake);
     sixel_mutex_destroy(&resident->mutex);
     free(resident);
 }
@@ -2593,10 +2589,16 @@ sixel_decoder_parallel_spawn(sixel_decoder_resident_t *resident,
             sixel_mutex_unlock(&resident->mutex);
             return SIXEL_BAD_ALLOCATION;
         }
+        if (sixel_cond_init(&slot->changed) != 0) {
+            free(slot);
+            sixel_mutex_unlock(&resident->mutex);
+            return SIXEL_RUNTIME_ERROR;
+        }
         slot->owner = resident;
         status = sixel_thread_create(&slot->thread,
                                      sixel_decoder_resident_main, slot);
         if (SIXEL_FAILED(status)) {
+            sixel_cond_destroy(&slot->changed);
             free(slot);
             sixel_mutex_unlock(&resident->mutex);
             return status;
@@ -2607,8 +2609,9 @@ sixel_decoder_parallel_spawn(sixel_decoder_resident_t *resident,
     slot->fn = fn;
     slot->arg = arg;
     slot->pending = 1;
-    sixel_cond_broadcast(&resident->wake);
     sixel_mutex_unlock(&resident->mutex);
+    /* Signal after unlocking so the worker does not wake into a held lock. */
+    sixel_cond_signal(&slot->changed);
     return SIXEL_OK;
 }
 
@@ -2625,7 +2628,7 @@ sixel_decoder_parallel_join(sixel_decoder_resident_t *resident,
     sixel_mutex_lock(&resident->mutex);
     slot = resident->slots[index];
     while (slot->pending) {
-        sixel_cond_wait(&resident->done, &resident->mutex);
+        sixel_cond_wait(&slot->changed, &resident->mutex);
     }
     sixel_mutex_unlock(&resident->mutex);
 }
@@ -2650,6 +2653,48 @@ sixel_decoder_resident_threads(sixel_decoder_resident_t *resident)
     return 0;
 }
 #endif  /* SIXEL_ENABLE_THREADS */
+
+/* Waking a worker costs more than it saves once its share is small. Parsing
+ * grows with the body and gather with the raster, so bound the crew by both.
+ * The thread policy stays a ceiling; it never asks for idle workers. */
+SIXEL_INTERNAL_API int
+sixel_decoder_parallel_useful_workers(int payload_len, int width, int height)
+{
+    size_t workers;
+
+    if (payload_len < 0 || width <= 0 || height <= 0) {
+        return SIXEL_DECODER_PARALLEL_MIN_CREW;
+    }
+    workers = 1u + (size_t)payload_len / SIXEL_DECODER_PARALLEL_BODY_SHARE +
+        (size_t)width * (size_t)height / SIXEL_DECODER_PARALLEL_PIXEL_SHARE;
+    if (workers < SIXEL_DECODER_PARALLEL_MIN_CREW) {
+        return SIXEL_DECODER_PARALLEL_MIN_CREW;
+    }
+    return workers > INT_MAX ? INT_MAX : (int)workers;
+}
+
+#if SIXEL_ENABLE_THREADS
+/* Report a terminator other than the closing one. */
+static int
+sixel_decoder_parallel_ends_early(unsigned char const *body, int length)
+{
+    unsigned int found;
+    int i;
+
+    if (length >= 2 && body[length - 2] == 0x1b && body[length - 1] == '\\') {
+        length -= 2;
+    } else if (length >= 1 && body[length - 1] == 0x9c) {
+        length -= 1;
+    }
+    found = 0u;
+    for (i = 0; i < length; ++i) {
+        /* CAN, SUB and ESC, with the unused code between them, or C1 ST. */
+        found |= (unsigned int)((unsigned char)(body[i] - 0x18u) < 4u) |
+                 (unsigned int)(body[i] == 0x9cu);
+    }
+    return found != 0u;
+}
+#endif
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_decoder_parallel_request_start(int direct_mode,
@@ -2797,6 +2842,17 @@ sixel_decoder_parallel_request_start(int direct_mode,
     }
     if (threads > payload_len) {
         threads = payload_len;
+    }
+    /* Undithering does far more work per pixel, so it keeps the budget. */
+    if (undither == NULL || !undither->enabled) {
+        i = sixel_decoder_parallel_useful_workers(payload_len, image->width,
+                                                  image->height);
+        /* Data after an early terminator parses differently at each worker
+         * count. Such malformed input keeps the count it always had. */
+        if (threads > i && !sixel_decoder_parallel_ends_early(
+                input + payload_start, payload_len)) {
+            threads = i;
+        }
     }
     if (threads < 2) {
         status = SIXEL_FALSE;
@@ -3040,19 +3096,6 @@ sixel_decoder_parallel_request_start(int direct_mode,
                     break;
                 }
                 created += 1;
-            }
-
-            if (!parallel_failed && created == threads) {
-                sixel_mutex_lock(&chain.mutex);
-                while (chain.paint_ready < threads &&
-                        !chain.abort_requested) {
-                    sixel_cond_wait(&chain.cond, &chain.mutex);
-                }
-                if (!chain.abort_requested) {
-                    chain.paint_released = 1;
-                    sixel_cond_broadcast(&chain.cond);
-                }
-                sixel_mutex_unlock(&chain.mutex);
             }
 
             for (i = 0; i < created; ++i) {

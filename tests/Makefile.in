@@ -469,6 +469,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	decoder/parser/0124_resident_workers.c \
 	decoder/parser/0126_band_columns.c \
 	decoder/parser/0127_unpainted_groups.c \
+	decoder/parser/0128_useful_workers.c \
 	decoder/aspect/0007_successive_head_aspect.c \
 	decoder/aspect/0008_first_late_aspect.c \
 	decoder/aspect/0012_trusted_clipping.c \
@@ -1965,6 +1966,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	decoder/parser/test_runner-0124_resident_workers.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	decoder/parser/test_runner-0126_band_columns.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	decoder/parser/test_runner-0127_unpainted_groups.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	decoder/parser/test_runner-0128_useful_workers.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	decoder/aspect/test_runner-0007_successive_head_aspect.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	decoder/aspect/test_runner-0008_first_late_aspect.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	decoder/aspect/test_runner-0012_trusted_clipping.$(OBJEXT) \
@@ -4932,6 +4934,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	decoder/parser/$(DEPDIR)/test_runner-0124_resident_workers.Po \
 	decoder/parser/$(DEPDIR)/test_runner-0126_band_columns.Po \
 	decoder/parser/$(DEPDIR)/test_runner-0127_unpainted_groups.Po \
+	decoder/parser/$(DEPDIR)/test_runner-0128_useful_workers.Po \
 	decoder/raster/$(DEPDIR)/test_runner-0003_gpu_dequant_threshold_strtoul.Po \
 	decoder/sequence/$(DEPDIR)/test_runner-0002_failed_clear_preserves_canvas.Po \
 	delta/commit/$(DEPDIR)/test_runner-0001_delta_fixed_mask_failure.Po \
@@ -8791,6 +8794,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0124_RESIDENT_WORKERS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0126_BAND_COLUMNS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0127_UNPAINTED_GROUPS \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0128_USEFUL_WORKERS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0001_INTEGER_ROWS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0002_UNIT_ROWS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0003_ABSENT_RASTER \
@@ -12401,6 +12405,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    decoder/parser/0124_resident_workers.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    decoder/parser/0126_band_columns.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    decoder/parser/0127_unpainted_groups.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    decoder/parser/0128_useful_workers.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    decoder/aspect/0007_successive_head_aspect.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    decoder/aspect/0008_first_late_aspect.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    decoder/aspect/0012_trusted_clipping.c \
@@ -21749,6 +21754,9 @@ decoder/parser/test_runner-0126_band_columns.$(OBJEXT):  \
 decoder/parser/test_runner-0127_unpainted_groups.$(OBJEXT):  \
 	decoder/parser/$(am__dirstamp) \
 	decoder/parser/$(DEPDIR)/$(am__dirstamp)
+decoder/parser/test_runner-0128_useful_workers.$(OBJEXT):  \
+	decoder/parser/$(am__dirstamp) \
+	decoder/parser/$(DEPDIR)/$(am__dirstamp)
 decoder/aspect/$(am__dirstamp):
 	@$(MKDIR_P) decoder/aspect
 	@: >>decoder/aspect/$(am__dirstamp)
@@ -28840,6 +28848,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@decoder/parser/$(DEPDIR)/test_runner-0124_resident_workers.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@decoder/parser/$(DEPDIR)/test_runner-0126_band_columns.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@decoder/parser/$(DEPDIR)/test_runner-0127_unpainted_groups.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@decoder/parser/$(DEPDIR)/test_runner-0128_useful_workers.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@decoder/raster/$(DEPDIR)/test_runner-0003_gpu_dequant_threshold_strtoul.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@decoder/sequence/$(DEPDIR)/test_runner-0002_failed_clear_preserves_canvas.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@delta/commit/$(DEPDIR)/test_runner-0001_delta_fixed_mask_failure.Po@am__quote@ # am--include-marker
@@ -34111,6 +34120,20 @@ decoder/parser/test_runner-0127_unpainted_groups.obj: decoder/parser/0127_unpain
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='decoder/parser/0127_unpainted_groups.c' object='decoder/parser/test_runner-0127_unpainted_groups.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o decoder/parser/test_runner-0127_unpainted_groups.obj `if test -f 'decoder/parser/0127_unpainted_groups.c'; then $(CYGPATH_W) 'decoder/parser/0127_unpainted_groups.c'; else $(CYGPATH_W) '$(srcdir)/decoder/parser/0127_unpainted_groups.c'; fi`
+
+decoder/parser/test_runner-0128_useful_workers.o: decoder/parser/0128_useful_workers.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT decoder/parser/test_runner-0128_useful_workers.o -MD -MP -MF decoder/parser/$(DEPDIR)/test_runner-0128_useful_workers.Tpo -c -o decoder/parser/test_runner-0128_useful_workers.o `test -f 'decoder/parser/0128_useful_workers.c' || echo '$(srcdir)/'`decoder/parser/0128_useful_workers.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) decoder/parser/$(DEPDIR)/test_runner-0128_useful_workers.Tpo decoder/parser/$(DEPDIR)/test_runner-0128_useful_workers.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='decoder/parser/0128_useful_workers.c' object='decoder/parser/test_runner-0128_useful_workers.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o decoder/parser/test_runner-0128_useful_workers.o `test -f 'decoder/parser/0128_useful_workers.c' || echo '$(srcdir)/'`decoder/parser/0128_useful_workers.c
+
+decoder/parser/test_runner-0128_useful_workers.obj: decoder/parser/0128_useful_workers.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT decoder/parser/test_runner-0128_useful_workers.obj -MD -MP -MF decoder/parser/$(DEPDIR)/test_runner-0128_useful_workers.Tpo -c -o decoder/parser/test_runner-0128_useful_workers.obj `if test -f 'decoder/parser/0128_useful_workers.c'; then $(CYGPATH_W) 'decoder/parser/0128_useful_workers.c'; else $(CYGPATH_W) '$(srcdir)/decoder/parser/0128_useful_workers.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) decoder/parser/$(DEPDIR)/test_runner-0128_useful_workers.Tpo decoder/parser/$(DEPDIR)/test_runner-0128_useful_workers.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='decoder/parser/0128_useful_workers.c' object='decoder/parser/test_runner-0128_useful_workers.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o decoder/parser/test_runner-0128_useful_workers.obj `if test -f 'decoder/parser/0128_useful_workers.c'; then $(CYGPATH_W) 'decoder/parser/0128_useful_workers.c'; else $(CYGPATH_W) '$(srcdir)/decoder/parser/0128_useful_workers.c'; fi`
 
 decoder/aspect/test_runner-0007_successive_head_aspect.o: decoder/aspect/0007_successive_head_aspect.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT decoder/aspect/test_runner-0007_successive_head_aspect.o -MD -MP -MF decoder/aspect/$(DEPDIR)/test_runner-0007_successive_head_aspect.Tpo -c -o decoder/aspect/test_runner-0007_successive_head_aspect.o `test -f 'decoder/aspect/0007_successive_head_aspect.c' || echo '$(srcdir)/'`decoder/aspect/0007_successive_head_aspect.c

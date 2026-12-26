@@ -55,6 +55,17 @@ SIXEL_INTERNAL_API int
 sixel_decoder_parallel_resolve_threads(void);
 
 /*
+ * Upper bound on the workers an ordinary decode can keep busy.  One worker
+ * per body or pixel share, but never fewer than the minimum crew, matches
+ * the wall time of a larger crew at a lower wakeup cost.
+ */
+#define SIXEL_DECODER_PARALLEL_MIN_CREW 4
+#define SIXEL_DECODER_PARALLEL_BODY_SHARE (128u * 1024u)
+#define SIXEL_DECODER_PARALLEL_PIXEL_SHARE (512u * 1024u)
+SIXEL_INTERNAL_API int
+sixel_decoder_parallel_useful_workers(int payload_len, int width, int height);
+
+/*
  * Workers a decoder object keeps between decodes.  A parallel decode started
  * under an object scope that offers the set runs its parse and gather workers
  * on these threads instead of creating and joining threads per image.  The

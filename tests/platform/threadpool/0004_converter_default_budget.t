@@ -67,12 +67,20 @@ case "${trace}" in *"threading: mode=greedy budget=1 "*) true ;; *) false ;; esa
 }
 
 # Inspect actual parser starts: the default decoder has no planner summary.
-# The fixture has enough payload for every ordinary host's logical CPUs.
+# The raster is large enough to keep every ordinary host's CPUs busy; a small
+# one would use a smaller crew than the budget allows.
 test -d "${ARTIFACT_LOCAL_DIR}" || mkdir -p "${ARTIFACT_LOCAL_DIR}"
 timeline="${ARTIFACT_LOCAL_DIR}/0004-default-decode-$$.jsonl"
+large="${ARTIFACT_LOCAL_DIR}/0004-large-raster-$$.six"
+{
+    printf '\033Pq"1;1;8192;4096#1;2;100;0;0'
+    printf '#1!4096~#1!2048~#1!1024~-#1!4096~#1!2048~#1!1024~-'
+    printf '#1!4096~#1!2048~#1!1024~-#1!4096~#1!2048~#1!1024~-'
+    printf '\033\134'
+} > "${large}"
 SIXEL_DECODER_THREADING_POLICY='' SIXEL_DECODER_THREADING_GLOBAL_BUDGET='' \
     ${SIXEL_RUNTIME-} "${SIXEL2PNG_PATH}" -J "${timeline}" \
-    -i "${TOP_SRCDIR}/tests/data/inputs/snake_64.six" -o /dev/null || {
+    -i "${large}" -o /dev/null || {
     printf '\n%s\n' "not ok 1 - default decoder failed"
     exit 0
 }
