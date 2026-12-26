@@ -47,7 +47,8 @@ table=
 
 # Compile one composed text and append its embedded form.
 emit() {
-    "$glslc" -O --target-env=vulkan1.2 -fshader-stage=compute \
+    # The standalone fixed-point scaler also runs on Vulkan 1.0.
+    "$glslc" -O --target-env="${1:-vulkan1.2}" -fshader-stage=compute \
         "$work/text.comp" -o "$work/text.spv"
     # cksum emits exactly the CRC and byte count for standard input.
     # shellcheck disable=SC2046
@@ -82,7 +83,10 @@ emit() {
                     fi
                     printf '\nvoid main()\n{\n    %s();\n}\n' "$entry"
                 } > "$work/text.comp"
-                emit
+                case "$entry" in
+                    ycbcr_rgb8_fixed) emit vulkan1.0 ;;
+                    *) emit ;;
+                esac
             done
             continue
         fi

@@ -1001,7 +1001,11 @@ sixel_vk_compile_text(sixel_vk_runtime_t *runtime, char const *name,
         goto end;
     }
     shaderc_compile_options_set_target_env(options,
-        shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_2);
+        shaderc_target_env_vulkan,
+        /* Match the standalone scaler's minimum instance version and
+         * the precompiled target in gen-vulkan-programs.sh. */
+        strcmp(name, "ycbcr_rgb8_fixed") == 0 ?
+            shaderc_env_version_vulkan_1_0 : shaderc_env_version_vulkan_1_2);
     shaderc_compile_options_set_optimization_level(options,
         shaderc_optimization_level_performance);
     result = shaderc_compile_into_spv(compiler, text, length,
