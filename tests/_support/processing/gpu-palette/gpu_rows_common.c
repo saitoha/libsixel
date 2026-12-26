@@ -55,7 +55,10 @@ gpu_rows_open(gpu_rows_fixture_t *f, int kind)
                 f->device->vtbl->program_format(f->device))) {
         return 77;
     }
-    if (status != SIXEL_OK || !gpu_component_open(&f->component, kind)) {
+    if (status != SIXEL_OK) return 1;
+    if (kind == 9) {
+        if (!gpu_component_select(&f->component, kind, f->device)) return 1;
+    } else if (!gpu_component_open(&f->component, kind)) {
         return 1;
     }
     f->component.request.allow_batch = 1;

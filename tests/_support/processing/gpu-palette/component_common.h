@@ -17,6 +17,10 @@ typedef struct gpu_component_fixture {
     sixel_gpu_device_interface_t other_device;
 } gpu_component_fixture_t;
 
+/* Select without preparing a mock point plan. Vulkan blockcull only
+ * accepts batches and must see the actual device format at selection. */
+int gpu_component_select(gpu_component_fixture_t *, int,
+    sixel_gpu_device_interface_t *);
 int gpu_component_open(gpu_component_fixture_t *, int);
 void gpu_component_close(gpu_component_fixture_t *);
 int gpu_component_set_palette(gpu_component_fixture_t *, unsigned char);
