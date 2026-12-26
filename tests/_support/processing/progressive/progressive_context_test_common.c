@@ -1469,6 +1469,7 @@ test_progressive_gpu_context_case(int mode)
     int interrupted;
     int expected_backend;
     int float32;
+    int gpu_scan, gpu_lookup;
     int ok;
     SIXELSTATUS status;
 
@@ -1563,8 +1564,14 @@ test_progressive_gpu_context_case(int mode)
         expected_backend = (mode == 177 && pass) ||
             (mode == 178 && !pass) ? SIXEL_PROGRESSIVE_BACKEND_CPU
             : CONTEXT_TEST_BACKEND;
+        gpu_scan = gpu_lookup = 0;
         for (calls = 0; calls < 10000; ++calls) {
             status = sixel_progressive_step(context, &budget, output, &stats);
+            /* The public backend identifies either stage. Track both
+             * across yields so an FP32 scan or lookup fallback is visible. */
+            if (context->selection && context->selection->gpu_used)
+                gpu_scan = 1;
+            if (context->application.gpu_used) gpu_lookup = 1;
             if (mode == 179 && SIXEL_FAILED(status)) break;
             CONTEXT_REQUIRE(status == SIXEL_OK && stats.pixel_visits <=
                 budget.max_pixel_visits && stats.distance_evaluations <=
@@ -1613,6 +1620,8 @@ test_progressive_gpu_context_case(int mode)
             ok = 1;
             goto end;
         }
+        if (float32 && expected_backend == SIXEL_PROGRESSIVE_BACKEND_VULKAN)
+            CONTEXT_REQUIRE(gpu_scan && gpu_lookup);
         CONTEXT_REQUIRE(stats.outcome == SIXEL_PROGRESSIVE_FRAME_EMITTED &&
             stats.backend == expected_backend && stats.painted_pixels == 2 &&
             sink.calls == 1 && stats.packet_bytes == sink.size &&

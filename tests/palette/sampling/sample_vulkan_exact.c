@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "src/filter-sample.h"
+#include "src/filter-sample-cpu-float32.h"
 #include "sample_vulkan_exact.h"
 
 #if defined(HAVE_VULKAN)
@@ -132,6 +133,86 @@ sample_vulkan_exact_check(int edge)
     return 0;
 #else
     (void)edge;
+    return 77;
+#endif
+}
+
+int
+test_sample_vulkan_float32_grid(int argc, char **argv)
+{
+#if defined(HAVE_VULKAN)
+    enum { W = 257, H = 77, X = 3, STEP = 3,
+        COLS = (W - X - 1) / STEP + 1, ROWS = (H - 1) / STEP + 1 };
+    uint32_t result[ROWS * COLS * 3], *input;
+    size_t i, at;
+    SIXELSTATUS status;
+    int failed;
+#endif
+
+    (void)argc;
+    (void)argv;
+#if defined(HAVE_VULKAN)
+    input = malloc(W * H * 3u * sizeof(*input));
+    if (input == NULL) return 1;
+    /* Load from a clipped odd width. Numeric conversion would destroy
+     * either the NaN payload or the sign of zero. */
+    for (i = 0; i < W * H * 3u; ++i)
+        input[i] = i % 2u ? 0x80000000u : 0x7fc00000u + (uint32_t)i;
+    status = sixel_filter_sample_vulkan_float32(input, W, H, X, 0,
+        W - X, H, STEP, result);
+    failed = status != SIXEL_OK;
+    for (i = 0; !failed && i < ROWS * COLS; ++i) {
+        at = (i / COLS * W + i % COLS) * STEP + X;
+        failed = memcmp(input + at * 3u, result + i * 3u,
+            3u * sizeof(*input)) != 0;
+    }
+    free(input);
+    return status == SIXEL_FEATURE_ERROR ? 77 : failed;
+#else
+    return 77;
+#endif
+}
+
+int
+test_sample_vulkan_float32_solid(int argc, char **argv)
+{
+#if defined(HAVE_VULKAN)
+    enum { W = 191, H = 127, WORDS = SIXEL_SAMPLE_SOLID_CELLS * 7 };
+    uint32_t *expected, *result;
+    float *input;
+    size_t i;
+    SIXELSTATUS status;
+    int failed;
+#endif
+
+    (void)argc;
+    (void)argv;
+#if defined(HAVE_VULKAN)
+    input = malloc(W * H * 3u * sizeof(*input));
+    expected = calloc(WORDS, sizeof(*expected));
+    result = malloc(WORDS * sizeof(*result));
+    failed = 1;
+    if (!input || !expected || !result) goto end;
+    /* Include a saturated endpoint, a large cell with carries, and
+     * horizontal lines that cross the clip boundary. */
+    for (i = 0; i < W * H; ++i) {
+        input[3 * i] = i % W < 100 ? 1.0f : (float)(i / W) / H;
+        input[3 * i + 1] = 0.3125f;
+        input[3 * i + 2] = i % W == 50 ? -0.25f : 0.9375f;
+    }
+    sixel_sample_solid_float32_histogram(input, NULL, W, H, 1, 2,
+        (W - 1 + 2) / 3, (H - 2 + 2) / 3, expected);
+    status = sixel_filter_sample_vulkan_float32(input, W, H, 1, 2,
+        W - 1, H - 2, 0, result);
+    if (status == SIXEL_FEATURE_ERROR) failed = 77;
+    if (status == SIXEL_OK)
+        failed = memcmp(result, expected, WORDS * sizeof(*result)) != 0;
+end:
+    free(input);
+    free(expected);
+    free(result);
+    return failed;
+#else
     return 77;
 #endif
 }

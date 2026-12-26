@@ -14295,7 +14295,9 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	lookup/blockcull/0068_metal_bluenoise_wire.t \
 	lookup/gridlut/0044_float_policy_identity.t \
 	palette/sampling/0113_metal_float32_grid.t \
+	palette/sampling/0115_vulkan_float32_grid.t \
 	palette/sampling/0114_metal_float32_solid.t \
+	palette/sampling/0116_vulkan_float32_solid.t \
 	frame/storage/0158_metal_float32_srgb.t \
 	frame/storage/0159_ycbcr_i420_rgbf32_metal.t \
 	tools/tap/0001_awk_skip_reason.t \

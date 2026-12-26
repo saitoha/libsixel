@@ -1476,7 +1476,7 @@ sixel_filter_sample_solid_float32(sixel_frame_interface_t *frame,
 {
     uint32_t *cells;
     unsigned int found, columns, rows;
-    int backend;
+    char const *backend;
 
     if (clip_x < 0 || clip_y < 0 || clip_x >= width || clip_y >= height ||
             clip_width > width - clip_x || clip_height > height - clip_y ||
@@ -1488,26 +1488,37 @@ sixel_filter_sample_solid_float32(sixel_frame_interface_t *frame,
         return 0u;
     columns = 1u + (clip_width - 1) / SIXEL_SAMPLE_SOLID_STRIDE;
     rows = 1u + (clip_height - 1) / SIXEL_SAMPLE_SOLID_STRIDE;
-    backend = 0;
-#if defined(HAVE_METAL)
+    backend = NULL;
+    (void)frame;
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
     if (mask == NULL && gpu_policy != SIXEL_GPU_POLICY_OFF &&
             (gpu_policy == SIXEL_GPU_POLICY_OFFLOAD ||
              (size_t)clip_width * clip_height >=
                  sixel_runtime_policy_sample_min_pixels(524288u))) {
-        backend = sixel_filter_sample_solid_metal_float32(frame, pixels,
-            width, height, clip_x, clip_y, columns, rows, cells) == SIXEL_OK;
+#if defined(HAVE_METAL)
+        if (sixel_filter_sample_solid_metal_float32(frame, pixels,
+                width, height, clip_x, clip_y, columns, rows, cells)
+                == SIXEL_OK)
+            backend = "metal";
+#else
+        if (sixel_filter_sample_vulkan_choose(gpu_policy) &&
+                sixel_filter_sample_vulkan_float32(pixels, width, height,
+                    clip_x, clip_y, clip_width, clip_height, 0, cells)
+                    == SIXEL_OK)
+            backend = "vulkan";
+#endif
     }
 #else
-    (void)frame;
     (void)gpu_policy;
 #endif
     if (!backend) {
+        backend = "cpu";
         sixel_sample_solid_float32_histogram(pixels, mask, width, height,
             clip_x, clip_y, columns, rows, cells);
     }
     found = sixel_sample_solid_float32_select(cells, out, allocator);
     sixel_trace_topic_message("sampling", "solid backend=%s format=float32 "
-        "anchors=%u", backend ? "metal" : "cpu", found);
+        "anchors=%u", backend, found);
     sixel_allocator_free(allocator, cells);
     return found;
 }
@@ -1572,6 +1583,7 @@ sixel_filter_sample_copy_frame(
     unsigned int which;
     int trace;
     int used_gpu;
+    char const *grid_backend;
     double started, gather_started;
 
     status = SIXEL_FALSE;
@@ -2013,7 +2025,20 @@ sixel_filter_sample_copy_frame(
             ctx.rows, dst_pixels) == SIXEL_OK;
     }
 #endif
+    grid_backend = used_gpu ? "metal" : "cpu";
 #if defined(HAVE_VULKAN)
+    /* The float gather preserves each word. Keep sparse grids on the
+     * host unless the caller explicitly requests optional offloads. */
+    if (!used_gpu && config &&
+            config->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
+            SIXEL_WORKFORMAT_IS_FLOAT32(src_pixelformat) &&
+            src_mask == NULL && stride > 1u &&
+            sixel_filter_sample_vulkan_float32(src_pixels, src_width,
+                src_height, clip_x, clip_y, width, height, (int)stride,
+                dst_pixels) == SIXEL_OK) {
+        used_gpu = 1;
+        grid_backend = "vulkan";
+    }
     if (!used_gpu && sixel_frame_get_gpu_pixels(
             sixel_frame_as_interface(share_owner)) != NULL &&
             src_mask == NULL && depth == 3 &&
@@ -2021,6 +2046,7 @@ sixel_filter_sample_copy_frame(
                 clip_x, clip_y, width, height, share_owner, dst_pixels,
                 (int)stride) == SIXEL_OK) {
         used_gpu = 1;
+        grid_backend = "vulkan";
     }
 #endif
     if (!used_gpu) {
@@ -2055,7 +2081,7 @@ sixel_filter_sample_copy_frame(
         sixel_trace_topic_message("sampling",
             "grid backend=%s format=%d source=%dx%d step=%d "
             "count=%" SIXEL_PRI_SIZE " jobs=%d ms=%.3f total_ms=%.3f",
-            used_gpu ? "metal" : "cpu", src_pixelformat, src_width,
+            grid_backend, src_pixelformat, src_width,
             src_height, ctx.stride, SIXEL_PRINTF_SIZE(grid.count), ctx.jobs,
             1000.0 * gather_started, 1000.0 * (sixel_timer_monotonic()
                 - started));

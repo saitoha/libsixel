@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Accel: PROGRESSIVE-REPAIR-LOOKUP vulkan-fp32 */
 /* Accel: PROGRESSIVE-REPAIR-LOOKUP vulkan */
 #version 450
 #extension GL_EXT_shader_8bit_storage : require

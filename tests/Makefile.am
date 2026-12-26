@@ -10396,7 +10396,9 @@ EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
 
 EXTRA_DIST += lookup/gridlut/0044_float_policy_identity.t
 EXTRA_DIST += palette/sampling/0113_metal_float32_grid.t
+EXTRA_DIST += palette/sampling/0115_vulkan_float32_grid.t
 EXTRA_DIST += palette/sampling/0114_metal_float32_solid.t
+EXTRA_DIST += palette/sampling/0116_vulkan_float32_solid.t
 EXTRA_DIST += frame/storage/0158_metal_float32_srgb.t \
     frame/storage/0159_ycbcr_i420_rgbf32_metal.t
 
