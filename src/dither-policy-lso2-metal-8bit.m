@@ -88,10 +88,15 @@ typedef struct lso2_gpu_plan {
 /* Idle storage is local to this dither, never shared by live plans. Reuse
  * avoids the first-touch cost of two large state planes on every frame.
  * Two bundles, each at most 128 MiB, bound retained memory. Initialization
- * rewrites every readable state value before use; no error crosses images. */
+ * rewrites every readable state value before use; no error crosses images.
+ * The residency of the state planes stays with them, because requesting it
+ * for every frame costs measurable CPU time. */
 typedef struct lso2_gpu_idle {
     id<MTLCommandQueue> queue;
     id<MTLBuffer> buffers[19];
+#if __has_include(<Metal/MTLResidencySet.h>)
+    id<MTLResidencySet> residency;
+#endif
 } lso2_gpu_idle_t;
 
 static pthread_mutex_t lso2_gpu_scratch_gate = PTHREAD_MUTEX_INITIALIZER;
@@ -102,7 +107,25 @@ static unsigned int lso2_gpu_idle_next;
 static id<MTLBuffer> lso2_gpu_first_state[2];
 static id<MTLResidencySet> lso2_gpu_first_residency;
 static int lso2_gpu_first_owner;
+
+/* End and release an owned set; nil is a no-op. */
+static void
+lso2_gpu_drop_residency(id<MTLResidencySet> residency)
+{
+    if (@available(macOS 15.0, iOS 18.0, *)) {
+        [residency endResidency];
+        [residency release];
+    }
+}
 #endif
+
+static sixel_atomic_u32_t lso2_gpu_residency_requests;
+
+unsigned int
+sixel_lso2_metal_8bit_residency_requests(void)
+{
+    return sixel_atomic_fetch_add_u32(&lso2_gpu_residency_requests, 0);
+}
 
 /* Bring the first bounded state planes onto the device during palette
  * construction. The plan takes the pair and its residency request together. */
@@ -205,7 +228,14 @@ lso2_gpu_recycle(lso2_gpu_plan_t *plan)
         lso2_gpu_idle[slot].buffers[i] = plan->buffers[i];
         plan->buffers[i] = nil;
     }
+#if __has_include(<Metal/MTLResidencySet.h>)
+    lso2_gpu_idle[slot].residency = plan->residual_residency;
+    plan->residual_residency = nil;
+#endif
     (void)pthread_mutex_unlock(&lso2_gpu_scratch_gate);
+#if __has_include(<Metal/MTLResidencySet.h>)
+    lso2_gpu_drop_residency(old.residency);
+#endif
     for (i = 0; i < 19; ++i) [old.buffers[i] release];
     [old.queue release];
 }
@@ -230,6 +260,10 @@ lso2_gpu_borrow(lso2_gpu_plan_t *plan, id<MTLDevice> device,
             plan->buffers[i] = lso2_gpu_idle[slot].buffers[i];
             lso2_gpu_idle[slot].buffers[i] = nil;
         }
+#if __has_include(<Metal/MTLResidencySet.h>)
+        plan->residual_residency = lso2_gpu_idle[slot].residency;
+        lso2_gpu_idle[slot].residency = nil;
+#endif
         break;
     }
 #if __has_include(<Metal/MTLResidencySet.h>)
@@ -477,13 +511,11 @@ lso2_gpu_plan_unref(sixel_gpu_dither_plan_interface_t *self)
     if (plan->device != NULL) plan->device->vtbl->unref(plan->device);
     if (plan->output.palette != NULL)
         sixel_wire_palette_unref(plan->output.palette);
-#if __has_include(<Metal/MTLResidencySet.h>)
-    if (@available(macOS 15.0, iOS 18.0, *)) {
-        [plan->residual_residency endResidency];
-        [plan->residual_residency release];
-    }
-#endif
     lso2_gpu_recycle(plan);
+    /* A plan too large for the idle pool still owns its residency. */
+#if __has_include(<Metal/MTLResidencySet.h>)
+    lso2_gpu_drop_residency(plan->residual_residency);
+#endif
     for (i = 0; i < 19; ++i) [plan->buffers[i] release];
     [plan->pipelines release];
     [plan->queue release];
@@ -1310,6 +1342,7 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
             [plan->residual_residency addAllocation:plan->buffers[3]];
             [plan->residual_residency commit];
             [plan->residual_residency requestResidency];
+            (void)sixel_atomic_fetch_add_u32(&lso2_gpu_residency_requests, 1);
         }
     }
 #endif

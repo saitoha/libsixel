@@ -158,6 +158,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	delta/comparison/0084_byte_weight.c \
 	dither/lso2-gpu/0090_byte_weight.c \
 	dither/lso2-gpu/0093_byte_weight_playback.c \
+	dither/lso2-gpu/0096_residency_reuse.c \
 	delta/refresh/0128_horizontal_lso2_gpu_dispatch.c \
 	delta/refresh/0127_horizontal_gpu_a1_mask.c \
 	delta/refresh/0126_horizontal_gpu_a0_mask.c \
@@ -1654,6 +1655,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/comparison/test_runner-0084_byte_weight.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/lso2-gpu/test_runner-0090_byte_weight.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	dither/lso2-gpu/test_runner-0093_byte_weight_playback.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	dither/lso2-gpu/test_runner-0096_residency_reuse.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0128_horizontal_lso2_gpu_dispatch.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0127_horizontal_gpu_a1_mask.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	delta/refresh/test_runner-0126_horizontal_gpu_a0_mask.$(OBJEXT) \
@@ -5069,6 +5071,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	dither/lso2-gpu/$(DEPDIR)/test_runner-0086_auto_lookup_color_transition.Po \
 	dither/lso2-gpu/$(DEPDIR)/test_runner-0090_byte_weight.Po \
 	dither/lso2-gpu/$(DEPDIR)/test_runner-0093_byte_weight_playback.Po \
+	dither/lso2-gpu/$(DEPDIR)/test_runner-0096_residency_reuse.Po \
 	dither/perturb/$(DEPDIR)/test_runner-0001_perturb_weights.Po \
 	dither/perturb/$(DEPDIR)/test_runner-0002_perturb_api.Po \
 	dither/perturb/$(DEPDIR)/test_runner-0003_perturb_row_8bit.Po \
@@ -6926,6 +6929,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0032_READY_SLOT_RELEASE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0033_LATE_FIRST_BAND \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0034_LATE_MIDDLE_BAND \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0096_RESIDENCY_REUSE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0040_PLAYBACK_SOLVE_OVERLAP \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0041_PLAYBACK_CANCEL_READY \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0042_PLAYBACK_FAILURE_DRAIN \
@@ -12076,6 +12080,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/comparison/0084_byte_weight.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/lso2-gpu/0090_byte_weight.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    dither/lso2-gpu/0093_byte_weight_playback.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    dither/lso2-gpu/0096_residency_reuse.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0128_horizontal_lso2_gpu_dispatch.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0127_horizontal_gpu_a1_mask.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    delta/refresh/0126_horizontal_gpu_a0_mask.c \
@@ -20546,6 +20551,9 @@ dither/lso2-gpu/test_runner-0090_byte_weight.$(OBJEXT):  \
 dither/lso2-gpu/test_runner-0093_byte_weight_playback.$(OBJEXT):  \
 	dither/lso2-gpu/$(am__dirstamp) \
 	dither/lso2-gpu/$(DEPDIR)/$(am__dirstamp)
+dither/lso2-gpu/test_runner-0096_residency_reuse.$(OBJEXT):  \
+	dither/lso2-gpu/$(am__dirstamp) \
+	dither/lso2-gpu/$(DEPDIR)/$(am__dirstamp)
 delta/refresh/$(am__dirstamp):
 	@$(MKDIR_P) delta/refresh
 	@: >>delta/refresh/$(am__dirstamp)
@@ -28959,6 +28967,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@dither/lso2-gpu/$(DEPDIR)/test_runner-0086_auto_lookup_color_transition.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/lso2-gpu/$(DEPDIR)/test_runner-0090_byte_weight.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/lso2-gpu/$(DEPDIR)/test_runner-0093_byte_weight_playback.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@dither/lso2-gpu/$(DEPDIR)/test_runner-0096_residency_reuse.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/perturb/$(DEPDIR)/test_runner-0001_perturb_weights.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/perturb/$(DEPDIR)/test_runner-0002_perturb_api.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@dither/perturb/$(DEPDIR)/test_runner-0003_perturb_row_8bit.Po@am__quote@ # am--include-marker
@@ -29772,6 +29781,20 @@ dither/lso2-gpu/test_runner-0093_byte_weight_playback.obj: dither/lso2-gpu/0093_
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/lso2-gpu/0093_byte_weight_playback.c' object='dither/lso2-gpu/test_runner-0093_byte_weight_playback.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/lso2-gpu/test_runner-0093_byte_weight_playback.obj `if test -f 'dither/lso2-gpu/0093_byte_weight_playback.c'; then $(CYGPATH_W) 'dither/lso2-gpu/0093_byte_weight_playback.c'; else $(CYGPATH_W) '$(srcdir)/dither/lso2-gpu/0093_byte_weight_playback.c'; fi`
+
+dither/lso2-gpu/test_runner-0096_residency_reuse.o: dither/lso2-gpu/0096_residency_reuse.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/lso2-gpu/test_runner-0096_residency_reuse.o -MD -MP -MF dither/lso2-gpu/$(DEPDIR)/test_runner-0096_residency_reuse.Tpo -c -o dither/lso2-gpu/test_runner-0096_residency_reuse.o `test -f 'dither/lso2-gpu/0096_residency_reuse.c' || echo '$(srcdir)/'`dither/lso2-gpu/0096_residency_reuse.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/lso2-gpu/$(DEPDIR)/test_runner-0096_residency_reuse.Tpo dither/lso2-gpu/$(DEPDIR)/test_runner-0096_residency_reuse.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/lso2-gpu/0096_residency_reuse.c' object='dither/lso2-gpu/test_runner-0096_residency_reuse.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/lso2-gpu/test_runner-0096_residency_reuse.o `test -f 'dither/lso2-gpu/0096_residency_reuse.c' || echo '$(srcdir)/'`dither/lso2-gpu/0096_residency_reuse.c
+
+dither/lso2-gpu/test_runner-0096_residency_reuse.obj: dither/lso2-gpu/0096_residency_reuse.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT dither/lso2-gpu/test_runner-0096_residency_reuse.obj -MD -MP -MF dither/lso2-gpu/$(DEPDIR)/test_runner-0096_residency_reuse.Tpo -c -o dither/lso2-gpu/test_runner-0096_residency_reuse.obj `if test -f 'dither/lso2-gpu/0096_residency_reuse.c'; then $(CYGPATH_W) 'dither/lso2-gpu/0096_residency_reuse.c'; else $(CYGPATH_W) '$(srcdir)/dither/lso2-gpu/0096_residency_reuse.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) dither/lso2-gpu/$(DEPDIR)/test_runner-0096_residency_reuse.Tpo dither/lso2-gpu/$(DEPDIR)/test_runner-0096_residency_reuse.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='dither/lso2-gpu/0096_residency_reuse.c' object='dither/lso2-gpu/test_runner-0096_residency_reuse.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o dither/lso2-gpu/test_runner-0096_residency_reuse.obj `if test -f 'dither/lso2-gpu/0096_residency_reuse.c'; then $(CYGPATH_W) 'dither/lso2-gpu/0096_residency_reuse.c'; else $(CYGPATH_W) '$(srcdir)/dither/lso2-gpu/0096_residency_reuse.c'; fi`
 
 delta/refresh/test_runner-0128_horizontal_lso2_gpu_dispatch.o: delta/refresh/0128_horizontal_lso2_gpu_dispatch.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT delta/refresh/test_runner-0128_horizontal_lso2_gpu_dispatch.o -MD -MP -MF delta/refresh/$(DEPDIR)/test_runner-0128_horizontal_lso2_gpu_dispatch.Tpo -c -o delta/refresh/test_runner-0128_horizontal_lso2_gpu_dispatch.o `test -f 'delta/refresh/0128_horizontal_lso2_gpu_dispatch.c' || echo '$(srcdir)/'`delta/refresh/0128_horizontal_lso2_gpu_dispatch.c

@@ -6,6 +6,9 @@
 
 int sixel_lso2_metal_8bit_prepare_residuals(int, int);
 void sixel_lso2_metal_8bit_release_residuals(void);
+/* Count the residency requests that plans have made in this process. */
+SIXEL_INTERNAL_API unsigned int
+sixel_lso2_metal_8bit_residency_requests(void);
 
 /* @classid dither/lso2.metal.8bit */
 SIXEL_INTERNAL_API SIXELSTATUS

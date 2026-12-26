@@ -1895,6 +1895,7 @@ int test_schedule_0031_ready_wrap(int, char **);
 int test_schedule_0032_ready_slot_release(int, char **);
 int test_schedule_0033_late_first_band(int, char **);
 int test_schedule_0034_late_middle_band(int, char **);
+int test_lso2_gpu_residency_reuse(int, char **);
 int test_lso2_gpu_standard_indexes(int, char **);
 int test_lso2_gpu_small_error_indexes(int, char **);
 int test_lso2_gpu_scratch_reset(int, char **);
@@ -8880,6 +8881,7 @@ static test_entry_t const test_entries[] = {
       test_schedule_0033_late_first_band },
     { "encoder/scheduling/0034_late_middle_band",
       test_schedule_0034_late_middle_band },
+    { "lso2_gpu/residency_reuse", test_lso2_gpu_residency_reuse },
     { "lso2_gpu/standard_indexes", test_lso2_gpu_standard_indexes },
     { "lso2_gpu/small_error_indexes", test_lso2_gpu_small_error_indexes },
     { "lso2_gpu/scratch_reset", test_lso2_gpu_scratch_reset },

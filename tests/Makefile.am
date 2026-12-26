@@ -917,6 +917,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0032_READY_SLOT_RELEASE \
     -DBUILD_TEST_0033_LATE_FIRST_BAND \
     -DBUILD_TEST_0034_LATE_MIDDLE_BAND \
+    -DBUILD_TEST_0096_RESIDENCY_REUSE \
     -DBUILD_TEST_0040_PLAYBACK_SOLVE_OVERLAP \
     -DBUILD_TEST_0041_PLAYBACK_CANCEL_READY \
     -DBUILD_TEST_0042_PLAYBACK_FAILURE_DRAIN \
@@ -6039,6 +6040,7 @@ test_runner_SOURCES = \
     delta/comparison/0084_byte_weight.c \
     dither/lso2-gpu/0090_byte_weight.c \
     dither/lso2-gpu/0093_byte_weight_playback.c \
+    dither/lso2-gpu/0096_residency_reuse.c \
     delta/refresh/0128_horizontal_lso2_gpu_dispatch.c \
     delta/refresh/0127_horizontal_gpu_a1_mask.c \
     delta/refresh/0126_horizontal_gpu_a0_mask.c \
