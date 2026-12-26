@@ -28,6 +28,7 @@ typedef struct batch_fixture {
     int late_band;
     int final_band;
     int published;
+    int started;
     int dequeued;
     int out_of_order;
     int timed_out;
@@ -69,6 +70,7 @@ batch_log(sixel_timeline_logger_t *self, sixel_timeline_event_t const *event)
     }
     /* The timeout only reports a missed wakeup. It never orders events. */
     if (strcmp(event->event, "worker_start") == 0) {
+        ++f->started;
         while (!f->timed_out &&
                 ((event->job_id == f->late_band &&
                   f->published < f->final_band - f->late_band - 1) ||
@@ -281,9 +283,10 @@ end:
 /* Publish LATE_BAND after the bands that follow it. The ordered writer then
  * sleeps on the late band while the others are already ready. Publishing the
  * late band must wake it at once, not when the frame drains, and it must
- * emit each band exactly once and in order. */
+ * emit each band exactly once and in order. The hold also needs two workers
+ * at once, whatever the queue depth or the bands published earlier. */
 int
-band_batch_late(int late_band)
+band_batch_hold(int late_band, int queue, int partial)
 {
 #if SIXEL_ENABLE_THREADS
     sixel_allocator_t *allocator;
@@ -319,13 +322,15 @@ band_batch_late(int late_band)
     if (sixel_encoder_core_factory_new(allocator, &object) != SIXEL_OK)
         goto end;
     core = object;
-    if (batch_encode(core, image, &f, 2, 8, 0, 0) != SIXEL_OK) goto end;
-    if (f.timed_out || f.dequeued != bands || f.out_of_order) goto end;
+    if (batch_encode(core, image, &f, 2, queue, partial, 0) != SIXEL_OK)
+        goto end;
+    if (f.timed_out || f.dequeued != bands || f.started != bands ||
+            f.out_of_order) goto end;
     /* The same core encodes the next frame without a hold. */
     sixel_indexed_frame_unref(image);
     image = batch_image(allocator, 0);
     if (image == NULL) goto end;
-    if (batch_encode(core, image, &reference, 2, 8, 0, 0) != SIXEL_OK)
+    if (batch_encode(core, image, &reference, 2, queue, 0, 0) != SIXEL_OK)
         goto end;
     ok = f.size != 0 && f.size == reference.size &&
         memcmp(f.bytes, reference.bytes, f.size) == 0;
@@ -340,6 +345,14 @@ end:
     return ok ? 0 : 1;
 #else
     (void)late_band;
+    (void)queue;
+    (void)partial;
     return 77;
 #endif
+}
+
+int
+band_batch_late(int late_band)
+{
+    return band_batch_hold(late_band, 8, 0);
 }

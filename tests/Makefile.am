@@ -917,6 +917,8 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0032_READY_SLOT_RELEASE \
     -DBUILD_TEST_0033_LATE_FIRST_BAND \
     -DBUILD_TEST_0034_LATE_MIDDLE_BAND \
+    -DBUILD_TEST_0035_TAIL_SHORT_QUEUE \
+    -DBUILD_TEST_0036_TAIL_AFTER_PREFIX \
     -DBUILD_TEST_0200_PLAYBACK_READONLY \
     -DBUILD_TEST_0096_RESIDENCY_REUSE \
     -DBUILD_TEST_0040_PLAYBACK_SOLVE_OVERLAP \
@@ -6767,6 +6769,8 @@ test_runner_SOURCES = \
     encoder/planning/0200_playback_readonly.c \
     encoder/scheduling/0033_late_first_band.c \
     encoder/scheduling/0034_late_middle_band.c \
+    encoder/scheduling/0035_tail_short_queue.c \
+    encoder/scheduling/0036_tail_after_prefix.c \
     dither/lso2-gpu/0053_playback_solve_without_credit.c \
     dither/lso2-gpu/0054_playback_cancel_origin.c \
     dither/lso2-gpu/0055_playback_inherited_origin.c \

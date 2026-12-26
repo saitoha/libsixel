@@ -534,7 +534,13 @@ sixel_indexed_core_consume(sixel_encoder_core_t *self, int published_rows)
                     span = core->parallel.queue_capacity;
                 }
             }
-            sixel_parallel_submit_span(&core->parallel, core->band, span);
+            if (published_rows == desc->height &&
+                    core->parallel.gpu_result == NULL) {
+                sixel_parallel_submit_tail(&core->parallel, core->band, span);
+                span = core->parallel.band_count - core->band;
+            } else {
+                sixel_parallel_submit_span(&core->parallel, core->band, span);
+            }
             if (!sixel_parallel_jobs_allowed(&core->parallel)) {
                 status = SIXEL_RUNTIME_ERROR;
                 break;

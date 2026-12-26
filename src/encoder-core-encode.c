@@ -221,6 +221,9 @@ struct sixel_parallel_context;
 typedef struct sixel_parallel_worker_state
     sixel_parallel_worker_state_t;
 
+/* A pool job that claims bands from the shared tail instead of naming one. */
+enum { SIXEL_PARALLEL_JOB_TAIL = -1 };
+
 typedef struct sixel_parallel_context {
     sixel_index_t *pixels;
     int width;
@@ -264,6 +267,8 @@ typedef struct sixel_parallel_context {
     int batch_queue;
     int queued_bands;
     int queue_waiters;               /* producers asleep on the queue */
+    sixel_atomic_u32_t next_claim;   /* first band no worker has claimed */
+    int claim_bands;                 /* bands per claim in a shared tail */
     sixel_band_schedule_t schedule;  /* quantum only; the planner keeps
                                       * the history */
     double (*clock)(void *);
@@ -1137,6 +1142,7 @@ sixel_parallel_context_begin(sixel_parallel_context_t *ctx,
     ctx->batch_queue = 0;
     ctx->queued_bands = 0;
     ctx->queue_waiters = 0;
+    ctx->claim_bands = 0;
     ctx->width = width;
     ctx->height = height;
     ctx->encoded_width = encoded_width;
@@ -1338,6 +1344,49 @@ sixel_parallel_submit_span(sixel_parallel_context_t *ctx, int first, int span)
     status = ctx->pool->vtbl->push(ctx->pool, job);
     if (SIXEL_FAILED(status)) {
         sixel_parallel_context_abort_locked(ctx, status);
+    }
+}
+
+/* Hand every band from FIRST to the end to the workers at once. A queue entry
+ * per band would take the pool lock twice and wake a worker each time. With
+ * all rows published, one entry per worker is enough: each claims the next
+ * SPAN bands until none remain. Unused entries wait for a grown worker. */
+static void
+sixel_parallel_submit_tail(sixel_parallel_context_t *ctx, int first, int span)
+{
+    sixel_thread_pool_job_t job;
+    SIXELSTATUS status;
+    int claims;
+    int i;
+
+    if (ctx == NULL || ctx->pool == NULL || first < 0 || span < 1 ||
+            first >= ctx->band_count || ctx->claim_bands != 0 ||
+            !sixel_parallel_jobs_allowed(ctx)) {
+        return;
+    }
+    for (i = first; i < ctx->band_count; ++i) {
+        ctx->bands[i].dispatched = 1;
+    }
+    ctx->claim_bands = span;
+    ctx->next_claim = (uint32_t)first;
+    sixel_fence_release();
+    if (ctx->logger != NULL) {
+        sixel_timeline_logger_logf(ctx->logger,
+            "controller", "encode", "job_bands", span);
+        for (i = first; i < ctx->band_count; ++i) {
+            sixel_timeline_logger_logf(ctx->logger,
+                "controller", "encode", "dispatch", i);
+        }
+    }
+    claims = (ctx->band_count - first + span - 1) / span;
+    if (claims > ctx->worker_capacity) claims = ctx->worker_capacity;
+    job.band_index = SIXEL_PARALLEL_JOB_TAIL;
+    for (i = 0; i < claims; ++i) {
+        status = ctx->pool->vtbl->push(ctx->pool, job);
+        if (SIXEL_FAILED(status)) {
+            sixel_parallel_context_abort_locked(ctx, status);
+            return;
+        }
     }
 }
 
@@ -1806,21 +1855,76 @@ cleanup:
 /* A batch reuses one worker's scratch but publishes each six-row fragment
  * separately. Errors stop the remaining members and wake blocked producers;
  * the ordinary pool and writer drains still own resource lifetime. */
+static SIXELSTATUS
+sixel_parallel_worker_span(sixel_parallel_context_t *ctx, int first, int span,
+    void *workspace)
+{
+    sixel_thread_pool_job_t job;
+    SIXELSTATUS status;
+    double started;
+    double elapsed;
+    int i;
+
+    started = 0.0;
+    if (ctx->adaptive_bands) {
+        started = ctx->clock != NULL ? ctx->clock(ctx->clock_context)
+            : sixel_timer_monotonic();
+    }
+    status = SIXEL_OK;
+    for (i = 0; i < span; ++i) {
+        job.band_index = first + i;
+        status = sixel_parallel_worker_one(job, ctx, workspace);
+        if (SIXEL_FAILED(status)) break;
+    }
+    if (started > 0.0 && SIXEL_SUCCEEDED(status)) {
+        elapsed = (ctx->clock != NULL ? ctx->clock(ctx->clock_context)
+            : sixel_timer_monotonic()) - started;
+        if (elapsed > 0.0) ctx->bands[first].job_seconds = elapsed;
+    }
+    if (SIXEL_FAILED(status)) {
+        sixel_parallel_context_abort_locked(ctx, status);
+    }
+    return status;
+}
+
+static SIXELSTATUS
+sixel_parallel_worker_tail(sixel_parallel_context_t *ctx, void *workspace)
+{
+    SIXELSTATUS status;
+    uint32_t first;
+    int span;
+
+    sixel_fence_acquire();
+    if (ctx->claim_bands < 1) {
+        return SIXEL_LOGIC_ERROR;
+    }
+    status = SIXEL_OK;
+    while (SIXEL_SUCCEEDED(status)) {
+        first = sixel_atomic_fetch_add_u32(&ctx->next_claim,
+                                           (uint32_t)ctx->claim_bands);
+        if (first >= (uint32_t)ctx->band_count) break;
+        span = ctx->band_count - (int)first;
+        if (span > ctx->claim_bands) span = ctx->claim_bands;
+        ctx->bands[first].job_bands = span;
+        status = sixel_parallel_worker_span(ctx, (int)first, span, workspace);
+    }
+    return status;
+}
+
 static int
 sixel_parallel_worker_main(sixel_thread_pool_job_t job,
     void *userdata, void *workspace)
 {
     sixel_parallel_context_t *ctx;
-    SIXELSTATUS status;
-    double started;
-    double elapsed;
     int first;
     int span;
     int wake;
-    int i;
 
     ctx = (sixel_parallel_context_t *)userdata;
     first = job.band_index;
+    if (ctx != NULL && first == SIXEL_PARALLEL_JOB_TAIL) {
+        return sixel_parallel_worker_tail(ctx, workspace);
+    }
     if (ctx == NULL || first < 0 || first >= ctx->band_count) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -1845,26 +1949,7 @@ sixel_parallel_worker_main(sixel_thread_pool_job_t job,
             sixel_cond_broadcast(&ctx->cond_band_ready);
         }
     }
-    started = 0.0;
-    if (ctx->adaptive_bands) {
-        started = ctx->clock != NULL ? ctx->clock(ctx->clock_context)
-            : sixel_timer_monotonic();
-    }
-    status = SIXEL_OK;
-    for (i = 0; i < span; ++i) {
-        job.band_index = first + i;
-        status = sixel_parallel_worker_one(job, userdata, workspace);
-        if (SIXEL_FAILED(status)) break;
-    }
-    if (started > 0.0 && SIXEL_SUCCEEDED(status)) {
-        elapsed = (ctx->clock != NULL ? ctx->clock(ctx->clock_context)
-            : sixel_timer_monotonic()) - started;
-        if (elapsed > 0.0) ctx->bands[first].job_seconds = elapsed;
-    }
-    if (SIXEL_FAILED(status)) {
-        sixel_parallel_context_abort_locked(ctx, status);
-    }
-    return status;
+    return sixel_parallel_worker_span(ctx, first, span, workspace);
 }
 
 static void
