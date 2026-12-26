@@ -92,20 +92,19 @@ sixel_ycbcr_metal_create(void **out, sixel_ycbcr_gpu_plan_t const *plan,
 }
 
 static SIXELSTATUS
-sixel_ycbcr_metal_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
-    sixel_ycbcr_gpu_params_t const *p, sixel_ycbcr_frame_view_t const *source,
-    unsigned char *dst, size_t stride, sixel_gpu_buffer_interface_t **buffer,
-    unsigned char **mapping)
+sixel_ycbcr_metal_run_native(void *state, sixel_ycbcr_gpu_params_t const *p,
+    sixel_ycbcr_frame_view_t const *source, void *native)
 {
     sixel_ycbcr_metal_state_t *c = state;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
+    id<MTLBuffer> output = native;
     NSUInteger group, pixels;
     SIXELSTATUS status = SIXEL_RUNTIME_ERROR;
 
-    (void)plan;
-    if (buffer != NULL || mapping != NULL)
-        return SIXEL_NOT_IMPLEMENTED;
+    pixels = (NSUInteger)p->width * p->height;
+    if ([output device] != [c->queue device] || [output length] < pixels * 3u)
+        return SIXEL_FALSE;
     sixel_ycbcr_gpu_upload([c->input contents], p, source);
     @autoreleasepool {
         command = [c->queue commandBuffer];
@@ -113,10 +112,9 @@ sixel_ycbcr_metal_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
         if (compute != nil) {
             [compute setComputePipelineState:c->pipeline];
             [compute setBuffer:c->input offset:0 atIndex:0];
-            [compute setBuffer:c->output offset:0 atIndex:1];
+            [compute setBuffer:output offset:0 atIndex:1];
             [compute setBuffer:c->taps offset:0 atIndex:2];
             [compute setBytes:p length:sizeof(*p) atIndex:3];
-            pixels = (NSUInteger)p->width * p->height;
             group = [c->pipeline maxTotalThreadsPerThreadgroup];
             if (group > 256u) {
                 group = 256u;
@@ -127,16 +125,34 @@ sixel_ycbcr_metal_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
             [command commit];
             [command waitUntilCompleted];
             sixel_gpu_statistics_record_metal(command);
-            if ([command status] == MTLCommandBufferStatusCompleted) {
-                sixel_ycbcr_gpu_readback(dst, stride, [c->output contents], p);
+            if ([command status] == MTLCommandBufferStatusCompleted)
                 status = SIXEL_OK;
-            }
         }
     }
     return status;
 }
 
+static SIXELSTATUS
+sixel_ycbcr_metal_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
+    sixel_ycbcr_gpu_params_t const *p, sixel_ycbcr_frame_view_t const *source,
+    unsigned char *dst, size_t stride, sixel_gpu_buffer_interface_t **buffer,
+    unsigned char **mapping)
+{
+    sixel_ycbcr_metal_state_t *c = state;
+    SIXELSTATUS status;
+
+    (void)plan;
+    if (buffer != NULL || mapping != NULL)
+        return SIXEL_NOT_IMPLEMENTED;
+    status = sixel_ycbcr_metal_run_native(state, p, source, c->output);
+    if (status != SIXEL_OK)
+        return SIXEL_FAILED(status) ? status : SIXEL_RUNTIME_ERROR;
+    sixel_ycbcr_gpu_readback(dst, stride, [c->output contents], p);
+    return SIXEL_OK;
+}
+
 sixel_ycbcr_gpu_ops_t const sixel_ycbcr_gpu_metal = {
-    sixel_ycbcr_metal_create, sixel_ycbcr_metal_destroy, sixel_ycbcr_metal_run
+    sixel_ycbcr_metal_create, sixel_ycbcr_metal_destroy, sixel_ycbcr_metal_run,
+    sixel_ycbcr_metal_run_native
 };
 #endif

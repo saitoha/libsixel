@@ -373,9 +373,21 @@ SIXEL_INTERNAL_API void *
 sixel_frame_get_metal_input(sixel_frame_interface_t const *frame,
     void const *pixels)
 {
+    sixel_frame_t const *storage;
+    void *input;
+
     if (frame == NULL || frame->vtbl != &g_sixel_frame_vtbl) return NULL;
-    return sixel_frame_metal_pixels(sixel_frame_from_interface_const(frame),
-                                   pixels);
+    storage = sixel_frame_from_interface_const(frame);
+    input = sixel_frame_metal_pixels(storage, pixels);
+#if defined(HAVE_METAL)
+    for (; input == NULL && storage != NULL &&
+            storage->pixels.u8ptr == pixels;
+         storage = storage->pixel_owner != NULL ? storage->pixel_owner
+            : storage->pixel_lender) {
+        input = sixel_gpu_metal_frame_input(storage->shared_pixels);
+    }
+#endif
+    return input;
 }
 
 /* A null output slot requests ordinary allocator-owned storage. */
@@ -451,13 +463,22 @@ sixel_frame_release_owned_pixels(sixel_frame_t *frame)
     }
 
     pixels = sixel_frame_pixel_storage(frame);
-    if (frame->owns_pixels || frame->metal_pixels != NULL) {
+    if (frame->metal_pixels != NULL ||
+            (frame->owns_pixels && frame->shared_pixels == NULL)) {
         sixel_frame_free_pixels(frame->allocator, pixels, frame->metal_pixels);
     }
     frame->metal_pixels = NULL;
+#if defined(HAVE_METAL)
+    sixel_gpu_metal_release_frame_pixels(frame->shared_pixels);
+#endif
+    frame->shared_pixels = NULL;
     if (frame->pixel_owner != NULL) {
         sixel_frame_unref(frame->pixel_owner);
         frame->pixel_owner = NULL;
+    }
+    if (frame->pixel_lender != NULL) {
+        sixel_frame_unref(frame->pixel_lender);
+        frame->pixel_lender = NULL;
     }
     if (frame->gpu_pixels != NULL) {
         frame->gpu_pixels->vtbl->unref(frame->gpu_pixels);
@@ -2074,6 +2095,91 @@ sixel_frame_init_borrowed(
         0);
 }
 
+SIXELAPI SIXELSTATUS
+sixel_frame_alloc(sixel_frame_t *frame, int width, int height,
+                  int pixelformat)
+{
+    SIXELSTATUS status;
+    size_t bytes;
+    void *pixels;
+    void *shared;
+    int is_float;
+
+    is_float = SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) ? 1 : 0;
+    if (frame == NULL ||
+            (!is_float && pixelformat != SIXEL_PIXELFORMAT_RGB888)) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    status = sixel_frame_validate_size("sixel_frame_alloc", width, height,
+                                       pixelformat, NULL, &bytes, NULL);
+    if (SIXEL_FAILED(status)) {
+        return status;
+    }
+    pixels = NULL;
+    shared = NULL;
+#if defined(HAVE_METAL)
+    /* Custom allocators must keep control of frame allocation. */
+    if (frame->allocator->fn_malloc == malloc &&
+            frame->allocator->fn_free == free) {
+        pixels = sixel_gpu_metal_allocate_frame_pixels(bytes, &shared, 0);
+    }
+#endif
+    if (pixels == NULL) {
+        pixels = sixel_allocator_malloc(frame->allocator, bytes);
+    }
+    if (pixels == NULL) {
+        return SIXEL_BAD_ALLOCATION;
+    }
+    status = sixel_frame_init_common(frame, pixels, width, height,
+                                     pixelformat, NULL, -1, is_float,
+                                     shared == NULL, 0);
+    if (SIXEL_FAILED(status)) {
+        sixel_frame_free_pixels(frame->allocator, pixels, shared);
+        return status;
+    }
+    frame->shared_pixels = shared;
+    return SIXEL_OK;
+}
+
+SIXELAPI SIXELSTATUS
+sixel_frame_set_pixel_owner(sixel_frame_t *frame, sixel_frame_t *owner)
+{
+    void const *pixels;
+
+    if (frame == NULL || owner == NULL || frame == owner ||
+            frame->ycbcr != NULL || owner->ycbcr != NULL) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    pixels = sixel_frame_pixel_storage(frame);
+    if (pixels == NULL || pixels != sixel_frame_pixel_storage(owner) ||
+            frame->pixel_extent > owner->pixel_extent ||
+            frame->owns_pixels || frame->metal_pixels != NULL ||
+            frame->shared_pixels != NULL || frame->gpu_pixels != NULL ||
+            frame->pixel_owner != NULL || frame->pixel_lender != NULL ||
+            (!owner->owns_pixels && owner->metal_pixels == NULL &&
+             owner->shared_pixels == NULL && owner->gpu_pixels == NULL)) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    sixel_frame_ref(owner);
+    frame->pixel_lender = owner;
+    return SIXEL_OK;
+}
+
+/* Return the packed RGB888 storage of a conversion target, or NULL. */
+SIXEL_INTERNAL_API unsigned char *
+sixel_frame_get_rgb8_target(sixel_frame_t *frame, int width, int height)
+{
+    if (frame == NULL || frame->format.layout != SIXEL_PIXELFORMAT_RGB888 ||
+            frame->format.coordinates != SIXEL_COLORSPACE_SRGB ||
+            frame->format.rgb != NULL || frame->ycbcr != NULL ||
+            frame->width != width || frame->height != height ||
+            frame->gpu_pixels != NULL || frame->pixels.u8ptr == NULL ||
+            frame->alpha != NULL || frame->transparent_mask != NULL) {
+        return NULL;
+    }
+    return frame->pixels.u8ptr;
+}
+
 SIXELAPI sixel_color_def_t *
 sixel_color_def_new_named(char const *name)
 {
@@ -2118,7 +2224,8 @@ sixel_frame_init_rgbf32_borrowed(sixel_frame_t *frame, float *pixels,
     /* Reinitialization releases owned storage, including any borrowed slice. */
     storage = (uintptr_t)sixel_frame_pixel_storage(frame);
     input = (uintptr_t)pixels;
-    if (frame->owns_pixels && input >= storage &&
+    if ((frame->owns_pixels || frame->shared_pixels != NULL ||
+         frame->pixel_lender != NULL) && input >= storage &&
         (input == storage || input - storage < frame->pixel_extent)) {
         return SIXEL_BAD_ARGUMENT;
     }
@@ -2446,7 +2553,8 @@ sixel_frame_init_ycbcr_borrowed(sixel_frame_t *frame,
         }
         active[i].last = active[i].first + span;
         /* Reject a plane that would alias storage released by installation. */
-        if (((frame->owns_pixels || frame->pixel_owner != NULL) &&
+        if (((frame->owns_pixels || frame->pixel_owner != NULL ||
+              frame->shared_pixels != NULL || frame->pixel_lender != NULL) &&
              sixel_frame_ranges_overlap(plane->base, plane->buffer_bytes,
                  sixel_frame_pixel_storage(frame), frame->pixel_extent)) ||
             (frame->owns_palette &&
@@ -3221,6 +3329,8 @@ sixel_frame_convert_pixels(sixel_frame_t *frame, int layout,
                 return status;
             }
             frame->format.coordinates = SIXEL_COLORSPACE_SRGB;
+            /* A lender or shared storage must not outlive its pixels here. */
+            sixel_frame_release_owned_pixels(frame);
             frame->pixels.u8ptr = pixels;
             frame->pixel_extent = pixel_size;
             frame->owns_pixels = 1;
@@ -3911,7 +4021,8 @@ sixel_ycbcr_gpu_readback(unsigned char *dst, size_t stride,
 static SIXELSTATUS
 sixel_ycbcr_rgb8_run_gpu(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
     unsigned char *dst, size_t stride, int nv12,
-    sixel_gpu_buffer_interface_t **buffer, unsigned char **mapping)
+    sixel_gpu_buffer_interface_t **buffer, unsigned char **mapping,
+    void *native)
 {
     sixel_ycbcr_gpu_params_t p = {0};
     sixel_ycbcr_frame_view_t view = {0};
@@ -3935,6 +4046,10 @@ sixel_ycbcr_rgb8_run_gpu(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
                                   (uint32_t)c->gpu_plan.chroma_bytes);
     p.chroma_step = nv12 ? 2 : 1;
     sixel_frame_ycbcr_matrix(source->ycbcr, &p.offset, &p.scale, p.matrix);
+    if (native != NULL) {
+        return c->gpu->run_native == NULL ? SIXEL_FALSE :
+            c->gpu->run_native(c->device, &p, &view, native);
+    }
     return c->gpu->run(c->device, &c->gpu_plan, &p, &view, dst, stride,
                        buffer, mapping);
 }
@@ -3992,7 +4107,8 @@ sixel_ycbcr_rgb8_run_frame(sixel_ycbcr_rgb8_t *c, sixel_frame_t const *source,
     buffer = NULL;
     mapping = NULL;
     status = sixel_ycbcr_rgb8_run_gpu(c, source, NULL, 0,
-        source->format.layout == SIXEL_PIXELFORMAT_NV12, &buffer, &mapping);
+        source->format.layout == SIXEL_PIXELFORMAT_NV12,
+        &buffer, &mapping, NULL);
     if (SIXEL_SUCCEEDED(status))
         status = sixel_ycbcr_gpu_rgb8_frame_new(out, c->width, c->height,
                                           mapping, buffer, c->allocator);
@@ -4043,7 +4159,7 @@ sixel_ycbcr_rgb8_run(sixel_ycbcr_rgb8_t *converter,
             return SIXEL_BAD_ARGUMENT;
         }
         return sixel_ycbcr_rgb8_run_gpu(converter, source, dst, stride, nv12,
-                                         NULL, NULL);
+                                         NULL, NULL, NULL);
     }
     simd_level = sixel_cpu_simd_level();
     input.frame = source;
@@ -4089,6 +4205,42 @@ sixel_ycbcr_rgb8_run(sixel_ycbcr_rgb8_t *converter,
         }
     }
     return SIXEL_OK;
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_write_frame(sixel_ycbcr_rgb8_t *converter,
+    sixel_frame_t const *source, sixel_frame_t *target,
+    sixel_ycbcr_to_linear_fn to_linear, void *context)
+{
+    unsigned char *pixels;
+    void *native;
+    size_t stride;
+    SIXELSTATUS status;
+
+    if (converter == NULL || source == NULL || source->ycbcr == NULL) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    pixels = sixel_frame_get_rgb8_target(target, converter->width,
+                                         converter->height);
+    if (pixels == NULL) {
+        return SIXEL_BAD_ARGUMENT;
+    }
+    if (converter->gpu != NULL && to_linear == NULL &&
+            sixel_ycbcr_rgb8_accepts(converter, source)) {
+        native = sixel_frame_get_metal_input(sixel_frame_as_interface(target),
+                                             pixels);
+        status = native == NULL ? SIXEL_FALSE :
+            sixel_ycbcr_rgb8_run_gpu(converter, source, NULL, 0,
+                source->format.layout == SIXEL_PIXELFORMAT_NV12, NULL, NULL,
+                native);
+        /* SIXEL_FALSE leaves the pixels to the ordinary readback. */
+        if (status != SIXEL_FALSE) {
+            return status;
+        }
+    }
+    stride = (size_t)converter->width * 3u;
+    return sixel_ycbcr_rgb8_run(converter, source, pixels,
+        stride * (size_t)converter->height, stride, to_linear, context);
 }
 
 /* Read source planes directly into the RGB allocation. The source and

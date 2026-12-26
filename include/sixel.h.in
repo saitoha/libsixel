@@ -1785,6 +1785,29 @@ sixel_frame_init_borrowed(
     int             /* in */ ncolors        /* palette color count or (-1) */
 );
 
+/*
+ * Allocate packed pixels that the frame owns, replacing its earlier contents.
+ * PIXELFORMAT is RGB888 or a float32 format. The pixels start undefined; fill
+ * them through sixel_frame_get_pixels(). Where a GPU shares memory with the
+ * CPU, its stages read these pixels, and converters write them, without a
+ * copy. Elsewhere this is ordinary memory with the same results. Failure
+ * leaves the frame unchanged.
+ */
+#define SIXEL_HAVE_FRAME_ALLOC 1
+SIXELAPI SIXELSTATUS
+sixel_frame_alloc(sixel_frame_t *frame, int width, int height,
+                  int pixelformat);
+
+/*
+ * Keep OWNER alive while FRAME borrows its pixels. FRAME must borrow from the
+ * first pixel of OWNER and fit in its storage, but may have its own size and
+ * RGB definition. An application can thus reuse one allocated frame and
+ * submit a new borrowing frame each time. Do not reinitialize or convert
+ * OWNER while another frame borrows from it. Failure changes neither frame.
+ */
+SIXELAPI SIXELSTATUS
+sixel_frame_set_pixel_owner(sixel_frame_t *frame, sixel_frame_t *owner);
+
 /* Immutable RGB sample definitions. Constructors return NULL on failure.
  * Named definitions accept srgb, srgb-linear, display-p3, a98-rgb and
  * dci-p3. The ICC constructor copies the supplied RGB profile bytes.
@@ -1934,6 +1957,14 @@ sixel_ycbcr_rgb8_run(sixel_ycbcr_rgb8_t *converter,
     sixel_frame_t const *source, unsigned char *dst, size_t dst_bytes,
     size_t stride, sixel_ycbcr_to_linear_fn to_linear, void *context);
 
+/* Run into the pixels of an existing RGB888 frame of the output size, in
+ * place where the backend can address them. The rules of run() apply. The
+ * frame keeps its sRGB description. */
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_write_frame(sixel_ycbcr_rgb8_t *converter,
+    sixel_frame_t const *source, sixel_frame_t *target,
+    sixel_ycbcr_to_linear_fn to_linear, void *context);
+
 SIXELAPI void
 sixel_ycbcr_rgb8_free(sixel_ycbcr_rgb8_t *converter);
 
@@ -2021,6 +2052,14 @@ SIXELAPI int
 sixel_ycbcr_rgb8_fixed_run(sixel_ycbcr_rgb8_fixed_t *scaler,
     unsigned char const *const planes[3], int const strides[3], float kr,
     float kb, int full_range, unsigned char *rgb);
+
+/* Do the same into the pixels of an existing RGB888 frame of dw x dh, in
+ * place where the backend can address them. On failure the frame keeps its
+ * storage, but its pixels may be partly written. */
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_fixed_write_frame(sixel_ycbcr_rgb8_fixed_t *scaler,
+    unsigned char const *const planes[3], int const strides[3], float kr,
+    float kb, int full_range, sixel_frame_t *target);
 
 /* Optional packed NV12 input storage. It is owned by the scaler and may
  * be invalidated by the next geometry or by free. */

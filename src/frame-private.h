@@ -57,6 +57,11 @@ struct sixel_frame {
     void *metal_pixels;             /* owned Metal storage, when present */
     int prefer_metal_pixels;        /* layout preferred for Metal storage */
     sixel_frame_t *pixel_owner;     /* retained source of a private view */
+    /* Storage from sixel_frame_alloc() belongs to the application, which may
+     * read it while the frame is encoded. Only read-only GPU input uses it;
+     * metal_pixels also permits passes that write the pixels in place. */
+    void *shared_pixels;            /* owned Metal storage, when present */
+    sixel_frame_t *pixel_lender;    /* retained owner of borrowed pixels */
     sixel_ycbcr_def_t *ycbcr;       /* shared immutable stream definition */
     sixel_frame_plane_view_t ycbcr_planes[3]; /* active storage descriptors */
     int ycbcr_width, ycbcr_height; /* active rectangle at acquisition */

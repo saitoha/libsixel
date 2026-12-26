@@ -960,11 +960,12 @@ ycbcr_vulkan_fixed_destroy(void *state)
 sixel_ycbcr_fixed_ops_t const sixel_ycbcr_fixed_vulkan_ops = {
     ycbcr_vulkan_fixed_create, ycbcr_vulkan_fixed_destroy,
     ycbcr_vulkan_fixed_prepare, ycbcr_vulkan_fixed_run,
-    ycbcr_vulkan_fixed_input, ycbcr_vulkan_fixed_input_export, NULL};
+    ycbcr_vulkan_fixed_input, ycbcr_vulkan_fixed_input_export, NULL,
+    NULL};
 
 sixel_ycbcr_fixed_ops_t const sixel_ycbcr_fixed_vulkan_frame_ops = {
     ycbcr_vulkan_fixed_create_frame, ycbcr_vulkan_fixed_destroy,
     ycbcr_vulkan_fixed_prepare, ycbcr_vulkan_fixed_run,
     ycbcr_vulkan_fixed_input, ycbcr_vulkan_fixed_input_export,
-    ycbcr_vulkan_fixed_run_frame};
+    ycbcr_vulkan_fixed_run_frame, NULL};
 #endif

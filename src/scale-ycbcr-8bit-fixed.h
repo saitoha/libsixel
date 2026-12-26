@@ -26,6 +26,10 @@ typedef struct sixel_ycbcr_fixed_ops {
     int (*input_export)(void *, int, int, int, int,
         sixel_ycbcr_rgb8_fixed_export_t *);
     SIXELSTATUS (*run_frame)(void *, float, float, int, sixel_frame_t **);
+    /* Optional: write packed RGB into a native buffer of this backend.
+     * Return 1, without running, when the buffer is not usable. */
+    int (*run_native)(void *, unsigned char const *const [3], int const [3],
+        float, float, int, void *);
 } sixel_ycbcr_fixed_ops_t;
 
 #if defined(HAVE_METAL)

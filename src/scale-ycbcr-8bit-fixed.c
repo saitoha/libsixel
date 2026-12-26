@@ -6,11 +6,15 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include "frame.h"
+#include "gpu-palette.h"
+#include "gpu-ycbcr.h"
 #include "scale-ycbcr-8bit-fixed.h"
 
 struct sixel_ycbcr_rgb8_fixed {
     sixel_ycbcr_fixed_ops_t const *ops;
     void *backend;
+    int width, height; /* output size of the last successful prepare */
 };
 
 static sixel_ycbcr_rgb8_fixed_t *
@@ -27,6 +31,7 @@ sixel_ycbcr_fixed_new(sixel_ycbcr_fixed_ops_t const *ops)
         return NULL;
     }
     scaler->ops = ops;
+    scaler->width = scaler->height = 0;
     return scaler;
 }
 
@@ -85,7 +90,23 @@ sixel_ycbcr_rgb8_fixed_prepare(sixel_ycbcr_rgb8_fixed_t *scaler,
     sixel_ycbcr_rgb8_fixed_transfer_t const *transfer)
 {
     if (scaler == NULL) return -1;
-    return scaler->ops->prepare(scaler->backend, sw, sh, dw, dh, transfer);
+    scaler->width = scaler->height = 0;
+    if (scaler->ops->prepare(scaler->backend, sw, sh, dw, dh, transfer) != 0)
+        return -1;
+    scaler->width = dw;
+    scaler->height = dh;
+    return 0;
+}
+
+static int
+sixel_ycbcr_fixed_run_valid(sixel_ycbcr_rgb8_fixed_t const *scaler,
+    unsigned char const *const planes[3], int const strides[3], float kr,
+    float kb)
+{
+    return scaler != NULL && isfinite(kr) && isfinite(kb) &&
+        kr >= 0.0f && kb >= 0.0f && kr + kb < 1.0f &&
+        (planes == NULL ||
+         (strides != NULL && planes[0] != NULL && planes[1] != NULL));
 }
 
 SIXELAPI int
@@ -93,13 +114,37 @@ sixel_ycbcr_rgb8_fixed_run(sixel_ycbcr_rgb8_fixed_t *scaler,
     unsigned char const *const planes[3], int const strides[3], float kr,
     float kb, int full, unsigned char *rgb)
 {
-    if (scaler == NULL || rgb == NULL || !isfinite(kr) || !isfinite(kb) ||
-            kr < 0.0f || kb < 0.0f || kr + kb >= 1.0f ||
-            (planes != NULL &&
-             (strides == NULL || planes[0] == NULL || planes[1] == NULL)))
-        return -1;
+    if (rgb == NULL || !sixel_ycbcr_fixed_run_valid(scaler, planes, strides,
+            kr, kb)) return -1;
     return scaler->ops->run(scaler->backend, planes, strides, kr, kb, full,
                             rgb);
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgb8_fixed_write_frame(sixel_ycbcr_rgb8_fixed_t *scaler,
+    unsigned char const *const planes[3], int const strides[3], float kr,
+    float kb, int full, sixel_frame_t *target)
+{
+    unsigned char *rgb;
+    void *native;
+    int result;
+
+    if (!sixel_ycbcr_fixed_run_valid(scaler, planes, strides, kr, kb))
+        return SIXEL_BAD_ARGUMENT;
+    rgb = sixel_frame_get_rgb8_target(target, scaler->width, scaler->height);
+    if (rgb == NULL) return SIXEL_BAD_ARGUMENT;
+    result = 1;
+    native = sixel_frame_get_metal_input(sixel_frame_as_interface(target),
+                                         rgb);
+    if (native != NULL && scaler->ops->run_native != NULL) {
+        result = scaler->ops->run_native(scaler->backend, planes, strides,
+                                         kr, kb, full, native);
+    }
+    if (result > 0) {
+        result = scaler->ops->run(scaler->backend, planes, strides, kr, kb,
+                                  full, rgb);
+    }
+    return result == 0 ? SIXEL_OK : SIXEL_RUNTIME_ERROR;
 }
 
 SIXELAPI unsigned char *

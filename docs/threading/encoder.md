@@ -589,6 +589,7 @@ The fixed-budget colorspace tests select `greedy` explicitly so their worker cou
 | TE-168 | Playback leaves the pixels of a read-only frame unchanged and writes the same bytes as with a separate palette source. | [tests/encoder/planning/0200_playback_readonly.t](../../tests/encoder/planning/0200_playback_readonly.t) |
 | TE-169 | A one-entry queue still runs the tail on every worker. | [tests/encoder/scheduling/0035_tail_short_queue.t](../../tests/encoder/scheduling/0035_tail_short_queue.t) |
 | TE-170 | Bands published after a prefix are claimed once and in order. | [tests/encoder/scheduling/0036_tail_after_prefix.t](../../tests/encoder/scheduling/0036_tail_after_prefix.t) |
+| TE-171 | An allocated frame lends its pixels only to a borrower that starts at them and fits, outlives the application's reference, receives the bytes of both Metal scalers, and keeps the playback stream and read-only pixels of ordinary memory. | [tests/frame/storage/0169_allocated_frame.t](../../tests/frame/storage/0169_allocated_frame.t) |
 
 Helper-lane tests use `SIXEL_ENCODER_PREPARE_AHEAD_SUPPORTED`, the same internal capability as production: threading is required, and PCC and TinyCC retain serial preparation. They skip before installing gates when that capability is absent; the explicit-serial test still runs. The GPU overlap and byte-comparison cases require an observed palette-apply kernel dispatch. Their small fixed-time streams compare scheduling consistency, not independent color accuracy.
 

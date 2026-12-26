@@ -49,7 +49,8 @@ sixel_gpu_metal_release_frame_pixels(void *storage);
 /* Borrow native input only for the exact pixel pointer owned by the frame. */
 SIXEL_INTERNAL_API void *
 sixel_frame_metal_pixels(sixel_frame_t const *frame, void const *pixels);
-/* The source frame owns the returned buffer through synchronous apply. */
+/* The source frame owns the returned buffer through synchronous apply.
+ * Read-only consumers also accept storage from sixel_frame_alloc(). */
 SIXEL_INTERNAL_API void *
 sixel_frame_get_metal_input(sixel_frame_interface_t const *frame,
     void const *pixels);

@@ -241,6 +241,7 @@ sixel_ycbcr_vk_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
 }
 
 sixel_ycbcr_gpu_ops_t const sixel_ycbcr_gpu_vulkan = {
-    sixel_ycbcr_vk_create, sixel_ycbcr_vk_destroy, sixel_ycbcr_vk_run
+    sixel_ycbcr_vk_create, sixel_ycbcr_vk_destroy, sixel_ycbcr_vk_run,
+    NULL
 };
 #endif

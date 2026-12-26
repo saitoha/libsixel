@@ -260,18 +260,22 @@ ycbcr_metal_fixed_prepare(void *state, int sw, int sh, int dw,
 }
 
 static int
-ycbcr_metal_fixed_run(void *state,
+ycbcr_metal_fixed_run_native(void *state,
     const unsigned char *const planes[3], const int strides[3], float kr,
-    float kb, int full_range, unsigned char *rgb)
+    float kb, int full_range, void *native)
 {
     struct ycbcr_fixed_metal *s = state;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     id<MTLComputePipelineState> program;
+    id<MTLBuffer> output = native;
     size_t group;
 
     if (s == NULL || !s->ready || (s->use_transfer && !s->transfer_ready))
         return -1;
+    if ([output device] != s->device ||
+            [output length] < (size_t)s->p.dw * s->p.dh * 3)
+        return 1;
     @autoreleasepool {
         if (sixel_ycbcr_fixed_pack_planes(s->input.contents, planes, strides,
                 (int)s->p.sw, (int)s->p.sh) != 0)
@@ -292,7 +296,7 @@ ycbcr_metal_fixed_run(void *state,
                       : s->selected;
         [compute setComputePipelineState:program];
         [compute setBuffer:s->input offset:0 atIndex:0];
-        [compute setBuffer:s->output offset:0 atIndex:1];
+        [compute setBuffer:output offset:0 atIndex:1];
         [compute setBuffer:s->filters offset:0 atIndex:2];
         [compute setBytes:&s->p length:sizeof(s->p) atIndex:3];
         if (s->use_transfer) {
@@ -307,8 +311,21 @@ ycbcr_metal_fixed_run(void *state,
         [command waitUntilCompleted];
         sixel_gpu_statistics_record_metal(command);
         if (command.status != MTLCommandBufferStatusCompleted) return -1;
-        memcpy(rgb, s->output.contents, (size_t)s->p.dw * s->p.dh * 3);
     }
+    return 0;
+}
+
+static int
+ycbcr_metal_fixed_run(void *state,
+    const unsigned char *const planes[3], const int strides[3], float kr,
+    float kb, int full_range, unsigned char *rgb)
+{
+    struct ycbcr_fixed_metal *s = state;
+
+    if (s == NULL || ycbcr_metal_fixed_run_native(state, planes, strides, kr,
+            kb, full_range, s->output) != 0)
+        return -1;
+    memcpy(rgb, s->output.contents, (size_t)s->p.dw * s->p.dh * 3);
     return 0;
 }
 
@@ -334,5 +351,6 @@ ycbcr_metal_fixed_destroy(void *state)
 
 sixel_ycbcr_fixed_ops_t const sixel_ycbcr_fixed_metal_ops = {
     ycbcr_metal_fixed_create, ycbcr_metal_fixed_destroy,
-    ycbcr_metal_fixed_prepare, ycbcr_metal_fixed_run, NULL, NULL, NULL};
+    ycbcr_metal_fixed_prepare, ycbcr_metal_fixed_run, NULL, NULL, NULL,
+    ycbcr_metal_fixed_run_native};
 #endif

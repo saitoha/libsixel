@@ -12,6 +12,11 @@ sixel_ycbcr_gpu_rgb8_frame_new(sixel_frame_t **out, int width, int height,
     unsigned char *mapping, sixel_gpu_buffer_interface_t *buffer,
     sixel_allocator_t *allocator);
 
+/* Packed RGB888 storage of a conversion target, or NULL when the frame has
+ * another size or description. */
+SIXEL_INTERNAL_API unsigned char *
+sixel_frame_get_rgb8_target(sixel_frame_t *frame, int width, int height);
+
 #define SIXEL_YCBCR_GPU_SDR_TABLE 2
 
 /* std430 in GLSL and scalar struct layout in Metal. The host derives taps
@@ -40,6 +45,10 @@ typedef struct sixel_ycbcr_gpu_ops {
         sixel_ycbcr_gpu_params_t const *, sixel_ycbcr_frame_view_t const *,
         unsigned char *, size_t, sixel_gpu_buffer_interface_t **,
         unsigned char **);
+    /* Optional: write packed RGB into a native buffer of this backend.
+     * Return SIXEL_FALSE, without running, when it is not usable. */
+    SIXELSTATUS (*run_native)(void *, sixel_ycbcr_gpu_params_t const *,
+        sixel_ycbcr_frame_view_t const *, void *);
 } sixel_ycbcr_gpu_ops_t;
 
 #ifdef HAVE_METAL

@@ -3003,6 +3003,7 @@ int test_sample_metal_float32_grid(int argc, char **argv);
 int test_sample_metal_float32_solid(int argc, char **argv);
 int test_frame_metal_float32_srgb(int argc, char **argv);
 int test_frame_metal_float32_oklab(int argc, char **argv);
+int test_frame_allocated(int argc, char **argv);
 int test_gpu_auto_din99d_metric(int argc, char **argv);
 int test_gpu_solver_partition(int argc, char **argv);
 int test_gpu_force_declined(int argc, char **argv);
@@ -13132,6 +13133,7 @@ static test_entry_t const test_entries[] = {
       test_frame_metal_float32_srgb },
     { "frame/storage/0165_metal_float32_oklab",
       test_frame_metal_float32_oklab },
+    { "frame/storage/0169_allocated_frame", test_frame_allocated },
     { "palette/heckbert/0151_score_avx2_edge", test_score_avx2_edge },
     { "palette/heckbert/0152_bounds_avx2_random", test_bounds_avx2_random },
     { "palette/heckbert/0153_bounds_avx2_edge", test_bounds_avx2_edge },
