@@ -33,14 +33,25 @@ registered="$tmpdir/registered"
 missing="$tmpdir/missing"
 unknown="$tmpdir/unknown"
 
-sh "$source_files_helper" "$static_root" --max-depth 1  --name 'staticcheck-*.sh' \
+sh "$source_files_helper" "$static_root" --max-depth 1  --name 'staticcheck-*.sh' --name 'buildcheck-*.sh' \
     --exclude-name 'staticcheck-suite.sh' | sed 's|.*/||' \
     | sed 's/\.sh$//' | LC_ALL=C sort -u > "$expected"
+
+# A reference alone cannot protect the stage boundary. A compiler probe
+# registered with a staticcheck case name would run during source checks.
+awk '
+$1 ~ /^run_case_(tap|plain|skip)$/ { owner = $2 }
+index($0, "/buildcheck-") && owner !~ /^"buildcheck-/ { exit 1 }
+index($0, "/staticcheck-") && owner ~ /^"buildcheck-/ { exit 1 }
+' "$suite_file" || {
+    echo "not ok 1 - check scripts must match their registration stage"
+    exit 1
+}
 
 awk '
 {
     rest = $0
-    while (match(rest, /staticcheck-[a-z0-9-]+\.sh/)) {
+    while (match(rest, /(staticcheck|buildcheck)-[a-z0-9-]+\.sh/)) {
         name = substr(rest, RSTART, RLENGTH)
         sub(/\.sh$/, "", name)
         if (name != "staticcheck-suite") {
@@ -68,14 +79,14 @@ test ! -s "$missing" -a ! -s "$unknown" || {
 }
 
 awk '
-index($0, "staticcheck: staticcheck-clean prepare-staticcheck-headers") {
+index($0, "staticcheck buildcheck: prepare-staticcheck-headers") {
     target = 1
 }
 index($0, "prepare-staticcheck-headers:") { headers = 1 }
 index($0, "$(MAKE) -C \"$(top_builddir)/include\" sixel.h 6cells.h") {
     refresh = 1
 }
-index($0, "tests/_static/sh/staticcheck-suite.sh") { runner = 1 }
+index($0, "tests/_static/sh/staticcheck-suite.sh\" \"$@\"") { runner = 1 }
 END { exit target && runner && headers && refresh ? 0 : 1 }
 ' "$makefile_am" || {
     echo "not ok 1 - staticcheck suite registration is synchronized"
@@ -84,8 +95,8 @@ END { exit target && runner && headers && refresh ? 0 : 1 }
 }
 
 awk '
-index($0, "run_target(\047staticcheck\047") { target = 1 }
-index($0, "_static/sh/staticcheck-suite.sh") { runner = 1 }
+index($0, "foreach stage : [\047staticcheck\047, \047buildcheck\047]") { target = 1 }
+index($0, "_static/sh/staticcheck-suite.sh\047, stage,") { runner = 1 }
 END { exit target && runner ? 0 : 1 }
 ' "$meson_file" || {
     echo "not ok 1 - staticcheck suite registration is synchronized"

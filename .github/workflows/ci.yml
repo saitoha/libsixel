@@ -487,6 +487,20 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
 
+      - name: Run compiler checks (Autotools)
+        if: matrix.buildtool == 'autotools'
+        run: |
+          export PATH="$PWD/build-aux:$PWD/bin:$PATH"
+          make -j2 V=1
+          make -j2 buildcheck
+
+      - name: Run compiler checks (Meson)
+        if: matrix.buildtool == 'meson'
+        run: |
+          export PATH="$PWD/build-aux:$PWD/bin:$PATH"
+          meson compile -C builddir -v
+          meson compile -C builddir buildcheck
+
   static-analyze:
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}

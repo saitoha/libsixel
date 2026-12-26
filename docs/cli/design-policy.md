@@ -288,7 +288,7 @@ Each automated contract has a stable ID and a corresponding static check or test
 | ID | Design contract | Static check or test |
 | --- | --- | --- |
 | CLI-01 | Every public top-level option has a one-character short form and a long form with the same argument shape. | [tests/_static/sh/staticcheck-suboption-registry.sh](../../tests/_static/sh/staticcheck-suboption-registry.sh) |
-| CLI-03 | `img2sixel -H` and the manual expose the same top-level option declarations. | [tests/_static/sh/staticcheck-docs-help-vs-man.sh](../../tests/_static/sh/staticcheck-docs-help-vs-man.sh) |
+| CLI-03 | `img2sixel -H` and the manual expose the same top-level option declarations. | [tests/_static/sh/buildcheck-docs-help-vs-man.sh](../../tests/_static/sh/buildcheck-docs-help-vs-man.sh) |
 | CLI-04 | The `img2sixel` manual and Bash completion expose the same complete top-level option set, including punctuation short forms. | [tests/_static/sh/staticcheck-docs-man-vs-bash-completion.sh](../../tests/_static/sh/staticcheck-docs-man-vs-bash-completion.sh) |
 | CLI-05 | Public environment controls are represented in the generated help inventory. | [tests/_static/sh/staticcheck-docs-envvars-help-table.sh](../../tests/_static/sh/staticcheck-docs-envvars-help-table.sh) |
 | CLI-06 | Internal test environment controls remain behind the internal environment interface. | [tests/_static/sh/staticcheck-src-no-direct-getenv.sh](../../tests/_static/sh/staticcheck-src-no-direct-getenv.sh) |
@@ -304,7 +304,7 @@ Each automated contract has a stable ID and a corresponding static check or test
 | CLI-27 | Public `SIXEL_OPTFLAG_*` names remain synchronized from the configured C header into the Ruby, Perl, Python, and PHP binding constant surfaces. | [tests/_static/sh/staticcheck-binding-constants-sync.sh](../../tests/_static/sh/staticcheck-binding-constants-sync.sh) |
 | CLI-28 | Binding test coverage for loader `setopt` cases remains synchronized across the bindings that expose each case. | [tests/_static/sh/staticcheck-binding-loader-setopt-sync.sh](../../tests/_static/sh/staticcheck-binding-loader-setopt-sync.sh) |
 | CLI-29 | The Bash and Zsh completion files expose the same complete `img2sixel` top-level option set. | [tests/_static/sh/staticcheck-docs-bash-vs-zsh-completion.sh](../../tests/_static/sh/staticcheck-docs-bash-vs-zsh-completion.sh) |
-| CLI-30 | `sixel2png -H` and its manual expose the same top-level option declarations and argument shapes. | [tests/_static/sh/staticcheck-docs-sixel2png-help-vs-man.sh](../../tests/_static/sh/staticcheck-docs-sixel2png-help-vs-man.sh) |
+| CLI-30 | `sixel2png -H` and its manual expose the same top-level option declarations and argument shapes. | [tests/_static/sh/buildcheck-docs-sixel2png-help-vs-man.sh](../../tests/_static/sh/buildcheck-docs-sixel2png-help-vs-man.sh) |
 | CLI-31 | Ctrl+C stops POSIX terminal input after a consumed Enter without waiting for EOF or changing the terminal's mode or file status flags. | [tests/cli/img2sixel/0033_stdin_interrupt.t](../../tests/cli/img2sixel/0033_stdin_interrupt.t) |
 
 ### Coverage boundary

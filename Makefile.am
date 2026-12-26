@@ -1709,7 +1709,7 @@ CLEANFILES = ltmain.sh $(builddir)/package.json $(builddir)/*.log
 	all-php \
 	all-python \
 	openvms-all \
-	staticcheck
+	staticcheck buildcheck
 
 # GNV make can finish Automake's full all-recursive traversal with status 1
 # after all child targets have succeeded.  The OpenVMS CI job calls this
@@ -1863,8 +1863,8 @@ else
 endif
 
 
-staticcheck:
-	$(MAKE) -C tests $(AM_MAKEFLAGS) staticcheck
+staticcheck buildcheck:
+	$(MAKE) -C tests $(AM_MAKEFLAGS) $@
 
 .PHONY: staticcheck-cache-clean
 staticcheck-cache-clean:
