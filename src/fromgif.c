@@ -100,7 +100,6 @@ typedef struct
    int start_x, start_y;
    int max_x, max_y;
    int cur_x, cur_y;
-   int actual_width, actual_height;
    int line_size;
    int loop_count;
    int delay;
@@ -281,12 +280,6 @@ gif_out_code(
         g->out[pixel_offset + 0] = g->color_table[palette_offset + 2];
         g->out[pixel_offset + 1] = g->color_table[palette_offset + 1];
         g->out[pixel_offset + 2] = g->color_table[palette_offset + 0];
-    }
-    if (g->cur_x >= g->actual_width) {
-        g->actual_width = g->cur_x + 1;
-    }
-    if (g->cur_y >= g->actual_height) {
-        g->actual_height = g->cur_y + 1;
     }
 
     g->cur_x++;
@@ -542,8 +535,6 @@ gif_load_next(
             g->max_y   = g->start_y + h;
             g->cur_x   = g->start_x;
             g->cur_y   = g->start_y;
-            g->actual_width   = g->start_x;
-            g->actual_height   = g->start_y;
 
             /* Packed Fields (1 byte)
              * +-+-+-+--+---+
@@ -842,8 +833,9 @@ load_gif(
             }
             frame->loop_count = loop_no;
             frame->frame_no = frame_no;
-            frame->width = g.actual_width;
-            frame->height = g.actual_height;
+            /* g.out is always the whole canvas, also for partial frames */
+            frame->width = g.w;
+            frame->height = g.h;
             status = gif_init_frame(frame, &g, bgcolor, reqcolors, fuse_palette);
             if (status != SIXEL_OK) {
                 goto end;
@@ -990,6 +982,97 @@ end:
 }
 
 
+/* 4x2 canvas filled with red, then a frame with one green pixel at (1, 1) */
+static unsigned char const test2_gif[] = {
+  0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x04, 0x00, 0x02, 0x00, 0x81, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00,
+  0xff, 0x21, 0xff, 0x0b, 0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45,
+  0x32, 0x2e, 0x30, 0x03, 0x01, 0x00, 0x00, 0x00, 0x21, 0xf9, 0x04, 0x04,
+  0x0a, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x02,
+  0x00, 0x00, 0x02, 0x05, 0x4c, 0x98, 0x30, 0x61, 0x52, 0x00, 0x21, 0xf9,
+  0x04, 0x04, 0x0a, 0x00, 0x00, 0x00, 0x2c, 0x01, 0x00, 0x01, 0x00, 0x01,
+  0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x54, 0x01, 0x00, 0x3b
+};
+
+typedef struct {
+    int callback_count;
+    int mismatch;
+} test2_context_t;
+
+static SIXELSTATUS
+test2_on_frame(
+    sixel_frame_t *frame,
+    void *context)
+{
+    test2_context_t *ctx = (test2_context_t *)context;
+    unsigned char const *pixels;
+    int i;
+    int green;
+
+    if (sixel_frame_get_width(frame) != 4 ||
+        sixel_frame_get_height(frame) != 2) {
+        ctx->mismatch = 1;
+        return SIXEL_OK;
+    }
+
+    pixels = sixel_frame_get_pixels(frame);
+    for (i = 0; i < 4 * 2; ++i) {
+        green = ctx->callback_count == 1 && i == 1 * 4 + 1;
+        if (pixels[i * 3 + 0] != (green ? 0 : 255) ||
+            pixels[i * 3 + 1] != (green ? 255 : 0) ||
+            pixels[i * 3 + 2] != 0) {
+            ctx->mismatch = 1;
+        }
+    }
+
+    ++ctx->callback_count;
+    return SIXEL_OK;
+}
+
+static int
+test2(void)
+{
+    SIXELSTATUS status;
+    int nret = EXIT_FAILURE;
+    sixel_allocator_t *allocator = NULL;
+    test2_context_t ctx;
+
+    memset(&ctx, 0, sizeof(ctx));
+
+    status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
+    if (SIXEL_FAILED(status)) {
+        goto end;
+    }
+
+    status = load_gif((unsigned char *)test2_gif,
+                      sizeof(test2_gif),
+                      NULL,
+                      SIXEL_PALETTE_MAX,
+                      1,
+                      0,
+                      SIXEL_LOOP_DISABLE,
+                      (void *)test2_on_frame,
+                      &ctx,
+                      allocator);
+    if (SIXEL_FAILED(status)) {
+        goto end;
+    }
+
+    if (ctx.callback_count != 2 || ctx.mismatch) {
+        goto end;
+    }
+
+    nret = EXIT_SUCCESS;
+
+end:
+    if (allocator != NULL) {
+        sixel_allocator_unref(allocator);
+    }
+
+    return nret;
+}
+
+
 SIXELAPI int
 sixel_fromgif_tests_main(void)
 {
@@ -999,6 +1082,7 @@ sixel_fromgif_tests_main(void)
 
     static testcase const testcases[] = {
         test1,
+        test2,
     };
 
     for (i = 0; i < sizeof(testcases) / sizeof(testcase); ++i) {
