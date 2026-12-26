@@ -1066,7 +1066,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     int index, native, build, repair_ready, recheck_index;
     double threshold, setup_start, setup_end, submitted, completed;
     int trace_wait, preindexed, diffuse, space, native_palette, fused;
-    int body_ready, workspace_fhedt, weighted;
+    int body_ready, workspace_fhedt, weighted, automatic;
     SIXELSTATUS status;
 
     fused = 0;
@@ -1086,6 +1086,7 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
     if (space && !sixel_gpu_retained_metal_float32_supports_workspace(
             space, lookup, dither->method_for_diffuse))
         return SIXEL_FEATURE_ERROR;
+    automatic = lookup == SIXEL_LUT_POLICY_AUTO;
     if (space) lookup = sixel_metal_retained_workspace_lookup(space, lookup,
         dither->method_for_diffuse);
     weighted = run->delta.byte_weight != 0 &&
@@ -1095,6 +1096,8 @@ sixel_gpu_retained_metal_float32_run(sixel_dither_t *dither,
      * answer. The ordered search finds the same colors. */
     if (weighted && lookup == SIXEL_LUT_POLICY_BLOCKCULL)
         lookup = SIXEL_LUT_POLICY_ORDERED;
+    /* CERTLUT answers single queries faster, by the same exact distance. */
+    if (weighted && automatic) lookup = SIXEL_LUT_POLICY_CERTLUT;
     workspace_fhedt = space && lookup == SIXEL_LUT_POLICY_FHEDT;
     if (!SIXEL_WORKFORMAT_IS_FLOAT32(input.pixelformat) ||
             input.pixels_float32 == NULL ||

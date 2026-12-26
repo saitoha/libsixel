@@ -1,6 +1,6 @@
 # Lookup policy: `ordered`
 
-This page describes `--lookup-policy=ordered`, abbreviated `--lookup-policy=o`, for CLI users and contributors. The [lookup policy reference](README.md) owns the interface, metric and guarantee terminology. `auto` ordinarily selects `vptree`; the [GPU diffusion components](../dithering/README.md) select `ordered` for its fractional queries.
+This page describes `--lookup-policy=ordered`, abbreviated `--lookup-policy=o`, for CLI users and contributors. The [lookup policy reference](README.md) owns the interface, metric and guarantee terminology. `auto` ordinarily selects `vptree`; the [GPU diffusion components](../dithering/README.md) select `ordered` for its fractional queries, except with a [byte weight](../../output/delta-encoding.md#byte-weighted-selection) on Metal.
 
 ## Purpose and intuition
 

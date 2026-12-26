@@ -1561,9 +1561,10 @@ sixel_encoder_gpu_diffusion_lookup_available(sixel_encoder_t const *encoder,
         return 0;
     }
     /* GPU diffusion queries the lookup the dither preparer selects: ORDERED
-     * for AUTO. Without that policy's program on the device, the automatic
-     * policy keeps the CPU component, which a declined frame falls back to;
-     * FORCE keeps the GPU component and reports the refusal. */
+     * for AUTO, or CERTLUT for a byte cost on Metal, which has both. Without
+     * that policy's program on the device, the automatic policy keeps the CPU
+     * component, which a declined frame falls back to; FORCE keeps the GPU
+     * component and reports the refusal. */
     if (kind == SIXEL_LUT_POLICY_AUTO) {
         kind = SIXEL_LUT_POLICY_ORDERED;
     }

@@ -245,6 +245,21 @@ static sixel_lookup_preparer_vtbl_t const dither_lookup_vtbl = {
     dither_lookup_ref, dither_lookup_unref, dither_lookup_prepare
 };
 
+/* The byte cost asks for one color at a time, unlike the other diffusion
+ * kernels. Metal's CERTLUT answers such a query several times faster than
+ * ORDERED and returns the same index. Other devices ignore the cost. */
+static int
+dither_lookup_single_queries(sixel_dither_t const *dither,
+                             sixel_gpu_device_interface_t *device)
+{
+    char const *format;
+
+    if (!dither->pipeline_6delta_enabled ||
+            dither->pipeline_6delta_byte_weight == 0u) return 0;
+    format = device->vtbl->program_format(device);
+    return format != NULL && strcmp(format, "metal.lookup-rgb8.v1") == 0;
+}
+
 SIXELSTATUS
 sixel_dither_lookup_preparers(sixel_dither_t *dither,
     sixel_palette_apply_prepare_request_t *request)
@@ -279,16 +294,18 @@ sixel_dither_lookup_preparers(sixel_dither_t *dither,
     status = sixel_dither_get_lookup_configuration(dither,
         request->pixelformat, &configuration);
     if (SIXEL_FAILED(status)) return status;
+    status = sixel_gpu_device_acquire(&request->device);
+    if (status != SIXEL_OK)
+        return status == SIXEL_FEATURE_ERROR ? SIXEL_OK : status;
     if (configuration.kind == SIXEL_LUT_POLICY_AUTO) {
         /* Diffusion uses fractional queries. Byte application uses the
          * same exhaustive lookup as the synchronous GPU adapter, including
          * when an exact palette skips diffusion inside queued playback. */
-        configuration.kind = dither->diffuse_on_gpu
-            ? SIXEL_LUT_POLICY_ORDERED : SIXEL_LUT_POLICY_NONE;
+        configuration.kind = !dither->diffuse_on_gpu
+            ? SIXEL_LUT_POLICY_NONE
+            : dither_lookup_single_queries(dither, request->device)
+            ? SIXEL_LUT_POLICY_CERTLUT : SIXEL_LUT_POLICY_ORDERED;
     }
-    status = sixel_gpu_device_acquire(&request->device);
-    if (status != SIXEL_OK)
-        return status == SIXEL_FEATURE_ERROR ? SIXEL_OK : status;
     if (dither->gpu_lookup == NULL || memcmp(&configuration,
             &dither->gpu_lookup_configuration, sizeof(configuration)) != 0) {
         gpu = NULL;

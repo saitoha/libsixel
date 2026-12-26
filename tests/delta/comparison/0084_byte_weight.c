@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sixel.h>
+#include "src/dither.h"
 #include "src/encoder.h"
 #include "src/gpu-palette.h"
 
@@ -293,6 +294,61 @@ bw_inert(char const *policy, char const *gpu, char const *dither,
     return 0;
 }
 
+/* The lookup that GPU diffusion prepares for POLICY under WEIGHT, or -1. */
+static int
+bw_gpu_lookup(int policy, unsigned int weight)
+{
+    sixel_palette_apply_prepare_request_t request;
+    sixel_dither_t *dither;
+    int kind;
+
+    dither = NULL;
+    if (sixel_dither_new(&dither, 16, NULL) != SIXEL_OK) {
+        return -1;
+    }
+    sixel_dither_set_lut_policy(dither, policy);
+    dither->diffuse_on_gpu = 1;
+    dither->pipeline_6delta_enabled = 1;
+    dither->pipeline_6delta_byte_weight = weight;
+    memset(&request, 0, sizeof(request));
+    request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
+    request.gpu_policy = SIXEL_GPU_POLICY_FORCE;
+    kind = -1;
+    if (sixel_dither_lookup_preparers(dither, &request) == SIXEL_OK &&
+            request.gpu_lookup != NULL) {
+        kind = dither->gpu_lookup_configuration.kind;
+    }
+    if (request.gpu_lookup != NULL) {
+        request.gpu_lookup->vtbl->unref(request.gpu_lookup);
+    }
+    if (request.cpu_lookup != NULL) {
+        request.cpu_lookup->vtbl->unref(request.cpu_lookup);
+    }
+    if (request.device != NULL) {
+        request.device->vtbl->unref(request.device);
+    }
+    sixel_dither_unref(dither);
+    return kind;
+}
+
+/* An automatic lookup must give the output of the exact policy LOOKUP. */
+static int
+bw_same_lookup(char const *gpu, char const *dither, char const *lookup)
+{
+    static bw_output_t automatic;
+    static bw_output_t named;
+    unsigned char shown[BW_WIDTH * BW_HEIGHT * 3];
+    size_t bytes;
+
+    BW_REQUIRE(bw_encode_with("delta:W65", gpu, dither, "auto", "8bit", NULL,
+        -1, &automatic, &bytes, shown) == 0);
+    BW_REQUIRE(bw_encode_with("delta:W65", gpu, dither, lookup, "8bit", NULL,
+        -1, &named, &bytes, shown) == 0);
+    BW_REQUIRE(automatic.size == named.size &&
+        memcmp(automatic.data, named.data, named.size) == 0);
+    return 0;
+}
+
 int
 test_delta_compare_0084(int argc, char **argv)
 {
@@ -384,6 +440,21 @@ test_delta_compare_0084(int argc, char **argv)
                 NULL) == 0);
             BW_REQUIRE(bw_effective(gpu, "fs", lookups[n], "8bit",
                 NULL) == 0);
+        }
+    } else if (strcmp(argv[1], "auto-lookup") == 0) {
+        for (n = 0u; n < sizeof(diffusions) / sizeof(*diffusions); ++n) {
+            BW_REQUIRE(bw_same_lookup(gpu, diffusions[n],
+                strcmp(gpu, "off") == 0 ? "vptree" : "ordered") == 0);
+        }
+        if (strcmp(gpu, "force") == 0) {
+            BW_REQUIRE(bw_gpu_lookup(SIXEL_LUT_POLICY_AUTO, 65u)
+                == SIXEL_LUT_POLICY_CERTLUT);
+            BW_REQUIRE(bw_gpu_lookup(SIXEL_LUT_POLICY_AUTO, 0u)
+                == SIXEL_LUT_POLICY_ORDERED);
+            BW_REQUIRE(bw_gpu_lookup(SIXEL_LUT_POLICY_ORDERED, 65u)
+                == SIXEL_LUT_POLICY_ORDERED);
+            BW_REQUIRE(bw_effective(gpu, "lso2", "auto", "float32",
+                "oklab") == 0);
         }
     } else if (strcmp(argv[1], "float32-diffusions") == 0) {
         /* Forced Metal wants a named lookup for float32 samples. */

@@ -198,7 +198,7 @@ The dither diffuses the error of the winner, kept or painted. Small differences 
 
 The estimates describe typical output and never affect its validity. The history still records what was painted. `delta:error=skip` stops diffusion from kept pixels and with it the preservation of local means. A runtime threshold limit of 0 suspends the weight, so an idle caller still gets an exact refinement.
 
-The threshold decides first: a pixel within it is kept before any cost is weighed. Refresh and residual masks lower that threshold as usual, so all of them combine with the weight. Every lookup policy works as the source of new colors.
+The threshold decides first: a pixel within it is kept before any cost is weighed. Refresh and residual masks lower that threshold as usual, so all of them combine with the weight. Every lookup policy works as the source of new colors, at different speeds. When the lookup resolves from `auto`, Metal uses [`certlut`](../palette-application/lookup-policy/certlut.md) in place of `ordered`. Both are exact there, and single queries are several times faster. A named lookup is never replaced.
 
 The weight is independent of the other options. Where nothing can use it, the output equals that of the same options without it, and no error is reported:
 
@@ -1034,6 +1034,8 @@ The IDs below map to existing assertions. A representative fixture establishes i
 | DC-79 | Metal float32 byte weight serves every lookup policy | [tests/delta/comparison/0098_byte_weight_float32_lookups_metal.t](../../../tests/delta/comparison/0098_byte_weight_float32_lookups_metal.t) |
 | DC-80 | byte weight serves every native working space | [tests/delta/comparison/0099_byte_weight_float32_spaces.t](../../../tests/delta/comparison/0099_byte_weight_float32_spaces.t) |
 | DC-81 | Metal byte weight serves every native working space | [tests/delta/comparison/0100_byte_weight_float32_spaces_metal.t](../../../tests/delta/comparison/0100_byte_weight_float32_spaces_metal.t) |
+| DC-82 | byte weight keeps the exact automatic lookup on the CPU | [tests/delta/comparison/0101_byte_weight_auto_lookup.t](../../../tests/delta/comparison/0101_byte_weight_auto_lookup.t) |
+| DC-83 | Metal byte weight resolves the automatic lookup to certlut | [tests/delta/comparison/0102_byte_weight_auto_lookup_metal.t](../../../tests/delta/comparison/0102_byte_weight_auto_lookup_metal.t) |
 | DC-67 | Short and environment routes bind the byte weight and produce identical nonempty output. | [tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t](../../../tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t) |
 | DC-68 | Short and environment routes bind query comparison and produce identical nonempty output. | [tests/cli/output-options/0025_update_delta_compare_image_regression.t](../../../tests/cli/output-options/0025_update_delta_compare_image_regression.t) |
 
