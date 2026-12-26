@@ -2716,7 +2716,7 @@ fuzz-run-struct-full-set:
 	all-php \
 	all-python \
 	openvms-all \
-	staticcheck
+	staticcheck buildcheck
 
 # GNV make can finish Automake's full all-recursive traversal with status 1
 # after all child targets have succeeded.  The OpenVMS CI job calls this
@@ -2826,8 +2826,8 @@ testtimecheck:
 @COND_TESTS_TRUE@	    -f "$(srcdir)/build-aux/test-suite-report.awk" "$$@"
 @COND_TESTS_FALSE@	@echo "Test timing: tests are disabled."
 
-staticcheck:
-	$(MAKE) -C tests $(AM_MAKEFLAGS) staticcheck
+staticcheck buildcheck:
+	$(MAKE) -C tests $(AM_MAKEFLAGS) $@
 
 .PHONY: staticcheck-cache-clean
 staticcheck-cache-clean:

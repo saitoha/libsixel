@@ -673,7 +673,10 @@ runs:
         export PATH="$PWD/build-aux:$PWD/bin:$PATH"
         mkdir -p "$PWD/pgo"
         ${{ fromJSON(inputs.matrix_json).setup_prefix || '' }} ${rel-.}/configure ${{ fromJSON(inputs.matrix_json).setup_options || '' }}
-        ${{ fromJSON(inputs.matrix_json).make || 'make' }} -j"${{ steps.autotools_jobs.outputs.count }}" V=1
+        # The source stage runs before the separate buildcheck step.
+        if [[ "${{ fromJSON(inputs.matrix_json).check_target != 'staticcheck' }}" == true ]]; then
+          ${{ fromJSON(inputs.matrix_json).make || 'make' }} -j"${{ steps.autotools_jobs.outputs.count }}" V=1
+        fi
         test_jobs="${{ steps.autotools_jobs.outputs.count }}"
         if [[ "$RUNNER_OS-$RUNNER_ARCH" == macOS-X64 ]]; then
           # Isolate Metal test processes on Intel runners. Keep the same
@@ -695,7 +698,10 @@ runs:
         export PATH="$PWD/build-aux:$PWD/bin:$PATH"
         mkdir -p "$PWD/pgo"
         ${{ fromJSON(inputs.matrix_json).setup_prefix || '' }} meson setup builddir ${{ fromJSON(inputs.matrix_json).setup_options || '' }} -Dtest_shard=${{ fromJSON(inputs.matrix_json).test_shard || '1/1' }} -Dtest_timeout_retry="$SIXEL_CI_TEST_TIMEOUT_RETRY"
-        meson compile -C builddir -v
+        # The source stage runs before the separate buildcheck step.
+        if [[ "${{ fromJSON(inputs.matrix_json).check_target != 'compile staticcheck' }}" == true ]]; then
+          meson compile -C builddir -v
+        fi
         if [[ "$RUNNER_OS-$RUNNER_ARCH" == macOS-X64 ]]; then
           # Separate overlapping Metal clients from failures in one test.
           system_profiler SPDisplaysDataType || true

@@ -79,7 +79,7 @@ The [tests/_static/sh/staticcheck-test-runner-link.sh](../../tests/_static/sh/st
 
 The [tests/_static/sh/staticcheck-msvc-shared-crt.sh](../../tests/_static/sh/staticcheck-msvc-shared-crt.sh) source check protects the CRT default and the shared-build link probe, including both MSVC-style compilers and fatal failure propagation. It does not execute Windows stream operations or validate external consumers' CRT choices.
 
-The `staticcheck` run target invokes the shared `tests/_static/sh/staticcheck-suite.sh`. The source-level invariant set is shared, but checks that require configured Autotools Makefiles can skip in a Meson build. That is a coverage boundary, not proof that a skipped compiler or linkage contract passed.
+The `staticcheck` and `buildcheck` run targets select source and compiler checks respectively from the shared `tests/_static/sh/staticcheck-suite.sh`. The source-level invariant set is shared, but checks that require configured Autotools Makefiles can skip in a Meson build. That is a coverage boundary, not proof that a skipped compiler or linkage contract passed.
 
 After installation, `meson compile -C builddir installcheck` runs the regular TAP suite using the `installcheck` test setup and installed command locations. The root run target prepares the relevant paths, while the test wrapper permits them to override build-tree defaults. The [remaining differences](meson-history.md#remaining-differences-and-gaps) describe why this should not be confused with complete equivalence of packaging behavior.
 

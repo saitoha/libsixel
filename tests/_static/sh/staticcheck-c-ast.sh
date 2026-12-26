@@ -37,20 +37,14 @@ if ! command -v "$python_bin" >/dev/null 2>&1; then
     exit 0
 fi
 
-case "$have_tree_sitter_c" in
-    0)
-        echo "1..0 # SKIP tree-sitter-c not found by build probe"
-        exit 0
-        ;;
-    1 | auto)
-        ;;
-    *)
-        have_tree_sitter_c=auto
-        ;;
-esac
-
+# The bindings can be installed into the selected interpreter after setup.
+# A cached negative probe is only a diagnostic hint, not an opt-out.
 if ! "$python_bin" "$src_root/tests/_static/python/staticcheck_c_ast.py" --probe \
         >/dev/null 2>&1; then
+    if test "$have_tree_sitter_c" = 0; then
+        echo "1..0 # SKIP tree-sitter-c absent at setup and at run time"
+        exit 0
+    fi
     echo "1..0 # SKIP tree-sitter-c python bindings not found"
     exit 0
 fi

@@ -11,7 +11,7 @@ tests_root=$src_root/tests
 echo "1..1"
 
 if test ! -d "$tests_root"; then
-    echo "not ok 1 - shell TAP tests use utilities according to policy"
+    echo "not ok 1 - shell TAP tests follow command and control flow policy"
     echo "# tests directory not found: $tests_root"
     exit 1
 fi
@@ -44,9 +44,9 @@ shell_matches=$(sh "$source_files_helper" "$tests_root" \
         -f "$tests_root/_static/awk/test-shell-invocation.awk") || shell_status=$?
 
 if test -n "$matches$directive_matches" || test "$shell_status" -ne 0; then
-    echo "not ok 1 - shell TAP tests use utilities according to policy"
+    echo "not ok 1 - shell TAP tests follow command and control flow policy"
     printf '%s\n' "$matches" "$directive_matches" "$shell_matches" | sed '/^$/d; s/^/# /'
     exit 1
 fi
 
-echo "ok 1 - shell TAP tests use utilities according to policy"
+echo "ok 1 - shell TAP tests follow command and control flow policy"

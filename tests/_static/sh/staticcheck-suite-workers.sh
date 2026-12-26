@@ -51,9 +51,21 @@ run_case_tap "staticcheck-control-last" sh -c '
     kill -INT $$
     exit 9
 '
+run_case_plain "buildcheck-control-pass" sh -c 'exit 0'
+run_case_plain "buildcheck-control-fail" sh -c 'echo compiler-sentinel; exit 9'
 CASES
 awk '/^# Dispatch all registered cases/ { copy = 1 } copy' \
     "$src_root/tests/_static/sh/staticcheck-suite.sh" >> "$tmpdir/suite.sh"
+
+# Exercise the same worker selection in both directions. Running a build
+# check here would change the seven-case static summary checked below.
+status=0
+result=$(sh "$tmpdir/suite.sh" buildcheck "$tmpdir/root" 2>&1) || status=$?
+case "$status:$result" in
+    *staticcheck-control-*) echo 'not ok 1 - buildcheck ran static cases'; exit 0 ;;
+    1:*'compiler-sentinel'*'buildcheck summary: total=2 pass=1 skip=0 fail=1') ;;
+    *) echo 'not ok 1 - buildcheck did not isolate and report compiler cases'; exit 0 ;;
+esac
 
 # Launch real recursive Make jobs rather than parsing or simulating MAKEFLAGS.
 # Reset the outer jobserver only for these small isolated scheduling controls.

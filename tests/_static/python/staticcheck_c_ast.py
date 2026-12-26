@@ -292,6 +292,417 @@ class NonfiniteStaticInitializerRule(Rule):
                     pending.extend(reversed(child.named_children))
 
 
+class SignedCharLiteralRule(Rule):
+    """MSVC C4310 also affects SIMD paths inactive on the checking host."""
+
+    name = "signed-char-literal"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        # A byte mask like (char)0xff truncates a constant on MSVC. Match
+        # only direct integer literals, never an intentional runtime cast.
+        if not re.search(rb"\bchar\s*\)", unit.source):
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type != "cast_expression":
+                continue
+            target = node.child_by_field_name("type")
+            if target is None or unit.text(target).split() not in (
+                    ["char"], ["signed", "char"]):
+                continue
+            value = node.child_by_field_name("value")
+            while value is not None and value.type == "parenthesized_expression":
+                value = value.named_child(0)
+            if value is None or value.type != "number_literal":
+                continue
+            literal = unit.text(value).rstrip("uUlL")
+            if not re.fullmatch(r"0[xX][0-9a-fA-F]+|0[0-7]*|[1-9][0-9]*", literal):
+                continue
+            if int(literal, 8 if re.fullmatch(r"0[0-7]+", literal) else 0) > 127:
+                yield Finding(unit.path, unit.line(node),
+                              "constant exceeds signed char range (MSVC C4310)")
+
+
+def check_signed_char_fixtures(src_root: Path, parser) -> None:
+    source = b"""void f(void) {
+#if SIXEL_SIMD_SSE2
+    broadcast((char)0xff);
+#endif
+    broadcast((signed char)(128u));
+    broadcast((char)0377);
+    broadcast((unsigned char)255);
+    broadcast((char)127);
+    broadcast((char)-1);
+    broadcast((char)value);
+    log_text("(char)255"); /* (char)255 */
+}"""
+    unit = SourceUnit(src_root, src_root / "src/staticcheck-fixture.c",
+                      parser, source)
+    actual = [finding.line for finding in SignedCharLiteralRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [3, 5, 6]:
+        raise RuntimeError(f"signed char fixture: unexpected lines {actual}")
+
+
+class DiscardedIoRule(Rule):
+    name = "discarded-io"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+    operations = {"fgets", "fread", "read", "write", "pread", "pwrite"}
+    candidates = re.compile(rb"\b(?:" + b"|".join(
+        name.encode() for name in sorted(operations)) + rb")\b")
+
+    @staticmethod
+    def operand(node):
+        # Comments are named children, even inside parentheses. A broken
+        # expression during an edit may have no operand at all.
+        return next((c for c in node.named_children if c.type != "comment"),
+                    None)
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        # Fortified libc can mark these functions warn_unused_result. GCC
+        # diagnoses even an explicit void cast, unlike some host compilers.
+        if not self.candidates.search(unit.source):
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type != "expression_statement":
+                continue
+            expr = self.operand(node)
+            while expr is not None and expr.type in (
+                    "cast_expression", "parenthesized_expression"):
+                expr = (expr.child_by_field_name("value")
+                        if expr.type == "cast_expression" else self.operand(expr))
+            if expr is None or expr.type != "call_expression":
+                continue
+            callee = expr.child_by_field_name("function")
+            while callee is not None and callee.type == "parenthesized_expression":
+                callee = self.operand(callee)
+            if callee is None or callee.type != "identifier":
+                continue
+            name = unit.text(callee)
+            if name in self.operations:
+                yield Finding(unit.path, unit.line(callee),
+                              f"discarded {name} result; check or retain it "
+                              "for fortified libc builds")
+
+
+def check_discarded_io_fixtures(src_root: Path, parser) -> None:
+    source = b"""void f(void) {
+    (void) (fgets(buf, n, fp) /* ignored */);
+    (write)(fd, data, n);
+    if (fread(buf, 1, n, fp) != n) return;
+    count = read(fd, buf, n);
+    stream->write(data);
+    /* write(fd, data, n); */
+}"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser, source)
+    actual = [finding.line for finding in DiscardedIoRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [2, 3]:
+        raise RuntimeError(f"I/O result fixtures: expected [2, 3], got {actual}")
+
+
+def function_definitions(unit: SourceUnit) -> Iterator:
+    pending = [unit.tree.root_node]
+    while pending:
+        node = pending.pop()
+        if node.type != "function_definition":
+            # Follow feature branches, without walking function bodies.
+            pending.extend(reversed(node.named_children))
+            continue
+        # Follow the declarator to the identifier. For a function
+        # returning a function pointer the inner list owns its arguments.
+        decl = node.child_by_field_name("declarator")
+        params = None
+        while decl is not None and decl.type != "identifier":
+            if decl.type == "function_declarator":
+                params = decl.child_by_field_name("parameters")
+            if decl.type == "parenthesized_declarator":
+                decl = next((c for c in decl.named_children
+                             if c.type != "comment"), None)
+            else:
+                decl = decl.child_by_field_name("declarator")
+        if decl is not None and params is not None:
+            yield decl, params, node.child_by_field_name("body")
+
+
+class PccParameterRule(Rule):
+    name = "pcc-debug-parameters"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    # PCC can corrupt its debug argument table above 16 parameters and
+    # diagnose the *next* function. Existing long signatures do not all
+    # trigger the crash. Pin each one individually so a new definition in
+    # the same file, or growth of an old one, still gets checked.
+    legacy = {
+        ("src/encoder.c", "sixel_encoder_run_palette_metal_float32"): 19,
+        ("src/frompsd.c", "sixel_builtin_psd_apply_deferred_inner_effect_with_clip"): 24,
+        ("src/loader-builtin.c", "sixel_builtin_load_nonpng_single_frame"): 20,
+        ("src/loader-libpng.c", "load_png"): 18,
+        ("src/lookup-fhedt-8bit.c", "sixel_lookup_fhedt_8bit_configure"): 18,
+        ("src/lookup-fhedt-float32.c", "sixel_lookup_fhedt_float32_configure"): 17,
+        ("src/palette-heckbert.c", "sixel_palette_heckbert_split_attempt"): 20,
+        ("src/palette-kcenter.c", "sixel_kcenter_collect_points"): 20,
+        ("src/palette-kmeans-assign.c", "sixel_kmeans_assign_samples_yinyang"): 18,
+        ("src/palette-kmeans-build.c", "sixel_kmeans_apply_histogram_feedback"): 17,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_clarans_evaluate_candidate_slots"): 36,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_build_clarans_guided_sets"): 17,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_clarans_guided_full_refresh"): 20,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_clarans_guided_apply_delta"): 23,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_collect_samples"): 21,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_update_assignments_after_swap_ex"): 17,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_test_apply_clarans_guided_delta"): 20,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_bandit_prune_candidates"): 23,
+        ("src/palette-kmedoids.c", "build_palette_kmedoids"): 20,
+        ("tests/_support/quant/palette/0003_kcenter_constraints.c",
+         "test_build_kcenter_palette_with_options_format"): 37,
+    }
+
+    def __init__(self):
+        self.remaining = self.legacy.copy()
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        relative = unit.path.relative_to(unit.src_root).as_posix()
+        for decl, params, _ in function_definitions(unit):
+            if params.has_error:
+                continue
+            # A callback counts once regardless of its own parameters.
+            count = sum(c.type == "parameter_declaration"
+                        for c in params.named_children)
+            if count <= 16:
+                continue
+            name = unit.text(decl)
+            if self.remaining.pop((relative, name), None) == count:
+                continue
+            yield Finding(unit.path, unit.line(decl),
+                          f"{name} has {count} parameters (PCC debug limit 16); "
+                          "group related arguments in a request structure")
+
+
+def check_pcc_parameter_fixtures(src_root: Path, parser) -> None:
+    prefix = ", ".join(f"int a{i}" for i in range(15))
+    params = prefix + ", int a15"
+    source = f"""void prototype({params}, int extra);
+void boundary({params}) {{}}
+void callback({prefix}, void (*fn)(int, int)) {{}}
+#ifdef OPTIONAL
+static int *over({params}, /* last */ int extra) {{ return 0; }}
+#else
+void (*factory({params}, int extra))(int, int) {{ return 0; }}
+#endif"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser,
+                      source.encode())
+    rule = PccParameterRule()
+    actual = [finding.line for finding in rule.check(unit)]
+    if unit.tree.root_node.has_error or actual != [5, 7]:
+        raise RuntimeError(f"PCC parameter fixtures: expected [5, 7], got {actual}")
+
+
+class PccLocalShadowRule(Rule):
+    name = "pcc-local-shadow"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    def should_check(self, relpath: str) -> bool:
+        # Objective-C messages can look like declarations to a C parser.
+        return super().should_check(relpath) and is_c_declaration_source(relpath)
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        for _, args, body in function_definitions(unit):
+            if body is None:
+                continue
+            parameters = {}
+            for param in args.named_children:
+                name = self.identifier(param.child_by_field_name("declarator"))
+                if name is not None:
+                    parameters[unit.text(name)] = unit.line(name)
+            yield from self.check_scope(unit, body, parameters)
+
+    @staticmethod
+    def identifier(decl):
+        # Follow only the declared name, never an initializer, array bound
+        # or the nested argument names in a callback prototype.
+        while decl is not None and decl.type != "identifier":
+            if decl.type == "parenthesized_declarator":
+                decl = next((c for c in decl.named_children
+                             if c.type != "comment"), None)
+            else:
+                decl = decl.child_by_field_name("declarator")
+        return decl
+
+    def check_scope(self, unit: SourceUnit, node, outer):
+        # A branch sees preceding declarations, never those from a sibling
+        # branch. Do not infer which declarations survive a later #endif.
+        visible = outer.copy()
+        pending = list(reversed(node.named_children))
+        while pending:
+            child = pending.pop()
+            if child.type == "declaration":
+                for decl in child.children_by_field_name("declarator"):
+                    decl = self.identifier(decl)
+                    if decl is None:
+                        continue
+                    name = unit.text(decl)
+                    if name in outer:
+                        yield Finding(unit.path, unit.line(decl),
+                                      f"{name} shadows local at line {outer[name]} (PCC)")
+                    visible[name] = unit.line(decl)
+            elif child.type in ("preproc_elif", "preproc_elifdef", "preproc_else"):
+                yield from self.check_scope(unit, child, outer)
+            elif child.type in ("compound_statement", "preproc_if", "preproc_ifdef"):
+                yield from self.check_scope(unit, child, visible)
+            elif child.type.endswith("_statement"):
+                pending.extend(reversed(child.named_children))
+
+
+def check_pcc_shadow_fixtures(src_root: Path, parser) -> None:
+    source = b"""void decode(int marker) {
+    int q, i;
+    while (next()) {
+        int q = read_byte(), *p, i;
+    }
+    { int *marker; }
+    { int p; }
+#if FEATURE
+    int table[8];
+    { int table; }
+#else
+    int table[16];
+#endif
+}"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser, source)
+    actual = [f.line for f in PccLocalShadowRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [4, 4, 6, 10]:
+        raise RuntimeError(f"PCC shadow fixtures: expected [4, 4, 6, 10], got {actual}")
+
+
+class MatrixRowAddressRule(Rule):
+    name = "matrix-row-address"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    @staticmethod
+    def matrix_parameter(unit: SourceUnit, param) -> bool:
+        # The first bracket is the innermost declarator. An omitted row
+        # count, a single row or a pointer to the whole array is distinct
+        # from the multi-row parameter that triggered GCC's size warning.
+        decl = param.child_by_field_name("declarator")
+        if decl is None or decl.type != "array_declarator":
+            return False
+        first = decl.child_by_field_name("declarator")
+        if first is None or first.type != "array_declarator":
+            return False
+        name = first.child_by_field_name("declarator")
+        rows = first.child_by_field_name("size")
+        if name is None or name.type != "identifier" or rows is None:
+            return False
+        return (rows.type == "identifier" or
+                re.fullmatch(r"(?:[2-9]|[1-9][0-9]+)[uUlL]*", unit.text(rows)) is not None)
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        if b"&" not in unit.source or b"[" not in unit.source:
+            return
+        # Match the argument position of direct calls within this file.
+        # A normal &array[0] passed to a scalar pointer is unaffected.
+        positions = {}
+        for name, params, _ in function_definitions(unit):
+            if params.has_error:
+                continue
+            args = (c for c in params.named_children if c.type == "parameter_declaration")
+            for i, param in enumerate(args):
+                if self.matrix_parameter(unit, param):
+                    positions.setdefault(unit.text(name), set()).add(i)
+        if not positions:
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type != "call_expression":
+                continue
+            callee = node.child_by_field_name("function")
+            if callee is None or callee.type != "identifier":
+                continue
+            name = unit.text(callee)
+            if name not in positions:
+                continue
+            args = node.child_by_field_name("arguments")
+            values = (c for c in args.named_children if c.type != "comment")
+            for i, arg in enumerate(values):
+                if i not in positions[name] or arg.type != "pointer_expression":
+                    continue
+                row = arg.child_by_field_name("argument")
+                if row is None or row.type != "subscript_expression":
+                    continue
+                index = row.child_by_field_name("index")
+                if (arg.children[0].type == "&" and index is not None and
+                        re.fullmatch(r"0[uUlL]*", unit.text(index))):
+                    yield Finding(unit.path, unit.line(arg),
+                                  f"{name} argument {i + 1}: GCC can see only "
+                                  "the first row; pass a pointer to the whole matrix")
+
+
+def check_matrix_row_fixtures(src_root: Path, parser) -> None:
+    source = b"""void fill(int *p, int out[ROWS][COLS]) {}
+void invert(double out[3][3]) {}
+void whole(double (*out)[3][3]) {}
+void row(int out[1][3]) {}
+void open_rows(int out[][3]) {}
+void run(void) {
+    fill(&data[0], /* destination */ &matrix[0]);
+    invert(&values[0u]);
+    whole(&values);
+    row(&matrix[0]);
+    open_rows(&matrix[0]);
+    fill(&data[0], matrix);
+    other(&matrix[0]);
+}"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser, source)
+    actual = [f.line for f in MatrixRowAddressRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [7, 8]:
+        raise RuntimeError(f"Matrix row fixtures: expected [7, 8], got {actual}")
+
+
+class PccRowPointerRule(Rule):
+    name = "pcc-row-pointer"
+    path_prefixes = ("src/",)
+    # PCC diagnoses the implicit adjustment of these array typedefs at
+    # the call site. Check both table initializers, including calls in
+    # disabled branches, without depending on their owning file names.
+    helpers = ("lso2_prepare_terms_8bit", "lso2_cost_prepare_terms")
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        if not any(name.encode() in unit.source for name in self.helpers):
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type != "call_expression":
+                continue
+            callee = node.child_by_field_name("function")
+            if callee is None or callee.type != "identifier":
+                continue
+            name = unit.text(callee)
+            if name not in self.helpers:
+                continue
+            arg = node.child_by_field_name("arguments")
+            while arg and arg.type in ("argument_list", "parenthesized_expression"):
+                arg = next((c for c in arg.named_children if c.type != "comment"), None)
+            if arg and arg.type == "cast_expression":
+                target = arg.child_by_field_name("type")
+                if target and re.sub(r"\s+", "", unit.text(target)) == "int32_t(*)[6]":
+                    continue
+            yield Finding(unit.path, unit.line(node),
+                          f"{name} requires an explicit (int32_t (*)[6]) row "
+                          "pointer for PCC")
+
+
+def check_pcc_call_fixtures(src_root: Path, parser) -> None:
+    source = b"""void prepare(void) {
+    lso2_prepare_terms_8bit(terms);
+    lso2_cost_prepare_terms((int32_t (*)[6])terms);
+#if OTHER
+    lso2_cost_prepare_terms((int32_t (*)[5])terms);
+    lso2_prepare_terms_8bit(/* table */ ((int32_t (* )[ 6 ])terms));
+#endif
+    other(terms);
+}"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser, source)
+    actual = [finding.line for finding in PccRowPointerRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [2, 5]:
+        raise RuntimeError(f"PCC row pointer fixtures: expected [2, 5], got {actual}")
+
+
 class ConditionalBracedInitializerRule(Rule):
     name = "conditional-braced-initializer"
     path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
@@ -564,7 +975,20 @@ def main(argv: Sequence[str]) -> int:
     parser = make_parser()
     check_nonfinite_initializer_fixtures(src_root, parser)
     check_conditional_initializer_fixtures(src_root, parser)
+    check_pcc_parameter_fixtures(src_root, parser)
+    check_pcc_shadow_fixtures(src_root, parser)
+    check_pcc_call_fixtures(src_root, parser)
+    check_matrix_row_fixtures(src_root, parser)
+    check_discarded_io_fixtures(src_root, parser)
+    check_signed_char_fixtures(src_root, parser)
+    parameters = PccParameterRule()
     rules: Sequence[Rule] = (
+        parameters,
+        PccLocalShadowRule(),
+        PccRowPointerRule(),
+        MatrixRowAddressRule(),
+        DiscardedIoRule(),
+        SignedCharLiteralRule(),
         TimelineLogPathRule(),
         StatusAdditionalMessageStorageRule(),
         NonfiniteStaticInitializerRule(),
@@ -579,6 +1003,9 @@ def main(argv: Sequence[str]) -> int:
             if rule.should_check(relpath):
                 findings.extend(rule.check(unit))
 
+    for path, name in parameters.remaining:
+        findings.append(Finding(src_root / path, 1,
+                                f"remove stale PCC parameter exception for {name}"))
     for finding in findings:
         print(finding.format(src_root))
 

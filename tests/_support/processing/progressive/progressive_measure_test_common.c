@@ -140,6 +140,7 @@ test_progressive_measure_case(int mode)
         MEASURE_REQUIRE(sixel_output_new(&output, measure_test_write,
             &sink, NULL) == SIXEL_OK);
         audit_yields = 0;
+        status = SIXEL_FALSE;
         for (calls = 0; calls < 100000; ++calls) {
             memset(&work, 0, sizeof(work));
             work.pixel_limit = work.distance_limit = quantum;

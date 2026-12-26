@@ -184,12 +184,21 @@ def inventory(root):
         ['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others',
          '--exclude-standard']).decode().split('\0')
     owners = defaultdict(set)
+    completions = defaultdict(set)
     products = set()
     sources = {}
     uses = []
     for relative in sorted(set(paths)):
         path = root / relative
         if not relative or not path.is_file() or relative == 'build-aux/ltmain.sh':
+            continue
+        # Bash completions are sourced libraries without a shebang. Record
+        # their definitions for consumers, keeping the completion framework's
+        # own callbacks outside the executable script inventory.
+        if path.parent == root / 'converters/shell-completion/bash':
+            defined, _ = shell_commands(path.read_text(errors='replace'))
+            for name in defined:
+                completions[name].add(relative)
             continue
         is_make = (path.suffix in ('.am', '.mk') or
                    path.name in ('Makefile', 'makefile', 'GNUmakefile'))
@@ -236,11 +245,27 @@ def inventory(root):
         sourced = re.search(r'(?m)^\s*(?:\.|source)\s', source)
         if sourced and any(Path(owner).name in source for owner in owners[name]):
             continue
+        if any(sources_completion(source, owner) for owner in completions[name]):
+            continue
         calls[name].append(f'{relative}:{line}')
     return calls
 
 
+def sources_completion(source, owner):
+    # A completion basename can also be the name of the converter. Require
+    # its full repository path on a source command, including in bash -c.
+    return re.search(r'''(?m)^[ \t]*(?:\.|source)[ \t]+["']?(?:[^\s;]*/)?''' +
+                     re.escape(owner) + r'''["']?(?=\s|;|$)''', source)
+
+
 def selftest():
+    owner = 'converters/shell-completion/bash/example'
+    if (not sources_completion('source "$1/' + owner + '"', owner) or
+            not sources_completion('. ' + owner + '; example', owner) or
+            sources_completion('source helpers.sh\nexample', owner) or
+            sources_completion('source other-' + owner, owner) or
+            sources_completion('source ' + owner + '.other', owner)):
+        raise ValueError('sourced completion control failed')
     sample = '''# unseen_tool in a comment is not a dependency
 helper() { printf '%s' ok; }
 helper

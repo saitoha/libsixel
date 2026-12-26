@@ -1628,6 +1628,8 @@ sixel_repair_context_step(sixel_repair_context_t *context,
     /* Fitting may change which neighbors are repainted. Test the actual
      * packet, including the unchanged halo, before admitting any bytes. */
     if (context->video_active) {
+        /* Only a completed guard may admit this packet. */
+        accepted = 0;
         ready = 0;
         while (!ready) {
             if (sixel_encoder_is_cancel_requested(encoder)) {

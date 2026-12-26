@@ -710,6 +710,7 @@ SIXEL_SCRIPT_XXD
 SIXEL_SCRIPT_XARGS
 SIXEL_SCRIPT_WHICH
 SIXEL_SCRIPT_WC
+SIXEL_SCRIPT_WASMTIME
 SIXEL_SCRIPT_UNZIP
 SIXEL_SCRIPT_UNIQ
 SIXEL_SCRIPT_UNAME
@@ -719,16 +720,21 @@ SIXEL_SCRIPT_TIME
 SIXEL_SCRIPT_TEE
 SIXEL_SCRIPT_TAR
 SIXEL_SCRIPT_TAIL
+SIXEL_SCRIPT_SYSCTL
+SIXEL_SCRIPT_SW_VERS
 SIXEL_SCRIPT_SUDO
 SIXEL_SCRIPT_STAT
 SIXEL_SCRIPT_SORT
 SIXEL_SCRIPT_SLEEP
+SIXEL_SCRIPT_SHASUM
+SIXEL_SCRIPT_SHA256SUM
 SIXEL_SCRIPT_SETSID
 SIXEL_SCRIPT_SED
 SIXEL_SCRIPT_RMDIR
 SIXEL_SCRIPT_RM
 SIXEL_SCRIPT_RG
 SIXEL_SCRIPT_REGSVR32
+SIXEL_SCRIPT_READELF
 SIXEL_SCRIPT_PRINTENV
 SIXEL_SCRIPT_OD
 SIXEL_SCRIPT_NPROC
@@ -739,22 +745,31 @@ SIXEL_SCRIPT_MKDIR
 SIXEL_SCRIPT_MESON
 SIXEL_SCRIPT_MAGICK
 SIXEL_SCRIPT_LS
+SIXEL_SCRIPT_LLVM_SYMBOLIZER_21
+SIXEL_SCRIPT_JQ
 SIXEL_SCRIPT_INSTALL_NAME_TOOL
+SIXEL_SCRIPT_ID
 SIXEL_SCRIPT_HEAD
 SIXEL_SCRIPT_GREP
 SIXEL_SCRIPT_GPERF
 SIXEL_SCRIPT_GIT
+SIXEL_SCRIPT_GH
 SIXEL_SCRIPT_GETCONF
 SIXEL_SCRIPT_FIND
+SIXEL_SCRIPT_EMCONFIGURE
+SIXEL_SCRIPT_DPKG
 SIXEL_SCRIPT_DIRNAME
 SIXEL_SCRIPT_DIFF
 SIXEL_SCRIPT_DD
 SIXEL_SCRIPT_DATE
 SIXEL_SCRIPT_CYGPATH
+SIXEL_SCRIPT_CUT
 SIXEL_SCRIPT_CURL
+SIXEL_SCRIPT_COSMOAR
 SIXEL_SCRIPT_COMM
 SIXEL_SCRIPT_CODESIGN
 SIXEL_SCRIPT_CMP
+SIXEL_SCRIPT_CMD_EXE
 SIXEL_SCRIPT_CHMOD
 SIXEL_SCRIPT_CHAFA
 SIXEL_SCRIPT_CAT
@@ -32774,6 +32789,58 @@ fi
 done
 
 
+for ac_prog in cmd.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_CMD_EXE+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_CMD_EXE in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_CMD_EXE="$SIXEL_SCRIPT_CMD_EXE" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_CMD_EXE="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_CMD_EXE=$ac_cv_path_SIXEL_SCRIPT_CMD_EXE
+if test -n "$SIXEL_SCRIPT_CMD_EXE"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_CMD_EXE" >&5
+printf "%s\n" "$SIXEL_SCRIPT_CMD_EXE" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_CMD_EXE" && break
+done
+
+
 for ac_prog in cmp cmp.exe
 do
   # Extract the first word of "$ac_prog", so it can be a program name with args.
@@ -32930,6 +32997,58 @@ fi
 done
 
 
+for ac_prog in cosmoar cosmoar.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_COSMOAR+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_COSMOAR in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_COSMOAR="$SIXEL_SCRIPT_COSMOAR" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_COSMOAR="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_COSMOAR=$ac_cv_path_SIXEL_SCRIPT_COSMOAR
+if test -n "$SIXEL_SCRIPT_COSMOAR"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_COSMOAR" >&5
+printf "%s\n" "$SIXEL_SCRIPT_COSMOAR" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_COSMOAR" && break
+done
+
+
 for ac_prog in curl curl.exe
 do
   # Extract the first word of "$ac_prog", so it can be a program name with args.
@@ -32979,6 +33098,58 @@ fi
 
 
   test -n "$SIXEL_SCRIPT_CURL" && break
+done
+
+
+for ac_prog in cut cut.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_CUT+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_CUT in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_CUT="$SIXEL_SCRIPT_CUT" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_CUT="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_CUT=$ac_cv_path_SIXEL_SCRIPT_CUT
+if test -n "$SIXEL_SCRIPT_CUT"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_CUT" >&5
+printf "%s\n" "$SIXEL_SCRIPT_CUT" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_CUT" && break
 done
 
 
@@ -33242,6 +33413,110 @@ fi
 done
 
 
+for ac_prog in dpkg dpkg.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_DPKG+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_DPKG in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_DPKG="$SIXEL_SCRIPT_DPKG" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_DPKG="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_DPKG=$ac_cv_path_SIXEL_SCRIPT_DPKG
+if test -n "$SIXEL_SCRIPT_DPKG"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_DPKG" >&5
+printf "%s\n" "$SIXEL_SCRIPT_DPKG" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_DPKG" && break
+done
+
+
+for ac_prog in emconfigure emconfigure.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_EMCONFIGURE+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_EMCONFIGURE in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_EMCONFIGURE="$SIXEL_SCRIPT_EMCONFIGURE" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_EMCONFIGURE="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_EMCONFIGURE=$ac_cv_path_SIXEL_SCRIPT_EMCONFIGURE
+if test -n "$SIXEL_SCRIPT_EMCONFIGURE"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_EMCONFIGURE" >&5
+printf "%s\n" "$SIXEL_SCRIPT_EMCONFIGURE" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_EMCONFIGURE" && break
+done
+
+
 for ac_prog in find find.exe
 do
   # Extract the first word of "$ac_prog", so it can be a program name with args.
@@ -33343,6 +33618,58 @@ fi
 
 
   test -n "$SIXEL_SCRIPT_GETCONF" && break
+done
+
+
+for ac_prog in gh gh.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_GH+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_GH in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_GH="$SIXEL_SCRIPT_GH" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_GH="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_GH=$ac_cv_path_SIXEL_SCRIPT_GH
+if test -n "$SIXEL_SCRIPT_GH"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_GH" >&5
+printf "%s\n" "$SIXEL_SCRIPT_GH" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_GH" && break
 done
 
 
@@ -33554,6 +33881,58 @@ fi
 done
 
 
+for ac_prog in id id.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_ID+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_ID in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_ID="$SIXEL_SCRIPT_ID" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_ID="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_ID=$ac_cv_path_SIXEL_SCRIPT_ID
+if test -n "$SIXEL_SCRIPT_ID"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_ID" >&5
+printf "%s\n" "$SIXEL_SCRIPT_ID" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_ID" && break
+done
+
+
 for ac_prog in install_name_tool install_name_tool.exe
 do
   # Extract the first word of "$ac_prog", so it can be a program name with args.
@@ -33603,6 +33982,110 @@ fi
 
 
   test -n "$SIXEL_SCRIPT_INSTALL_NAME_TOOL" && break
+done
+
+
+for ac_prog in jq jq.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_JQ+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_JQ in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_JQ="$SIXEL_SCRIPT_JQ" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_JQ="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_JQ=$ac_cv_path_SIXEL_SCRIPT_JQ
+if test -n "$SIXEL_SCRIPT_JQ"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_JQ" >&5
+printf "%s\n" "$SIXEL_SCRIPT_JQ" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_JQ" && break
+done
+
+
+for ac_prog in llvm-symbolizer-21 llvm-symbolizer-21.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_LLVM_SYMBOLIZER_21+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_LLVM_SYMBOLIZER_21 in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_LLVM_SYMBOLIZER_21="$SIXEL_SCRIPT_LLVM_SYMBOLIZER_21" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_LLVM_SYMBOLIZER_21="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_LLVM_SYMBOLIZER_21=$ac_cv_path_SIXEL_SCRIPT_LLVM_SYMBOLIZER_21
+if test -n "$SIXEL_SCRIPT_LLVM_SYMBOLIZER_21"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_LLVM_SYMBOLIZER_21" >&5
+printf "%s\n" "$SIXEL_SCRIPT_LLVM_SYMBOLIZER_21" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_LLVM_SYMBOLIZER_21" && break
 done
 
 
@@ -34126,6 +34609,58 @@ fi
 done
 
 
+for ac_prog in readelf readelf.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_READELF+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_READELF in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_READELF="$SIXEL_SCRIPT_READELF" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_READELF="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_READELF=$ac_cv_path_SIXEL_SCRIPT_READELF
+if test -n "$SIXEL_SCRIPT_READELF"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_READELF" >&5
+printf "%s\n" "$SIXEL_SCRIPT_READELF" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_READELF" && break
+done
+
+
 for ac_prog in regsvr32 regsvr32.exe
 do
   # Extract the first word of "$ac_prog", so it can be a program name with args.
@@ -34438,6 +34973,110 @@ fi
 done
 
 
+for ac_prog in sha256sum sha256sum.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_SHA256SUM+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_SHA256SUM in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_SHA256SUM="$SIXEL_SCRIPT_SHA256SUM" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_SHA256SUM="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_SHA256SUM=$ac_cv_path_SIXEL_SCRIPT_SHA256SUM
+if test -n "$SIXEL_SCRIPT_SHA256SUM"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_SHA256SUM" >&5
+printf "%s\n" "$SIXEL_SCRIPT_SHA256SUM" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_SHA256SUM" && break
+done
+
+
+for ac_prog in shasum shasum.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_SHASUM+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_SHASUM in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_SHASUM="$SIXEL_SCRIPT_SHASUM" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_SHASUM="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_SHASUM=$ac_cv_path_SIXEL_SCRIPT_SHASUM
+if test -n "$SIXEL_SCRIPT_SHASUM"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_SHASUM" >&5
+printf "%s\n" "$SIXEL_SCRIPT_SHASUM" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_SHASUM" && break
+done
+
+
 for ac_prog in sleep sleep.exe
 do
   # Extract the first word of "$ac_prog", so it can be a program name with args.
@@ -34643,6 +35282,110 @@ fi
 
 
   test -n "$SIXEL_SCRIPT_SUDO" && break
+done
+
+
+for ac_prog in sw_vers sw_vers.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_SW_VERS+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_SW_VERS in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_SW_VERS="$SIXEL_SCRIPT_SW_VERS" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_SW_VERS="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_SW_VERS=$ac_cv_path_SIXEL_SCRIPT_SW_VERS
+if test -n "$SIXEL_SCRIPT_SW_VERS"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_SW_VERS" >&5
+printf "%s\n" "$SIXEL_SCRIPT_SW_VERS" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_SW_VERS" && break
+done
+
+
+for ac_prog in sysctl sysctl.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_SYSCTL+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_SYSCTL in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_SYSCTL="$SIXEL_SCRIPT_SYSCTL" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_SYSCTL="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_SYSCTL=$ac_cv_path_SIXEL_SCRIPT_SYSCTL
+if test -n "$SIXEL_SCRIPT_SYSCTL"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_SYSCTL" >&5
+printf "%s\n" "$SIXEL_SCRIPT_SYSCTL" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_SYSCTL" && break
 done
 
 
@@ -35111,6 +35854,58 @@ fi
 
 
   test -n "$SIXEL_SCRIPT_UNZIP" && break
+done
+
+
+for ac_prog in wasmtime wasmtime.exe
+do
+  # Extract the first word of "$ac_prog", so it can be a program name with args.
+set dummy $ac_prog; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_SIXEL_SCRIPT_WASMTIME+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $SIXEL_SCRIPT_WASMTIME in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_SIXEL_SCRIPT_WASMTIME="$SIXEL_SCRIPT_WASMTIME" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_SIXEL_SCRIPT_WASMTIME="$as_dir$ac_word$ac_exec_ext"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+SIXEL_SCRIPT_WASMTIME=$ac_cv_path_SIXEL_SCRIPT_WASMTIME
+if test -n "$SIXEL_SCRIPT_WASMTIME"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $SIXEL_SCRIPT_WASMTIME" >&5
+printf "%s\n" "$SIXEL_SCRIPT_WASMTIME" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+  test -n "$SIXEL_SCRIPT_WASMTIME" && break
 done
 
 

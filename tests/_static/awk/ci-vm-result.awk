@@ -1,5 +1,18 @@
 # Check the local workflow shape, not arbitrary YAML. Each attempt must make
 # build failures data before the VM action decides whether copyback succeeded.
+# config.status invokes make while bootstrapping dependency fragments.
+# The export has to reach configure inside each independent guest shell.
+function uses_gmake(body,    lines, n, i, bound) {
+    n = split(body, lines, "\n")
+    for (i = 1; i <= n; ++i) {
+        if (lines[i] ~ /^[ \t]*(export[ \t]+)?MAKE=/)
+            bound = lines[i] ~ /^[ \t]*export[ \t]+MAKE=gmake[ \t]*$/
+        if (lines[i] ~ /^[ \t]*unset[ \t]+MAKE([ \t]|$)/) bound = 0
+        if (lines[i] !~ /^[ \t]*#/ && lines[i] ~ /}\/configure([ \t]|$)/)
+            return bound
+    }
+    return 0
+}
 function valid(text,    blocks, n, b, tool, attempt, id, file, marker, j,
     captures, checks, start, finish, body, line, lines, k) {
     n = split(text, blocks, "\n    - name:")
@@ -26,9 +39,12 @@ function valid(text,    blocks, n, b, tool, attempt, id, file, marker, j,
             line = substr(body, finish + length("\n          SIXEL_VM_BUILD"))
             if (line !~ /^[ \n]*$/) return 0
             line = substr(body, start, finish - start)
+            if (tool == "autotools" && !uses_gmake(line)) {
+                failure = id " must export MAKE=gmake before configure"
+                return 0
+            }
             if (!index(line, "pkg install -y") ||
-                !(tool == "autotools" ? index(line, "gmake V=1") &&
-                  index(line, "}/configure") && index(line, "'check'") : \
+                !(tool == "autotools" ? index(line, "gmake V=1") && index(line, "'check'") : \
                   index(line, "meson setup builddir") &&
                   index(line, "meson compile -C builddir") &&
                   index(line, "'test'"))) return 0
@@ -52,17 +68,27 @@ function valid(text,    blocks, n, b, tool, attempt, id, file, marker, j,
 }
 { source = source $0 "\n" }
 END {
+    bind = "export MAKE=gmake"
+    configure = "${rel-.}/configure"
+    if (!uses_gmake(bind "\n" configure) || uses_gmake(configure "\n" bind) ||
+        uses_gmake(bind "\nexport MAKE=make\n" configure) ||
+        uses_gmake("# " bind "\n" configure)) {
+        print "DragonFlyBSD configure must inherit GNU make"
+        exit 1
+    }
+    failure = "DragonFlyBSD must capture every build result before host validation"
     if (!valid(source)) {
-        print "DragonFlyBSD must capture every build result before host validation"
+        print failure
         exit 1
     }
     # Removal controls must fail even when the other five attempts are valid.
-    for (mutation = 1; mutation <= 4; ++mutation) {
+    for (mutation = 1; mutation <= 5; ++mutation) {
         changed = source
         if (mutation == 1) sub(/capture dragonflybsd-autotools-2/, "missing dragonflybsd-autotools-2", changed)
         if (mutation == 2) sub(/check "\$RESULT_FILE"/, "true", changed)
         if (mutation == 3) gsub(/steps.dragonflybsd_autotools_1.outcome != 'success'/, "true", changed)
         if (mutation == 4) sub(/dragonflybsd-meson-3.result.log <<'SIXEL_VM_BUILD'/, "dragonflybsd-meson-1.result.log <<'SIXEL_VM_BUILD'", changed)
+        if (mutation == 5) sub(/export MAKE=gmake/, "export MAKE=make", changed)
         for (key in seen) delete seen[key]
         if (changed == source || valid(changed)) {
             print "VM result handoff removal control escaped: " mutation

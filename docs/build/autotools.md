@@ -16,8 +16,9 @@ The ordinary sequence is:
 # Start at the source root.
 export PATH="$PWD/.local/bin:$PATH"
 ./configure
-make
 make staticcheck
+make
+make buildcheck
 make check
 ```
 
@@ -141,7 +142,7 @@ The tools-only amalgamation mode prepares shared generated inputs before paralle
 
 ## Test, install, and distribution targets
 
-`make check` enters the custom [test harness](test-harness.md), which builds the unified C runner and executes the discovered scripts. `make staticcheck` delegates to the separately maintained invariant suite.
+`make check` enters the custom [test harness](test-harness.md), which builds the unified C runner and executes the discovered scripts. `make staticcheck` runs the source checks. `make buildcheck` runs the [compiler checks](../testing/staticcheck.md#running-the-target) separately.
 
 `make installcheck` runs the regular TAP suite with installed command paths after installation. The root target resolves installation directories and passes them to the test directory; cross-compiling builds skip this installed-command driver. The helper `test_runner` remains test infrastructure, so installcheck should not be interpreted as a test of an installed public test-runner product.
 

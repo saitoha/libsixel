@@ -7607,6 +7607,7 @@ AM_LOG_DRIVER_FLAGS = --timeout=$(AM_TEST_TIMEOUT)
 AM_LOG_FLAGS =
 
 .PHONY: \
+	buildcheck \
 	staticcheck \
 	staticcheck-staticcheck-suite-sync \
 	staticcheck-suboption-image-coverage \
@@ -7664,7 +7665,7 @@ staticcheck-loader-cms-boundary \
 	staticcheck-test-inc-extra-dist-sync \
 	staticcheck-meson-palette-sources \
 	staticcheck-metal-source-literal-length \
-	staticcheck-webgpu-source-literal-length \
+	buildcheck-webgpu-source-literal-length \
 	staticcheck-vulkan-source-literal-length \
 	staticcheck-kmedoids-suboption-env-sync \
 	staticcheck-kcenter-suboption-env-sync \
@@ -7683,8 +7684,8 @@ staticcheck-loader-cms-boundary \
 	staticcheck-build-doc-meson-options \
 	staticcheck-help-quantize-source-contract \
 	staticcheck-help-sixel2png-source-contract \
-	staticcheck-docs-help-vs-man \
-	staticcheck-docs-sixel2png-help-vs-man \
+	buildcheck-docs-help-vs-man \
+	buildcheck-docs-sixel2png-help-vs-man \
 	staticcheck-docs-man-vs-bash-completion \
 	staticcheck-docs-bash-vs-zsh-completion \
 	staticcheck-docs-envvars-help-table \
@@ -7757,7 +7758,7 @@ staticcheck-wic-option-sources \
 staticcheck-test-inc-extra-dist-sync \
 staticcheck-meson-palette-sources \
 staticcheck-metal-source-literal-length \
-	staticcheck-webgpu-source-literal-length \
+	buildcheck-webgpu-source-literal-length \
 	staticcheck-vulkan-source-literal-length \
 staticcheck-kmedoids-suboption-env-sync \
 staticcheck-kcenter-suboption-env-sync \
@@ -7777,8 +7778,8 @@ staticcheck-build-doc-configure-help \
 staticcheck-build-doc-meson-options \
 staticcheck-help-quantize-source-contract \
 staticcheck-help-sixel2png-source-contract \
-staticcheck-docs-help-vs-man \
-staticcheck-docs-sixel2png-help-vs-man \
+buildcheck-docs-help-vs-man \
+buildcheck-docs-sixel2png-help-vs-man \
 staticcheck-docs-man-vs-bash-completion \
 staticcheck-docs-bash-vs-zsh-completion \
 staticcheck-docs-envvars-help-table \
@@ -7800,14 +7801,15 @@ staticcheck-c-header-modeline: \
 prepare-staticcheck-headers:
 	+@$(MAKE) -C "$(top_builddir)/include" sixel.h 6cells.h
 
-# Compile probes must use the compiler that produced config.h.
-staticcheck: staticcheck-clean prepare-staticcheck-headers
+staticcheck: staticcheck-clean
+# Both stages read generated headers. Only buildcheck runs compiler probes.
+staticcheck buildcheck: prepare-staticcheck-headers
 	+@if command -v '$(CC)' >/dev/null 2>&1; then export CC='$(CC)'; fi; \
 	$(SHELL) "$(top_srcdir)/tests/_static/sh/run-check-batches.sh" \
 	--make-command '$(MAKE)' env TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
 	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
 	SIXEL_STATICCHECK_IMAGE_AUDITS='$(ENABLE_STATICCHECK_IMAGE_AUDITS)' \
-	"$(SHELL)" "$(top_srcdir)/tests/_static/sh/staticcheck-suite.sh" \
+	"$(SHELL)" "$(top_srcdir)/tests/_static/sh/staticcheck-suite.sh" "$@" \
 		"$(abs_top_srcdir)" \
 		"$(abs_top_builddir)" \
 		"$(ACTIONLINT)" \
@@ -7820,7 +7822,7 @@ staticcheck: staticcheck-clean prepare-staticcheck-headers
 .PHONY: staticcheck-clean staticcheck-cache-clean
 
 staticcheck-clean:
-	@$(am__rm_f) staticcheck-*.log staticcheck-*.trs
+	@$(am__rm_f) staticcheck-*.log staticcheck-*.trs buildcheck-*.log buildcheck-*.trs
 
 # Successful per-file lint results survive ordinary report cleanup.
 staticcheck-cache-clean:
@@ -8392,14 +8394,14 @@ staticcheck-metal-source-literal-length:
 		"$(top_srcdir)/tests/_static/sh/staticcheck-metal-source-literal-length.sh" \
 		"$(abs_top_srcdir)"
 
-staticcheck-webgpu-source-literal-length:
+buildcheck-webgpu-source-literal-length:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
 	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
-	$(T_LOG_DRIVER) --test-name "staticcheck-webgpu-source-literal-length" \
-		--log-file staticcheck-webgpu-source-literal-length.log \
-		--trs-file staticcheck-webgpu-source-literal-length.trs \
+	$(T_LOG_DRIVER) --test-name "buildcheck-webgpu-source-literal-length" \
+		--log-file buildcheck-webgpu-source-literal-length.log \
+		--trs-file buildcheck-webgpu-source-literal-length.trs \
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
-		"$(top_srcdir)/tests/_static/sh/staticcheck-webgpu-source-literal-length.sh" \
+		"$(top_srcdir)/tests/_static/sh/buildcheck-webgpu-source-literal-length.sh" \
 		"$(abs_top_srcdir)" "$(CC)"
 
 staticcheck-vulkan-source-literal-length:
@@ -8696,24 +8698,24 @@ staticcheck-test-plan-links:
 		"$(top_srcdir)/tests/_static/sh/staticcheck-test-plan-links.sh" \
 		"$(abs_top_srcdir)"
 
-staticcheck-docs-help-vs-man:
+buildcheck-docs-help-vs-man:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
 	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
-	$(T_LOG_DRIVER) --test-name "staticcheck-docs-help-vs-man" \
-		--log-file staticcheck-docs-help-vs-man.log \
-		--trs-file staticcheck-docs-help-vs-man.trs \
+	$(T_LOG_DRIVER) --test-name "buildcheck-docs-help-vs-man" \
+		--log-file buildcheck-docs-help-vs-man.log \
+		--trs-file buildcheck-docs-help-vs-man.trs \
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
-		"$(top_srcdir)/tests/_static/sh/staticcheck-docs-help-vs-man.sh" \
+		"$(top_srcdir)/tests/_static/sh/buildcheck-docs-help-vs-man.sh" \
 		"$(abs_top_srcdir)"
 
-staticcheck-docs-sixel2png-help-vs-man:
+buildcheck-docs-sixel2png-help-vs-man:
 	@TOP_SRCDIR='$(abs_top_srcdir)' TOP_BUILDDIR='$(abs_top_builddir)' \
 	ARTIFACT_ROOT='$(ARTIFACT_ROOT)' \
-	$(T_LOG_DRIVER) --test-name "staticcheck-docs-sixel2png-help-vs-man" \
-		--log-file staticcheck-docs-sixel2png-help-vs-man.log \
-		--trs-file staticcheck-docs-sixel2png-help-vs-man.trs \
+	$(T_LOG_DRIVER) --test-name "buildcheck-docs-sixel2png-help-vs-man" \
+		--log-file buildcheck-docs-sixel2png-help-vs-man.log \
+		--trs-file buildcheck-docs-sixel2png-help-vs-man.trs \
 		$(AM_T_LOG_DRIVER_FLAGS) $(T_LOG_DRIVER_FLAGS) -- \
-		"$(top_srcdir)/tests/_static/sh/staticcheck-docs-sixel2png-help-vs-man.sh" \
+		"$(top_srcdir)/tests/_static/sh/buildcheck-docs-sixel2png-help-vs-man.sh" \
 		"$(abs_top_srcdir)" "$(abs_top_builddir)"
 
 staticcheck-docs-man-vs-bash-completion:
@@ -9686,7 +9688,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/sh/staticcheck-test-macro-isolation.sh \
     _static/awk/c-conditional-operand.awk \
     _static/sh/staticcheck-c-conditional-operand.sh \
-    _static/sh/staticcheck-indexed-gpu-fixture-sign-conversion.sh \
+    _static/sh/buildcheck-indexed-gpu-fixture-sign-conversion.sh \
     _static/awk/hdr-exposure-rounding.awk \
     _static/sh/staticcheck-hdr-exposure-rounding.sh \
     _static/awk/c-octal-escape-boundary.awk \
@@ -9709,7 +9711,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/sh/staticcheck-test-inc-extra-dist-sync.sh \
     _static/sh/staticcheck-meson-palette-sources.sh \
     _static/sh/staticcheck-metal-source-literal-length.sh \
-    _static/sh/staticcheck-webgpu-source-literal-length.sh \
+    _static/sh/buildcheck-webgpu-source-literal-length.sh \
     _static/sh/staticcheck-vulkan-source-literal-length.sh \
     _static/sh/staticcheck-staticcheck-suite-sync.sh \
     _static/sh/staticcheck-suboption-image-coverage.sh \
@@ -9738,8 +9740,8 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/sh/staticcheck-build-doc-meson-options.sh \
     _static/sh/staticcheck-help-quantize-source-contract.sh \
     _static/sh/staticcheck-help-sixel2png-source-contract.sh \
-    _static/sh/staticcheck-docs-help-vs-man.sh \
-    _static/sh/staticcheck-docs-sixel2png-help-vs-man.sh \
+    _static/sh/buildcheck-docs-help-vs-man.sh \
+    _static/sh/buildcheck-docs-sixel2png-help-vs-man.sh \
     _static/sh/staticcheck-docs-man-vs-bash-completion.sh \
     _static/sh/staticcheck-docs-bash-vs-zsh-completion.sh \
     _static/sh/staticcheck-docs-envvars-help-table.sh \
@@ -10047,7 +10049,7 @@ EXTRA_DIST += _static/sh/staticcheck-openvms-libtool-object.sh \
     _static/sh/staticcheck-ci-msys-gcov.sh \
     _static/sh/staticcheck-configure-wic-scope.sh \
     _static/sh/staticcheck-test-unity-feature-namespace.sh \
-    _static/sh/staticcheck-decoder-unity-shadow.sh \
+    _static/sh/buildcheck-decoder-unity-shadow.sh \
     _static/sh/staticcheck-pty-open-flags.sh \
     _static/sh/staticcheck-test-common-header-guards.sh \
     _static/sh/staticcheck-ci-pgo-study-training.sh \
@@ -10129,15 +10131,22 @@ EXTRA_DIST += _static/sh/staticcheck-compiler-link-boundary.sh \
     _static/sh/staticcheck-ci-tsan-shards.sh
 
 EXTRA_DIST += _static/sh/staticcheck-ci-clang-pgo-input-list.sh \
-    _static/sh/staticcheck-no-threads.sh \
+    _static/sh/buildcheck-no-threads.sh \
+    _static/sh/c-build-common.sh \
+    _static/sh/buildcheck-dither-policy-warning-compile.sh \
+    _static/sh/buildcheck-public-compat.sh \
+    _static/sh/buildcheck-c-minimal-build.sh \
+    _static/sh/buildcheck-c-unity-build.sh \
     _static/sh/staticcheck-metal-heckbert.sh \
     _static/sh/staticcheck-metal-simd-widths.sh \
     _static/sh/staticcheck-metal-ward-simd.sh \
     _static/sh/staticcheck-gpu-default-lookup-tests.sh \
-    _static/sh/staticcheck-refresh-spatial-clang-analyzer.sh \
-    _static/sh/staticcheck-refresh-spatial-rpc-macro.sh
+    _static/sh/buildcheck-clang-analyzer.sh \
+    _static/sh/buildcheck-refresh-spatial-clang-analyzer.sh \
+    _static/sh/buildcheck-refresh-spatial-rpc-macro.sh
 
-EXTRA_DIST += _static/sh/staticcheck-pty-coverage-exec.sh
+EXTRA_DIST += _static/sh/buildcheck-pty-coverage-exec.sh \
+    _static/sh/buildcheck-pty-bsd-namespace.sh
 
 EXTRA_DIST += dither/gpu-direct/0017_gpu_none_snapshot.t
 

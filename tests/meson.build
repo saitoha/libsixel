@@ -1080,9 +1080,9 @@ staticcheck_cases = [
       meson.project_source_root()],
   ],
   [
-    'staticcheck-webgpu-source-literal-length',
+    'buildcheck-webgpu-source-literal-length',
     [meson.current_source_dir()
-      / '_static/sh/staticcheck-webgpu-source-literal-length.sh',
+      / '_static/sh/buildcheck-webgpu-source-literal-length.sh',
       meson.project_source_root()],
   ],
   [
@@ -1226,9 +1226,9 @@ staticcheck_cases = [
       meson.project_source_root()],
   ],
   [
-    'staticcheck-dither-policy-warning-compile',
+    'buildcheck-dither-policy-warning-compile',
     [meson.current_source_dir()
-      / '_static/sh/staticcheck-dither-policy-warning-compile.sh',
+      / '_static/sh/buildcheck-dither-policy-warning-compile.sh',
       meson.project_source_root(),
       meson.project_build_root()],
   ],
@@ -1260,9 +1260,9 @@ staticcheck_cases = [
       meson.project_source_root()],
   ],
   [
-    'staticcheck-docs-sixel2png-help-vs-man',
+    'buildcheck-docs-sixel2png-help-vs-man',
     [meson.current_source_dir()
-      / '_static/sh/staticcheck-docs-sixel2png-help-vs-man.sh',
+      / '_static/sh/buildcheck-docs-sixel2png-help-vs-man.sh',
       meson.project_source_root(),
       meson.project_build_root()],
   ],
@@ -1407,17 +1407,21 @@ run_target('staticcheck-png-cms-matrix',
     meson.project_source_root(), python_for_tests_path],
   env: staticcheck_image_env)
 
-run_target('staticcheck',
-  env: staticcheck_image_env,
-  command: [
-    sh,
-    meson.current_source_dir() / '_static/sh/staticcheck-suite.sh',
-    meson.project_source_root(),
-    meson.project_build_root(),
-    actionlint_prog.found() ? actionlint_prog.full_path() : '',
-    meson.current_source_dir() / '_static/sh/shellcheck.sh',
-    shellcheck_prog.found() ? shellcheck_prog.full_path() : '',
-    codespell_prog.found() ? codespell_prog.full_path() : '',
-    python_for_tests_path,
-    tree_sitter_c_staticcheck,
-  ])
+# Header generation is sufficient for either stage in a fresh build tree.
+foreach stage : ['staticcheck', 'buildcheck']
+  run_target(stage,
+    depends: sixcells_h,
+    env: staticcheck_image_env,
+    command: [
+      sh,
+      meson.current_source_dir() / '_static/sh/staticcheck-suite.sh', stage,
+      meson.project_source_root(),
+      meson.project_build_root(),
+      actionlint_prog.found() ? actionlint_prog.full_path() : '',
+      meson.current_source_dir() / '_static/sh/shellcheck.sh',
+      shellcheck_prog.found() ? shellcheck_prog.full_path() : '',
+      codespell_prog.found() ? codespell_prog.full_path() : '',
+      python_for_tests_path,
+      tree_sitter_c_staticcheck,
+    ])
+endforeach

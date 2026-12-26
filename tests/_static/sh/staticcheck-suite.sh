@@ -1,20 +1,29 @@
 #!/bin/sh
-# Run static checks in deterministic order and present concise plain logs.
+# Run one stage of checks in deterministic order and present concise plain logs.
 
 set -eu
 source_files_helper=$(CDPATH='' cd -- "${0%/*}" && pwd -P)/list-source-files.sh
 
+# Keep direct source-only invocations compatible. Workers receive the same
+# stage explicitly, so the two targets can run independently in one tree.
+stage=staticcheck
+case ${1:-} in
+    staticcheck|buildcheck) stage=$1; shift ;;
+esac
+
 src_root=${1:-}
 build_root=${2:-}
-actionlint_bin=${3:-}
-shellcheck_driver=${4:-}
-shellcheck_bin=${5:-}
-codespell_bin=${6:-}
+# Configuration can predate installation of the CI tools. Keep explicit
+# selections, but let an empty probe use the worker's current PATH.
+actionlint_bin=${3:-actionlint}
+shellcheck_driver=${4:-$src_root/tests/_static/sh/shellcheck.sh}
+shellcheck_bin=${5:-shellcheck}
+codespell_bin=${6:-codespell}
 python_bin=${7:-}
 have_tree_sitter_c=${8:-auto}
 
 test -n "$src_root" || {
-    echo "Usage: $0 <src_root> <build_root> <actionlint> <shellcheck_driver> <shellcheck> <codespell> <python> [have_tree_sitter_c]" >&2
+    echo "Usage: $0 [staticcheck|buildcheck] <src_root> <build_root> <actionlint> <shellcheck_driver> <shellcheck> <codespell> <python> [have_tree_sitter_c]" >&2
     exit 2
 }
 
@@ -52,7 +61,9 @@ export TOP_SRCDIR TOP_BUILDDIR ARTIFACT_ROOT
 # Source-only TAP contracts retain ordinary test-harness coverage. Discover
 # their stable roles once; the registrations below require exactly one owner.
 if test -z "$worker_index"; then
-    printf '[staticcheck] preparing checks\n' >&2
+    printf '[%s] preparing checks\n' "$stage" >&2
+fi
+if test -z "$worker_index" && test "$stage" = staticcheck; then
     # Every check sees the same source snapshot; enumerate the large test tree
     # once rather than repeating shell traversal for each source-only policy.
     sh "$src_root/tests/_static/sh/list-source-files.sh" "$src_root/tests" \
@@ -88,11 +99,11 @@ run_source_contract_test() {
 
 total=${STATICCHECK_TOTAL:-}
 if test -z "$worker_index"; then
-total=$(awk '
+total=$(awk -v stage="$stage" '
 $1 ~ /^(run_case_(tap|plain|skip)|run_source_contract)$/ {
     name=$2
     gsub(/"/, "", name)
-    if (name ~ /^staticcheck-/) {
+    if (index(name, stage "-") == 1) {
         seen[name]=1
     }
 }
@@ -159,6 +170,9 @@ run_case_skip_impl() {
 # A worker walks these cheap registrations, executes exactly its selected case,
 # and exits. No source inventory or preceding check is rerun by the worker.
 select_case() {
+    # Filter before numbering so an unselected check is never scheduled,
+    # counted as a skip, or executed as a side effect of the other stage.
+    test "${2%%-*}" = "$stage" || return 0
     case_kind=$1
     shift
     index=$((index + 1))
@@ -193,7 +207,7 @@ fail_and_exit() {
 }
 
 # shellcheck disable=SC2329
-run_staticcheck_threading_no_threads_compile() {
+run_buildcheck_threading_no_threads_compile() {
     cc_bin=${1:-${CC:-cc}}
     config_dir=$tmpdir/threading-no-threads-config
     object_path=$tmpdir/threading.${cc_bin##*/}.no-threads.o
@@ -213,7 +227,7 @@ EOF
 }
 
 # shellcheck disable=SC2329
-run_staticcheck_timeline_logger_no_threads_symbols() {
+run_buildcheck_timeline_logger_no_threads_symbols() {
     cc_bin=${1:-${CC:-cc}}
     config_dir=$tmpdir/timeline-logger-no-threads-config
     object_path=$tmpdir/timeline-logger.${cc_bin##*/}.no-threads.o
@@ -245,7 +259,7 @@ EOF
 }
 
 # shellcheck disable=SC2329
-run_staticcheck_threadpool_no_threads_symbols() {
+run_buildcheck_threadpool_no_threads_symbols() {
     cc_bin=${1:-${CC:-cc}}
     config_dir=$tmpdir/threadpool-no-threads-config
     object_path=$tmpdir/threadpool.${cc_bin##*/}.no-threads.o
@@ -277,7 +291,7 @@ EOF
 }
 
 # shellcheck disable=SC2329
-run_staticcheck_threadpool_test_no_threads_compile() {
+run_buildcheck_threadpool_test_no_threads_compile() {
     cc_bin=${1:-${CC:-cc}}
     config_dir=$tmpdir/threadpool-test-no-threads-config
     object_path=$tmpdir/threadpool-test.${cc_bin##*/}.no-threads.o
@@ -410,8 +424,8 @@ run_case_tap "staticcheck-c-conditional-operand" \
     sh "$src_root/tests/_static/sh/staticcheck-c-conditional-operand.sh" \
     "$src_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-indexed-gpu-fixture-sign-conversion" \
-    sh "$src_root/tests/_static/sh/staticcheck-indexed-gpu-fixture-sign-conversion.sh" \
+run_case_tap "buildcheck-indexed-gpu-fixture-sign-conversion" \
+    sh "$src_root/tests/_static/sh/buildcheck-indexed-gpu-fixture-sign-conversion.sh" \
     "$src_root" "$build_root"
 
 run_case_tap "staticcheck-c-octal-escape-boundary" \
@@ -474,8 +488,8 @@ run_case_tap "staticcheck-metal-source-literal-length" \
     "$src_root/tests/_static/sh/staticcheck-metal-source-literal-length.sh" \
     "$src_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-webgpu-source-literal-length" \
-    "$src_root/tests/_static/sh/staticcheck-webgpu-source-literal-length.sh" \
+run_case_tap "buildcheck-webgpu-source-literal-length" \
+    "$src_root/tests/_static/sh/buildcheck-webgpu-source-literal-length.sh" \
     "$src_root" || fail_and_exit $?
 
 run_case_tap "staticcheck-vulkan-source-literal-length" \
@@ -558,9 +572,13 @@ run_case_tap "staticcheck-gpu-naming" \
     "$src_root/tests/_static/sh/staticcheck-gpu-naming.sh" \
     "$src_root" || fail_and_exit $?
 
+run_case_tap "buildcheck-public-compat" \
+    sh "$src_root/tests/_static/sh/buildcheck-public-compat.sh" \
+    "$build_root" || fail_and_exit $?
+
 run_case_tap "staticcheck-public-compat" \
     "$src_root/tests/_static/sh/staticcheck-public-compat.sh" \
-    "$src_root" "$build_root" || fail_and_exit $?
+    "$src_root" || fail_and_exit $?
 
 run_case_tap "staticcheck-6cells-idl-sync" \
     "$src_root/tests/_static/sh/staticcheck-6cells-idl-sync.sh" \
@@ -645,16 +663,46 @@ run_case_tap "staticcheck-dither-positional-macro-guarded-locals" \
     "$src_root/tests/_static/sh/staticcheck-dither-positional-macro-guarded-locals.sh" \
     "$src_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-dither-policy-warning-compile" \
-    "$src_root/tests/_static/sh/staticcheck-dither-policy-warning-compile.sh" \
+run_case_tap "buildcheck-dither-policy-warning-compile" \
+    "$src_root/tests/_static/sh/buildcheck-dither-policy-warning-compile.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-refresh-spatial-rpc-macro" \
-    sh "$src_root/tests/_static/sh/staticcheck-refresh-spatial-rpc-macro.sh" \
+run_case_tap "buildcheck-refresh-spatial-rpc-macro" \
+    sh "$src_root/tests/_static/sh/buildcheck-refresh-spatial-rpc-macro.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-refresh-spatial-clang-analyzer" \
-    sh "$src_root/tests/_static/sh/staticcheck-refresh-spatial-clang-analyzer.sh" \
+# Keep these probes separate so each worker can report its own source
+# and the jobserver controls analysis alongside the other compiler checks.
+run_case_tap "buildcheck-fromsixel-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "fromsixel" || fail_and_exit $?
+
+run_case_tap "buildcheck-palette-heckbert-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "palette-heckbert" || fail_and_exit $?
+
+run_case_tap "buildcheck-palette-kmeans-build-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "palette-kmeans-build" || fail_and_exit $?
+
+run_case_tap "buildcheck-palette-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "palette" || fail_and_exit $?
+
+run_case_tap "buildcheck-encoder-palette-store-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "encoder-palette-store" || fail_and_exit $?
+
+run_case_tap "buildcheck-filter-sample-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "filter-sample" || fail_and_exit $?
+
+run_case_tap "buildcheck-lookup-fhedt-8bit-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-clang-analyzer.sh" \
+    "$src_root" "$build_root" "lookup-fhedt-8bit" || fail_and_exit $?
+
+run_case_tap "buildcheck-refresh-spatial-clang-analyzer" \
+    sh "$src_root/tests/_static/sh/buildcheck-refresh-spatial-clang-analyzer.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
 
 run_case_tap "staticcheck-test-runner-batches" \
@@ -1004,27 +1052,35 @@ run_case_tap "staticcheck-c-header-modeline" \
     "$src_root" || fail_and_exit $?
 
 if test -f "$build_root/config.h"; then
-    run_case_plain "staticcheck-threading-no-threads-compile" \
-        run_staticcheck_threading_no_threads_compile || fail_and_exit $?
-    run_case_plain "staticcheck-timeline-logger-no-threads-symbols" \
-        run_staticcheck_timeline_logger_no_threads_symbols || fail_and_exit $?
-    run_case_plain "staticcheck-threadpool-no-threads-symbols" \
-        run_staticcheck_threadpool_no_threads_symbols || fail_and_exit $?
-    run_case_plain "staticcheck-threadpool-test-no-threads-compile" \
-        run_staticcheck_threadpool_test_no_threads_compile || fail_and_exit $?
+    run_case_plain "buildcheck-threading-no-threads-compile" \
+        run_buildcheck_threading_no_threads_compile || fail_and_exit $?
+    run_case_plain "buildcheck-timeline-logger-no-threads-symbols" \
+        run_buildcheck_timeline_logger_no_threads_symbols || fail_and_exit $?
+    run_case_plain "buildcheck-threadpool-no-threads-symbols" \
+        run_buildcheck_threadpool_no_threads_symbols || fail_and_exit $?
+    run_case_plain "buildcheck-threadpool-test-no-threads-compile" \
+        run_buildcheck_threadpool_test_no_threads_compile || fail_and_exit $?
 else
-    run_case_skip "staticcheck-threading-no-threads-compile" \
+    run_case_skip "buildcheck-threading-no-threads-compile" \
         "missing config.h in build root"
-    run_case_skip "staticcheck-timeline-logger-no-threads-symbols" \
+    run_case_skip "buildcheck-timeline-logger-no-threads-symbols" \
         "missing config.h in build root"
-    run_case_skip "staticcheck-threadpool-no-threads-symbols" \
+    run_case_skip "buildcheck-threadpool-no-threads-symbols" \
         "missing config.h in build root"
-    run_case_skip "staticcheck-threadpool-test-no-threads-compile" \
+    run_case_skip "buildcheck-threadpool-test-no-threads-compile" \
         "missing config.h in build root"
 fi
 
-run_case_tap "staticcheck-no-threads" \
-    sh "$src_root/tests/_static/sh/staticcheck-no-threads.sh" \
+run_case_tap "buildcheck-no-threads" \
+    sh "$src_root/tests/_static/sh/buildcheck-no-threads.sh" \
+    "$src_root" "$build_root" || fail_and_exit $?
+
+run_case_tap "buildcheck-c-minimal-build" \
+    sh "$src_root/tests/_static/sh/buildcheck-c-minimal-build.sh" \
+    "$src_root" "$build_root" || fail_and_exit $?
+
+run_case_tap "buildcheck-c-unity-build" \
+    sh "$src_root/tests/_static/sh/buildcheck-c-unity-build.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
 
 run_case_tap "staticcheck-build-doc-configure-help" \
@@ -1043,12 +1099,12 @@ run_case_tap "staticcheck-help-sixel2png-source-contract" \
     "$src_root/tests/_static/sh/staticcheck-help-sixel2png-source-contract.sh" \
     "$src_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-docs-help-vs-man" \
-    "$src_root/tests/_static/sh/staticcheck-docs-help-vs-man.sh" \
+run_case_tap "buildcheck-docs-help-vs-man" \
+    "$src_root/tests/_static/sh/buildcheck-docs-help-vs-man.sh" \
     "$src_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-docs-sixel2png-help-vs-man" \
-    "$src_root/tests/_static/sh/staticcheck-docs-sixel2png-help-vs-man.sh" \
+run_case_tap "buildcheck-docs-sixel2png-help-vs-man" \
+    "$src_root/tests/_static/sh/buildcheck-docs-sixel2png-help-vs-man.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
 
 run_case_tap "staticcheck-docs-man-vs-bash-completion" \
@@ -1394,8 +1450,8 @@ run_case_tap "staticcheck-test-unity-feature-namespace" \
     sh "$src_root/tests/_static/sh/staticcheck-test-unity-feature-namespace.sh" \
     "$src_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-decoder-unity-shadow" \
-    sh "$src_root/tests/_static/sh/staticcheck-decoder-unity-shadow.sh" \
+run_case_tap "buildcheck-decoder-unity-shadow" \
+    sh "$src_root/tests/_static/sh/buildcheck-decoder-unity-shadow.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
 
 run_case_tap "staticcheck-amalgamation-header-scope" \
@@ -1410,8 +1466,12 @@ run_case_tap "staticcheck-pty-open-flags" \
     sh "$src_root/tests/_static/sh/staticcheck-pty-open-flags.sh" \
     "$src_root" || fail_and_exit $?
 
-run_case_tap "staticcheck-pty-coverage-exec" \
-    sh "$src_root/tests/_static/sh/staticcheck-pty-coverage-exec.sh" \
+run_case_tap "buildcheck-pty-bsd-namespace" \
+    sh "$src_root/tests/_static/sh/buildcheck-pty-bsd-namespace.sh" \
+    "$src_root" || fail_and_exit $?
+
+run_case_tap "buildcheck-pty-coverage-exec" \
+    sh "$src_root/tests/_static/sh/buildcheck-pty-coverage-exec.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
 
 run_case_tap "staticcheck-test-common-header-guards" \
@@ -1522,11 +1582,11 @@ run_case_tap "staticcheck-source-inventory" \
 # Worker failures are data, not scheduler failures: an early failed case must not
 # prevent another scheduled case from being accounted for in the summary.
 test -z "$worker_index" || {
-    echo "FAIL staticcheck worker did not find registration $worker_index"
+    echo "FAIL $stage worker did not find registration $worker_index"
     exit 1
 }
 test "$index" -eq "$total" || {
-    echo "FAIL staticcheck registration count differs from declared total"
+    echo "FAIL $stage registration count differs from declared total"
     exit 1
 }
 STATICCHECK_TOTAL=$total
@@ -1554,12 +1614,12 @@ sh "$src_root/tests/_static/sh/run-check-batches.sh" 2 "$tmpdir/queue" sh -c '
     item_status=0
     # Progress bypasses captured diagnostics without borrowing a descriptor
     # that may belong to the Make jobserver. Each event is one short write.
-    printf "[staticcheck] START %s\n" "$item_name" >&2
+    printf "[${item_name%%-*}] START %s\n" "$item_name" >&2
     sh "$@" > "$item_log" 2>&1 || item_status=$?
     case "$item_status" in 0) verdict=PASS ;; 77) verdict=SKIP ;; *) verdict=FAIL ;; esac
-    printf "[staticcheck] %s %s\n" "$verdict" "$item_name" >&2
+    printf "[${item_name%%-*}] %s %s\n" "$verdict" "$item_name" >&2
     printf "%s\n" "$item_status" > "$STATICCHECK_OUTPUT_DIR/$item_index.status"
-' sh "$0" "$src_root" "$build_root" "$actionlint_bin" \
+' sh "$0" "$stage" "$src_root" "$build_root" "$actionlint_bin" \
     "$shellcheck_driver" "$shellcheck_bin" "$codespell_bin" \
     "$python_bin" "$have_tree_sitter_c" "$tmpdir" \
     || scheduler_status=$?
@@ -1579,11 +1639,11 @@ while test "$index" -lt "$total"; do
         77) skip_count=$((skip_count + 1)) ;;
         *)
             fail_count=$((fail_count + 1))
-            printf 'FAIL staticcheck worker %d (status %s)\n' \
+            printf 'FAIL %s worker %d (status %s)\n' "$stage" \
                 "$index" "$case_status"
             ;;
     esac
 done
-printf 'staticcheck summary: total=%d pass=%d skip=%d fail=%d\n' \
+printf '%s summary: total=%d pass=%d skip=%d fail=%d\n' "$stage" \
     "$index" "$pass_count" "$skip_count" "$fail_count"
 test "$scheduler_status" -eq 0 && test "$fail_count" -eq 0

@@ -558,7 +558,7 @@ sixel_chunk_from_file(
 {
     SIXELSTATUS status = SIXEL_FALSE;
     int ret;
-    int fd;
+    int fd = -1;
     int is_console;
     int at_eof;
     FILE *f = NULL;

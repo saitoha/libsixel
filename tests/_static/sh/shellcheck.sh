@@ -160,24 +160,8 @@ test ! -s "$tmpdir/ruby-candidates" ||
     xargs -0 awk -f "$repo_root/tests/_static/awk/shell-words.awk" \
         -f "$repo_root/tests/_static/awk/ruby-test-scope.awk" \
         < "$tmpdir/ruby-candidates" || failed=1
-if_hits=$(
-    sh "$source_files_helper" "${repo_root}/tests" --name '*.t' --exec grep -l '^if '|| true
-)
-test -z "${if_hits}" || {
-    printf '%s\n' "${if_hits}"
-    echo "ERROR: if is forbidden in tests/*.t"
-    failed=1
-}
-
-func_hits=$(
-    sh "$source_files_helper" "${repo_root}/tests" --name '*.t' --exec grep '^[a-z_]\+()'|| true
-)
-test -z "${func_hits}" || {
-    printf '%s\n' "${func_hits}"
-    echo "ERROR: shell functions are forbidden in tests/*.t"
-    failed=1
-}
-
+# Shell control flow and function declarations are checked by the
+# unconditional TAP source scanner, including on hosts without ShellCheck.
 target_files=${TEST_FILES:-}
 test -n "${target_files}" || {
     echo "Skipping custom checks: set TEST_FILES='tests/.../*.t'"

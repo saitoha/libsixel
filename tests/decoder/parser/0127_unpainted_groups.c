@@ -151,3 +151,9 @@ test_decoder_unpainted_groups(int argc, char **argv)
     sixel_allocator_unref(allocator);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
+
+/* Later cases in a unity build declare their own image dimensions. */
+#undef PIXELS
+#undef BANDS
+#undef HEIGHT
+#undef WIDTH

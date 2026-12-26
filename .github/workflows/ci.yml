@@ -400,6 +400,13 @@ jobs:
               PATH="$HOME/.local/bin:$PATH"
             check_target: staticcheck
             extra_packages: >-
+              clang
+              pkg-config
+              libpng-dev
+              libtiff-dev
+              libwebp-dev
+              libjpeg-dev
+              liblcms2-dev
               shellcheck
               codespell
               curl
@@ -417,6 +424,13 @@ jobs:
             check_target: compile staticcheck
             extra_packages: >-
               meson
+              clang
+              pkg-config
+              libpng-dev
+              libtiff-dev
+              libwebp-dev
+              libjpeg-dev
+              liblcms2-dev
               shellcheck
               codespell
               curl
@@ -455,13 +469,15 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Install C AST checker dependencies
+      - name: Install C and Bash parser dependencies
         shell: bash
         run: |
           ast_env="$RUNNER_TEMP/libsixel-staticcheck-venv"
           python3 -m venv "$ast_env"
-          "$ast_env/bin/python3" -m pip install tree-sitter==0.25.2 tree-sitter-c==0.24.2
+          "$ast_env/bin/python3" -m pip install tree-sitter-c==0.24.2 \
+            -r tests/_static/python/command-dependencies-requirements.txt
           "$ast_env/bin/python3" tests/_static/python/staticcheck_c_ast.py --probe
+          "$ast_env/bin/python3" -c 'import tree_sitter_bash'
           echo "$ast_env/bin" >> "$GITHUB_PATH"
 
       - name: Run CI steps
@@ -470,6 +486,20 @@ jobs:
           matrix_json: ${{ toJSON(matrix) }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           codecov_token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Run compiler checks (Autotools)
+        if: matrix.buildtool == 'autotools'
+        run: |
+          export PATH="$PWD/build-aux:$PWD/bin:$PATH"
+          make -j2 V=1
+          make -j2 buildcheck
+
+      - name: Run compiler checks (Meson)
+        if: matrix.buildtool == 'meson'
+        run: |
+          export PATH="$PWD/build-aux:$PWD/bin:$PATH"
+          meson compile -C builddir -v
+          meson compile -C builddir buildcheck
 
   static-analyze:
     name: ${{ matrix.label }}

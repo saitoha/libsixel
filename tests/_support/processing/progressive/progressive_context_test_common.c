@@ -888,6 +888,7 @@ test_progressive_step_case(int mode)
         goto end;
     }
     encoder->sixdelta_refinement_needed = 1;
+    status = SIXEL_FALSE;
     if (mode == 91) {
         /* Start at the completed application artifact and fault every
          * packet/output-object/commit-record allocation, then retry it. */

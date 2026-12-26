@@ -415,6 +415,8 @@ lso2_gpu_fractional_policy_isolation_check(int kind)
     unsigned char indexes[2][LSO2_GPU_PIXELS];
     int outcome, i, policy;
 
+    /* A failed check in either pass must reach cleanup with failure. */
+    outcome = 1;
     memset(f, 0, sizeof(f));
     memset(probe, 0, sizeof(probe));
     memset(builds, 0, sizeof(builds));

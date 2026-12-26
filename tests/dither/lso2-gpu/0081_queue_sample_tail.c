@@ -9,7 +9,7 @@ test_lso2_gpu_queue_sample_tail(int argc, char **argv)
     && SIXEL_ATOMIC_U32_LOCK_FREE
     struct lso2_gpu_rendezvous_fixture s;
     int ok;
-    SIXELSTATUS status;
+    SIXELSTATUS status = SIXEL_FALSE;
     unsigned int i;
     int attempt;
     struct {

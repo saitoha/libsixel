@@ -1764,7 +1764,7 @@ static int sixel_sequence_parameters(unsigned char const **cursor,
  * packet storage out of the ordinary serial state machine. */
 #if defined(_MSC_VER)
 static __forceinline int
-#elif defined(__GNUC__) || defined(__clang__)
+#elif defined(HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE)
 static inline __attribute__((always_inline)) int
 #else
 static inline int
