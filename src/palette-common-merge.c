@@ -724,12 +724,11 @@ sixel_final_merge_ward_gpu(sixel_final_merge_cluster_t *clusters,
     static char const backend[] = "vulkan";
 #endif
 
-    fp32 = 0;
-#if defined(HAVE_METAL)
+    /* Both device solvers operate on float4 centroids and populations.
+     * Keep native inputs opt-in until the automatic floor is calibrated. */
     fp32 = SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) &&
         (gpu_policy == SIXEL_GPU_POLICY_FORCE ||
          gpu_policy == SIXEL_GPU_POLICY_OFFLOAD);
-#endif
     if (gpu_policy == SIXEL_GPU_POLICY_OFF ||
             (!fp32 && pixelformat != SIXEL_PIXELFORMAT_RGB888) ||
             sixel_palette_snap_destination_active() ||

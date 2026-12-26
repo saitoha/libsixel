@@ -18,6 +18,9 @@ layout(std430, binding = 2) readonly buffer Params {
     float strength;
     uint policy, edge, refine, dist2;
     uint seeds[256], links[256], extended;
+    float chroma, scale;
+    uint luma, keyColor;
+    uint omissions[];
 };
 layout(std430, binding = 3) buffer Result { uint indexes[]; };
 
@@ -42,7 +45,7 @@ uint position()
 layout(std430, binding = 5) buffer Lookup { uint table[]; };
 layout(push_constant) uniform Pass { uint step; };
 const uint plain = 4u, certified = 5u, edt = 6u, heap = 7u, vp = 8u;
-const uint cover = 9u, mahal = 10u, walk = 11u, blocks = 12u, ordered = 14u;
+const uint cover = 9u, walk = 11u, blocks = 12u, ordered = 14u;
 /* On the unit cube this exceeds the accumulated FP32 rounding error of
  * the squared distances, projection tests and shifted point queries. */
 const float slack = 0.00006103515625;
@@ -52,6 +55,24 @@ vec3 colorAt(uint i)
 {
     uint k = i * 3u;
     return vec3(palette[k], palette[k + 1u], palette[k + 2u]);
+}
+
+/* Keep error feedback in the original working coordinates. Only lookup
+ * acceleration uses the unit cube. Subtract before scaling to retain
+ * near-neutral differences and preserve the raw metric of NONE. */
+vec3 unitPoint(vec3 q)
+{
+    return vec3(q.x, (q.yz + chroma) * scale);
+}
+
+vec3 metric()
+{
+    return vec3(float(luma), scale, scale);
+}
+
+vec3 unitSite(uint i)
+{
+    return unitPoint(colorAt(i));
 }
 
 float norm2(vec3 gap)
@@ -71,7 +92,7 @@ uint pivot(vec3 q, uint stride)
     uint best = 0u;
     float minimum = infinity;
     for (uint i = 0u; i < colors; i += stride) {
-        float d = norm2(q - colorAt(i));
+        float d = norm2(q - unitSite(i));
         if (d < minimum) {
             best = i;
             minimum = d;
@@ -86,11 +107,11 @@ void build_lookup()
     if (policy == ordered) {
         if (id >= colors * colors) return;
         uint row = id / colors, i = id % colors;
-        vec3 site = colorAt(row);
-        float key = norm2(site - colorAt(i));
+        vec3 site = unitSite(row);
+        float key = norm2(site - unitSite(i));
         uint rank = 0u;
         for (uint j = 0u; j < colors; ++j) {
-            float other = norm2(site - colorAt(j));
+            float other = norm2(site - unitSite(j));
             if (other < key || (other == key && j < i)) ++rank;
         }
         table[row * colors + rank] = i;
@@ -100,8 +121,8 @@ void build_lookup()
         if (id * 16u >= colors) return;
         vec3 lo = vec3(1.0), hi = vec3(0.0);
         for (uint i = id * 16u; i < min(colors, id * 16u + 16u); ++i) {
-            lo = min(lo, colorAt(i));
-            hi = max(hi, colorAt(i));
+            lo = min(lo, unitSite(i));
+            hi = max(hi, unitSite(i));
         }
         for (uint c = 0u; c < 3u; ++c) {
             table[id * 6u + c] = floatBitsToUint(lo[c]);
@@ -118,11 +139,11 @@ void build_lookup()
          * Rejecting only bisectors outside the box preserves every
          * Delaunay edge, including coincident and degenerate sites. */
         first = id;
-        vec3 site = colorAt(id);
+        vec3 site = unitSite(id);
         lo = vec3(0.0);
         hi = vec3(1.0);
         for (uint j = 0u; j < colors; ++j) {
-            vec3 v = colorAt(j) - site;
+            vec3 v = unitSite(j) - site;
             vec3 low = min(-site * v, (1.0 - site) * v);
             for (int c = 0; c < 3; ++c) {
                 if (abs(v[c]) < slack) continue;
@@ -148,12 +169,12 @@ void build_lookup()
     /* The gap between two squared distances is affine. Its minimum
      * occurs at the corner toward the challenger. As in the Metal
      * Mahalanobis path this bound preserves native Euclidean scores. */
-    vec3 site = colorAt(first);
+    vec3 site = unitSite(first);
     uint kept = 0u;
     for (uint start = 0u; start < colors; start += 32u) {
         uint mask = 0u;
         for (uint i = start; i < min(start + 32u, colors); ++i) {
-            vec3 color = colorAt(i);
+            vec3 color = unitSite(i);
             vec3 corner = mix(lo, hi, greaterThan(color, site));
             if (norm2(corner - color) <= norm2(corner - site) + slack)
                 mask |= 1u << (i - start);
@@ -189,7 +210,7 @@ void candidates(vec3 q, out uint mask[8])
             uint node = stack[--top];
             uint i = table[node * 2u];
             mask[i / 32u] |= 1u << (i % 32u);
-            float d = sqrt(norm2(q - colorAt(i)));
+            float d = sqrt(norm2(q - unitSite(i)));
             radius = min(radius, d + slack);
             float gap = (policy == vp ? d : q.x) -
                 uintBitsToFloat(table[node * 2u + 1u]);
@@ -205,7 +226,7 @@ void candidates(vec3 q, out uint mask[8])
         float radius = infinity;
         for (uint j = 0u; j < (colors + 15u) / 16u; ++j) {
             uint k = 10u * j;
-            float d = sqrt(norm2(q - colorAt(table[k])));
+            float d = sqrt(norm2(q - unitSite(table[k])));
             radius = min(radius, d + slack);
             if (d > radius + uintBitsToFloat(table[k + 1u])) continue;
             for (uint w = 0u; w < n; ++w) mask[w] |= table[k + 2u + w];
@@ -213,7 +234,7 @@ void candidates(vec3 q, out uint mask[8])
         return;
     }
     if (policy == blocks) {
-        float limit = norm2(q - colorAt(pivot(q, 16u))) + slack;
+        float limit = norm2(q - unitSite(pivot(q, 16u))) + slack;
         for (uint j = 0u; j * 16u < colors; ++j) {
             vec3 gap;
             for (uint c = 0u; c < 3u; ++c) {
@@ -228,11 +249,11 @@ void candidates(vec3 q, out uint mask[8])
     }
     if (policy == ordered) {
         uint row = pivot(q, 16u);
-        vec3 site = colorAt(row);
+        vec3 site = unitSite(row);
         float limit = 4.0 * norm2(q - site) + slack;
         for (uint j = 0u; j < colors; ++j) {
             uint i = table[row * colors + j];
-            if (norm2(site - colorAt(i)) > limit) break;
+            if (norm2(site - unitSite(i)) > limit) break;
             mask[i / 32u] |= 1u << (i % 32u);
         }
         return;
@@ -243,13 +264,13 @@ void candidates(vec3 q, out uint mask[8])
         for (;;) {
             base = 9u * row;
             uint best = row;
-            float minimum = norm2(q - colorAt(row));
+            float minimum = norm2(q - unitSite(row));
             for (uint w = 0u; w < n; ++w) {
                 uint bits = table[base + 1u + w];
                 while (bits != 0u) {
                     uint i = 32u * w + uint(findLSB(bits));
                     bits &= bits - 1u;
-                    float d = norm2(q - colorAt(i));
+                    float d = norm2(q - unitSite(i));
                     if (d < minimum) {
                         best = i;
                         minimum = d;
@@ -304,9 +325,21 @@ void build_edt()
         while (length != 0u) {
             uint prev = table[hull + length - 1u];
             uint k = lattice(prev & 255u)[step];
+            uint weight = step == 0u ? luma * luma : 1u;
             int num = int(cell >> 8u) - int(table[base + k * stride] >> 8u)
-                + int(j * j) - int(k * k);
-            start = num < 0 ? 0u : uint(num) / (2u * (j - k)) + 1u;
+                + int(weight * (j * j - k * k));
+            start = num < 0 ? 0u : uint(num) / (2u * weight * (j - k)) + 1u;
+            /* The CPU stores normalized axis coefficients as floats.
+             * 1/9 and 1/81 round upward. At an exact integer crossing
+             * the site with the smaller chroma cost therefore wins.
+             * The excess is too small to affect any non-tied grid cost. */
+            if (step != 0u && (luma == 3u || chroma == 1.5) && num >= 0 &&
+                    uint(num) % (2u * (j - k)) == 0u) {
+                int x = int(id % edge);
+                int a = x - int(lattice(cell & 255u).x);
+                int b = x - int(lattice(prev & 255u).x);
+                if (abs(a) > abs(b)) --start;
+            }
             if (start > (prev >> 8u)) break;
             --length;
         }
@@ -322,6 +355,7 @@ void build_edt()
         if (step == 1u) gap = gap.yxz;
         if (step == 2u) gap = gap.yzx;
         gap -= ivec3(lattice(i));
+        gap.x *= int(luma);
         int cost = gap.x * gap.x + gap.y * gap.y + gap.z * gap.z;
         table[base + j * stride] = (uint(cost) << 8u) | i;
     }
@@ -340,6 +374,32 @@ uvec2 coordinate(float channel)
     return uvec2(low, low + ((product >> (shift - 1u)) & 1u));
 }
 
+/* Opponent axes are centered on zero. On an odd grid interval count
+ * this is a half-cell. Keep both the integer quotient and the discarded
+ * bits so a negative displacement breaks a half tie in the right direction. */
+uvec2 chromaCoordinate(float channel)
+{
+    if (chroma == 0.0) return coordinate(channel);
+    uint mid = edge / 2u;
+    uint bits = floatBitsToUint(abs(channel));
+    uint exponent = bits >> 23u;
+    if (exponent < 118u)
+        return uvec2(mid - 1u, channel < 0.0 ? mid - 1u : mid);
+    uint product = ((bits & 0x7fffffu) | 0x800000u) * (edge - 1u);
+    uint shift = 150u - exponent;
+    uint span = uint(2.0 * chroma);
+    uint whole = shift == 32u ? 0u : product >> shift;
+    uint frac = product & (0xffffffffu >> (32u - shift));
+    uint low = whole / span;
+    uint rem = whole % span;
+    uint twice = 2u * rem + (frac >> (shift - 1u));
+    bool tail = (frac & ((1u << (shift - 1u)) - 1u)) != 0u;
+    if (channel >= 0.0)
+        return uvec2(mid - 1u + low + uint(twice >= span), mid + low);
+    return uvec2(mid - 1u - low - uint(twice > span || (twice == span && tail)),
+        mid - low - uint(rem != 0u || frac != 0u));
+}
+
 vec2 twoSum(float x, float y)
 {
     precise float z = x + y;
@@ -356,7 +416,10 @@ vec2 extendedDistance(vec3 q, uint i)
         vec2 gap = twoSum(q[c], -color[c]);
         precise float sq = gap.x * gap.x;
         precise float tail = fma(gap.x, gap.x, -sq) + 2.0 * gap.x * gap.y;
-        vec2 head = twoSum(sum.x, sq);
+        float factor = metric()[c] * metric()[c];
+        precise float product = sq * factor;
+        tail = fma(sq, factor, -product) + tail * factor;
+        vec2 head = twoSum(sum.x, product);
         sum = twoSum(head.x, head.y + sum.y + tail);
     }
     return sum;
@@ -372,15 +435,25 @@ bool edtCloser(vec3 q, uint i, uint best, float d, float minimum)
     return x.x < y.x || (x.x == y.x && x.y < y.y);
 }
 
+bool edtInside(vec3 q)
+{
+    if (chroma == 0.0) return inside(q);
+    return q.x >= 0.0 && q.x <= 1.0 &&
+        all(lessThanEqual(abs(q.yz), vec2(chroma)));
+}
+
 uint edtQuery(vec3 q)
 {
-    uvec2 r = coordinate(q.x), g = coordinate(q.y), b = coordinate(q.z);
+    uvec2 r = coordinate(q.x);
+    uvec2 g = chromaCoordinate(q.y), b = chromaCoordinate(q.z);
     uvec3 rounded = uvec3(r.y, g.y, b.y);
     uint at = offsetOf(rounded);
     uint first = table[at] & 255u;
     if (refine == 0u) return first;
     if (links[first] == 256u) {
-        if (dist2 != 0u && (table[at] >> 8u) == 0u) return first;
+        /* A quarter of the squared cell diagonal is safe. */
+        if (dist2 != 0u && 4u * (table[at] >> 8u) <= luma * luma + 2u)
+            return first;
         bool boundary = false;
         for (int c = 0; c < 3; ++c) {
             uint stride = c == 0 ? 1u : (c == 1 ? edge : edge * edge);
@@ -400,7 +473,7 @@ uint edtQuery(vec3 q)
         uvec3 delta = (uvec3(j) >> uvec3(0u, 1u, 2u)) & 1u;
         uint i = table[offsetOf(min(lo + delta, uvec3(edge - 1u)))] & 255u;
         while (i < colors) {
-            float d = norm2(q - colorAt(i));
+            float d = norm2((q - colorAt(i)) * metric());
             if (edtCloser(q, i, best, d, minimum)) {
                 minimum = d;
                 best = i;
@@ -411,12 +484,22 @@ uint edtQuery(vec3 q)
     return best;
 }
 
+bool omitted(uint id)
+{
+    if (keyColor >= 256u) return false;
+    return ((omissions[id >> 2u] >> (8u * (id & 3u))) & 255u) != 0u;
+}
+
 void nearest(uint id, vec3 shift)
 {
+    if (omitted(id)) {
+        indexes[id] = keyColor;
+        return;
+    }
     uint p = id * 3u;
     vec3 rgb = vec3(pixels[p], pixels[p + 1u], pixels[p + 2u]);
     precise vec3 query = rgb + shift;
-    if (policy == edt && inside(query)) {
+    if (policy == edt && edtInside(query)) {
         indexes[id] = edtQuery(query);
         return;
     }
@@ -424,18 +507,19 @@ void nearest(uint id, vec3 shift)
      * Plain mapping has no perturbation and no query rounding. */
     vec3 error = (abs(rgb) + abs(shift)) * exp2(-21.0) + exp2(-116.0);
     if (all(equal(shift, vec3(0.0)))) error = vec3(0.0);
+    error *= metric();
     float minimum = uintBitsToFloat(0x7f800000u);
     float bestLower = minimum, bestUpper = minimum, otherLower = minimum;
     uint best = 256u;
     uint mask[8];
-    candidates(query, mask);
+    candidates(unitPoint(query), mask);
     for (uint w = 0u; w * 32u < colors; ++w) {
         uint bits = mask[w];
         while (bits != 0u) {
             uint i = w * 32u + uint(findLSB(bits));
             bits &= bits - 1u;
             if (i >= colors) break;
-            vec3 gap = query - colorAt(i);
+            vec3 gap = (query - colorAt(i)) * metric();
             float distance2 = dot(gap, gap);
             /* Enclose the squared distance at the CPU query. Eight FP32
              * epsilons cover subtraction, products, sums and endpoints. */
@@ -569,10 +653,12 @@ vec3 corrected(vec3 source, vec3 incoming)
     if (norm2(incoming) < deadzone2) return source;
     precise vec3 value = source + incoming;
     if (clampPolicy == 3u) return value;
-    vec3 lo = min(source, vec3(0.0)), hi = max(source, vec3(1.0));
+    vec3 lower = vec3(0.0, -chroma, -chroma);
+    vec3 upper = chroma == 0.0 ? vec3(1.0) : vec3(1.0, chroma, chroma);
+    vec3 lo = min(source, lower), hi = max(source, upper);
     if (clampPolicy == 2u) return clamp(value, lo, hi);
-    lo -= margin;
-    hi += margin;
+    lo -= margin * (upper - lower);
+    hi += margin * (upper - lower);
     /* Soft clamp keeps the direction, including for extended RGB. */
     float scale = 1.0;
     for (int c = 0; c < 3; ++c) {
@@ -617,23 +703,35 @@ void diffuse()
         }
     }
     uint p = 3u * id;
+    if (omitted(id)) {
+        /* An omitted pixel neither receives nor sends error. Initialize
+         * both banks once so every later phase can gather unconditionally. */
+        if (step == 0u) {
+            indexes[id] = keyColor;
+            for (uint c = 0u; c < 3u; ++c) {
+                a[p + c] = 0.0;
+                b[p + c] = 0.0;
+            }
+        }
+        return;
+    }
     vec3 source = vec3(pixels[p], pixels[p + 1u], pixels[p + 2u]);
     vec3 q = step == 0u ? source : corrected(source, incoming);
     float minimum = uintBitsToFloat(0x7f800000u);
     uint best = 0u;
     uint mask[8];
-    if (policy == edt && inside(q)) {
+    if (policy == edt && edtInside(q)) {
         best = edtQuery(q);
-        minimum = norm2(q - colorAt(best));
+        minimum = norm2((q - colorAt(best)) * metric());
     } else {
-        candidates(q, mask);
+        candidates(unitPoint(q), mask);
         for (uint w = 0u; w * 32u < colors; ++w) {
             uint bits = mask[w];
             while (bits != 0u) {
                 uint i = w * 32u + uint(findLSB(bits));
                 bits &= bits - 1u;
                 if (i >= colors) break;
-                float d = norm2(q - colorAt(i));
+                float d = norm2((q - colorAt(i)) * metric());
                 if (policy == edt ? edtCloser(q, i, best, d, minimum) :
                         d < minimum) {
                     minimum = d;

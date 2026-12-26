@@ -43,6 +43,7 @@
 #include "dither-policy-sierra3-metal-float32.h"
 #include "dither-policy-lso2-metal-float32.h"
 #include "gpu-palette.h"
+#include "pixelformat.h"
 #include "lookup-policy-device.h"
 #include "lookup-policy-fhedt-metal-float32.h"
 #include "dither-policy-device.h"
@@ -75,7 +76,7 @@ sixel_gpu_palette_set_lookup_configuration(sixel_gpu_palette_request_t *request,
 {
     request->fhedt_configured = configuration->kind == SIXEL_LUT_POLICY_FHEDT
         && (configuration->pixelformat == SIXEL_PIXELFORMAT_RGB888 ||
-            configuration->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32);
+            SIXEL_WORKFORMAT_IS_FLOAT32(configuration->pixelformat));
     request->fhedt_resolution = configuration->fhedt_resolution;
     request->fhedt_refine = configuration->fhedt_refine;
     request->fhedt_use_dist2 = configuration->fhedt_use_dist2;
@@ -1191,7 +1192,9 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     void *service, *object;
     SIXELSTATUS status;
 
-    if (request->lut_policy != SIXEL_LUT_POLICY_NONE) {
+    if (request->lut_policy != SIXEL_LUT_POLICY_NONE ||
+            request->transparent_mask ||
+            request->pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) {
         if (request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
             sixel_gpu_palette_blue_request(request, &blue_request);
             return sixel_gpu_vulkan_map_rgbf32(request, &blue_request);
@@ -1272,7 +1275,11 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
 #if defined(HAVE_METAL) || defined(SIXEL_GPU_PALETTE_USE_VULKAN)
     /* Enable the FP32 path for explicit offload before calibrating AUTO.
      * It uses typed inputs and does not enter the byte program registry. */
+#if defined(SIXEL_GPU_PALETTE_USE_VULKAN)
+    if (SIXEL_WORKFORMAT_IS_FLOAT32(request->pixelformat) &&
+#else
     if (request->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+#endif
             (request->policy == SIXEL_GPU_POLICY_OFFLOAD ||
              sixel_gpu_palette_policy_is_force(request->policy)) &&
             request->dest != NULL && request->pixels != NULL &&
@@ -1289,7 +1296,15 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
                 (size_t)request->palette_float_depth &&
             sixel_gpu_palette_supports_rgbf32(request->lut_policy,
                 request->method_for_diffuse) &&
-            request->transparent_mask == NULL && !request->sixdelta_enabled &&
+#if defined(HAVE_METAL)
+            request->transparent_mask == NULL &&
+#else
+            (request->transparent_mask == NULL ||
+             (request->transparent_mask_size >= request->pixel_count &&
+              request->transparent_keycolor >= 0 &&
+              request->transparent_keycolor < SIXEL_PALETTE_MAX)) &&
+#endif
+            !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {
         status = sixel_gpu_palette_apply_rgbf32(request);

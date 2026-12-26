@@ -51,7 +51,7 @@ fs_test_reference(float const *pixels, float const *palette,
     int colors, int serpentine, sixel_index_t *indexes,
     sixel_lookup_policy_interface_t *lookup, int method, int small_gain)
 {
-#if defined(__clang__)
+#if defined(HAVE_METAL)
 #pragma clang fp contract(off)
 #endif
     static int const dx[4] = { 1, -1, 0, 1 };

@@ -20,6 +20,7 @@
 #include "lso2-device-coefficients.h"
 #include "loader-common.h"
 #include "options.h"
+#include "pixelformat.h"
 
 /* Each method owns its pipeline. The submission gate protects the shared
  * staging space through the fence wait and the last host read. */
@@ -28,6 +29,8 @@ typedef struct {
     float strength;
     uint32_t policy, edge, refine, dist2;
     uint32_t seeds[256], links[256], extended;
+    float chroma, scale;
+    uint32_t luma, key;
 } vk_point_params_t;
 
 typedef struct {
@@ -144,6 +147,8 @@ vk_point_recheck(int method, vk_point_params_t const *params, uint32_t id,
         distance = 0.0;
         for (c = 0; c < 3u; ++c) {
             gap = (double)query[c] - (double)palette[3u * i + c];
+            if (c) gap *= params->scale;
+            else gap *= params->luma;
             distance += gap * gap;
         }
         if (distance < best) {
@@ -328,6 +333,8 @@ vk_lookup_prepare(vk_lookup_plan_t *plan, vk_point_params_t *p,
 {
     uint32_t i, j, c, site;
     double value;
+    int format;
+    sixel_gpu_palette_request_t uniform;
 
     memset(plan, 0, sizeof(*plan));
     p->policy = r ? (uint32_t)r->lut_policy : SIXEL_LUT_POLICY_NONE;
@@ -335,10 +342,19 @@ vk_lookup_prepare(vk_lookup_plan_t *plan, vk_point_params_t *p,
     if (p->policy == SIXEL_LUT_POLICY_AUTO)
         p->policy = SIXEL_LUT_POLICY_VPTREE;
     plan->words = 1;
+    format = r ? r->pixelformat : SIXEL_PIXELFORMAT_RGBFLOAT32;
+    p->chroma = -sixel_pixelformat_float_channel_min(format, 1);
+    p->scale = 1.0f;
+    p->luma = 1u;
     if (p->policy == SIXEL_LUT_POLICY_NONE) return SIXEL_OK;
+    p->scale = 1.0f / sixel_pixelformat_float_channel_range(format, 1);
     for (i = 0; i < p->colors * 3u; ++i) {
         if (!isfinite(palette[i])) return SIXEL_BAD_INPUT;
-        if (palette[i] < 0.0f || palette[i] > 1.0f) p->extended = 1;
+        if (i % 3 && p->chroma > 0.0f) {
+            if (fabsf(palette[i]) > p->chroma) p->extended = 1;
+        } else if (palette[i] < 0.0f || palette[i] > 1.0f) {
+            p->extended = 1;
+        }
     }
     if (p->extended) {
         /* An expanded FHEDT box changes the relative grid weights.
@@ -371,9 +387,20 @@ vk_lookup_prepare(vk_lookup_plan_t *plan, vk_point_params_t *p,
         plan->words = p->colors * 9u;
         break;
     case SIXEL_LUT_POLICY_FHEDT:
-        if (!sixel_gpu_palette_fhedt_is_supported(r)) {
+        /* Named opponent spaces use a stronger lightness coefficient.
+         * The integer ratio keeps grid costs and crossings exact. */
+        uniform = *r;
+        if (p->chroma > 0.0f && r->fhedt_weights[1] > 0.0 &&
+                r->fhedt_weights[0] != r->fhedt_weights[1]) {
+            p->luma = format == SIXEL_PIXELFORMAT_DIN99DFLOAT32 ? 2u : 3u;
+            if (isfinite(r->fhedt_weights[0]) &&
+                    r->fhedt_weights[0] == r->fhedt_weights[1] * p->luma)
+                uniform.fhedt_weights[0] = r->fhedt_weights[1];
+        }
+        if (!sixel_gpu_palette_fhedt_is_supported(&uniform)) {
             sixel_helper_set_additional_message(
-                "Vulkan FP32 FHEDT needs uniform weights and cache=0.");
+                "Vulkan FP32 FHEDT needs default or uniform weights "
+                "and cache=0.");
             return SIXEL_FEATURE_ERROR;
         }
         p->edge = (uint32_t)r->fhedt_resolution;
@@ -387,6 +414,8 @@ vk_lookup_prepare(vk_lookup_plan_t *plan, vk_point_params_t *p,
             site = 0;
             for (c = 0; c < 3; ++c) {
                 value = palette[i * 3 + c];
+                if (c && p->chroma > 0.0f)
+                    value = (value + p->chroma) / (2.0 * p->chroma);
                 site |= (uint32_t)(value * (p->edge - 1) + 0.5) << (8 * c);
             }
             p->seeds[i] = site;
@@ -412,7 +441,7 @@ static SIXELSTATUS
 vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     vk_point_params_t const *params, float const *pixels, float const *palette,
     vk_blue_data_t const *blue, vk_diffusion_t const *diffusion,
-    vk_lookup_plan_t const *plan)
+    vk_lookup_plan_t const *plan, unsigned char const *mask)
 {
     static vk_point_kernel_t grid = { 0, "build_lookup", {0} };
     static vk_point_kernel_t edt = { 0, "build_edt", {0} };
@@ -420,12 +449,13 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     vk_point_kernel_t *builder;
     sixel_vk_buffer_t *slot;
     sixel_vk_buffer_t const *bound[POINT_BUFFERS];
-    void const *inputs[POINT_RESULT];
+    void const *inputs[POINT_PARAMS];
     size_t sizes[POINT_BUFFERS];
     VkCommandBuffer command;
     unsigned int i, bindings;
     uint32_t step, groups, tiles;
     unsigned char *data;
+    float normalized[3 * SIXEL_PALETTE_MAX];
     SIXELSTATUS status;
 
     if (runtime == NULL) {
@@ -436,6 +466,7 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     sizes[POINT_PIXELS] = (size_t)params->count * 3u * sizeof(float);
     sizes[POINT_PALETTE] = (size_t)params->colors * 3u * sizeof(float);
     sizes[POINT_PARAMS] = sizeof(*params);
+    if (mask) sizes[POINT_PARAMS] += (params->count + 3u) & ~3u;
     sizes[POINT_RESULT] = (size_t)params->count * sizeof(uint32_t);
     bindings = POINT_DIFFUSION;
     sizes[POINT_BLUE] = sizeof(uint32_t);
@@ -471,7 +502,6 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     }
     inputs[POINT_PIXELS] = pixels;
     inputs[POINT_PALETTE] = palette;
-    inputs[POINT_PARAMS] = params;
     for (i = 0; i < bindings; ++i) {
         slot = i == POINT_LOOKUP && plan->packed ? &packed :
             &vk_point_buffers[i];
@@ -482,8 +512,18 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
                 i != POINT_RESULT);
         if (status != SIXEL_OK) return status;
         bound[i] = slot;
-        if (i < POINT_RESULT)
+        if (i < POINT_PARAMS)
             memcpy(bound[i]->mapped, inputs[i], sizes[i]);
+    }
+    /* Pack the optional omission bytes after the fixed scalar prefix.
+     * A final partial word is zero-padded like the gradient map. */
+    data = bound[POINT_PARAMS]->mapped;
+    memcpy(data, params, sizeof(*params));
+    if (mask) {
+        data += sizeof(*params);
+        memcpy(data, mask, params->count);
+        memset(data + params->count, 0,
+            sizes[POINT_PARAMS] - sizeof(*params) - params->count);
     }
     if (diffusion)
         memcpy(bound[POINT_DIFFUSION]->mapped, diffusion, sizeof(*diffusion));
@@ -497,9 +537,13 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
         memset(data + blue->table.size, 0,
             sizes[POINT_BLUE] - sizeof(blue->table) - blue->table.size);
     }
-    if (plan->packed)
+    if (plan->packed) {
+        for (i = 0; i < params->colors * 3u; ++i)
+            normalized[i] = i % 3u ?
+                (palette[i] + params->chroma) * params->scale : palette[i];
         sixel_gpu_vulkan_lookup_pack(packed.mapped, (int)params->policy,
-            palette, params->colors);
+            normalized, params->colors);
+    }
     if (plan->passes) {
         status = sixel_vk_compute_bind(runtime, &builder->pipeline, bound);
         if (status != SIXEL_OK) return status;
@@ -568,6 +612,8 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     params.colors = (uint32_t)colors;
     params.width = width;
     params.strength = strength;
+    params.key = frame && frame->transparent_mask ?
+        (uint32_t)frame->transparent_keycolor : 256u;
     status = vk_lookup_prepare(&plan, &params, frame, palette);
     if (status != SIXEL_OK) return status;
     sixel_vk_submission_enter(&vk_point_submission);
@@ -585,7 +631,8 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     }
     sixel_vk_lock();
     status = vk_point_submit(sixel_vk_runtime_get_locked(), kernel, &params,
-        pixels, palette, blue, diffusion, &plan);
+        pixels, palette, blue, diffusion, &plan,
+        frame ? frame->transparent_mask : NULL);
     sixel_vk_unlock();
     if (status != SIXEL_OK) goto done;
 
@@ -600,7 +647,8 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     }
     rechecks = 0;
     for (i = 0; i < params.count; ++i) {
-        if (indexes[i] < params.colors) continue;
+        if (indexes[i] < params.colors ||
+                (params.key < 256u && indexes[i] == params.key)) continue;
         index = vk_point_recheck(kernel->method, &params, i, pixels + 3u * i,
             palette, blue);
         if (index < 0) {
@@ -617,11 +665,13 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     if (sixel_trace_topic_is_enabled("gpu_contract"))
         fprintf(stderr, "LSXGPU2|consumer=palette-apply|backend=vulkan|"
             "precision=float32|kernel=%s|pixels=%u|cpu_rechecks=%u"
-            "|gradient_bytes=%u|lookup=%u|method=%d\n", kernel->entry,
+            "|gradient_bytes=%u|lookup=%u|method=%d|format=%d\n",
+            kernel->entry,
             (unsigned int)count, (unsigned int)rechecks,
             blue ? (unsigned int)blue->table.size : 0u,
             (unsigned int)params.policy,
-            frame ? frame->method_for_diffuse : kernel->method);
+            frame ? frame->method_for_diffuse : kernel->method,
+            frame ? frame->pixelformat : SIXEL_PIXELFORMAT_RGBFLOAT32);
 done:
     blue_data.gradient = NULL;
     sixel_vk_submission_leave(&vk_point_submission);

@@ -4617,6 +4617,7 @@ sixel_dither_apply_palette(
     SIXELSTATUS gpu_status;
     int gpu_applied;
     int resolve_rgbf32_none;
+    int gpu_float;
     int row_index;
 #if SIXEL_ENABLE_THREADS
     int shared_lut;
@@ -5214,10 +5215,23 @@ sixel_dither_apply_palette(
             goto end;
         }
     }
+    gpu_float = pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32;
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    /* The internal format carries the named working geometry. ICC
+     * workspaces also use float triples but need their own metric. */
+    gpu_float = SIXEL_WORKFORMAT_IS_FLOAT32(pipeline_pixelformat) &&
+        !dither->icc_workspace;
+    if (dither->icc_workspace && dither->gpu_policy == SIXEL_GPU_POLICY_FORCE) {
+        sixel_helper_set_additional_message(
+            "Vulkan FP32 mapping does not support ICC workspaces.");
+        status = SIXEL_FEATURE_ERROR;
+        goto end;
+    }
+#endif
     /* FP32 offload uses the same publication path as RGB888. Force must
      * reach capability validation even when its candidate is unsupported. */
     if ((pipeline_pixelformat == SIXEL_PIXELFORMAT_RGB888 ||
-            (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+            (gpu_float &&
              dither->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD &&
              sixel_gpu_palette_supports_rgbf32(dither->lut_policy,
                  dither->method_for_diffuse)) ||
@@ -5283,7 +5297,7 @@ sixel_dither_apply_palette(
         gpu_request.method_for_scan = method_for_scan;
 #if SIXEL_ENABLE_THREADS
         /* FP32 FS offload solves the entire frame before publishing rows.
-         * Keep the CPU band settings for a declined Metal attempt. */
+         * Keep the CPU band settings for a declined attempt. */
         gpu_request.has_parallel_bands =
             parallel_active && parallel_threads > 1 &&
             parallel_band_height > 0 &&
@@ -5383,14 +5397,14 @@ sixel_dither_apply_palette(
             dither->bluenoise_gradient_width;
         gpu_request.bluenoise_gradient_height =
             dither->bluenoise_gradient_height;
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
             if (SIXEL_FAILED(status)) goto end;
             gpu_request.bluenoise_fp32_options = &fp32_configuration.options;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_FS) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5398,7 +5412,7 @@ sixel_dither_apply_palette(
             gpu_request.fs_fp32_options = &fp32_configuration.options;
             gpu_request.fs_fp32_target_offset = target_nonzero;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_ATKINSON) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5406,7 +5420,7 @@ sixel_dither_apply_palette(
             gpu_request.atkinson_fp32_options = &fp32_configuration.options;
             gpu_request.atkinson_fp32_target_offset = target_nonzero;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5414,7 +5428,7 @@ sixel_dither_apply_palette(
             gpu_request.jajuni_fp32_options = &fp32_configuration.options;
             gpu_request.jajuni_fp32_target_offset = target_nonzero;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_STUCKI) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5422,7 +5436,7 @@ sixel_dither_apply_palette(
             gpu_request.stucki_fp32_options = &fp32_configuration.options;
             gpu_request.stucki_fp32_target_offset = target_nonzero;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_BURKES) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5430,7 +5444,7 @@ sixel_dither_apply_palette(
             gpu_request.burkes_fp32_options = &fp32_configuration.options;
             gpu_request.burkes_fp32_target_offset = target_nonzero;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5438,7 +5452,7 @@ sixel_dither_apply_palette(
             gpu_request.sierra1_fp32_options = &fp32_configuration.options;
             gpu_request.sierra1_fp32_target_offset = target_nonzero;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5446,7 +5460,7 @@ sixel_dither_apply_palette(
             gpu_request.sierra2_fp32_options = &fp32_configuration.options;
             gpu_request.sierra2_fp32_target_offset = target_nonzero;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5454,7 +5468,7 @@ sixel_dither_apply_palette(
             gpu_request.sierra3_fp32_options = &fp32_configuration.options;
             gpu_request.sierra3_fp32_target_offset = target_nonzero;
         }
-        if (pipeline_pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        if (gpu_float &&
                 dither->method_for_diffuse == SIXEL_DIFFUSE_LSO2) {
             status = sixel_dither_policy_get_configuration(dither_policy,
                 &fp32_configuration);
@@ -5471,7 +5485,7 @@ sixel_dither_apply_palette(
             gpu_applied = 1;
             parallel_active = 0;
             status = SIXEL_OK;
-            /* These Metal lookups publish every row together. The frame
+            /* These GPU lookups publish every row together. The frame
              * completion event covers the whole indexed plane when there
              * is no row consumer or transparent key to apply. */
             if (dither->pipeline_row_callback != NULL ||

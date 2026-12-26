@@ -12,7 +12,7 @@ The GPU backend requires Metal or Vulkan support and an available device. Both A
 | `auto` | CPU | GPU when supported; otherwise CPU from unchanged initial centers | GPU for initialized pipelines and eligible workloads above the construction floor; otherwise CPU |
 | `force` | CPU | GPU required; incompatible policy, platform, numeric range or execution failure returns an error | Cold pipelines, small eligible workloads and unavailable devices stay on CPU; incompatible policies, unsafe numeric inputs and failed GPU attempts return an error |
 
-`force` does not select GPU k-means by itself. GPU palette construction can feed CPU native float application, including named destinations and playback. The native representation and output conversion remain the CPU path. Byte palette application retains its own eligibility and FORCE rules. For an end-to-end forced GPU conversion, use a supported application configuration such as `--lookup-policy=none -dnone`. The `:palette_threshold` suboption governs only AUTO palette application; it does not gate an explicitly selected GPU k-means iteration. A forced construction failure also prevents the legacy byte dispatcher from silently trying another CPU quantizer.
+`force` does not select GPU k-means by itself. GPU palette construction can feed CPU native float application, including named destinations and playback. For FP32 frames in named working spaces, Vulkan also attempts palette application under `offload` and `force`. The force requirement still applies to construction. An unsupported mapping configuration keeps CPU application. The CPU owns the native representation and output conversion. Byte palette application retains its own eligibility and FORCE rules. For an end-to-end forced GPU conversion, use a supported application configuration such as `--lookup-policy=none -dnone`. The `:palette_threshold` suboption governs only AUTO palette application; it does not gate an explicitly selected GPU k-means iteration. A forced construction failure also prevents the legacy byte dispatcher from silently trying another CPU quantizer.
 
 ```sh
 img2sixel --gpu-policy=auto -Qkmeans:backend=gpu:seed=1 image.png
@@ -635,6 +635,7 @@ A started GPU iteration batch is drained to completion. Result adoption and pale
 | GK-0183 | Two 7-bit hash windows with 240 long bin lists each reuse four bitmap pages per window and preserve every CPU FP64 moment and slot. | [tests/palette/kmeans/0183_metal_icc_bitmap_pages.t](../../../tests/palette/kmeans/0183_metal_icc_bitmap_pages.t) |
 | GK-0184 | The 7-bit hash processes the dense lists in a 12288-record tail, retains eight shorter local merges, and reproduces CPU moments and slots. | [tests/palette/kmeans/0184_metal_icc_short_bitmap_tail.t](../../../tests/palette/kmeans/0184_metal_icc_short_bitmap_tail.t) |
 | GK-0185 | The 7-bit compact path preserves CPU FP64 moments and slots for lists of about 534 contributions, including a bin reached by two different corners. | [tests/palette/kmeans/0185_metal_icc_compact_short_lists.t](../../../tests/palette/kmeans/0185_metal_icc_compact_short_lists.t) |
+| GK-0187 | Staged Vulkan Lloyd iteration feeds the native OKLab phase solver under force. | [tests/palette/kmeans/0187_vulkan_float32_lloyd_apply.t](../../../tests/palette/kmeans/0187_vulkan_float32_lloyd_apply.t) |
 
 ### Quality regression tests
 

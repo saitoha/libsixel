@@ -10221,6 +10221,14 @@ EXTRA_DIST += dither/fs-gpu/0025_metal_float32_wire.t \
     dither/fs-gpu/0028_metal_float32_ordered_wire.t \
     dither/fs-gpu/0029_metal_float32_blockcull_indexes.t \
     dither/fs-gpu/0030_metal_float32_blockcull_wire.t
+EXTRA_DIST += palette/kmeans/0186_vulkan_float32_staged_lab_ward.t \
+    palette/heckbert/0172_vulkan_float32_staged_ward.t \
+    palette/kmeans/0187_vulkan_float32_lloyd_apply.t
+EXTRA_DIST += palette/working-space/0198_vulkan_float32_srgb_linear_auto.t \
+    palette/working-space/0199_vulkan_float32_lab_d65_ordered.t \
+    lookup/fhedt/0194_vulkan_float32_oklab_fhedt.t \
+    lookup/fhedt/0195_vulkan_float32_din99d_fhedt.t \
+    lookup/fhedt/0196_vulkan_float32_lab_d65_fhedt.t
 EXTRA_DIST += dither/gpu-direct/0106_vulkan_float32_5bit_phases.t \
     dither/gpu-direct/0107_vulkan_float32_6bit_phases.t \
     dither/gpu-direct/0108_vulkan_float32_gridlut_phases.t \
@@ -10242,6 +10250,7 @@ EXTRA_DIST += dither/gpu-direct/0106_vulkan_float32_5bit_phases.t \
     lookup/fhedt/0191_vulkan_float32_sierra2_indexes.t \
     lookup/fhedt/0192_vulkan_float32_sierra3_indexes.t \
     lookup/fhedt/0193_vulkan_float32_lso2_indexes.t
+EXTRA_DIST += dither/gpu-direct/0117_vulkan_float32_masked_phases.t
 EXTRA_DIST += dither/gpu-direct/0105_vulkan_float32_diffusion_phases.t
 EXTRA_DIST += dither/gpu-direct/0102_metal_float32_diffusion_phases.t \
     dither/atkinson-gpu/0015_metal_float32_wire.t \

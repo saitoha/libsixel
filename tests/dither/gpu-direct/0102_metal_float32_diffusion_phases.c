@@ -105,7 +105,8 @@ static void
 phased_test_reference(float const *pixels, float const *palette,
                   int colors, int serpentine,
                   phased_test_method_t const *method,
-                  int attenuate, sixel_index_t *indexes)
+                  int attenuate, unsigned char const *mask,
+                  sixel_index_t *indexes)
 {
     float state[phased_test_count][3], next[phased_test_count][3], q[3];
     int pass, i, x, y, sx, sy, c, sender;
@@ -120,6 +121,11 @@ phased_test_reference(float const *pixels, float const *palette,
             y = i / phased_test_width;
             if (pass >= 0 && phased_test_phase(x, y) != (unsigned int)pass % 4u)
                 continue;
+            if (mask && mask[i]) {
+                indexes[i] = 255;
+                memset(next[i], 0, sizeof(next[i]));
+                continue;
+            }
             for (c = 0; c < 3; ++c) {
                 q[c] = 0.0f;
                 for (tap = 0; pass >= 0 && tap < method->taps; ++tap) {
@@ -203,7 +209,7 @@ phased_test_cell_rounding(int policy, int method,
 }
 
 static int
-phased_test_run(int policy)
+phased_test_run_frame(int policy, unsigned char const *mask)
 {
     static float const initial_palette[] = {
         0.125f, 0.375f, 0.250f,
@@ -237,6 +243,11 @@ phased_test_run(int policy)
     request.policy = SIXEL_GPU_POLICY_FORCE;
     request.pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
     request.dest = actual;
+    if (mask) {
+        request.transparent_mask = mask;
+        request.transparent_keycolor = 255;
+        request.transparent_mask_size = phased_test_count;
+    }
     request.pixels = (unsigned char const *)pixels;
     request.pixel_count = phased_test_count;
     request.palette_float = palette;
@@ -301,7 +312,7 @@ phased_test_run(int policy)
                     request.method_for_scan = scans[scan];
                     phased_test_reference(pixels, palette, request.ncolors,
                                            scan != 0u, method, gain != 0,
-                                           expect);
+                                           mask, expect);
                     status = sixel_gpu_palette_apply(&request);
                     if (status != SIXEL_OK) {
                         fprintf(stderr, "%s\n",
@@ -323,6 +334,12 @@ phased_test_run(int policy)
         }
     }
     return 0;
+}
+
+static int
+phased_test_run(int policy)
+{
+    return phased_test_run_frame(policy, NULL);
 }
 #endif
 
@@ -370,6 +387,8 @@ int
 test_vulkan_float32_diffusion_phases(int argc, char **argv)
 {
 #if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    unsigned char mask[phased_test_count];
+    unsigned int i;
     sixel_gpu_device_interface_t *device;
     SIXELSTATUS status;
 
@@ -377,6 +396,13 @@ test_vulkan_float32_diffusion_phases(int argc, char **argv)
     if (status == SIXEL_FEATURE_ERROR) return 77;
     if (status != SIXEL_OK) return 1;
     device->vtbl->unref(device);
+    if (argc == 2 && strcmp(argv[1], "--masked") == 0) {
+        /* Exercise non-unit flags and the final partial mask word. */
+        for (i = 0; i < phased_test_count; ++i)
+            mask[i] = i % 7u == 0u ? 0x80 : 0;
+        mask[phased_test_count - 1] = 1;
+        return phased_test_run_frame(SIXEL_LUT_POLICY_NONE, mask);
+    }
     if (argc == 2 && strcmp(argv[1], "--5bit") == 0)
         return phased_test_run(SIXEL_LUT_POLICY_5BIT);
     if (argc == 2 && strcmp(argv[1], "--6bit") == 0)

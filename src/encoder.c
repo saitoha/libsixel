@@ -1404,6 +1404,29 @@ sixel_encoder_workspace_metal_fhedt(sixel_encoder_t const *encoder)
 }
 #endif
 
+/* Full-frame Vulkan mapping consumes native coordinates after palette
+ * construction. The clustering space need not be the working space. */
+static int
+sixel_encoder_vulkan_fp32_apply(sixel_encoder_t const *encoder)
+{
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    return (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+            encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+        encoder->precision_requested != SIXEL_OPTION_PRECISION_8BIT &&
+        encoder->prefer_float32 && !encoder->gamut_mapper &&
+        !encoder->working_icc && !encoder->clustering_icc &&
+        !encoder->output_icc && !encoder->sixdelta_enabled &&
+        encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
+        encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
+        sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
+            encoder->method_for_diffuse == SIXEL_DIFFUSE_AUTO ?
+                SIXEL_DIFFUSE_FS : encoder->method_for_diffuse);
+#else
+    (void)encoder;
+    return 0;
+#endif
+}
+
 static int
 sixel_encoder_workspace_metal_apply(sixel_encoder_t const *encoder)
 {
@@ -1452,8 +1475,10 @@ static int
 sixel_encoder_gpu_apply_policy(sixel_encoder_t const *encoder, int native)
 {
     if (native && sixel_encoder_gpu_kmeans(encoder)) {
-        /* FORCE still applies to the requested palette construction. */
-        return SIXEL_GPU_POLICY_OFF;
+        /* FORCE applies to construction. A second, independent mapping
+         * attempt must still allow CPU application for a masked frame. */
+        return sixel_encoder_vulkan_fp32_apply(encoder)
+            ? SIXEL_GPU_POLICY_OFFLOAD : SIXEL_GPU_POLICY_OFF;
     }
     if (native && sixel_encoder_native_delta_cpu_lookup(encoder)) {
         /* Retained GPU application expects gamma sRGB coordinates. The
@@ -5290,7 +5315,7 @@ sixel_encoder_clear_dither_cache(sixel_encoder_t *encoder)
     encoder->fixed_palette_source = NULL;
 }
 
-/* The GPU application backends accept gamma RGB888. Resolve an automatic
+/* The byte GPU components accept gamma RGB888. Resolve an automatic
  * working space and precision for byte application under force and
  * offload, preserving explicit native output, colorspaces and GPU K-means
  * construction. */
@@ -10301,8 +10326,7 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
     /* These CPU spatial kernels consume the unrounded float palette and
      * propagate residuals without byte projection. Positional methods keep
      * their coordinate bias in the same extended lookup space. AUTO resolves
-     * to Atkinson or FS. GPU diffusion components solve in the RGB8 gamma
-     * space only. */
+     * to Atkinson or FS. The byte GPU components require gamma RGB. */
     if (sixel_encoder_diffuse_on_gpu(encoder)) {
         return "display-p3 does not support this dither method.";
     }
@@ -10418,17 +10442,7 @@ sixel_encoder_rgb101_restriction(sixel_encoder_t const *encoder)
         gpu_blocks_native_palette = 0;
     }
 #elif defined(HAVE_VULKAN)
-    /* The FP32 kernels consume dense gamma RGB and a native palette.
-     * Retained output and transformed workspaces have separate contracts. */
-    if ((encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
-         encoder->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
-            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 &&
-            encoder->working->space == SIXEL_COLORSPACE_SRGB &&
-            encoder->working_icc == NULL && !encoder->sixdelta_enabled &&
-            encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
-            encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
-            sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
-                encoder->method_for_diffuse))
+    if (sixel_encoder_vulkan_fp32_apply(encoder))
         gpu_blocks_native_palette = 0;
 #endif
     if (gpu_blocks_native_palette) {
@@ -10745,6 +10759,7 @@ sixel_encoder_validate_output_definition_frame(sixel_encoder_t const *encoder,
         return SIXEL_BAD_INPUT;
     }
     if (!sixel_encoder_workspace_metal_apply(encoder) &&
+            !sixel_encoder_vulkan_fp32_apply(encoder) &&
             sixel_encoder_gpu_apply_policy(encoder, 1) ==
                 SIXEL_GPU_POLICY_FORCE &&
             encoder->color_option != SIXEL_COLOR_OPTION_HIGHCOLOR &&
