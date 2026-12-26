@@ -55,6 +55,7 @@
 #include "gpu-ycbcr.h"
 #include "scale-ycbcr-metal-float32.h"
 #include "gpu-palette.h"
+#include "filter-colors-vulkan-float32.h"
 #if defined(HAVE_METAL)
 # include "filter-colors-metal-float32.h"
 #endif
@@ -3004,6 +3005,52 @@ sixel_frame_convert_float(sixel_frame_t *frame, int target, int space)
     }
     return status;
 }
+
+#if defined(HAVE_VULKAN)
+SIXELSTATUS
+sixel_frame_convert_vulkan_workspace(sixel_frame_t *frame, int space)
+{
+    int linear, format;
+    float *pixels;
+    size_t count, bytes;
+    SIXELSTATUS status;
+
+    if (!frame || !frame->pixels.u8ptr || frame->alpha ||
+            frame->transparent_mask || frame->transparent >= 0 ||
+            frame->ycbcr || !sixel_color_geometry(space))
+        return SIXEL_FALSE;
+    linear = frame->format.layout == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        sixel_cdef_matches_srgb(frame->format.rgb,
+            SIXEL_COLORSPACE_SRGB_LINEAR);
+    if (linear ? space != SIXEL_COLORSPACE_SRGB :
+            (frame->format.layout != SIXEL_PIXELFORMAT_RGB888 ||
+             frame->format.coordinates != SIXEL_COLORSPACE_SRGB ||
+             frame->format.rgb != NULL))
+        return SIXEL_FALSE;
+    format = sixel_pixelformat_for_colorspace(space, 1);
+    status = sixel_frame_validate_size("Vulkan working frame", frame->width,
+        frame->height, format, &count, &bytes, NULL);
+    if (status != SIXEL_OK) return status;
+    if (frame->pixel_extent < (linear ? bytes : count * 3u))
+        return SIXEL_FALSE;
+    pixels = sixel_allocator_malloc(frame->allocator, bytes);
+    if (!pixels) return SIXEL_BAD_ALLOCATION;
+    status = sixel_filter_colors_vulkan_float32(frame->pixels.u8ptr, pixels,
+        count, space, linear);
+    if (status != SIXEL_OK) {
+        sixel_allocator_free(frame->allocator, pixels);
+        return status;
+    }
+    /* Publish only after the fence. Failure leaves the original definition
+     * and storage available to the scalar conversion. */
+    sixel_frame_release_owned_pixels(frame);
+    frame->pixels.f32ptr = pixels;
+    frame->pixel_extent = bytes;
+    frame->owns_pixels = 1;
+    sixel_frame_assign_format(frame, format);
+    return SIXEL_OK;
+}
+#endif
 
 SIXEL_INTERNAL_API int
 sixel_frame_has_metal_linear_srgb(sixel_frame_t const *frame)

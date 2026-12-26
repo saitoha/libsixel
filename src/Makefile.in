@@ -113,6 +113,7 @@ host_triplet = @host@
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-ward-vulkan-float32.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/lookup-vulkan-float32.c \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/filter-colors-vulkan-float32.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/dither-point-vulkan-float32.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan-8bit.c \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@$(srcdir)/palette-resident-vulkan-8bit.h \
@@ -575,6 +576,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/dither-policy-none-webgpu-8bit.c \
 	$(srcdir)/dither-policy-none-metal-8bit.h \
 	$(srcdir)/dither-policy-none-vulkan-8bit.h \
+	$(srcdir)/filter-colors-vulkan-float32.h \
 	$(srcdir)/dither-point-vulkan-float32.h \
 	$(srcdir)/dither-policy-none-webgpu-8bit.h \
 	$(srcdir)/dither-policy-none-metal-float32.h \
@@ -813,6 +815,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 	$(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 	$(srcdir)/palette-ward-vulkan-float32.c \
 	$(srcdir)/lookup-vulkan-float32.c \
+	$(srcdir)/filter-colors-vulkan-float32.c \
 	$(srcdir)/dither-point-vulkan-float32.c \
 	$(srcdir)/palette-resident-vulkan-8bit.c \
 	$(srcdir)/palette-resident-vulkan-8bit.h \
@@ -904,6 +907,7 @@ am__libsixel_la_SOURCES_DIST = $(srcdir)/output.c $(srcdir)/output.h \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-ward-vulkan-float32.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-lookup-vulkan-float32.lo \
+@HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-filter-colors-vulkan-float32.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-dither-point-vulkan-float32.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-resident-vulkan-8bit.lo \
 @HAVE_VULKAN_TRUE@@WANT_AMALGAMATED_LIB_FALSE@	libsixel_la-palette-heckbert-vulkan-8bit.lo \
@@ -1450,6 +1454,7 @@ am__depfiles_remade =  \
 	./$(DEPDIR)/libsixel_la-filter-binning.Plo \
 	./$(DEPDIR)/libsixel_la-filter-clip.Plo \
 	./$(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo \
+	./$(DEPDIR)/libsixel_la-filter-colors-vulkan-float32.Plo \
 	./$(DEPDIR)/libsixel_la-filter-colors.Plo \
 	./$(DEPDIR)/libsixel_la-filter-dither.Plo \
 	./$(DEPDIR)/libsixel_la-filter-encode.Plo \
@@ -2186,6 +2191,7 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/filter-sample-vulkan-8bit.glsl \
     $(srcdir)/palette-kmeans-vulkan-float32.glsl \
     $(srcdir)/palette-ward-vulkan-float32.glsl \
+    $(srcdir)/filter-colors-vulkan-float32.glsl \
     $(srcdir)/dither-point-vulkan-float32.glsl \
     $(srcdir)/palette-resident-vulkan-8bit.glsl \
     $(srcdir)/palette-ward-vulkan-float32-resident.glsl \
@@ -2257,6 +2263,7 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
     libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
     libsixel_la-palette-ward-vulkan-float32.lo \
+    libsixel_la-filter-colors-vulkan-float32.lo \
     libsixel_la-dither-point-vulkan-float32.lo \
     libsixel_la-palette-resident-vulkan-8bit.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
@@ -2740,6 +2747,7 @@ lib_LTLIBRARIES = libsixel.la
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-webgpu-8bit.c \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-metal-8bit.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-vulkan-8bit.h \
+@WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/filter-colors-vulkan-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-point-vulkan-float32.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-webgpu-8bit.h \
 @WANT_AMALGAMATED_LIB_FALSE@	$(srcdir)/dither-policy-none-metal-float32.h \
@@ -3736,6 +3744,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-binning.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-clip.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-colors-vulkan-float32.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-colors.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-dither.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libsixel_la-filter-encode.Plo@am__quote@ # am--include-marker
@@ -6124,6 +6133,13 @@ libsixel_la-lookup-vulkan-float32.lo: lookup-vulkan-float32.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-lookup-vulkan-float32.lo `test -f 'lookup-vulkan-float32.c' || echo '$(srcdir)/'`lookup-vulkan-float32.c
 
+libsixel_la-filter-colors-vulkan-float32.lo: filter-colors-vulkan-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-filter-colors-vulkan-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-filter-colors-vulkan-float32.Tpo -c -o libsixel_la-filter-colors-vulkan-float32.lo `test -f 'filter-colors-vulkan-float32.c' || echo '$(srcdir)/'`filter-colors-vulkan-float32.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-filter-colors-vulkan-float32.Tpo $(DEPDIR)/libsixel_la-filter-colors-vulkan-float32.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='filter-colors-vulkan-float32.c' object='libsixel_la-filter-colors-vulkan-float32.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -c -o libsixel_la-filter-colors-vulkan-float32.lo `test -f 'filter-colors-vulkan-float32.c' || echo '$(srcdir)/'`filter-colors-vulkan-float32.c
+
 libsixel_la-dither-point-vulkan-float32.lo: dither-point-vulkan-float32.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libsixel_la_CPPFLAGS) $(CPPFLAGS) $(libsixel_la_CFLAGS) $(CFLAGS) -MT libsixel_la-dither-point-vulkan-float32.lo -MD -MP -MF $(DEPDIR)/libsixel_la-dither-point-vulkan-float32.Tpo -c -o libsixel_la-dither-point-vulkan-float32.lo `test -f 'dither-point-vulkan-float32.c' || echo '$(srcdir)/'`dither-point-vulkan-float32.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libsixel_la-dither-point-vulkan-float32.Tpo $(DEPDIR)/libsixel_la-dither-point-vulkan-float32.Plo
@@ -7059,6 +7075,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-binning.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-clip.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors-vulkan-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-dither.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-encode.Plo
@@ -7489,6 +7506,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-binning.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-clip.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors-metal-float32.Plo
+	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors-vulkan-float32.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-colors.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-dither.Plo
 	-rm -f ./$(DEPDIR)/libsixel_la-filter-encode.Plo

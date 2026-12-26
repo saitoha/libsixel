@@ -55,6 +55,7 @@ vulkan_stages = [
   '../decoder-vulkan-8bit.glsl',
   '../palette-kmeans-vulkan-float32.glsl',
   '../palette-ward-vulkan-float32.glsl',
+  '../filter-colors-vulkan-float32.glsl',
   '../dither-point-vulkan-float32.glsl',
   '../palette-resident-vulkan-8bit.glsl',
   '../palette-ward-vulkan-float32-resident.glsl',

@@ -491,4 +491,76 @@ sixel_vk_compute_dispatch_indirect(VkCommandBuffer command,
     vkCmdDispatchIndirect(command, args, offset);
 }
 
+
+/* One gate protects all slots through the last host read. Each stage has
+ * a fixed binding layout. Scratch buffers have neither input nor output. */
+SIXELSTATUS
+sixel_vk_run_steps(sixel_vk_steps_t *stage, char const *const *source,
+    size_t chunks, char const *entry, int fp64, sixel_vk_io_t const *io,
+    unsigned int slots, uint32_t const *jobs, unsigned int steps)
+{
+    sixel_vk_runtime_t *runtime;
+    sixel_vk_buffer_t const *bound[SIXEL_VK_COMPUTE_BINDINGS];
+    sixel_vk_buffer_t *buffer;
+    VkCommandBuffer command;
+    uint32_t i;
+    SIXELSTATUS status;
+
+    if (!slots || slots > SIXEL_VK_COMPUTE_BINDINGS || !steps)
+        return SIXEL_BAD_ARGUMENT;
+    sixel_vk_submission_enter(&stage->submission);
+    sixel_vk_lock();
+    runtime = sixel_vk_runtime_get_locked();
+    status = SIXEL_FEATURE_ERROR;
+    if (!runtime || (fp64 && !runtime->shader_float64)) goto end;
+    for (i = 0; i < slots; ++i) {
+        if (!io[i].size ||
+                io[i].size > runtime->properties.limits.maxStorageBufferRange)
+            goto end;
+    }
+    status = sixel_vk_compute_create(runtime, &stage->compute, source,
+        chunks, entry, slots);
+    if (status != SIXEL_OK) goto end;
+    for (i = 0; i < slots; ++i) {
+        buffer = stage->buffers + i;
+        bound[i] = buffer;
+        status = io[i].input || io[i].output ?
+            sixel_vk_buffer_reserve(runtime, buffer, io[i].size,
+                io[i].output == NULL) :
+            sixel_vk_buffer_reserve_device(runtime, buffer, io[i].size);
+        if (status != SIXEL_OK) goto end;
+        if (io[i].input)
+            memcpy(buffer->mapped, io[i].input, io[i].size);
+    }
+    status = sixel_vk_compute_bind(runtime, &stage->compute, bound);
+    if (status != SIXEL_OK) goto end;
+    status = sixel_vk_submission_begin(runtime, &stage->submission, &command);
+    if (status != SIXEL_OK) goto end;
+    for (i = 0; i < slots; ++i)
+        if (io[i].input)
+            sixel_vk_buffer_record_upload(command, bound[i], io[i].size);
+    for (i = 0; i < steps; ++i) {
+        sixel_vk_compute_barrier(command);
+        vkCmdPushConstants(command, stage->compute.layout,
+            VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(i), &i);
+        sixel_vk_compute_dispatch(command, &stage->compute,
+            (jobs[i] - 1u) / 128u + 1u);
+    }
+    sixel_vk_compute_download_barrier(command);
+    for (i = 0; i < slots; ++i)
+        if (io[i].output)
+            sixel_vk_buffer_record_download(command, bound[i], io[i].size);
+    status = sixel_vk_submission_submit_and_wait(runtime, &stage->submission,
+        command);
+end:
+    sixel_vk_unlock();
+    if (status == SIXEL_OK) {
+        for (i = 0; i < slots; ++i)
+            if (io[i].output)
+                memcpy(io[i].output, bound[i]->mapped, io[i].size);
+    }
+    sixel_vk_submission_leave(&stage->submission);
+    return status;
+}
+
 #endif

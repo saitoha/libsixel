@@ -108,5 +108,26 @@ SIXEL_INTERNAL_API void sixel_vk_compute_dispatch_indirect(
 SIXEL_INTERNAL_API void sixel_vk_compute_barrier(VkCommandBuffer command);
 SIXEL_INTERNAL_API void sixel_vk_compute_download_barrier(
     VkCommandBuffer command);
+
+/* A fixed pipeline may use consecutive 128-lane dispatches with a
+ * zero-based step number. Inputs and outputs never alias device memory. */
+typedef struct sixel_vk_io {
+    void const *input;
+    void *output;
+    size_t size;
+} sixel_vk_io_t;
+
+typedef struct sixel_vk_steps {
+    sixel_vk_submission_t submission;
+    sixel_vk_compute_t compute;
+    sixel_vk_buffer_t buffers[SIXEL_VK_COMPUTE_BINDINGS];
+} sixel_vk_steps_t;
+
+#define SIXEL_VK_STEPS_INIT { .submission = SIXEL_VK_SUBMISSION_INITIALIZER }
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_vk_run_steps(sixel_vk_steps_t *stage, char const *const *source,
+    size_t chunks, char const *entry, int fp64, sixel_vk_io_t const *io,
+    unsigned int slots, uint32_t const *jobs, unsigned int steps);
 #endif
 #endif

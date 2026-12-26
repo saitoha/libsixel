@@ -6720,6 +6720,7 @@ test_runner_SOURCES = \
     frame/storage/0158_metal_float32_srgb.c \
     frame/storage/0165_metal_float32_oklab.c \
     frame/storage/0169_allocated_frame.c \
+    frame/storage/0170_vulkan_float32_colors.c \
     palette/heckbert/0158_gpu_solver_partition.c \
     palette/heckbert/0160_gpu_force_declined.c \
     encoder/pipeline/0128_count_table.c \
@@ -10476,7 +10477,14 @@ EXTRA_DIST += frame/storage/0162_ycbcr_sdr_rgb8_vulkan.t
 EXTRA_DIST += frame/storage/0163_ycbcr_fixed_rgb8_metal.t \
     frame/storage/0164_ycbcr_fixed_rgb8_vulkan.t \
     frame/storage/0165_metal_float32_oklab.t \
-    frame/storage/0169_allocated_frame.t
+    frame/storage/0169_allocated_frame.t \
+    frame/storage/0170_vulkan_float32_colors.t \
+    frame/storage/0171_vulkan_float32_linear.t \
+    frame/storage/0172_vulkan_float32_oklab.t \
+    frame/storage/0173_vulkan_float32_lab_d65.t \
+    frame/storage/0174_vulkan_float32_din99d.t \
+    frame/storage/0175_vulkan_float32_linear_to_gamma.t \
+    frame/storage/0176_vulkan_float32_refresh_activity.t
 
 EXTRA_DIST += palette/kmeans/0130_metal_float32_resident_snap.t \
     palette/kmeans/0131_metal_float32_resident_fractional_snap.t \

@@ -396,8 +396,10 @@ sixel_vk_runtime_init(sixel_vk_runtime_t *runtime)
     features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features.pNext = &features12;
     vkGetPhysicalDeviceFeatures(runtime->physical, &features.features);
+    runtime->shader_float64 = features.features.shaderFloat64 != VK_FALSE;
     runtime->shader_int64 = features.features.shaderInt64 != VK_FALSE;
     memset(&features.features, 0, sizeof(features.features));
+    features.features.shaderFloat64 = runtime->shader_float64;
     features.features.shaderInt64 = runtime->shader_int64 ? VK_TRUE : VK_FALSE;
     memset(&device_info, 0, sizeof(device_info));
     device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
