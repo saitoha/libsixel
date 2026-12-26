@@ -2772,6 +2772,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0123_FINAL_PASS_ALPHA \
     -DBUILD_TEST_0124_RESIDENT_WORKERS \
     -DBUILD_TEST_0126_BAND_COLUMNS \
+    -DBUILD_TEST_0127_UNPAINTED_GROUPS \
     -DBUILD_TEST_0001_INTEGER_ROWS \
     -DBUILD_TEST_0002_UNIT_ROWS \
     -DBUILD_TEST_0003_ABSENT_RASTER \
@@ -6353,6 +6354,7 @@ test_runner_SOURCES = \
     decoder/parser/0123_final_pass_alpha.c \
     decoder/parser/0124_resident_workers.c \
     decoder/parser/0126_band_columns.c \
+    decoder/parser/0127_unpainted_groups.c \
     decoder/aspect/0007_successive_head_aspect.c \
     decoder/aspect/0008_first_late_aspect.c \
     decoder/aspect/0012_trusted_clipping.c \

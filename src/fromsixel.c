@@ -261,28 +261,34 @@ image_buffer_finalize_normal_columns(image_buffer_t *image,
                 for (; x0 + 16 <= image->width; x0 += 16) {
                     indices = sixel_simd_columns_row16(columns + x0, r,
                                                        &painted);
-                    if (image->depth == 1) {
-                        vst1q_u8(bytes + x0,
-                                 vbslq_u8(painted, indices,
-                                          vld1q_u8(bytes + x0)));
-                    } else {
-                        vst1q_u8(lanes, indices);
-                        for (i = 0; i < 16; ++i) {
-                            block[i] = lut[lanes[i]];
-                        }
-                        sixel_simd_blend_rgba16(bytes + (size_t)x0 * 4u,
-                                                block, painted);
-                        /* Painted lanes are 255; only kept ones can differ. */
-                        if (alpha_all != 0u && vminvq_u8(painted) != 255) {
-                            written = vld4q_u8(bytes + (size_t)x0 * 4u);
-                            if (vminvq_u8(written.val[3]) != 255) {
-                                alpha_all = 0u;
+                    /* A delta image leaves most groups unpainted. Writing
+                     * them back unchanged would only cost memory traffic. */
+                    if (vmaxvq_u8(painted) != 0) {
+                        if (image->depth == 1) {
+                            vst1q_u8(bytes + x0,
+                                     vbslq_u8(painted, indices,
+                                              vld1q_u8(bytes + x0)));
+                        } else {
+                            vst1q_u8(lanes, indices);
+                            for (i = 0; i < 16; ++i) {
+                                block[i] = lut[lanes[i]];
                             }
+                            sixel_simd_blend_rgba16(bytes + (size_t)x0 * 4u,
+                                                    block, painted);
+                        }
+                        if (coverage != NULL) {
+                            vst1q_u8(coverage + x0,
+                                     vorrq_u8(vld1q_u8(coverage + x0),
+                                              painted));
                         }
                     }
-                    if (coverage != NULL) {
-                        vst1q_u8(coverage + x0,
-                                 vorrq_u8(vld1q_u8(coverage + x0), painted));
+                    /* Painted lanes are 255; only kept ones can differ. */
+                    if (image->depth == 4 && alpha_all != 0u &&
+                            vminvq_u8(painted) != 255) {
+                        written = vld4q_u8(bytes + (size_t)x0 * 4u);
+                        if (vminvq_u8(written.val[3]) != 255) {
+                            alpha_all = 0u;
+                        }
                     }
                 }
             }
