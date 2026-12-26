@@ -292,6 +292,152 @@ class NonfiniteStaticInitializerRule(Rule):
                     pending.extend(reversed(child.named_children))
 
 
+class DiscardedIoRule(Rule):
+    name = "discarded-io"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+    operations = {"fgets", "fread", "read", "write", "pread", "pwrite"}
+    candidates = re.compile(rb"\b(?:" + b"|".join(
+        name.encode() for name in sorted(operations)) + rb")\b")
+
+    @staticmethod
+    def operand(node):
+        # Comments are named children, even inside parentheses. A broken
+        # expression during an edit may have no operand at all.
+        return next((c for c in node.named_children if c.type != "comment"),
+                    None)
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        # Fortified libc can mark these functions warn_unused_result. GCC
+        # diagnoses even an explicit void cast, unlike some host compilers.
+        if not self.candidates.search(unit.source):
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type != "expression_statement":
+                continue
+            expr = self.operand(node)
+            while expr is not None and expr.type in (
+                    "cast_expression", "parenthesized_expression"):
+                expr = (expr.child_by_field_name("value")
+                        if expr.type == "cast_expression" else self.operand(expr))
+            if expr is None or expr.type != "call_expression":
+                continue
+            callee = expr.child_by_field_name("function")
+            while callee is not None and callee.type == "parenthesized_expression":
+                callee = self.operand(callee)
+            if callee is None or callee.type != "identifier":
+                continue
+            name = unit.text(callee)
+            if name in self.operations:
+                yield Finding(unit.path, unit.line(callee),
+                              f"discarded {name} result; check or retain it "
+                              "for fortified libc builds")
+
+
+def check_discarded_io_fixtures(src_root: Path, parser) -> None:
+    source = b"""void f(void) {
+    (void) (fgets(buf, n, fp) /* ignored */);
+    (write)(fd, data, n);
+    if (fread(buf, 1, n, fp) != n) return;
+    count = read(fd, buf, n);
+    stream->write(data);
+    /* write(fd, data, n); */
+}"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser, source)
+    actual = [finding.line for finding in DiscardedIoRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [2, 3]:
+        raise RuntimeError(f"I/O result fixtures: expected [2, 3], got {actual}")
+
+
+class PccParameterRule(Rule):
+    name = "pcc-debug-parameters"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    # PCC can corrupt its debug argument table above 16 parameters and
+    # diagnose the *next* function. Existing long signatures do not all
+    # trigger the crash. Pin each one individually so a new definition in
+    # the same file, or growth of an old one, still gets checked.
+    legacy = {
+        ("src/encoder.c", "sixel_encoder_run_palette_metal_float32"): 19,
+        ("src/frompsd.c", "sixel_builtin_psd_apply_deferred_inner_effect_with_clip"): 24,
+        ("src/loader-builtin.c", "sixel_builtin_load_nonpng_single_frame"): 20,
+        ("src/loader-libpng.c", "load_png"): 18,
+        ("src/lookup-fhedt-8bit.c", "sixel_lookup_fhedt_8bit_configure"): 18,
+        ("src/lookup-fhedt-float32.c", "sixel_lookup_fhedt_float32_configure"): 17,
+        ("src/palette-heckbert.c", "sixel_palette_heckbert_split_attempt"): 20,
+        ("src/palette-kcenter.c", "sixel_kcenter_collect_points"): 20,
+        ("src/palette-kmeans-assign.c", "sixel_kmeans_assign_samples_yinyang"): 18,
+        ("src/palette-kmeans-build.c", "sixel_kmeans_apply_histogram_feedback"): 17,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_clarans_evaluate_candidate_slots"): 36,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_build_clarans_guided_sets"): 17,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_clarans_guided_full_refresh"): 20,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_clarans_guided_apply_delta"): 23,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_collect_samples"): 21,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_update_assignments_after_swap_ex"): 17,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_test_apply_clarans_guided_delta"): 20,
+        ("src/palette-kmedoids.c", "sixel_kmedoids_bandit_prune_candidates"): 23,
+        ("src/palette-kmedoids.c", "build_palette_kmedoids"): 20,
+        ("tests/_support/quant/palette/0003_kcenter_constraints.c",
+         "test_build_kcenter_palette_with_options_format"): 37,
+    }
+
+    def __init__(self):
+        self.remaining = self.legacy.copy()
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        relative = unit.path.relative_to(unit.src_root).as_posix()
+        pending = [unit.tree.root_node]
+        while pending:
+            node = pending.pop()
+            if node.type != "function_definition":
+                # Follow feature branches, without walking function bodies.
+                pending.extend(reversed(node.named_children))
+                continue
+            # Follow the declarator to the identifier. For a function
+            # returning a function pointer the inner list owns its arguments.
+            decl = node.child_by_field_name("declarator")
+            params = None
+            while decl is not None and decl.type != "identifier":
+                if decl.type == "function_declarator":
+                    params = decl.child_by_field_name("parameters")
+                if decl.type == "parenthesized_declarator":
+                    decl = next((c for c in decl.named_children
+                                 if c.type != "comment"), None)
+                else:
+                    decl = decl.child_by_field_name("declarator")
+            if decl is None or params is None or params.has_error:
+                continue
+            # A callback counts once regardless of its own parameters.
+            count = sum(c.type == "parameter_declaration"
+                        for c in params.named_children)
+            if count <= 16:
+                continue
+            name = unit.text(decl)
+            if self.remaining.pop((relative, name), None) == count:
+                continue
+            yield Finding(unit.path, unit.line(decl),
+                          f"{name} has {count} parameters (PCC debug limit 16); "
+                          "group related arguments in a request structure")
+
+
+def check_pcc_parameter_fixtures(src_root: Path, parser) -> None:
+    prefix = ", ".join(f"int a{i}" for i in range(15))
+    params = prefix + ", int a15"
+    source = f"""void prototype({params}, int extra);
+void boundary({params}) {{}}
+void callback({prefix}, void (*fn)(int, int)) {{}}
+#ifdef OPTIONAL
+static int *over({params}, /* last */ int extra) {{ return 0; }}
+#else
+void (*factory({params}, int extra))(int, int) {{ return 0; }}
+#endif"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser,
+                      source.encode())
+    rule = PccParameterRule()
+    actual = [finding.line for finding in rule.check(unit)]
+    if unit.tree.root_node.has_error or actual != [5, 7]:
+        raise RuntimeError(f"PCC parameter fixtures: expected [5, 7], got {actual}")
+
+
 class ConditionalBracedInitializerRule(Rule):
     name = "conditional-braced-initializer"
     path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
@@ -564,7 +710,12 @@ def main(argv: Sequence[str]) -> int:
     parser = make_parser()
     check_nonfinite_initializer_fixtures(src_root, parser)
     check_conditional_initializer_fixtures(src_root, parser)
+    check_pcc_parameter_fixtures(src_root, parser)
+    check_discarded_io_fixtures(src_root, parser)
+    parameters = PccParameterRule()
     rules: Sequence[Rule] = (
+        parameters,
+        DiscardedIoRule(),
         TimelineLogPathRule(),
         StatusAdditionalMessageStorageRule(),
         NonfiniteStaticInitializerRule(),
@@ -579,6 +730,9 @@ def main(argv: Sequence[str]) -> int:
             if rule.should_check(relpath):
                 findings.extend(rule.check(unit))
 
+    for path, name in parameters.remaining:
+        findings.append(Finding(src_root / path, 1,
+                                f"remove stale PCC parameter exception for {name}"))
     for finding in findings:
         print(finding.format(src_root))
 

@@ -1027,6 +1027,10 @@ run_case_tap "staticcheck-no-threads" \
     sh "$src_root/tests/_static/sh/staticcheck-no-threads.sh" \
     "$src_root" "$build_root" || fail_and_exit $?
 
+run_case_tap "staticcheck-c-minimal-build" \
+    sh "$src_root/tests/_static/sh/staticcheck-c-minimal-build.sh" \
+    "$src_root" "$build_root" || fail_and_exit $?
+
 run_case_tap "staticcheck-build-doc-configure-help" \
     "$src_root/tests/_static/sh/staticcheck-build-doc-configure-help.sh" \
     "$src_root" || fail_and_exit $?

@@ -82,12 +82,10 @@ function requires_feature(expr, macro,    i, depth, first_close, and_at,
         return requires_feature(substr(expr, 2, length(expr) - 2), macro)
     return 0
 }
-function builtin_guarded(name,    expected, legacy, i) {
-    expected = "HAVE_" toupper(substr(name, 3))
-    legacy = "HAVE_" toupper(name)
+function guarded(expected, legacy,    i) {
     for (i = 1; i <= branch_depth; i++)
         if (requires_feature(branch[i], expected) ||
-            requires_feature(branch[i], legacy)) return 1
+            (legacy != "" && requires_feature(branch[i], legacy))) return 1
     return 0
 }
 function builtin_violation(code,    directive, expr, words, count, i) {
@@ -112,11 +110,17 @@ function builtin_violation(code,    directive, expr, words, count, i) {
         if (directive ~ /^(if|elif|ifdef|elifdef|ifndef|elifndef|else)$/)
             return ""
     }
+    # PCC may advertise GCC compatibility but cannot honor forced inlining
+    # reliably. Check the token even inside a continued attribute macro.
+    if (code ~ /(^|[^[:alnum:]_])(always_inline|__always_inline__)([^[:alnum:]_]|$)/ &&
+        !guarded("HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE"))
+        return "always_inline"
     if (code !~ /__builtin_/) return ""
     count = split(code, words, /[^[:alnum:]_]+/)
     for (i = 1; i <= count; i++)
         if (words[i] ~ /^__builtin_[[:alnum:]_]+$/ &&
-            !builtin_guarded(words[i])) return words[i]
+            !guarded("HAVE_" toupper(substr(words[i], 3)),
+                     "HAVE_" toupper(words[i]))) return words[i]
     return ""
 }
 function classify(line) {
@@ -170,6 +174,21 @@ BEGIN {
         failed = 1; exit 1
     }
     block_comment = 0
+    attr = "__attribute__((always_inline))"
+    if (builtin_violation("#if defined(__GNUC__) || defined(__clang__)") ||
+        !builtin_violation(attr) ||
+        builtin_violation("#elif defined(HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE)") ||
+        builtin_violation(attr) ||
+        builtin_violation("#else") ||
+        !builtin_violation("__attribute__((__always_inline__))") ||
+        builtin_violation("#endif") ||
+        builtin_violation("#if HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE || OTHER") ||
+        !builtin_violation(attr) ||
+        builtin_violation("#endif") ||
+        builtin_violation(strip("/* always_inline */ char *s = \"always_inline\";"))) {
+        print "inline attribute guard controls failed" > "/dev/stderr"
+        failed = 1; exit 1
+    }
 }
 FNR == 1 {
     block_comment = 0; pending = ""; branch_depth = 0
@@ -186,8 +205,9 @@ FNR == 1 {
     code = strip(pending)
     builtin = builtin_violation(code)
     if (builtin != "") {
+        guard = builtin == "always_inline" ? "HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE" : "HAVE_BUILTIN"
         print path ":" first_line ": " builtin \
-            " requires its configured HAVE_BUILTIN guard" > "/dev/stderr"
+            " requires its configured " guard " guard" > "/dev/stderr"
         failed = 1
     }
     expression = decision(code)

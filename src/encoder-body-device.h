@@ -111,17 +111,19 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
                    sixel_body_gpu_request_t const *request,
                    sixel_body_gpu_result_t *result);
 #else
-/* No GPU backend is built: callers keep the CPU compose. */
+/* Serial cores still destroy their context. Only threaded cores try to
+ * create and run a device before falling back to CPU composition. */
+static inline void
+sixel_body_gpu_destroy(sixel_body_gpu_t *context)
+{
+    (void)context;
+}
+#if SIXEL_ENABLE_THREADS
 static inline SIXELSTATUS
 sixel_body_gpu_new(sixel_body_gpu_t **context)
 {
     *context = NULL;
     return SIXEL_FEATURE_ERROR;
-}
-static inline void
-sixel_body_gpu_destroy(sixel_body_gpu_t *context)
-{
-    (void)context;
 }
 static inline SIXELSTATUS
 sixel_body_gpu_run(sixel_body_gpu_t *context,
@@ -133,6 +135,7 @@ sixel_body_gpu_run(sixel_body_gpu_t *context,
     (void)result;
     return SIXEL_FEATURE_ERROR;
 }
+#endif
 #endif
 
 #endif

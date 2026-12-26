@@ -76,6 +76,9 @@ typedef struct image_buffer {
     int band_kept;
 } image_buffer_t;
 
+/* Only threaded decode paths allocate a band block. The amalgamation
+ * emits this header even when both callers are compiled out. */
+#if SIXEL_ENABLE_THREADS
 static inline unsigned char *
 sixel_decoder_image_allocate_band_block(image_buffer_t const *image,
                                         sixel_allocator_t *allocator)
@@ -86,6 +89,7 @@ sixel_decoder_image_allocate_band_block(image_buffer_t const *image,
     return (unsigned char *)sixel_allocator_calloc(
         allocator, 1u, SIXEL_BANDCOLUMNS_PALETTE_BYTES + words * 8u);
 }
+#endif
 
 /* The palette count includes the highest painted register, even when the
  * stream paints with the initial foreground before any color command. */

@@ -21,6 +21,10 @@ SIXEL_INTERNAL_API void
 sixel_band_schedule_observe(sixel_band_schedule_t *schedule,
     double seconds, int bands);
 
+/* Serial library amalgamations have no worker queue. The scheduling
+ * tests exercise the arithmetic independently of worker availability. */
+#if SIXEL_ENABLE_THREADS || !defined(SIXEL_AMALGAMATION) || \
+    defined(BUILD_TEST_RUNNER)
 static inline int
 sixel_band_schedule_span(sixel_band_schedule_t const *schedule,
     int ready, int remaining, int workers, int queue_bands)
@@ -38,5 +42,6 @@ sixel_band_schedule_span(sixel_band_schedule_t const *schedule,
     }
     return span;
 }
+#endif
 
 #endif

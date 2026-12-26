@@ -21,6 +21,10 @@ typedef struct sixel_playback_ready {
     sixel_cond_t changed;
 } sixel_playback_ready_t;
 
+/* Keep the FIFO operations available to standalone and amalgamated tests
+ * even when a serial library has no producer or consumer. */
+#if SIXEL_ENABLE_THREADS || !defined(SIXEL_AMALGAMATION) || \
+    defined(BUILD_TEST_RUNNER)
 static inline unsigned int
 sixel_playback_ready_load(sixel_atomic_u32_t *value)
 {
@@ -57,7 +61,9 @@ sixel_playback_ready_pop(sixel_playback_ready_t *q,
     (void)sixel_atomic_fetch_add_u32(&q->head, 1);
     return 1;
 }
+#endif
 
+#if SIXEL_ENABLE_THREADS
 static inline void
 sixel_playback_ready_wake(sixel_playback_ready_t *q)
 {
@@ -84,4 +90,5 @@ sixel_playback_ready_stop(sixel_playback_ready_t *q)
     (void)sixel_atomic_fetch_add_u32(&q->stop, 1);
     sixel_playback_ready_wake(q);
 }
+#endif
 #endif
