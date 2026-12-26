@@ -12,6 +12,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "dither-policy-lso2-metal-8bit.h"
+#include "dither-carry.h"
+#include "dither-common-pipeline.h"
+#include "dither-cost.h"
 #include "gpu-lookup-metal.h"
 #include "gpu-runtime-metal.h"
 #include "encode-result.h"
@@ -29,7 +32,7 @@ static char const * const lso2_gpu_chunks[] = {
 };
 
 static char const * const lso2_gpu_cost_chunks[] = {
-#include <generated-metal/dither-policy-lso2-metal-8bit-cost-shader.inc.h>
+#include <generated-metal/dither-cost-metal-8bit-shader.inc.h>
 };
 
 /* Columns one thread of the byte-cost kernel owns in a SIXEL band. */
@@ -50,7 +53,9 @@ typedef struct lso2_gpu_cost_params {
     uint32_t width, height, ncolors, keycolor;
     uint32_t delta, diffuse_kept, weight, opaque;
     uint32_t source_split, retained_stride, retained_x, retained_y;
-    uint32_t segments;
+    uint32_t segments, gate, clamp_policy;
+    float deadzone, clamp_lower, clamp_upper;
+    uint32_t perturb_seed, perturb_amp[2];
 } lso2_gpu_cost_params_t;
 
 typedef struct lso2_gpu_plan {
@@ -66,7 +71,10 @@ typedef struct lso2_gpu_plan {
     sixel_gpu_lookup_plan_interface_t *lookup;
     sixel_gpu_lookup_program_view_t view;
     int inline_lookup;
-    uint32_t byte_weight; /* Nonzero selects the single-pass cost kernel. */
+    /* Nonzero selects the single-pass cost kernel, which serves every
+     * error diffusion. COST holds the settings a run does not change. */
+    uint32_t byte_weight;
+    lso2_gpu_cost_params_t cost;
     sixel_indexed_frame_description_t output;
     id<MTLCommandQueue> queue;
     NSArray *pipelines;
@@ -244,10 +252,43 @@ lso2_gpu_borrow(lso2_gpu_plan_t *plan, id<MTLDevice> device,
 static pthread_mutex_t lso2_gpu_code_gate = PTHREAD_MUTEX_INITIALIZER;
 static NSMutableDictionary *lso2_gpu_code_cache;
 
+/* Name the taps of METHOD for the cost kernel. */
+static SIXELSTATUS
+lso2_gpu_append_cost_taps(NSMutableString *source, int method, int perturb)
+{
+    static sixel_dither_carry_kernel_t const lso2 = {
+        1, 3, 6, {{1,0,0}, {2,0,0}, {-1,1,0}, {0,1,0}, {1,1,0}, {0,2,0}}
+    };
+    sixel_dither_carry_kernel_t const *kernel;
+    int n;
+
+    kernel = method == SIXEL_DIFFUSE_LSO2 ? &lso2
+        : sixel_dither_carry_kernel(method);
+    if (kernel == NULL) return SIXEL_FEATURE_ERROR;
+    [source appendFormat:@"#define DITHER_COST_SEGMENT %u\n"
+                          "#define DITHER_COST_LSO2 %d\n"
+                          "#define DITHER_COST_PERTURB %d\n"
+                          "#define DITHER_COST_TAPS %du\n"
+                          "constant int2 dither_cost_taps[] = {",
+                         LSO2_GPU_COST_SEGMENT, method == SIXEL_DIFFUSE_LSO2,
+                         perturb, kernel->count];
+    for (n = 0; n < kernel->count; ++n)
+        [source appendFormat:@"int2(%d,%d),", kernel->taps[n].dx,
+                             kernel->taps[n].dy];
+    [source appendString:@"};\n"];
+    if (method == SIXEL_DIFFUSE_LSO2) return SIXEL_OK;
+    [source appendString:@"constant float dither_cost_weights[] = {"];
+    for (n = 0; n < kernel->count; ++n)
+        [source appendFormat:@"%d.f/%d.f,", kernel->taps[n].weight,
+                             kernel->denominator];
+    [source appendString:@"};\n"];
+    return SIXEL_OK;
+}
+
 static SIXELSTATUS
 lso2_gpu_compile(id<MTLDevice> device,
     sixel_gpu_lookup_program_view_t const *view, int inline_lookup,
-    int cost, NSArray **result)
+    int cost, int method, int perturb, NSArray **result)
 {
     NSMutableString *source, *key;
     NSMutableArray *pipelines;
@@ -272,13 +313,8 @@ lso2_gpu_compile(id<MTLDevice> device,
     constants = nil;
     error = nil;
     status = SIXEL_FEATURE_ERROR;
-    if (cost) {
-        [source appendFormat:@"#define LSO2_COST_SEGMENT %u\n",
-                             LSO2_GPU_COST_SEGMENT];
-    } else {
-        [source appendFormat:@"#define LSO2_GPU_BATCH %d\n",
-                             view->batch != NULL];
-    }
+    [source appendFormat:@"#define LSO2_GPU_BATCH %d\n",
+                         view->batch != NULL];
     [source appendFormat:@"#define SIXEL_GPU_INLINE_LOOKUP %d\n",
                          inline_lookup];
     if (view->batch != NULL && (view->batch->entry_point == NULL ||
@@ -288,6 +324,11 @@ lso2_gpu_compile(id<MTLDevice> device,
     for (i = 0; i < view->chunk_count; ++i) {
         if (view->chunks[i] == NULL) return SIXEL_BAD_ARGUMENT;
         [source appendString:@(view->chunks[i])];
+    }
+    if (cost) {
+        status = lso2_gpu_append_cost_taps(source, method, perturb);
+        if (status != SIXEL_OK) return status;
+        status = SIXEL_FEATURE_ERROR;
     }
     count = cost ? sizeof(lso2_gpu_cost_chunks)/sizeof(*lso2_gpu_cost_chunks)
         : sizeof(lso2_gpu_chunks)/sizeof(*lso2_gpu_chunks);
@@ -336,7 +377,7 @@ lso2_gpu_compile(id<MTLDevice> device,
                 ? @(view->batch->entry_point)
                 : i < view->build_pass_count
                 ? @(view->build_passes[i].entry_point)
-                : cost ? @"lso2_gpu_cost"
+                : cost ? @"dither_gpu_cost"
                 : @[@"lso2_gpu_initialize", @"lso2_gpu_iterate",
                     @"lso2_gpu_finish", @"lso2_gpu_solve_tail",
                     @"lso2_gpu_resolve"][i-view->build_pass_count];
@@ -825,6 +866,7 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
             }
             [encoder setComputePipelineState:pipeline];
             if (plan->byte_weight != 0u) {
+                cost = plan->cost;
                 cost.width = params.width;
                 cost.height = params.height;
                 cost.ncolors = params.ncolors;
@@ -841,7 +883,9 @@ lso2_gpu_run_impl(lso2_gpu_plan_t *plan,
                 /* Staggered bands need one more segment on the right. */
                 cost.segments = (params.width - 1u) / LSO2_GPU_COST_SEGMENT +
                     2u;
+                cost.gate = params.threshold != 0u;
                 [encoder setBytes:&cost length:sizeof(cost) atIndex:4];
+                [encoder setBytes:&params length:sizeof(params) atIndex:5];
                 /* These threads run long. Small groups reach every core. */
                 [encoder dispatchThreads:MTLSizeMake((size_t)cost.segments *
                         ((params.height - 1u) / 6u + 1u), 1, 1)
@@ -1081,9 +1125,11 @@ static SIXELSTATUS
 lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     sixel_dither_policy_prepare_request_t const *configuration,
     sixel_gpu_dither_prepare_request_t const *request,
-    sixel_gpu_dither_plan_interface_t **result)
+    uint32_t byte_weight, sixel_gpu_dither_plan_interface_t **result)
 {
     lso2_gpu_plan_t *plan;
+    sixel_dither_perturb_t perturb;
+    double margin;
     sixel_palette_t *palette;
     sixel_palette_entries_request_t entries;
     sixel_wire_palette_view_t wire;
@@ -1109,7 +1155,9 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
         return SIXEL_BAD_ARGUMENT;
     if (request->pixelformat != SIXEL_PIXELFORMAT_RGB888 ||
             request->colorspace != SIXEL_COLORSPACE_SRGB ||
-            request->scan != SIXEL_SCAN_SERPENTINE) return SIXEL_FEATURE_ERROR;
+            /* The cost kernel has one scan of its own. */
+            (request->scan != SIXEL_SCAN_SERPENTINE && byte_weight == 0u))
+        return SIXEL_FEATURE_ERROR;
     device = sixel_gpu_metal_device(request->device);
     if (device == nil) return SIXEL_FEATURE_ERROR;
     pixels = (size_t)request->output.width*request->output.height;
@@ -1136,7 +1184,7 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
     sixel_allocator_ref(allocator);
     plan->device = request->device;
     plan->device->vtbl->ref(plan->device);
-    plan->byte_weight = configuration->options.delta_byte_weight;
+    plan->byte_weight = byte_weight;
     plan->output = request->output;
     sixel_wire_palette_ref(plan->output.palette);
     palette = NULL;
@@ -1199,8 +1247,21 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
         status = SIXEL_FEATURE_ERROR;
         goto end;
     }
+    sixel_dither_perturb_init(&perturb,
+        configuration->options.method_for_diffuse == SIXEL_DIFFUSE_FS
+            ? configuration->options.diffusion_perturb : 0.0f,
+        configuration->options.diffusion_perturb_seed);
+    margin = (configuration->options.clamp_threshold - 1.0) * 255.0;
+    plan->cost.clamp_policy = (uint32_t)configuration->options.clamp_policy;
+    plan->cost.deadzone = (float)configuration->options.diffusion_deadzone;
+    plan->cost.clamp_lower = (float)-margin;
+    plan->cost.clamp_upper = (float)(255.0 + margin);
+    plan->cost.perturb_seed = perturb.seed;
+    plan->cost.perturb_amp[0] = (uint32_t)perturb.amp[0];
+    plan->cost.perturb_amp[1] = (uint32_t)perturb.amp[1];
     status = lso2_gpu_compile(device, &plan->view, plan->inline_lookup,
-        plan->byte_weight != 0u, &plan->pipelines);
+        plan->byte_weight != 0u, configuration->options.method_for_diffuse,
+        perturb.enabled != 0, &plan->pipelines);
     if (status != SIXEL_OK) goto end;
     /* Reserve lookup capacity during preparation. No builder is submitted,
      * so an unbuilt cache must not be marked valid by this temporary lease. */
@@ -1330,6 +1391,24 @@ end:
 }
 
 SIXELSTATUS
+sixel_dither_cost_gpu_metal_prepare(sixel_allocator_t *allocator,
+    sixel_dither_policy_prepare_request_t const *configuration,
+    sixel_gpu_dither_prepare_request_t const *request,
+    sixel_gpu_dither_plan_interface_t **result)
+{
+    SIXELSTATUS status;
+
+    *result = NULL;
+    if (configuration->options.delta_byte_weight == 0u)
+        return SIXEL_FEATURE_ERROR;
+    @autoreleasepool {
+        status = lso2_gpu_prepare_impl(allocator, configuration, request,
+            configuration->options.delta_byte_weight, result);
+    }
+    return status;
+}
+
+SIXELSTATUS
 sixel_dither_lso2_gpu_metal_prepare(sixel_allocator_t *allocator,
     sixel_dither_policy_prepare_request_t const *configuration,
     sixel_gpu_dither_prepare_request_t const *request,
@@ -1338,7 +1417,8 @@ sixel_dither_lso2_gpu_metal_prepare(sixel_allocator_t *allocator,
     SIXELSTATUS status;
 
     @autoreleasepool {
-        status = lso2_gpu_prepare_impl(allocator, configuration, request, result);
+        status = lso2_gpu_prepare_impl(allocator, configuration, request, 0u,
+            result);
     }
     return status;
 }

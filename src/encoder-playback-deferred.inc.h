@@ -76,8 +76,9 @@ sixel_playback_prepare_application(sixel_playback_producer_t *producer,
     output = NULL;
     /* Every byte-weighted choice reads the retained plane, so nothing can
      * be solved ahead of it. The resolving stage prepares and runs it. */
-    if (sixel_encoder_byte_weight_active(encoder)) return SIXEL_FEATURE_ERROR;
     if (context->dither == NULL ||
+            sixel_encoder_byte_weight_active(encoder,
+                context->dither->method_for_diffuse) ||
             context->current_pixelformat != SIXEL_PIXELFORMAT_RGB888 ||
             context->current_colorspace != SIXEL_COLORSPACE_SRGB ||
             encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY ||

@@ -114,6 +114,7 @@
 #include "options.h"
 #include "options-registry.h"
 #include "dither.h"
+#include "dither-cost.h"
 #include "dither-common-pipeline.h"
 #include "dither-policy-private.h"
 #include "palette.h"
@@ -1469,13 +1470,18 @@ sixel_encoder_effective_diffuse(sixel_encoder_t const *encoder)
     return encoder->method_for_diffuse;
 }
 
-/* A zero threshold limit asks for an exact update, so it also suspends the
- * byte cost, just as it caps an ordinary threshold. */
+/* The byte cost needs a diffusion METHOD that repays kept errors. Without
+ * one, or while progressive repair owns the update, it has no effect. A zero
+ * threshold limit asks for an exact update, so it also suspends the cost,
+ * just as it caps an ordinary threshold. */
 static int
-sixel_encoder_byte_weight_active(sixel_encoder_t const *encoder)
+sixel_encoder_byte_weight_active(sixel_encoder_t const *encoder, int method)
 {
     return encoder->sixdelta_enabled && encoder->byte_weight != 0u &&
-        encoder->sixdelta_threshold_limit != 0u;
+        encoder->sixdelta_threshold_limit != 0u &&
+        !encoder->progressive_enabled &&
+        encoder->progressive_context == NULL &&
+        sixel_dither_cost_supported(method);
 }
 
 static int
@@ -1501,10 +1507,11 @@ static int
 sixel_encoder_gpu_diffusion_eligible(sixel_encoder_t const *encoder,
                                     int method)
 {
-    /* Among GPU components only Metal LSO2 charges the byte cost. */
-    if (encoder->sixdelta_enabled && encoder->byte_weight != 0u &&
-            (method != SIXEL_DIFFUSE_LSO2 ||
-             !sixel_encoder_byte_weight_on_gpu())) {
+    /* Among GPU components only Metal charges the byte cost. Otherwise the
+     * CPU serves it, unless FORCE asks for the GPU, which then ignores it. */
+    if (sixel_encoder_byte_weight_active(encoder, method) &&
+            encoder->gpu_policy != SIXEL_GPU_POLICY_FORCE &&
+            !sixel_encoder_byte_weight_on_gpu()) {
         return 0;
     }
     switch (method) {
@@ -3229,42 +3236,9 @@ sixel_encoder_float_refresh_supported(sixel_encoder_t const *encoder)
 }
 
 static SIXELSTATUS
-sixel_encoder_validate_byte_weight(sixel_encoder_t const *encoder,
-    int attached_repair)
-{
-    if (!encoder->sixdelta_enabled || encoder->byte_weight == 0u) {
-        return SIXEL_OK;
-    }
-    if (encoder->sixdelta_threshold != 0u || encoder->residual_enabled ||
-            sixel_encoder_refresh_enabled(encoder) ||
-            sixel_encoder_delta_metric(encoder) ==
-                SIXEL_DELTA_METRIC_RGB241 ||
-            encoder->progressive_enabled || attached_repair) {
-        sixel_helper_set_additional_message(
-            "delta byte_weight replaces threshold, refresh and residual. "
-            "It cannot combine with them or with progressive.");
-        return SIXEL_BAD_ARGUMENT;
-    }
-    if ((encoder->method_for_diffuse != SIXEL_DIFFUSE_AUTO &&
-             encoder->method_for_diffuse != SIXEL_DIFFUSE_LSO2) ||
-            (encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE &&
-             !sixel_encoder_byte_weight_on_gpu()) ||
-            encoder->precision_requested == SIXEL_OPTION_PRECISION_FLOAT32 ||
-            encoder->working->space != SIXEL_COLORSPACE_SRGB ||
-            encoder->output_colorspace != SIXEL_COLORSPACE_SRGB ||
-            encoder->output_color_definition != SIXEL_PALETTE_OUTPUT_LEGACY) {
-        sixel_helper_set_additional_message(
-            "delta byte_weight requires gamma RGB8 and CPU or Metal lso2.");
-        return SIXEL_BAD_ARGUMENT;
-    }
-    return SIXEL_OK;
-}
-
-static SIXELSTATUS
 sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
     int attached_repair)
 {
-    SIXELSTATUS status;
     int diffuse;
     int dither_limited;
     int spatial_supported;
@@ -3292,8 +3266,6 @@ sixel_encoder_validate_residual(sixel_encoder_t const *encoder,
             "Use refresh_curve=1 for a fixed frame period.");
         return SIXEL_BAD_ARGUMENT;
     }
-    status = sixel_encoder_validate_byte_weight(encoder, attached_repair);
-    if (SIXEL_FAILED(status)) return status;
     if (!encoder->residual_enabled && !sixel_encoder_refresh_enabled(encoder) &&
             sixel_encoder_delta_metric(encoder) != SIXEL_DELTA_METRIC_RGB241) {
         return SIXEL_OK;
@@ -3371,21 +3343,6 @@ sixel_encoder_prepare_residual(sixel_encoder_t *encoder,
     int history_valid;
     SIXELSTATUS status;
 
-    if (encoder->sixdelta_enabled && encoder->byte_weight != 0u) {
-        status = sixel_encoder_validate_byte_weight(encoder,
-            encoder->progressive_context != NULL);
-        if (SIXEL_FAILED(status)) return status;
-        if (sixel_frame_format(frame) != SIXEL_PIXELFORMAT_RGB888 ||
-                sixel_frame_get_colorspace(frame) != SIXEL_COLORSPACE_SRGB ||
-                dither->use_rgb101_palette ||
-                (dither->method_for_diffuse != SIXEL_DIFFUSE_LSO2 &&
-                 dither->method_for_diffuse != SIXEL_DIFFUSE_NONE)) {
-            sixel_helper_set_additional_message(
-                "delta byte_weight needs an RGB8 target and lso2 dither.");
-            return SIXEL_BAD_ARGUMENT;
-        }
-        return SIXEL_OK;
-    }
     if (!encoder->residual_enabled && !sixel_encoder_refresh_enabled(encoder) &&
             sixel_encoder_delta_metric(encoder) != SIXEL_DELTA_METRIC_RGB241) {
         return SIXEL_OK;
@@ -7260,6 +7217,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
 #if defined(HAVE_METAL)
     sixel_lookup_policy_configuration_t feedback_settings;
     size_t workspace_bound;
+    int weighted;
 #endif
 
     if (context == NULL) {
@@ -7267,6 +7225,9 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
     }
 
 #if defined(HAVE_METAL)
+    /* The byte cost keeps its residuals on the GPU stack. */
+    weighted = sixel_encoder_byte_weight_active(context->encoder,
+        context->encoder->method_for_diffuse);
     if (!context->fs_residual_lease &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_FS &&
@@ -7276,6 +7237,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
             sixel_frame_get_height(context->frame));
     }
     if (!context->fs_byte_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_FS &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
@@ -7303,6 +7265,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
     }
     /* Overlap first-use Atkinson carry residency with palette construction. */
     if (!context->atkinson_byte_residual_lease &&
+            !weighted &&
             (context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT ||
              (context->encoder->sixdelta_enabled &&
               context->encoder->lut_policy == SIXEL_LUT_POLICY_5BIT)) &&
@@ -7332,6 +7295,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame), workspace_bound);
     }
     if (!context->jajuni_byte_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_JAJUNI &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
@@ -7359,6 +7323,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame), workspace_bound);
     }
     if (!context->stucki_byte_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_STUCKI &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
@@ -7440,6 +7405,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame), workspace_bound);
     }
     if (!context->burkes_byte_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_BURKES &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
@@ -7449,6 +7415,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame));
     }
     if (!context->sierra1_byte_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
@@ -7458,6 +7425,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame));
     }
     if (!context->sierra2_byte_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
@@ -7467,6 +7435,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame));
     }
     if (!context->sierra3_byte_residual_lease &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
@@ -7476,7 +7445,7 @@ sixel_encode_dag_node_palette_launch(sixel_encode_dag_context_t *context)
                 sixel_frame_get_height(context->frame));
     }
     if (!context->lso2_byte_residual_lease &&
-            !sixel_encoder_byte_weight_active(context->encoder) &&
+            !weighted &&
             context->encoder->lut_policy == SIXEL_LUT_POLICY_FHEDT &&
             context->encoder->method_for_diffuse == SIXEL_DIFFUSE_LSO2 &&
             sixel_encoder_metal_byte_pixels(context->encoder)) {
@@ -13787,7 +13756,8 @@ sixel_encoder_output_without_macro(
     dither->pipeline_6delta_metric = sixel_encoder_delta_metric(encoder);
     dither->pipeline_6delta_compare = encoder->sixdelta_compare;
     dither->pipeline_6delta_byte_weight =
-        sixel_encoder_byte_weight_active(encoder) ? encoder->byte_weight : 0u;
+        sixel_encoder_byte_weight_active(encoder, dither->method_for_diffuse)
+            ? encoder->byte_weight : 0u;
     if (encoder->residual_enabled || sixel_encoder_refresh_enabled(encoder)) {
         dither->pipeline_residual_mask = encoder->residual_state.mask;
     }

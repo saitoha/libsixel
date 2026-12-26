@@ -30,7 +30,7 @@ metal_sources = files(
   '../encoder-body-metal-8bit.metal',
   '../palette-output-metal-float32.metal',
   '../dither-policy-lso2-metal-8bit.metal',
-  '../dither-policy-lso2-metal-8bit-cost.metal',
+  '../dither-cost-metal-8bit.metal',
   '../dither-policy-fs-metal-8bit.metal',
   '../dither-policy-atkinson-metal-8bit.metal',
   '../dither-policy-jajuni-metal-8bit.metal',

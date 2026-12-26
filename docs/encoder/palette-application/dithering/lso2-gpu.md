@@ -49,11 +49,11 @@ A completed solution owns its source-derived state, frozen wire palette and geom
 
 ## Byte-weighted delta on Metal
 
-[Byte-weighted selection](../../output/delta-encoding.md#byte-weighted-selection) needs kept residuals to accumulate until one pixel pays for an update. The phased solver moves an error only a few pixels, so Metal RGB8 uses a separate kernel, [`src/dither-policy-lso2-metal-8bit-cost.metal`](../../../../src/dither-policy-lso2-metal-8bit-cost.metal), when the weight is active.
+[Byte-weighted selection](../../output/delta-encoding.md#byte-weighted-selection) needs kept residuals to accumulate until one pixel pays for an update. The phased solver moves an error only a few pixels, so Metal RGB8 uses a separate kernel, [`src/dither-cost-metal-8bit.metal`](../../../../src/dither-cost-metal-8bit.metal), when the weight is active. All error diffusions share it.
 
-One thread owns 128 columns of a six-row SIXEL band. It walks down one column and up the next, applying the same six LSO2 taps with rows and columns exchanged. A tap that would leave the band folds back into it, so each band conserves its own mean color. Error therefore reaches pixels of the same SIXEL cell first, where another painted pixel is cheapest.
+One thread owns 128 columns of a six-row SIXEL band. It walks down one column and up the next, applying the taps of the selected dither with rows and columns exchanged. LSO2 looks its six coefficients up by the size of the residual. The other kernels use the constant weights, sample limiter and deadzone of their CPU form, and Floyd–Steinberg keeps its perturbation. A tap that would leave the band folds back into it, so each band conserves its own mean color. Error therefore reaches pixels of the same SIXEL cell first, where another painted pixel is cheapest.
 
-Before its own columns, a thread runs the 16 preceding ones to develop residuals and discards their results. Segment boundaries shift between bands, so they do not align vertically. The thread remembers the eight most recent colors painted in the band and queries the lookup only when a new color could still win. Lookups that support only whole-tile batches are not eligible.
+Before its own columns, a thread runs the 16 preceding ones to develop residuals and discards their results. Segment boundaries shift between bands, so they do not align vertically. The thread remembers the eight most recent colors painted in the band and queries the lookup only when a new color could still win. A lookup that answers only whole tiles cannot serve it, so the ordinary plan runs and the weight has no effect.
 
 Every choice reads the retained plane. The plan therefore exposes no deferred facet, and playback solves the frame in the stage that owns history.
 
@@ -125,6 +125,8 @@ Every choice reads the retained plane. The plan therefore exposes no deferred fa
 | LG-57 | A byte-weighted partial frame reads its own region of the retained plane. | [tests/dither/lso2-gpu/0091_byte_weight_offset.t](../../../../tests/dither/lso2-gpu/0091_byte_weight_offset.t) |
 | LG-58 | The byte weight uses the point query of an inline batch lookup. | [tests/dither/lso2-gpu/0092_byte_weight_blockcull.t](../../../../tests/dither/lso2-gpu/0092_byte_weight_blockcull.t) |
 | LG-59 | Playback with a byte weight matches sequential output. | [tests/dither/lso2-gpu/0093_byte_weight_playback.t](../../../../tests/dither/lso2-gpu/0093_byte_weight_playback.t) |
+| LG-60 | The byte weight applies the taps of a fixed kernel. | [tests/dither/lso2-gpu/0094_byte_weight_stucki.t](../../../../tests/dither/lso2-gpu/0094_byte_weight_stucki.t) |
+| LG-61 | The threshold keeps a pixel before the byte weight is considered. | [tests/dither/lso2-gpu/0095_byte_weight_threshold.t](../../../../tests/dither/lso2-gpu/0095_byte_weight_threshold.t) |
 
 | LGLUT-01 | `none` preserves the independent GPU LSO2 reference indexes with T48 and spatial T0 refresh selection. | [tests/dither/lso2-gpu/0068_none_refresh.t](../../../../tests/dither/lso2-gpu/0068_none_refresh.t) |
 | LGLUT-02 | `delaunay` preserves the independent GPU LSO2 reference indexes with T48 and spatial T0 refresh selection. | [tests/dither/lso2-gpu/0069_delaunay_refresh.t](../../../../tests/dither/lso2-gpu/0069_delaunay_refresh.t) |

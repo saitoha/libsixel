@@ -3,6 +3,7 @@
 #include "config.h"
 #endif
 #include <math.h>
+#include "dither-cost.h"
 #include "dither-policy-sierra3-metal-8bit.h"
 #include "sixel_atomic.h"
 
@@ -89,12 +90,19 @@ sierra3_metal_preparer_prepare(sixel_gpu_dither_preparer_interface_t const
     sixel_gpu_dither_plan_interface_t **result)
 {
     sierra3_metal_preparer_t const *preparer;
+#if defined(HAVE_METAL)
+    SIXELSTATUS status;
+#endif
 
     if (result == NULL || request == NULL) return SIXEL_BAD_ARGUMENT;
     *result = NULL;
     preparer = (sierra3_metal_preparer_t const *)self;
     if (!preparer->configured) return SIXEL_LOGIC_ERROR;
 #if defined(HAVE_METAL)
+    /* Without a point query in the lookup, the byte weight has no effect. */
+    status = sixel_dither_cost_gpu_metal_prepare(preparer->allocator,
+        &preparer->configuration, request, result);
+    if (status != SIXEL_FEATURE_ERROR) return status;
     return sixel_dither_sierra3_gpu_metal_prepare(preparer->allocator,
         &preparer->configuration, request, result);
 #else

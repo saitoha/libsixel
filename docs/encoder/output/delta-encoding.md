@@ -176,7 +176,7 @@ At zero, a post-lookup keep is no farther from this sample under the helper's RG
 
 ### Byte-weighted selection
 
-A threshold compares colors only. It ignores that an isolated pixel costs far more output than one extending a neighboring SIXEL cell, since the writer must select its color and skip the columns between. The experimental `byte_weight=N` (`:WN`) replaces both keep decisions in the `lso2` dither on the CPU and on Metal. For each pixel it minimizes
+A threshold compares colors only. It ignores that an isolated pixel costs far more output than one extending a neighboring SIXEL cell, since the writer must select its color and skip the columns between. The experimental `byte_weight=N` (`:WN`) replaces the post-lookup keep decision in every error-diffusion dither, on the CPU and on Metal. For each pixel it minimizes
 
 `distance² + N × scale × estimated bytes`
 
@@ -196,7 +196,18 @@ The dither diffuses the error of the winner, kept or painted. Small differences 
 
 The estimates describe typical output and never affect its validity. The history still records what was painted. `delta:error=skip` stops diffusion from kept pixels and with it the preservation of local means. A runtime threshold limit of 0 suspends the weight, so an idle caller still gets an exact refinement.
 
-The weight needs opaque or masked gamma RGB8 input, a legacy palette and `lso2`. It rejects a nonzero threshold, refresh, residual control, progressive repair and float32 precision. Vulkan and WebGPU have no byte-weighted dither: automatic GPU policy uses the CPU there, and a forced GPU is rejected.
+The threshold decides first: a pixel within it is kept before any cost is weighed. Refresh and residual masks lower that threshold as usual, so all of them combine with the weight. Every lookup policy works as the source of new colors.
+
+The weight is independent of the other options. Where nothing can use it, the output equals that of the same options without it, and no error is reported:
+
+| Configuration | Reason |
+| --- | --- |
+| `none`, `a_dither`, `x_dither`, `bluenoise` | These dithers carry no error, so nothing would ever repay a kept pixel. |
+| Float32 precision, including every working space other than gamma sRGB | The float32 dithers have no byte cost. |
+| High color | It has no shared palette and retains no plane. |
+| Progressive repair | Its passes exist to approach the exact image. |
+| A forced Vulkan or WebGPU device | Those dithers have no byte cost. The automatic GPU policy uses the CPU there instead and keeps the weight. |
+| A Metal device whose lookup answers only whole tiles | The cost kernel asks for one color at a time. |
 
 The two scans differ, so their output differs. The CPU follows image rows. Metal follows the columns of each SIXEL band, as described for the [GPU component](../palette-application/dithering/lso2-gpu.md#byte-weighted-delta-on-metal). On two 1080p film scenes at `W65`, Metal output was 9–14% larger than CPU output, with equal or higher measured quality and weaker horizontal streaks.
 
@@ -1008,8 +1019,14 @@ The IDs below map to existing assertions. A representative fixture establishes i
 | DC-63 | byte weight shrinks updates and keeps block means | [tests/delta/comparison/0084_byte_weight_size.t](../../../tests/delta/comparison/0084_byte_weight_size.t) |
 | DC-64 | byte weight zero keeps ordinary delta output | [tests/delta/comparison/0085_byte_weight_off.t](../../../tests/delta/comparison/0085_byte_weight_off.t) |
 | DC-65 | threshold limit zero suspends the byte weight | [tests/delta/comparison/0086_byte_weight_limit.t](../../../tests/delta/comparison/0086_byte_weight_limit.t) |
-| DC-66 | byte weight rejects unsupported combinations | [tests/delta/comparison/0087_byte_weight_reject.t](../../../tests/delta/comparison/0087_byte_weight_reject.t) |
+| DC-66 | byte weight combines with other delta options | [tests/delta/comparison/0087_byte_weight_options.t](../../../tests/delta/comparison/0087_byte_weight_options.t) |
 | DC-69 | Metal byte weight shrinks updates, keeps block means and honors a suspended limit | [tests/delta/comparison/0088_byte_weight_metal.t](../../../tests/delta/comparison/0088_byte_weight_metal.t) |
+| DC-70 | byte weight serves every error diffusion | [tests/delta/comparison/0089_byte_weight_diffusions.t](../../../tests/delta/comparison/0089_byte_weight_diffusions.t) |
+| DC-71 | Metal byte weight serves every error diffusion | [tests/delta/comparison/0090_byte_weight_diffusions_metal.t](../../../tests/delta/comparison/0090_byte_weight_diffusions_metal.t) |
+| DC-72 | byte weight serves every lookup policy | [tests/delta/comparison/0091_byte_weight_lookups.t](../../../tests/delta/comparison/0091_byte_weight_lookups.t) |
+| DC-73 | Metal byte weight serves every lookup policy | [tests/delta/comparison/0092_byte_weight_lookups_metal.t](../../../tests/delta/comparison/0092_byte_weight_lookups_metal.t) |
+| DC-74 | positional dithers ignore the byte weight | [tests/delta/comparison/0093_byte_weight_positional.t](../../../tests/delta/comparison/0093_byte_weight_positional.t) |
+| DC-75 | Metal positional dithers ignore the byte weight | [tests/delta/comparison/0094_byte_weight_positional_metal.t](../../../tests/delta/comparison/0094_byte_weight_positional_metal.t) |
 | DC-67 | Short and environment routes bind the byte weight and produce identical nonempty output. | [tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t](../../../tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t) |
 | DC-68 | Short and environment routes bind query comparison and produce identical nonempty output. | [tests/cli/output-options/0025_update_delta_compare_image_regression.t](../../../tests/cli/output-options/0025_update_delta_compare_image_regression.t) |
 

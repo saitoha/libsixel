@@ -73,7 +73,7 @@ width	src/dither-policy-burkes-vulkan-8bit.c	1
 width	src/dither-policy-fs-metal-float32.m	1
 width	src/dither-policy-jajuni-cpu-float32.c	1
 width	src/dither-policy-jajuni-vulkan-8bit.c	1
-width	src/dither-policy-lso2-metal-8bit.m	6
+width	src/dither-policy-lso2-metal-8bit.m	5
 width	src/dither-policy-lso2-vulkan-8bit.c	1
 width	src/dither-policy-sierra1-cpu-float32.c	1
 width	src/dither-policy-sierra1-vulkan-8bit.c	3

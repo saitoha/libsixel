@@ -31,6 +31,7 @@
 #include <math.h>
 #include <string.h>
 #include "dither-carry.h"
+#include "dither-cost.h"
 #include "dither.h"
 #include "dither-common-pipeline.h"
 
@@ -778,6 +779,204 @@ sixel_carry_rgb_dispatch(sixel_dither_policy_effective_t const *request,
     }
 }
 
+/* A constant denominator turns the two divisions of each component into
+ * shifts or multiplications. */
+static inline void
+sixel_carry_candidate_cost(sixel_carry_bounds_t const *bounds,
+                           unsigned char const *source,
+                           int32_t const *carry, int denominator,
+                           int32_t *candidate, unsigned char *pixel)
+{
+#define SIXEL_CARRY_CASE(DEN) \
+    case DEN: \
+        sixel_carry_candidate_rgb(bounds, source, carry, DEN, candidate, \
+                                  pixel); \
+        break
+    switch (denominator) {
+    SIXEL_CARRY_CASE(4);
+    SIXEL_CARRY_CASE(8);
+    SIXEL_CARRY_CASE(16);
+    SIXEL_CARRY_CASE(32);
+    SIXEL_CARRY_CASE(42);
+    SIXEL_CARRY_CASE(48);
+    default:
+        sixel_carry_candidate_rgb(bounds, source, carry, denominator,
+                                  candidate, pixel);
+        break;
+    }
+#undef SIXEL_CARRY_CASE
+}
+
+/* The carry loop with the byte-weighted selection of dither-cost.h. One loop
+ * serves every kernel, because the selection dominates its time. BOUNDS is
+ * NULL for the unlimited policy. */
+static SIXELSTATUS
+sixel_carry_rgb_cost(sixel_dither_policy_effective_t const *request,
+                     sixel_dither_carry_kernel_t const *kernel,
+                     sixel_carry_bounds_t const *bounds,
+                     sixel_dither_perturb_t const *perturb,
+                     int denominator)
+{
+    sixel_dither_cost_t cost;
+    sixel_dither_t *dither;
+    int32_t *rows;
+    int32_t *ring[3];
+    int32_t *recycle;
+    int32_t *carry;
+    int32_t *destination;
+    int32_t *receivers[12];     /* of column zero, one per tap */
+    int32_t candidate[3];
+    int32_t error[3];
+    unsigned char pixel[3];
+    unsigned char const *mask;
+    unsigned char const *source;
+    unsigned char const *target;
+    sixel_index_t *result;
+    size_t stride;
+    size_t absolute_index;
+    int perturbed[4];
+    int weights[12];
+    int diffuse;
+    int width;
+    int absolute_y;
+    int direction;
+    int record;
+    int choice;
+    int x;
+    int y;
+    int n;
+    int i;
+    int c;
+    int64_t sum;
+    SIXELSTATUS status;
+
+    status = sixel_dither_cost_init(&cost, request);
+    if (SIXEL_FAILED(status)) {
+        return status;
+    }
+    dither = request->dither;
+    width = request->width;
+    /* Two spare pixels on both sides absorb the taps that leave a row. Rows
+     * below the image collect taps as well, but are never visited. */
+    stride = ((size_t)width + 4u) * 3u;
+    rows = sixel_allocator_calloc(dither->allocator, stride * 3u,
+                                  sizeof(*rows));
+    if (rows == NULL) {
+        status = SIXEL_BAD_ALLOCATION;
+        goto end;
+    }
+    for (n = 0; n < 3; ++n) {
+        ring[n] = rows + stride * (size_t)n + 6u;
+    }
+    for (n = 0; n < kernel->count; ++n) {
+        weights[n] = kernel->taps[n].weight;
+    }
+    diffuse = sixel_dither_pipeline_6delta_error_mode(dither)
+        == SIXEL_6DELTA_ERROR_DIFFUSE;
+    mask = dither->pipeline_transparent_keycolor >= 0 &&
+        dither->pipeline_transparent_keycolor < SIXEL_PALETTE_MAX
+        ? dither->pipeline_transparent_mask : NULL;
+    for (y = 0; y < request->height; ++y) {
+        absolute_y = request->band_origin + y;
+        record = absolute_y >= request->output_start;
+        direction = request->method_for_scan == SIXEL_SCAN_SERPENTINE
+            && (absolute_y & 1) ? -1 : 1;
+        sixel_dither_cost_begin_row(&cost, absolute_y, direction, record);
+        for (n = 0; n < kernel->count; ++n) {
+            receivers[n] = ring[kernel->taps[n].dy]
+                + direction * kernel->taps[n].dx * 3;
+        }
+        source = request->data + (size_t)y * (size_t)width * 3u;
+        result = request->result + (size_t)y * (size_t)width;
+        for (i = 0, x = direction > 0 ? 0 : width - 1; i < width;
+                ++i, x += direction) {
+            absolute_index = cost.absolute_index + (size_t)x;
+            if (mask != NULL && absolute_y >= 0 &&
+                    absolute_index < dither->pipeline_transparent_mask_size &&
+                    mask[absolute_index] != 0u) {
+                if (record) {
+                    result[x] = (sixel_index_t)
+                        dither->pipeline_transparent_keycolor;
+                }
+                continue;
+            }
+            carry = ring[0] + (ptrdiff_t)x * 3;
+            if (bounds != NULL) {
+                sixel_carry_candidate_cost(bounds, source + (size_t)x * 3u,
+                    carry, denominator, candidate, pixel);
+            } else {
+                status = sixel_carry_candidate_none(source + (size_t)x * 3u,
+                    carry, 3, denominator, dither->diffusion_deadzone,
+                    candidate, pixel);
+                if (SIXEL_FAILED(status)) {
+                    goto end;
+                }
+            }
+            target = NULL;
+            choice = sixel_dither_cost_select(&cost, pixel, x, &target);
+            if (choice < -1) {
+                status = SIXEL_BAD_INPUT;
+                goto end;
+            }
+            if (choice >= 0) {
+                target = request->palette + (size_t)choice * 3u;
+            }
+            if (record) {
+                result[x] = (sixel_index_t)(choice >= 0
+                    ? choice : dither->pipeline_accumulation_keycolor);
+            }
+            if (choice < 0 && !diffuse) {
+                continue;
+            }
+            for (n = 0; n < 3; ++n) {
+                error[n] = candidate[n] - target[n];
+            }
+            if ((error[0] | error[1] | error[2]) == 0) {
+                continue;
+            }
+            if (perturb->enabled) {
+                sixel_dither_perturb_weights(perturb, x, absolute_y,
+                                             perturbed);
+                memcpy(weights, perturbed, sizeof(perturbed));
+            }
+            for (n = 0; n < kernel->count; ++n) {
+                destination = receivers[n] + (ptrdiff_t)x * 3;
+                if (bounds == NULL) {
+                    /* Unlimited feedback can exceed int32 capacity. */
+                    for (c = 0; c < 3; ++c) {
+                        sum = destination[c] + (int64_t)error[c] * weights[n];
+                        if (sum < INT32_MIN || sum > INT32_MAX) {
+                            status = SIXEL_BAD_INPUT;
+                            goto end;
+                        }
+                        destination[c] = (int32_t)sum;
+                    }
+                    continue;
+                }
+                destination[0] += error[0] * weights[n];
+                destination[1] += error[1] * weights[n];
+                destination[2] += error[2] * weights[n];
+            }
+        }
+        recycle = ring[0];
+        memset(recycle - 6, 0, stride * sizeof(*recycle));
+        ring[0] = ring[1];
+        ring[1] = ring[2];
+        ring[2] = recycle;
+        if (record) {
+            sixel_dither_pipeline_row_notify(dither, absolute_y);
+        }
+    }
+    status = SIXEL_OK;
+
+end:
+    if (rows != NULL) {
+        sixel_allocator_free(dither->allocator, rows);
+    }
+    sixel_dither_cost_free(&cost);
+    return status;
+}
+
 SIXELSTATUS
 sixel_dither_carry_apply(sixel_dither_policy_effective_t const *request,
                         int method)
@@ -861,6 +1060,11 @@ sixel_dither_carry_apply(sixel_dither_policy_effective_t const *request,
     if (dither->clamp_policy != SIXEL_DITHER_CLAMP_NONE) {
         sixel_carry_prepare(&bounds, denominator, dither->clamp_policy,
             dither->clamp_threshold, dither->diffusion_deadzone);
+    }
+    if (sixel_dither_cost_active(request)) {
+        status = sixel_carry_rgb_cost(request, kernel, bounded ? &bounds
+            : NULL, &perturb, denominator);
+        goto end;
     }
     if (bounded) {
         status = sixel_carry_rgb_dispatch(request, method, rows, &bounds,

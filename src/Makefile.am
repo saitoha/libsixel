@@ -13,7 +13,7 @@ SIXEL_SHEBANG_HELPER = $(top_srcdir)/build-aux/sixel-apply-shebang.sh
 # Metal text is translated into build-tree C literals, not runtime files.
 SIXEL_METAL_INPUTS = \
     $(srcdir)/dither-policy-lso2-metal-8bit.metal \
-    $(srcdir)/dither-policy-lso2-metal-8bit-cost.metal \
+    $(srcdir)/dither-cost-metal-8bit.metal \
     $(srcdir)/dither-policy-fs-metal-8bit.metal \
     $(srcdir)/dither-policy-atkinson-metal-8bit.metal \
     $(srcdir)/dither-policy-jajuni-metal-8bit.metal \
@@ -758,8 +758,10 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-bluenoise-cpu-float32.h \
                 $(srcdir)/dither-clamp.c \
                 $(srcdir)/dither-carry.c \
+                $(srcdir)/dither-cost.c \
                 $(srcdir)/dither-clamp.h \
                 $(srcdir)/dither-carry.h \
+                $(srcdir)/dither-cost.h \
                 $(srcdir)/dither-common-pipeline.c \
                 $(srcdir)/dither-common-pipeline.h \
                 $(srcdir)/gpu-dequant.c \

@@ -35,6 +35,7 @@
 #include "dither.h"
 #include "dither-policy-private.h"
 #include "dither-common-pipeline.h"
+#include "dither-cost.h"
 #include "pixelformat.h"
 #include "sixel_atomic.h"
 
@@ -344,54 +345,6 @@ diffuse_lso2_6delta_error(unsigned char *data,
     }
 }
 
-/*
- * Byte-aware 6delta (byte_weight, W).
- *
- * A SIXEL band spends most delta bytes on positioning: selecting a color and
- * skipping columns cost several bytes even when they lead to one pixel. The
- * ordinary rule compares colors only, so isolated updates are its dearest
- * output. Here every candidate pays W squared RGB units per estimated byte
- * and the smallest sum wins:
- *
- *   distance(sample, color) + W * scale * bytes(color)
- *
- * The retained color needs no bytes. Painting it again would be free as well,
- * but keeping also saves the terminal's work. LSO2 diffuses the residual of
- * the winner, kept or painted. Small errors therefore accumulate until one
- * pixel can pay for all of them, and local mean colors survive.
- *
- * Costs are tenths of a byte. They describe a pixel whose color already
- * occurs in its own six-row cell column, in an adjacent column, in a column
- * up to LSO2_COST_REACH away, or nowhere near.
- */
-#define LSO2_COST_CELL    3
-#define LSO2_COST_SIDE    20
-#define LSO2_COST_NEAR    30
-#define LSO2_COST_NEW     50
-#define LSO2_COST_REACH   6
-/* Texture hides quantization error, so W grows with local variance. The
- * scale is 1 + variance / 25 in eighths, from 1 to 24. */
-#define LSO2_COST_BLOCK   8
-#define LSO2_SCALE_ONE    8
-#define LSO2_SCALE_MAX    (24 * LSO2_SCALE_ONE)
-
-/* One column holds the six rows of the current SIXEL band. */
-#define LSO2_COST_STRIDE  8
-
-typedef struct sixel_lso2_cost {
-    sixel_index_t *cells;       /* painted indices, LSO2_COST_STRIDE apart */
-    unsigned char *painted;     /* bit N of a column: row N is painted */
-    unsigned char *scales;      /* texture scale per 8x6 block */
-    int32_t *carry[3];          /* residuals for this and two later rows */
-    int columns;                /* blocks per row */
-    int first_band;             /* absolute SIXEL band of scales row 0 */
-    unsigned char wire[SIXEL_PALETTE_MAX * 3];
-    /* Neighboring columns share most colors. Charges only rise during one
-     * search, so a color needs a single comparison per pixel. */
-    uint32_t seen[SIXEL_PALETTE_MAX];
-    uint32_t search;
-} sixel_lso2_cost_t;
-
 /* Taps of every signed byte residual, offset by 255. */
 typedef int32_t sixel_lso2_signed_terms_t[511][6];
 
@@ -412,208 +365,19 @@ lso2_cost_prepare_terms(sixel_lso2_signed_terms_t signed_terms)
     }
 }
 
-/* Retained RGB is what the terminal shows after wire rounding. Compare
- * palette entries in the same form, as the ordinary post-lookup test does. */
-static void
-lso2_cost_prepare_wire(sixel_dither_t const *dither,
-                       unsigned char const *palette,
-                       int ncolors,
-                       unsigned char *wire)
-{
-    int n;
-    int count;
-
-    count = ncolors * 3;
-    for (n = 0; n < count; ++n) {
-        wire[n] = palette[n];
-        if (dither->pipeline_6delta_hls_bytes != NULL) {
-            if ((unsigned int)(n / 3) < dither->pipeline_6delta_hls_count) {
-                wire[n] = dither->pipeline_6delta_hls_bytes[n];
-            }
-        } else if (dither->pipeline_6delta_rgb101) {
-            wire[n] = (unsigned char)(
-                (((palette[n] * 100u + 127u) / 255u) * 255u + 50u) / 100u);
-        }
-    }
-}
-
-static int
-lso2_cost_band(int absolute_y)
-{
-    /* Warm-up rows of the first parallel band can precede the image. */
-    return absolute_y >= 0 ? absolute_y / 6 : -((5 - absolute_y) / 6);
-}
-
-/* Measure the undithered target before diffusion changes it. Blocks align
- * with SIXEL bands so parallel bands agree on every complete block. */
-static void
-lso2_cost_prepare_scales(sixel_dither_policy_lso2_context_t const *context,
-                         sixel_lso2_cost_t *cost)
-{
-    unsigned char const *pixel;
-    uint32_t sum;
-    uint32_t squares;
-    uint32_t count;
-    uint32_t variance;
-    uint32_t scale;
-    int y;
-    int next;
-    int row;
-    int block;
-    int x;
-    int x_end;
-    int value;
-
-    block = 0;
-    for (y = 0; y < context->height; y = next) {
-        next = (lso2_cost_band(context->band_origin + y) + 1) * 6
-            - context->band_origin;
-        if (next > context->height) {
-            next = context->height;
-        }
-        for (x = 0; x < context->width; x = x_end) {
-            x_end = x + LSO2_COST_BLOCK;
-            if (x_end > context->width) {
-                x_end = context->width;
-            }
-            sum = 0u;
-            squares = 0u;
-            for (row = y; row < next; ++row) {
-                pixel = context->pixels
-                    + ((size_t)row * (size_t)context->width + (size_t)x) * 3u;
-                for (value = x; value < x_end; ++value, pixel += 3) {
-                    sum += pixel[1];
-                    squares += (uint32_t)pixel[1] * pixel[1];
-                }
-            }
-            count = (uint32_t)(next - y) * (uint32_t)(x_end - x);
-            /* At most 48 * 48 * 255^2, below 2^28. */
-            variance = (count * squares - sum * sum) / (count * count);
-            scale = LSO2_SCALE_ONE + variance * LSO2_SCALE_ONE / 25u;
-            if (scale > LSO2_SCALE_MAX) {
-                scale = LSO2_SCALE_MAX;
-            }
-            cost->scales[block++] = (unsigned char)scale;
-        }
-    }
-}
-
-static unsigned int
-lso2_cost_distance(unsigned char const *a, unsigned char const *b)
-{
-    int dr;
-    int dg;
-    int db;
-
-    dr = (int)a[0] - (int)b[0];
-    dg = (int)a[1] - (int)b[1];
-    db = (int)a[2] - (int)b[2];
-    return (unsigned int)(dr * dr + dg * dg + db * db);
-}
-
-/* Try the colors painted so far in column X of this SIXEL band. */
-static void
-lso2_cost_try_column(sixel_lso2_cost_t *cost,
-                     unsigned char const *sample,
-                     int x,
-                     unsigned int charge,
-                     unsigned int *best,
-                     int *choice)
-{
-    sixel_index_t const *cell;
-    unsigned int rows;
-    unsigned int total;
-    int index;
-
-    cell = cost->cells + (size_t)x * LSO2_COST_STRIDE;
-    for (rows = cost->painted[x]; rows != 0u; rows >>= 1, ++cell) {
-        if ((rows & 1u) == 0u) {
-            continue;
-        }
-        index = *cell;
-        if (cost->seen[index] == cost->search) {
-            continue;
-        }
-        cost->seen[index] = cost->search;
-        total = lso2_cost_distance(sample, cost->wire + (size_t)index * 3u)
-            + charge;
-        if (total < *best) {
-            *best = total;
-            *choice = index;
-        }
-    }
-}
-
-/* Choose the cheapest color for SAMPLE. BEST enters as the distance to the
- * retained color, which needs no bytes, and CHOICE as -1 for keeping it. */
-static int
-lso2_cost_choose(sixel_lso2_cost_t *cost,
-                 struct sixel_lookup_policy_interface *lookup,
-                 unsigned char const *sample,
-                 int width,
-                 int x,
-                 int step,
-                 unsigned int unit,
-                 unsigned int best,
-                 int *hint)
-{
-    unsigned int charge;
-    unsigned int distance;
-    int choice;
-    int index;
-    int reach;
-    int near_x;
-
-    choice = -1;
-    ++cost->search;
-    charge = unit * LSO2_COST_CELL / 10u;
-    if (cost->painted[x] != 0u) {
-        lso2_cost_try_column(cost, sample, x, charge, &best, &choice);
-    }
-    charge = unit * LSO2_COST_SIDE / 10u;
-    for (near_x = x - 1; near_x <= x + 1; near_x += 2) {
-        if (best <= charge) {
-            return choice;
-        }
-        if (near_x >= 0 && near_x < width && cost->painted[near_x] != 0u) {
-            lso2_cost_try_column(cost, sample, near_x, charge, &best,
-                &choice);
-        }
-    }
-    charge = unit * LSO2_COST_NEAR / 10u;
-    near_x = x - step;
-    for (reach = 2; reach <= LSO2_COST_REACH; ++reach) {
-        near_x -= step;
-        if (best <= charge) {
-            return choice;
-        }
-        if (near_x >= 0 && near_x < width && cost->painted[near_x] != 0u) {
-            lso2_cost_try_column(cost, sample, near_x, charge, &best,
-                &choice);
-        }
-    }
-    charge = unit * LSO2_COST_NEW / 10u;
-    if (best <= charge) {
-        return choice;
-    }
-    index = lookup->vtbl->map_pixel_hint(lookup, sample, *hint);
-    if (index < 0 || index >= SIXEL_PALETTE_MAX) {
-        return -2;
-    }
-    *hint = index;
-    distance = lso2_cost_distance(sample, cost->wire + (size_t)index * 3u);
-    return distance + charge < best ? index : choice;
-}
-
+/* The byte-weighted selection of dither-cost.h with this kernel's
+ * coefficients, which depend on the size of each residual. */
 static SIXELSTATUS
 sixel_dither_apply_lso2_cost_8bit(
-    sixel_dither_t *dither,
+    sixel_dither_policy_effective_t const *request,
     sixel_dither_policy_lso2_context_t *context)
 {
     sixel_lso2_signed_terms_t terms;
-    sixel_lso2_cost_t cost;
-    sixel_dither_6delta_row_t delta_row;
+    sixel_dither_cost_t cost;
+    sixel_dither_t *dither;
     int32_t const *term;
+    int32_t *carry[3];          /* residuals for this and two later rows */
+    int32_t *storage;
     int32_t *current;
     int32_t *below;
     int32_t *second;
@@ -622,100 +386,56 @@ sixel_dither_apply_lso2_cost_8bit(
     int32_t under[3];           /* row below: this column so far */
     int32_t under2[3];          /* and the next column */
     int32_t value;
-    unsigned char *storage;
-    unsigned char *skip;
     unsigned char const *source;
-    unsigned char const *retained;
     unsigned char const *target;
-    unsigned char const *scales;
     unsigned char sample[3];
     sixel_index_t *result;
     size_t width;
     size_t stride;
-    size_t blocks;
-    size_t absolute_index;
-    unsigned int weight;
-    unsigned int unit;
-    unsigned int distance;
-    int band;
     int y;
     int absolute_y;
-    int row;
     int x;
     int start;
     int end;
     int step;
     int direction;
     int choice;
-    int hint;
     int record;
     int diffuse;
     int n;
+    SIXELSTATUS status;
 
-    if (context->pixels == NULL || context->palette == NULL ||
-            context->result == NULL || context->width <= 0 ||
-            context->height <= 0) {
-        return SIXEL_BAD_ARGUMENT;
+    status = sixel_dither_cost_init(&cost, request);
+    if (SIXEL_FAILED(status)) {
+        return status;
     }
+    dither = request->dither;
     width = (size_t)context->width;
-    memset(&cost, 0, sizeof(cost));
-    cost.columns = (context->width + LSO2_COST_BLOCK - 1) / LSO2_COST_BLOCK;
-    cost.first_band = lso2_cost_band(context->band_origin);
-    blocks = (size_t)(lso2_cost_band(context->band_origin
-        + context->height - 1) - cost.first_band + 1) * (size_t)cost.columns;
     /* Each residual row has one spare pixel on both sides. */
     stride = (width + 2u) * 3u;
-    if (width > SIZE_MAX / 128u || blocks > SIZE_MAX / 4u) {
-        return SIXEL_BAD_ALLOCATION;
-    }
-    storage = (unsigned char *)sixel_allocator_calloc(dither->allocator,
-        stride * 3u * sizeof(int32_t)
-        + width * LSO2_COST_STRIDE * sizeof(sixel_index_t)
-        + width + blocks, 1u);
+    storage = (int32_t *)sixel_allocator_calloc(dither->allocator,
+        stride * 3u, sizeof(int32_t));
     if (storage == NULL) {
-        return SIXEL_BAD_ALLOCATION;
+        status = SIXEL_BAD_ALLOCATION;
+        goto end;
     }
     for (n = 0; n < 3; ++n) {
-        cost.carry[n] = (int32_t *)(void *)storage + stride * (size_t)n + 3u;
+        carry[n] = storage + stride * (size_t)n + 3u;
     }
-    cost.cells = (sixel_index_t *)(void *)(storage
-        + stride * 3u * sizeof(int32_t));
-    cost.painted = (unsigned char *)(cost.cells + width * LSO2_COST_STRIDE);
-    cost.scales = cost.painted + width;
-    lso2_cost_prepare_wire(dither, context->palette,
-        dither->ncolors < SIXEL_PALETTE_MAX
-            ? dither->ncolors : SIXEL_PALETTE_MAX, cost.wire);
-    lso2_cost_prepare_scales(context, &cost);
     lso2_cost_prepare_terms((int32_t (*)[6])terms);
     diffuse = sixel_dither_pipeline_6delta_error_mode(dither)
         == SIXEL_6DELTA_ERROR_DIFFUSE;
-    weight = dither->pipeline_6delta_byte_weight;
-    hint = -1;
     for (y = 0; y < context->height; ++y) {
         absolute_y = context->band_origin + y;
-        band = lso2_cost_band(absolute_y);
-        row = absolute_y - band * 6;
-        if (row == 0) {
-            memset(cost.painted, 0, width);
-        }
-        scales = cost.scales
-            + (size_t)(band - cost.first_band) * (size_t)cost.columns;
         record = absolute_y >= context->output_start;
         result = context->result + (size_t)y * width;
-        absolute_index = absolute_y < 0 ? 0u : (size_t)absolute_y * width;
-        skip = NULL;
-        if (record && dither->pipeline_accumulation_result_mask != NULL &&
-                dither->pipeline_accumulation_result_mask_size >=
-                    absolute_index + width) {
-            skip = dither->pipeline_accumulation_result_mask + absolute_index;
-        }
-        sixel_dither_6delta_row_prepare(dither, absolute_y, &delta_row);
         sixel_dither_scanline_params_varcoeff_8bit(
             context->method_for_scan == SIXEL_SCAN_SERPENTINE, absolute_y,
             context->width, &start, &end, &step, &direction);
-        current = cost.carry[y % 3];
-        below = cost.carry[(y + 1) % 3];
-        second = cost.carry[(y + 2) % 3];
+        sixel_dither_cost_begin_row(&cost, absolute_y, step, record);
+        current = carry[y % 3];
+        below = carry[(y + 1) % 3];
+        second = carry[(y + 2) % 3];
         memset(ahead, 0, sizeof(ahead));
         memset(ahead2, 0, sizeof(ahead2));
         memset(under, 0, sizeof(under));
@@ -732,56 +452,27 @@ sixel_dither_apply_lso2_cost_8bit(
             }
             target = sample;
             if (absolute_y >= 0 && context->transparent_mask != NULL &&
-                    absolute_index + (size_t)x <
+                    cost.absolute_index + (size_t)x <
                         context->transparent_mask_size &&
-                    context->transparent_mask[absolute_index
+                    context->transparent_mask[cost.absolute_index
                         + (size_t)x] != 0u) {
                 if (record) {
                     result[x] = (sixel_index_t)context->transparent_keycolor;
                 }
             } else {
-                retained = NULL;
-                if (delta_row.pixels != NULL && x < delta_row.x_limit &&
-                        (delta_row.valid == NULL ||
-                         delta_row.valid[x] != 0u)) {
-                    retained = delta_row.pixels + (size_t)x * 3u;
+                choice = sixel_dither_cost_select(&cost, sample, x, &target);
+                if (choice < -1) {
+                    status = SIXEL_BAD_INPUT;
+                    goto end;
                 }
-                /* W <= 10000 and scale <= 24 keep W * scale * 5 bytes plus
-                 * the largest squared distance below 2^21. */
-                unit = weight * scales[x / LSO2_COST_BLOCK] / LSO2_SCALE_ONE;
-                distance = retained != NULL
-                    ? lso2_cost_distance(sample, retained) : UINT_MAX;
-                choice = -1;
-                if (distance > unit * LSO2_COST_CELL / 10u) {
-                    choice = lso2_cost_choose(&cost, context->lookup_policy,
-                        sample, context->width, x, step, unit, distance,
-                        &hint);
-                    if (choice < -1) {
-                        sixel_allocator_free(dither->allocator, storage);
-                        return SIXEL_BAD_INPUT;
-                    }
-                }
-                if (choice < 0) {
-                    if (diffuse) {
-                        target = retained;
-                    }
-                    if (record) {
-                        result[x] = (sixel_index_t)
-                            dither->pipeline_accumulation_keycolor;
-                    }
-                    if (skip != NULL) {
-                        /* Bit 1 asks for refinement of a nonexact keep. */
-                        skip[x] = (unsigned char)(distance != 0u ? 3u : 1u);
-                    }
-                } else {
+                if (choice >= 0) {
                     target = context->palette + (size_t)choice * 3u;
-                    cost.cells[(size_t)x * LSO2_COST_STRIDE + (size_t)row] =
-                        (sixel_index_t)choice;
-                    cost.painted[x] = (unsigned char)(cost.painted[x]
-                        | (1u << row));
-                    if (record) {
-                        result[x] = (sixel_index_t)choice;
-                    }
+                } else if (!diffuse) {
+                    target = sample;
+                }
+                if (record) {
+                    result[x] = (sixel_index_t)(choice >= 0
+                        ? choice : dither->pipeline_accumulation_keycolor);
                 }
             }
             /* Slide the residual window instead of updating six pixels in
@@ -806,8 +497,14 @@ sixel_dither_apply_lso2_cost_8bit(
             sixel_dither_pipeline_row_notify(dither, absolute_y);
         }
     }
-    sixel_allocator_free(dither->allocator, storage);
-    return SIXEL_OK;
+    status = SIXEL_OK;
+
+end:
+    if (storage != NULL) {
+        sixel_allocator_free(dither->allocator, storage);
+    }
+    sixel_dither_cost_free(&cost);
+    return status;
 }
 
 static SIXELSTATUS
@@ -1263,10 +960,8 @@ sixel_dither_policy_lso2_apply_8bit(
         return status;
     }
 
-    if (effective.dither->pipeline_6delta_enabled &&
-            effective.dither->pipeline_6delta_byte_weight != 0u &&
-            context.depth == 3) {
-        return sixel_dither_apply_lso2_cost_8bit(effective.dither, &context);
+    if (sixel_dither_cost_active(&effective)) {
+        return sixel_dither_apply_lso2_cost_8bit(&effective, &context);
     }
 
     return sixel_dither_apply_lso2_8bit(

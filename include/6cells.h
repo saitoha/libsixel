@@ -1981,7 +1981,7 @@ typedef struct sixel_dither_policy_options {
     int bluenoise_size;
     float bluenoise_gradient_factor;
     sixel_lso2_gain_t lso2_gain;
-    unsigned int delta_byte_weight; /* Zero, or W of the LSO2 byte cost. */
+    unsigned int delta_byte_weight; /* Zero, or W of the byte cost. */
 } sixel_dither_policy_options_t;
 
 typedef struct sixel_dither_policy_prepare_request {
