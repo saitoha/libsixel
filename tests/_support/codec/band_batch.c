@@ -22,6 +22,18 @@ typedef struct batch_fixture {
     int last_band;
     int reject;
     int missing_clock;
+    /* Late-band observations: one worker holds LATE_BAND until the bands
+     * between it and FINAL_BAND are published. The other holds FINAL_BAND
+     * until the writer has taken every earlier band. */
+    int late_band;
+    int final_band;
+    int published;
+    int dequeued;
+    int out_of_order;
+    int timed_out;
+    int gate_ready;
+    sixel_mutex_t gate;
+    sixel_cond_t gate_changed;
 } batch_fixture_t;
 
 static double
@@ -43,6 +55,30 @@ batch_log(sixel_timeline_logger_t *self, sixel_timeline_event_t const *event)
     if (strcmp(event->event, "job_bands") == 0 &&
             event->job_id > f->maximum) f->maximum = event->job_id;
     if (strcmp(event->event, "dispatch") == 0) f->last_band = event->job_id;
+    if (!f->gate_ready) return SIXEL_OK;
+    sixel_mutex_lock(&f->gate);
+    if (strcmp(event->event, "worker_done") == 0 &&
+            event->job_id > f->late_band) {
+        ++f->published;
+        sixel_cond_broadcast(&f->gate_changed);
+    }
+    if (strcmp(event->event, "writer_dequeue") == 0) {
+        if (event->job_id != f->dequeued) f->out_of_order = 1;
+        ++f->dequeued;
+        sixel_cond_broadcast(&f->gate_changed);
+    }
+    /* The timeout only reports a missed wakeup. It never orders events. */
+    if (strcmp(event->event, "worker_start") == 0) {
+        while (!f->timed_out &&
+                ((event->job_id == f->late_band &&
+                  f->published < f->final_band - f->late_band - 1) ||
+                 (event->job_id == f->final_band &&
+                  f->dequeued < f->final_band))) {
+            if (sixel_cond_timedwait(&f->gate_changed, &f->gate, 5000))
+                f->timed_out = 1;
+        }
+    }
+    sixel_mutex_unlock(&f->gate);
     return SIXEL_OK;
 }
 
@@ -238,6 +274,72 @@ end:
     return ok ? 0 : 1;
 #else
     (void)observation;
+    return 77;
+#endif
+}
+
+/* Publish LATE_BAND after the bands that follow it. The ordered writer then
+ * sleeps on the late band while the others are already ready. Publishing the
+ * late band must wake it at once, not when the frame drains, and it must
+ * emit each band exactly once and in order. */
+int
+band_batch_late(int late_band)
+{
+#if SIXEL_ENABLE_THREADS
+    sixel_allocator_t *allocator;
+    sixel_encoder_core_t *core;
+    sixel_indexed_frame_t *image;
+    batch_fixture_t f;
+    batch_fixture_t reference;
+    void *object;
+    int bands;
+    int ok;
+
+    allocator = NULL;
+    core = NULL;
+    image = NULL;
+    ok = 0;
+    bands = 20;
+    memset(&f, 0, sizeof(f));
+    memset(&reference, 0, sizeof(reference));
+    f.vtbl = reference.vtbl = &batch_log_vtbl;
+    f.late_band = late_band;
+    f.final_band = bands - 1;
+    if (sixel_mutex_init(&f.gate) != SIXEL_OK) goto end;
+    if (sixel_cond_init(&f.gate_changed) != SIXEL_OK) {
+        sixel_mutex_destroy(&f.gate);
+        goto end;
+    }
+    f.gate_ready = 1;
+    if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
+        goto end;
+    image = batch_image(allocator, 0);
+    if (image == NULL) goto end;
+    object = NULL;
+    if (sixel_encoder_core_factory_new(allocator, &object) != SIXEL_OK)
+        goto end;
+    core = object;
+    if (batch_encode(core, image, &f, 2, 8, 0, 0) != SIXEL_OK) goto end;
+    if (f.timed_out || f.dequeued != bands || f.out_of_order) goto end;
+    /* The same core encodes the next frame without a hold. */
+    sixel_indexed_frame_unref(image);
+    image = batch_image(allocator, 0);
+    if (image == NULL) goto end;
+    if (batch_encode(core, image, &reference, 2, 8, 0, 0) != SIXEL_OK)
+        goto end;
+    ok = f.size != 0 && f.size == reference.size &&
+        memcmp(f.bytes, reference.bytes, f.size) == 0;
+end:
+    if (core != NULL) core->vtbl->unref(core);
+    sixel_indexed_frame_unref(image);
+    sixel_allocator_unref(allocator);
+    if (f.gate_ready) {
+        sixel_cond_destroy(&f.gate_changed);
+        sixel_mutex_destroy(&f.gate);
+    }
+    return ok ? 0 : 1;
+#else
+    (void)late_band;
     return 77;
 #endif
 }

@@ -254,6 +254,8 @@ typedef struct sixel_parallel_context {
     int next_band_to_flush;
     int writer_should_stop;
     SIXELSTATUS writer_error;
+    /* Mirrors a stop or error for readers that do not hold the mutex. */
+    sixel_atomic_i32_t stopped;
     int queue_capacity;
     int pin_threads;
     int reuse_pool;
@@ -261,6 +263,7 @@ typedef struct sixel_parallel_context {
     int adaptive_bands;
     int batch_queue;
     int queued_bands;
+    int queue_waiters;               /* producers asleep on the queue */
     sixel_band_schedule_t schedule;  /* quantum only; the planner keeps
                                       * the history */
     double (*clock)(void *);
@@ -675,6 +678,7 @@ sixel_parallel_context_abort_locked(sixel_parallel_context_t *ctx,
             ctx->writer_error = status;
         }
         ctx->writer_should_stop = 1;
+        sixel_atomic_store_relaxed_i32(&ctx->stopped, 1);
         return;
     }
 
@@ -683,6 +687,7 @@ sixel_parallel_context_abort_locked(sixel_parallel_context_t *ctx,
         ctx->writer_error = status;
     }
     ctx->writer_should_stop = 1;
+    sixel_atomic_store_relaxed_i32(&ctx->stopped, 1);
     sixel_cond_broadcast(&ctx->cond_band_ready);
     sixel_mutex_unlock(&ctx->mutex);
 }
@@ -690,27 +695,14 @@ sixel_parallel_context_abort_locked(sixel_parallel_context_t *ctx,
 /*
  * Determine whether additional bands should be queued or executed.  The
  * producer and workers call this guard to avoid redundant work once the writer
- * decides to shut the pipeline down.
+ * decides to shut the pipeline down.  Every band asks, so the answer comes
+ * without the mutex.  A caller that sees the stop late only finishes one more
+ * band; submission checks the locked fields again.
  */
 static int
 sixel_parallel_jobs_allowed(sixel_parallel_context_t *ctx)
 {
-    int accept;
-
-    if (ctx == NULL) {
-        return 0;
-    }
-    if (!ctx->mutex_ready) {
-        if (ctx->writer_should_stop || ctx->writer_error != SIXEL_OK) {
-            return 0;
-        }
-        return 1;
-    }
-
-    sixel_mutex_lock(&ctx->mutex);
-    accept = (!ctx->writer_should_stop && ctx->writer_error == SIXEL_OK);
-    sixel_mutex_unlock(&ctx->mutex);
-    return accept;
+    return ctx != NULL && sixel_atomic_load_relaxed_i32(&ctx->stopped) == 0;
 }
 
 static void
@@ -1144,6 +1136,7 @@ sixel_parallel_context_begin(sixel_parallel_context_t *ctx,
     ctx->adaptive_bands = 0;
     ctx->batch_queue = 0;
     ctx->queued_bands = 0;
+    ctx->queue_waiters = 0;
     ctx->width = width;
     ctx->height = height;
     ctx->encoded_width = encoded_width;
@@ -1266,6 +1259,7 @@ sixel_parallel_context_begin(sixel_parallel_context_t *ctx,
     ctx->next_band_to_flush = 0;
     ctx->writer_should_stop = 0;
     ctx->writer_error = SIXEL_OK;
+    sixel_atomic_store_relaxed_i32(&ctx->stopped, 0);
 
     status = sixel_thread_create(&ctx->writer_thread,
                                  sixel_parallel_writer_main,
@@ -1309,7 +1303,9 @@ sixel_parallel_submit_span(sixel_parallel_context_t *ctx, int first, int span)
         sixel_mutex_lock(&ctx->mutex);
         while (ctx->queued_bands > ctx->queue_capacity - span &&
                 !ctx->writer_should_stop && ctx->writer_error == SIXEL_OK) {
+            ctx->queue_waiters++;
             sixel_cond_wait(&ctx->cond_band_ready, &ctx->mutex);
+            ctx->queue_waiters--;
         }
     }
     if (!ctx->writer_should_stop && ctx->writer_error == SIXEL_OK) {
@@ -1610,6 +1606,7 @@ sixel_parallel_worker_one(sixel_thread_pool_job_t job,
     int band_height;
     int last_row_index;
     int nplanes;
+    int wake;
 
     ctx = (sixel_parallel_context_t *)userdata;
     state = (sixel_parallel_worker_state_t *)workspace;
@@ -1785,8 +1782,13 @@ cleanup:
         sixel_mutex_lock(&ctx->mutex);
         band->status = status;
         band->ready = 1;
-        sixel_cond_broadcast(&ctx->cond_band_ready);
+        /* The writer sleeps only for the next band in order. It tests that
+         * band under this mutex, so a later band needs no wakeup. */
+        wake = band_index == ctx->next_band_to_flush;
         sixel_mutex_unlock(&ctx->mutex);
+        if (wake) {
+            sixel_cond_broadcast(&ctx->cond_band_ready);
+        }
     }
     if (ctx->logger != NULL) {
         sixel_timeline_logger_logf(ctx->logger,
@@ -1814,6 +1816,7 @@ sixel_parallel_worker_main(sixel_thread_pool_job_t job,
     double elapsed;
     int first;
     int span;
+    int wake;
     int i;
 
     ctx = (sixel_parallel_context_t *)userdata;
@@ -1836,8 +1839,11 @@ sixel_parallel_worker_main(sixel_thread_pool_job_t job,
             return SIXEL_LOGIC_ERROR;
         }
         ctx->queued_bands -= span;
-        sixel_cond_broadcast(&ctx->cond_band_ready);
+        wake = ctx->queue_waiters != 0;
         sixel_mutex_unlock(&ctx->mutex);
+        if (wake) {
+            sixel_cond_broadcast(&ctx->cond_band_ready);
+        }
     }
     started = 0.0;
     if (ctx->adaptive_bands) {
@@ -1875,11 +1881,13 @@ sixel_parallel_writer_stop(sixel_parallel_context_t *ctx, int force_abort)
         sixel_mutex_lock(&ctx->mutex);
         if (force_abort) {
             ctx->writer_should_stop = 1;
+            sixel_atomic_store_relaxed_i32(&ctx->stopped, 1);
         }
         sixel_cond_broadcast(&ctx->cond_band_ready);
         sixel_mutex_unlock(&ctx->mutex);
     } else if (force_abort) {
         ctx->writer_should_stop = 1;
+        sixel_atomic_store_relaxed_i32(&ctx->stopped, 1);
     }
 
     sixel_thread_join(&ctx->writer_thread);
@@ -1898,9 +1906,9 @@ static int
 sixel_parallel_writer_main(void *arg)
 {
     sixel_parallel_context_t *ctx;
-    sixel_parallel_band_buffer_t *band;
     SIXELSTATUS status;
     int band_index;
+    int end;
 
     ctx = (sixel_parallel_context_t *)arg;
     if (ctx == NULL) {
@@ -1918,49 +1926,47 @@ sixel_parallel_writer_main(void *arg)
     for (;;) {
         sixel_mutex_lock(&ctx->mutex);
         while (!ctx->writer_should_stop &&
-               ctx->next_band_to_flush < ctx->band_count) {
-    band_index = ctx->next_band_to_flush;
-    band = &ctx->bands[band_index];
-    if (band->ready) {
-        break;
-    }
+               ctx->next_band_to_flush < ctx->band_count &&
+               !ctx->bands[ctx->next_band_to_flush].ready) {
             sixel_cond_wait(&ctx->cond_band_ready, &ctx->mutex);
         }
-
-        if (ctx->writer_should_stop) {
+        if (ctx->writer_should_stop ||
+                ctx->next_band_to_flush >= ctx->band_count) {
             sixel_mutex_unlock(&ctx->mutex);
             break;
         }
-
-        if (ctx->next_band_to_flush >= ctx->band_count) {
-            sixel_mutex_unlock(&ctx->mutex);
-            break;
-        }
-
+        /* Take every finished band that follows in order under this one
+         * lock, so that flushing them does not contend with the workers. */
         band_index = ctx->next_band_to_flush;
-        band = &ctx->bands[band_index];
-        if (!band->ready) {
-            sixel_mutex_unlock(&ctx->mutex);
-            continue;
+        end = band_index;
+        while (end < ctx->band_count && ctx->bands[end].ready) {
+            ctx->bands[end].ready = 0;
+            ++end;
         }
-        band->ready = 0;
-        ctx->next_band_to_flush += 1;
+        ctx->next_band_to_flush = end;
         sixel_mutex_unlock(&ctx->mutex);
 
         sixel_fence_acquire();
-        status = band->status;
-        if (ctx->logger != NULL) {
-            sixel_timeline_logger_logf(ctx->logger,
-                              "writer",
-                              "encode",
-                              "writer_dequeue",
-                              band_index);
-        }
-        if (SIXEL_SUCCEEDED(status)) {
-            status = sixel_parallel_flush_band(ctx, band_index);
+        status = SIXEL_OK;
+        for (; band_index < end && sixel_parallel_jobs_allowed(ctx);
+                ++band_index) {
+            status = ctx->bands[band_index].status;
+            if (ctx->logger != NULL) {
+                sixel_timeline_logger_logf(ctx->logger,
+                                  "writer",
+                                  "encode",
+                                  "writer_dequeue",
+                                  band_index);
+            }
+            if (SIXEL_SUCCEEDED(status)) {
+                status = sixel_parallel_flush_band(ctx, band_index);
+            }
+            if (SIXEL_FAILED(status)) {
+                sixel_parallel_context_abort_locked(ctx, status);
+                break;
+            }
         }
         if (SIXEL_FAILED(status)) {
-            sixel_parallel_context_abort_locked(ctx, status);
             break;
         }
     }

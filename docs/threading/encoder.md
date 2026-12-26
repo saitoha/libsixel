@@ -139,7 +139,9 @@ Palette application writes indexes into a shared image buffer. Each completed
 six-row range becomes eligible for an encode job. Encode workers classify and
 compose separate SIXEL body fragments, so they can finish out of order. A
 dedicated writer waits for increasing band indexes and appends fragments to the
-output callback in deterministic order.
+output callback in deterministic order. A worker wakes the writer only when it
+finishes the band that the writer waits for. The writer then takes every
+consecutive finished band under one lock and appends them after releasing it.
 
 The queue is bounded. Backpressure prevents palette application from getting
 arbitrarily far ahead of encoding and bounds the number of buffered output
@@ -580,6 +582,8 @@ The fixed-budget colorspace tests select `greedy` explicitly so their worker cou
 | TE-163 | Serial builds select stub synchronization before platform backends, matching components that omit native mutex initialization. | [tests/_static/sh/staticcheck-thread-backend-disabled.sh](../../tests/_static/sh/staticcheck-thread-backend-disabled.sh) |
 | TE-164 | With GPU band composition requested, an offset frame with a reserved key color and kept pixels produces the same bytes as the CPU compose at four threads and decodes to the source registers; without a device both runs use the CPU compose. | [tests/encoder/indexed/0184_core_gpu_body.t](../../tests/encoder/indexed/0184_core_gpu_body.t) |
 | TE-165 | An allocation failure during encoding leaves the output empty or closes the started DCS. | [tests/encoder/indexed/0199_late_failure_closes_dcs.t](../../tests/encoder/indexed/0199_late_failure_closes_dcs.t) |
+| TE-166 | Bands finished before the first one are emitted once and in order. | [tests/encoder/scheduling/0033_late_first_band.t](../../tests/encoder/scheduling/0033_late_first_band.t) |
+| TE-167 | A late band inside the frame releases every finished successor. | [tests/encoder/scheduling/0034_late_middle_band.t](../../tests/encoder/scheduling/0034_late_middle_band.t) |
 
 Helper-lane tests use `SIXEL_ENCODER_PREPARE_AHEAD_SUPPORTED`, the same internal capability as production: threading is required, and PCC and TinyCC retain serial preparation. They skip before installing gates when that capability is absent; the explicit-serial test still runs. The GPU overlap and byte-comparison cases require an observed palette-apply kernel dispatch. Their small fixed-time streams compare scheduling consistency, not independent color accuracy.
 
