@@ -22,6 +22,8 @@ OpenBSD needs the BSD namespace for sysctl types and avoids assumptions around g
 
 Ubuntu 24.04 ships a PCC build that can fail during brace initialization when a conditional pointer is converted to `void *`. See the [PCC initializer compatibility rule](../../build/support-scripts.md#pcc-translate-compiler-identity-and-selected-preprocessing) for the source pattern and its static check. PCC can also corrupt its debug argument table beyond 16 parameters and report the error at the next function. The [C AST checker](../../../tests/_static/python/staticcheck_c_ast.py) counts parameters on definitions and records existing larger signatures by path, function and count. The [TIFF alpha helper](../../loader/libtiff.md#original-integer-alpha-and-composition) illustrates grouping related arguments. The configured `HAVE_FUNC_ATTRIBUTE_ALWAYS_INLINE` probe excludes PCC because accepting the attribute does not guarantee that inlining succeeds.
 
+The same parser checks nested declarations against visible parameters and local variables, including in the embedded JPEG reader. Sibling blocks and alternative preprocessor branches do not share local declarations. The check does not infer which conditional declarations survive after `#endif`. Calls to the two LSO2 byte table initializers require an explicit `int32_t (*)[6]` row pointer because PCC diagnoses the implicit adjustment of the array typedef. These source checks run under `staticcheck` when tree-sitter-c is available. The separate `buildcheck` probes use the host toolchain. Native PCC builds still verify debug information and target-specific diagnostics.
+
 ## Maintenance checklist
 
 - Place feature-test definitions before system headers and retain separate capability probes.

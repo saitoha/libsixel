@@ -399,6 +399,30 @@ def check_discarded_io_fixtures(src_root: Path, parser) -> None:
         raise RuntimeError(f"I/O result fixtures: expected [2, 3], got {actual}")
 
 
+def function_definitions(unit: SourceUnit) -> Iterator:
+    pending = [unit.tree.root_node]
+    while pending:
+        node = pending.pop()
+        if node.type != "function_definition":
+            # Follow feature branches, without walking function bodies.
+            pending.extend(reversed(node.named_children))
+            continue
+        # Follow the declarator to the identifier. For a function
+        # returning a function pointer the inner list owns its arguments.
+        decl = node.child_by_field_name("declarator")
+        params = None
+        while decl is not None and decl.type != "identifier":
+            if decl.type == "function_declarator":
+                params = decl.child_by_field_name("parameters")
+            if decl.type == "parenthesized_declarator":
+                decl = next((c for c in decl.named_children
+                             if c.type != "comment"), None)
+            else:
+                decl = decl.child_by_field_name("declarator")
+        if decl is not None and params is not None:
+            yield decl, params, node.child_by_field_name("body")
+
+
 class PccParameterRule(Rule):
     name = "pcc-debug-parameters"
     path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
@@ -436,26 +460,8 @@ class PccParameterRule(Rule):
 
     def check(self, unit: SourceUnit) -> Iterable[Finding]:
         relative = unit.path.relative_to(unit.src_root).as_posix()
-        pending = [unit.tree.root_node]
-        while pending:
-            node = pending.pop()
-            if node.type != "function_definition":
-                # Follow feature branches, without walking function bodies.
-                pending.extend(reversed(node.named_children))
-                continue
-            # Follow the declarator to the identifier. For a function
-            # returning a function pointer the inner list owns its arguments.
-            decl = node.child_by_field_name("declarator")
-            params = None
-            while decl is not None and decl.type != "identifier":
-                if decl.type == "function_declarator":
-                    params = decl.child_by_field_name("parameters")
-                if decl.type == "parenthesized_declarator":
-                    decl = next((c for c in decl.named_children
-                                 if c.type != "comment"), None)
-                else:
-                    decl = decl.child_by_field_name("declarator")
-            if decl is None or params is None or params.has_error:
+        for decl, params, _ in function_definitions(unit):
+            if params.has_error:
                 continue
             # A callback counts once regardless of its own parameters.
             count = sum(c.type == "parameter_declaration"
@@ -487,6 +493,131 @@ void (*factory({params}, int extra))(int, int) {{ return 0; }}
     actual = [finding.line for finding in rule.check(unit)]
     if unit.tree.root_node.has_error or actual != [5, 7]:
         raise RuntimeError(f"PCC parameter fixtures: expected [5, 7], got {actual}")
+
+
+class PccLocalShadowRule(Rule):
+    name = "pcc-local-shadow"
+    path_prefixes = NonfiniteStaticInitializerRule.path_prefixes
+
+    def should_check(self, relpath: str) -> bool:
+        # Objective-C messages can look like declarations to a C parser.
+        return super().should_check(relpath) and is_c_declaration_source(relpath)
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        for _, args, body in function_definitions(unit):
+            if body is None:
+                continue
+            parameters = {}
+            for param in args.named_children:
+                name = self.identifier(param.child_by_field_name("declarator"))
+                if name is not None:
+                    parameters[unit.text(name)] = unit.line(name)
+            yield from self.check_scope(unit, body, parameters)
+
+    @staticmethod
+    def identifier(decl):
+        # Follow only the declared name, never an initializer, array bound
+        # or the nested argument names in a callback prototype.
+        while decl is not None and decl.type != "identifier":
+            if decl.type == "parenthesized_declarator":
+                decl = next((c for c in decl.named_children
+                             if c.type != "comment"), None)
+            else:
+                decl = decl.child_by_field_name("declarator")
+        return decl
+
+    def check_scope(self, unit: SourceUnit, node, outer):
+        # A branch sees preceding declarations, never those from a sibling
+        # branch. Do not infer which declarations survive a later #endif.
+        visible = outer.copy()
+        pending = list(reversed(node.named_children))
+        while pending:
+            child = pending.pop()
+            if child.type == "declaration":
+                for decl in child.children_by_field_name("declarator"):
+                    decl = self.identifier(decl)
+                    if decl is None:
+                        continue
+                    name = unit.text(decl)
+                    if name in outer:
+                        yield Finding(unit.path, unit.line(decl),
+                                      f"{name} shadows local at line {outer[name]} (PCC)")
+                    visible[name] = unit.line(decl)
+            elif child.type in ("preproc_elif", "preproc_elifdef", "preproc_else"):
+                yield from self.check_scope(unit, child, outer)
+            elif child.type in ("compound_statement", "preproc_if", "preproc_ifdef"):
+                yield from self.check_scope(unit, child, visible)
+            elif child.type.endswith("_statement"):
+                pending.extend(reversed(child.named_children))
+
+
+def check_pcc_shadow_fixtures(src_root: Path, parser) -> None:
+    source = b"""void decode(int marker) {
+    int q, i;
+    while (next()) {
+        int q = read_byte(), *p, i;
+    }
+    { int *marker; }
+    { int p; }
+#if FEATURE
+    int table[8];
+    { int table; }
+#else
+    int table[16];
+#endif
+}"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser, source)
+    actual = [f.line for f in PccLocalShadowRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [4, 4, 6, 10]:
+        raise RuntimeError(f"PCC shadow fixtures: expected [4, 4, 6, 10], got {actual}")
+
+
+class PccRowPointerRule(Rule):
+    name = "pcc-row-pointer"
+    path_prefixes = ("src/",)
+    # PCC diagnoses the implicit adjustment of these array typedefs at
+    # the call site. Check both table initializers, including calls in
+    # disabled branches, without depending on their owning file names.
+    helpers = ("lso2_prepare_terms_8bit", "lso2_cost_prepare_terms")
+
+    def check(self, unit: SourceUnit) -> Iterable[Finding]:
+        if not any(name.encode() in unit.source for name in self.helpers):
+            return
+        for node in walk(unit.tree.root_node):
+            if node.type != "call_expression":
+                continue
+            callee = node.child_by_field_name("function")
+            if callee is None or callee.type != "identifier":
+                continue
+            name = unit.text(callee)
+            if name not in self.helpers:
+                continue
+            arg = node.child_by_field_name("arguments")
+            while arg and arg.type in ("argument_list", "parenthesized_expression"):
+                arg = next((c for c in arg.named_children if c.type != "comment"), None)
+            if arg and arg.type == "cast_expression":
+                target = arg.child_by_field_name("type")
+                if target and re.sub(r"\s+", "", unit.text(target)) == "int32_t(*)[6]":
+                    continue
+            yield Finding(unit.path, unit.line(node),
+                          f"{name} requires an explicit (int32_t (*)[6]) row "
+                          "pointer for PCC")
+
+
+def check_pcc_call_fixtures(src_root: Path, parser) -> None:
+    source = b"""void prepare(void) {
+    lso2_prepare_terms_8bit(terms);
+    lso2_cost_prepare_terms((int32_t (*)[6])terms);
+#if OTHER
+    lso2_cost_prepare_terms((int32_t (*)[5])terms);
+    lso2_prepare_terms_8bit(/* table */ ((int32_t (* )[ 6 ])terms));
+#endif
+    other(terms);
+}"""
+    unit = SourceUnit(src_root, src_root / "src/fixture.c", parser, source)
+    actual = [finding.line for finding in PccRowPointerRule().check(unit)]
+    if unit.tree.root_node.has_error or actual != [2, 5]:
+        raise RuntimeError(f"PCC row pointer fixtures: expected [2, 5], got {actual}")
 
 
 class ConditionalBracedInitializerRule(Rule):
@@ -762,11 +893,15 @@ def main(argv: Sequence[str]) -> int:
     check_nonfinite_initializer_fixtures(src_root, parser)
     check_conditional_initializer_fixtures(src_root, parser)
     check_pcc_parameter_fixtures(src_root, parser)
+    check_pcc_shadow_fixtures(src_root, parser)
+    check_pcc_call_fixtures(src_root, parser)
     check_discarded_io_fixtures(src_root, parser)
     check_signed_char_fixtures(src_root, parser)
     parameters = PccParameterRule()
     rules: Sequence[Rule] = (
         parameters,
+        PccLocalShadowRule(),
+        PccRowPointerRule(),
         DiscardedIoRule(),
         SignedCharLiteralRule(),
         TimelineLogPathRule(),
