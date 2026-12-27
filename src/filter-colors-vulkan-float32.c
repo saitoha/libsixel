@@ -18,6 +18,7 @@
 
 static char const *const vk_color_source[] = {
 #include "generated-vulkan/filter-colors-vulkan-float32-shader.inc.h"
+#include "generated-vulkan/dither-point-vulkan-float32-shader.inc.h"
 };
 
 typedef struct vk_color_params {
@@ -126,6 +127,7 @@ typedef struct vk_keep_schedule {
     uint32_t stride, origin, threshold, tiled;
     uint32_t colors, luma, query_offset, compare_query;
     float scale;
+    uint32_t byte_weight, diffuse_kept, segments;
     uint32_t activity[128];
     unsigned char levels[4096], wire[768];
 } vk_keep_schedule_t;
@@ -138,9 +140,10 @@ sixel_vk_record_keep(sixel_vk_runtime_t *runtime, VkCommandBuffer cmd,
     sixel_vk_buffer_t const *palette, sixel_vk_buffer_t const *result,
     uint32_t colors, uint32_t luma, float scale)
 {
-    static sixel_vk_compute_t stage;
+    static sixel_vk_compute_t stages[2];
     static sixel_vk_buffer_t storage[2];
-    sixel_vk_buffer_t const *bound[9];
+    sixel_vk_compute_t *stage = stages + plan->cost;
+    sixel_vk_buffer_t const *bound[12];
     sixel_palette_apply_run_request_t const *run = plan->run;
     sixel_wire_palette_view_t const *wire = plan->wire;
     sixel_indexed_frame_t *image;
@@ -180,7 +183,10 @@ sixel_vk_record_keep(sixel_vk_runtime_t *runtime, VkCommandBuffer cmd,
     h.scale = scale;
     h.query_offset = (uint32_t)image->pixels + 1u;
     h.compare_query = plan->compare_query;
-    h.stride = d->plane_width;
+    h.byte_weight = run->delta.byte_weight;
+    h.diffuse_kept = run->delta.error_mode == SIXEL_6DELTA_ERROR_DIFFUSE;
+    h.segments = (p.width - 1u) / 128u + 2u;
+    h.stride = plan->history ? d->plane_width : 0;
     h.origin = d->origin_y * h.stride + d->origin_x;
     h.threshold = run->delta.threshold;
     for (i = 0; i < wire->count; ++i)
@@ -222,8 +228,15 @@ sixel_vk_record_keep(sixel_vk_runtime_t *runtime, VkCommandBuffer cmd,
         return SIXEL_BAD_ARGUMENT;
     if (area * 3u > runtime->properties.limits.maxStorageBufferRange)
         return SIXEL_FEATURE_ERROR;
-    status = sixel_vk_compute_create(runtime, &stage, vk_color_source,
-        sizeof(vk_color_source) / sizeof(vk_color_source[0]), "keep_frame", 9);
+    if (plan->cost) {
+        bound[9] = plan->params;
+        bound[10] = plan->lookup;
+        bound[11] = plan->diffusion;
+        jobs = h.segments * ((p.height + 5u) / 6u);
+    }
+    status = sixel_vk_compute_create(runtime, stage, vk_color_source,
+        sizeof(vk_color_source) / sizeof(vk_color_source[0]),
+        plan->cost ? "cost_frame" : "keep_frame", plan->cost ? 12 : 9);
     if (status != SIXEL_OK) return status;
     for (i = 0; i < 2; ++i) {
         if (io[i].size > runtime->properties.limits.maxStorageBufferRange)
@@ -237,10 +250,10 @@ sixel_vk_record_keep(sixel_vk_runtime_t *runtime, VkCommandBuffer cmd,
     bound[1] = pixels;
     bound[2] = palette;
     bound[6] = result;
-    status = sixel_vk_compute_bind(runtime, &stage, bound);
+    status = sixel_vk_compute_bind(runtime, stage, bound);
     if (status != SIXEL_OK) return status;
     sixel_vk_compute_barrier(cmd);
-    sixel_vk_compute_dispatch(cmd, &stage, (jobs + 127u) / 128u);
+    sixel_vk_compute_dispatch(cmd, stage, (jobs + 127u) / 128u);
     plan->recorded = 1;
     return SIXEL_OK;
 }
@@ -319,7 +332,7 @@ sixel_vulkan_float32_delta(sixel_dither_t *dither,
         method == SIXEL_DIFFUSE_BLUENOISE_DITHER;
     /* Diffusion always compares its corrected target. Positional policies
      * compare the original sample unless compare=query was requested. */
-    if (run->delta.enabled && run->baseline) {
+    if ((run->delta.enabled || run->delta.byte_weight) && run->baseline) {
         status = sixel_retained_read_get_view(run->baseline, &baseline);
         if (status != SIXEL_OK) return status;
         keep.run = run;
@@ -327,9 +340,20 @@ sixel_vulkan_float32_delta(sixel_dither_t *dither,
         keep.space = space;
         keep.compare_query = method != SIXEL_DIFFUSE_NONE &&
             (!point || run->delta.compare == SIXEL_DELTA_COMPARE_QUERY);
-        if (baseline.sequence) r.vulkan_keep = &keep;
+        keep.history = run->delta.enabled && baseline.sequence != 0;
+        keep.cost = run->delta.byte_weight != 0 && !point &&
+            method != SIXEL_DIFFUSE_NONE;
+        /* Like Metal, use certified single-query lookup for the cost
+         * scan. Keep explicit policies and ordinary mapping unchanged. */
+        if (keep.cost && r.lut_policy == SIXEL_LUT_POLICY_AUTO)
+            r.lut_policy = SIXEL_LUT_POLICY_CERTLUT;
+        if (keep.history || keep.cost) r.vulkan_keep = &keep;
     }
     status = sixel_gpu_palette_apply(&r);
+    if (status == SIXEL_OK && keep.cost && keep.recorded)
+        sixel_trace_topic_message("palette_resident",
+            "LSXDELTA1|backend=vulkan|precision=float32|dither=cost|weight=%u",
+            (unsigned int)run->delta.byte_weight);
     if (status == SIXEL_OK && !keep.recorded)
         memset(image->skip, SIXEL_INDEXED_PAINT, image->pixels);
     if (status == SIXEL_OK && run->cancel && run->cancel(run->cancel_context))

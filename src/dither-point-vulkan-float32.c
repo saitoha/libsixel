@@ -43,6 +43,7 @@ typedef struct {
 } vk_point_kernel_t;
 
 static char const *const vk_point_source[] = {
+#include "generated-vulkan/dither-map-vulkan-float32-shader.inc.h"
 #include "generated-vulkan/dither-point-vulkan-float32-shader.inc.h"
 };
 static sixel_vk_submission_t vk_point_submission =
@@ -585,6 +586,7 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     size_t sizes[POINT_BUFFERS];
     VkCommandBuffer command;
     unsigned int i, bindings;
+    int cost;
     uint32_t step, groups, tiles;
     unsigned char *data;
     float normalized[3 * SIXEL_PALETTE_MAX];
@@ -595,6 +597,8 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
             "Vulkan FP32 palette application needs a compute device.");
         return SIXEL_FEATURE_ERROR;
     }
+    cost = keep && keep->cost;
+    if (cost && !diffusion) return SIXEL_BAD_ARGUMENT;
     sizes[POINT_PIXELS] = (size_t)params->count * 3u * sizeof(float);
     sizes[POINT_PALETTE] = (size_t)params->colors * 3u * sizeof(float);
     sizes[POINT_PARAMS] = sizeof(*params);
@@ -604,7 +608,7 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     sizes[POINT_BLUE] = sizeof(uint32_t);
     sizes[POINT_LOOKUP] = plan->words * sizeof(uint32_t);
     if (diffusion) {
-        bindings = POINT_BUFFERS;
+        bindings = cost ? POINT_A : POINT_BUFFERS;
         sizes[POINT_DIFFUSION] = sizeof(*diffusion);
         sizes[POINT_A] = sizes[POINT_B] = sizes[POINT_PIXELS];
     }
@@ -612,7 +616,7 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
      * The final working-space query follows it for both mapping methods. */
     if (diffusion || params->queries)
         sizes[POINT_RESULT] += sizeof(uint32_t);
-    if (params->queries) {
+    if (params->queries && !cost) {
         if (sizes[POINT_PIXELS] > SIZE_MAX - sizes[POINT_RESULT])
             return SIXEL_FEATURE_ERROR;
         sizes[POINT_RESULT] += sizes[POINT_PIXELS];
@@ -629,10 +633,12 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
             return SIXEL_FEATURE_ERROR;
         }
     }
-    status = sixel_vk_compute_create(runtime, &kernel->pipeline,
-        vk_point_source, sizeof(vk_point_source) / sizeof(vk_point_source[0]),
-        kernel->entry, bindings);
-    if (status != SIXEL_OK) return status;
+    if (!cost) {
+        status = sixel_vk_compute_create(runtime, &kernel->pipeline,
+            vk_point_source, sizeof(vk_point_source) /
+                sizeof(vk_point_source[0]), kernel->entry, bindings);
+        if (status != SIXEL_OK) return status;
+    }
     builder = params->policy == SIXEL_LUT_POLICY_FHEDT ? &edt : &grid;
     if (plan->passes) {
         status = sixel_vk_compute_create(runtime, &builder->pipeline,
@@ -688,8 +694,16 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
         status = sixel_vk_compute_bind(runtime, &builder->pipeline, bound);
         if (status != SIXEL_OK) return status;
     }
-    status = sixel_vk_compute_bind(runtime, &kernel->pipeline, bound);
-    if (status != SIXEL_OK) return status;
+    if (cost) {
+        /* The band scan replaces the phased dispatch and owns its residuals
+         * locally. Reuse the ordinary lookup builder and option tables. */
+        keep->params = bound[POINT_PARAMS];
+        keep->lookup = bound[POINT_LOOKUP];
+        keep->diffusion = bound[POINT_DIFFUSION];
+    } else {
+        status = sixel_vk_compute_bind(runtime, &kernel->pipeline, bound);
+        if (status != SIXEL_OK) return status;
+    }
     status = sixel_vk_submission_begin(runtime, &vk_point_submission, &command);
     if (status != SIXEL_OK) return status;
     for (i = 0; i < bindings; ++i) {
@@ -713,7 +727,7 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     if (diffusion || params->queries)
         vkCmdFillBuffer(command, bound[POINT_RESULT]->buffer,
             params->count * sizeof(uint32_t), sizeof(uint32_t), 0);
-    for (step = 0; step <= (diffusion ? 8u : 0u); ++step) {
+    for (step = 0; !cost && step <= (diffusion ? 8u : 0u); ++step) {
         sixel_vk_compute_barrier(command);
         if (diffusion)
             vkCmdPushConstants(command, kernel->pipeline.layout,
@@ -823,7 +837,8 @@ trace:
         fprintf(stderr, "LSXGPU2|consumer=palette-apply|backend=vulkan|"
             "precision=float32|kernel=%s|pixels=%u|cpu_rechecks=%u"
             "|gradient_bytes=%u|lookup=%u|method=%d|format=%d\n",
-            kernel->entry,
+            params.queries && frame->vulkan_keep->cost ?
+                "cost_frame" : kernel->entry,
             (unsigned int)count, (unsigned int)rechecks,
             blue ? (unsigned int)blue->table.size : 0u,
             (unsigned int)params.policy,

@@ -58,7 +58,7 @@ vulkan_stages = [
   '../filter-colors-vulkan-float32.glsl',
   '../palette-kmeans-vulkan-float32-staged.glsl',
   '../palette-resident-vulkan-float32.glsl',
-  '../dither-point-vulkan-float32.glsl',
+  '../dither-map-vulkan-float32.glsl',
   '../palette-resident-vulkan-8bit.glsl',
   '../palette-ward-vulkan-float32-resident.glsl',
   '../palette-heckbert-vulkan-8bit.glsl',
@@ -71,6 +71,7 @@ vulkan_stages = [
 ]
 if have_vulkan
   vulkan_chunks = [vulkan_builder_prefix] + vulkan_policies + vulkan_stages
+  vulkan_chunks += ['../dither-point-vulkan-float32.glsl']
   foreach consumer : vulkan_consumers
     vulkan_chunks += consumer
   endforeach

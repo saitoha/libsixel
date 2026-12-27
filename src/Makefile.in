@@ -2203,7 +2203,7 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/filter-colors-vulkan-float32.glsl \
     $(srcdir)/palette-kmeans-vulkan-float32-staged.glsl \
     $(srcdir)/palette-resident-vulkan-float32.glsl \
-    $(srcdir)/dither-point-vulkan-float32.glsl \
+    $(srcdir)/dither-map-vulkan-float32.glsl \
     $(srcdir)/palette-resident-vulkan-8bit.glsl \
     $(srcdir)/palette-ward-vulkan-float32-resident.glsl \
     $(srcdir)/palette-heckbert-vulkan-8bit.glsl \
@@ -2215,6 +2215,7 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-lookup.glsl
 
 SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
+    $(srcdir)/dither-point-vulkan-float32.glsl \
     $(srcdir)/lookup-builder-vulkan-8bit-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-body.glsl \

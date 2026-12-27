@@ -178,7 +178,7 @@ At zero, a post-lookup keep is no farther from this sample under the helper's RG
 
 ### Byte-weighted selection
 
-A threshold compares colors only. It ignores that an isolated pixel costs far more output than one extending a neighboring SIXEL cell, since the writer must select its color and skip the columns between. The experimental `byte_weight=N` (`:WN`) replaces the post-lookup keep decision in every error-diffusion dither, on the CPU and on Metal. For each pixel it minimizes
+A threshold compares colors only. It ignores that an isolated pixel costs far more output than one extending a neighboring SIXEL cell, since the writer must select its color and skip the columns between. The experimental `byte_weight=N` (`:WN`) replaces the post-lookup keep decision in every error-diffusion dither on CPU, Metal and Vulkan FP32. For each pixel it minimizes
 
 `distance² + N × scale × estimated bytes`
 
@@ -186,7 +186,7 @@ over the retained color and the palette candidates, where the distance is Euclid
 
 Float32 dithers use the same rule and the same unit, so N means the same at both precisions. They convert the corrected sample from the working space to gamma output RGB without rounding or clipping it, and compare it with emitted palette colors there. The lookup policy still searches in the working space, and the error of the winner is taken and diffused there.
 
-| Candidate | CPU bytes | Metal bytes |
+| Candidate | CPU bytes | Metal and Vulkan FP32 bytes |
 | --- | ---: | ---: |
 | Keep the retained color | 0 | 0 |
 | A color already painted in the same column of this six-row band | 0.3 | 0.3 |
@@ -200,7 +200,9 @@ The dither diffuses the error of the winner, kept or painted. Small differences 
 
 The estimates describe typical output and never affect its validity. The history still records what was painted. `delta:error=skip` stops diffusion from kept pixels and with it the preservation of local means. A runtime threshold limit of 0 suspends the weight, so an idle caller still gets an exact refinement.
 
-The threshold decides first: a pixel within it is kept before any cost is weighed. Refresh and residual masks lower that threshold as usual, so all of them combine with the weight. Every lookup policy works as the source of new colors, at different speeds. When the lookup resolves from `auto`, Metal uses [`certlut`](../palette-application/lookup-policy/certlut.md) in place of `ordered`. Both are exact there, and single queries are several times faster. A named lookup is never replaced.
+The threshold decides first: a pixel within it is kept before any cost is weighed. Refresh and residual masks lower that threshold as usual, so all of them combine with the weight. Every lookup policy works as the source of new colors, at different speeds. For weighted diffusion with `auto`, Metal and Vulkan FP32 select [`certlut`](../palette-application/lookup-policy/certlut.md) for exact single queries. Unweighted Vulkan FP32 uses the VP-tree. The Metal exception for an explicit blockcull lookup is listed below.
+
+Vulkan FP32 supports the band scan under `force` and `offload` on the same opaque native delta route as unweighted diffusion. A lane scans up to 128 columns with a 16-column warm-up. The kernel compares error in gamma RGB byte units and propagates residuals in the selected working space. It reads the normal lookup table, honors the refresh threshold before charging for paint and writes shared index and omission planes. Use `SIXEL_TRACE_TOPIC=palette_resident` to check for `backend=vulkan|precision=float32|dither=cost`.
 
 The weight is independent of the other options. Where nothing can use it, the output equals that of the same options without it, and no error is reported:
 
@@ -209,10 +211,10 @@ The weight is independent of the other options. Where nothing can use it, the ou
 | `none`, `a_dither`, `x_dither`, `bluenoise` | These dithers carry no error, so nothing would ever repay a kept pixel. |
 | High color | It has no shared palette and retains no plane. |
 | Progressive repair | Its passes exist to approach the exact image. |
-| A forced Vulkan or WebGPU device | Those dithers have no byte cost. The automatic GPU policy uses the CPU there instead and keeps the weight. |
+| A forced Vulkan RGB8 or WebGPU device | Those dithers have no byte cost. The automatic GPU policy uses the CPU there instead and keeps the weight. |
 | RGB8 on a Metal device whose lookup answers only whole tiles | The cost kernel asks for one color at a time. For float32 it uses the ordered search instead, which finds the same colors. |
 
-The two scans differ, so their output differs. The CPU follows image rows. Metal follows the columns of each SIXEL band, as described for the [GPU component](../palette-application/dithering/lso2-gpu.md#byte-weighted-delta-on-metal). On two 1080p film scenes at `W65`, Metal output was 9–14% larger than CPU output, with equal or higher measured quality and weaker horizontal streaks.
+The two scans differ, so their output differs. The CPU follows image rows. Metal and Vulkan FP32 follow the columns of each SIXEL band, as described for the [GPU component](../palette-application/dithering/lso2-gpu.md#byte-weighted-delta-on-metal-and-vulkan). On two 1080p film scenes at `W65`, Metal output was 9–14% larger than CPU output, with equal or higher measured quality and weaker horizontal streaks.
 
 ### Dither samples and kept-pixel error
 
@@ -1038,6 +1040,10 @@ The IDs below map to existing assertions. A representative fixture establishes i
 | DC-81 | Metal byte weight serves every native working space | [tests/delta/comparison/0100_byte_weight_float32_spaces_metal.t](../../../tests/delta/comparison/0100_byte_weight_float32_spaces_metal.t) |
 | DC-82 | byte weight keeps the exact automatic lookup on the CPU | [tests/delta/comparison/0101_byte_weight_auto_lookup.t](../../../tests/delta/comparison/0101_byte_weight_auto_lookup.t) |
 | DC-83 | Metal byte weight resolves the automatic lookup to certlut | [tests/delta/comparison/0102_byte_weight_auto_lookup_metal.t](../../../tests/delta/comparison/0102_byte_weight_auto_lookup_metal.t) |
+| DC-84 | Vulkan FP32 byte weight reduces the encoded update size and preserves block means across diffusion methods. | [tests/delta/comparison/0103_byte_weight_float32_diffusions_vulkan.t](../../../tests/delta/comparison/0103_byte_weight_float32_diffusions_vulkan.t) |
+| DC-85 | Vulkan FP32 byte weight reduces the encoded update size and preserves block means across lookup policies. | [tests/delta/comparison/0104_byte_weight_float32_lookups_vulkan.t](../../../tests/delta/comparison/0104_byte_weight_float32_lookups_vulkan.t) |
+| DC-86 | Vulkan FP32 byte weight reduces the encoded update size and preserves block means across working spaces. | [tests/delta/comparison/0105_byte_weight_float32_spaces_vulkan.t](../../../tests/delta/comparison/0105_byte_weight_float32_spaces_vulkan.t) |
+| DC-87 | Vulkan FP32 selects certlut for automatic weighted diffusion and matches the named policy. | [tests/delta/comparison/0106_byte_weight_float32_auto_vulkan.t](../../../tests/delta/comparison/0106_byte_weight_float32_auto_vulkan.t) |
 | DC-67 | Short and environment routes bind the byte weight and produce identical nonempty output. | [tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t](../../../tests/cli/output-options/0030_update_delta_byte_weight_image_regression.t) |
 | DC-68 | Short and environment routes bind query comparison and produce identical nonempty output. | [tests/cli/output-options/0025_update_delta_compare_image_regression.t](../../../tests/cli/output-options/0025_update_delta_compare_image_regression.t) |
 

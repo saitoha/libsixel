@@ -14401,7 +14401,11 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	palette/kmeans/0196_vulkan_float32_resident_ward.t \
 	palette/kmeans/0197_vulkan_float32_resident_soft_cover.t \
 	palette/kmeans/0198_vulkan_float32_resident_restarts.t \
-	palette/kmeans/0199_vulkan_float32_resident_body.t
+	palette/kmeans/0199_vulkan_float32_resident_body.t \
+	delta/comparison/0103_byte_weight_float32_diffusions_vulkan.t \
+	delta/comparison/0104_byte_weight_float32_lookups_vulkan.t \
+	delta/comparison/0105_byte_weight_float32_spaces_vulkan.t \
+	delta/comparison/0106_byte_weight_float32_auto_vulkan.t
 
 # Each batch contains at most 16 numbered cases in one test directory with
 # the same includes and forward declarations. Register cases with file-local

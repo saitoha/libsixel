@@ -15,9 +15,9 @@ img2sixel --gpu-policy=auto --precision-policy=8bit \
 
 When the encoder admits a GPU, the dither keeps `method_for_diffuse` as `lso2` and marks the frame's diffusion as running on the GPU; the trace reports `diffuse=lso2` with `diffuse_on_gpu=1`.
 
-The RGB8 component requires a GPU device of the build's backend (Metal, Vulkan or WebGPU), gamma RGB8 source storage, and the indexed output component path. The Metal FP32 component accepts opaque gamma RGBFLOAT32 and a native FP32 palette with explicit GPU offload or force, including [FHEDT](../lookup-policy/fhedt.md#guarantee). A GPU policy of `off`, unavailable device, or incompatible lookup returns an error before output rather than substituting another dither. The GPU `auto` small-image cutoff cannot select CPU because this component has no CPU capability.
+The RGB8 component requires a GPU device of the build's backend (Metal, Vulkan or WebGPU), gamma RGB8 source storage, and the indexed output component path. The Metal and Vulkan FP32 components accept opaque gamma RGBFLOAT32 and a native FP32 palette with explicit GPU offload or force, including [FHEDT](../lookup-policy/fhedt.md#guarantee). A GPU policy of `off`, unavailable device, or incompatible lookup returns an error before output rather than substituting another dither. The GPU `auto` small-image cutoff cannot select CPU because this component has no CPU capability.
 
-All named GPU lookup policies accept this method's fractional corrected queries under their [declared search semantics](../lookup-policy/README.md). Lookup `auto` selects `ordered`, or `certlut` for the [byte weight](#byte-weighted-delta-on-metal); approximate lookup remains approximate, and FHEDT retains its GPU setting restrictions. Explicit byte-only injected providers are rejected. Fractional code-value queries in `[0,255]^3` do not imply float32 image support. RGB8 residuals use the actual emitted RGB8 colors, and the reserved transparency slot is excluded. Metal FP32 derives residuals from the FP32 palette and uses byte units only when selecting coefficient rows.
+All named GPU lookup policies accept this method's fractional corrected queries under their [declared search semantics](../lookup-policy/README.md). Lookup `auto` selects `ordered` on Metal and `vptree` on Vulkan FP32. Both FP32 paths use `certlut` for [byte-weighted diffusion](#byte-weighted-delta-on-metal-and-vulkan). Approximate lookup remains approximate, and FHEDT retains its GPU setting restrictions. Explicit byte-only injected providers are rejected. Fractional code-value queries in `[0,255]^3` do not imply float32 image support. RGB8 residuals use the actual emitted RGB8 colors, and the reserved transparency slot is excluded. Metal FP32 derives residuals from the FP32 palette and uses byte units only when selecting coefficient rows.
 
 ## Spatial update and coefficients
 
@@ -47,7 +47,7 @@ The optional deferred facet splits the same algorithm into a history-free solve 
 
 A completed solution owns its source-derived state, frozen wire palette and geometry. Solve drains and releases the lookup lease before returning, so a ready solution does not obstruct another job sharing that lookup plan. Its prepared facet survives release or reconfiguration of the outer PaletteApply object. The plan remains exclusive until the last solution reference is released. Argument rejection before execution leaves it ready; execution, including cancellation, consumes it once. PaletteApply seals a failed resolve without publishing rows. [Animation threading](../../../threading/animation.md) owns admission, bounded handoffs and ordered disposal; direct encoder calls retain synchronous application.
 
-## Byte-weighted delta on Metal
+## Byte-weighted delta on Metal and Vulkan
 
 [Byte-weighted selection](../../output/delta-encoding.md#byte-weighted-selection) needs kept residuals to accumulate until one pixel pays for an update. The phased solver moves an error only a few pixels, so Metal RGB8 uses a separate kernel, [`src/dither-cost-metal-8bit.metal`](../../../../src/dither-cost-metal-8bit.metal), when the weight is active. All error diffusions share it.
 
@@ -58,6 +58,8 @@ Before its own columns, a thread runs the 16 preceding ones to develop residuals
 Every choice reads the retained plane. The plan therefore exposes no deferred facet, and playback solves the frame in the stage that owns history.
 
 Metal float32 has its own kernel with the same scan, [`src/dither-cost-metal-float32.metal`](../../../../src/dither-cost-metal-float32.metal). It replaces both the phased solver and the comparison pass of the retained route, and writes the same index and skip planes. The kernel converts each corrected sample to gamma output RGB to weigh colors, while the residual stays in the working space. Its sample limiter and deadzone are those of the float32 solvers. In a native working space, FHEDT receives a query outside its grid as the nearest point of the grid, since an exhaustive search would stall the neighboring threads. An active weight also cancels the solve ahead of the stage that owns history.
+
+Vulkan FP32 implements the same scan in [`cost_frame`](../../../../src/filter-colors-vulkan-float32.glsl) and shares the lookup builder with ordinary mapping. It reads the retained plane and writes the index and omission planes in the same submission. The [delta tests](../../output/delta-encoding.md#test-coverage) cover named spaces, diffusion kernels and lookup selection.
 
 ## Test coverage
 

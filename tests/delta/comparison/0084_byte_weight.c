@@ -9,6 +9,7 @@
 #include "src/dither.h"
 #include "src/encoder.h"
 #include "src/gpu-palette.h"
+#include "src/filter-colors-vulkan-float32.h"
 
 #define BW_WIDTH   96
 #define BW_HEIGHT  72
@@ -376,8 +377,14 @@ test_delta_compare_0084(int argc, char **argv)
 
     BW_REQUIRE(argc >= 2);
     gpu = argc >= 3 && strcmp(argv[2], "metal") == 0 ? "force" : "off";
-    if (strcmp(gpu, "force") == 0 && !bw_metal()) {
+    if (strcmp(gpu, "force") == 0 && !bw_metal()) return 77;
+    if (argc >= 3 && strcmp(argv[2], "vulkan") == 0) {
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+        if (!sixel_vulkan_float32_delta_available()) return 77;
+        gpu = "force";
+#else
         return 77;
+#endif
     }
     if (strcmp(argv[1], "size") == 0) {
         BW_REQUIRE(bw_encode("delta", "off", -1, &plain, bytes,
@@ -456,8 +463,15 @@ test_delta_compare_0084(int argc, char **argv)
             BW_REQUIRE(bw_effective(gpu, "lso2", "auto", "float32",
                 "oklab") == 0);
         }
+    } else if (strcmp(argv[1], "float32-auto") == 0) {
+        /* Only the weighted scan overrides automatic native lookup. */
+        BW_REQUIRE(bw_encode_with("delta:W65", gpu, "lso2", "auto",
+            "float32", "oklab", -1, &plain, bytes, shown[0]) == 0);
+        BW_REQUIRE(bw_encode_with("delta:W65", gpu, "lso2", "certlut",
+            "float32", "oklab", -1, &weighted, bytes + 1, shown[1]) == 0);
+        BW_REQUIRE(plain.size != 0 && plain.size == weighted.size &&
+            memcmp(plain.data, weighted.data, plain.size) == 0);
     } else if (strcmp(argv[1], "float32-diffusions") == 0) {
-        /* Forced Metal wants a named lookup for float32 samples. */
         for (n = 0u; n < sizeof(diffusions) / sizeof(*diffusions); ++n) {
             BW_REQUIRE(bw_effective(gpu, diffusions[n], "ordered", "float32",
                 NULL) == 0);

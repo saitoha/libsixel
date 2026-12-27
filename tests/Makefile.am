@@ -10526,4 +10526,8 @@ EXTRA_DIST += palette/heckbert/0173_vulkan_float32_oklab_sse.t \
     palette/kmeans/0196_vulkan_float32_resident_ward.t \
     palette/kmeans/0197_vulkan_float32_resident_soft_cover.t \
     palette/kmeans/0198_vulkan_float32_resident_restarts.t \
-    palette/kmeans/0199_vulkan_float32_resident_body.t
+    palette/kmeans/0199_vulkan_float32_resident_body.t \
+    delta/comparison/0103_byte_weight_float32_diffusions_vulkan.t \
+    delta/comparison/0104_byte_weight_float32_lookups_vulkan.t \
+    delta/comparison/0105_byte_weight_float32_spaces_vulkan.t \
+    delta/comparison/0106_byte_weight_float32_auto_vulkan.t

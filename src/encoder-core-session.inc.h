@@ -839,7 +839,6 @@ sixel_encode_indexed_session(sixel_legacy_encode_request_t const *request)
             !output->ormode && !dither->bodyonly &&
             !dither->icc_workspace && !dither->pipeline_transparent_mask &&
             (dither->keycolor < 0 || dither->keycolor_reserved) &&
-            !dither->pipeline_6delta_byte_weight &&
             sixel_gpu_palette_supports_rgbf32(dither->lut_policy,
                 dither->method_for_diffuse) &&
             (saved_gpu_policy == SIXEL_GPU_POLICY_FORCE ||

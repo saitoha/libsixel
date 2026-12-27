@@ -1,7 +1,4 @@
-#version 450
-/* SPDX-License-Identifier: MIT
- * vulkan-stages: map_none map_a_dither map_x_dither map_bluenoise diffuse build_lookup build_edt build_packed
- */
+/* SPDX-License-Identifier: MIT */
 /* Accel: PALETTE-MAP vulkan-fp32 */
 /* Accel: LOOKUP-NONE vulkan-fp32 */
 /* Accel: DITHER-BLUENOISE vulkan-fp32 */
@@ -9,11 +6,29 @@
 /* Accel: DITHER-A-DITHER vulkan-fp32 */
 /* Accel: DITHER-X-DITHER vulkan-fp32 */
 
+/* The byte-cost kernel borrows the point lookup and tap arithmetic.
+ * Only the three additional descriptors need remapping in that pipeline. */
+#ifdef COST_FRAME
+#define pixels src
+#define palette entry
+#define indexes mapped
+#define colors mapColors
+#define width mapWidth
+#define POINT_PARAMS_SLOT 9
+#define POINT_LOOKUP_SLOT 10
+#define POINT_TAPS_SLOT 11
+#else
+#define POINT_PARAMS_SLOT 2
+#define POINT_LOOKUP_SLOT 5
+#define POINT_TAPS_SLOT 6
 layout(local_size_x = 128) in;
 /* Scalar arrays preserve the caller's packed three-float stride in std430. */
 layout(std430, binding = 0) readonly buffer Pixels { float pixels[]; };
 layout(std430, binding = 1) readonly buffer Palette { float palette[]; };
-layout(std430, binding = 2) readonly buffer Params {
+layout(std430, binding = 3) buffer Result { uint indexes[]; };
+layout(push_constant) uniform Pass { uint step; };
+#endif
+layout(std430, binding = POINT_PARAMS_SLOT) readonly buffer PointParams {
     uint count, colors, width;
     float strength;
     uint policy, edge, refine, dist2;
@@ -22,7 +37,6 @@ layout(std430, binding = 2) readonly buffer Params {
     uint luma, keyColor, queries;
     uint omissions[];
 };
-layout(std430, binding = 3) buffer Result { uint indexes[]; };
 
 uint position()
 {
@@ -42,8 +56,7 @@ uint position()
 /* Accel: LOOKUP-EYTZINGER vulkan-fp32 */
 /* Accel: LOOKUP-VPTREE vulkan-fp32 */
 /* Accel: LOOKUP-RBC vulkan-fp32 */
-layout(std430, binding = 5) buffer Lookup { uint table[]; };
-layout(push_constant) uniform Pass { uint step; };
+layout(std430, binding = POINT_LOOKUP_SLOT) buffer Lookup { uint table[]; };
 const uint plain = 4u, certified = 5u, edt = 6u, heap = 7u, vp = 8u;
 const uint cover = 9u, walk = 11u, blocks = 12u, ordered = 14u;
 /* On the unit cube this exceeds the accumulated FP32 rounding error of
@@ -680,7 +693,7 @@ void map_bluenoise()
 /* Accel: DITHER-SIERRA2 vulkan-fp32 */
 /* Accel: DITHER-SIERRA3 vulkan-fp32 */
 /* Accel: DITHER-LSO2 vulkan-fp32 */
-layout(std430, binding = 6) readonly buffer Diffusion {
+layout(std430, binding = POINT_TAPS_SLOT) readonly buffer Diffusion {
     uint taps, serpentine, clampPolicy, lso;
     float margin, deadzone2, perturb;
     uint seed;
@@ -741,6 +754,42 @@ vec3 corrected(vec3 source, vec3 incoming)
     return result;
 }
 
+#ifdef COST_FRAME
+uint costLookup(vec3 q)
+{
+    if (policy == edt && edtInside(q)) return edtQuery(q);
+    float best = infinity;
+    uint choice = colors;
+    uint mask[8];
+    candidates(unitPoint(q), mask);
+    for (uint w = 0u; w*32u < colors; ++w) {
+        uint bits = mask[w];
+        while (bits != 0u) {
+            uint j = 32u*w + uint(findLSB(bits));
+            bits &= bits-1u;
+            if (j >= colors) continue;
+            float d = norm2((q-colorAt(j))*metric());
+            if (d < best) {
+                best = d;
+                choice = j;
+            }
+        }
+    }
+    return choice;
+}
+
+void spread(vec3 error, int x, uint y, int row, int rows, int direction)
+{
+    for (uint k = 0; k < taps; ++k) {
+        /* The band scan uses compact two-column LSO2 displacements. */
+        int target = row + direction * (lso != 0u && k == 1u ? 2 : dx[k]);
+        int col = lso != 0u && k == 5u ? 2 : dy[k];
+        if (col == 0 && (target < 0 || target >= rows)) col = 1;
+        target = clamp(target,0,rows-1);
+        carry[(x+col)%3*6+target] += error * tapWeight(k,uint(x),y,error);
+    }
+}
+#else
 void diffuse()
 {
     uint id = position();
@@ -827,3 +876,4 @@ void diffuse()
         else b[p + c] = e[c];
     }
 }
+#endif

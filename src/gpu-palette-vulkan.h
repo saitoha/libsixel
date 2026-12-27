@@ -27,7 +27,8 @@ typedef struct sixel_gpu_vulkan_builders {
 typedef struct sixel_vk_keep_plan {
     sixel_palette_apply_run_request_t const *run;
     sixel_wire_palette_view_t const *wire;
-    int space, compare_query, recorded;
+    sixel_vk_buffer_t const *params, *lookup, *diffusion;
+    int space, compare_query, recorded, cost, history;
 } sixel_vk_keep_plan_t;
 
 SIXEL_INTERNAL_API SIXELSTATUS

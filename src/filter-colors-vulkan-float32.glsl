@@ -1,6 +1,7 @@
 #version 450
 /* SPDX-License-Identifier: MIT
- * vulkan-stages: convert_colors refresh_activity keep_frame
+ * vulkan-stages: convert_colors refresh_activity keep_frame cost_frame
+ * vulkan-companion: dither-point-vulkan-float32.glsl
  */
 #extension GL_EXT_shader_8bit_storage : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int8 : require
@@ -249,6 +250,7 @@ layout(std430, binding = 3) readonly buffer Schedule {
     uint stride, origin, threshold, tiled;
     uint colors, lumaWeight, queryOffset, compareQuery;
     float chromaWeight;
+    uint byteWeight, diffuseKept, segments;
     uint activity[128];
     uint8_t levels[4096];
     uint8_t wire[768];
@@ -279,6 +281,14 @@ uint limit_at(uint x, uint y, dvec3 gap)
 dvec3 work_code(uvec3 code)
 {
     return forward_color(dvec3(decode[code.x],decode[code.y],decode[code.z]));
+}
+
+/* A binary32 reciprocal multiply can round 107/255 one ULP above
+ * the CPU quotient. That is enough to cross the four-code refresh
+ * threshold. Divide in binary64 before rounding once to binary32. */
+vec3 unitBytes(uvec3 code)
+{
+    return vec3(dvec3(code)/255.0LF);
 }
 
 void keep_frame()
@@ -327,7 +337,7 @@ void keep_frame()
         dvec3 v = to_linear(q);
         gamma = dvec3(encode(v.x),encode(v.y),encode(v.z));
     }
-    dvec3 gap = gamma - dvec3(vec3(old)/255.0);
+    dvec3 gap = gamma - dvec3(unitBytes(old));
     uint limit = limit_at(x,y,gap);
     if (all(lessThanEqual(abs(gap), dvec3(double(limit)/255.0LF)))) {
         skip[i] = uint8_t(any(notEqual(gap,dvec3(0))) ? 3 : 1);
@@ -335,7 +345,7 @@ void keep_frame()
     }
     /* Keep on a distance tie. A named workspace requires agreement
      * in both the emitted colors and the original working geometry. */
-    dvec3 diff = gamma - dvec3(vec3(paint)/255.0);
+    dvec3 diff = gamma - dvec3(unitBytes(paint));
     if (dot(gap,gap) > dot(diff,diff)) return;
     if (space != 0u) {
         gap = q - work_code(old);
@@ -343,4 +353,152 @@ void keep_frame()
         if (dot(gap,gap) > dot(diff,diff)) return;
     }
     skip[i] = uint8_t(1);
+}
+
+/* One lane owns a staggered segment of a SIXEL band. Walk its columns
+ * alternately down and up so a painted register can be reused locally.
+ * Warm-up columns establish carry without writing another lane's pixels. */
+#define COST_FRAME
+#define luma mapLuma
+/* Private to the invocation, shared by the scan and its tap loop. */
+vec3 carry[18];
+uint costLookup(vec3 q);
+vec3 corrected(vec3 source, vec3 incoming);
+void spread(vec3 error, int x, uint y, int row, int rows, int direction);
+
+vec3 costGamma(vec3 q)
+{
+    if (space == 0u) return q;
+    vec3 v = vec3(to_linear(dvec3(q)));
+    vec3 a = abs(v);
+    return sign(v)*mix(1.055*pow(a,vec3(1.0/2.4))-0.055,
+                       12.92*a, lessThanEqual(a,vec3(0.0031308)));
+}
+
+vec3 targetAt(uint i)
+{
+    return vec3(src[i*3u],src[i*3u+1u],src[i*3u+2u]);
+}
+
+vec3 painted(uint index)
+{
+    uint j = 3u*index;
+    return vec3(wire[j],wire[j+1u],wire[j+2u]);
+}
+
+/* Price in squared RGB byte units. Green variance lets textured 8x6
+ * blocks tolerate more error while smooth areas keep the base weight. */
+float price(int x, uint top, int rows)
+{
+    int end = min(x+8,int(width));
+    float sum = 0.0, squares = 0.0;
+    for (int r = 0; r < rows; ++r)
+        for (int j = x; j < end; ++j) {
+            float v = 255.0*costGamma(targetAt((top+uint(r))*width+uint(j))).y;
+            sum += v;
+            squares += v*v;
+        }
+    float n = float(rows*(end-x)), mean = sum/n;
+    return float(byteWeight)*clamp(1.0+(squares/n-mean*mean)/25.0,1.0,24.0);
+}
+
+void cost_frame()
+{
+    uint lane = index1d(), band = lane/segments, top = band*6u;
+    if (top >= height) return;
+    int rows = min(6,int(height-top));
+    int start = int(lane%segments)*128 - int((band*5u)%16u)*8;
+    int end = min(start+128,int(width));
+    start = max(0,start);
+    if (start >= end) return;
+
+    uint recent[8];
+    int last[8];
+    for (int k = 0; k < 18; ++k) carry[k] = vec3(0);
+    for (int k = 0; k < 8; ++k) {
+        recent[k] = 0u;
+        last[k] = -1024;
+    }
+    float unit = 0.0;
+    for (int x = max(0,start-16); x < end; ++x) {
+        int base = (x%3)*6, direction = (x&1) != 0 ? -1 : 1;
+        if (x%8 == 0) unit = price(x,top,rows);
+        for (int r = 0; r < rows; ++r) {
+            int row = direction > 0 ? r : rows-1-r;
+            uint y = top+uint(row), i = y*width+uint(x);
+            vec3 q = corrected(targetAt(i),carry[base+row]);
+            vec3 rgb8 = 255.0*costGamma(q);
+            if (any(isinf(rgb8)) || any(isnan(rgb8))) {
+                atomicOr(mapped[width*height],1u);
+                return;
+            }
+            uint pos = origin + y*stride + uint(x);
+            bool keep = stride != 0u && uint(valid[pos]) != 0u;
+            bool held = false, exact = false;
+            uvec3 old = uvec3(0);
+            float best = uintBitsToFloat(0x7f800000u);
+            if (keep) {
+                uint j = pos*3u;
+                old = uvec3(history[j],history[j+1u],history[j+2u]);
+                vec3 gap = abs(rgb8-vec3(old));
+                best = dot(gap,gap);
+                exact = all(lessThan(gap,vec3(0.5)));
+                uint limit = limit_at(uint(x),y,dvec3(rgb8-vec3(old))/255.0LF);
+                held = all(lessThanEqual(gap,vec3(limit)));
+            }
+            /* Compare keep, recent colors and a fresh lookup in that
+             * order. Strict comparisons preserve the cheaper tie. */
+            uint index = 0u;
+            int slot = 0;
+            if (!held && best > 0.3*unit) {
+                for (int k = 0; k < 8; ++k) {
+                    int age = x-last[k];
+                    if (age > 6) continue;
+                    vec3 gap = rgb8-painted(recent[k]);
+                    float d = dot(gap,gap) + unit *
+                        (age == 0 ? 0.3 : age == 1 ? 1.0 : 3.0);
+                    if (d < best) {
+                        best = d;
+                        index = recent[k];
+                        slot = k;
+                        keep = false;
+                    }
+                }
+                if (best > 5.0*unit) {
+                    uint fresh = costLookup(q);
+                    if (fresh >= colors) {
+                        atomicOr(mapped[width*height],1u);
+                        return;
+                    }
+                    vec3 gap = rgb8-painted(fresh);
+                    if (dot(gap,gap)+5.0*unit < best) {
+                        keep = false;
+                        index = fresh;
+                        slot = 0;
+                        for (int k = 0; k < 8; ++k) {
+                            if (recent[k] == fresh && last[k] >= 0) {
+                                slot = k;
+                                break;
+                            }
+                            if (last[k] < last[slot]) slot = k;
+                        }
+                    }
+                }
+            }
+            if (!keep) {
+                recent[slot] = index;
+                last[slot] = x;
+            }
+            if (x >= start) {
+                outputIndex[i] = uint8_t(index);
+                skip[i] = uint8_t(!keep ? 0 : exact ? 1 : 3);
+            }
+            if (keep && diffuseKept == 0u) continue;
+            uint j = 3u*index;
+            vec3 chosen = !keep ? vec3(entry[j],entry[j+1u],entry[j+2u]) :
+                space == 0u ? unitBytes(old) : vec3(work_code(old));
+            spread(q-chosen,x,y,row,rows,direction);
+        }
+        for (int r = 0; r < 6; ++r) carry[base+r] = vec3(0);
+    }
 }

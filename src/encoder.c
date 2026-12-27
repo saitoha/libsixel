@@ -126,6 +126,7 @@
 #include "palette-kmeans.h"
 #include "encoder-body-device.h"
 #include "palette-resident.h"
+#include "filter-colors-vulkan-float32.h"
 #include "palette-kmedoids.h"
 #include "palette-plan.h"
 #include "sample-stream.h"
@@ -1416,8 +1417,9 @@ sixel_encoder_vulkan_fp32_apply(sixel_encoder_t const *encoder)
         encoder->prefer_float32 && !encoder->gamut_mapper &&
         !encoder->working_icc && !encoder->clustering_icc &&
         !encoder->output_icc && (!encoder->sixdelta_enabled ||
-            (encoder->playback_attached && !encoder->residual_enabled &&
-             encoder->palette_type != SIXEL_PALETTETYPE_HLS)) &&
+            (!encoder->residual_enabled &&
+             encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
+             sixel_vulkan_float32_delta_available())) &&
         encoder->output_color_definition == SIXEL_PALETTE_OUTPUT_LEGACY &&
         encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
         sixel_gpu_palette_supports_rgbf32(encoder->lut_policy,
@@ -1484,9 +1486,8 @@ sixel_encoder_gpu_apply_policy(sixel_encoder_t const *encoder, int native)
             ? SIXEL_GPU_POLICY_OFFLOAD : SIXEL_GPU_POLICY_OFF;
     }
     if (native && sixel_encoder_native_delta_cpu_lookup(encoder)) {
-        /* Retained GPU application expects gamma sRGB coordinates. The
-         * native CPU path compares wire colors and restores the retained
-         * samples in the requested working space. */
+        /* For unsupported GPU combinations, compare wire colors on the
+         * CPU and restore retained samples in the working space. */
         return SIXEL_GPU_POLICY_OFF;
     }
     return encoder->gpu_policy;
@@ -1535,8 +1536,8 @@ static int
 sixel_encoder_gpu_diffusion_eligible(sixel_encoder_t const *encoder,
                                     int method)
 {
-    /* Among GPU components only Metal charges the byte cost. Otherwise the
-     * CPU serves it, unless FORCE asks for the GPU, which then ignores it. */
+    /* This planner covers byte pixels. Only Metal charges their byte cost.
+     * Native FP32 is admitted separately by the indexed session. */
     if (sixel_encoder_byte_weight_active(encoder, method) &&
             encoder->gpu_policy != SIXEL_GPU_POLICY_FORCE &&
             !sixel_encoder_byte_weight_on_gpu()) {
@@ -10307,7 +10308,7 @@ sixel_encoder_native_delta(sixel_encoder_t const *encoder)
             encoder->macro_number >= 0 || encoder->output_is_png) {
         return 0;
     }
-    /* GPU diffusion components solve in the RGB8 gamma space only. */
+    /* The byte diffusion planner cannot preserve a native palette. */
     if (sixel_encoder_diffuse_on_gpu(encoder)) {
         return 0;
     }
