@@ -11,7 +11,7 @@ test "$status" != 77 || {
     printf '\n%s\n' 'ok 1 - RGB handoff # SKIP mapped Vulkan VRAM unavailable'
     exit 0
 }
-printf '%s\n' "$trace"
+printf '%s\n' "$trace" >&2
 test "$status" = 0 || {
     printf '\n%s\n' 'not ok 1 - RGB handoff matches decoded delta canvas'
     exit 0
