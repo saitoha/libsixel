@@ -116,4 +116,6 @@ sixel_gpu_vulkan_lookup_pack(uint32_t *out, int policy, float const *palette,
     vk_site_tree(out, palette, sites, colors, 1,
         policy == SIXEL_LUT_POLICY_VPTREE);
 }
+#else
+typedef int lookup_vulkan_float32_disabled;
 #endif

@@ -731,7 +731,7 @@ sixel_encoder_frame_pipeline_run_deferred(
          (!encoder->sixdelta_enabled &&
           encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE &&
           encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
-          sixel_encoding_planner_metal_kmeans_point(encoder->lut_policy,
+          sixel_encoding_planner_resident_kmeans_point(encoder->lut_policy,
               encoder->method_for_diffuse))) &&
         encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
         encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&

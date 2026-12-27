@@ -68,6 +68,7 @@
 #include "palette-common-merge.h"
 #include "palette-common-snap.h"
 #include "palette-heckbert.h"
+#include "palette-resident.h"
 #if defined(HAVE_METAL)
 #include "palette-heckbert-metal-float32.h"
 #include "gpu-palette.h"
@@ -343,13 +344,17 @@ sixel_palette_replace_heckbert_native(sixel_palette_t *palette,
     void const *data, unsigned int length, int pixelformat,
     sixel_allocator_t *allocator)
 {
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
     sixel_palette_storage_t *storage;
     sixel_palette_build_context_t const *context;
     sixel_palette_build_attempt_t const *attempt;
     unsigned int colors, distinct, i;
+#if defined(HAVE_METAL)
     void *metal;
     float *entries;
+#else
+    float entries[3 * SIXEL_PALETTE_MAX];
+#endif
     SIXELSTATUS status;
 
     storage = SIXEL_PALETTE_STORAGE(palette);
@@ -358,7 +363,7 @@ sixel_palette_replace_heckbert_native(sixel_palette_t *palette,
     /* For sRGB the caller must admit the staged solver even if it has a
      * native input buffer. Delta uses the reference Heckbert palette. */
     if (attempt == NULL ||
-            (!attempt->metal_heckbert_samples &&
+            (!attempt->gpu_heckbert_samples &&
              (attempt->metal_heckbert_input == NULL ||
               pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32)) ||
             context->force_palette || context->use_reversible ||
@@ -371,6 +376,7 @@ sixel_palette_replace_heckbert_native(sixel_palette_t *palette,
             !attempt->heckbert.cut_sse || !attempt->heckbert.order_sse ||
             attempt->heckbert.weights[0] != 0.0)
         return SIXEL_FALSE;
+#if defined(HAVE_METAL)
     status = sixel_palette_heckbert_metal_native(attempt->metal_heckbert_input,
         data, attempt->metal_heckbert_grid,
         length / (3u * sizeof(float)), pixelformat, storage->requested_colors,
@@ -387,6 +393,20 @@ sixel_palette_replace_heckbert_native(sixel_palette_t *palette,
     storage->entries_float32 = entries;
     storage->entries_float32_size = colors * 3u * sizeof(float);
     storage->metal_entries_float32 = metal;
+#else
+    /* The compact stream includes any solid anchors appended by sampling.
+     * Only the final palette crosses the fence for staged application. */
+    status = sixel_palette_heckbert_vulkan_native(data,
+        length / (3u * sizeof(float)), pixelformat, storage->requested_colors,
+        context->method_for_rep != SIXEL_REP_AVERAGE_PIXELS,
+        entries, &colors, &distinct);
+    if (status != SIXEL_OK) return status;
+    status = sixel_palette_resize(palette, colors, 3, allocator);
+    if (status == SIXEL_OK)
+        status = sixel_palette_set_entries_float32(palette, entries, colors,
+            3 * sizeof(float), allocator);
+    if (status != SIXEL_OK) return status;
+#endif
     storage->float_depth = 3 * sizeof(float);
     storage->original_colors = distinct;
     for (i = 0; i < colors * 3u; ++i)

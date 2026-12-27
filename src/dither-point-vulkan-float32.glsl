@@ -1,6 +1,6 @@
 #version 450
 /* SPDX-License-Identifier: MIT
- * vulkan-stages: map_none map_a_dither map_x_dither map_bluenoise diffuse build_lookup build_edt
+ * vulkan-stages: map_none map_a_dither map_x_dither map_bluenoise diffuse build_lookup build_edt build_packed
  */
 /* Accel: PALETTE-MAP vulkan-fp32 */
 /* Accel: LOOKUP-NONE vulkan-fp32 */
@@ -99,6 +99,73 @@ uint pivot(vec3 q, uint stride)
         }
     }
     return best;
+}
+
+/* Resident FS cannot pack the final tree on the host. Construct the same
+ * dense one-based heap in breadth-first order, reusing the two spare
+ * words per site after the actual lookup table. */
+void build_packed()
+{
+    if (position() != 0u) return;
+    if (policy == cover) {
+        uint balls = (colors+15u)/16u;
+        for (uint j = 0u; j < 10u*balls; ++j) table[j] = 0u;
+        for (uint j = 0u; j < balls; ++j)
+            table[10u*j] = (j*colors+colors/2u)/balls;
+        for (uint i = 0u; i < colors; ++i) {
+            float best = infinity;
+            uint target = 0u;
+            for (uint j = 0u; j < 10u*balls; j += 10u) {
+                float d = sqrt(norm2(unitSite(i)-unitSite(table[j])));
+                if (d < best) {
+                    best = d;
+                    target = j;
+                }
+            }
+            table[target+1u] = max(table[target+1u],floatBitsToUint(best));
+            table[target+2u+i/32u] |= 1u << (i%32u);
+        }
+        return;
+    }
+    uint sites = 2u*(colors+1u), intervals = sites+colors;
+    for (uint i = 0u; i < colors; ++i) table[sites+i] = i;
+    table[intervals+1u] = colors;
+    for (uint node = 1u; node <= colors; ++node) {
+        uint range = table[intervals+node];
+        uint start = sites+(range>>16u), n = range&65535u;
+        uint level = 1u << uint(findMSB(n));
+        uint left = n == 1u ? 0u : level/2u-1u+min(n-level+1u,level/2u);
+        uint pivotIndex = table[start+n-1u];
+        if (policy == vp || node == 1u) {
+            uint size = n-uint(policy == vp);
+            for (uint j = 1u; j < size; ++j) {
+                uint id = table[start+j], k = j;
+                float key = policy == vp ?
+                    norm2(unitSite(id)-unitSite(pivotIndex)) : unitSite(id).x;
+                while (k > 0u) {
+                    uint other = table[start+k-1u];
+                    float d = policy == vp ?
+                        norm2(unitSite(other)-unitSite(pivotIndex)) :
+                        unitSite(other).x;
+                    if (d < key || (d == key && other < id)) break;
+                    table[start+k] = other;
+                    --k;
+                }
+                table[start+k] = id;
+            }
+        }
+        if (policy == heap) pivotIndex = table[start+left];
+        float split = policy == heap ? unitSite(pivotIndex).x :
+            (left == 0u ? 0.0 : sqrt(norm2(unitSite(pivotIndex)-
+                unitSite(table[start+left-1u]))));
+        table[2u*node] = pivotIndex;
+        table[2u*node+1u] = floatBitsToUint(split);
+        if (left > 0u)
+            table[intervals+2u*node] = ((start-sites)<<16u)|left;
+        if (n-left > 1u)
+            table[intervals+2u*node+1u] =
+                ((start-sites+left+uint(policy == heap))<<16u)|(n-left-1u);
+    }
 }
 
 void build_lookup()

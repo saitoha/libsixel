@@ -305,4 +305,6 @@ sixel_vulkan_float32_delta(sixel_dither_t *dither,
         image->description.origin_y, run->delta.selection.tiled);
     return status;
 }
+#else
+typedef int filter_colors_vulkan_float32_disabled;
 #endif

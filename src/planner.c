@@ -483,9 +483,10 @@ sixel_encoding_planner_build_dag(sixel_encoding_planner_t *planner,
                                         planner->pipeline_active != 0);
 }
 
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 int
-sixel_encoding_planner_metal_body_eligible(sixel_encoder_t const *encoder,
+sixel_encoding_planner_resident_body_eligible(
+    sixel_encoder_t const *encoder,
     sixel_frame_t *frame, size_t pixels, int multiframe, int delay)
 {
     return !multiframe && delay <= 0 && !encoder->penetrate_multiplexer &&
@@ -497,6 +498,46 @@ sixel_encoding_planner_metal_body_eligible(sixel_encoder_t const *encoder,
         sixel_frame_get_height(frame) <= 2048 && pixels <= 1024u * 1024u;
 }
 
+int
+sixel_encoding_planner_resident_kmeans_point(int lookup, int diffuse)
+{
+    return (lookup == SIXEL_LUT_POLICY_NONE ||
+            lookup == SIXEL_LUT_POLICY_5BIT ||
+            lookup == SIXEL_LUT_POLICY_6BIT ||
+            lookup == SIXEL_LUT_POLICY_GRIDLUT ||
+            lookup == SIXEL_LUT_POLICY_DELAUNAY) &&
+        (diffuse == SIXEL_DIFFUSE_NONE || diffuse == SIXEL_DIFFUSE_A_DITHER ||
+         diffuse == SIXEL_DIFFUSE_X_DITHER ||
+         diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER);
+}
+
+int
+sixel_encoding_planner_resident_float32_eligible(
+    sixel_encoding_planner_t const *planner, sixel_encoder_t const *encoder)
+{
+    int kmeans, diffuse, lookup;
+
+    diffuse = encoder->method_for_diffuse;
+    lookup = encoder->lut_policy;
+    kmeans = encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS;
+    if (planner == NULL || planner->clip_active || planner->scale_active ||
+            planner->working_pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
+            encoder->precision_requested != SIXEL_OPTION_PRECISION_FLOAT32 ||
+            encoder->gpu_policy != SIXEL_GPU_POLICY_FORCE ||
+            (!kmeans &&
+             encoder->quantize_model != SIXEL_QUANTIZE_MODEL_MEDIANCUT) ||
+            (kmeans && !sixel_encoding_planner_resident_kmeans_point(
+                lookup, diffuse)) ||
+            (!kmeans && diffuse != SIXEL_DIFFUSE_FS &&
+             (diffuse != SIXEL_DIFFUSE_NONE ||
+              (lookup != SIXEL_LUT_POLICY_NONE &&
+               lookup != SIXEL_LUT_POLICY_6BIT))))
+        return 0;
+    return 1;
+}
+#endif
+
+#if defined(HAVE_METAL)
 /* Choose the lowest-traffic input edge of the admitted resident interval.
  * Binding the original Metal buffer and copying into shared scratch use
  * the same kernels, one submission and one blocking completion. Spelling
@@ -517,7 +558,7 @@ sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
     upload_bytes = *metal_input != NULL ? 0u : 3u * pixels;
     indexed_bytes = pixels + 3u * (size_t)encoder->reqcolors;
     route = SIXEL_PLANNER_PALETTE_METAL_INDEXED;
-    if (allow_body && sixel_encoding_planner_metal_body_eligible(encoder,
+    if (allow_body && sixel_encoding_planner_resident_body_eligible(encoder,
             frame, pixels, multiframe, delay)) {
         route = SIXEL_PLANNER_PALETTE_METAL_BODY;
     }
@@ -534,40 +575,14 @@ sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
 }
 
 int
-sixel_encoding_planner_metal_kmeans_point(int lookup, int diffuse)
-{
-    return (lookup == SIXEL_LUT_POLICY_NONE ||
-            lookup == SIXEL_LUT_POLICY_5BIT ||
-            lookup == SIXEL_LUT_POLICY_6BIT ||
-            lookup == SIXEL_LUT_POLICY_GRIDLUT ||
-            lookup == SIXEL_LUT_POLICY_DELAUNAY) &&
-        (diffuse == SIXEL_DIFFUSE_NONE || diffuse == SIXEL_DIFFUSE_A_DITHER ||
-         diffuse == SIXEL_DIFFUSE_X_DITHER ||
-         diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER);
-}
-
-int
 sixel_encoding_planner_select_metal_float32_palette(
     sixel_encoding_planner_t *planner, sixel_encoder_t const *encoder)
 {
-    int kmeans, diffuse, lookup;
+    int kmeans;
 
-    diffuse = encoder->method_for_diffuse;
-    lookup = encoder->lut_policy;
-    kmeans = encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS;
-    if (planner == NULL || planner->clip_active || planner->scale_active ||
-            planner->working_pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32 ||
-            encoder->precision_requested != SIXEL_OPTION_PRECISION_FLOAT32 ||
-            encoder->gpu_policy != SIXEL_GPU_POLICY_FORCE ||
-            (!kmeans &&
-             encoder->quantize_model != SIXEL_QUANTIZE_MODEL_MEDIANCUT) ||
-            (kmeans && !sixel_encoding_planner_metal_kmeans_point(
-                lookup, diffuse)) ||
-            (!kmeans && diffuse != SIXEL_DIFFUSE_FS &&
-             (diffuse != SIXEL_DIFFUSE_NONE ||
-              (lookup != SIXEL_LUT_POLICY_NONE &&
-               lookup != SIXEL_LUT_POLICY_6BIT))))
+    if (!sixel_encoding_planner_resident_float32_eligible(planner, encoder))
         return 0;
+    kmeans = encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS;
     sixel_encoding_planner_record_metal_palette(planner,
         kmeans ? SIXEL_PLANNER_PALETTE_METAL_KMEANS_FLOAT32 :
             SIXEL_PLANNER_PALETTE_METAL_HECKBERT_FLOAT32);

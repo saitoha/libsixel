@@ -16,6 +16,9 @@
 #include "dither-policy-bluenoise-cpu-8bit.h"
 #include "bluenoise_64x64.h"
 #include "gpu-compute-vulkan.h"
+#include "palette-resident-vulkan-8bit.h"
+#include "filter-sample.h"
+#include "palette-resident.h"
 #include "gpu-palette-vulkan.h"
 #include "lso2-device-coefficients.h"
 #include "loader-common.h"
@@ -348,7 +351,7 @@ vk_lookup_prepare(vk_lookup_plan_t *plan, vk_point_params_t *p,
     p->luma = 1u;
     if (p->policy == SIXEL_LUT_POLICY_NONE) return SIXEL_OK;
     p->scale = 1.0f / sixel_pixelformat_float_channel_range(format, 1);
-    for (i = 0; i < p->colors * 3u; ++i) {
+    for (i = 0; palette && i < p->colors * 3u; ++i) {
         if (!isfinite(palette[i])) return SIXEL_BAD_INPUT;
         if (i % 3 && p->chroma > 0.0f) {
             if (fabsf(palette[i]) > p->chroma) p->extended = 1;
@@ -434,6 +437,134 @@ vk_lookup_prepare(vk_lookup_plan_t *plan, vk_point_params_t *p,
     }
     return SIXEL_OK;
 }
+
+#if !defined(HAVE_METAL)
+/* Record into the palette producer's submission. Its gate protects these
+ * descriptors until completion. Bind the same lookup and diffusion kernels
+ * as the staged path, taking the final palette count from the device. */
+SIXELSTATUS
+sixel_vk_resident_map(sixel_vk_runtime_t *runtime, VkCommandBuffer cmd,
+    sixel_resident_float32_request_t const *r,
+    sixel_resident_float32_fs_t const *fs,
+    sixel_vk_buffer_t const *pixels, sixel_vk_buffer_t const *palette,
+    sixel_vk_buffer_t const *result, sixel_vk_buffer_t const *mapped,
+    float const *noise)
+{
+    static char const *const entries[] = {
+        "map_none", "map_a_dither", "map_x_dither", "map_bluenoise",
+        "diffuse", "build_lookup", "build_packed"
+    };
+    static sixel_vk_compute_t stages[7];
+    static sixel_vk_buffer_t buffers[POINT_BUFFERS];
+    static vk_diffusion_t diffusion;
+    static vk_blue_table_t blue;
+    sixel_vk_buffer_t const *bound[POINT_BUFFERS];
+    size_t sizes[POINT_BUFFERS] = {0};
+    sixel_gpu_palette_request_t request = {0};
+    sixel_dither_policy_options_t options = {0};
+    vk_point_params_t p = {0};
+    vk_lookup_plan_t plan;
+    VkBufferCopy copy = {0, sizeof(uint32_t), sizeof(uint32_t)};
+    uint32_t i, step, kind, tiles, groups, builder;
+    SIXELSTATUS status;
+
+    p.count = r->grid->width * r->grid->height;
+    p.width = r->grid->width;
+    p.key = 256u;
+    p.strength = r->strength;
+    request.pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
+    request.lut_policy = r->lookup;
+    request.method_for_diffuse = r->diffuse;
+    /* Reserve for the maximum number of entries. The builder reads the
+     * actual count written by cover, which may have grown the palette. */
+    p.colors = 256u;
+    status = vk_lookup_prepare(&plan, &p, &request, NULL);
+    if (status != SIXEL_OK) return SIXEL_FALSE;
+    builder = plan.packed ? 6u : 5u;
+    if (plan.packed) {
+        plan.passes = plan.jobs = 1u;
+        plan.words = 4u * p.colors + 4u;
+    }
+    kind = fs ? 4u : r->diffuse == SIXEL_DIFFUSE_A_DITHER ? 1u :
+        r->diffuse == SIXEL_DIFFUSE_X_DITHER ? 2u :
+        r->diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER ? 3u : 0u;
+    sizes[POINT_PARAMS] = sizeof(p);
+    sizes[POINT_LOOKUP] = plan.words * sizeof(uint32_t);
+    sizes[POINT_BLUE] = kind == 3 ? sizeof(blue) : 4u;
+    if (kind == 3) {
+        blue.rgb = r->channel_rgb;
+        memcpy(blue.tile, noise, sizeof(blue.tile));
+    }
+    if (fs) {
+        request.method_for_scan = fs->scan;
+        options.clamp_policy = fs->clamp;
+        options.clamp_threshold = fs->threshold;
+        options.diffusion_deadzone = fs->deadzone;
+        options.diffusion_perturb = fs->perturb;
+        options.diffusion_perturb_seed = fs->perturb_seed;
+        request.fs_fp32_options = &options;
+        status = vk_diffusion_prepare(&diffusion, &request);
+        if (status != SIXEL_OK) return SIXEL_FALSE;
+        sizes[POINT_DIFFUSION] = sizeof(diffusion);
+        sizes[POINT_A] = sizes[POINT_B] = 12u * p.count;
+    }
+    bound[POINT_PIXELS] = pixels;
+    bound[POINT_PALETTE] = palette;
+    bound[POINT_RESULT] = mapped;
+    for (i = 0; i < POINT_BUFFERS; ++i) {
+        if (!sizes[i]) continue;
+        status = sixel_vk_buffer_reserve_device_usage(runtime, buffers + i,
+            sizes[i], VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+        if (status != SIXEL_OK) return status;
+        bound[i] = buffers + i;
+    }
+    status = sixel_vk_compute_create(runtime, stages + kind, vk_point_source,
+        sizeof(vk_point_source) / sizeof(*vk_point_source), entries[kind],
+        fs ? POINT_BUFFERS : POINT_DIFFUSION);
+    if (status != SIXEL_OK) return status;
+    status = sixel_vk_compute_bind(runtime, stages + kind, bound);
+    if (status != SIXEL_OK) return status;
+    if (plan.passes) {
+        status = sixel_vk_compute_create(runtime, stages + builder,
+            vk_point_source, sizeof(vk_point_source) / sizeof(*vk_point_source),
+            entries[builder], POINT_DIFFUSION);
+        if (status != SIXEL_OK) return status;
+        status = sixel_vk_compute_bind(runtime, stages + builder, bound);
+        if (status != SIXEL_OK) return status;
+    }
+    /* Leave the count word untouched until its device-to-device copy. */
+    sixel_vk_record_barrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+        VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+        VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT);
+    vkCmdUpdateBuffer(cmd, bound[POINT_PARAMS]->buffer, 0, 4, &p.count);
+    vkCmdCopyBuffer(cmd, result->buffer, bound[POINT_PARAMS]->buffer, 1, &copy);
+    vkCmdUpdateBuffer(cmd, bound[POINT_PARAMS]->buffer, 8, sizeof(p)-8,
+        &p.width);
+    if (kind == 3)
+        vkCmdUpdateBuffer(cmd, bound[POINT_BLUE]->buffer, 0, sizeof(blue),
+            &blue);
+    if (fs) {
+        vkCmdUpdateBuffer(cmd, bound[POINT_DIFFUSION]->buffer, 0,
+            sizeof(diffusion), &diffusion);
+        vkCmdFillBuffer(cmd, mapped->buffer, p.count * 4u, 4, 0);
+    }
+    if (plan.passes) {
+        sixel_vk_compute_barrier(cmd);
+        sixel_vk_compute_dispatch(cmd, stages + builder,
+            (plan.jobs + 127u) / 128u);
+    }
+    groups = (p.count + 127u) / 128u;
+    tiles = ((p.width + 63u) / 64u) * ((r->grid->height + 63u) / 64u);
+    for (step = 0; step <= (fs ? 8u : 0u); ++step) {
+        sixel_vk_compute_barrier(cmd);
+        vkCmdPushConstants(cmd, stages[kind].layout,
+            VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(step), &step);
+        sixel_vk_compute_dispatch(cmd, stages + kind,
+            step ? tiles * 8u : groups);
+    }
+    return SIXEL_OK;
+}
+#endif
 
 /* The runtime lock covers recording and submission, but CPU rechecks do
  * not need to block other Vulkan stages. */
@@ -927,4 +1058,6 @@ sixel_dither_policy_bluenoise_vulkan_float32_new(sixel_allocator_t *allocator,
     *result = &component;
     return SIXEL_OK;
 }
+#else
+typedef int dither_point_vulkan_float32_disabled;
 #endif

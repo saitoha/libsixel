@@ -10511,3 +10511,19 @@ EXTRA_DIST += palette/kmeans/0130_metal_float32_resident_snap.t \
     palette/heckbert/0169_metal_float32_din99d_sse.t
 EXTRA_DIST += frame/storage/0177_ycbcr_i420_rgbf32_vulkan.t
 EXTRA_DIST += frame/storage/0178_ycbcr_sdr_rgbf32_vulkan.t
+EXTRA_DIST += palette/heckbert/0173_vulkan_float32_oklab_sse.t \
+    palette/heckbert/0174_vulkan_float32_oklab_close_ranks.t \
+    palette/heckbert/0175_vulkan_float32_cielab_sse.t \
+    palette/heckbert/0176_vulkan_float32_din99d_sse.t \
+    palette/heckbert/0177_vulkan_float32_resident_hard_cover.t \
+    palette/heckbert/0178_vulkan_float32_resident_soft_cover.t \
+    palette/heckbert/0179_vulkan_float32_resident_ward.t \
+    palette/heckbert/0180_vulkan_float32_resident_fs.t \
+    palette/heckbert/0181_vulkan_float32_resident_body.t \
+    palette/kmeans/0193_vulkan_float32_resident_4bit.t \
+    palette/kmeans/0194_vulkan_float32_resident_x_dither.t \
+    palette/kmeans/0195_vulkan_float32_resident_snap.t \
+    palette/kmeans/0196_vulkan_float32_resident_ward.t \
+    palette/kmeans/0197_vulkan_float32_resident_soft_cover.t \
+    palette/kmeans/0198_vulkan_float32_resident_restarts.t \
+    palette/kmeans/0199_vulkan_float32_resident_body.t

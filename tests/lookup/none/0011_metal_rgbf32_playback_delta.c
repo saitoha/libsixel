@@ -23,6 +23,7 @@
 
 #if defined(HAVE_VULKAN)
 #include "src/filter-colors-vulkan-float32.h"
+#include "src/palette-resident.h"
 #endif
 
 #if (defined(HAVE_METAL) || defined(HAVE_VULKAN)) && SIXEL_ENABLE_THREADS
@@ -167,6 +168,8 @@ playback_workspace_input(int space)
     return status != SIXEL_OK || maximum > 8e-6;
 }
 
+#endif
+
 /* Compare the palette objective independent of palette slot order. */
 static double
 playback_heckbert_error(const float *input, unsigned int count,
@@ -197,20 +200,29 @@ playback_delta_native_heckbert(unsigned int count, unsigned int limit,
                                int pixelformat)
 {
     float input[8192 * 3], *output, spacing, chroma;
-    unsigned int i, channel, colors, distinct, certified, code;
+    unsigned int i, colors, distinct;
     uint32_t random;
+    double error, chroma_squared;
+#if defined(HAVE_METAL)
+    unsigned int certified, code, channel;
     void *storage;
-    double coordinates[3], rgb[3], error, chroma_squared;
+    double coordinates[3], rgb[3];
     sixel_heckbert_native_rgb101_t const *gpu_codes;
+    int space;
+#else
+    float native[3 * SIXEL_PALETTE_MAX];
+#endif
     sixel_dither_t *cpu;
     sixel_palette_float32_entries_view_t view;
     SIXELSTATUS status;
-    int ok, oklab, space;
+    int ok, oklab;
 
     /* Exercise close priorities and the native signed coordinate ranges. */
     random = 5u;
     oklab = pixelformat == SIXEL_PIXELFORMAT_OKLABFLOAT32;
+#if defined(HAVE_METAL)
     space = sixel_pixelformat_get_colorspace(pixelformat);
+#endif
     spacing = count == 8192u ? 0x1p-16f : 0x1p-12f;
     chroma = pixelformat == SIXEL_PIXELFORMAT_CIELABFLOAT32 ? 6.0f :
         pixelformat == SIXEL_PIXELFORMAT_DIN99DFLOAT32 ? 4.0f : 1.0f;
@@ -231,19 +243,27 @@ playback_delta_native_heckbert(unsigned int count, unsigned int limit,
         SIXEL_REP_AVERAGE_COLORS, SIXEL_QUALITY_FULL);
     if (status == SIXEL_OK)
         status = cpu->palette->vtbl->get_entries_float32(cpu->palette, &view);
+#if defined(HAVE_METAL)
     storage = NULL;
     if (status == SIXEL_OK)
         status = sixel_palette_heckbert_metal_native(NULL, input, NULL,
             count, pixelformat, limit, 1, &storage, &output, &colors,
             &distinct);
+    certified = 0;
+#else
+    output = native;
+    if (status == SIXEL_OK)
+        status = sixel_palette_heckbert_vulkan_native(input, count,
+            pixelformat, limit, 1, output, &colors, &distinct);
+#endif
     ok = status == SIXEL_OK && colors == limit && distinct == count &&
         view.entry_count == limit;
-    certified = 0;
     if (ok) {
         error = playback_heckbert_error(input, count, view.entries, limit,
             chroma_squared);
         ok = playback_heckbert_error(input, count, output, limit,
             chroma_squared) <= 1.001 * error;
+#if defined(HAVE_METAL)
         gpu_codes = (void const *)(output + SIXEL_PALETTE_MAX * 3u);
         for (i = 0; i < limit; ++i) {
             for (channel = 0; channel < 3; ++channel) {
@@ -267,13 +287,15 @@ playback_delta_native_heckbert(unsigned int count, unsigned int limit,
                       (8u * channel));
             }
         }
-    }
-    if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
-    sixel_dither_unref(cpu);
-    return ok && certified != 0 ? 0 : 1;
-}
-
+        ok &= certified != 0;
 #endif
+    }
+#if defined(HAVE_METAL)
+    if (storage != NULL) sixel_gpu_metal_release_frame_pixels(storage);
+#endif
+    sixel_dither_unref(cpu);
+    return ok ? 0 : 1;
+}
 
 static void
 playback_delta_done(sixel_playback_result_t const *result, void *context)
@@ -629,6 +651,10 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
             ? SIXEL_COLORSPACE_SRGB_LINEAR
             : strcmp(argv[2], "lab-d65") == 0 ? SIXEL_COLORSPACE_LAB_D65
             : SIXEL_COLORSPACE_DIN99D);
+#else
+        return 77;
+#endif
+    }
     if (argc > 1 && strcmp(argv[1], "oklab-heckbert") == 0)
         return playback_delta_native_heckbert(8192, 32,
             SIXEL_PIXELFORMAT_OKLABFLOAT32);
@@ -641,10 +667,6 @@ test_none_metal_rgbf32_playback_delta(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "din99d-heckbert") == 0)
         return playback_delta_native_heckbert(8192, 32,
             SIXEL_PIXELFORMAT_DIN99DFLOAT32);
-#else
-        return 77;
-#endif
-    }
     memset(&cpu, 0, sizeof(cpu));
     memset(&gpu, 0, sizeof(gpu));
     if (argc > 1 && strcmp(argv[1], "reject-fhedt-weights") == 0) {

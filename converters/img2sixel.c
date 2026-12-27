@@ -2717,6 +2717,11 @@ static cli_env_help_t const g_env_help_table[] = {
         "and CPU devices."
     },
     {
+        "SIXEL_KMEANS_GPU_PROFILE",
+        "with kmeans_backend tracing, 'cpu-stages' runs staged binning,\n"
+        "PCA and scoring on the CPU for comparison with the GPU."
+    },
+    {
         "SIXEL_VULKAN_SHADER",
         "force the Vulkan shader source: 'prebuilt' uses only the SPIR-V\n"
         "embedded at build time, 'runtime' compiles the embedded GLSL with\n"

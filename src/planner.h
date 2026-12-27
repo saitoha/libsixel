@@ -155,18 +155,27 @@ typedef struct sixel_encoding_planner {
     sixel_planner_edge_t dag_edges[SIXEL_PLANNER_DAG_EDGE_MAX];
 } sixel_encoding_planner_t;
 
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 int
-sixel_encoding_planner_metal_body_eligible(struct sixel_encoder const *encoder,
+sixel_encoding_planner_resident_float32_eligible(
+    sixel_encoding_planner_t const *planner,
+    struct sixel_encoder const *encoder);
+
+SIXEL_INTERNAL_API int
+sixel_encoding_planner_resident_kmeans_point(int lookup, int diffuse);
+
+int
+sixel_encoding_planner_resident_body_eligible(
+    struct sixel_encoder const *encoder,
     sixel_frame_t *frame, size_t pixels, int multiframe, int delay);
+#endif
+
+#if defined(HAVE_METAL)
 sixel_planner_palette_route_t
 sixel_encoding_planner_select_metal_palette(sixel_encoding_planner_t *planner,
     struct sixel_encoder const *encoder, sixel_frame_t *frame,
     size_t pixels, int multiframe, int delay, int allow_body,
     void **metal_input);
-
-SIXEL_INTERNAL_API int
-sixel_encoding_planner_metal_kmeans_point(int lookup, int diffuse);
 
 int
 sixel_encoding_planner_select_metal_float32_palette(

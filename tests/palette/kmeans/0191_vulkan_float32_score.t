@@ -18,14 +18,16 @@ test "$status" -eq 0 || {
     exit 0
 }
 set -- -.float32 -Goffload -Fnone -4full-frame --lookup-policy=none \
-    -p64 -Wsrgb -Xsrgb -dnone -5hard -Qkmeans:backend=gpu:inittype=pca:seed=1:binbits=7 "${TOP_SRCDIR}/tests/data/inputs/snake_192.png"
+    -p64 -Wsrgb -Xsrgb -dnone -5hard -Qkmeans:backend=gpu:inittype=pca:seed=1:binbits=8
 export SIXEL_TRACE_TOPIC=kmeans_backend
-reference=$(SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
+reference=$(${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/emit-raster continued |
+    SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" "$@") || {
     printf '\n%s\n' 'not ok 1 - scalar score failed'
     exit 0
 }
-actual=$(SIXEL_KMEANS_GPU_PROFILE=vulkan \
+actual=$(${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/emit-raster continued |
+    SIXEL_KMEANS_GPU_PROFILE=vulkan \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" "$@") || {
     printf '\n%s\n' 'not ok 1 - Vulkan score failed'
     exit 0
@@ -34,7 +36,8 @@ test -n "$actual" && test "$actual" = "$reference" || {
     printf '\n%s\n' 'not ok 1 - Vulkan score changed SIXEL output'
     exit 0
 }
-trace=$(set +xv; SIXEL_KMEANS_GPU_PROFILE=vulkan \
+trace=$(set +xv; ${SIXEL_RUNTIME-} "${TEST_RUNNER_PATH}" gpu-kmeans/emit-raster continued |
+    SIXEL_KMEANS_GPU_PROFILE=vulkan \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" -o /dev/null "$@" 2>&1) || {
     printf '\n%s\n' 'not ok 1 - Vulkan score trace failed'
     exit 0

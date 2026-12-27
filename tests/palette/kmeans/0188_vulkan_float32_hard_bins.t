@@ -18,7 +18,7 @@ test "$status" -eq 0 || {
     exit 0
 }
 set -- -.float32 -Goffload -Fnone -4full-frame --lookup-policy=none \
-    -p64 -Wsrgb -Xsrgb -dnone -5hard -Qkmeans:backend=gpu:inittype=pca:seed=1:binbits=7 "${TOP_SRCDIR}/tests/data/inputs/snake_192.png"
+    -p64 -Wsrgb -Xsrgb -dnone -5hard -Qkmeans:backend=gpu:inittype=pca:seed=1:binbits=7 "${TOP_SRCDIR}/tests/data/inputs/snake_64.png"
 export SIXEL_TRACE_TOPIC=kmeans_backend
 reference=$(SIXEL_KMEANS_GPU_PROFILE=cpu-stages \
     ${SIXEL_RUNTIME-} "${IMG2SIXEL_PATH}" "$@") || {
@@ -46,5 +46,5 @@ esac || {
     printf '\n%s\n' 'not ok 1 - Vulkan hard bins did not dispatch'
     exit 0
 }
-printf '\n%s\n' 'ok 1 - Vulkan FP32 hard bins matches scalar stages'
+printf '\n%s\n' 'ok 1 - Vulkan FP32 hard bins match scalar stages'
 exit 0

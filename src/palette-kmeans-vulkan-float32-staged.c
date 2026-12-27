@@ -281,4 +281,6 @@ sixel_vk_kmeans_bins(sixel_palette_bin_histogram_t *histogram,
     }
     return SIXEL_OK;
 }
+#else
+typedef int palette_kmeans_vulkan_float32_staged_disabled;
 #endif

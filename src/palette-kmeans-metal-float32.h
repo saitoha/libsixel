@@ -2,26 +2,15 @@
 #ifndef LIBSIXEL_PALETTE_KMEANS_METAL_FLOAT32_H
 #define LIBSIXEL_PALETTE_KMEANS_METAL_FLOAT32_H
 
+#include "palette-resident.h"
 #include <stdint.h>
 #include <sixel.h>
 
 #include "filter-sample.h"
 #include <6cells.h>
 
-typedef struct sixel_kmeans_metal_float32_request {
-    sixel_filter_sample_grid_t const *grid;
-    unsigned int colors, iterations, minimum_iterations, binbits;
-    unsigned int restarts;
-    uint32_t seed;
-    unsigned int ward_colors, ward_iterations, cover_anchors, cover_capacity;
-    int strength_fixed, cover_grow, cover_soft;
-    double snap_rate;
-    float threshold;
-    int pixelformat, linear, lookup, diffuse, body_gri_limit, snap_policy;
-    float strength;
-    unsigned int phase_x, phase_y, channel_rgb, small_build_groups;
-    sixel_gpu_lookup_rgbf32_program_view_t const *program;
-} sixel_kmeans_metal_float32_request_t;
+typedef sixel_resident_float32_request_t
+    sixel_kmeans_metal_float32_request_t;
 
 struct sixel_palette_resident_body;
 
