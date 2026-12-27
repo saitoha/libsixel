@@ -1337,11 +1337,16 @@ lso2_gpu_prepare_impl(sixel_allocator_t *allocator,
             /* Request residency while the indexed plan is being prepared. */
             plan->residual_residency =
                 sixel_gpu_metal_new_residency_set(device);
-            [plan->residual_residency addAllocation:plan->buffers[2]];
-            [plan->residual_residency addAllocation:plan->buffers[3]];
-            [plan->residual_residency commit];
-            [plan->residual_residency requestResidency];
-            (void)sixel_atomic_fetch_add_u32(&lso2_gpu_residency_requests, 1);
+            /* Paravirtual devices can run the kernel without a set.
+             * A message to nil would count a request that never ran. */
+            if (plan->residual_residency != nil) {
+                [plan->residual_residency addAllocation:plan->buffers[2]];
+                [plan->residual_residency addAllocation:plan->buffers[3]];
+                [plan->residual_residency commit];
+                [plan->residual_residency requestResidency];
+                (void)sixel_atomic_fetch_add_u32(
+                    &lso2_gpu_residency_requests, 1);
+            }
         }
     }
 #endif
