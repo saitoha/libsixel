@@ -77,7 +77,7 @@ typedef struct sixel_filter_binning_config {
     double scale[3];
     double offset[3];
     int adaptive_range;
-    int metal_uniform;
+    int gpu_uniform;
     /* Nonzero when the borrowed raster contains a separate omission mask. */
     size_t visible_sample_count;
     unsigned int requested_colors;

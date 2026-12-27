@@ -24,7 +24,7 @@ test_gpu_blockcull_vulkan_byte_opt_in(int argc, char **argv)
         outcome = 77;
         goto end;
     }
-    if (!gpu_component_open(&f, 9)) goto end;
+    if (!gpu_component_select(&f, 9, device)) goto end;
     if (f.provider->vtbl->prepare(f.provider, &f.request, device, &f.other)
             != SIXEL_FEATURE_ERROR || f.other != NULL) goto end;
     f.request.allow_batch = 1;

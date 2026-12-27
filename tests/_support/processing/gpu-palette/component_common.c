@@ -108,7 +108,8 @@ gpu_component_set_palette(gpu_component_fixture_t *fixture, unsigned char r)
 }
 
 int
-gpu_component_open(gpu_component_fixture_t *fixture, int kind)
+gpu_component_select(gpu_component_fixture_t *fixture, int kind,
+    sixel_gpu_device_interface_t *device)
 {
     void *object;
     sixel_lookup_policy_configuration_t configuration;
@@ -153,13 +154,20 @@ gpu_component_open(gpu_component_fixture_t *fixture, int kind)
         if (status == SIXEL_OK) fixture->provider = object;
     } else {
         status = sixel_gpu_lookup_select(fixture->allocator, &configuration,
-            &fixture->device, &fixture->provider);
+            device != NULL ? device : &fixture->device, &fixture->provider);
     }
     if (status != SIXEL_OK) return 0;
     fixture->request.working_palette = fixture->palette;
     fixture->request.ncolors = 2;
     fixture->request.pixelformat = SIXEL_PIXELFORMAT_RGB888;
     fixture->request.colorspace = SIXEL_COLORSPACE_SRGB;
+    return 1;
+}
+
+int
+gpu_component_open(gpu_component_fixture_t *fixture, int kind)
+{
+    if (!gpu_component_select(fixture, kind, NULL)) return 0;
     return fixture->provider->vtbl->prepare(fixture->provider,
         &fixture->request, &fixture->device, &fixture->plan) == SIXEL_OK;
 }

@@ -7,7 +7,7 @@
 #endif
 
 #include <sixel.h>
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -17,10 +17,10 @@
 #include "src/gpu-palette.h"
 #endif
 
-int
-test_fhedt_metal_float32_indexes(int argc, char **argv)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
+static int
+fhedt_float32_indexes(void)
 {
-#if defined(HAVE_METAL)
     static char const *const classes[] = {
         "dither/none.float32", "dither/a_dither.float32",
         "dither/x_dither.float32", "dither/bluenoise.float32"
@@ -48,9 +48,19 @@ test_fhedt_metal_float32_indexes(int argc, char **argv)
     float half;
     int i, c, mode, repeat, method, result;
 
-    (void)argc;
-    (void)argv;
+#if !defined(HAVE_METAL)
+    sixel_gpu_device_interface_t *device;
+    SIXELSTATUS status;
+#endif
+
+#if defined(HAVE_METAL)
     if (!sixel_gpu_palette_metal_rgbf32_is_available()) return 77;
+#else
+    status = sixel_gpu_device_acquire(&device);
+    if (status == SIXEL_FEATURE_ERROR) return 77;
+    if (status != SIXEL_OK) return 1;
+    device->vtbl->unref(device);
+#endif
     if (sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL) != SIXEL_OK)
         return 1;
     result = 1;
@@ -195,7 +205,7 @@ test_fhedt_metal_float32_indexes(int argc, char **argv)
                 for (i = 0; i < count; ++i) {
                     if (reference[i] == actual[i]) continue;
                     fprintf(stderr, "FHEDT dither %d mode %d pixel %d: "
-                            "CPU %u Metal %u\n", methods[method], mode, i,
+                            "CPU %u GPU %u\n", methods[method], mode, i,
                             (unsigned int)reference[i],
                             (unsigned int)actual[i]);
                     goto end;
@@ -214,9 +224,29 @@ end:
     if (cpu != NULL) cpu->vtbl->unref(cpu);
     sixel_allocator_unref(allocator);
     return result;
-#else
+}
+#endif
+
+int
+test_fhedt_metal_float32_indexes(int argc, char **argv)
+{
     (void)argc;
     (void)argv;
+#if defined(HAVE_METAL)
+    return fhedt_float32_indexes();
+#else
+    return 77;
+#endif
+}
+
+int
+test_fhedt_vulkan_float32_indexes(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    return fhedt_float32_indexes();
+#else
     return 77;
 #endif
 }

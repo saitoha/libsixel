@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 /* Accel: DITHER-NONE vulkan */
+/* Accel: PALETTE-MAP vulkan */
 /*
  * Closes the fused palette-apply kernel begun by
  * dither-policy-none-vulkan-8bit-prefix.glsl around the policy's

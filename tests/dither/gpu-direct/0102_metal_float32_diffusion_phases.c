@@ -11,7 +11,7 @@
 #include "src/lso2-device-coefficients.h"
 #include "src/gpu-palette.h"
 
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 enum { phased_test_width = 69, phased_test_height = 67 };
 enum { phased_test_colors = 3 };
 enum { phased_test_count = phased_test_width * phased_test_height };
@@ -24,6 +24,10 @@ typedef struct phased_test_method {
 } phased_test_method_t;
 
 static const phased_test_method_t phased_test_methods[] = {
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    { SIXEL_DIFFUSE_FS, 4, { 1, -1, 0, 1 }, { 0, 1, 1, 1 },
+        { 7.0f / 16, 3.0f / 16, 5.0f / 16, 1.0f / 16 } },
+#endif
     { SIXEL_DIFFUSE_ATKINSON, 6,
        { 1, 2, -1, 0, 1, 0 },
        { 0, 0, 1, 1, 1, 2 },
@@ -101,7 +105,8 @@ static void
 phased_test_reference(float const *pixels, float const *palette,
                   int colors, int serpentine,
                   phased_test_method_t const *method,
-                  int attenuate, sixel_index_t *indexes)
+                  int attenuate, unsigned char const *mask,
+                  sixel_index_t *indexes)
 {
     float state[phased_test_count][3], next[phased_test_count][3], q[3];
     int pass, i, x, y, sx, sy, c, sender;
@@ -116,6 +121,11 @@ phased_test_reference(float const *pixels, float const *palette,
             y = i / phased_test_width;
             if (pass >= 0 && phased_test_phase(x, y) != (unsigned int)pass % 4u)
                 continue;
+            if (mask && mask[i]) {
+                indexes[i] = 255;
+                memset(next[i], 0, sizeof(next[i]));
+                continue;
+            }
             for (c = 0; c < 3; ++c) {
                 q[c] = 0.0f;
                 for (tap = 0; pass >= 0 && tap < method->taps; ++tap) {
@@ -184,6 +194,7 @@ phased_test_cell_rounding(int policy, int method,
     request.height = 1;
     request.ncolors = 2;
     request.method_for_diffuse = method;
+    request.fs_fp32_options = options;
     request.atkinson_fp32_options = options;
     request.method_for_scan = method == SIXEL_DIFFUSE_LSO2
         ? SIXEL_SCAN_SERPENTINE : SIXEL_SCAN_RASTER;
@@ -198,7 +209,7 @@ phased_test_cell_rounding(int policy, int method,
 }
 
 static int
-phased_test_run(int policy)
+phased_test_run_frame(int policy, unsigned char const *mask)
 {
     static float const initial_palette[] = {
         0.125f, 0.375f, 0.250f,
@@ -232,6 +243,11 @@ phased_test_run(int policy)
     request.policy = SIXEL_GPU_POLICY_FORCE;
     request.pixelformat = SIXEL_PIXELFORMAT_RGBFLOAT32;
     request.dest = actual;
+    if (mask) {
+        request.transparent_mask = mask;
+        request.transparent_keycolor = 255;
+        request.transparent_mask_size = phased_test_count;
+    }
     request.pixels = (unsigned char const *)pixels;
     request.pixel_count = phased_test_count;
     request.palette_float = palette;
@@ -239,6 +255,7 @@ phased_test_run(int policy)
     request.palette_float_depth = 3 * (int)sizeof(float);
     request.width = phased_test_width;
     request.height = phased_test_height;
+    request.fs_fp32_options = &options;
     request.atkinson_fp32_options = &options;
     request.jajuni_fp32_options = &options;
     request.stucki_fp32_options = &options;
@@ -295,7 +312,7 @@ phased_test_run(int policy)
                     request.method_for_scan = scans[scan];
                     phased_test_reference(pixels, palette, request.ncolors,
                                            scan != 0u, method, gain != 0,
-                                           expect);
+                                           mask, expect);
                     status = sixel_gpu_palette_apply(&request);
                     if (status != SIXEL_OK) {
                         fprintf(stderr, "%s\n",
@@ -317,6 +334,12 @@ phased_test_run(int policy)
         }
     }
     return 0;
+}
+
+static int
+phased_test_run(int policy)
+{
+    return phased_test_run_frame(policy, NULL);
 }
 #endif
 
@@ -356,6 +379,56 @@ test_metal_float32_diffusion_phases(int argc, char **argv)
         phased_test_run(SIXEL_LUT_POLICY_MAHALANOBIS) ||
         phased_test_run(SIXEL_LUT_POLICY_DELAUNAY);
 #else
+    return 77;
+#endif
+}
+
+int
+test_vulkan_float32_diffusion_phases(int argc, char **argv)
+{
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    unsigned char mask[phased_test_count];
+    unsigned int i;
+    sixel_gpu_device_interface_t *device;
+    SIXELSTATUS status;
+
+    status = sixel_gpu_device_acquire(&device);
+    if (status == SIXEL_FEATURE_ERROR) return 77;
+    if (status != SIXEL_OK) return 1;
+    device->vtbl->unref(device);
+    if (argc == 2 && strcmp(argv[1], "--masked") == 0) {
+        /* Exercise non-unit flags and the final partial mask word. */
+        for (i = 0; i < phased_test_count; ++i)
+            mask[i] = i % 7u == 0u ? 0x80 : 0;
+        mask[phased_test_count - 1] = 1;
+        return phased_test_run_frame(SIXEL_LUT_POLICY_NONE, mask);
+    }
+    if (argc == 2 && strcmp(argv[1], "--5bit") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_5BIT);
+    if (argc == 2 && strcmp(argv[1], "--6bit") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_6BIT);
+    if (argc == 2 && strcmp(argv[1], "--gridlut") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_GRIDLUT);
+    if (argc == 2 && strcmp(argv[1], "--certlut") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_CERTLUT);
+    if (argc == 2 && strcmp(argv[1], "--eytzinger") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_EYTZINGER);
+    if (argc == 2 && strcmp(argv[1], "--vptree") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_VPTREE);
+    if (argc == 2 && strcmp(argv[1], "--rbc") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_RBC);
+    if (argc == 2 && strcmp(argv[1], "--mahalanobis") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_MAHALANOBIS);
+    if (argc == 2 && strcmp(argv[1], "--delaunay") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_DELAUNAY);
+    if (argc == 2 && strcmp(argv[1], "--ordered") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_ORDERED);
+    if (argc == 2 && strcmp(argv[1], "--blockcull") == 0)
+        return phased_test_run(SIXEL_LUT_POLICY_BLOCKCULL);
+    return argc == 1 ? phased_test_run(SIXEL_LUT_POLICY_NONE) : 1;
+#else
+    (void)argc;
+    (void)argv;
     return 77;
 #endif
 }

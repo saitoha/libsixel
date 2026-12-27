@@ -3267,12 +3267,13 @@ end:
 /* Exercise full NEON blocks, the scalar tail, and the filter's edge taps.
  * The existing float resize provides a separate reference implementation. */
 static int
-test_ycbcr_rgbf32_metal(void)
+test_ycbcr_rgbf32(int vulkan)
 {
     enum { WIDTH = 32, HEIGHT = 34, STRIDE = WIDTH + 5 };
     unsigned char y[STRIDE * HEIGHT], cb[WIDTH * HEIGHT / 4];
     unsigned char cr[WIDTH * HEIGHT / 4];
     sixel_ycbcr_rgbf32_metal_t *converter = NULL;
+    sixel_ycbcr_rgbf32_vulkan_t *vk = NULL;
     sixel_ycbcr_def_config_t config = {0};
     sixel_ycbcr_frame_view_t view = {0};
     sixel_ycbcr_def_t *definition = NULL;
@@ -3283,7 +3284,8 @@ test_ycbcr_rgbf32_metal(void)
     SIXELSTATUS status;
     int row, x, i, c, rc;
 
-    status = sixel_ycbcr_rgbf32_metal_new(&converter);
+    status = vulkan ? sixel_ycbcr_rgbf32_vulkan_new(&vk) :
+        sixel_ycbcr_rgbf32_metal_new(&converter);
     if (status == SIXEL_NOT_IMPLEMENTED) return 77;
     if (status != SIXEL_OK) return 1;
     rc = 1;
@@ -3321,10 +3323,14 @@ test_ycbcr_rgbf32_metal(void)
         if (status != SIXEL_OK) goto end;
         sixel_ycbcr_def_free(definition);
         definition = NULL;
-        status = sixel_ycbcr_rgbf32_metal_run(converter, source, &output[i]);
+        status = vulkan ?
+            sixel_ycbcr_rgbf32_vulkan_run(vk, source, &output[i]) :
+            sixel_ycbcr_rgbf32_metal_run(converter, source, &output[i]);
         if (status != SIXEL_OK) goto end;
     }
     sixel_ycbcr_rgbf32_metal_free(converter);
+    sixel_ycbcr_rgbf32_vulkan_free(vk);
+    vk = NULL;
     converter = NULL;
     for (i = 0; i < 2; ++i) {
         if (sixel_frame_get_pixelformat(output[i]) !=
@@ -3345,6 +3351,7 @@ test_ycbcr_rgbf32_metal(void)
 end:
     sixel_color_def_free(rgb);
     sixel_ycbcr_def_free(definition);
+    sixel_ycbcr_rgbf32_vulkan_free(vk);
     sixel_ycbcr_rgbf32_metal_free(converter);
     if (source != NULL) sixel_frame_unref(source);
     if (output[0] != NULL) sixel_frame_unref(output[0]);
@@ -3412,6 +3419,7 @@ test_ycbcr_sdr_resize(int backend)
     sixel_frame_t *source = NULL, *linear = NULL;
     sixel_ycbcr_rgb8_t *byte = NULL;
     sixel_ycbcr_rgbf32_metal_t *metal = NULL;
+    sixel_ycbcr_rgbf32_vulkan_t *vk = NULL;
     float const *pixels;
     double center, expected;
     SIXELSTATUS status;
@@ -3438,7 +3446,7 @@ test_ycbcr_sdr_resize(int backend)
     view.planes[1] = (sixel_frame_plane_view_t){uv, sizeof(uv), 0, W};
     view.definition = yuv;
     if (sixel_frame_init_ycbcr_borrowed(source, &view) != SIXEL_OK) goto end;
-    if (backend != 0) {
+    if (backend > 0) {
         status = sixel_ycbcr_rgb8_new_gpu_sdr(&byte, source, DW, DH, backend,
                                              &sdr, NULL);
         if (status == SIXEL_NOT_IMPLEMENTED) { rc = 77; goto end; }
@@ -3456,11 +3464,16 @@ test_ycbcr_sdr_resize(int backend)
             }
         }
     } else {
-        status = sixel_ycbcr_rgbf32_metal_new(&metal);
+        status = backend < 0 ? sixel_ycbcr_rgbf32_vulkan_new(&vk) :
+            sixel_ycbcr_rgbf32_metal_new(&metal);
         if (status == SIXEL_NOT_IMPLEMENTED) { rc = 77; goto end; }
         if (status != SIXEL_OK) goto end;
-        if (sixel_ycbcr_rgbf32_metal_run_scaled(metal, source, W / 2, H / 2,
-                &sdr, &linear) != SIXEL_OK) goto end;
+        status = backend < 0 ?
+            sixel_ycbcr_rgbf32_vulkan_run_scaled(vk, source, W / 2, H / 2,
+                &sdr, &linear) :
+            sixel_ycbcr_rgbf32_metal_run_scaled(metal, source, W / 2, H / 2,
+                &sdr, &linear);
+        if (status != SIXEL_OK) goto end;
         if (sixel_frame_get_pixelformat(linear) != SIXEL_PIXELFORMAT_RGBFLOAT32)
             goto end;
         pixels = (float const *)sixel_frame_get_pixels(linear);
@@ -3477,6 +3490,7 @@ test_ycbcr_sdr_resize(int backend)
     rc = 0;
 end:
     if (linear != NULL) sixel_frame_unref(linear);
+    sixel_ycbcr_rgbf32_vulkan_free(vk);
     sixel_ycbcr_rgbf32_metal_free(metal);
     sixel_ycbcr_rgb8_free(byte);
     if (source != NULL) sixel_frame_unref(source);
@@ -6246,7 +6260,13 @@ test_frame_0014_clone_float(int argc, char **argv)
             return test_ycbcr_sdr_resize(SIXEL_YCBCR_GPU_VULKAN);
         }
         if (strcmp(argv[3], "rgbf32-metal") == 0) {
-            return test_ycbcr_rgbf32_metal();
+            return test_ycbcr_rgbf32(0);
+        }
+        if (strcmp(argv[3], "rgbf32-vulkan") == 0) {
+            return test_ycbcr_rgbf32(1);
+        }
+        if (strcmp(argv[3], "sdr-rgbf32-vulkan") == 0) {
+            return test_ycbcr_sdr_resize(-1);
         }
         if (strcmp(argv[3], "rgb8-metal") == 0) {
             return test_ycbcr_rgb8_gpu(SIXEL_YCBCR_GPU_METAL);

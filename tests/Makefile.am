@@ -849,6 +849,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0004_GPU_NONE_FRACTIONAL_EXACT \
     -DBUILD_TEST_0005_GPU_NONE_FRACTIONAL_TIES \
     -DBUILD_TEST_0006_GPU_NONE_FRACTIONAL_CACHE \
+    -DBUILD_TEST_0024_VULKAN_RGBF32_INDEXES \
     -DBUILD_TEST_0010_METAL_RGBF32_INDEXES \
     -DBUILD_TEST_0011_METAL_RGBF32_PLAYBACK_DELTA \
     -DBUILD_TEST_0091_METAL_RGBF32_INDEXES \
@@ -3703,6 +3704,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
     -DBUILD_TEST_0158_METAL_FLOAT32_SRGB \
     -DBUILD_TEST_0165_METAL_FLOAT32_OKLAB \
     -DBUILD_TEST_0169_ALLOCATED_FRAME \
+    -DBUILD_TEST_0170_VULKAN_FLOAT32_COLORS \
     -DBUILD_TEST_0128_COUNT_TABLE \
     -DBUILD_TEST_0018_PERTURB_KEEP_LOOKUP \
     -DBUILD_TEST_0017_PERTURB_KEEP_EARLY \
@@ -6719,6 +6721,7 @@ test_runner_SOURCES = \
     frame/storage/0158_metal_float32_srgb.c \
     frame/storage/0165_metal_float32_oklab.c \
     frame/storage/0169_allocated_frame.c \
+    frame/storage/0170_vulkan_float32_colors.c \
     palette/heckbert/0158_gpu_solver_partition.c \
     palette/heckbert/0160_gpu_force_declined.c \
     encoder/pipeline/0128_count_table.c \
@@ -6802,6 +6805,7 @@ test_runner_SOURCES = \
     lookup/blockcull/0046_blockcull_vulkan_streamed_tiles.c \
     lookup/blockcull/0047_blockcull_vulkan_byte_opt_in.c \
     lookup/none/0006_gpu_none_fractional_cache.c \
+    lookup/none/0024_vulkan_rgbf32_indexes.c \
     lookup/none/0010_metal_rgbf32_indexes.c \
     lookup/none/0011_metal_rgbf32_playback_delta.c \
     lookup/ordered/0091_metal_rgbf32_indexes.c \
@@ -10229,6 +10233,42 @@ EXTRA_DIST += dither/fs-gpu/0025_metal_float32_wire.t \
     dither/fs-gpu/0028_metal_float32_ordered_wire.t \
     dither/fs-gpu/0029_metal_float32_blockcull_indexes.t \
     dither/fs-gpu/0030_metal_float32_blockcull_wire.t
+EXTRA_DIST += palette/kmeans/0186_vulkan_float32_staged_lab_ward.t \
+    palette/heckbert/0172_vulkan_float32_staged_ward.t \
+    palette/kmeans/0187_vulkan_float32_lloyd_apply.t \
+    palette/kmeans/0188_vulkan_float32_hard_bins.t \
+    palette/kmeans/0189_vulkan_float32_soft_bins.t \
+    palette/kmeans/0190_vulkan_float32_pca.t \
+    palette/kmeans/0191_vulkan_float32_score.t \
+    palette/kmeans/0192_vulkan_float32_icc_windows.t
+EXTRA_DIST += palette/working-space/0198_vulkan_float32_srgb_linear_auto.t \
+    palette/working-space/0199_vulkan_float32_lab_d65_ordered.t \
+    lookup/fhedt/0194_vulkan_float32_oklab_fhedt.t \
+    lookup/fhedt/0195_vulkan_float32_din99d_fhedt.t \
+    lookup/fhedt/0196_vulkan_float32_lab_d65_fhedt.t
+EXTRA_DIST += dither/gpu-direct/0106_vulkan_float32_5bit_phases.t \
+    dither/gpu-direct/0107_vulkan_float32_6bit_phases.t \
+    dither/gpu-direct/0108_vulkan_float32_gridlut_phases.t \
+    dither/gpu-direct/0109_vulkan_float32_certlut_phases.t \
+    dither/gpu-direct/0110_vulkan_float32_eytzinger_phases.t \
+    dither/gpu-direct/0111_vulkan_float32_vptree_phases.t \
+    dither/gpu-direct/0112_vulkan_float32_rbc_phases.t \
+    dither/gpu-direct/0113_vulkan_float32_mahalanobis_phases.t \
+    dither/gpu-direct/0114_vulkan_float32_delaunay_phases.t \
+    dither/gpu-direct/0115_vulkan_float32_ordered_phases.t \
+    dither/gpu-direct/0116_vulkan_float32_blockcull_phases.t \
+    lookup/fhedt/0184_vulkan_float32_indexes.t \
+    lookup/fhedt/0185_vulkan_float32_fs_indexes.t \
+    lookup/fhedt/0186_vulkan_float32_atkinson_indexes.t \
+    lookup/fhedt/0187_vulkan_float32_jajuni_indexes.t \
+    lookup/fhedt/0188_vulkan_float32_stucki_indexes.t \
+    lookup/fhedt/0189_vulkan_float32_burkes_indexes.t \
+    lookup/fhedt/0190_vulkan_float32_sierra1_indexes.t \
+    lookup/fhedt/0191_vulkan_float32_sierra2_indexes.t \
+    lookup/fhedt/0192_vulkan_float32_sierra3_indexes.t \
+    lookup/fhedt/0193_vulkan_float32_lso2_indexes.t
+EXTRA_DIST += dither/gpu-direct/0117_vulkan_float32_masked_phases.t
+EXTRA_DIST += dither/gpu-direct/0105_vulkan_float32_diffusion_phases.t
 EXTRA_DIST += dither/gpu-direct/0102_metal_float32_diffusion_phases.t \
     dither/atkinson-gpu/0015_metal_float32_wire.t \
     dither/jajuni-gpu/0015_metal_float32_wire.t \
@@ -10268,7 +10308,11 @@ EXTRA_DIST += lookup/none/0009_metal_rgbf32_wire.t \
     lookup/none/0011_metal_rgbf32_playback_delta.t \
     lookup/none/0012_metal_rgbf32_independent_delta.t \
     lookup/none/0022_metal_rgbf32_refresh.t \
-    lookup/none/0023_metal_rgbf32_ahead_stages.t
+    lookup/none/0023_metal_rgbf32_ahead_stages.t \
+    lookup/none/0024_vulkan_rgbf32_indexes.t \
+    dither/a-dither/0051_vulkan_float32_wire.t \
+    dither/x-dither/0057_vulkan_float32_wire.t \
+    dither/bluenoise/0069_vulkan_float32_wire.t
 EXTRA_DIST += lookup/ordered/0090_metal_rgbf32_wire.t \
     lookup/ordered/0091_metal_rgbf32_indexes.t \
     lookup/ordered/0094_metal_rgbf32_delta_refresh.t \
@@ -10354,6 +10398,13 @@ EXTRA_DIST += delta/refresh/0130_float32_metal_spatial.t \
     delta/workspace/0008_float32_oklab_g4_metal.t \
     delta/workspace/0009_float32_oklab_g4_horizontal8_metal.t \
     delta/workspace/0010_force_rejects_unsupported_oklab_fhedt_weights.t \
+    delta/workspace/0011_vulkan_float32_gamma.t \
+    delta/workspace/0012_vulkan_float32_damage.t \
+    delta/workspace/0013_vulkan_float32_oklab.t \
+    delta/workspace/0014_vulkan_float32_linear_g1.t \
+    delta/workspace/0015_vulkan_float32_lab_g2.t \
+    delta/workspace/0016_vulkan_float32_din99d_g3.t \
+    delta/workspace/0017_vulkan_float32_oklab_g4.t \
     frame/storage/0166_float32_srgb_linear_metal_input.t \
     frame/storage/0167_float32_lab_d65_metal_input.t \
     frame/storage/0168_float32_din99d_metal_input.t
@@ -10369,7 +10420,9 @@ EXTRA_DIST += lookup/blockcull/0061_metal_rgbf32_wire.t \
 
 EXTRA_DIST += lookup/gridlut/0044_float_policy_identity.t
 EXTRA_DIST += palette/sampling/0113_metal_float32_grid.t
+EXTRA_DIST += palette/sampling/0115_vulkan_float32_grid.t
 EXTRA_DIST += palette/sampling/0114_metal_float32_solid.t
+EXTRA_DIST += palette/sampling/0116_vulkan_float32_solid.t
 EXTRA_DIST += frame/storage/0158_metal_float32_srgb.t \
     frame/storage/0159_ycbcr_i420_rgbf32_metal.t
 
@@ -10447,7 +10500,14 @@ EXTRA_DIST += frame/storage/0162_ycbcr_sdr_rgb8_vulkan.t
 EXTRA_DIST += frame/storage/0163_ycbcr_fixed_rgb8_metal.t \
     frame/storage/0164_ycbcr_fixed_rgb8_vulkan.t \
     frame/storage/0165_metal_float32_oklab.t \
-    frame/storage/0169_allocated_frame.t
+    frame/storage/0169_allocated_frame.t \
+    frame/storage/0170_vulkan_float32_colors.t \
+    frame/storage/0171_vulkan_float32_linear.t \
+    frame/storage/0172_vulkan_float32_oklab.t \
+    frame/storage/0173_vulkan_float32_lab_d65.t \
+    frame/storage/0174_vulkan_float32_din99d.t \
+    frame/storage/0175_vulkan_float32_linear_to_gamma.t \
+    frame/storage/0176_vulkan_float32_refresh_activity.t
 
 EXTRA_DIST += palette/kmeans/0130_metal_float32_resident_snap.t \
     palette/kmeans/0131_metal_float32_resident_fractional_snap.t \
@@ -10459,3 +10519,25 @@ EXTRA_DIST += palette/kmeans/0130_metal_float32_resident_snap.t \
     palette/heckbert/0167_metal_float32_oklab_close_ranks.t \
     palette/heckbert/0168_metal_float32_cielab_sse.t \
     palette/heckbert/0169_metal_float32_din99d_sse.t
+EXTRA_DIST += frame/storage/0177_ycbcr_i420_rgbf32_vulkan.t
+EXTRA_DIST += frame/storage/0178_ycbcr_sdr_rgbf32_vulkan.t
+EXTRA_DIST += palette/heckbert/0173_vulkan_float32_oklab_sse.t \
+    palette/heckbert/0174_vulkan_float32_oklab_close_ranks.t \
+    palette/heckbert/0175_vulkan_float32_cielab_sse.t \
+    palette/heckbert/0176_vulkan_float32_din99d_sse.t \
+    palette/heckbert/0177_vulkan_float32_resident_hard_cover.t \
+    palette/heckbert/0178_vulkan_float32_resident_soft_cover.t \
+    palette/heckbert/0179_vulkan_float32_resident_ward.t \
+    palette/heckbert/0180_vulkan_float32_resident_fs.t \
+    palette/heckbert/0181_vulkan_float32_resident_body.t \
+    palette/kmeans/0193_vulkan_float32_resident_4bit.t \
+    palette/kmeans/0194_vulkan_float32_resident_x_dither.t \
+    palette/kmeans/0195_vulkan_float32_resident_snap.t \
+    palette/kmeans/0196_vulkan_float32_resident_ward.t \
+    palette/kmeans/0197_vulkan_float32_resident_soft_cover.t \
+    palette/kmeans/0198_vulkan_float32_resident_restarts.t \
+    palette/kmeans/0199_vulkan_float32_resident_body.t \
+    delta/comparison/0103_byte_weight_float32_diffusions_vulkan.t \
+    delta/comparison/0104_byte_weight_float32_lookups_vulkan.t \
+    delta/comparison/0105_byte_weight_float32_spaces_vulkan.t \
+    delta/comparison/0106_byte_weight_float32_auto_vulkan.t

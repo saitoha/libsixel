@@ -164,6 +164,10 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/filter-sample-vulkan-8bit.glsl \
     $(srcdir)/palette-kmeans-vulkan-float32.glsl \
     $(srcdir)/palette-ward-vulkan-float32.glsl \
+    $(srcdir)/filter-colors-vulkan-float32.glsl \
+    $(srcdir)/palette-kmeans-vulkan-float32-staged.glsl \
+    $(srcdir)/palette-resident-vulkan-float32.glsl \
+    $(srcdir)/dither-map-vulkan-float32.glsl \
     $(srcdir)/palette-resident-vulkan-8bit.glsl \
     $(srcdir)/palette-ward-vulkan-float32-resident.glsl \
     $(srcdir)/palette-heckbert-vulkan-8bit.glsl \
@@ -174,6 +178,7 @@ SIXEL_VULKAN_STAGES = $(srcdir)/decoder-vulkan-8bit.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-scan.glsl \
     $(srcdir)/progressive-repair-vulkan-float32-lookup.glsl
 SIXEL_VULKAN_INPUTS = $(SIXEL_VULKAN_STAGES) \
+    $(srcdir)/dither-point-vulkan-float32.glsl \
     $(srcdir)/lookup-builder-vulkan-8bit-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-prefix.glsl \
     $(srcdir)/dither-policy-none-vulkan-8bit-body.glsl \
@@ -248,6 +253,10 @@ SIXEL_VULKAN_CONSUMERS = libsixel_la-gpu-runtime-vulkan.lo \
     libsixel_la-scale-ycbcr-vulkan-8bit.lo \
     libsixel_la-palette-kmeans-vulkan-float32-refine.lo \
     libsixel_la-palette-ward-vulkan-float32.lo \
+    libsixel_la-filter-colors-vulkan-float32.lo \
+    libsixel_la-palette-kmeans-vulkan-float32-staged.lo \
+    libsixel_la-palette-resident-vulkan-float32.lo \
+    libsixel_la-dither-point-vulkan-float32.lo \
     libsixel_la-palette-resident-vulkan-8bit.lo \
     libsixel_la-palette-heckbert-vulkan-8bit.lo \
     libsixel_la-filter-sample-vulkan-8bit.lo \
@@ -781,6 +790,9 @@ libsixel_la_SOURCES = \
                 $(srcdir)/dither-policy-none-webgpu-8bit.c \
                 $(srcdir)/dither-policy-none-metal-8bit.h \
                 $(srcdir)/dither-policy-none-vulkan-8bit.h \
+                $(srcdir)/filter-colors-vulkan-float32.h \
+                $(srcdir)/palette-kmeans-vulkan-float32-staged.h \
+                $(srcdir)/dither-point-vulkan-float32.h \
                 $(srcdir)/dither-policy-none-webgpu-8bit.h \
                 $(srcdir)/dither-policy-none-metal-float32.h \
                 $(srcdir)/gpu-retained-metal-float32.h \
@@ -1169,6 +1181,11 @@ $(srcdir)/scale-ycbcr-vulkan-8bit-fixed.c \
 $(srcdir)/scale-ycbcr-vulkan-8bit.c \
 $(srcdir)/palette-kmeans-vulkan-float32-refine.c \
 $(srcdir)/palette-ward-vulkan-float32.c \
+$(srcdir)/lookup-vulkan-float32.c \
+$(srcdir)/filter-colors-vulkan-float32.c \
+$(srcdir)/palette-kmeans-vulkan-float32-staged.c \
+$(srcdir)/palette-resident-vulkan-float32.c \
+$(srcdir)/dither-point-vulkan-float32.c \
 $(srcdir)/palette-resident-vulkan-8bit.c \
 $(srcdir)/palette-resident-vulkan-8bit.h \
 $(srcdir)/palette-heckbert-vulkan-8bit.c \
@@ -1433,7 +1450,6 @@ DITHER_POLICY_CLASSID_INPUTS = \
     $(srcdir)/dither-policy-sierra2-metal-float32.h \
     $(srcdir)/dither-policy-sierra3-metal-float32.h \
     $(srcdir)/dither-policy-lso2-metal-float32.h \
-    $(srcdir)/dither-cost-metal-float32.h \
     $(srcdir)/dither-policy-a-dither-metal-8bit.h \
     $(srcdir)/dither-policy-a-dither-vulkan-8bit.h \
     $(srcdir)/dither-policy-a-dither-webgpu-8bit.h \
@@ -1539,7 +1555,8 @@ FACTORY_CLASSID_INPUTS = \
     $(srcdir)/lookup-policy-rbc-metal-float32.h \
     $(srcdir)/lookup-policy-mahalanobis-metal-float32.h \
     $(srcdir)/lookup-policy-delaunay-metal-float32.h \
-    $(srcdir)/lookup-policy-fhedt-metal-float32.h
+    $(srcdir)/lookup-policy-fhedt-metal-float32.h \
+    $(srcdir)/dither-point-vulkan-float32.h
 
 SERVICEID_CLASSID_INPUTS = \
     $(srcdir)/factory.h \

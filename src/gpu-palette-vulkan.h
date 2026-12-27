@@ -22,11 +22,32 @@ typedef struct sixel_gpu_vulkan_builders {
     VkPipeline pipelines[SIXEL_GPU_VULKAN_MAX_BUILD_PASSES];
 } sixel_gpu_vulkan_builders_t;
 
+/* Borrowed until the synchronous palette request completes. The mapping
+ * gate protects the keep descriptors and scratch through completion. */
+typedef struct sixel_vk_keep_plan {
+    sixel_palette_apply_run_request_t const *run;
+    sixel_wire_palette_view_t const *wire;
+    sixel_vk_buffer_t const *params, *lookup, *diffusion;
+    int space, compare_query, recorded, cost, history;
+} sixel_vk_keep_plan_t;
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_vk_record_keep(sixel_vk_runtime_t *runtime, VkCommandBuffer cmd,
+    sixel_vk_keep_plan_t *plan, sixel_vk_buffer_t const *pixels,
+    sixel_vk_buffer_t const *palette, sixel_vk_buffer_t const *result,
+    uint32_t colors, uint32_t luma, float scale);
+
 /* Probes the runtime and prepares the apply state on first use. */
 SIXEL_INTERNAL_API int sixel_gpu_palette_vulkan_is_available(void);
 /* Runs request->program, a program prepared on the Vulkan device. */
 SIXEL_INTERNAL_API SIXELSTATUS sixel_gpu_palette_vulkan_apply(
     sixel_gpu_palette_request_t const *request);
+
+SIXEL_INTERNAL_API void sixel_gpu_vulkan_lookup_pack(
+    uint32_t *out, int policy, float const *palette, unsigned int colors);
+SIXEL_INTERNAL_API SIXELSTATUS sixel_gpu_vulkan_map_rgbf32(
+    sixel_gpu_palette_request_t const *request,
+    sixel_gpu_bluenoise_rgbf32_request_t const *blue);
 
 /* Nonzero for the Vulkan runtime device. */
 SIXEL_INTERNAL_API int sixel_gpu_vulkan_is_device(
@@ -41,6 +62,9 @@ SIXEL_INTERNAL_API sixel_vk_buffer_t const *sixel_gpu_vulkan_frame_buffer(
     sixel_gpu_buffer_interface_t *buffer, void const *memory, size_t bytes);
 SIXEL_INTERNAL_API SIXELSTATUS sixel_gpu_vulkan_create_rgb_buffer(
     size_t bytes, sixel_gpu_buffer_interface_t **out);
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_gpu_vulkan_create_linear_buffer(size_t bytes,
+    sixel_gpu_buffer_interface_t **out);
 SIXEL_INTERNAL_API int sixel_gpu_vulkan_buffer_idle(
     sixel_gpu_buffer_interface_t *buffer);
 /* Verify a view against the ABI and the consumer's query kind. */

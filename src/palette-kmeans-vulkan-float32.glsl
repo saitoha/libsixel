@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Accel: KMEANS-LLOYD vulkan-fp32 */
 /* Accel: KMEANS-LLOYD vulkan */
 #version 450
 #extension GL_EXT_shader_8bit_storage : require

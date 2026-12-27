@@ -93,9 +93,9 @@ sixel_palette_bin_histogram_add_bounded(
     sixel_palette_bin_histogram_t *histogram, uint32_t key, double weight,
     double const sample[3]);
 
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 /* Probe the reference CPU update. Bits 0 through 2 identify fused color
- * updates. A negative value means it cannot be reproduced on Metal. */
+ * updates. A negative value means it cannot be reproduced on GPU. */
 SIXEL_INTERNAL_API int
 sixel_palette_bin_histogram_fma_mask(void);
 #endif

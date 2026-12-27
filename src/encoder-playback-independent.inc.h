@@ -731,7 +731,7 @@ sixel_encoder_frame_pipeline_run_deferred(
          (!encoder->sixdelta_enabled &&
           encoder->gpu_policy == SIXEL_GPU_POLICY_FORCE &&
           encoder->quantize_model == SIXEL_QUANTIZE_MODEL_KMEANS &&
-          sixel_encoding_planner_metal_kmeans_point(encoder->lut_policy,
+          sixel_encoding_planner_resident_kmeans_point(encoder->lut_policy,
               encoder->method_for_diffuse))) &&
         encoder->palette_type != SIXEL_PALETTETYPE_HLS &&
         encoder->output_colorspace == SIXEL_COLORSPACE_SRGB &&
@@ -743,6 +743,21 @@ sixel_encoder_frame_pipeline_run_deferred(
         (!sixel_encoder_6delta_accumulation_requested(encoder) ||
          sixel_encoder_resolve_transparent_policy(encoder) !=
              SIXEL_ALPHA_POLICY_CLEAR) &&
+        !(encoder->clipwidth > 0 && encoder->clipheight > 0) &&
+        encoder->pixelwidth < 0 && encoder->pixelheight < 0 &&
+        encoder->percentwidth < 0 && encoder->percentheight < 0;
+#elif defined(HAVE_VULKAN)
+    /* RGB888 capture is promoted by the workspace filter. The indexed
+     * controller resolves native lookup and history in presentation order. */
+    native_workspace = encoder->sixdelta_enabled &&
+        sixel_encoder_vulkan_fp32_apply(encoder);
+    float32 = native_workspace &&
+        pipeline->policy.options.palette == SIXEL_THREADING_PALETTE_FRAME &&
+        encoder->color_option == SIXEL_COLOR_OPTION_DEFAULT &&
+        !encoder->presentation && !encoder->progressive_context &&
+        !encoder->fdrcs &&
+        sixel_encoder_resolve_transparent_policy(encoder) !=
+            SIXEL_ALPHA_POLICY_CLEAR &&
         !(encoder->clipwidth > 0 && encoder->clipheight > 0) &&
         encoder->pixelwidth < 0 && encoder->pixelheight < 0 &&
         encoder->percentwidth < 0 && encoder->percentheight < 0;

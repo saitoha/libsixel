@@ -78,11 +78,12 @@ test_kmgpu_emit_q10_tiff(void)
 int
 test_kmgpu_emit_raster(int argc, char **argv)
 {
-    static unsigned char const tga_header[18] = {
+    unsigned char tga_header[18] = {
         0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 224, 16, 32, 40
     };
     unsigned char row[7680 * 3];
     unsigned char packets[12][64 * 5];
+    int small;
     uint32_t state;
     int i;
     int x;
@@ -132,7 +133,16 @@ test_kmgpu_emit_raster(int argc, char **argv)
             if (fwrite(row, 1, sizeof(row), stdout) != sizeof(row))
                 return EXIT_FAILURE;
         }
-    } else if (strcmp(argv[1], "8k-masked") == 0) {
+    } else if (strcmp(argv[1], "8k-masked") == 0 ||
+               strcmp(argv[1], "window-masked") == 0) {
+        /* 480 x 288 spans two Vulkan contribution windows. */
+        small = strcmp(argv[1], "window-masked") == 0;
+        if (small) {
+            tga_header[12] = 224;
+            tga_header[13] = 1;
+            tga_header[14] = 32;
+            tga_header[15] = 1;
+        }
         /* Each packet encodes 120 identical BGRA pixels. */
         for (y = 0; y < 12; ++y) {
             for (v = 0; v < 64; ++v) {
@@ -152,9 +162,9 @@ test_kmgpu_emit_raster(int argc, char **argv)
         if (fwrite(tga_header, 1, sizeof(tga_header), stdout) !=
                 sizeof(tga_header))
             return EXIT_FAILURE;
-        for (y = 0; y < 4320; ++y) {
-            if (fwrite(packets[y % 12], 1, sizeof(packets[0]), stdout) !=
-                    sizeof(packets[0]))
+        for (y = 0; y < (small ? 288 : 4320); ++y) {
+            if (fwrite(packets[y % 12], 5, small ? 4 : 64, stdout) !=
+                    (small ? 4u : 64u))
                 return EXIT_FAILURE;
         }
     } else {

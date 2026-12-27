@@ -24,7 +24,7 @@ typedef struct sample_params {
 } sample_params_t;
 
 /* The process-wide runtime lock protects these reusable allocations. */
-static sixel_vk_compute_t sample_stage;
+static sixel_vk_compute_t sample_stages[2];
 static sixel_vk_submission_t sample_submission =
     SIXEL_VK_SUBMISSION_INITIALIZER;
 static sixel_vk_buffer_t sample_buffers[3];
@@ -155,8 +155,10 @@ static SIXELSTATUS
 sixel_filter_sample_vulkan_run(unsigned char const *pixels,
     int width, int height, int clip_x, int clip_y, int clip_width,
     int clip_height, sixel_frame_t *share_owner, unsigned int *cells,
-    unsigned char *grid, int stride)
+    unsigned char *grid, int stride, int fp32)
 {
+    sixel_vk_compute_t *stage;
+    float tolerance;
     sixel_vk_runtime_t *runtime;
     sixel_frame_t *evicted_owner;
     sixel_vk_buffer_t *input;
@@ -182,9 +184,11 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
         width <= 0 || height <= 0 ||
         clip_x < 0 || clip_y < 0 || clip_width <= 0 || clip_height <= 0 ||
         clip_x > width - clip_width || clip_y > height - clip_height ||
-        (size_t)width * (size_t)height > UINT32_MAX / 3u)
+        (grid != NULL && stride <= 0) ||
+        (size_t)width > UINT32_MAX / (fp32 ? 12u : 3u) / (size_t)height)
         return SIXEL_BAD_ARGUMENT;
-    length = (size_t)width * (size_t)height * 3u;
+    stage = &sample_stages[fp32];
+    length = (size_t)width * (size_t)height * (fp32 ? 12u : 3u);
     params.width = width;
     params.height = height;
     params.clip_x = clip_x;
@@ -194,9 +198,18 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
     params.points = (uint32_t)(1 + (clip_width - 1) / stride);
     params.rows = (uint32_t)(1 + (clip_height - 1) / stride);
     params.tolerance = SIXEL_SAMPLE_SOLID_TOL;
+    if (fp32) {
+        tolerance = (float)SIXEL_SAMPLE_SOLID_TOL / 255.0f;
+        memcpy(&params.tolerance, &tolerance, sizeof(tolerance));
+    }
     points = (size_t)params.points * params.rows;
-    cell_bytes = (grid != NULL ? points :
-        (size_t)SIXEL_SAMPLE_SOLID_CELLS * 5u) * sizeof(uint32_t);
+    /* An RGB8 input can fit while its word-per-sample grid overflows
+     * size_t on a 32-bit host. FP32 grids never exceed the input. */
+    if (grid != NULL && points > SIZE_MAX / sizeof(uint32_t))
+        return SIXEL_BAD_ARGUMENT;
+    cell_bytes = (grid != NULL ? points * (fp32 ? 3u : 1u) :
+        (size_t)SIXEL_SAMPLE_SOLID_CELLS * (fp32 ? 7u : 5u)) *
+        sizeof(uint32_t);
     groups = (uint32_t)((points + 511u) / 512u);
     entered = sixel_vk_now_ms();
     evicted_owner = NULL;
@@ -205,7 +218,10 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
     locked = sixel_vk_now_ms();
     runtime = sixel_vk_runtime_get_locked();
     status = SIXEL_FEATURE_ERROR;
-    if (runtime == NULL) goto end;
+    if (runtime == NULL ||
+            length > runtime->properties.limits.maxStorageBufferRange ||
+            cell_bytes > runtime->properties.limits.maxStorageBufferRange)
+        goto end;
     /* A separate palette source has no dither owner. Its pixels are copied
      * into the stage input and remain valid through the submission fence. */
     slot = -1;
@@ -213,7 +229,7 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
     frame_input = sixel_gpu_vulkan_frame_buffer(
         sixel_frame_get_gpu_pixels(sixel_frame_as_interface(share_owner)),
         pixels, length);
-    if (grid != NULL && frame_input == NULL) goto end;
+    if (!fp32 && grid != NULL && frame_input == NULL) goto end;
     if (share_owner != NULL && frame_input == NULL) {
         for (i = 0; i < SIXEL_SAMPLE_SHARED_SLOTS; ++i) {
             if (!sample_shared[i].borrowed &&
@@ -239,9 +255,9 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
             input = &entry->buffer;
         }
     }
-    status = sixel_vk_compute_create(runtime, &sample_stage,
+    status = sixel_vk_compute_create(runtime, stage,
         sample_source, sizeof(sample_source) / sizeof(sample_source[0]),
-        "sample_solid", 3);
+        fp32 ? "sample_float32" : "sample_solid", 3);
     if (status != SIXEL_OK) goto end;
     if (frame_input == NULL) {
         status = sixel_vk_buffer_reserve(runtime, input, length, 1);
@@ -268,7 +284,7 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
         status = sixel_vk_buffer_flush(runtime, &sample_buffers[1], cell_bytes);
         if (status != SIXEL_OK) goto end;
     }
-    status = sixel_vk_compute_bind(runtime, &sample_stage, bound);
+    status = sixel_vk_compute_bind(runtime, stage, bound);
     if (status != SIXEL_OK) goto end;
     timing = runtime->debug && runtime->timestamps_supported;
     if (timing && sample_times == VK_NULL_HANDLE) {
@@ -304,7 +320,7 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
         vkCmdWriteTimestamp(command, VK_PIPELINE_STAGE_TRANSFER_BIT,
             sample_times, 1);
     sixel_vk_compute_barrier(command);
-    sixel_vk_compute_dispatch(command, &sample_stage, groups);
+    sixel_vk_compute_dispatch(command, stage, groups);
     if (timing)
         vkCmdWriteTimestamp(command, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
             sample_times, 2);
@@ -322,6 +338,8 @@ sixel_filter_sample_vulkan_run(unsigned char const *pixels,
     if (status != SIXEL_OK) goto end;
     if (grid == NULL) {
         memcpy(cells, sample_buffers[1].mapped, cell_bytes);
+    } else if (fp32) {
+        memcpy(grid, sample_buffers[1].mapped, cell_bytes);
     } else {
         words = sample_buffers[1].mapped;
         for (j = 0; j < points; ++j) {
@@ -361,13 +379,26 @@ end:
     return status;
 }
 
+/* A float source has no byte dither lease. Grid and solid dispatches
+ * reuse the allocation, never the content of the preceding upload. */
+SIXELSTATUS
+sixel_filter_sample_vulkan_float32(void const *pixels,
+    int width, int height, int clip_x, int clip_y, int clip_width,
+    int clip_height, int stride, void *output)
+{
+    if (!output || stride < 0) return SIXEL_BAD_ARGUMENT;
+    return sixel_filter_sample_vulkan_run(pixels, width, height, clip_x,
+        clip_y, clip_width, clip_height, NULL, stride ? NULL : output,
+        stride ? output : NULL, stride, 1);
+}
+
 SIXELSTATUS
 sixel_filter_sample_solid_gpu(unsigned char const *pixels,
     int width, int height, int clip_x, int clip_y, int clip_width,
     int clip_height, sixel_frame_t *owner, unsigned int *cells)
 {
     return sixel_filter_sample_vulkan_run(pixels, width, height, clip_x,
-        clip_y, clip_width, clip_height, owner, cells, NULL, 0);
+        clip_y, clip_width, clip_height, owner, cells, NULL, 0, 0);
 }
 
 SIXELSTATUS
@@ -376,6 +407,6 @@ sixel_filter_sample_grid_vulkan(unsigned char const *pixels,
     int clip_height, sixel_frame_t *owner, unsigned char *grid, int stride)
 {
     return sixel_filter_sample_vulkan_run(pixels, width, height, clip_x,
-        clip_y, clip_width, clip_height, owner, NULL, grid, stride);
+        clip_y, clip_width, clip_height, owner, NULL, grid, stride, 0);
 }
 #endif

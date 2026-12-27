@@ -55,6 +55,8 @@
 #include "gpu-ycbcr.h"
 #include "scale-ycbcr-metal-float32.h"
 #include "gpu-palette.h"
+#include "filter-colors-vulkan-float32.h"
+#include "gpu-palette-vulkan.h"
 #if defined(HAVE_METAL)
 # include "filter-colors-metal-float32.h"
 #endif
@@ -2309,41 +2311,22 @@ sixel_ycbcr_rgbf32_metal_free(sixel_ycbcr_rgbf32_metal_t *converter)
 
 #endif
 
+#if !defined(HAVE_VULKAN)
 SIXELAPI SIXELSTATUS
-sixel_ycbcr_rgbf32_metal_run(sixel_ycbcr_rgbf32_metal_t *converter,
-    sixel_frame_t const *source, sixel_frame_t **out)
+sixel_ycbcr_rgbf32_vulkan_new(sixel_ycbcr_rgbf32_vulkan_t **converter)
 {
-#if defined(HAVE_METAL)
-    sixel_ycbcr_frame_view_t view = {0};
-    SIXELSTATUS status;
-
-    if (out == NULL) return SIXEL_BAD_ARGUMENT;
-    *out = NULL;
-    if (converter == NULL || source == NULL) return SIXEL_BAD_ARGUMENT;
-    if (source->ycbcr == NULL ||
-            source->format.layout != SIXEL_PIXELFORMAT_YUV420P ||
-            source->transparent_mask != NULL || source->alpha != NULL ||
-            ((source->width | source->height) & 1) ||
-            source->width < 32 || source->height < 32 ||
-            source->width > 8192 || source->height > 8192 ||
-            source->ycbcr->encoding != SIXEL_YCBCR_ENCODING_BT709 ||
-            source->ycbcr->chroma_x_half != 1 ||
-            source->ycbcr->chroma_y_half != 1 ||
-            !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL))
-        return SIXEL_NOT_IMPLEMENTED;
-    view.struct_size = sizeof(view);
-    status = sixel_frame_get_ycbcr(source, &view);
-    if (status != SIXEL_OK) return status;
-    return sixel_scale_ycbcr_metal_float32(converter, &view,
-        source->ycbcr->range == SIXEL_YCBCR_RANGE_FULL, out);
-#else
-    (void)converter;
-    (void)source;
-    if (out == NULL) return SIXEL_BAD_ARGUMENT;
-    *out = NULL;
+    if (converter == NULL) return SIXEL_BAD_ARGUMENT;
+    *converter = NULL;
     return SIXEL_NOT_IMPLEMENTED;
-#endif
 }
+
+SIXELAPI void
+sixel_ycbcr_rgbf32_vulkan_free(sixel_ycbcr_rgbf32_vulkan_t *converter)
+{
+    (void)converter;
+}
+
+#endif
 
 SIXELAPI sixel_ycbcr_def_t *
 sixel_ycbcr_def_new(sixel_ycbcr_def_config_t const *config)
@@ -3005,6 +2988,77 @@ sixel_frame_convert_float(sixel_frame_t *frame, int target, int space)
     return status;
 }
 
+#if defined(HAVE_VULKAN)
+SIXELSTATUS
+sixel_frame_convert_vulkan_workspace(sixel_frame_t *frame, int space,
+    int allow_large_srgb_frame)
+{
+    int linear, format;
+    sixel_gpu_buffer_interface_t *buffer = NULL;
+    void *pixels;
+    size_t count, bytes;
+    SIXELSTATUS status;
+
+    if (!frame || !frame->pixels.u8ptr || frame->alpha ||
+            (frame->transparent_mask && !allow_large_srgb_frame) ||
+            (frame->transparent >= 0 && !frame->transparent_mask) ||
+            frame->ycbcr || !sixel_color_geometry(space))
+        return SIXEL_FALSE;
+    linear = frame->format.layout == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+        sixel_cdef_matches_srgb(frame->format.rgb,
+            SIXEL_COLORSPACE_SRGB_LINEAR);
+    if (linear ? space != SIXEL_COLORSPACE_SRGB :
+            (frame->format.layout != SIXEL_PIXELFORMAT_RGB888 ||
+             frame->format.coordinates != SIXEL_COLORSPACE_SRGB ||
+             frame->format.rgb != NULL))
+        return SIXEL_FALSE;
+    format = sixel_pixelformat_for_colorspace(space, 1);
+    if (frame->width <= 0 || frame->height <= 0 ||
+            (size_t)frame->width > SIZE_MAX / 12u / frame->height)
+        return SIXEL_BAD_INPUT;
+    count = (size_t)frame->width * frame->height;
+    bytes = count * 3u * sizeof(float);
+    if (frame->pixel_extent < (linear ? bytes : count * 3u))
+        return SIXEL_FALSE;
+    /* Match the bounded Metal exception for windowed soft bins. The
+     * mask is an independent plane and survives the storage swap. */
+    if (bytes > SIXEL_ALLOCATE_BYTES_MAX) {
+        if (!allow_large_srgb_frame || linear || count > (1u << 25) ||
+                (space != SIXEL_COLORSPACE_SRGB &&
+                 space != SIXEL_COLORSPACE_SRGB_LINEAR) ||
+                frame->allocator->fn_malloc != malloc ||
+                frame->allocator->fn_free != free)
+            return SIXEL_FALSE;
+        status = sixel_gpu_vulkan_create_linear_buffer(bytes, &buffer);
+        if (status != SIXEL_OK) return status;
+        status = buffer->vtbl->shared_memory(buffer, &pixels);
+        if (status != SIXEL_OK) {
+            buffer->vtbl->unref(buffer);
+            return status;
+        }
+    } else {
+        pixels = sixel_allocator_malloc(frame->allocator, bytes);
+        if (!pixels) return SIXEL_BAD_ALLOCATION;
+    }
+    status = sixel_filter_colors_vulkan_float32(frame->pixels.u8ptr, pixels,
+        count, space, linear);
+    if (status != SIXEL_OK) {
+        if (buffer) buffer->vtbl->unref(buffer);
+        else sixel_allocator_free(frame->allocator, pixels);
+        return status;
+    }
+    /* Publish only after the fence. Failure leaves the original definition
+     * and storage available to the scalar conversion. */
+    sixel_frame_release_owned_pixels(frame);
+    frame->pixels.f32ptr = pixels;
+    frame->pixel_extent = bytes;
+    frame->gpu_pixels = buffer;
+    frame->owns_pixels = buffer == NULL;
+    sixel_frame_assign_format(frame, format);
+    return SIXEL_OK;
+}
+#endif
+
 SIXEL_INTERNAL_API int
 sixel_frame_has_metal_linear_srgb(sixel_frame_t const *frame)
 {
@@ -3567,12 +3621,36 @@ sixel_frame_ycbcr_matrix(sixel_ycbcr_def_t const *definition,
     coefficients[3] = (float)(2.0 * (1.0 - kb) / chroma_divisor);
 }
 
-SIXELAPI SIXELSTATUS
-sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
+#if defined(HAVE_VULKAN)
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_ycbcr_gpu_linear_frame_new(sixel_frame_t **out, int width, int height,
+    void *mapping, sixel_gpu_buffer_interface_t *buffer,
+    sixel_color_def_t const *definition)
+{
+    sixel_frame_t *frame;
+    SIXELSTATUS status;
+
+    status = sixel_frame_new(&frame, NULL);
+    if (status != SIXEL_OK) return status;
+    status = sixel_frame_init_rgbf32_borrowed(frame, mapping, width, height,
+                                             definition);
+    if (status != SIXEL_OK) {
+        sixel_frame_unref(frame);
+        return status;
+    }
+    frame->gpu_pixels = buffer;
+    frame->handoff_shareable = 1;
+    *out = frame;
+    return SIXEL_OK;
+}
+#endif
+
+static SIXELSTATUS
+sixel_frame_ycbcr_linear(void *converter, int vulkan, int fixed,
     sixel_frame_t const *source, int width, int height,
     sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out)
 {
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
     static sixel_ycbcr_sdr_t const bt1886 = {
         sizeof(sixel_ycbcr_sdr_t), SIXEL_YCBCR_SDR_BT1886, 0.0, 1.0, 0.0
     };
@@ -3583,6 +3661,11 @@ sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
 
     if (out == NULL) return SIXEL_BAD_ARGUMENT;
     *out = NULL;
+#if !defined(HAVE_VULKAN)
+    if (vulkan) return SIXEL_NOT_IMPLEMENTED;
+#elif !defined(HAVE_METAL)
+    if (!vulkan) return SIXEL_NOT_IMPLEMENTED;
+#endif
     if (converter == NULL || source == NULL || width <= 0 || height <= 0 ||
             (sdr != NULL && !sixel_scale_sdr_valid(sdr))) {
         return SIXEL_BAD_ARGUMENT;
@@ -3595,6 +3678,12 @@ sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
             source->width > 8192 || source->height > 8192 ||
             source->width > 8LL * width || source->height > 8LL * height ||
             !sixel_cdef_same_rgb(source->ycbcr->rgb, NULL))
+        return SIXEL_NOT_IMPLEMENTED;
+    if (fixed && (nv12 || ((source->width | source->height) & 1) ||
+            source->width < 32 || source->height < 32 ||
+            source->ycbcr->encoding != SIXEL_YCBCR_ENCODING_BT709 ||
+            source->ycbcr->chroma_x_half != 1 ||
+            source->ycbcr->chroma_y_half != 1))
         return SIXEL_NOT_IMPLEMENTED;
     view.struct_size = sizeof(view);
     status = sixel_frame_get_ycbcr(source, &view);
@@ -3614,8 +3703,18 @@ sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
          sdr->tone_gamma > 1.0 ? 2u : 0u);
     sixel_frame_ycbcr_matrix(source->ycbcr, &params.offset, &params.scale,
                              params.matrix);
+#if defined(HAVE_VULKAN)
+    if (vulkan)
+        return sixel_scale_ycbcr_vulkan_float32(converter, &view, &params,
+            source->ycbcr->nearest_chroma, fixed, sdr, out);
+#endif
+#if defined(HAVE_METAL)
+    if (fixed)
+        return sixel_scale_ycbcr_metal_float32(converter, &view,
+            source->ycbcr->range == SIXEL_YCBCR_RANGE_FULL, out);
     return sixel_scale_ycbcr_metal_float32_resize(converter, &view, &params,
         source->ycbcr->nearest_chroma, sdr, out);
+#endif
 #else
     (void)converter;
     (void)source;
@@ -3624,8 +3723,44 @@ sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
     (void)sdr;
     if (out == NULL) return SIXEL_BAD_ARGUMENT;
     *out = NULL;
-    return SIXEL_NOT_IMPLEMENTED;
 #endif
+    (void)vulkan;
+    (void)fixed;
+    return SIXEL_NOT_IMPLEMENTED;
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_metal_run(sixel_ycbcr_rgbf32_metal_t *converter,
+    sixel_frame_t const *source, sixel_frame_t **out)
+{
+    return sixel_frame_ycbcr_linear(converter, 0, 1, source,
+        source ? source->width : 0, source ? source->height : 0, NULL, out);
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_metal_run_scaled(sixel_ycbcr_rgbf32_metal_t *converter,
+    sixel_frame_t const *source, int width, int height,
+    sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out)
+{
+    return sixel_frame_ycbcr_linear(converter, 0, 0, source, width, height,
+        sdr, out);
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_vulkan_run(sixel_ycbcr_rgbf32_vulkan_t *converter,
+    sixel_frame_t const *source, sixel_frame_t **out)
+{
+    return sixel_frame_ycbcr_linear(converter, 1, 1, source,
+        source ? source->width : 0, source ? source->height : 0, NULL, out);
+}
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_vulkan_run_scaled(sixel_ycbcr_rgbf32_vulkan_t *converter,
+    sixel_frame_t const *source, int width, int height,
+    sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out)
+{
+    return sixel_frame_ycbcr_linear(converter, 1, 0, source, width, height,
+        sdr, out);
 }
 
 #define SIXEL_YCBCR_SRGB_BINS 4096

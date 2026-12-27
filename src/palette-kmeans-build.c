@@ -62,6 +62,7 @@
 #include "palette-kmeans-build.h"
 #include "palette-kmeans-refine.h"
 #include "palette-kmeans-metal-float32-refine.h"
+#include "palette-kmeans-vulkan-float32-staged.h"
 #include "options.h"
 #include "palette-plan.h"
 #include "palette-private.h"
@@ -971,7 +972,12 @@ sixel_kmeans_build_point_set(
     config.icc_samples = source->icc;
     config.adaptive_range = requested == SIXEL_PALETTE_BINNING_AUTO;
 #if defined(HAVE_METAL)
-    config.metal_uniform = sixel_kmeans_metal_staged_enabled() &&
+    config.gpu_uniform = sixel_kmeans_metal_staged_enabled() &&
+        (gpu_policy == SIXEL_GPU_POLICY_OFFLOAD ||
+         gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
+        sixel_get_kmeans_backend() != SIXEL_PALETTE_KMEANS_BACKEND_CPU;
+#elif defined(HAVE_VULKAN)
+    config.gpu_uniform = sixel_vk_staged_enabled() &&
         (gpu_policy == SIXEL_GPU_POLICY_OFFLOAD ||
          gpu_policy == SIXEL_GPU_POLICY_FORCE) &&
         sixel_get_kmeans_backend() != SIXEL_PALETTE_KMEANS_BACKEND_CPU;
@@ -2323,12 +2329,19 @@ build_palette_kmeans(sixel_palette_kmeans_build_request_t const *request)
             gpu_requested = 0;
         }
     }
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
+    /* Amortize the final nearest-center search over a large enough frame.
+     * Vulkan submits this separately after validating the final centers. */
+    if (gpu_requested && input_is_float32 && k >= 64u &&
+            work_sample_count >= 4096u
 #if defined(HAVE_METAL)
-    /* No extra command submission is needed. Reserve hints only when the
-     * final search is large enough to amortize certification and readback. */
-    if (gpu_requested && input_is_float32 &&
-            k >= 64u && work_sample_count >= 4096u &&
-            sixel_kmeans_metal_staged_enabled())
+            && sixel_kmeans_metal_staged_enabled()
+#else
+            && sixel_vk_staged_enabled()
+            && (request->gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+                request->gpu_policy == SIXEL_GPU_POLICY_OFFLOAD)
+#endif
+            )
         score_hints = sixel_allocator_malloc(allocator,
             (size_t)work_sample_count * sizeof(*score_hints));
 #endif

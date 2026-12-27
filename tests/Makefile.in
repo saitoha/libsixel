@@ -829,6 +829,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	frame/storage/0158_metal_float32_srgb.c \
 	frame/storage/0165_metal_float32_oklab.c \
 	frame/storage/0169_allocated_frame.c \
+	frame/storage/0170_vulkan_float32_colors.c \
 	palette/heckbert/0158_gpu_solver_partition.c \
 	palette/heckbert/0160_gpu_force_declined.c \
 	encoder/pipeline/0128_count_table.c \
@@ -910,6 +911,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 	lookup/blockcull/0046_blockcull_vulkan_streamed_tiles.c \
 	lookup/blockcull/0047_blockcull_vulkan_byte_opt_in.c \
 	lookup/none/0006_gpu_none_fractional_cache.c \
+	lookup/none/0024_vulkan_rgbf32_indexes.c \
 	lookup/none/0010_metal_rgbf32_indexes.c \
 	lookup/none/0011_metal_rgbf32_playback_delta.c \
 	lookup/ordered/0091_metal_rgbf32_indexes.c \
@@ -2281,6 +2283,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	frame/storage/test_runner-0158_metal_float32_srgb.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	frame/storage/test_runner-0165_metal_float32_oklab.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	frame/storage/test_runner-0169_allocated_frame.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	frame/storage/test_runner-0170_vulkan_float32_colors.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	palette/heckbert/test_runner-0158_gpu_solver_partition.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	palette/heckbert/test_runner-0160_gpu_force_declined.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	encoder/pipeline/test_runner-0128_count_table.$(OBJEXT) \
@@ -2361,6 +2364,7 @@ am__test_runner_SOURCES_DIST = test_runner.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/blockcull/test_runner-0046_blockcull_vulkan_streamed_tiles.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/blockcull/test_runner-0047_blockcull_vulkan_byte_opt_in.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/none/test_runner-0006_gpu_none_fractional_cache.$(OBJEXT) \
+@WANT_AMALGAMATED_TOOLS_FALSE@	lookup/none/test_runner-0024_vulkan_rgbf32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/none/test_runner-0010_metal_rgbf32_indexes.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/none/test_runner-0011_metal_rgbf32_playback_delta.$(OBJEXT) \
 @WANT_AMALGAMATED_TOOLS_FALSE@	lookup/ordered/test_runner-0091_metal_rgbf32_indexes.$(OBJEXT) \
@@ -5353,6 +5357,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	frame/storage/$(DEPDIR)/test_runner-0158_metal_float32_srgb.Po \
 	frame/storage/$(DEPDIR)/test_runner-0165_metal_float32_oklab.Po \
 	frame/storage/$(DEPDIR)/test_runner-0169_allocated_frame.Po \
+	frame/storage/$(DEPDIR)/test_runner-0170_vulkan_float32_colors.Po \
 	frame/timeline/$(DEPDIR)/test_runner-0001_timeline_logger_factory.Po \
 	frame/timeline/$(DEPDIR)/test_runner-0002_timeline_parallel_encode_decode.Po \
 	frame/timeline/$(DEPDIR)/test_runner-0003_timeline_clock_origin.Po \
@@ -5476,6 +5481,7 @@ am__depfiles_remade = $(top_builddir)/assessment/$(DEPDIR)/test_runner-assessmen
 	lookup/none/$(DEPDIR)/test_runner-0010_metal_rgbf32_indexes.Po \
 	lookup/none/$(DEPDIR)/test_runner-0011_metal_rgbf32_playback_delta.Po \
 	lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Po \
+	lookup/none/$(DEPDIR)/test_runner-0024_vulkan_rgbf32_indexes.Po \
 	lookup/ordered/$(DEPDIR)/test_runner-0001_ordered_exact.Po \
 	lookup/ordered/$(DEPDIR)/test_runner-0002_ordered_cache_transitions.Po \
 	lookup/ordered/$(DEPDIR)/test_runner-0003_ordered_parallel_cache.Po \
@@ -6879,6 +6885,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0004_GPU_NONE_FRACTIONAL_EXACT \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0005_GPU_NONE_FRACTIONAL_TIES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0006_GPU_NONE_FRACTIONAL_CACHE \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0024_VULKAN_RGBF32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0010_METAL_RGBF32_INDEXES \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0011_METAL_RGBF32_PLAYBACK_DELTA \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0091_METAL_RGBF32_INDEXES \
@@ -9733,6 +9740,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0158_METAL_FLOAT32_SRGB \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0165_METAL_FLOAT32_OKLAB \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0169_ALLOCATED_FRAME \
+@WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0170_VULKAN_FLOAT32_COLORS \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0128_COUNT_TABLE \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0018_PERTURB_KEEP_LOOKUP \
 @WANT_AMALGAMATED_TOOLS_TRUE@    -DBUILD_TEST_0017_PERTURB_KEEP_EARLY \
@@ -12777,6 +12785,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    frame/storage/0158_metal_float32_srgb.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    frame/storage/0165_metal_float32_oklab.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    frame/storage/0169_allocated_frame.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    frame/storage/0170_vulkan_float32_colors.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    palette/heckbert/0158_gpu_solver_partition.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    palette/heckbert/0160_gpu_force_declined.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    encoder/pipeline/0128_count_table.c \
@@ -12860,6 +12869,7 @@ TESTS_AMALGAMATION_LDFLAGS_COMMON = $(TESTS_COMMON_LDFLAGS_VAL)
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/blockcull/0046_blockcull_vulkan_streamed_tiles.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/blockcull/0047_blockcull_vulkan_byte_opt_in.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/none/0006_gpu_none_fractional_cache.c \
+@WANT_AMALGAMATED_TOOLS_FALSE@    lookup/none/0024_vulkan_rgbf32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/none/0010_metal_rgbf32_indexes.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/none/0011_metal_rgbf32_playback_delta.c \
 @WANT_AMALGAMATED_TOOLS_FALSE@    lookup/ordered/0091_metal_rgbf32_indexes.c \
@@ -14125,6 +14135,42 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	dither/fs-gpu/0028_metal_float32_ordered_wire.t \
 	dither/fs-gpu/0029_metal_float32_blockcull_indexes.t \
 	dither/fs-gpu/0030_metal_float32_blockcull_wire.t \
+	palette/kmeans/0186_vulkan_float32_staged_lab_ward.t \
+	palette/heckbert/0172_vulkan_float32_staged_ward.t \
+	palette/kmeans/0187_vulkan_float32_lloyd_apply.t \
+	palette/kmeans/0188_vulkan_float32_hard_bins.t \
+	palette/kmeans/0189_vulkan_float32_soft_bins.t \
+	palette/kmeans/0190_vulkan_float32_pca.t \
+	palette/kmeans/0191_vulkan_float32_score.t \
+	palette/kmeans/0192_vulkan_float32_icc_windows.t \
+	palette/working-space/0198_vulkan_float32_srgb_linear_auto.t \
+	palette/working-space/0199_vulkan_float32_lab_d65_ordered.t \
+	lookup/fhedt/0194_vulkan_float32_oklab_fhedt.t \
+	lookup/fhedt/0195_vulkan_float32_din99d_fhedt.t \
+	lookup/fhedt/0196_vulkan_float32_lab_d65_fhedt.t \
+	dither/gpu-direct/0106_vulkan_float32_5bit_phases.t \
+	dither/gpu-direct/0107_vulkan_float32_6bit_phases.t \
+	dither/gpu-direct/0108_vulkan_float32_gridlut_phases.t \
+	dither/gpu-direct/0109_vulkan_float32_certlut_phases.t \
+	dither/gpu-direct/0110_vulkan_float32_eytzinger_phases.t \
+	dither/gpu-direct/0111_vulkan_float32_vptree_phases.t \
+	dither/gpu-direct/0112_vulkan_float32_rbc_phases.t \
+	dither/gpu-direct/0113_vulkan_float32_mahalanobis_phases.t \
+	dither/gpu-direct/0114_vulkan_float32_delaunay_phases.t \
+	dither/gpu-direct/0115_vulkan_float32_ordered_phases.t \
+	dither/gpu-direct/0116_vulkan_float32_blockcull_phases.t \
+	lookup/fhedt/0184_vulkan_float32_indexes.t \
+	lookup/fhedt/0185_vulkan_float32_fs_indexes.t \
+	lookup/fhedt/0186_vulkan_float32_atkinson_indexes.t \
+	lookup/fhedt/0187_vulkan_float32_jajuni_indexes.t \
+	lookup/fhedt/0188_vulkan_float32_stucki_indexes.t \
+	lookup/fhedt/0189_vulkan_float32_burkes_indexes.t \
+	lookup/fhedt/0190_vulkan_float32_sierra1_indexes.t \
+	lookup/fhedt/0191_vulkan_float32_sierra2_indexes.t \
+	lookup/fhedt/0192_vulkan_float32_sierra3_indexes.t \
+	lookup/fhedt/0193_vulkan_float32_lso2_indexes.t \
+	dither/gpu-direct/0117_vulkan_float32_masked_phases.t \
+	dither/gpu-direct/0105_vulkan_float32_diffusion_phases.t \
 	dither/gpu-direct/0102_metal_float32_diffusion_phases.t \
 	dither/atkinson-gpu/0015_metal_float32_wire.t \
 	dither/jajuni-gpu/0015_metal_float32_wire.t \
@@ -14164,6 +14210,10 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	lookup/none/0012_metal_rgbf32_independent_delta.t \
 	lookup/none/0022_metal_rgbf32_refresh.t \
 	lookup/none/0023_metal_rgbf32_ahead_stages.t \
+	lookup/none/0024_vulkan_rgbf32_indexes.t \
+	dither/a-dither/0051_vulkan_float32_wire.t \
+	dither/x-dither/0057_vulkan_float32_wire.t \
+	dither/bluenoise/0069_vulkan_float32_wire.t \
 	lookup/ordered/0090_metal_rgbf32_wire.t \
 	lookup/ordered/0091_metal_rgbf32_indexes.t \
 	lookup/ordered/0094_metal_rgbf32_delta_refresh.t \
@@ -14249,6 +14299,13 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	delta/workspace/0008_float32_oklab_g4_metal.t \
 	delta/workspace/0009_float32_oklab_g4_horizontal8_metal.t \
 	delta/workspace/0010_force_rejects_unsupported_oklab_fhedt_weights.t \
+	delta/workspace/0011_vulkan_float32_gamma.t \
+	delta/workspace/0012_vulkan_float32_damage.t \
+	delta/workspace/0013_vulkan_float32_oklab.t \
+	delta/workspace/0014_vulkan_float32_linear_g1.t \
+	delta/workspace/0015_vulkan_float32_lab_g2.t \
+	delta/workspace/0016_vulkan_float32_din99d_g3.t \
+	delta/workspace/0017_vulkan_float32_oklab_g4.t \
 	frame/storage/0166_float32_srgb_linear_metal_input.t \
 	frame/storage/0167_float32_lab_d65_metal_input.t \
 	frame/storage/0168_float32_din99d_metal_input.t \
@@ -14263,7 +14320,9 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	lookup/blockcull/0068_metal_bluenoise_wire.t \
 	lookup/gridlut/0044_float_policy_identity.t \
 	palette/sampling/0113_metal_float32_grid.t \
+	palette/sampling/0115_vulkan_float32_grid.t \
 	palette/sampling/0114_metal_float32_solid.t \
+	palette/sampling/0116_vulkan_float32_solid.t \
 	frame/storage/0158_metal_float32_srgb.t \
 	frame/storage/0159_ycbcr_i420_rgbf32_metal.t \
 	tools/tap/0001_awk_skip_reason.t \
@@ -14316,6 +14375,13 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	frame/storage/0164_ycbcr_fixed_rgb8_vulkan.t \
 	frame/storage/0165_metal_float32_oklab.t \
 	frame/storage/0169_allocated_frame.t \
+	frame/storage/0170_vulkan_float32_colors.t \
+	frame/storage/0171_vulkan_float32_linear.t \
+	frame/storage/0172_vulkan_float32_oklab.t \
+	frame/storage/0173_vulkan_float32_lab_d65.t \
+	frame/storage/0174_vulkan_float32_din99d.t \
+	frame/storage/0175_vulkan_float32_linear_to_gamma.t \
+	frame/storage/0176_vulkan_float32_refresh_activity.t \
 	palette/kmeans/0130_metal_float32_resident_snap.t \
 	palette/kmeans/0131_metal_float32_resident_fractional_snap.t \
 	palette/heckbert/0162_metal_float32_resident_hard_cover.t \
@@ -14325,7 +14391,29 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin \
 	palette/heckbert/0166_metal_float32_oklab_sse.t \
 	palette/heckbert/0167_metal_float32_oklab_close_ranks.t \
 	palette/heckbert/0168_metal_float32_cielab_sse.t \
-	palette/heckbert/0169_metal_float32_din99d_sse.t
+	palette/heckbert/0169_metal_float32_din99d_sse.t \
+	frame/storage/0177_ycbcr_i420_rgbf32_vulkan.t \
+	frame/storage/0178_ycbcr_sdr_rgbf32_vulkan.t \
+	palette/heckbert/0173_vulkan_float32_oklab_sse.t \
+	palette/heckbert/0174_vulkan_float32_oklab_close_ranks.t \
+	palette/heckbert/0175_vulkan_float32_cielab_sse.t \
+	palette/heckbert/0176_vulkan_float32_din99d_sse.t \
+	palette/heckbert/0177_vulkan_float32_resident_hard_cover.t \
+	palette/heckbert/0178_vulkan_float32_resident_soft_cover.t \
+	palette/heckbert/0179_vulkan_float32_resident_ward.t \
+	palette/heckbert/0180_vulkan_float32_resident_fs.t \
+	palette/heckbert/0181_vulkan_float32_resident_body.t \
+	palette/kmeans/0193_vulkan_float32_resident_4bit.t \
+	palette/kmeans/0194_vulkan_float32_resident_x_dither.t \
+	palette/kmeans/0195_vulkan_float32_resident_snap.t \
+	palette/kmeans/0196_vulkan_float32_resident_ward.t \
+	palette/kmeans/0197_vulkan_float32_resident_soft_cover.t \
+	palette/kmeans/0198_vulkan_float32_resident_restarts.t \
+	palette/kmeans/0199_vulkan_float32_resident_body.t \
+	delta/comparison/0103_byte_weight_float32_diffusions_vulkan.t \
+	delta/comparison/0104_byte_weight_float32_lookups_vulkan.t \
+	delta/comparison/0105_byte_weight_float32_spaces_vulkan.t \
+	delta/comparison/0106_byte_weight_float32_auto_vulkan.t
 
 # Each batch contains at most 16 numbered cases in one test directory with
 # the same includes and forward declarations. Register cases with file-local
@@ -22953,6 +23041,9 @@ frame/storage/test_runner-0165_metal_float32_oklab.$(OBJEXT):  \
 frame/storage/test_runner-0169_allocated_frame.$(OBJEXT):  \
 	frame/storage/$(am__dirstamp) \
 	frame/storage/$(DEPDIR)/$(am__dirstamp)
+frame/storage/test_runner-0170_vulkan_float32_colors.$(OBJEXT):  \
+	frame/storage/$(am__dirstamp) \
+	frame/storage/$(DEPDIR)/$(am__dirstamp)
 palette/heckbert/$(am__dirstamp):
 	@$(MKDIR_P) palette/heckbert
 	@: >>palette/heckbert/$(am__dirstamp)
@@ -23215,6 +23306,9 @@ lookup/none/$(DEPDIR)/$(am__dirstamp):
 	@$(MKDIR_P) lookup/none/$(DEPDIR)
 	@: >>lookup/none/$(DEPDIR)/$(am__dirstamp)
 lookup/none/test_runner-0006_gpu_none_fractional_cache.$(OBJEXT):  \
+	lookup/none/$(am__dirstamp) \
+	lookup/none/$(DEPDIR)/$(am__dirstamp)
+lookup/none/test_runner-0024_vulkan_rgbf32_indexes.$(OBJEXT):  \
 	lookup/none/$(am__dirstamp) \
 	lookup/none/$(DEPDIR)/$(am__dirstamp)
 lookup/none/test_runner-0010_metal_rgbf32_indexes.$(OBJEXT):  \
@@ -29294,6 +29388,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@frame/storage/$(DEPDIR)/test_runner-0158_metal_float32_srgb.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@frame/storage/$(DEPDIR)/test_runner-0165_metal_float32_oklab.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@frame/storage/$(DEPDIR)/test_runner-0169_allocated_frame.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@frame/storage/$(DEPDIR)/test_runner-0170_vulkan_float32_colors.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@frame/timeline/$(DEPDIR)/test_runner-0001_timeline_logger_factory.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@frame/timeline/$(DEPDIR)/test_runner-0002_timeline_parallel_encode_decode.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@frame/timeline/$(DEPDIR)/test_runner-0003_timeline_clock_origin.Po@am__quote@ # am--include-marker
@@ -29417,6 +29512,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0010_metal_rgbf32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0011_metal_rgbf32_playback_delta.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0016_none_cpu_a_dither_batch.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@lookup/none/$(DEPDIR)/test_runner-0024_vulkan_rgbf32_indexes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/ordered/$(DEPDIR)/test_runner-0001_ordered_exact.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/ordered/$(DEPDIR)/test_runner-0002_ordered_cache_transitions.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@lookup/ordered/$(DEPDIR)/test_runner-0003_ordered_parallel_cache.Po@am__quote@ # am--include-marker
@@ -38525,6 +38621,20 @@ frame/storage/test_runner-0169_allocated_frame.obj: frame/storage/0169_allocated
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o frame/storage/test_runner-0169_allocated_frame.obj `if test -f 'frame/storage/0169_allocated_frame.c'; then $(CYGPATH_W) 'frame/storage/0169_allocated_frame.c'; else $(CYGPATH_W) '$(srcdir)/frame/storage/0169_allocated_frame.c'; fi`
 
+frame/storage/test_runner-0170_vulkan_float32_colors.o: frame/storage/0170_vulkan_float32_colors.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT frame/storage/test_runner-0170_vulkan_float32_colors.o -MD -MP -MF frame/storage/$(DEPDIR)/test_runner-0170_vulkan_float32_colors.Tpo -c -o frame/storage/test_runner-0170_vulkan_float32_colors.o `test -f 'frame/storage/0170_vulkan_float32_colors.c' || echo '$(srcdir)/'`frame/storage/0170_vulkan_float32_colors.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) frame/storage/$(DEPDIR)/test_runner-0170_vulkan_float32_colors.Tpo frame/storage/$(DEPDIR)/test_runner-0170_vulkan_float32_colors.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='frame/storage/0170_vulkan_float32_colors.c' object='frame/storage/test_runner-0170_vulkan_float32_colors.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o frame/storage/test_runner-0170_vulkan_float32_colors.o `test -f 'frame/storage/0170_vulkan_float32_colors.c' || echo '$(srcdir)/'`frame/storage/0170_vulkan_float32_colors.c
+
+frame/storage/test_runner-0170_vulkan_float32_colors.obj: frame/storage/0170_vulkan_float32_colors.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT frame/storage/test_runner-0170_vulkan_float32_colors.obj -MD -MP -MF frame/storage/$(DEPDIR)/test_runner-0170_vulkan_float32_colors.Tpo -c -o frame/storage/test_runner-0170_vulkan_float32_colors.obj `if test -f 'frame/storage/0170_vulkan_float32_colors.c'; then $(CYGPATH_W) 'frame/storage/0170_vulkan_float32_colors.c'; else $(CYGPATH_W) '$(srcdir)/frame/storage/0170_vulkan_float32_colors.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) frame/storage/$(DEPDIR)/test_runner-0170_vulkan_float32_colors.Tpo frame/storage/$(DEPDIR)/test_runner-0170_vulkan_float32_colors.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='frame/storage/0170_vulkan_float32_colors.c' object='frame/storage/test_runner-0170_vulkan_float32_colors.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o frame/storage/test_runner-0170_vulkan_float32_colors.obj `if test -f 'frame/storage/0170_vulkan_float32_colors.c'; then $(CYGPATH_W) 'frame/storage/0170_vulkan_float32_colors.c'; else $(CYGPATH_W) '$(srcdir)/frame/storage/0170_vulkan_float32_colors.c'; fi`
+
 palette/heckbert/test_runner-0158_gpu_solver_partition.o: palette/heckbert/0158_gpu_solver_partition.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT palette/heckbert/test_runner-0158_gpu_solver_partition.o -MD -MP -MF palette/heckbert/$(DEPDIR)/test_runner-0158_gpu_solver_partition.Tpo -c -o palette/heckbert/test_runner-0158_gpu_solver_partition.o `test -f 'palette/heckbert/0158_gpu_solver_partition.c' || echo '$(srcdir)/'`palette/heckbert/0158_gpu_solver_partition.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) palette/heckbert/$(DEPDIR)/test_runner-0158_gpu_solver_partition.Tpo palette/heckbert/$(DEPDIR)/test_runner-0158_gpu_solver_partition.Po
@@ -39644,6 +39754,20 @@ lookup/none/test_runner-0006_gpu_none_fractional_cache.obj: lookup/none/0006_gpu
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/none/0006_gpu_none_fractional_cache.c' object='lookup/none/test_runner-0006_gpu_none_fractional_cache.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/none/test_runner-0006_gpu_none_fractional_cache.obj `if test -f 'lookup/none/0006_gpu_none_fractional_cache.c'; then $(CYGPATH_W) 'lookup/none/0006_gpu_none_fractional_cache.c'; else $(CYGPATH_W) '$(srcdir)/lookup/none/0006_gpu_none_fractional_cache.c'; fi`
+
+lookup/none/test_runner-0024_vulkan_rgbf32_indexes.o: lookup/none/0024_vulkan_rgbf32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/none/test_runner-0024_vulkan_rgbf32_indexes.o -MD -MP -MF lookup/none/$(DEPDIR)/test_runner-0024_vulkan_rgbf32_indexes.Tpo -c -o lookup/none/test_runner-0024_vulkan_rgbf32_indexes.o `test -f 'lookup/none/0024_vulkan_rgbf32_indexes.c' || echo '$(srcdir)/'`lookup/none/0024_vulkan_rgbf32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/none/$(DEPDIR)/test_runner-0024_vulkan_rgbf32_indexes.Tpo lookup/none/$(DEPDIR)/test_runner-0024_vulkan_rgbf32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/none/0024_vulkan_rgbf32_indexes.c' object='lookup/none/test_runner-0024_vulkan_rgbf32_indexes.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/none/test_runner-0024_vulkan_rgbf32_indexes.o `test -f 'lookup/none/0024_vulkan_rgbf32_indexes.c' || echo '$(srcdir)/'`lookup/none/0024_vulkan_rgbf32_indexes.c
+
+lookup/none/test_runner-0024_vulkan_rgbf32_indexes.obj: lookup/none/0024_vulkan_rgbf32_indexes.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/none/test_runner-0024_vulkan_rgbf32_indexes.obj -MD -MP -MF lookup/none/$(DEPDIR)/test_runner-0024_vulkan_rgbf32_indexes.Tpo -c -o lookup/none/test_runner-0024_vulkan_rgbf32_indexes.obj `if test -f 'lookup/none/0024_vulkan_rgbf32_indexes.c'; then $(CYGPATH_W) 'lookup/none/0024_vulkan_rgbf32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/none/0024_vulkan_rgbf32_indexes.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) lookup/none/$(DEPDIR)/test_runner-0024_vulkan_rgbf32_indexes.Tpo lookup/none/$(DEPDIR)/test_runner-0024_vulkan_rgbf32_indexes.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='lookup/none/0024_vulkan_rgbf32_indexes.c' object='lookup/none/test_runner-0024_vulkan_rgbf32_indexes.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -c -o lookup/none/test_runner-0024_vulkan_rgbf32_indexes.obj `if test -f 'lookup/none/0024_vulkan_rgbf32_indexes.c'; then $(CYGPATH_W) 'lookup/none/0024_vulkan_rgbf32_indexes.c'; else $(CYGPATH_W) '$(srcdir)/lookup/none/0024_vulkan_rgbf32_indexes.c'; fi`
 
 lookup/none/test_runner-0010_metal_rgbf32_indexes.o: lookup/none/0010_metal_rgbf32_indexes.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_runner_CPPFLAGS) $(CPPFLAGS) $(test_runner_CFLAGS) $(CFLAGS) -MT lookup/none/test_runner-0010_metal_rgbf32_indexes.o -MD -MP -MF lookup/none/$(DEPDIR)/test_runner-0010_metal_rgbf32_indexes.Tpo -c -o lookup/none/test_runner-0010_metal_rgbf32_indexes.o `test -f 'lookup/none/0010_metal_rgbf32_indexes.c' || echo '$(srcdir)/'`lookup/none/0010_metal_rgbf32_indexes.c

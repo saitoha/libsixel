@@ -162,7 +162,7 @@ typedef struct sixel_palette_build_attempt {
     void *metal_heckbert_input;
     struct sixel_filter_sample_grid const *metal_heckbert_grid;
     /* The early worker can submit the compact converted sample stream. */
-    int metal_heckbert_samples;
+    int gpu_heckbert_samples;
 
     sixel_palette_binning_state_t binning;
     sixel_heckbert_options_t heckbert;

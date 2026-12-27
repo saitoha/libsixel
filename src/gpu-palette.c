@@ -43,6 +43,7 @@
 #include "dither-policy-sierra3-metal-float32.h"
 #include "dither-policy-lso2-metal-float32.h"
 #include "gpu-palette.h"
+#include "pixelformat.h"
 #include "lookup-policy-device.h"
 #include "lookup-policy-fhedt-metal-float32.h"
 #include "dither-policy-device.h"
@@ -75,7 +76,7 @@ sixel_gpu_palette_set_lookup_configuration(sixel_gpu_palette_request_t *request,
 {
     request->fhedt_configured = configuration->kind == SIXEL_LUT_POLICY_FHEDT
         && (configuration->pixelformat == SIXEL_PIXELFORMAT_RGB888 ||
-            configuration->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32);
+            SIXEL_WORKFORMAT_IS_FLOAT32(configuration->pixelformat));
     request->fhedt_resolution = configuration->fhedt_resolution;
     request->fhedt_refine = configuration->fhedt_refine;
     request->fhedt_use_dist2 = configuration->fhedt_use_dist2;
@@ -418,22 +419,13 @@ sixel_gpu_palette_policy_claims_apply_stage(int gpu_policy,
 int
 sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
 {
-#if defined(HAVE_METAL)
-    if (lut_policy == SIXEL_LUT_POLICY_FHEDT)
-        return method_for_diffuse == SIXEL_DIFFUSE_NONE ||
-            method_for_diffuse == SIXEL_DIFFUSE_FS ||
-            method_for_diffuse == SIXEL_DIFFUSE_ATKINSON ||
-            method_for_diffuse == SIXEL_DIFFUSE_JAJUNI ||
-            method_for_diffuse == SIXEL_DIFFUSE_STUCKI ||
-            method_for_diffuse == SIXEL_DIFFUSE_BURKES ||
-            method_for_diffuse == SIXEL_DIFFUSE_SIERRA1 ||
-            method_for_diffuse == SIXEL_DIFFUSE_SIERRA2 ||
-            method_for_diffuse == SIXEL_DIFFUSE_SIERRA3 ||
-            method_for_diffuse == SIXEL_DIFFUSE_LSO2 ||
-            method_for_diffuse == SIXEL_DIFFUSE_A_DITHER ||
-            method_for_diffuse == SIXEL_DIFFUSE_X_DITHER ||
-            method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER;
+#if defined(HAVE_METAL) || defined(SIXEL_GPU_PALETTE_USE_VULKAN)
+#if defined(SIXEL_GPU_PALETTE_USE_VULKAN)
+    if (lut_policy == SIXEL_LUT_POLICY_AUTO)
+        lut_policy = SIXEL_LUT_POLICY_VPTREE;
+#endif
     if (lut_policy != SIXEL_LUT_POLICY_NONE &&
+            lut_policy != SIXEL_LUT_POLICY_FHEDT &&
             lut_policy != SIXEL_LUT_POLICY_ORDERED &&
             lut_policy != SIXEL_LUT_POLICY_BLOCKCULL &&
             lut_policy != SIXEL_LUT_POLICY_5BIT &&
@@ -471,6 +463,24 @@ sixel_gpu_palette_supports_rgbf32(int lut_policy, int method_for_diffuse)
     return 0;
 #endif
 }
+
+#if defined(HAVE_METAL) || defined(SIXEL_GPU_PALETTE_USE_VULKAN)
+static void
+sixel_gpu_palette_blue_request(sixel_gpu_palette_request_t const *request,
+    sixel_gpu_bluenoise_rgbf32_request_t *blue)
+{
+    blue->pixels = (float const *)request->pixels;
+    blue->width = request->width;
+    blue->height = request->height;
+    blue->palette = request->palette_float;
+    blue->ncolors = request->ncolors;
+    blue->options = request->bluenoise_fp32_options;
+    blue->gradient = request->bluenoise_gradient_map;
+    blue->gradient_size = request->bluenoise_gradient_map_size;
+    blue->gradient_width = request->bluenoise_gradient_width;
+    blue->gradient_height = request->bluenoise_gradient_height;
+}
+#endif
 
 #if defined(HAVE_METAL)
 static char const *
@@ -1122,16 +1132,7 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
             lso2->vtbl->unref(lso2);
         } else if (status == SIXEL_OK &&
                 request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
-            blue_request.pixels = (float const *)request->pixels;
-            blue_request.width = request->width;
-            blue_request.height = request->height;
-            blue_request.palette = request->palette_float;
-            blue_request.ncolors = request->ncolors;
-            blue_request.options = request->bluenoise_fp32_options;
-            blue_request.gradient = request->bluenoise_gradient_map;
-            blue_request.gradient_size = request->bluenoise_gradient_map_size;
-            blue_request.gradient_width = request->bluenoise_gradient_width;
-            blue_request.gradient_height = request->bluenoise_gradient_height;
+            sixel_gpu_palette_blue_request(request, &blue_request);
             bluenoise = object;
             if (request->dest_scratch && request->metal_input != NULL) {
                 status = bluenoise->vtbl->apply_in_native_scratch(bluenoise,
@@ -1177,6 +1178,81 @@ sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
     if (request->allocator == NULL) sixel_allocator_unref(allocator);
     return status;
 }
+#elif defined(SIXEL_GPU_PALETTE_USE_VULKAN)
+static SIXELSTATUS
+sixel_gpu_palette_apply_rgbf32(sixel_gpu_palette_request_t const *request)
+{
+    sixel_allocator_t *allocator;
+    sixel_factory_t *factory;
+    sixel_gpu_dither_rgbf32_interface_t *plain;
+    sixel_gpu_bluenoise_dither_rgbf32_interface_t *bluenoise;
+    sixel_gpu_bluenoise_rgbf32_request_t blue_request;
+    sixel_gpu_positional_dither_rgbf32_interface_t *positional;
+    char const *class_id;
+    void *service, *object;
+    SIXELSTATUS status;
+
+    if (request->lut_policy != SIXEL_LUT_POLICY_NONE ||
+            request->vulkan_keep || request->transparent_mask ||
+            request->pixelformat != SIXEL_PIXELFORMAT_RGBFLOAT32) {
+        if (request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
+            sixel_gpu_palette_blue_request(request, &blue_request);
+            return sixel_gpu_vulkan_map_rgbf32(request, &blue_request);
+        }
+        return sixel_gpu_vulkan_map_rgbf32(request, NULL);
+    }
+    switch (request->method_for_diffuse) {
+    case SIXEL_DIFFUSE_NONE:
+        class_id = "dither/none.vulkan.float32";
+        break;
+    case SIXEL_DIFFUSE_A_DITHER:
+        class_id = "dither/a_dither.vulkan.float32";
+        break;
+    case SIXEL_DIFFUSE_X_DITHER:
+        class_id = "dither/x_dither.vulkan.float32";
+        break;
+    case SIXEL_DIFFUSE_BLUENOISE_DITHER:
+        class_id = "dither/bluenoise.vulkan.float32";
+        break;
+    default:
+        return sixel_gpu_vulkan_map_rgbf32(request, NULL);
+    }
+    allocator = request->allocator;
+    if (allocator == NULL) {
+        status = sixel_allocator_new(&allocator, NULL, NULL, NULL, NULL);
+        if (status != SIXEL_OK) return status;
+    }
+    status = sixel_factory_get_default(&service);
+    if (status == SIXEL_OK) {
+        factory = service;
+        status = factory->vtbl->create(factory, class_id, allocator, &object);
+        factory->vtbl->unref(factory);
+    }
+    if (request->allocator == NULL) sixel_allocator_unref(allocator);
+    if (status != SIXEL_OK) return status;
+    if (request->method_for_diffuse == SIXEL_DIFFUSE_NONE) {
+        plain = object;
+        status = plain->vtbl->apply(plain, (float const *)request->pixels,
+            request->pixel_count, request->palette_float, request->ncolors,
+            request->dest);
+        plain->vtbl->unref(plain);
+    } else if (request->method_for_diffuse == SIXEL_DIFFUSE_BLUENOISE_DITHER) {
+        sixel_gpu_palette_blue_request(request, &blue_request);
+        bluenoise = object;
+        status = bluenoise->vtbl->apply(bluenoise, &blue_request,
+            request->dest);
+        bluenoise->vtbl->unref(bluenoise);
+    } else {
+        positional = object;
+        status = positional->vtbl->apply(positional,
+            (float const *)request->pixels, request->width, request->height,
+            request->palette_float, request->ncolors,
+            request->positional_strength, request->positional_strength_override,
+            request->dest);
+        positional->vtbl->unref(positional);
+    }
+    return status;
+}
 #endif
 
 SIXELSTATUS
@@ -1196,10 +1272,14 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
     if (request->policy == SIXEL_GPU_POLICY_OFF) {
         return SIXEL_FALSE;
     }
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(SIXEL_GPU_PALETTE_USE_VULKAN)
     /* Enable the FP32 path for explicit offload before calibrating AUTO.
      * It uses typed inputs and does not enter the byte program registry. */
+#if defined(SIXEL_GPU_PALETTE_USE_VULKAN)
+    if (SIXEL_WORKFORMAT_IS_FLOAT32(request->pixelformat) &&
+#else
     if (request->pixelformat == SIXEL_PIXELFORMAT_RGBFLOAT32 &&
+#endif
             (request->policy == SIXEL_GPU_POLICY_OFFLOAD ||
              sixel_gpu_palette_policy_is_force(request->policy)) &&
             request->dest != NULL && request->pixels != NULL &&
@@ -1216,7 +1296,15 @@ sixel_gpu_palette_apply(sixel_gpu_palette_request_t const *request)
                 (size_t)request->palette_float_depth &&
             sixel_gpu_palette_supports_rgbf32(request->lut_policy,
                 request->method_for_diffuse) &&
-            request->transparent_mask == NULL && !request->sixdelta_enabled &&
+#if defined(HAVE_METAL)
+            request->transparent_mask == NULL &&
+#else
+            (request->transparent_mask == NULL ||
+             (request->transparent_mask_size >= request->pixel_count &&
+              request->transparent_keycolor >= 0 &&
+              request->transparent_keycolor < SIXEL_PALETTE_MAX)) &&
+#endif
+            !request->sixdelta_enabled &&
             !request->has_6delta_accumulation && request->rows_ready == NULL &&
             request->cancel == NULL) {
         status = sixel_gpu_palette_apply_rgbf32(request);

@@ -218,6 +218,7 @@ if ! awk -f "$generator" \
     "$src_root"/src/lookup-policy-mahalanobis-metal-float32.h \
     "$src_root"/src/lookup-policy-delaunay-metal-float32.h \
     "$src_root"/src/lookup-policy-fhedt-metal-float32.h \
+    "$src_root"/src/dither-point-vulkan-float32.h \
     >"$expected"; then
     echo "not ok 1 - factory classid registry stays in sync"
     echo "# failed to regenerate classid-factory.gperf"

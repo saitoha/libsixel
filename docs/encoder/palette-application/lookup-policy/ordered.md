@@ -1,6 +1,6 @@
 # Lookup policy: `ordered`
 
-This page describes `--lookup-policy=ordered`, abbreviated `--lookup-policy=o`, for CLI users and contributors. The [lookup policy reference](README.md) owns the interface, metric and guarantee terminology. `auto` ordinarily selects `vptree`; the [GPU diffusion components](../dithering/README.md) select `ordered` for its fractional queries, except with a [byte weight](../../output/delta-encoding.md#byte-weighted-selection) on Metal.
+This page describes `--lookup-policy=ordered`, abbreviated `--lookup-policy=o`, for CLI users and contributors. The [lookup policy reference](README.md) owns the interface, metric and guarantee terminology. `auto` ordinarily selects `vptree`; the [GPU diffusion components](../dithering/README.md) usually select `ordered` for fractional queries. Vulkan FP32 uses `vptree`. With a [byte weight](../../output/delta-encoding.md#byte-weighted-selection), Metal and Vulkan FP32 select `certlut`.
 
 ## Purpose and intuition
 

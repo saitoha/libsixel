@@ -101,6 +101,12 @@ static sixel_vk_buffer_t resident_buffers[RES_BUFFER_COUNT];
 static sixel_vk_submission_t resident_submission =
     SIXEL_VK_SUBMISSION_INITIALIZER;
 
+sixel_vk_submission_t *
+sixel_vk_resident_submission(void)
+{
+    return &resident_submission;
+}
+
 static uint32_t
 resident_groups(uint32_t items, uint32_t width)
 {

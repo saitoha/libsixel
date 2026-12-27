@@ -1764,8 +1764,11 @@ int test_blockcull_gpu_interleaved_consumers(int, char **);
 int test_delaunay_gpu_interleaved_consumers(int, char **);
 int test_delaunay_metal_float32_indexes(int, char **);
 int test_fhedt_metal_float32_indexes(int, char **);
+int test_fhedt_vulkan_float32_indexes(int, char **);
+int test_vulkan_float32_fhedt_phases(int, char **);
 int test_none_gpu_scalar_equivalence(int, char **);
 int test_none_metal_rgbf32_indexes(int, char **);
+int test_none_vulkan_rgbf32_indexes(int, char **);
 int test_none_metal_rgbf32_playback_delta(int, char **);
 int test_ordered_metal_rgbf32_indexes(int, char **);
 int test_blockcull_metal_rgbf32_indexes(int, char **);
@@ -1775,6 +1778,7 @@ int test_x_dither_metal_float32_indexes(int, char **);
 int test_bluenoise_metal_float32_indexes(int, char **);
 int test_fs_metal_float32_indexes(int, char **);
 int test_metal_float32_diffusion_phases(int, char **);
+int test_vulkan_float32_diffusion_phases(int, char **);
 int test_blockcull_gpu_scalar_equivalence(int, char **);
 int test_ordered_float_policy_identity(int, char **);
 int test_gridlut_float_policy_identity(int, char **);
@@ -3000,8 +3004,11 @@ int test_gpu_headroom(int argc, char **argv);
 int test_gpu_headroom_pin(int argc, char **argv);
 int test_sample_vulkan_separate_source(int argc, char **argv);
 int test_sample_metal_float32_grid(int argc, char **argv);
+int test_sample_vulkan_float32_grid(int argc, char **argv);
 int test_sample_metal_float32_solid(int argc, char **argv);
+int test_sample_vulkan_float32_solid(int argc, char **argv);
 int test_frame_metal_float32_srgb(int argc, char **argv);
+int test_frame_vulkan_float32_colors(int argc, char **argv);
 int test_frame_metal_float32_oklab(int argc, char **argv);
 int test_frame_allocated(int argc, char **argv);
 int test_gpu_auto_din99d_metric(int argc, char **argv);
@@ -8698,9 +8705,14 @@ static test_entry_t const test_entries[] = {
         test_delaunay_gpu_interleaved_consumers },
     { "delaunay/metal_float32_indexes", test_delaunay_metal_float32_indexes },
     { "fhedt/metal_float32_indexes", test_fhedt_metal_float32_indexes },
+    { "fhedt/vulkan_float32_indexes", test_fhedt_vulkan_float32_indexes },
+    { "fhedt/vulkan_float32_phases", test_vulkan_float32_fhedt_phases },
     { "none/gpu_scalar_equivalence", test_none_gpu_scalar_equivalence },
     { "none/metal_rgbf32_indexes", test_none_metal_rgbf32_indexes },
+    { "none/vulkan_rgbf32_indexes", test_none_vulkan_rgbf32_indexes },
     { "none/metal_rgbf32_playback_delta", test_none_metal_rgbf32_playback_delta },
+    { "none/vulkan_rgbf32_playback_delta",
+      test_none_metal_rgbf32_playback_delta },
     { "ordered/metal_rgbf32_indexes", test_ordered_metal_rgbf32_indexes },
     { "blockcull/metal_rgbf32_indexes", test_blockcull_metal_rgbf32_indexes },
     { "blockcull/metal_positional_indexes",
@@ -8715,6 +8727,8 @@ static test_entry_t const test_entries[] = {
         test_fs_metal_float32_indexes },
     { "dither/gpu-direct/metal_float32_diffusion_phases",
         test_metal_float32_diffusion_phases },
+    { "dither/gpu-direct/vulkan_float32_diffusion_phases",
+        test_vulkan_float32_diffusion_phases },
     { "blockcull/gpu_scalar_equivalence",
         test_blockcull_gpu_scalar_equivalence },
     { "ordered/float_policy_identity", test_ordered_float_policy_identity },
@@ -13127,13 +13141,19 @@ static test_entry_t const test_entries[] = {
       test_sample_vulkan_separate_source },
     { "palette/sampling/0113_metal_float32_grid",
       test_sample_metal_float32_grid },
+    { "palette/sampling/0115_vulkan_float32_grid",
+      test_sample_vulkan_float32_grid },
     { "palette/sampling/0114_metal_float32_solid",
       test_sample_metal_float32_solid },
+    { "palette/sampling/0116_vulkan_float32_solid",
+      test_sample_vulkan_float32_solid },
     { "frame/storage/0158_metal_float32_srgb",
       test_frame_metal_float32_srgb },
     { "frame/storage/0165_metal_float32_oklab",
       test_frame_metal_float32_oklab },
     { "frame/storage/0169_allocated_frame", test_frame_allocated },
+    { "frame/storage/0170_vulkan_float32_colors",
+      test_frame_vulkan_float32_colors },
     { "palette/heckbert/0151_score_avx2_edge", test_score_avx2_edge },
     { "palette/heckbert/0152_bounds_avx2_random", test_bounds_avx2_random },
     { "palette/heckbert/0153_bounds_avx2_edge", test_bounds_avx2_edge },

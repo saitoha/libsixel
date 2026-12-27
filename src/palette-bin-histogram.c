@@ -423,11 +423,11 @@ sixel_palette_bin_histogram_add_bounded(
     sum[2] += sample[2] * weight;
 }
 
-#if defined(HAVE_METAL)
+#if defined(HAVE_METAL) || defined(HAVE_VULKAN)
 int
 sixel_palette_bin_histogram_fma_mask(void)
 {
-#if defined(HAVE_METAL_KMEANS_FMA_PROBE)
+#if defined(HAVE_METAL_KMEANS_FMA_PROBE) || defined(HAVE_VULKAN)
     sixel_palette_bin_entry_t entry;
     sixel_palette_bin_histogram_t histogram;
     volatile double operands[] = {0x1.ffffffcp-2, 0x1.0000002p-1, 0x1.8p-54};

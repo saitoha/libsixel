@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Accel: PALETTE-WARD vulkan-fp32 */
 /* Accel: PALETTE-WARD vulkan
  * vulkan-stages: ward_rows ward_merge
  */

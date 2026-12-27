@@ -161,6 +161,13 @@ sixel_filter_sample_grid_and_solid_metal_8bit(
 SIXEL_INTERNAL_API int
 sixel_filter_sample_vulkan_choose(int gpu_policy);
 
+/* Stride zero returns seven uint32_t words per solid cell. A positive
+ * stride returns packed FP32 triplets in raster order. */
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_filter_sample_vulkan_float32(void const *pixels,
+    int width, int height, int clip_x, int clip_y, int clip_width,
+    int clip_height, int stride, void *output);
+
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_filter_sample_grid_vulkan(unsigned char const *pixels,
     int width, int height, int clip_x, int clip_y, int clip_width,

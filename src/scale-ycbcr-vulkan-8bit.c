@@ -3,6 +3,10 @@
 #include "config.h"
 #endif
 #if defined(HAVE_VULKAN)
+#include <float.h>
+#include <math.h>
+#include <stdlib.h>
+#include "scale.h"
 #include <stdio.h>
 #include <string.h>
 #include "compat_stub.h"
@@ -238,6 +242,131 @@ sixel_ycbcr_vk_run(void *state, sixel_ycbcr_gpu_plan_t const *plan,
             SIXEL_PRINTF_SIZE(buffer == NULL ? plan->output_bytes : 0));
     }
     return SIXEL_OK;
+}
+
+/* Reuse the source packing and axis construction of the byte converter.
+ * Only the output is retained by the caller, with one reference per frame. */
+struct sixel_ycbcr_rgbf32_vulkan {
+    sixel_color_def_t *definition;
+    sixel_ycbcr_sdr_t sdr;
+    float transfer[262145];
+};
+
+SIXELAPI SIXELSTATUS
+sixel_ycbcr_rgbf32_vulkan_new(sixel_ycbcr_rgbf32_vulkan_t **out)
+{
+    sixel_ycbcr_rgbf32_vulkan_t *c;
+    int available;
+
+    if (!out) return SIXEL_BAD_ARGUMENT;
+    *out = NULL;
+    sixel_vk_lock();
+    available = sixel_vk_runtime_get_locked() != NULL;
+    sixel_vk_unlock();
+    if (!available) return SIXEL_NOT_IMPLEMENTED;
+    c = calloc(1, sizeof(*c));
+    if (!c) return SIXEL_BAD_ALLOCATION;
+    c->definition = sixel_color_def_new_named("srgb-linear");
+    if (!c->definition) {
+        free(c);
+        return SIXEL_BAD_ALLOCATION;
+    }
+    *out = c;
+    return SIXEL_OK;
+}
+
+SIXELAPI void
+sixel_ycbcr_rgbf32_vulkan_free(sixel_ycbcr_rgbf32_vulkan_t *c)
+{
+    if (!c) return;
+    sixel_color_def_free(c->definition);
+    free(c);
+}
+
+SIXELSTATUS
+sixel_scale_ycbcr_vulkan_float32(sixel_ycbcr_rgbf32_vulkan_t *c,
+    sixel_ycbcr_frame_view_t const *view, sixel_ycbcr_gpu_params_t *p,
+    int nearest, int fixed, sixel_ycbcr_sdr_t const *sdr, sixel_frame_t **out)
+{
+    static sixel_vk_steps_t stage = SIXEL_VK_STEPS_INIT;
+    sixel_ycbcr_def_config_t d = {0};
+    sixel_gpu_buffer_interface_t *buffer = NULL;
+    sixel_ycbcr_gpu_taps_t *taps;
+    sixel_vk_buffer_t const *native;
+    sixel_vk_io_t io[5];
+    unsigned char *input;
+    void *memory;
+    size_t bytes, length, filters;
+    double x;
+    uint32_t i, jobs;
+    SIXELSTATUS status;
+
+    d.struct_size = sizeof(d);
+    status = sixel_ycbcr_def_get(view->definition, &d);
+    if (status != SIXEL_OK) return status;
+    bytes = (size_t)p->width * p->height * 3u * sizeof(float);
+    if (bytes > SIXEL_ALLOCATE_BYTES_MAX) return SIXEL_BAD_ARGUMENT;
+    length = p->cb_offset + 2u * p->cw * ((view->height + 1u) / 2u);
+    filters = fixed ? 1u : 2u * (p->width + p->height);
+    input = malloc(length);
+    taps = calloc(filters, sizeof(*taps));
+    status = SIXEL_BAD_ALLOCATION;
+    if (!input || !taps) goto end;
+    sixel_ycbcr_gpu_upload(input, p, view);
+    if (fixed) {
+        p->transfer |= 4u;
+    } else {
+        sixel_scale_ycbcr_gpu_axis(taps, view->width, p->width, -1, 0);
+        sixel_scale_ycbcr_gpu_axis(taps + p->width, view->width, p->width,
+                                  d.chroma_x_half, nearest);
+        sixel_scale_ycbcr_gpu_axis(taps + 2u * p->width,
+                                  view->height, p->height, -1, 0);
+        sixel_scale_ycbcr_gpu_axis(taps + 2u * p->width + p->height,
+            view->height, p->height, d.chroma_y_half, nearest);
+    }
+    /* Stretch the dark end for transfer curves with a steep toe. */
+    if (!c->sdr.struct_size || c->sdr.eotf != sdr->eotf ||
+            c->sdr.exponent != sdr->exponent ||
+            c->sdr.tone_gamma != sdr->tone_gamma ||
+            c->sdr.exposure != sdr->exposure) {
+        for (i = 0; i <= 262144; ++i) {
+            x = (double)i / 262144;
+            if (p->transfer & 2u) {
+                x *= x;
+                x *= x;
+            }
+            c->transfer[i] = (float)fmin(FLT_MAX,
+                sixel_scale_sdr_linear(sdr, x * 4.0));
+        }
+        c->sdr = *sdr;
+    }
+    status = sixel_gpu_vulkan_create_linear_buffer(bytes, &buffer);
+    if (status != SIXEL_OK) goto end;
+    status = buffer->vtbl->shared_memory(buffer, &memory);
+    if (status != SIXEL_OK) goto end;
+    native = sixel_gpu_vulkan_frame_buffer(buffer, memory, bytes);
+    if (!native) {
+        status = SIXEL_NOT_IMPLEMENTED;
+        goto end;
+    }
+    io[0] = (sixel_vk_io_t){input, NULL, length};
+    io[1] = (sixel_vk_io_t){NULL, memory, bytes};
+    io[2] = (sixel_vk_io_t){taps, NULL, filters * sizeof(*taps)};
+    io[3] = (sixel_vk_io_t){p, NULL, sizeof(*p)};
+    io[4] = (sixel_vk_io_t){c->transfer, NULL, sizeof(c->transfer)};
+    /* The shared dispatcher counts groups of 128, this shader uses 256. */
+    jobs = (p->width * p->height + 1u) / 2u;
+    status = sixel_vk_run_steps_bound(&stage, ycbcr_vk_source,
+        sizeof(ycbcr_vk_source) / sizeof(ycbcr_vk_source[0]),
+        "ycbcr_rgbf32", 0, io, 5, &jobs, 1, 1, native);
+    if (status == SIXEL_OK)
+        status = sixel_ycbcr_gpu_linear_frame_new(out, p->width, p->height,
+            memory, buffer, c->definition);
+end:
+    if (buffer && status != SIXEL_OK) buffer->vtbl->unref(buffer);
+    free(taps);
+    free(input);
+    return status;
 }
 
 sixel_ycbcr_gpu_ops_t const sixel_ycbcr_gpu_vulkan = {

@@ -396,8 +396,10 @@ sixel_vk_runtime_init(sixel_vk_runtime_t *runtime)
     features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features.pNext = &features12;
     vkGetPhysicalDeviceFeatures(runtime->physical, &features.features);
+    runtime->shader_float64 = features.features.shaderFloat64 != VK_FALSE;
     runtime->shader_int64 = features.features.shaderInt64 != VK_FALSE;
     memset(&features.features, 0, sizeof(features.features));
+    features.features.shaderFloat64 = runtime->shader_float64;
     features.features.shaderInt64 = runtime->shader_int64 ? VK_TRUE : VK_FALSE;
     memset(&device_info, 0, sizeof(device_info));
     device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -999,7 +1001,11 @@ sixel_vk_compile_text(sixel_vk_runtime_t *runtime, char const *name,
         goto end;
     }
     shaderc_compile_options_set_target_env(options,
-        shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_2);
+        shaderc_target_env_vulkan,
+        /* Match the standalone scaler's minimum instance version and
+         * the precompiled target in gen-vulkan-programs.sh. */
+        strcmp(name, "ycbcr_rgb8_fixed") == 0 ?
+            shaderc_env_version_vulkan_1_0 : shaderc_env_version_vulkan_1_2);
     shaderc_compile_options_set_optimization_level(options,
         shaderc_optimization_level_performance);
     result = shaderc_compile_into_spv(compiler, text, length,

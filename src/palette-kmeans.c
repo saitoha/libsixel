@@ -57,6 +57,7 @@
 #include "palette-common-snap.h"
 #include "palette-kmeans.h"
 #include "palette-kmeans-metal-float32-refine.h"
+#include "palette-kmeans-vulkan-float32-staged.h"
 #include "palette-kmeans-build.h"
 #include "palette-private.h"
 #include "palette.h"
@@ -1367,6 +1368,13 @@ sixel_kmeans_seed_pca(double *centers,
             sixel_get_kmeans_backend() == SIXEL_PALETTE_KMEANS_BACKEND_CPU ||
             !sixel_kmeans_metal_sort_projections(projections, weights,
                                                 sample_count))
+#elif defined(HAVE_VULKAN)
+    if (!SIXEL_WORKFORMAT_IS_FLOAT32(pixelformat) ||
+            (gpu_policy != SIXEL_GPU_POLICY_OFFLOAD &&
+             gpu_policy != SIXEL_GPU_POLICY_FORCE) ||
+            sixel_get_kmeans_backend() == SIXEL_PALETTE_KMEANS_BACKEND_CPU ||
+            !sixel_vk_staged_enabled() ||
+            !sixel_vk_sort_projections(projections, sample_count, allocator))
 #else
     (void)gpu_policy;
 #endif

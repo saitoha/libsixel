@@ -2,6 +2,7 @@
 #ifndef LIBSIXEL_PALETTE_HECKBERT_METAL_FLOAT32_H
 #define LIBSIXEL_PALETTE_HECKBERT_METAL_FLOAT32_H
 
+#include "palette-resident.h"
 #include <sixel.h>
 #include <stdint.h>
 
@@ -27,9 +28,8 @@ sixel_palette_heckbert_metal_native(void *source, const float *pixels,
     unsigned int limit, int average_colors, void **palette_storage,
     float **palette, unsigned int *colors, unsigned int *distinct);
 
-typedef struct sixel_heckbert_metal_float32_ward {
-    unsigned int oversplit, lloyd, representative;
-} sixel_heckbert_metal_float32_ward_t;
+typedef sixel_resident_float32_ward_t
+    sixel_heckbert_metal_float32_ward_t;
 
 SIXEL_INTERNAL_API SIXELSTATUS
 sixel_palette_heckbert_metal_float32(sixel_filter_sample_grid_t const *grid,

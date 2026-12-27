@@ -14,6 +14,9 @@
 #if defined(HAVE_METAL)
 #include "gpu-palette.h"
 #include "refresh-spatial-metal-float32.h"
+#elif defined(HAVE_VULKAN)
+#include "gpu-palette.h"
+#include "filter-colors-vulkan-float32.h"
 #endif
 #include "threading.h"
 #include "bluenoise_64x64.h"
@@ -538,7 +541,14 @@ sixel_refresh_spatial_work(sixel_refresh_spatial_t *state,
             state->metal_disabled = status == SIXEL_FEATURE_ERROR;
         }
 #endif
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+        pixels = state->work;
+        space = sixel_pixelformat_get_colorspace(state->format);
+        if (sixel_refresh_vulkan_float32(pixels, state->width,
+                state->height, space, result) == SIXEL_OK) return;
+#else
         pixels = sixel_frame_get_pixels(frame);
+#endif
     } else {
         pixels = state->work;
     }
@@ -685,6 +695,21 @@ sixel_refresh_spatial_submit(sixel_refresh_spatial_t *state,
     size_t bytes;
     int named;
 
+#if defined(HAVE_VULKAN) && !defined(HAVE_METAL)
+    /* The caller may reuse borrowed pixels as soon as playback drains.
+     * Keep both worker slots large enough for a later policy switch. */
+    bytes = (size_t)state->width * state->height * 3u;
+    named = state->format != SIXEL_PIXELFORMAT_RGB888;
+    if (!state->input) {
+        state->input = sixel_allocator_malloc(state->allocator,
+            named ? bytes * sizeof(float) : bytes);
+        if (!state->input) return 0;
+    }
+    if (!frame && state->format == SIXEL_PIXELFORMAT_RGBFLOAT32)
+        sixel_refresh_spatial_copy(state->input, pixels, bytes, 1);
+    else
+        memcpy(state->input, pixels, named ? bytes * sizeof(float) : bytes);
+#else
     if (frame == NULL) {
         named = state->format != SIXEL_PIXELFORMAT_RGB888 &&
             state->format != SIXEL_PIXELFORMAT_RGBFLOAT32;
@@ -700,6 +725,7 @@ sixel_refresh_spatial_submit(sixel_refresh_spatial_t *state,
             sixel_refresh_spatial_copy(state->input, pixels, bytes,
                 state->format == SIXEL_PIXELFORMAT_RGBFLOAT32);
     }
+#endif
     if (frame != NULL) sixel_frame_ref(frame);
     sixel_frame_unref(state->input_frame);
     state->input_frame = frame;
@@ -881,6 +907,11 @@ sixel_refresh_spatial_prepare_frame(sixel_refresh_spatial_t **state,
          gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
             SIXEL_WORKFORMAT_IS_FLOAT32(format) &&
             sixel_frame_metal_pixels(frame, pixels) != NULL)
+        native = frame;
+#elif defined(HAVE_VULKAN)
+    if ((gpu_policy == SIXEL_GPU_POLICY_FORCE ||
+         gpu_policy == SIXEL_GPU_POLICY_OFFLOAD) &&
+            SIXEL_WORKFORMAT_IS_FLOAT32(format))
         native = frame;
 #else
     (void)gpu_policy;
