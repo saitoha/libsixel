@@ -46,9 +46,11 @@ gamut_overlap_apply(sixel_filter_t *filter, sixel_allocator_t *allocator,
         reached = producer ? state->consumer_calls >= 1
             : state->producer_calls >= 2;
     }
-    state->overlap |= !producer && state->producer_calls >= 2 && !timeout;
+    /* The other lane may have arrived while the waiter reacquired the
+     * mutex. Only a missing rendezvous is a failure. */
+    state->overlap |= !producer && reached;
     sixel_mutex_unlock(&state->mutex);
-    if (timeout) {
+    if (!reached) {
         return SIXEL_LOGIC_ERROR;
     }
     count = sixel_frame_get_width(*filter->input.slot);

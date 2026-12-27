@@ -609,6 +609,8 @@ sixel_playback_independent_encode(void *context)
     sixel_thread_budget_scope_t policy;
     sixel_threading_snapshot_t work;
     SIXELSTATUS failure;
+    uint64_t sequence;
+    int notify_encoded;
     double start;
     struct sixel_encoder_solve_test_hooks const *hooks;
 
@@ -659,9 +661,6 @@ sixel_playback_independent_encode(void *context)
             r->slot.status = sixel_output_encode_resolved(c->packet_output,
                 &r->image);
             sixel_thread_work_end();
-            if (r->slot.status == SIXEL_OK && hooks != NULL &&
-                    hooks->encoded != NULL)
-                hooks->encoded(hooks->context, r->slot.metadata.sequence);
         }
         c->packet = NULL;
         sixel_indexed_frame_unref(r->image.image);
@@ -679,7 +678,14 @@ sixel_playback_independent_encode(void *context)
         c->encoded_at = r->slot.status == SIXEL_OK ? r->encoded_at : 0;
         c->encoded_generation = sample->generation;
         sixel_playback_independent_error(c, r);
+        /* Publish before waking queue observers. The delivery lane owns
+         * the record after put, so capture both values before handoff. */
+        sequence = r->slot.metadata.sequence;
+        notify_encoded = r->slot.status == SIXEL_OK && hooks != NULL &&
+            hooks->encoded != NULL;
         sixel_playback_independent_put(c, 3, r);
+        if (notify_encoded)
+            hooks->encoded(hooks->context, sequence);
     }
     sixel_playback_independent_put(c, 3, NULL);
     sixel_thread_budget_leave(&policy);

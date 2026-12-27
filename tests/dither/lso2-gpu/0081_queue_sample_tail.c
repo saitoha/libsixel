@@ -9,9 +9,8 @@ test_lso2_gpu_queue_sample_tail(int argc, char **argv)
     && SIXEL_ATOMIC_U32_LOCK_FREE
     struct lso2_gpu_rendezvous_fixture s;
     int ok;
-    SIXELSTATUS status = SIXEL_FALSE;
+    SIXELSTATUS status;
     unsigned int i;
-    int attempt;
     struct {
         sixel_playback_queue_sample_t sample;
         unsigned char tail[16];
@@ -29,15 +28,9 @@ test_lso2_gpu_queue_sample_tail(int argc, char **argv)
     memset(&extended, 0x5a, sizeof(extended));
     extended.sample.struct_size = sizeof(extended);
     memcpy(saved, extended.tail, sizeof(saved));
-    /* The encode hook precedes ring publication. Poll only until that
-     * handoff; the stalled writer makes the expected depth stable. */
-    for (attempt = 0; attempt < 1000; ++attempt) {
-        status = sixel_playback_get_queue_sample(s.playback, &extended.sample);
-        if (status == SIXEL_OK && extended.sample.depth[3] == 1) break;
-        sixel_mutex_lock(&s.mutex);
-        (void)sixel_cond_timedwait(&s.cond, &s.mutex, 1);
-        sixel_mutex_unlock(&s.mutex);
-    }
+    /* The hook confirms publication. The stalled writer keeps the
+     * second packet queued until the observation is complete. */
+    status = sixel_playback_get_queue_sample(s.playback, &extended.sample);
     AHEAD_CHECK(status == SIXEL_OK && extended.sample.valid == 1);
     AHEAD_CHECK(extended.sample.stage_count == 4);
     AHEAD_CHECK(extended.sample.pending_palette == 0);

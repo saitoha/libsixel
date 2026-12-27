@@ -8,7 +8,9 @@ static int
 gpu_ahead_wait_locked(struct gpu_ahead_fixture *s, int *value)
 {
     while (!*value) {
-        if (sixel_cond_timedwait(&s->cond, &s->mutex, 5000)) {
+        /* Recheck after reacquiring the mutex, even on timeout. */
+        if (sixel_cond_timedwait(&s->cond, &s->mutex, 5000) &&
+                !*value) {
             s->gate_failed = 1;
             return 0;
         }

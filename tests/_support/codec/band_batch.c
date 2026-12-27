@@ -51,6 +51,7 @@ static SIXELSTATUS
 batch_log(sixel_timeline_logger_t *self, sixel_timeline_event_t const *event)
 {
     batch_fixture_t *f;
+    int timeout;
 
     f = (batch_fixture_t *)self;
     if (strcmp(event->event, "job_bands") == 0 &&
@@ -71,13 +72,19 @@ batch_log(sixel_timeline_logger_t *self, sixel_timeline_event_t const *event)
     /* The timeout only reports a missed wakeup. It never orders events. */
     if (strcmp(event->event, "worker_start") == 0) {
         ++f->started;
+        timeout = 0;
         while (!f->timed_out &&
                 ((event->job_id == f->late_band &&
                   f->published < f->final_band - f->late_band - 1) ||
                  (event->job_id == f->final_band &&
                   f->dequeued < f->final_band))) {
-            if (sixel_cond_timedwait(&f->gate_changed, &f->gate, 5000))
+            /* Recheck publication and dequeue counts under the lock
+             * before attributing a timeout to a missing handoff. */
+            if (timeout) {
                 f->timed_out = 1;
+                break;
+            }
+            timeout = sixel_cond_timedwait(&f->gate_changed, &f->gate, 5000);
         }
     }
     sixel_mutex_unlock(&f->gate);

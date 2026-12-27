@@ -53,7 +53,9 @@ static void
 feature_wait(feature_state_t *state, int *ready)
 {
     while (!*ready) {
-        if (sixel_cond_timedwait(&state->cond, &state->mutex, 5000) != 0) {
+        /* Recheck after reacquiring the mutex, even on timeout. */
+        if (sixel_cond_timedwait(&state->cond, &state->mutex, 5000) &&
+                !*ready) {
             state->failed = 1;
             break;
         }

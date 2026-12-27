@@ -27,7 +27,9 @@ static void
 latest_write_wait(latest_write_state_t *state, int *value)
 {
     while (!*value) {
-        if (sixel_cond_timedwait(&state->cond, &state->mutex, 5000)) {
+        /* Recheck after reacquiring the mutex, even on timeout. */
+        if (sixel_cond_timedwait(&state->cond, &state->mutex, 5000) &&
+                !*value) {
             state->failed = 1;
             break;
         }

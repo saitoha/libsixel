@@ -399,7 +399,9 @@ auto_store_before_publish(void *context)
     sixel_mutex_lock(&state->mutex);
     while (!state->open) {
         /* Only a failure escape; the selection or join opens the barrier. */
-        if (sixel_cond_timedwait(&state->cond, &state->mutex, 5000) != 0) {
+        /* Recheck after reacquiring the mutex, even on timeout. */
+        if (sixel_cond_timedwait(&state->cond, &state->mutex, 5000) &&
+                !state->open) {
             state->failed = 1;
             break;
         }

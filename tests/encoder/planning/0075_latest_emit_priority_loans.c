@@ -46,16 +46,18 @@ palette_loan_wait(palette_loan_probe_t *probe, int phase)
 {
     sixel_palette_scheduler_t *scheduler;
     int failed;
+    int timeout;
 
     scheduler = &probe->scheduler;
-    failed = 0;
     sixel_mutex_lock(&scheduler->mutex);
-    while (phase ? probe->phase < phase : scheduler->waiting_jobs == 0) {
-        if (sixel_cond_timedwait(&scheduler->changed,
-                &scheduler->mutex, 5000)) {
-            failed = 1;
-            break;
-        }
+    /* A signal may race the timeout. Only the state after reacquiring
+     * the mutex tells us whether the requested phase has been reached. */
+    failed = phase ? probe->phase < phase : scheduler->waiting_jobs == 0;
+    while (failed) {
+        timeout = sixel_cond_timedwait(&scheduler->changed,
+                &scheduler->mutex, 5000);
+        failed = phase ? probe->phase < phase : scheduler->waiting_jobs == 0;
+        if (timeout) break;
     }
     sixel_mutex_unlock(&scheduler->mutex);
     return failed;
