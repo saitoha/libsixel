@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <sixel.h>
 #include "src/frame.h"
 #include "src/encoder.h"
@@ -1646,66 +1645,45 @@ end:
 static int
 test_repeated_implicit_palette_init(void)
 {
-    enum { WIDTH = 1024, HEIGHT = 1024, REPETITIONS = 24 };
-    enum { TIMER_PROBES = 16384 };
-    int const counts[] = {16, -1};
-    double const timing_margin = 0.002;
+    unsigned char indices[256] = {0};
     unsigned char palette[16 * 3] = {0};
-    unsigned char *indices = calloc(WIDTH * HEIGHT, 1u);
     sixel_frame_t *frame = NULL;
-    clock_t start, finish;
-    double elapsed[2];
-    int mode, i;
+    sixel_frame_interface_t *iface;
+    size_t before, after;
     int result = 2;
 
-    if (indices == NULL || sixel_frame_new(&frame, NULL) != SIXEL_OK) {
+    if (sixel_frame_new(&frame, NULL) != SIXEL_OK ||
+        sixel_frame_init_borrowed(frame, indices, 16, 16,
+            SIXEL_PIXELFORMAT_PAL8, palette, -1) != SIXEL_OK) {
         goto end;
     }
-    /* CLOCKS_PER_SEC gives the units, which may be finer than the clock's
-     * effective resolution. Require an observed step within half the
-     * timing margin before interpreting short samples, including zeros. */
-    start = clock();
-    finish = start;
-    for (i = 0; i < TIMER_PROBES && finish == start; ++i) {
-        finish = clock();
-    }
-    if (start == (clock_t)-1 || finish == (clock_t)-1 || finish <= start ||
-        (double)(finish - start) / CLOCKS_PER_SEC > timing_margin / 2.0) {
-        result = 77;
+    iface = sixel_frame_as_interface(frame);
+    if (iface->vtbl->measure_storage(iface, &before) != SIXEL_OK ||
+        before != sizeof(indices) + 3u) {
         goto end;
     }
-    /* Keep the highest used entry below 255 so a full scan cannot exit
-     * early. Warm each mode before timing repeated same-pointer calls. */
-    indices[WIDTH * HEIGHT - 1] = 15;
-    for (mode = 0; mode < 2; ++mode) {
-        if (sixel_frame_init_borrowed(frame, indices, WIDTH, HEIGHT,
-                SIXEL_PIXELFORMAT_PAL8, palette, counts[mode]) != SIXEL_OK) {
-            goto end;
-        }
-        start = clock();
-        for (i = 0; i < REPETITIONS; ++i) {
-            if (sixel_frame_init_borrowed(frame, indices, WIDTH, HEIGHT,
-                    SIXEL_PIXELFORMAT_PAL8, palette, counts[mode])
-                        != SIXEL_OK) {
-                goto end;
-            }
-        }
-        finish = clock();
-        if (start == (clock_t)-1 || finish == (clock_t)-1 || finish < start) {
-            result = 77;
-            goto end;
-        }
-        elapsed[mode] = (double)(finish - start) / CLOCKS_PER_SEC;
+    /* Only the second initialization can see this last-pixel sentinel.
+     * Restore the borrowed bytes before asking for storage. A recorded
+     * extent of 16 proves the initializer reached the end of the plane,
+     * independently of CPU speed, optimization and timer resolution. */
+    indices[sizeof(indices) - 1u] = 15;
+    if (sixel_frame_init_borrowed(frame, indices, 16, 16,
+            SIXEL_PIXELFORMAT_PAL8, palette, -1) != SIXEL_OK) {
+        goto end;
     }
-    /* Compare CPU time to the same input with an explicit count. Leave
-     * enough margin for timer granularity and fast constant-time paths. */
-    fprintf(stderr, "PAL8 reinit CPU seconds: declared=%.6f implicit=%.6f\n",
-            elapsed[0], elapsed[1]);
-    result = elapsed[1] > 8.0 * elapsed[0] + timing_margin
-        ? PALETTE_EXPECTED_FAILURE : 0;
+    indices[sizeof(indices) - 1u] = 0;
+    if (iface->vtbl->measure_storage(iface, &after) != SIXEL_OK ||
+        sixel_frame_get_palette(frame) != palette ||
+        sixel_frame_get_ncolors(frame) != -1) {
+        goto end;
+    }
+    if (after == sizeof(indices) + sizeof(palette)) {
+        result = PALETTE_EXPECTED_FAILURE;
+    } else if (after == before) {
+        result = 0;
+    }
 end:
     sixel_frame_unref(frame);
-    free(indices);
     return result;
 }
 

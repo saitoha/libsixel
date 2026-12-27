@@ -388,7 +388,8 @@ main(int argc, char **argv)
   HANDLE child;
 #endif
 
-  if (argc > 1 && strcmp(argv[1], "--record-child-time") == 0) {
+  if (argc > 1 && (strcmp(argv[1], "--record-child-time") == 0 ||
+                   strcmp(argv[1], "--probe-marker-wait") == 0)) {
     return lso_child_time(argc, argv);
   }
 

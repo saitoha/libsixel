@@ -5999,7 +5999,7 @@ TEST_RUNNER_AMALGAMATION_DEFINES = \
 test_runner_CPPFLAGS = $(TESTS_AMALGAMATION_CPPFLAGS_COMMON) \
     $(GDK_PIXBUF_CFLAGS) \
     -DGDK_PIXBUF_ENABLE_BACKEND \
-    -DSIXEL_PIXBUF_LOADER_TESTING \
+    -DSIXEL_TEST_TTY_CLOCK -DSIXEL_PIXBUF_LOADER_TESTING \
     -DSIXEL_ENABLE_GDK_PIXBUF_LOADER_TESTS
 test_runner_CFLAGS = $(TESTS_AMALGAMATION_CFLAGS_COMMON)
 test_runner_LDFLAGS = $(TESTS_AMALGAMATION_LDFLAGS_COMMON)
@@ -7553,7 +7553,7 @@ test_runner_CPPFLAGS = $(TESTS_COMMON_CPPFLAGS_VAL) \
     $(LIBWEBP_CFLAGS) \
     $(GDK_PIXBUF_CFLAGS) \
     -DGDK_PIXBUF_ENABLE_BACKEND \
-    -DSIXEL_PIXBUF_LOADER_TESTING \
+    -DSIXEL_TEST_TTY_CLOCK -DSIXEL_PIXBUF_LOADER_TESTING \
     -DSIXEL_ENABLE_GDK_PIXBUF_LOADER_TESTS
 test_runner_CFLAGS = $(TESTS_COMMON_CFLAGS_VAL)
 test_runner_LDFLAGS = $(TESTS_COMMON_LDFLAGS_VAL)
@@ -10103,6 +10103,8 @@ EXTRA_DIST += _static/sh/staticcheck-test-float-lookup-unity.sh \
 
 EXTRA_DIST += _static/sh/staticcheck-tap-stderr-isolation.sh \
     _static/sh/staticcheck-tap-failure-status.sh \
+    _static/sh/staticcheck-test-timing.sh \
+    _static/awk/test-timing.awk \
     _static/sh/staticcheck-tap-timing.sh \
     _static/sh/staticcheck-pkg-config-package-name.sh \
     _static/sh/staticcheck-decoder-neon-portability.sh

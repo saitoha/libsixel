@@ -159,7 +159,8 @@ struct lso_time_stream {
 
 static int
 lso_time_guard(int control, double start, double duration,
-               const char *name, char **command, const sigset_t *mask)
+               const char *name, char **command, const sigset_t *mask,
+               int probe_wait)
 {
   int pipes[2][2];
   int wake[2];
@@ -176,6 +177,7 @@ lso_time_guard(int control, double start, double duration,
   int terminating;
   int count;
   int poll_ms;
+  int write_error;
   ssize_t n;
   unsigned char events[128];
   double now;
@@ -392,9 +394,12 @@ lso_time_guard(int control, double start, double duration,
       sent += (size_t) n;
       continue;
     }
+    /* Preserve the write result across clock and control-pipe calls.
+     * An interrupt alone does not establish marker backpressure. */
+    write_error = n < 0 ? errno : 0;
     now = lso_time_now();
     if (now < end || now >= deadline || lso_stop_signal ||
-        (n < 0 && errno != EAGAIN && errno != EINTR)) {
+        (n < 0 && write_error != EAGAIN && write_error != EINTR)) {
       result = 125;
       goto cleanup;
     }
@@ -417,6 +422,22 @@ lso_time_guard(int control, double start, double duration,
     fds[2].events = POLLIN;
     poll_ms = isfinite(deadline) ?
         (int) ((deadline - now) * 1000.0) + 1 : -1;
+    /* The probe owns stdout after the command has been fully forwarded.
+     * Report the actual poll policy once the record has hit backpressure.
+     * The reader can now drain stderr without racing the first write. */
+    if (probe_wait && write_error != EAGAIN) {
+      continue;
+    }
+    if (probe_wait) {
+      do {
+        n = write(STDOUT_FILENO, poll_ms < 0 ? "U" : "B", 1);
+      } while (n < 0 && errno == EINTR);
+      if (n != 1) {
+        result = 125;
+        goto cleanup;
+      }
+      probe_wait = 0;
+    }
     if (poll(fds, 3, poll_ms) < 0 && errno != EINTR) {
       result = 125;
       goto cleanup;
@@ -454,7 +475,8 @@ cleanup:
 }
 
 static int
-lso_time_execute(double duration, const char *name, char **command)
+lso_time_execute(double duration, const char *name, char **command,
+                 int probe_wait)
 {
   double start;
   int control[2];
@@ -500,7 +522,7 @@ lso_time_execute(double duration, const char *name, char **command)
   if (guardian == 0) {
     close(control[1]);
     result = lso_time_guard(control[0], start, duration, name,
-                            command, &original);
+                            command, &original, probe_wait);
     _exit(result);
   }
   close(control[0]);
@@ -594,7 +616,8 @@ lso_child_time(int argc, char **argv)
     execvp(argv[5], &argv[5]);
     return errno == ENOENT ? 127 : 126;
   }
-  return lso_time_execute(duration, argv[2], &argv[5]);
+  return lso_time_execute(duration, argv[2], &argv[5],
+                          strcmp(argv[1], "--probe-marker-wait") == 0);
 #else
   fprintf(stderr, "lso-timeout: child-time unsupported; use outer-only\n");
   return 125;

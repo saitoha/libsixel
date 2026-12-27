@@ -52,6 +52,9 @@ struct img2sixel_color_tty {
     int mode_owned;
     int mask_owned;
     int abandoned;
+#if defined(SIXEL_TEST_TTY_CLOCK)
+    long byte_clock_ms;
+#endif
     img2sixel_color_cancel_t cancel;
     void *cancel_context;
 #if defined(__CYGWIN__) || defined(__MSYS__)
@@ -106,12 +109,37 @@ img2sixel_color_tty_current(img2sixel_color_tty_t *tty)
         isatty(tty->output_fd) && tcgetpgrp(tty->fd) == getpgrp();
 }
 
+#if defined(SIXEL_TEST_TTY_CLOCK)
+void
+img2sixel_color_tty_byte_clock(img2sixel_color_tty_t *tty)
+{
+    /* Cross a second boundary even in the shortest deadline script. */
+    tty->byte_clock_ms = 999;
+}
+#endif
+
+static int
+img2sixel_color_tty_now(img2sixel_color_tty_t const *tty, struct timespec *now)
+{
+#if defined(SIXEL_TEST_TTY_CLOCK)
+    if (tty->byte_clock_ms != 0) {
+        now->tv_sec = tty->byte_clock_ms / 1000;
+        now->tv_nsec = tty->byte_clock_ms % 1000 * 1000000L;
+        return 0;
+    }
+#else
+    (void)tty;
+#endif
+    return clock_gettime(CLOCK_MONOTONIC, now);
+}
+
 /* There is deliberately no wall-clock fallback for an I/O deadline. */
 static int
-img2sixel_color_tty_deadline(struct timespec *deadline, int timeout_ms)
+img2sixel_color_tty_deadline(img2sixel_color_tty_t const *tty,
+                             struct timespec *deadline, int timeout_ms)
 {
     if (timeout_ms < 1 || timeout_ms > 10000 ||
-        clock_gettime(CLOCK_MONOTONIC, deadline) != 0) {
+        img2sixel_color_tty_now(tty, deadline) != 0) {
         return 0;
     }
     deadline->tv_sec += timeout_ms / 1000;
@@ -146,7 +174,7 @@ img2sixel_color_tty_wait_masked(img2sixel_color_tty_t *tty, int writing,
             tty->cancel(tty->cancel_context)) {
             return IMG2SIXEL_COLOR_IO_CANCELLED;
         }
-        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        if (img2sixel_color_tty_now(tty, &now) != 0) {
             return IMG2SIXEL_COLOR_IO_ERROR;
         }
         seconds = deadline->tv_sec - now.tv_sec;
@@ -193,7 +221,7 @@ img2sixel_color_tty_wait_masked(img2sixel_color_tty_t *tty, int writing,
                 tty->cancel(tty->cancel_context)) {
                 return IMG2SIXEL_COLOR_IO_CANCELLED;
             }
-            if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+            if (img2sixel_color_tty_now(tty, &now) != 0) {
                 return IMG2SIXEL_COLOR_IO_ERROR;
             }
             if (now.tv_sec > deadline->tv_sec ||
@@ -265,6 +293,11 @@ img2sixel_color_tty_send(img2sixel_color_tty_t *tty,
          * that promise and check the absolute deadline between bytes. */
         count = write(tty->fd, bytes + *written, 1u);
         if (count > 0) {
+#if defined(SIXEL_TEST_TTY_CLOCK)
+            if (tty->byte_clock_ms != 0) {
+                ++tty->byte_clock_ms;
+            }
+#endif
             *written += (size_t)count;
         } else if (count == 0 ||
                    (errno != EAGAIN && errno != EWOULDBLOCK &&
@@ -468,7 +501,7 @@ img2sixel_color_tty_query(img2sixel_color_tty_t *tty,
     if (tty == NULL || !tty->mode_owned || tty->abandoned ||
         (query != IMG2SIXEL_COLOR_CAPABILITY &&
          query != IMG2SIXEL_COLOR_POLICY) ||
-        !img2sixel_color_tty_deadline(&deadline, timeout_ms)) {
+        !img2sixel_color_tty_deadline(tty, &deadline, timeout_ms)) {
         return IMG2SIXEL_COLOR_IO_ERROR;
     }
     /* Queued bytes before a request cannot be its correlated reply. Leave
@@ -500,6 +533,11 @@ img2sixel_color_tty_query(img2sixel_color_tty_t *tty,
          * past ST. The parser owns bounded storage and the loop a deadline. */
         count = read(tty->fd, &byte, 1u);
         if (count == 1) {
+#if defined(SIXEL_TEST_TTY_CLOCK)
+            if (tty->byte_clock_ms != 0) {
+                ++tty->byte_clock_ms;
+            }
+#endif
             exchange->received = 1;
             if (img2sixel_color_feed(&exchange->parser, &byte, 1u,
                                      &consumed) !=
@@ -534,7 +572,7 @@ img2sixel_color_tty_write(img2sixel_color_tty_t *tty,
     *written = 0u;
     if (tty == NULL || !tty->mode_owned || bytes == NULL ||
         (!recovery && tty->abandoned) ||
-        !img2sixel_color_tty_deadline(&deadline, timeout_ms)) {
+        !img2sixel_color_tty_deadline(tty, &deadline, timeout_ms)) {
         return IMG2SIXEL_COLOR_IO_ERROR;
     }
     result = img2sixel_color_tty_send(tty, bytes, size, recovery,
@@ -561,6 +599,14 @@ img2sixel_color_tty_close(img2sixel_color_tty_t *tty)
 }
 
 #else /* No supported nonblocking, foreground POSIX terminal I/O. */
+
+#if defined(SIXEL_TEST_TTY_CLOCK)
+void
+img2sixel_color_tty_byte_clock(img2sixel_color_tty_t *tty)
+{
+    (void)tty;
+}
+#endif
 
 img2sixel_color_io_t
 img2sixel_color_tty_open(img2sixel_color_tty_t **tty, int output_fd,

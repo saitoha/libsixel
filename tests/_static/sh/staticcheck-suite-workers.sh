@@ -162,7 +162,19 @@ trap 'interrupted=yes' INT
 kill -INT $$
 test "$interrupted" = yes || exit 9
 printf 'start\n' >> "$CONTROL_ROOT/events"
-sleep 0.1
+# Hold the first wave until every slot has started. The deadline only
+# guards against deadlock if a regression serializes the scheduler.
+if test "$CONTROL_LIMIT" -gt 1; then
+    deadline=$(( $(date +%s) + 30 ))
+    while :; do
+        starts=0
+        while IFS= read -r event; do
+            test "$event" != start || starts=$((starts + 1))
+        done < "$CONTROL_ROOT/events"
+        test "$starts" -lt "$CONTROL_LIMIT" || break
+        test "$(date +%s)" -lt "$deadline" || exit 9
+    done
+fi
 printf 'end\n' >> "$CONTROL_ROOT/events"
 LEAF
 cat > "$tmpdir/nested.sh" <<'NESTED'
@@ -179,14 +191,15 @@ for jobs in default 1 3; do
     : > "$tmpdir/events"
     set --
     test "$jobs" = default || set -- -j "$jobs"
+    limit=$jobs
+    test "$limit" != default || limit=1
+    CONTROL_LIMIT=$limit \
     MAKEFLAGS='' MFLAGS='' MAKELEVEL=0 make --no-print-directory -s "$@" \
         -f "$tmpdir/Makefile" > "$tmpdir/make.log" 2>&1 || {
         echo 'not ok 1 - nested batch scheduler failed'
         cat "$tmpdir/make.log"
         exit 0
     }
-    limit=$jobs
-    test "$limit" != default || limit=1
     awk -v limit="$limit" '
         $0 == "start" { active++; count++; if (active > peak) peak=active }
         $0 == "end" { active-- }

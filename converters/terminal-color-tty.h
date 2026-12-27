@@ -75,6 +75,12 @@ img2sixel_color_tty_write(img2sixel_color_tty_t *tty,
                          char const *bytes, size_t size, int timeout_ms,
                          int recovery, size_t *written);
 
+#if defined(SIXEL_TEST_TTY_CLOCK)
+/* Test runner only. One successful PTY byte advances one millisecond. */
+void
+img2sixel_color_tty_byte_clock(img2sixel_color_tty_t *tty);
+#endif
+
 /* End an outstanding phase, close the private fd, and release the handle. */
 img2sixel_color_io_t
 img2sixel_color_tty_close(img2sixel_color_tty_t *tty);

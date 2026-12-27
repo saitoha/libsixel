@@ -100,7 +100,7 @@ failed=0
 "$@" -Werror=unused-function -Werror=unused-variable -Werror=unused-parameter \
     lib*.c || failed=1
 test "$(uname -s)" = DragonFly || set -- "$@" -D_XOPEN_SOURCE=700
-"$@" -DGDK_PIXBUF_ENABLE_BACKEND -DSIXEL_PIXBUF_LOADER_TESTING \
+"$@" -DGDK_PIXBUF_ENABLE_BACKEND -DSIXEL_TEST_TTY_CLOCK -DSIXEL_PIXBUF_LOADER_TESTING \
     -DSIXEL_ENABLE_GDK_PIXBUF_LOADER_TESTS test*.c || failed=1
 test "$failed" = 0 || {
     echo 'not ok 1 - unity library and C tests compile in groups'

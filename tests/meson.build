@@ -359,6 +359,7 @@ test_runner_cases = static_library('test_runner_cases', test_runner_sources,
   include_directories: test_runner_inc,
   dependencies: test_runner_deps,
   c_args: test_feature_c_args + test_deprecated_c_args + ['-DGDK_PIXBUF_ENABLE_BACKEND',
+                                 '-DSIXEL_TEST_TTY_CLOCK',
                                  '-DSIXEL_PIXBUF_LOADER_TESTING',
                                  '-DSIXEL_ENABLE_GDK_PIXBUF_LOADER_TESTS'],
   build_by_default: false,
@@ -376,6 +377,7 @@ test_runner_exe = executable('test_runner',
   # Keep feature-test macros aligned with converter/library targets so
   # unity-included aborttrace.c sees sigaction declarations on Cygwin.
   c_args: test_feature_c_args + test_deprecated_c_args + ['-DGDK_PIXBUF_ENABLE_BACKEND',
+                                 '-DSIXEL_TEST_TTY_CLOCK',
                                  '-DSIXEL_PIXBUF_LOADER_TESTING',
                                  '-DSIXEL_ENABLE_GDK_PIXBUF_LOADER_TESTS'],
   # Tests build it through their dependencies, never as part of all.

@@ -1318,6 +1318,10 @@ run_case_tap "staticcheck-tap-timing" \
     sh "$src_root/tests/_static/sh/staticcheck-tap-timing.sh" \
     "$src_root"
 
+run_case_tap "staticcheck-test-timing" \
+    sh "$src_root/tests/_static/sh/staticcheck-test-timing.sh" \
+    "$src_root"
+
 run_case_tap "staticcheck-tap-interpreter-skip" \
     sh "$src_root/tests/_static/sh/staticcheck-tap-interpreter-skip.sh" \
     "$src_root"

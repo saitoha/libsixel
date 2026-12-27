@@ -180,7 +180,6 @@ width	src/tty.h	7
 width	src/writer.c	7
 width	src/writer.h	7
 width	tests/_support/cli/0037_cli_color_parser.c	1
-width	tests/_support/cli/0038_cli_color_tty.c	1
 width	tests/_support/loader/0059_loader_gd_pixelpolicy_detail.c	1
 width	tests/_support/loader/builtin/0014_loader_builtin_pixelformat.c	7
 width	tests/_support/loader/builtin/0014_loader_builtin_pixelformat_bmp.inc.c	1

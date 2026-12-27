@@ -69,7 +69,7 @@ END {
 }'
 {
     "$@" -S -emit-llvm -o - -include "$work/runner.h" \
-        -DGDK_PIXBUF_ENABLE_BACKEND -DSIXEL_PIXBUF_LOADER_TESTING \
+        -DGDK_PIXBUF_ENABLE_BACKEND -DSIXEL_TEST_TTY_CLOCK -DSIXEL_PIXBUF_LOADER_TESTING \
         -DSIXEL_ENABLE_GDK_PIXBUF_LOADER_TESTS "$work/sixel.c" ||
         echo compile-failed
     for unit in $extra; do
@@ -82,7 +82,7 @@ END {
 # production namespace, unlike separate compilation of the same tests.
 test ! -s "$work/selected.h" ||
     "$@" -fsyntax-only -include "$work/selected.h" -include "$work/runner.h" \
-        -DGDK_PIXBUF_ENABLE_BACKEND -DSIXEL_PIXBUF_LOADER_TESTING \
+        -DGDK_PIXBUF_ENABLE_BACKEND -DSIXEL_TEST_TTY_CLOCK -DSIXEL_PIXBUF_LOADER_TESTING \
         -DSIXEL_ENABLE_GDK_PIXBUF_LOADER_TESTS "$work/sixel.c" || failed=1
 
 # Test-only helpers can be unused without the optional SDKs. Keep the

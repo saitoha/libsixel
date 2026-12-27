@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A delayed stderr reader must not discard successful child-time evidence."""
+"""The final marker must keep the caller's deadline under backpressure."""
 # Policy: docs/misc/platforms/cosmopolitan.md
 # Coverage: COSMO-05
 # Policy: docs/testing/guide.md
@@ -43,25 +43,30 @@ def check(executor):
         # from command-output forwarding and works with each OS pipe capacity.
         fcntl.fcntl(write_fd, fcntl.F_SETFL, os.O_NONBLOCK)
         filled = 0
-        while True:
-            try:
-                filled += os.write(write_fd, b'x' * 4096)
-            except BlockingIOError:
-                break
+        # A full atomic block may fail while a short marker still fits.
+        for block in (b'x' * 4096, b'x'):
+            while True:
+                try:
+                    filled += os.write(write_fd, block)
+                except BlockingIOError:
+                    break
         process = native_process.popen(
-            [executor, '--record-child-time', 'marker-backpressure', '0', '--',
+            [executor, '--probe-marker-wait', 'marker-backpressure', '0', '--',
              sys.executable, '-c',
              'import os; os.write(1,b"ready\\n"); os._exit(0)'],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=write_fd)
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=write_fd,
+            bufsize=0)
         os.close(write_fd)
         write_fd = -1
         if not select.select([process.stdout], [], [], 5)[0]:
             raise RuntimeError('command output was not forwarded')
         if process.stdout.readline() != b'ready\n':
-            raise RuntimeError('command did not reach its successful exit')
-        # Exceed the former 100 ms marker-only deadline without setting any
-        # command deadline. The enclosing test harness still owns its timeout.
-        time.sleep(0.25)
+            raise RuntimeError('command output was corrupted')
+        # U means the blocked marker will poll indefinitely. A finite
+        # marker-only timeout (formerly 100 ms) must fail even on a fast host.
+        if not select.select([process.stdout], [], [], 5)[0] or \
+                process.stdout.read(1) != b'U':
+            raise RuntimeError('expected an unbounded marker wait')
         captured = bytearray()
         end = time.monotonic() + 5
         while True:

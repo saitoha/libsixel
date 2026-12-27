@@ -58,13 +58,11 @@
 #define COLOR_TTY_POLICY "\033P$q1./p\033\\"
 #define COLOR_TTY_REPLY "\033P1;1;1;1;4./r\033\\"
 #define COLOR_TTY_RECOVER "\030\033\\\033[1;0./p"
-/* The peer is another scheduled process, including inside CPU-limited CI.
- * Successful replies do not consume this budget. Timeout scripts still
- * assert an absolute bound below the independent two-second watchdog. */
+#define COLOR_TTY_FLOOD "\033P1;1;1;0;2./r"
+#define COLOR_TTY_PAYLOAD (sizeof(((img2sixel_color_parser_t *)0)->header) + 1u)
+/* Real alarms bound broken peers. Protocol deadlines are exercised by
+ * advancing a separate clock only when a byte actually crosses the PTY. */
 #define COLOR_TTY_REPLY_TIMEOUT_MS 500
-/* SUB classification needs a scheduled peer and a completed query wait.
- * Give that exchange its own budget; silent/flood test the short deadline. */
-#define COLOR_TTY_SUB_CANCEL_TIMEOUT_MS 2000
 #define COLOR_TTY_SUB_CANCEL_WATCHDOG_SECONDS 8
 /* The identity check allocates a second PTY and has no timing assertion. */
 #define COLOR_TTY_IDENTITY_WATCHDOG_SECONDS 8
@@ -82,6 +80,7 @@ static void color_tty_signal(int number)
 static int color_tty_cancel(void *context)
 {
     int number;
+    sigset_t mask;
 
     (void)context;
     if (color_tty_inject_signal != 0) {
@@ -90,7 +89,11 @@ static int color_tty_cancel(void *context)
         /* Force arrival after the caller's final cancellation check. A
          * masked signal must wake the subsequent atomic wait immediately;
          * an unmasked signal followed by select loses that notification. */
-        (void)kill(getpid(), number);
+        if (sigprocmask(SIG_BLOCK, NULL, &mask) != 0 ||
+            sigismember(&mask, number) != 1 || kill(getpid(), number) != 0) {
+            /* No handler ran, so the caller rejects this cancellation. */
+            return 1;
+        }
         return 0;
     }
     return color_tty_cancelled != 0;
@@ -340,7 +343,7 @@ static int color_tty_child(char const *name, int command, int report)
     int mode_changed;
     char byte;
     char *large;
-    double started;
+    int budget;
 
     tty = NULL;
     mode_changed = 0;
@@ -435,7 +438,8 @@ static int color_tty_child(char const *name, int command, int report)
     }
     if (strcmp(name, "stale") == 0) {
         if (!color_tty_send(report, "s", 1u) ||
-            !color_tty_expect(command, "s")) {
+            !color_tty_expect(command, "s") ||
+            !color_tty_ready(STDOUT_FILENO, 0, 2)) {
             return 1;
         }
         result = img2sixel_color_tty_query(tty, IMG2SIXEL_COLOR_CAPABILITY, 20,
@@ -454,17 +458,16 @@ static int color_tty_child(char const *name, int command, int report)
             return 1;
         }
         memset(large, 'x', 1024u * 1024u);
-        started = color_tty_now();
+        /* The deadline must expire exactly after the fifteenth byte.
+         * No scheduling delay can consume any of this virtual budget. */
+        img2sixel_color_tty_byte_clock(tty);
         result = img2sixel_color_tty_write(tty, large, 1024u * 1024u, 15, 0,
                                            &written);
         free(large);
-        if (result != IMG2SIXEL_COLOR_IO_TIMEOUT || written == 0u ||
-            written >= 1024u * 1024u || color_tty_now() - started > 0.25) {
-            return color_tty_error("write was not bounded and partial");
+        if (result != IMG2SIXEL_COLOR_IO_TIMEOUT || written != 15u) {
+            return color_tty_error("partial write missed byte deadline");
         }
-        /* A slow PTY can reach the deadline before filling its queue.
-         * Finish filling it before checking a blocked request/recovery.
-         * The parent never drains until the child reports completion. */
+        /* Fill the real queue before exercising a blocked operation. */
         output_copy =
             open(ttyname(STDOUT_FILENO), O_WRONLY | O_NOCTTY | O_NONBLOCK);
         if (output_copy < 0 || output_copy >= FD_SETSIZE) {
@@ -474,8 +477,7 @@ static int color_tty_child(char const *name, int command, int report)
          * nonblocking write exhausts the output queue. Cygwin/MSYS can
          * report writable even with no space; query the actual pipe quota
          * there and never write more than the observed capacity.
-         * Queue preparation has its own watchdog; the transport deadlines
-         * and their elapsed-time assertions remain unchanged. */
+         * Queue preparation has its own watchdog. */
         memset(filler, 'x', sizeof(filler));
 #if defined(__GNU__)
         fill_size = 1u;
@@ -542,22 +544,14 @@ static int color_tty_child(char const *name, int command, int report)
         if (strcmp(name, "backpressure") != 0) {
             color_tty_inject_signal =
                 strcmp(name, "sigint-race") == 0 ? SIGINT : SIGTERM;
-            started = color_tty_now();
             result = img2sixel_color_tty_write(
                 tty, "x", 1u, COLOR_TTY_REPLY_TIMEOUT_MS, 0, &written);
             if (result != IMG2SIXEL_COLOR_IO_CANCELLED ||
-                !color_tty_cancelled || written != 0u ||
-                color_tty_now() - started > 0.25) {
-                fprintf(stderr,
-                        "signal wait: result=%d cancelled=%d written=%lu "
-                        "elapsed=%.6f\n",
-                        (int)result, (int)color_tty_cancelled,
-                        (unsigned long)written, color_tty_now() - started);
+                !color_tty_cancelled || written != 0u) {
                 return color_tty_error("signal was lost before I/O wait");
             }
             goto finish;
         }
-        started = color_tty_now();
         result = img2sixel_color_tty_query(tty, IMG2SIXEL_COLOR_CAPABILITY, 15,
                                            &exchange);
         /* Queue movement may admit the complete short query. Only that
@@ -566,7 +560,7 @@ static int color_tty_child(char const *name, int command, int report)
                            ? IMG2SIXEL_COLOR_IO_SILENT
                            : IMG2SIXEL_COLOR_IO_TIMEOUT) ||
             exchange.request_written > sizeof(COLOR_TTY_QUERY) - 1u ||
-            exchange.received || color_tty_now() - started > 0.25) {
+            exchange.received) {
             return color_tty_error("backpressured query classification");
         }
         /* The kernel can move queued bytes to the master-side buffer even
@@ -578,31 +572,34 @@ static int color_tty_child(char const *name, int command, int report)
             return 1;
         }
         memset(large, 'x', 1024u * 1024u);
-        started = color_tty_now();
         result = img2sixel_color_tty_write(tty, large, 1024u * 1024u, 15, 1,
                                            &written);
         free(large);
-        if (result != IMG2SIXEL_COLOR_IO_TIMEOUT || written >= 1024u * 1024u ||
-            color_tty_now() - started > 0.25) {
+        if (result != IMG2SIXEL_COLOR_IO_TIMEOUT || written >= 1024u * 1024u) {
             return color_tty_error("blocked restore reported success");
         }
         goto finish;
     }
-    started = color_tty_now();
+    /* One deadline covers the request and the reply. A silent peer gets
+     * exactly the request length. A partial reply gets only its prefix.
+     * In the flood case the next byte is already part of the script and
+     * must remain unread even though the request made steady progress. */
+    img2sixel_color_tty_byte_clock(tty);
+    budget = (int)sizeof(COLOR_TTY_QUERY) - 1;
+    if (strcmp(name, "flood") == 0) {
+        budget += (int)(sizeof(COLOR_TTY_FLOOD) - 1u + COLOR_TTY_PAYLOAD);
+    } else if (strcmp(name, "partial") == 0) {
+        budget += 5;
+    } else if (sub_cancel) {
+        budget += 6;
+    } else if (strcmp(name, "silent") != 0 && strcmp(name, "late") != 0) {
+        budget = COLOR_TTY_REPLY_TIMEOUT_MS;
+    }
     result = img2sixel_color_tty_query(tty,
                                        strcmp(name, "policy-failure") == 0
                                            ? IMG2SIXEL_COLOR_POLICY
                                            : IMG2SIXEL_COLOR_CAPABILITY,
-                                       sub_cancel
-                                           ? COLOR_TTY_SUB_CANCEL_TIMEOUT_MS
-                                           : COLOR_TTY_REPLY_TIMEOUT_MS,
-                                       &exchange);
-    /* Only deadline tests assert elapsed time. Protocol scripts assert
-     * reply classification and byte ordering under the independent alarm. */
-    if ((strcmp(name, "silent") == 0 || strcmp(name, "flood") == 0) &&
-        color_tty_now() - started > COLOR_TTY_REPLY_TIMEOUT_MS / 1000.0 + 0.25) {
-        return color_tty_error("reply exceeded absolute deadline");
-    }
+                                       budget, &exchange);
     if (strcmp(name, "silent") == 0 || strcmp(name, "late") == 0) {
         if (result != IMG2SIXEL_COLOR_IO_SILENT || exchange.received ||
             exchange.request_written != sizeof(COLOR_TTY_QUERY) - 1u) {
@@ -614,7 +611,8 @@ static int color_tty_child(char const *name, int command, int report)
             return color_tty_error("partial reply classification");
         }
         if (strcmp(name, "flood") == 0 &&
-            exchange.parser.payload_size <= sizeof(exchange.parser.header)) {
+            (exchange.parser.payload_size != COLOR_TTY_PAYLOAD ||
+             !color_tty_expect(STDOUT_FILENO, "!"))) {
             return color_tty_error("flood did not exercise payload draining");
         }
     } else if (sub_cancel) {
@@ -644,7 +642,7 @@ static int color_tty_child(char const *name, int command, int report)
             return color_tty_error("capability exchange");
         }
         if (strcmp(name, "read-ahead") == 0) {
-            if (read(STDOUT_FILENO, &byte, 1u) != 1 || byte != 'z') {
+            if (!color_tty_expect(STDOUT_FILENO, "z")) {
                 return color_tty_error("read crossed first ST");
             }
         }
@@ -712,10 +710,7 @@ finish:
 static int color_tty_script(char const *name, int master, int command,
                             int report, pid_t child)
 {
-    char bytes[sizeof(((img2sixel_color_parser_t *)0)->header) + 1u];
-    fd_set reads;
-    struct timeval timeout;
-    double deadline;
+    char bytes[COLOR_TTY_PAYLOAD + 1u];
     ssize_t count;
     int result;
     int done;
@@ -793,42 +788,15 @@ static int color_tty_script(char const *name, int master, int command,
                    COLOR_TTY_SUB_CANCEL_WATCHDOG_SECONDS) &&
                color_tty_expect(report, "d");
     } else if (strcmp(name, "flood") == 0) {
-        if (!color_tty_send(master, "\033P1;1;1;0;2./r", 14u)) {
-            return 0;
-        }
+        /* Send a finite burst with a sentinel just beyond the deadline.
+         * Resetting the budget on progress would consume the sentinel. */
         memset(bytes, 'x', sizeof(bytes));
-        /* Enter payload draining before paced input, even when the OS
-         * rounds a one-millisecond select timeout to a longer tick. */
-        if (!color_tty_send(master, bytes, sizeof(bytes))) {
+        bytes[COLOR_TTY_PAYLOAD] = '!';
+        if (!color_tty_send(master, COLOR_TTY_FLOOD,
+                            sizeof(COLOR_TTY_FLOOD) - 1u) ||
+            !color_tty_send(master, bytes, sizeof(bytes))) {
             return 0;
         }
-        deadline = color_tty_now() + 2.0;
-        done = 0;
-        while (!done && color_tty_now() < deadline) {
-            FD_ZERO(&reads);
-            FD_SET(master, &reads);
-            /* Keep input arriving across the query deadline, without
-             * overrunning the PTY queue and injecting kernel BEL bytes.
-             * An inactivity-based timeout would still keep restarting. */
-            timeout.tv_sec = 0;
-            timeout.tv_usec = 1000;
-            result = select(master + 1, &reads, NULL, NULL, &timeout);
-            if (result < 0 && errno != EINTR) {
-                return 0;
-            }
-            if (result > 0 && FD_ISSET(master, &reads)) {
-                done = color_tty_expect(master, COLOR_TTY_RECOVER);
-                if (!done) {
-                    return 0;
-                }
-            } else if (result == 0) {
-                count = write(master, bytes, 1u);
-                if (count < 0 && errno != EAGAIN && errno != EINTR) {
-                    return 0;
-                }
-            }
-        }
-        return done && color_tty_expect(report, "d");
     } else if (strcmp(name, "sigint") == 0 || strcmp(name, "sigterm") == 0) {
         if (kill(child, strcmp(name, "sigint") == 0 ? SIGINT : SIGTERM) != 0) {
             return 0;
@@ -865,14 +833,15 @@ static int color_tty_script(char const *name, int master, int command,
                 !color_tty_send(master, "\n", 1u)) {
                 return 0;
             }
-        } else {
-            if (!color_tty_send(master, COLOR_TTY_REPLY,
-                                sizeof(COLOR_TTY_REPLY) - 1u)) {
+        } else if (strcmp(name, "read-ahead") == 0) {
+            /* Queue the sentinel with the reply, before the reader can
+             * report success and leave raw mode. */
+            if (!color_tty_send(master, COLOR_TTY_REPLY "z",
+                                sizeof(COLOR_TTY_REPLY "z") - 1u)) {
                 return 0;
             }
-        }
-        if (strcmp(name, "read-ahead") == 0 &&
-            !color_tty_send(master, "z", 1u)) {
+        } else if (!color_tty_send(master, COLOR_TTY_REPLY,
+                                   sizeof(COLOR_TTY_REPLY) - 1u)) {
             return 0;
         }
         if (strcmp(name, "roundtrip") == 0) {
@@ -928,8 +897,7 @@ int test_cli_0038_color_tty(int argc, char **argv)
     mode.c_lflag |= ICANON | ECHO;
     mode.c_oflag |= OPOST | ONLCR;
     if (strcmp(argv[1], "pending-input") == 0 ||
-        strcmp(argv[1], "stale") == 0 || strcmp(argv[1], "late") == 0 ||
-        strcmp(argv[1], "flood") == 0) {
+        strcmp(argv[1], "stale") == 0 || strcmp(argv[1], "late") == 0) {
         /* Hurd immediately re-echoes queued raw input when ICANON returns;
          * Darwin waits for another read and Linux does not re-echo it.
          * Observe unread input without that line-discipline side effect.
@@ -992,11 +960,11 @@ int test_cli_0038_color_tty(int argc, char **argv)
     }
     result = color_tty_script(argv[1], master, command[1], report[0], child);
     /* The script must explain every outgoing byte. Backpressure deliberately
-     * leaves queued filler, and flood can leave echoed input after cleanup.
+     * leaves queued filler. The flood sentinel has already been consumed.
      * Inspect the queue before allowing the session leader to exit. */
     extra = master < 0 ? -1 : (int)read(master, &byte, 1u);
     if (extra > 0 && strcmp(argv[1], "backpressure") != 0 &&
-        strcmp(argv[1], "flood") != 0 && strcmp(argv[1], "sigint-race") != 0 &&
+        strcmp(argv[1], "sigint-race") != 0 &&
         strcmp(argv[1], "sigterm-race") != 0) {
         fprintf(stderr, "CLI color TTY: unexpected trailing byte 0x%02x\n",
                 (unsigned int)(unsigned char)byte);
