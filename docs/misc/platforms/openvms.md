@@ -129,6 +129,8 @@ Three narrow wrappers preserve the evidence needed to translate that boundary:
 
 Converter process exits use zero for success and even non-zero OpenVMS condition values for failure. They also set the inhibit-message bit so DCL does not inject a condition message into TAP output. The TAP driver exports the OpenVMS-specific mapped-error range so tests assert the shell-visible contract rather than Unix numeric folklore.
 
+The [OpenVMS preflight list](../../../tests/_static/data/openvms-preflight.txt) travels with the tests so a rename can update both in one commit. These shell tests run after the converters are built and before the C test runner is available. The OpenVMS compatibility check verifies each path and rejects direct dependencies on the runner.
+
 The unified C test runner and build-machine file comparator preserve POSIX exit values through the C RTL's `__posix_exit` entry point. The comparator must distinguish `0`, `1`, and `2`: a native C return of `1` means success and otherwise loses the inequality result. Runner status `77` must reach GNV bash unchanged so the PTY and SIMD tests can report an unavailable capability as a TAP skip. Collapsing every nonzero result into one native failure condition loses that distinction. The explicit RTL call also works when an amalgamated translation unit has already included `stdlib.h`, too early for a local `_POSIX_EXIT` definition to remap `exit`. See the POSIX-style exit section of the [VSI C RTL reference](https://docs.vmssoftware.com/vsi-c-run-time-library-reference-manual-for-openvms-systems/).
 
 ### C RTL declarations and semantics

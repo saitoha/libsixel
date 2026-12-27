@@ -35,6 +35,35 @@ require_fixed()
 
 echo "1..1"
 
+# The converter preflight runs before the guest has built test_runner.
+# Check the same revision's list here, before paying for a VM build.
+awk -v root="$src_root/tests/" '
+    !/^([[:alnum:]_-]+\/)+[[:alnum:]_-]+\.t$/ || seen[$0]++ {
+        print "# invalid or duplicate OpenVMS preflight path: " $0
+        failed = 1
+        next
+    }
+    {
+        path = root $0
+        count = 0
+        while ((status = (getline line < path)) > 0) {
+            count++
+            if (line !~ /^[[:space:]]*#/ && line ~ /TEST_RUNNER_PATH/) {
+                print "# OpenVMS preflight requires test_runner: " $0
+                failed = 1
+                break
+            }
+        }
+        close(path)
+        if (status < 0 || !count) {
+            print "# missing or empty OpenVMS preflight test: " $0
+            failed = 1
+        }
+    }
+    END { exit (failed || !NR) }
+' "$src_root/tests/_static/data/openvms-preflight.txt" ||
+    fail "OpenVMS preflight requires a nonempty list of converter tests"
+
 # Inspect maintained sources, including TAP, Make and Meson inputs. The
 # scanner joins continued lines and ignores comments, but does not attempt
 # data-flow analysis of dynamically constructed filenames.

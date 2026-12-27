@@ -1,0 +1,8 @@
+cli/palette-stage-options/0001_invalid_option_arguments_invalid_builtin_palette.t
+encoder/planning/0013_pipeline_gpu_force_reject_no_dcs.t
+palette/mapfile-io/0119_mapfile_export_act_stdout_exact.t
+palette/dispatch/0002_palette_worker_init_fallback.t
+palette/dispatch/0003_palette_worker_sample_fallback.t
+palette/dispatch/0004_palette_worker_thread_fallback.t
+palette/dispatch/0006_palette_worker_build_fallback.t
+decoder/parser/0122_issue220_dcs_signed_integer_overflow.t

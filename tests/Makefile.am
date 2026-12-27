@@ -9613,6 +9613,7 @@ EXTRA_DIST = _support/native_process.py tools/compare/data/octet.bin tools/compa
     _static/data/platform-non-c-classification.tsv \
     _static/data/native-windows-discriminator.tsv \
     _static/data/platform-ci-contracts.tsv \
+    _static/data/openvms-preflight.txt \
     _static/data/openvms-record-fixtures.tsv \
     _static/data/markdown-inventory.txt \
     _static/data/c-style-baseline.tsv \
