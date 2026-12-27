@@ -139,6 +139,8 @@ vk_bins_window(sixel_palette_bin_histogram_t *histogram,
     float const *pixel;
     double *packed, v;
     uint32_t *keys, jobs[32], empty;
+    void const *key_input, *prior_input;
+    size_t key_size;
     unsigned int i, c, j, used, steps, levels;
     int fused;
     SIXELSTATUS status;
@@ -212,10 +214,14 @@ vk_bins_window(sixel_palette_bin_histogram_t *histogram,
     io[4] = (sixel_vk_io_t){NULL, bins, p.count * sizeof(*bins)};
     io[5] = (sixel_vk_io_t){NULL, NULL, p.count * 8u};
     empty = 0;
-    io[6] = (sixel_vk_io_t){keys ? keys : &empty, NULL,
-        keys ? used * sizeof(*keys) : sizeof(empty)};
-    io[7] = (sixel_vk_io_t){p.previous_mask ? histogram->entries : &empty_bin,
-        NULL, ((size_t)p.previous_mask + 1u) * sizeof(*bins)};
+    /* PCC needs conditional expressions outside aggregate initializers.
+     * Keep real buffers and their fallback sizes paired for empty inputs. */
+    key_input = keys ? keys : &empty;
+    key_size = keys ? used * sizeof(*keys) : sizeof(empty);
+    prior_input = p.previous_mask ? histogram->entries : &empty_bin;
+    io[6] = (sixel_vk_io_t){key_input, NULL, key_size};
+    io[7] = (sixel_vk_io_t){prior_input, NULL,
+        ((size_t)p.previous_mask + 1u) * sizeof(*bins)};
     if (sixel_vk_run_steps(&stage, vk_staged_source, VK_STAGED_CHUNKS,
             "staged_bins", 1, io, 8, jobs, steps) != SIXEL_OK) goto end;
     /* Once insertion starts an allocation error belongs to the caller.
