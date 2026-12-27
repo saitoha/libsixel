@@ -41,7 +41,7 @@ bw_write(char *bytes, int size, void *context)
 static void
 bw_scene(unsigned char *rgb, int frame)
 {
-    unsigned int noise;
+    uint32_t noise;
     int x;
     int y;
     int n;
@@ -49,7 +49,10 @@ bw_scene(unsigned char *rgb, int frame)
     for (y = 0; y < BW_HEIGHT; ++y) {
         for (x = 0; x < BW_WIDTH; ++x) {
             noise = (unsigned int)((x + frame) * 7919 + y * 104729);
-            noise = (noise ^ (noise >> 7)) * 2654435761u;
+            /* The fixture uses the low 32 bits of the product. Widen
+             * before multiplying so unsigned overflow checks stay active. */
+            noise = (uint32_t)((uint64_t)(noise ^ (noise >> 7))
+                * 2654435761u);
             for (n = 0; n < 3; ++n) {
                 *rgb++ = (unsigned char)(60 + (x + frame) * (n + 1) / 3
                     + y / (n + 1) + (int)((noise >> (20 + n * 3)) & 7u));
