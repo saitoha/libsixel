@@ -103,8 +103,8 @@ typedef struct sixel_gpu_palette_request {
     sixel_gpu_palette_test_hooks_t *test_hooks;
     size_t auto_threshold;
     sixel_index_t *dest;
-    /* Optional final corrected FP32 samples for retained comparison. */
-    float *delta_queries;
+    /* Append retained comparison to a Vulkan FP32 map submission. */
+    struct sixel_vk_keep_plan *vulkan_keep;
     unsigned char const *pixels;
     sixel_gpu_buffer_interface_t *source_buffer;
     size_t pixel_count;

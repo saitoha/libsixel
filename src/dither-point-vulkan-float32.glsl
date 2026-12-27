@@ -568,7 +568,7 @@ void nearest(uint id, vec3 shift)
     precise vec3 query = rgb + shift;
     if (queries != 0u)
         for (uint c = 0; c < 3; ++c)
-            indexes[count + 3u*id + c] = floatBitsToUint(query[c]);
+            indexes[count + 1u + 3u*id + c] = floatBitsToUint(query[c]);
     if (policy == edt && edtInside(query)) {
         indexes[id] = edtQuery(query);
         return;
@@ -612,7 +612,7 @@ void nearest(uint id, vec3 shift)
             }
         }
     }
-    /* Register 255 is valid. Reserve 256 for exact host rechecks. */
+    /* Register 255 is valid. Reserve 256 for exact rechecks. */
     indexes[id] = bestUpper < otherLower ? best : 256u;
 }
 

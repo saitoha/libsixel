@@ -6,7 +6,7 @@
 #include "filter-colors-vulkan-float32.h"
 #include "colorspace.h"
 #include "dither-policy-private.h"
-#include "gpu-palette.h"
+#include "gpu-palette-vulkan.h"
 #include "encode-result.h"
 #include "palette.h"
 #include "frame.h"
@@ -124,40 +124,42 @@ sixel_vulkan_float32_delta_available(void)
 
 typedef struct vk_keep_schedule {
     uint32_t stride, origin, threshold, tiled;
+    uint32_t colors, luma, query_offset, compare_query;
+    float scale;
     uint32_t activity[128];
     unsigned char levels[4096], wire[768];
 } vk_keep_schedule_t;
 
 /* History remains leased until publication. Use the full canvas pitch
  * for damage rectangles and compare with actual emitted RGB registers. */
-static SIXELSTATUS
-vk_keep_frame(sixel_palette_apply_run_request_t const *run,
-    sixel_wire_palette_view_t const *wire, void const *queries, int space)
+SIXELSTATUS
+sixel_vk_record_keep(sixel_vk_runtime_t *runtime, VkCommandBuffer cmd,
+    sixel_vk_keep_plan_t *plan, sixel_vk_buffer_t const *pixels,
+    sixel_vk_buffer_t const *palette, sixel_vk_buffer_t const *result,
+    uint32_t colors, uint32_t luma, float scale)
 {
-    static sixel_vk_steps_t stage = SIXEL_VK_STEPS_INIT;
+    static sixel_vk_compute_t stage;
+    static sixel_vk_buffer_t storage[2];
+    sixel_vk_buffer_t const *bound[9];
+    sixel_palette_apply_run_request_t const *run = plan->run;
+    sixel_wire_palette_view_t const *wire = plan->wire;
     sixel_indexed_frame_t *image;
     sixel_indexed_frame_description_t const *d;
     sixel_delta_threshold_map_t const *map;
-    sixel_retained_read_view_t old;
+    sixel_retained_gpu_read_view_t old;
     vk_color_params_t p = {0};
     vk_keep_schedule_t h = {0};
-    sixel_vk_io_t io[7];
+    sixel_vk_io_t io[2];
     uint32_t i, jobs, code;
     size_t area;
     SIXELSTATUS status;
 
     image = run->result;
     d = &image->description;
-    if (!run->delta.enabled || !run->baseline) {
-        memset(image->skip, SIXEL_INDEXED_PAINT, image->pixels);
-        return SIXEL_OK;
-    }
-    status = sixel_retained_read_get_view(run->baseline, &old);
+    status = sixel_retained_read_get_gpu_view(run->baseline, image->gpu_device,
+        &old);
     if (status != SIXEL_OK) return status;
-    if (!old.sequence) {
-        memset(image->skip, SIXEL_INDEXED_PAINT, image->pixels);
-        return SIXEL_OK;
-    }
+    if (!runtime->shader_float64) return SIXEL_FEATURE_ERROR;
     if (!old.rgb || !old.valid || d->plane_width < d->width ||
             d->plane_height < d->height || d->origin_x < 0 ||
             d->origin_y < 0 || d->origin_x > d->plane_width - d->width ||
@@ -172,7 +174,12 @@ vk_keep_frame(sixel_palette_apply_run_request_t const *run,
     area = (size_t)d->plane_width * d->plane_height;
     p.width = d->width;
     p.height = d->height;
-    p.space = space;
+    p.space = plan->space;
+    h.colors = colors;
+    h.luma = luma;
+    h.scale = scale;
+    h.query_offset = (uint32_t)image->pixels + 1u;
+    h.compare_query = plan->compare_query;
     h.stride = d->plane_width;
     h.origin = d->origin_y * h.stride + d->origin_x;
     h.threshold = run->delta.threshold;
@@ -200,15 +207,42 @@ vk_keep_frame(sixel_palette_apply_run_request_t const *run,
     }
     jobs = (uint32_t)image->pixels;
     io[0] = (sixel_vk_io_t){&p, NULL, sizeof(p)};
-    io[1] = (sixel_vk_io_t){queries, NULL, jobs * 12u};
-    io[2] = (sixel_vk_io_t){NULL, image->skip, jobs};
-    io[3] = (sixel_vk_io_t){&h, NULL, sizeof(h)};
-    io[4] = (sixel_vk_io_t){old.rgb, NULL, area * 3u};
-    io[5] = (sixel_vk_io_t){old.valid, NULL, area};
-    io[6] = (sixel_vk_io_t){image->indexes, NULL, jobs};
-    return sixel_vk_run_steps(&stage, vk_color_source,
-        sizeof(vk_color_source) / sizeof(vk_color_source[0]),
-        "keep_frame", 1, io, 7, &jobs, 1);
+    io[1] = (sixel_vk_io_t){&h, NULL, sizeof(h)};
+    /* The read lease pins the committed canvas. The indexed image owns
+     * the two coherent byte planes until the retained update has finished.
+     * Only the status word needs a transfer back from the map scratch. */
+    bound[4] = sixel_gpu_vulkan_buffer(image->gpu_device, old.rgb);
+    bound[5] = sixel_gpu_vulkan_buffer(image->gpu_device, old.valid);
+    bound[7] = sixel_gpu_vulkan_frame_buffer(image->gpu_indexes,
+        image->indexes, jobs);
+    bound[8] = sixel_gpu_vulkan_frame_buffer(image->gpu_skip, image->skip,
+        jobs);
+    if (!bound[4] || !bound[5] || !bound[7] || !bound[8] ||
+            bound[4]->capacity < area * 3u || bound[5]->capacity < area)
+        return SIXEL_BAD_ARGUMENT;
+    if (area * 3u > runtime->properties.limits.maxStorageBufferRange)
+        return SIXEL_FEATURE_ERROR;
+    status = sixel_vk_compute_create(runtime, &stage, vk_color_source,
+        sizeof(vk_color_source) / sizeof(vk_color_source[0]), "keep_frame", 9);
+    if (status != SIXEL_OK) return status;
+    for (i = 0; i < 2; ++i) {
+        if (io[i].size > runtime->properties.limits.maxStorageBufferRange)
+            return SIXEL_FEATURE_ERROR;
+        status = sixel_vk_buffer_reserve(runtime, storage + i, io[i].size, 1);
+        if (status != SIXEL_OK) return status;
+        memcpy(storage[i].mapped, io[i].input, io[i].size);
+        sixel_vk_buffer_record_upload(cmd, storage + i, io[i].size);
+        bound[i ? 3 : 0] = storage + i;
+    }
+    bound[1] = pixels;
+    bound[2] = palette;
+    bound[6] = result;
+    status = sixel_vk_compute_bind(runtime, &stage, bound);
+    if (status != SIXEL_OK) return status;
+    sixel_vk_compute_barrier(cmd);
+    sixel_vk_compute_dispatch(cmd, &stage, (jobs + 127u) / 128u);
+    plan->recorded = 1;
+    return SIXEL_OK;
 }
 
 SIXELSTATUS
@@ -216,6 +250,8 @@ sixel_vulkan_float32_delta(sixel_dither_t *dither,
     sixel_palette_apply_run_request_t const *run)
 {
     sixel_gpu_palette_request_t r = {0};
+    sixel_vk_keep_plan_t keep = {0};
+    sixel_retained_read_view_t baseline;
     sixel_frame_pixels_view_t input;
     sixel_palette_float32_entries_view_t colors;
     sixel_wire_palette_view_t wire;
@@ -283,17 +319,19 @@ sixel_vulkan_float32_delta(sixel_dither_t *dither,
         method == SIXEL_DIFFUSE_BLUENOISE_DITHER;
     /* Diffusion always compares its corrected target. Positional policies
      * compare the original sample unless compare=query was requested. */
-    if (run->delta.enabled && method != SIXEL_DIFFUSE_NONE &&
-            (!point || run->delta.compare == SIXEL_DELTA_COMPARE_QUERY)) {
-        r.delta_queries = sixel_allocator_malloc(r.allocator,
-            image->pixels * 12u);
-        if (!r.delta_queries) return SIXEL_BAD_ALLOCATION;
+    if (run->delta.enabled && run->baseline) {
+        status = sixel_retained_read_get_view(run->baseline, &baseline);
+        if (status != SIXEL_OK) return status;
+        keep.run = run;
+        keep.wire = &wire;
+        keep.space = space;
+        keep.compare_query = method != SIXEL_DIFFUSE_NONE &&
+            (!point || run->delta.compare == SIXEL_DELTA_COMPARE_QUERY);
+        if (baseline.sequence) r.vulkan_keep = &keep;
     }
     status = sixel_gpu_palette_apply(&r);
-    if (status == SIXEL_OK)
-        status = vk_keep_frame(run, &wire, r.delta_queries ?
-            r.delta_queries : input.pixels_float32, space);
-    if (r.delta_queries) sixel_allocator_free(r.allocator, r.delta_queries);
+    if (status == SIXEL_OK && !keep.recorded)
+        memset(image->skip, SIXEL_INDEXED_PAINT, image->pixels);
     if (status == SIXEL_OK && run->cancel && run->cancel(run->cancel_context))
         status = SIXEL_INTERRUPTED;
     if (status == SIXEL_OK) status = sixel_indexed_frame_publish_gpu(image);
@@ -301,8 +339,9 @@ sixel_vulkan_float32_delta(sixel_dither_t *dither,
     if (status != SIXEL_OK) sixel_indexed_frame_fail(image);
     else sixel_trace_topic_message("gpu_contract",
         "LSXGPU2|consumer=delta|backend=vulkan|precision=float32"
-        "|space=%d|origin=%d,%d|tiled=%d", space, image->description.origin_x,
-        image->description.origin_y, run->delta.selection.tiled);
+        "|space=%d|origin=%d,%d|tiled=%d|keep_in_map=%d",
+        space, image->description.origin_x, image->description.origin_y,
+        run->delta.selection.tiled, keep.recorded);
     return status;
 }
 #else

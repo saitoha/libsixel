@@ -22,6 +22,20 @@ typedef struct sixel_gpu_vulkan_builders {
     VkPipeline pipelines[SIXEL_GPU_VULKAN_MAX_BUILD_PASSES];
 } sixel_gpu_vulkan_builders_t;
 
+/* Borrowed until the synchronous palette request completes. The mapping
+ * gate protects the keep descriptors and scratch through completion. */
+typedef struct sixel_vk_keep_plan {
+    sixel_palette_apply_run_request_t const *run;
+    sixel_wire_palette_view_t const *wire;
+    int space, compare_query, recorded;
+} sixel_vk_keep_plan_t;
+
+SIXEL_INTERNAL_API SIXELSTATUS
+sixel_vk_record_keep(sixel_vk_runtime_t *runtime, VkCommandBuffer cmd,
+    sixel_vk_keep_plan_t *plan, sixel_vk_buffer_t const *pixels,
+    sixel_vk_buffer_t const *palette, sixel_vk_buffer_t const *result,
+    uint32_t colors, uint32_t luma, float scale);
+
 /* Probes the runtime and prepares the apply state on first use. */
 SIXEL_INTERNAL_API int sixel_gpu_palette_vulkan_is_available(void);
 /* Runs request->program, a program prepared on the Vulkan device. */

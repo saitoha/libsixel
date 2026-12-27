@@ -244,16 +244,20 @@ void refresh_activity()
 /* The retained history is in emitted gamma byte codes, independent of
  * the search space. Partial images use their canvas origin for history
  * and frame-local coordinates for the refresh schedule. */
-layout(std430, binding = 2) writeonly buffer Skip { uint8_t skip[]; };
+layout(std430, binding = 2) readonly buffer Palette { float entry[]; };
 layout(std430, binding = 3) readonly buffer Schedule {
     uint stride, origin, threshold, tiled;
+    uint colors, lumaWeight, queryOffset, compareQuery;
+    float chromaWeight;
     uint activity[128];
     uint8_t levels[4096];
     uint8_t wire[768];
 };
 layout(std430, binding = 4) readonly buffer History { uint8_t history[]; };
 layout(std430, binding = 5) readonly buffer Validity { uint8_t valid[]; };
-layout(std430, binding = 6) readonly buffer Indexes { uint8_t index[]; };
+layout(std430, binding = 6) buffer Decisions { uint mapped[]; };
+layout(std430, binding = 7) writeonly buffer Paint { uint8_t outputIndex[]; };
+layout(std430, binding = 8) writeonly buffer Skip { uint8_t skip[]; };
 
 uint limit_at(uint x, uint y, dvec3 gap)
 {
@@ -281,14 +285,43 @@ void keep_frame()
 {
     uint i = index1d();
     if (i >= width*height) return;
+    /* Read the exact final query before testing history. A point lookup
+     * may have marked an ambiguous rank with 256. Resolve it in the same
+     * metric as the host recheck, even on newly exposed canvas pixels. */
+    uint offset = queryOffset + 3u*i;
+    dvec3 query = dvec3(uintBitsToFloat(mapped[offset]),
+                        uintBitsToFloat(mapped[offset+1u]),
+                        uintBitsToFloat(mapped[offset+2u]));
+    uint index = mapped[i];
+    if (index >= colors) {
+        double best = 1e100LF;
+        for (uint c = 0; c < colors; ++c) {
+            uint p = 3u*c;
+            dvec3 color = dvec3(entry[p],entry[p+1u],entry[p+2u]);
+            precise dvec3 delta = (query-color) *
+                dvec3(lumaWeight,chromaWeight,chromaWeight);
+            precise double d = delta.x*delta.x + delta.y*delta.y +
+                delta.z*delta.z;
+            if (d < best) {
+                best = d;
+                index = c;
+            }
+        }
+        if (index >= colors) {
+            atomicOr(mapped[width*height], 1u);
+            return;
+        }
+    }
+    outputIndex[i] = uint8_t(index);
     skip[i] = uint8_t(0);
     uint x = i % width, y = i / width;
     uint pos = origin + y*stride + x;
     if (uint(valid[pos]) == 0u) return;
-    uint a = 3u*i, b = 3u*pos, j = 3u*uint(index[i]);
+    uint a = 3u*i, b = 3u*pos, j = 3u*index;
     uvec3 old = uvec3(history[b],history[b+1],history[b+2]);
     uvec3 paint = uvec3(wire[j],wire[j+1],wire[j+2]);
-    dvec3 q = dvec3(src[a],src[a+1],src[a+2]);
+    dvec3 q = compareQuery != 0u ? query :
+        dvec3(src[a],src[a+1],src[a+2]);
     dvec3 gamma = q;
     if (space != 0u) {
         dvec3 v = to_linear(q);
@@ -297,7 +330,7 @@ void keep_frame()
     dvec3 gap = gamma - dvec3(vec3(old)/255.0);
     uint limit = limit_at(x,y,gap);
     if (all(lessThanEqual(abs(gap), dvec3(double(limit)/255.0LF)))) {
-        skip[i] = uint8_t(any(notEqual(gap, dvec3(0))) ? 3 : 1);
+        skip[i] = uint8_t(any(notEqual(gap,dvec3(0))) ? 3 : 1);
         return;
     }
     /* Keep on a distance tie. A named workspace requires agreement

@@ -215,7 +215,6 @@ amalgamation_units = files(
   '../src/dither-policy-a-dither-metal-float32.h',
   '../src/dither-policy-x-dither-metal-float32.h',
   '../src/dither-policy-bluenoise-metal-float32.h',
-  '../src/palette-resident.h',
   '../src/dither-policy-fs-metal-float32.h',
   '../src/dither-policy-fs-metal-8bit.h',
   '../src/dither-policy-atkinson-metal-8bit.h',
@@ -538,6 +537,7 @@ amalgamation_units = files(
 )
 
 amalgamation_headers = files(
+  '../src/palette-resident.h',
   '../src/palette-heckbert-metal-float32.h',
   '../src/palette-kmeans-metal-float32.h',
   '../src/palette-apply-metal-float32.h',

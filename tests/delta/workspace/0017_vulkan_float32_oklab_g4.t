@@ -18,7 +18,7 @@ test "$status" -eq 0 || {
 }
 delta='consumer=delta|backend=vulkan|precision=float32'
 case "$trace" in
-    *"$delta"*"tiled=3"*"$delta"*) true ;;
+    *"$delta"*"tiled=3|keep_in_map=1"*"$delta"*"tiled=3|keep_in_map=1"*) true ;;
     *) false ;;
 esac || {
     printf '\n%s\n' "$trace" 'not ok 1 - missing Vulkan oklab g4 resolution'

@@ -572,7 +572,8 @@ static SIXELSTATUS
 vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     vk_point_params_t const *params, float const *pixels, float const *palette,
     vk_blue_data_t const *blue, vk_diffusion_t const *diffusion,
-    vk_lookup_plan_t const *plan, unsigned char const *mask)
+    vk_lookup_plan_t const *plan, unsigned char const *mask,
+    sixel_vk_keep_plan_t *keep)
 {
     static vk_point_kernel_t grid = { 0, "build_lookup", {0} };
     static vk_point_kernel_t edt = { 0, "build_edt", {0} };
@@ -604,10 +605,13 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     sizes[POINT_LOOKUP] = plan->words * sizeof(uint32_t);
     if (diffusion) {
         bindings = POINT_BUFFERS;
-        sizes[POINT_RESULT] += sizeof(uint32_t);
         sizes[POINT_DIFFUSION] = sizeof(*diffusion);
         sizes[POINT_A] = sizes[POINT_B] = sizes[POINT_PIXELS];
     }
+    /* Share the status word between diffusion and retained comparison.
+     * The final working-space query follows it for both mapping methods. */
+    if (diffusion || params->queries)
+        sizes[POINT_RESULT] += sizeof(uint32_t);
     if (params->queries) {
         if (sizes[POINT_PIXELS] > SIZE_MAX - sizes[POINT_RESULT])
             return SIXEL_FEATURE_ERROR;
@@ -705,9 +709,10 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
     if (diffusion) {
         tiles = ((params->width + 63u) / 64u) *
             ((params->count / params->width + 63u) / 64u);
+    }
+    if (diffusion || params->queries)
         vkCmdFillBuffer(command, bound[POINT_RESULT]->buffer,
             params->count * sizeof(uint32_t), sizeof(uint32_t), 0);
-    }
     for (step = 0; step <= (diffusion ? 8u : 0u); ++step) {
         sixel_vk_compute_barrier(command);
         if (diffusion)
@@ -716,9 +721,19 @@ vk_point_submit(sixel_vk_runtime_t *runtime, vk_point_kernel_t *kernel,
         sixel_vk_compute_dispatch(command, &kernel->pipeline,
             step == 0 ? groups : tiles * 8u);
     }
+    if (keep) {
+        status = sixel_vk_record_keep(runtime, command, keep,
+            bound[POINT_PIXELS], bound[POINT_PALETTE], bound[POINT_RESULT],
+            params->colors, params->luma, params->scale);
+        if (status != SIXEL_OK) return status;
+    }
     sixel_vk_compute_download_barrier(command);
-    sixel_vk_buffer_record_download(command, bound[POINT_RESULT],
-        sizes[POINT_RESULT]);
+    if (keep)
+        sixel_vk_buffer_record_download_range(command, bound[POINT_RESULT],
+            params->count * sizeof(uint32_t), sizeof(uint32_t));
+    else
+        sixel_vk_buffer_record_download(command, bound[POINT_RESULT],
+            sizes[POINT_RESULT]);
     return sixel_vk_submission_submit_and_wait(runtime, &vk_point_submission,
         command);
 }
@@ -748,7 +763,7 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     params.colors = (uint32_t)colors;
     params.width = width;
     params.strength = strength;
-    params.queries = frame && frame->delta_queries;
+    params.queries = frame && frame->vulkan_keep;
     params.key = frame && frame->transparent_mask ?
         (uint32_t)frame->transparent_keycolor : 256u;
     status = vk_lookup_prepare(&plan, &params, frame, palette);
@@ -769,23 +784,24 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     sixel_vk_lock();
     status = vk_point_submit(sixel_vk_runtime_get_locked(), kernel, &params,
         pixels, palette, blue, diffusion, &plan,
-        frame ? frame->transparent_mask : NULL);
+        frame ? frame->transparent_mask : NULL,
+        frame ? frame->vulkan_keep : NULL);
     sixel_vk_unlock();
     if (status != SIXEL_OK) goto done;
 
-    /* Keep the destination intact until all input reads have succeeded,
-     * even when it aliases the input or the last query is invalid. */
+    /* A retained image is unpublished until the device reports success.
+     * Ordinary maps can alias their input, so defer all host writes until
+     * every input read and any necessary rank repair have completed. */
     indexes = vk_point_buffers[POINT_RESULT].mapped;
-    if (diffusion && indexes[params.count]) {
+    if ((diffusion || params.queries) && indexes[params.count]) {
         sixel_helper_set_additional_message(
-            "Vulkan FP32 diffusion has no finite distance.");
+            "Vulkan FP32 mapping has no finite distance.");
         status = SIXEL_BAD_INPUT;
         goto done;
     }
-    if (params.queries)
-        memcpy(frame->delta_queries, indexes + count + (diffusion != NULL),
-            count * 3u * sizeof(float));
     rechecks = 0;
+    /* The keep dispatch already wrote the shared index and skip bytes. */
+    if (params.queries) goto trace;
     for (i = 0; i < params.count; ++i) {
         if (indexes[i] < params.colors ||
                 (params.key < 256u && indexes[i] == params.key)) continue;
@@ -802,6 +818,7 @@ vk_point_map(vk_point_kernel_t *kernel, float const *pixels, size_t count,
     }
     for (i = 0; i < params.count; ++i)
         dest[i] = (sixel_index_t)indexes[i];
+trace:
     if (sixel_trace_topic_is_enabled("gpu_contract"))
         fprintf(stderr, "LSXGPU2|consumer=palette-apply|backend=vulkan|"
             "precision=float32|kernel=%s|pixels=%u|cpu_rechecks=%u"
