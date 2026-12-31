@@ -1103,6 +1103,15 @@ The MIT License (MIT)
 - [@shinibufa](https://github.com/shinibufa/)
 - [@ttdoda](https://github.com/ttdoda/)
 - [@waugustus](https://github.com/waugustus/)
+- [@xyzzy42](https://github.com/xyzzy42/)
+- [@weidangpeng](https://github.com/weidangpeng/)
+- [@paulhfischer](https://github.com/paulhfischer/)
+- [@schrmh](https://github.com/schrmh/)
+- [@6Riemann9](https://github.com/6Riemann9/)
+- [@cameron-simpson](https://github.com/cameron-simpson/)
+- [@Claniel](https://github.com/Claniel/)
+- [@hamidzr](https://github.com/hamidzr/)
+- [@UTsweetyfish](https://github.com/UTsweetyfish/)
 
 ## Contributing
 

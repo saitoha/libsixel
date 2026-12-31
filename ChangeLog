@@ -1,3 +1,148 @@
+2027-01-01  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, src/frame.c,
+	tests/issue/235/frame-new-default-allocator-leak.c: fix: release the
+	default allocator created in sixel_frame_new for issue #235
+
+2027-01-01  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, src/scale.c,
+	tests/issue/GHSA-v33x-m44p-24m3/scale-image-stride.c: fix: stride
+	sixel_helper_scale_image by the converted pixel depth for
+	ghsa-v33x-m44p-24m3
+
+2027-01-01  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, src/fromsixel.c,
+	tests/issue/GHSA-2fhh-p97h-384x/decoder-palette-slot255.c: fix:
+	initialize and floor decoder palettes to cover index 255 for
+	ghsa-2fhh-p97h-384x
+
+2026-12-31  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, src/frompnm.c,
+	tests/issue/GHSA-mjvp-xfxp-phmv/pnm-parser-overflow.c: fix: bound
+	load_pnm maxval and sample parsers before the multiply to close
+	ghsa-mjvp-xfxp-phmv (issue #229)
+
+2026-12-31  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, src/dither.c, src/tosixel.c,
+	tests/issue/GHSA-3jhj-773x-r2p4/highcolor-small-palette.c: fix: fall
+	back from high-color when dither palette holds fewer than 255 colors
+	for ghsa-3jhj-773x-r2p4
+
+2026-12-31  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, src/loader.c,
+	tests/issue/GHSA-8rff-g942-rpc5/jpeg-dimension-overflow.c,
+	tests/issue/GHSA-8rff-g942-rpc5/poc_jpeg_dimension_overflow.jpg: fix:
+	compute load_jpeg buffer size in size_t to close ghsa-8rff-g942-rpc5
+	(issue #231)
+
+2026-12-31  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, src/encoder.c,
+	tests/issue/GHSA-ww96-wvpq-9fcq/encode-bytes-color-option-stride.c:
+	fix: reject sub-24bpp frame under non-default color option for
+	ghsa-ww96-wvpq-9fcq
+
+2026-08-02  Hayaki Saito  <saitoha@me.com>
+
+	* src/writer.c: fix: scope png row size variable
+
+2026-08-02  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, src/frame.c,
+	tests/issue/release-1.8.7-r3/frame-clip-allocation-failure.c: fix:
+	check frame clip allocation failure
+
+2026-08-02  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, src/decoder.c, src/dither.c,
+	tests/issue/226/allocator-free.c: fix: use allocator frees for dither
+	and decoder
+
+2026-08-02  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in,
+	tests/issue/GHSA-hrj6-5f67-rrwj/png-writer-dimensions.c,
+	tests/issue/GHSA-hrj6-5f67-rrwj/writer-scale-dimensions.c: tests: cover
+	ghsa-hrj6 scale overflow
+
+2026-08-02  Hayaki Saito  <saitoha@me.com>
+
+	* include/sixel.h.in, src/scale.c: fix: guard ghsa-hrj6 scale overflow
+
+2026-06-07  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in,
+	tests/issue/GHSA-cv2c-59gp-q695/frame-resize-caller-owned.c: tests: add
+	ghsa-cv2c frame ownership regression
+
+2026-06-07  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS, include/sixel.h.in, src/encoder.c, src/frame.c, src/frame.h,
+	src/fromgif.c: fix: track frame buffer ownership
+
+2026-06-06  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in,
+	tests/issue/GHSA-w2v3-mvfp-r7xw/palette-allocation-failure.c: tests:
+	add palette allocation failure regression
+
+2026-06-06  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS, src/quant.c: fix: handle palette allocation failure
+
+2026-06-06  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in,
+	tests/issue/GHSA-jf24-pj36-j537/node-allocation-failure.c: tests: add
+	node allocation failure regression
+
+2026-06-06  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS, src/tosixel.c: fix: handle node allocation failure
+
+2026-06-06  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in,
+	tests/issue/GHSA-mfw2-w5fw-rpwh/integer-overflow-variants.c: tests: add
+	ghsa-mfw2 overflow regression
+
+2026-06-06  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS, src/dither.c, src/frame.c, src/loader.c, src/pixelformat.c:
+	fix: guard ghsa-mfw2 image-size overflows
+
+2026-06-06  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in,
+	tests/issue/GHSA-hrj6-5f67-rrwj/png-writer-dimensions.c: tests: add
+	ghsa-hrj6 writer overflow regression
+
+2026-06-06  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS, src/writer.c: fix: guard ghsa-hrj6 png writer overflows
+
+2026-05-25  Hayaki Saito  <saito.hayaki@revamp.co.jp>
+
+	* Makefile.am, Makefile.in,
+	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c: tests: add
+	GHSA wwx7 raw decode regression
+
+2026-05-25  Hayaki Saito  <saito.hayaki@revamp.co.jp>
+
+	* NEWS, src/fromsixel.c: decoder: free failed raw decode buffer with
+	allocator
 2026-04-15  Hayaki Saito <saitoha@me.com>
 
 	* Makefile.in, aclocal.m4, configure, configure.ac,
