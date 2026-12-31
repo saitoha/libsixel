@@ -583,6 +583,34 @@ sixel_encoder_prepare_palette(
     SIXELSTATUS status = SIXEL_FALSE;
     int histogram_colors;
 
+    /*
+     * GHSA-ww96-wvpq-9fcq: a non-default color option (-e/-I/-b/-m) keeps the
+     * dither at its constructor default SIXEL_PIXELFORMAT_RGB888 (3 bytes per
+     * pixel), because the switch below returns before any
+     * sixel_dither_set_pixelformat() call.  Downstream encoders then walk the
+     * frame buffer as width * height * 3 bytes.  Reject any frame whose true
+     * size is smaller than that (paletted, grayscale or 15/16-bit input) so the
+     * out-of-bounds read and write cannot happen.
+     */
+    if (encoder->color_option != SIXEL_COLOR_OPTION_DEFAULT) {
+        int frame_pixelformat = sixel_frame_get_pixelformat(frame);
+        int frame_width = sixel_frame_get_width(frame);
+        int frame_height = sixel_frame_get_height(frame);
+        size_t frame_bytes = sixel_encoder_compute_frame_size(
+            frame_pixelformat, frame_width, frame_height);
+        size_t rgb888_bytes
+            = (size_t)frame_width * (size_t)frame_height * 3u;
+
+        if (frame_bytes == 0 || frame_bytes < rgb888_bytes) {
+            sixel_helper_set_additional_message(
+                "sixel_encoder_prepare_palette: a non-default color option "
+                "(-e/-I/-b/-m) requires a 24/32-bit color frame; paletted, "
+                "grayscale or 15/16-bit input would be read out of bounds.");
+            status = SIXEL_BAD_INPUT;
+            goto end;
+        }
+    }
+
     switch (encoder->color_option) {
     case SIXEL_COLOR_OPTION_HIGHCOLOR:
         if (encoder->dither_cache) {
@@ -2036,6 +2064,25 @@ sixel_encoder_encode_bytes(
             "sixel_encoder_encode_bytes: buffer size overflow.");
         status = SIXEL_BAD_INPUT;
         goto end;
+    }
+
+    /*
+     * GHSA-ww96-wvpq-9fcq: guard the entry point too.  With a non-default color
+     * option the dither stays at RGB888 and the frame is walked as
+     * width * height * 3 bytes.  Refuse any pixel format smaller than that so a
+     * caller cannot drive an out-of-bounds read/write through this API.
+     */
+    if (encoder->color_option != SIXEL_COLOR_OPTION_DEFAULT) {
+        size_t rgb888_bytes = pixel_total * 3u;
+
+        if (rgb888_bytes / 3u != pixel_total || pixel_bytes < rgb888_bytes) {
+            sixel_helper_set_additional_message(
+                "sixel_encoder_encode_bytes: a non-default color option "
+                "(-e/-I/-b/-m) requires a 24/32-bit color frame; paletted, "
+                "grayscale or 15/16-bit input would be read out of bounds.");
+            status = SIXEL_BAD_INPUT;
+            goto end;
+        }
     }
 
     palette_bytes = 0u;

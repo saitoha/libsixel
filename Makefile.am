@@ -27,6 +27,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-cv2c-59gp-q695/frame-resize-caller-owned.c \
 	tests/issue/GHSA-jf24-pj36-j537/node-allocation-failure.c \
 	tests/issue/GHSA-w2v3-mvfp-r7xw/palette-allocation-failure.c \
+	tests/issue/GHSA-ww96-wvpq-9fcq/encode-bytes-color-option-stride.c \
 	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c \
 	tests/issue/226/allocator-free.c \
 	tests/issue/release-1.8.7-r3/frame-clip-allocation-failure.c
@@ -57,6 +58,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-cv2c-59gp-q695$(EXEEXT) \
 	$(builddir)/issue-ghsa-jf24-pj36-j537$(EXEEXT) \
 	$(builddir)/issue-ghsa-w2v3-mvfp-r7xw$(EXEEXT) \
+	$(builddir)/issue-ghsa-ww96-wvpq-9fcq$(EXEEXT) \
 	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
 	$(builddir)/issue-226-allocator-free$(EXEEXT) \
 	$(builddir)/issue-r3-frame-clip-allocation$(EXEEXT) \
@@ -264,6 +266,15 @@ issue-ghsa-w2v3-mvfp-r7xw: all
 		$(top_srcdir)/tests/issue/GHSA-w2v3-mvfp-r7xw/palette-allocation-failure.c \
 		src/libsixel.la -o $(builddir)/issue-ghsa-w2v3-mvfp-r7xw$(EXEEXT)
 	$(builddir)/issue-ghsa-w2v3-mvfp-r7xw$(EXEEXT)
+
+issue-ghsa-ww96-wvpq-9fcq: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-ww96-wvpq-9fcq/encode-bytes-color-option-stride.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-ww96-wvpq-9fcq$(EXEEXT)
+	$(builddir)/issue-ghsa-ww96-wvpq-9fcq$(EXEEXT)
 
 issue-ghsa-wwx7-fc57-fh54-decode-raw:
 	$(CC) $(DEFS) $(DEFAULT_INCLUDES) \

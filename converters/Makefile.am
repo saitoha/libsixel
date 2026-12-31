@@ -287,6 +287,14 @@ endif
 		-o $(builddir)/tmp/issue222_encode_bytes_packed_g1
 	$(LIBTOOL) --mode=execute \
 		$(builddir)/tmp/issue222_encode_bytes_packed_g1
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include \
+		$(top_srcdir)/tests/issue/GHSA-ww96-wvpq-9fcq/encode-bytes-color-option-stride.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_ghsa_ww96_encode_bytes_color_option_stride
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_ghsa_ww96_encode_bytes_color_option_stride
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -B "#000" -B ""; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/167/poc -h128 ; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/166/poc -w128 ; test $$? = 255 -o $$? = 127
