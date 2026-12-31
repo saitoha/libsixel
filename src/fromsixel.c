@@ -1062,7 +1062,13 @@ sixel_decode_raw(
         status = SIXEL_BAD_ALLOCATION;
         goto error;
     }
-    for (n = 0; n < *ncolors; ++n) {
+    /*
+     * GHSA-2fhh-p97h-384x / GHSA-369r-5h82-m443: copy every allocated slot,
+     * not just *ncolors, so palette index 255 (the background index painted
+     * into every undrawn pixel) resolves to initialized data.  image.palette
+     * is a fully initialized 256-entry table, so this reads no stale memory.
+     */
+    for (n = 0; n < alloc_size; ++n) {
         (*palette)[n * 3 + 0] = image.palette[n] >> 16 & 0xff;
         (*palette)[n * 3 + 1] = image.palette[n] >> 8 & 0xff;
         (*palette)[n * 3 + 2] = image.palette[n] & 0xff;
@@ -1104,6 +1110,7 @@ sixel_decode(unsigned char              /* in */  *p,         /* sixel bytes */
     parser_context_t context;
     image_buffer_t image;
     int n;
+    int alloc_size;
 
     status = sixel_allocator_new(&allocator, fn_malloc, NULL, NULL, NULL);
     if (SIXEL_FAILED(status)) {
@@ -1129,9 +1136,19 @@ sixel_decode(unsigned char              /* in */  *p,         /* sixel bytes */
     }
 
     *ncolors = image.ncolors + 1;
+    /*
+     * GHSA-9583-g9fx-cq59 / GHSA-2fhh-p97h-384x: floor the allocation at
+     * SIXEL_PALETTE_MAX, matching sixel_decode_raw(), so a caller that maps a
+     * pixel through palette index 255 (undrawn pixels) stays in bounds.
+     */
+    alloc_size = *ncolors;
+    if (alloc_size < SIXEL_PALETTE_MAX) {
+        /* memory access range should be 0 <= 255 */
+        alloc_size = SIXEL_PALETTE_MAX;
+    }
     *palette = (unsigned char *)sixel_allocator_malloc(
         allocator,
-        (size_t)(*ncolors * 3));
+        (size_t)(alloc_size * 3));
     /* palette is an output parameter; check the allocated value. */
     if (*palette == NULL) {
         sixel_allocator_free(allocator, image.data);
@@ -1140,7 +1157,7 @@ sixel_decode(unsigned char              /* in */  *p,         /* sixel bytes */
         status = SIXEL_BAD_ALLOCATION;
         goto end;
     }
-    for (n = 0; n < *ncolors; ++n) {
+    for (n = 0; n < alloc_size; ++n) {
         (*palette)[n * 3 + 0] = image.palette[n] >> 16 & 0xff;
         (*palette)[n * 3 + 1] = image.palette[n] >> 8 & 0xff;
         (*palette)[n * 3 + 2] = image.palette[n] & 0xff;
