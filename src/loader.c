@@ -192,7 +192,28 @@ load_jpeg(unsigned char **result,
     *pwidth = (int)cinfo.output_width;
     *pheight = (int)cinfo.output_height;
 
-    size = (size_t)(*pwidth * *pheight * cinfo.output_components);
+    if (*pwidth <= 0 || *pheight <= 0 || cinfo.output_components <= 0) {
+        sixel_helper_set_additional_message(
+            "load_jpeg: invalid decoded image dimensions.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    /*
+     * GHSA-8rff-g942-rpc5 (issue #231): the previous code multiplied
+     * width * height * components in int before widening to size_t, so a
+     * crafted JPEG wrapped the product and under-allocated *result, after
+     * which jpeg_read_scanlines wrote past it.  Compute the size in size_t and
+     * reject any product that does not fit in int, matching the int-based
+     * buffer handling in the rest of the pipeline.
+     */
+    size = (size_t)*pwidth * (size_t)*pheight;
+    if (size > (size_t)INT_MAX / (size_t)cinfo.output_components) {
+        sixel_helper_set_additional_message(
+            "load_jpeg: image buffer size overflow.");
+        status = SIXEL_BAD_INTEGER_OVERFLOW;
+        goto end;
+    }
+    size = size * (size_t)cinfo.output_components;
     *result = (unsigned char *)sixel_allocator_malloc(allocator, size);
     if (*result == NULL) {
         sixel_helper_set_additional_message(
@@ -217,7 +238,17 @@ load_jpeg(unsigned char **result,
     status = SIXEL_OK;
 
 end:
-    jpeg_finish_decompress(&cinfo);
+    /*
+     * jpeg_finish_decompress() calls the error manager (which defaults to
+     * exit()) when it is reached before every scanline was read.  On any
+     * failure path - including the overflow rejection above - abort instead so
+     * load_jpeg() returns the status to the caller.
+     */
+    if (status == SIXEL_OK) {
+        jpeg_finish_decompress(&cinfo);
+    } else {
+        jpeg_abort_decompress(&cinfo);
+    }
     jpeg_destroy_decompress(&cinfo);
 
     return status;
