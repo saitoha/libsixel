@@ -323,6 +323,7 @@ sixel_helper_scale_image(
     size_t image_size;
     int nret;
     int new_pixelformat;
+    int scaled_depth;
 
     if (depth <= 0 || srcw <= 0 || srch <= 0 ||
         dstw <= 0 || dsth <= 0) {
@@ -357,46 +358,54 @@ sixel_helper_scale_image(
         new_pixelformat = pixelformat;
     }
 
+    /*
+     * GHSA-v33x-m44p-24m3: stride by the depth of the converted format, not
+     * the source format.  When a >3-byte source is normalized to RGB888, the
+     * scalers must walk the 3-byte buffer; using the source depth read past
+     * new_src and wrote past dst.
+     */
+    scaled_depth = sixel_helper_compute_depth(new_pixelformat);
+
     /* choose re-sampling strategy */
     switch (method_for_resampling) {
     case SIXEL_RES_NEAREST:
-        scale_without_resampling(dst, src, srcw, srch, dstw, dsth, depth);
+        scale_without_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth);
         break;
     case SIXEL_RES_GAUSSIAN:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               gaussian, 1.0);
         break;
     case SIXEL_RES_HANNING:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               hanning, 1.0);
         break;
     case SIXEL_RES_HAMMING:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               hamming, 1.0);
         break;
     case SIXEL_RES_WELSH:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               welsh, 1.0);
         break;
     case SIXEL_RES_BICUBIC:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               bicubic, 2.0);
         break;
     case SIXEL_RES_LANCZOS2:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               lanczos2, 3.0);
         break;
     case SIXEL_RES_LANCZOS3:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               lanczos3, 3.0);
         break;
     case SIXEL_RES_LANCZOS4:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               lanczos4, 4.0);
         break;
     case SIXEL_RES_BILINEAR:
     default:
-        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, depth,
+        scale_with_resampling(dst, src, srcw, srch, dstw, dsth, scaled_depth,
                               bilinear, 1.0);
         break;
     }

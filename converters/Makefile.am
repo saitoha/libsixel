@@ -329,6 +329,14 @@ endif
 		-o $(builddir)/tmp/issue_ghsa_2fhh_decoder_palette_slot255
 	$(LIBTOOL) --mode=execute \
 		$(builddir)/tmp/issue_ghsa_2fhh_decoder_palette_slot255
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include \
+		$(top_srcdir)/tests/issue/GHSA-v33x-m44p-24m3/scale-image-stride.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_ghsa_v33x_scale_image_stride
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_ghsa_v33x_scale_image_stride
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -B "#000" -B ""; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/167/poc -h128 ; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/166/poc -w128 ; test $$? = 255 -o $$? = 127

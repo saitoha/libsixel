@@ -33,6 +33,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-3jhj-773x-r2p4/highcolor-small-palette.c \
 	tests/issue/GHSA-mjvp-xfxp-phmv/pnm-parser-overflow.c \
 	tests/issue/GHSA-2fhh-p97h-384x/decoder-palette-slot255.c \
+	tests/issue/GHSA-v33x-m44p-24m3/scale-image-stride.c \
 	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c \
 	tests/issue/226/allocator-free.c \
 	tests/issue/release-1.8.7-r3/frame-clip-allocation-failure.c
@@ -68,6 +69,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-3jhj-773x-r2p4$(EXEEXT) \
 	$(builddir)/issue-ghsa-mjvp-xfxp-phmv$(EXEEXT) \
 	$(builddir)/issue-ghsa-2fhh-p97h-384x$(EXEEXT) \
+	$(builddir)/issue-ghsa-v33x-m44p-24m3$(EXEEXT) \
 	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
 	$(builddir)/issue-226-allocator-free$(EXEEXT) \
 	$(builddir)/issue-r3-frame-clip-allocation$(EXEEXT) \
@@ -323,6 +325,15 @@ issue-ghsa-2fhh-p97h-384x: all
 		$(top_srcdir)/tests/issue/GHSA-2fhh-p97h-384x/decoder-palette-slot255.c \
 		src/libsixel.la -o $(builddir)/issue-ghsa-2fhh-p97h-384x$(EXEEXT)
 	$(builddir)/issue-ghsa-2fhh-p97h-384x$(EXEEXT)
+
+issue-ghsa-v33x-m44p-24m3: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-v33x-m44p-24m3/scale-image-stride.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-v33x-m44p-24m3$(EXEEXT)
+	$(builddir)/issue-ghsa-v33x-m44p-24m3$(EXEEXT)
 
 issue-ghsa-wwx7-fc57-fh54-decode-raw:
 	$(CC) $(DEFS) $(DEFAULT_INCLUDES) \
