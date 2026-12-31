@@ -434,6 +434,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-8rff-g942-rpc5/jpeg-dimension-overflow.c \
 	tests/issue/GHSA-8rff-g942-rpc5/poc_jpeg_dimension_overflow.jpg \
 	tests/issue/GHSA-3jhj-773x-r2p4/highcolor-small-palette.c \
+	tests/issue/GHSA-mjvp-xfxp-phmv/pnm-parser-overflow.c \
 	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c \
 	tests/issue/226/allocator-free.c \
 	tests/issue/release-1.8.7-r3/frame-clip-allocation-failure.c
@@ -460,6 +461,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-ww96-wvpq-9fcq$(EXEEXT) \
 	$(builddir)/issue-ghsa-8rff-g942-rpc5$(EXEEXT) \
 	$(builddir)/issue-ghsa-3jhj-773x-r2p4$(EXEEXT) \
+	$(builddir)/issue-ghsa-mjvp-xfxp-phmv$(EXEEXT) \
 	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
 	$(builddir)/issue-226-allocator-free$(EXEEXT) \
 	$(builddir)/issue-r3-frame-clip-allocation$(EXEEXT) \
@@ -1223,6 +1225,17 @@ issue-ghsa-3jhj-773x-r2p4: all
 		$(top_srcdir)/tests/issue/GHSA-3jhj-773x-r2p4/highcolor-small-palette.c \
 		src/libsixel.la -o $(builddir)/issue-ghsa-3jhj-773x-r2p4$(EXEEXT)
 	$(builddir)/issue-ghsa-3jhj-773x-r2p4$(EXEEXT)
+
+# Built with UndefinedBehaviorSanitizer so a reverted parser bound traps.
+issue-ghsa-mjvp-xfxp-phmv: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) \
+		-fsanitize=undefined -fno-sanitize-recover=undefined $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-mjvp-xfxp-phmv/pnm-parser-overflow.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-mjvp-xfxp-phmv$(EXEEXT)
+	$(builddir)/issue-ghsa-mjvp-xfxp-phmv$(EXEEXT)
 
 issue-ghsa-wwx7-fc57-fh54-decode-raw:
 	$(CC) $(DEFS) $(DEFAULT_INCLUDES) \

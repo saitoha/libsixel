@@ -312,6 +312,15 @@ endif
 		-o $(builddir)/tmp/issue_ghsa_3jhj_highcolor_small_palette
 	$(LIBTOOL) --mode=execute \
 		$(builddir)/tmp/issue_ghsa_3jhj_highcolor_small_palette
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-fsanitize=undefined -fno-sanitize-recover=undefined \
+		-I$(top_builddir) -I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(top_srcdir)/tests/issue/GHSA-mjvp-xfxp-phmv/pnm-parser-overflow.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_ghsa_mjvp_pnm_parser_overflow
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_ghsa_mjvp_pnm_parser_overflow
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -B "#000" -B ""; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/167/poc -h128 ; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/166/poc -w128 ; test $$? = 255 -o $$? = 127

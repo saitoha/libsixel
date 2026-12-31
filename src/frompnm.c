@@ -207,6 +207,10 @@ load_pnm(unsigned char      /* in */  *p,
         s = tmp;
         deps = 0;
         for (; *s >= '0' && *s <= '9'; ++s) {
+            /*
+             * GHSA-mjvp-xfxp-phmv (issue #229): bound the maxval before the
+             * multiply so deps * 10 cannot overflow the signed int.
+             */
             deps = deps * 10 + (*s - '0');
             if (deps > PNM_MAX_DEPTH) {
                 status = SIXEL_RUNTIME_ERROR;
@@ -257,8 +261,19 @@ load_pnm(unsigned char      /* in */  *p,
                         if (*s != '\0')
                             s++;
                     } else {
-                        while (isdigit(*s) && n >= 0) {
+                        /*
+                         * GHSA-mjvp-xfxp-phmv (issue #229): the old "n >= 0"
+                         * guard tested for overflow only after it had already
+                         * happened (undefined behavior).  Bound the sample
+                         * before the multiply instead.
+                         */
+                        while (isdigit(*s)) {
                             n = n * 10 + (*s++ - '0');
+                            if (n > PNM_MAX_DEPTH) {
+                                sixel_helper_set_additional_message(
+                                    "load_pnm: pixel sample exceeds the limit.");
+                                goto invalid;
+                            }
                         }
                         while (*s == ' ') {
                             s++;
