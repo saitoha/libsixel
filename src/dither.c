@@ -507,6 +507,15 @@ sixel_dither_set_quality_mode(
             quality_mode = SIXEL_QUALITY_LOW;
         }
     }
+    /*
+     * GHSA-3jhj-773x-r2p4: sixel_encode_highcolor() assumes dither->palette
+     * holds 255 entries.  A dither allocated with fewer colors would be written
+     * and read out of bounds, so fall back to a quality mode that stays within
+     * the allocated palette.
+     */
+    if (quality_mode == SIXEL_QUALITY_HIGHCOLOR && dither->reqcolors < 255) {
+        quality_mode = SIXEL_QUALITY_HIGH;
+    }
     dither->quality_mode = quality_mode;
 }
 

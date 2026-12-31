@@ -1330,6 +1330,22 @@ sixel_encode_highcolor(
     unsigned char *pal;
 
     /*
+     * GHSA-3jhj-773x-r2p4: this encoder writes and reads up to 255 palette
+     * entries (dither->palette + nextpal * 3, and a hardcoded 255 passed to
+     * sixel_encode_body()).  A dither whose palette was allocated for fewer
+     * colors would overflow; refuse it here as a defensive backstop in case a
+     * caller set SIXEL_QUALITY_HIGHCOLOR without going through
+     * sixel_dither_set_quality_mode().  No buffers are allocated yet, so a
+     * direct return needs no cleanup.
+     */
+    if (dither->reqcolors < 255) {
+        sixel_helper_set_additional_message(
+            "sixel_encode_highcolor: dither palette is smaller than the "
+            "255 colors required for high-color encoding.");
+        return SIXEL_BAD_ARGUMENT;
+    }
+
+    /*
      * The high-color encoder keeps one palette index per input pixel
      * followed by color lookup tables and six scanlines of mark bytes.
      * Calculate all derived sizes in size_t and reject arithmetic

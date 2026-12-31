@@ -1293,6 +1293,14 @@ test_impl:
 @WANT_IMG2SIXEL_TRUE@	$(LIBTOOL) --mode=execute \
 @WANT_IMG2SIXEL_TRUE@		$(builddir)/tmp/issue_ghsa_8rff_jpeg_dimension_overflow \
 @WANT_IMG2SIXEL_TRUE@		$(top_srcdir)/tests/issue/GHSA-8rff-g942-rpc5/poc_jpeg_dimension_overflow.jpg
+@WANT_IMG2SIXEL_TRUE@	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+@WANT_IMG2SIXEL_TRUE@		-I$(top_builddir)/include/ \
+@WANT_IMG2SIXEL_TRUE@		-I$(top_srcdir)/include \
+@WANT_IMG2SIXEL_TRUE@		$(top_srcdir)/tests/issue/GHSA-3jhj-773x-r2p4/highcolor-small-palette.c \
+@WANT_IMG2SIXEL_TRUE@		$(top_builddir)/src/libsixel.la \
+@WANT_IMG2SIXEL_TRUE@		-o $(builddir)/tmp/issue_ghsa_3jhj_highcolor_small_palette
+@WANT_IMG2SIXEL_TRUE@	$(LIBTOOL) --mode=execute \
+@WANT_IMG2SIXEL_TRUE@		$(builddir)/tmp/issue_ghsa_3jhj_highcolor_small_palette
 @WANT_IMG2SIXEL_TRUE@	$(WINE) $(builddir)/img2sixel$(WINEEXT) -B "#000" -B ""; test $$? = 255 -o $$? = 127
 @WANT_IMG2SIXEL_TRUE@	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/167/poc -h128 ; test $$? = 255 -o $$? = 127
 @WANT_IMG2SIXEL_TRUE@	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/166/poc -w128 ; test $$? = 255 -o $$? = 127

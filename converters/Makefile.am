@@ -304,6 +304,14 @@ endif
 	$(LIBTOOL) --mode=execute \
 		$(builddir)/tmp/issue_ghsa_8rff_jpeg_dimension_overflow \
 		$(top_srcdir)/tests/issue/GHSA-8rff-g942-rpc5/poc_jpeg_dimension_overflow.jpg
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include \
+		$(top_srcdir)/tests/issue/GHSA-3jhj-773x-r2p4/highcolor-small-palette.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_ghsa_3jhj_highcolor_small_palette
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_ghsa_3jhj_highcolor_small_palette
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -B "#000" -B ""; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/167/poc -h128 ; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/166/poc -w128 ; test $$? = 255 -o $$? = 127
