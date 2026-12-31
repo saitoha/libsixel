@@ -337,6 +337,12 @@ endif
 		-o $(builddir)/tmp/issue_ghsa_v33x_scale_image_stride
 	$(LIBTOOL) --mode=execute \
 		$(builddir)/tmp/issue_ghsa_v33x_scale_image_stride
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir) -I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(top_srcdir)/tests/issue/235/frame-new-default-allocator-leak.c \
+		-lm -o $(builddir)/tmp/issue_235_frame_new_default_allocator_leak
+	$(builddir)/tmp/issue_235_frame_new_default_allocator_leak
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -B "#000" -B ""; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/167/poc -h128 ; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/166/poc -w128 ; test $$? = 255 -o $$? = 127

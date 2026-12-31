@@ -50,12 +50,14 @@ sixel_frame_new(
                                                    default allocator */
 {
     SIXELSTATUS status = SIXEL_FALSE;
+    int own_allocator = 0;
 
     if (allocator == NULL) {
         status = sixel_allocator_new(&allocator, malloc, calloc, realloc, free);
         if (SIXEL_FAILED(status)) {
             goto end;
         }
+        own_allocator = 1;
     }
 
     *ppframe = (sixel_frame_t *)sixel_allocator_malloc(allocator, sizeof(sixel_frame_t));
@@ -87,6 +89,15 @@ sixel_frame_new(
     status = SIXEL_OK;
 
 end:
+    /*
+     * Issue #235: when the default allocator was created here, sixel_allocator_new()
+     * left a reference that only this function owns.  The frame took its own
+     * reference above, so release ours; on failure nobody else holds it and this
+     * frees the default allocator instead of leaking it.
+     */
+    if (own_allocator) {
+        sixel_allocator_unref(allocator);
+    }
     return status;
 }
 
