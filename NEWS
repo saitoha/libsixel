@@ -5,26 +5,25 @@
 * Security fix for GHSA-2fhh-p97h-384x, the SIXEL decoder disclosed
   uninitialized heap memory through palette index 255, and the deprecated
   sixel_decode() under-allocated the palette it returned.
-  Thanks to @whitehatboss4; also reported as GHSA-369r-5h82-m443 by
-  @ConnorDev1337 and GHSA-9583-g9fx-cq59 by @AmirWilayah.
+  Thanks to @whitehatboss4; also reported by @ConnorDev1337 and
+  @AmirWilayah.
 
 * Security fix for GHSA-ww96-wvpq-9fcq, a non-default color option (-e/-I/-b/-m)
   left the dither at its RGB888 default, so a paletted, grayscale or 15/16-bit
   frame was read and written out of bounds in sixel_encoder_prepare_palette()
   and sixel_encoder_encode_bytes().
-  Thanks to @Hugnd-UIT; also reported as GHSA-98v3-6wg4-j4jf and
-  GHSA-4gvv-gmh3-7w4g by @AmirWilayah.
+  Thanks to @Hugnd-UIT; also reported by @AmirWilayah.
 
 * Security fix for GHSA-8rff-g942-rpc5, an integer overflow in the load_jpeg()
   size computation undersized the pixel buffer, leading to a heap overflow (#231).
-  Thanks to @TristanInSec and @MMu-Aqua (#231); also reported as
-  GHSA-q88w-9hq9-2q3g by @Savalinn and GHSA-vj7w-gpv8-w8m7 by @Evil-Squirt1e.
+  Thanks to @TristanInSec and @MMu-Aqua (#231); also reported by
+  @Savalinn and @Evil-Squirt1e.
 
 * Security fix for GHSA-3jhj-773x-r2p4, high-color encoding into a dither whose
   palette holds fewer than 255 colors read and wrote past the palette
   allocation.
-  Thanks to @serize06; also reported as GHSA-v3rp-xgmc-v4cp by @AmirWilayah,
-  GHSA-wgpc-43g8-7rc3 by @Aleshb and GHSA-whvh-97m5-hhmr by @Hugnd-UIT.
+  Thanks to @serize06; also reported by @AmirWilayah, @Aleshb and
+  @Hugnd-UIT.
 
 * Security fix for GHSA-v33x-m44p-24m3, sixel_helper_scale_image() strided by
   the pre-conversion pixel depth, reading (and for wider-than-destination
@@ -33,7 +32,8 @@
 
 * Security fix for GHSA-mjvp-xfxp-phmv, signed integer overflow (undefined
   behavior) in the load_pnm() maxval and sample parsers (#229).
-  Thanks to @curious-rabbit and @MMu-Aqua (#229).
+  Thanks to @curious-rabbit and @MMu-Aqua (#229); also fixed independently
+  by @6Riemann9 (#238).
 
 * Robustness fix for GHSA-qcpp-66jh-8w9x, a missing NULL check in the low-bpp
   branch of sixel_frame_clip().
@@ -65,7 +65,7 @@
 
 * Robustness fix for NULL pointer dereference when node allocation fails
   during SIXEL encode.
-  Based on a patch provided by @curious-rabbit.
+  Based on a patch provided by @curious-rabbit; also reported by @UTsweetyfish.
 
 * Robustness fix for NULL pointer dereference when palette allocation fails
   during color quantization.
@@ -73,6 +73,20 @@
 
 * tests: add C and Python regression coverage for #222 packed
   encode_bytes() paths.
+
+* Bug fix for #240, scrambled GIF frames that cover only part of the
+  canvas were composited incorrectly.
+  Thanks to @Claniel.
+
+* Fix for #234 (#233), adapt the bytes palette in the Python binding so it
+  works under Python 2 as well.
+  Thanks to @cameron-simpson.
+
+* Documentation typo fixes (#237).
+  Thanks to @hamidzr.
+
+* Documentation typo fix (#227), "deocde" -> "decode".
+  Thanks to @UTsweetyfish.
 
 * Security fix for GHSA-hx93-w8p2-ffh5, integer overflow in high-color
   encoder allocation that can lead to out-of-bounds memory access.
