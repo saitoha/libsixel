@@ -12,7 +12,7 @@
   left the dither at its RGB888 default, so a paletted, grayscale or 15/16-bit
   frame was read and written out of bounds in sixel_encoder_prepare_palette()
   and sixel_encoder_encode_bytes().
-  Thanks to @Hugnd-UIT; also reported by @AmirWilayah.
+  Thanks to @Hugnd-UIT; also reported by @AmirWilayah and @thebugitself.
 
 * Security fix for GHSA-8rff-g942-rpc5, an integer overflow in the load_jpeg()
   size computation undersized the pixel buffer, leading to a heap overflow (#231).
@@ -36,8 +36,9 @@
   by @6Riemann9 (#238).
 
 * Robustness fix for GHSA-qcpp-66jh-8w9x, a missing NULL check in the low-bpp
-  branch of sixel_frame_clip().
-  Thanks to @curious-rabbit.
+  branch of sixel_frame_clip(), together with bounds validation of the clip
+  rectangle against the frame dimensions.
+  Thanks to @curious-rabbit; the bounds case was also reported by @Hugnd-UIT.
 
 * Memory-leak fix for #235, sixel_frame_new(frame, NULL) leaked the default
   allocator it created internally.
@@ -49,15 +50,18 @@
 
 * Security fix for GHSA-wwx7-fc57-fh54, allocator-contract violation in
   sixel_decode_raw() error cleanup.
-  Thanks to @vincentpalma
+  Thanks to @vincentpalma; also reported by @Evil-Squirt1e.
 
-* Security fix for GHSA-hrj6-5f67-rrwj, integer overflow in PNG writer
-  image-size calculations.
-  Based on a patch provided by @curious-rabbit.
+* Security fix for GHSA-hrj6-5f67-rrwj, integer overflow in PNG writer and
+  sixel_helper_scale_image() image-size calculations.
+  Based on a patch provided by @curious-rabbit; the scale path was also
+  reported by @L1xiaobai.
 
 * Security fix for GHSA-mfw2-w5fw-rpwh, integer overflow in image-size
   calculations across PNG load and helper API paths.
-  Thanks to @hibrian827
+  Thanks to @hibrian827; also reported by @L1xiaobai, @TarPeg007, @dapickle,
+  @d0tto, @TristanInSec, @Evil-Squirt1e, @Savalinn, @rawb0t, @thebugitself
+  and @kyo5uke.
 
 * Security fix for GHSA-cv2c-59gp-q695, use-after-free in frame resize
   after caller-owned frame initialization.
