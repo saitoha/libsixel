@@ -35,6 +35,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-2fhh-p97h-384x/decoder-palette-slot255.c \
 	tests/issue/GHSA-v33x-m44p-24m3/scale-image-stride.c \
 	tests/issue/GHSA-wwx7-fc57-fh54/decode-raw-allocator-free.c \
+	tests/issue/GHSA-96rq-whcv-65c9/decoder-new-allocator-unref.c \
 	tests/issue/226/allocator-free.c \
 	tests/issue/release-1.8.7-r3/frame-clip-allocation-failure.c \
 	tests/issue/235/frame-new-default-allocator-leak.c
@@ -73,6 +74,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-v33x-m44p-24m3$(EXEEXT) \
 	$(builddir)/issue-235-frame-new-default-allocator-leak$(EXEEXT) \
 	$(builddir)/issue-ghsa-wwx7-fc57-fh54-decode-raw$(EXEEXT) \
+	$(builddir)/issue-ghsa-96rq-whcv-65c9$(EXEEXT) \
 	$(builddir)/issue-226-allocator-free$(EXEEXT) \
 	$(builddir)/issue-r3-frame-clip-allocation$(EXEEXT) \
 	$(builddir)/valgrind.log \
@@ -387,6 +389,15 @@ issue-r3-frame-clip-allocation: all
 
 issue-release-1.8.7-r3:
 	$(MAKE) $(AM_MAKEFLAGS) issue-r3-frame-clip-allocation
+
+issue-ghsa-96rq-whcv-65c9: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-96rq-whcv-65c9/decoder-new-allocator-unref.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-96rq-whcv-65c9$(EXEEXT)
+	$(builddir)/issue-ghsa-96rq-whcv-65c9$(EXEEXT)
 
 libsixel-libsixel-issue-73:
 	converters/img2sixel tests/issue/libsixel-libsixel/73/stbi_1561_poc.bin

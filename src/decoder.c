@@ -93,7 +93,6 @@ sixel_decoder_new(
         sixel_helper_set_additional_message(
             "sixel_decoder_new: strdup_with_allocator() failed.");
         status = SIXEL_BAD_ALLOCATION;
-        sixel_allocator_unref(allocator);
         goto end;
     }
 
