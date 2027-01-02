@@ -772,7 +772,8 @@ load_sixel(unsigned char        /* out */ **result,
     }
     if (ppalette == NULL || colors > reqcolors) {
         *ppixelformat = SIXEL_PIXELFORMAT_RGB888;
-        *result = (unsigned char *)sixel_allocator_malloc(allocator, (size_t)(*psx * *psy * 3));
+        *result = (unsigned char *)sixel_allocator_malloc(
+            allocator, (size_t)*psx * (size_t)*psy * 3u);
         if (*result == NULL) {
             sixel_helper_set_additional_message(
                 "load_sixel: sixel_allocator_malloc() failed.");
@@ -1150,7 +1151,7 @@ load_with_gdkpixbuf(
         frame->width = gdk_pixbuf_get_width(pixbuf);
         frame->height = gdk_pixbuf_get_height(pixbuf);
         stride = gdk_pixbuf_get_rowstride(pixbuf);
-        frame->pixels = sixel_allocator_malloc(pchunk->allocator, (size_t)(frame->height * stride));
+        frame->pixels = sixel_allocator_malloc(pchunk->allocator, (size_t)frame->height * (size_t)stride);
         if (frame->pixels == NULL) {
             sixel_helper_set_additional_message(
                 "load_with_gdkpixbuf: sixel_allocator_malloc() failed.");
@@ -1167,7 +1168,7 @@ load_with_gdkpixbuf(
         p = gdk_pixbuf_get_pixels(pixbuf);
         if (stride == frame->width * depth) {
             memcpy(frame->pixels, gdk_pixbuf_get_pixels(pixbuf),
-                   (size_t)(frame->height * stride));
+                   (size_t)frame->height * (size_t)stride);
         } else {
             for (i = 0; i < frame->height; ++i) {
                 memcpy(frame->pixels + frame->width * depth * i,
@@ -1203,7 +1204,7 @@ load_with_gdkpixbuf(
                 frame->width = gdk_pixbuf_get_width(pixbuf);
                 frame->height = gdk_pixbuf_get_height(pixbuf);
                 stride = gdk_pixbuf_get_rowstride(pixbuf);
-                frame->pixels = sixel_allocator_malloc(pchunk->allocator, (size_t)(frame->height * stride));
+                frame->pixels = sixel_allocator_malloc(pchunk->allocator, (size_t)frame->height * (size_t)stride);
                 if (frame->pixels == NULL) {
                     sixel_helper_set_additional_message(
                         "load_with_gdkpixbuf: sixel_allocator_malloc() failed.");
@@ -1220,7 +1221,7 @@ load_with_gdkpixbuf(
                 p = gdk_pixbuf_get_pixels(pixbuf);
                 if (stride == frame->width * depth) {
                     memcpy(frame->pixels, gdk_pixbuf_get_pixels(pixbuf),
-                           (size_t)(frame->height * stride));
+                           (size_t)frame->height * (size_t)stride);
                 } else {
                     for (i = 0; i < frame->height; ++i) {
                         memcpy(frame->pixels + frame->width * depth * i,
@@ -1432,7 +1433,8 @@ load_with_gd(
     frame->width = gdImageSX(im);
     frame->height = gdImageSY(im);
     frame->pixelformat = SIXEL_PIXELFORMAT_RGB888;
-    p = frame->pixels = sixel_allocator_malloc(pchunk->allocator, (size_t)(frame->width * frame->height * 3));
+    p = frame->pixels = sixel_allocator_malloc(
+        pchunk->allocator, (size_t)frame->width * (size_t)frame->height * 3u);
     if (frame->pixels == NULL) {
         sixel_helper_set_additional_message(
             "load_with_gd: sixel_allocator_malloc() failed.");
