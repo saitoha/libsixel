@@ -43,9 +43,11 @@
   now raises ValueError.
   Thanks to @AmirWilayah.
 
-* Security fix in 1.8.7-r4 for GHSA-73xc-9v3h-84r2, the remaining image size
-  products of the SIXEL, gdk-pixbuf and GD loaders are computed in size_t.
-  Thanks to @ojaneri.
+* Hardening in 1.8.7-r4, the remaining image size products of the SIXEL,
+  gdk-pixbuf and GD loaders are computed in size_t.  This completes the fixes
+  for GHSA-8rff-g942-rpc5 and GHSA-mfw2-w5fw-rpwh in 1.8.7-r3; no overflow was
+  reproduced in these places.
+  Thanks to @ojaneri (GHSA-73xc-9v3h-84r2).
 
 * Fix in 1.8.7-r4, make check passes again on Linux, and the GHSA-mjvp-xfxp-phmv
   test no longer needs a sanitizer runtime, which MinGW does not have.
