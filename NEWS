@@ -47,7 +47,7 @@
   gdk-pixbuf and GD loaders are computed in size_t.  This completes the fixes
   for GHSA-8rff-g942-rpc5 and GHSA-mfw2-w5fw-rpwh in 1.8.7-r3; no overflow was
   reproduced in these places.
-  Thanks to @ojaneri (GHSA-73xc-9v3h-84r2).
+  Thanks to @ojaneri.
 
 * Fix in 1.8.7-r4, make check passes again on Linux, and the GHSA-mjvp-xfxp-phmv
   test no longer needs a sanitizer runtime, which MinGW does not have.
@@ -67,7 +67,7 @@
 * Security fix for GHSA-8rff-g942-rpc5, an integer overflow in the load_jpeg()
   size computation undersized the pixel buffer, leading to a heap overflow (#231).
   Thanks to @TristanInSec and @MMu-Aqua (#231); also reported by
-  @Savalinn and @Evil-Squirt1e.
+  @Savalinn, @Evil-Squirt1e and @ojaneri.
 
 * Security fix for GHSA-3jhj-773x-r2p4, high-color encoding into a dither whose
   palette holds fewer than 255 colors read and wrote past the palette
@@ -86,9 +86,8 @@
   by @6Riemann9 (#238).
 
 * Robustness fix for GHSA-qcpp-66jh-8w9x, a missing NULL check in the low-bpp
-  branch of sixel_frame_clip(), together with bounds validation of the clip
-  rectangle against the frame dimensions.
-  Thanks to @curious-rabbit; the bounds case was also reported by @Hugnd-UIT.
+  branch of sixel_frame_clip().
+  Thanks to @curious-rabbit.
 
 * Memory-leak fix for #235, sixel_frame_new(frame, NULL) leaked the default
   allocator it created internally.
@@ -103,15 +102,16 @@
   Thanks to @vincentpalma; also reported by @Evil-Squirt1e.
 
 * Security fix for GHSA-hrj6-5f67-rrwj, integer overflow in PNG writer and
-  sixel_helper_scale_image() image-size calculations.
+  sixel_helper_scale_image() image-size calculations.  The allocation limit
+  is now 128 MB as documented; a typo had raised it to about 1.3 GB.
   Based on a patch provided by @curious-rabbit; the scale path was also
-  reported by @L1xiaobai.
+  reported by @L1xiaobai, and the effect of the limit by @wecbaiyk-blip.
 
 * Security fix for GHSA-mfw2-w5fw-rpwh, integer overflow in image-size
   calculations across PNG load and helper API paths.
   Thanks to @hibrian827; also reported by @L1xiaobai, @TarPeg007, @dapickle,
-  @d0tto, @TristanInSec, @Evil-Squirt1e, @Savalinn, @rawb0t, @thebugitself
-  and @kyo5uke.
+  @d0tto, @TristanInSec, @Evil-Squirt1e, @Savalinn, @rawb0t, @thebugitself,
+  @kyo5uke and @ojaneri.
 
 * Security fix for GHSA-cv2c-59gp-q695, use-after-free in frame resize
   after caller-owned frame initialization.
@@ -180,7 +180,7 @@
 
 * Security fix for #220, GIF transparent index out-of-bounds access and
   compositing with per-frame palettes.
-  Thanks to @ShangzhiXu
+  Thanks to @ShangzhiXu; also reported by @TomorrowX6 and @ServerSoda.
 
 * Security fix for #220, integer overflow in SIXEL DCS parameter
   handling path.
