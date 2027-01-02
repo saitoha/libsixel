@@ -2,6 +2,26 @@
                    What's new in libsixel-1.8.7
                   ------------------------------
 
+* Compatibility fix in 1.8.7-r4: sixel_frame_init() takes over the pixel and
+  palette buffers again, as in 1.8.7-r2 and every earlier release.  Only
+  1.8.7-r3 left them to the caller, so code that hands buffers over leaked them
+  there.
+  IMPORTANT: code that keeps its buffers must call sixel_frame_init_borrowed()
+  instead.  Freeing them after sixel_frame_init(), which 1.8.7-r3 required, is
+  a double free with every other release.
+
+* New API in 1.8.7-r4, sixel_frame_init_borrowed(): the frame never frees the
+  buffers, which solves GHSA-cv2c-59gp-q695 for callers that keep them.
+  SIXEL_HAVE_FRAME_INIT_BORROWED is defined when it is available.
+
+* Fix in 1.8.7-r4 for a 1.8.7-r3 regression, sixel_encoder_encode_bytes()
+  modified the input image of the caller when a crop option was set, including
+  immutable bytes objects in Python.
+
+* Security fix in 1.8.7-r4 for GHSA-96rq-whcv-65c9, use-after-free of the
+  allocator when an allocation fails in sixel_decoder_new().
+  Thanks to @aprilthepink.
+
 * Security fix for GHSA-2fhh-p97h-384x, the SIXEL decoder disclosed
   uninitialized heap memory through palette index 255, and the deprecated
   sixel_decode() under-allocated the palette it returned.

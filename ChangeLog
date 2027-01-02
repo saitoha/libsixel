@@ -1,3 +1,46 @@
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* configure, configure.ac, package.json: build: bump version to
+	1.8.7-r4
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, include/sixel.h.in, src/encoder.c,
+	src/frame.c,
+	tests/issue/GHSA-cv2c-59gp-q695/frame-init-ownership.c,
+	tests/issue/GHSA-cv2c-59gp-q695/frame-resize-caller-owned.c,
+	tests/issue/release-1.8.7-r3/frame-clip-allocation-failure.c,
+	tests/issue/release-1.8.7-r4/encode-bytes-input-unchanged.c: fix:
+	restore sixel_frame_init buffer ownership, add
+	sixel_frame_init_borrowed and copy encode_bytes input again
+
+2027-01-01  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS: docs: credit duplicate advisory reporters in NEWS
+
+2027-01-01  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, src/decoder.c,
+	tests/issue/GHSA-96rq-whcv-65c9/decoder-new-allocator-unref.c: fix:
+	drop double allocator unref in sixel_decoder_new for
+	ghsa-96rq-whcv-65c9
+
+2027-01-01  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS: docs: credit all reporters and r2..r3 PRs in NEWS, drop
+	duplicate advisory IDs
+
+2027-01-01  Hayaki Saito  <saitoha@me.com>
+
+	* configure, configure.ac, package.json: build: bump version to
+	1.8.7-r3
+
+2027-01-01  Hayaki Saito  <saitoha@me.com>
+
+	* ChangeLog, NEWS, README.md: docs: refresh ChangeLog, NEWS and
+	contributors for the r3 security fixes
+
 2027-01-01  Hayaki Saito  <saitoha@me.com>
 
 	* Makefile.am, Makefile.in, converters/Makefile.am,
