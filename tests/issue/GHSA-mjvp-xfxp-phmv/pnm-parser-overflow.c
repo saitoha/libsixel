@@ -11,10 +11,11 @@
  * sample) overflows the int and traps under a UBSan build.
  *
  * The fix bounds each field before the multiply.  This test compiles the
- * loader with -fsanitize=undefined -fno-sanitize-recover (wired by the build
- * rule) and feeds the two overflow inputs straight to load_pnm().  On the
- * vulnerable loader UBSan aborts the process; on the fixed loader the oversized
- * fields are rejected cleanly and a valid image still loads.
+ * loader with -fsanitize=undefined in trap mode (wired by the build rule),
+ * which needs no sanitizer runtime and so also builds with MinGW.  It feeds
+ * the two overflow inputs straight to load_pnm().  On the vulnerable loader
+ * the process traps; on the fixed loader the oversized fields are rejected
+ * cleanly and a valid image still loads.
  */
 
 #include "config.h"

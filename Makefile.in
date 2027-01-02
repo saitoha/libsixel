@@ -1244,7 +1244,7 @@ issue-ghsa-mjvp-xfxp-phmv: all
 		-I$(top_builddir) -I$(top_builddir)/include \
 		-I$(top_srcdir)/include -I$(top_srcdir)/src \
 		$(CPPFLAGS) $(CFLAGS) \
-		-fsanitize=undefined -fno-sanitize-recover=undefined $(LDFLAGS) \
+		-fsanitize=undefined -fsanitize-undefined-trap-on-error $(LDFLAGS) \
 		$(top_srcdir)/tests/issue/GHSA-mjvp-xfxp-phmv/pnm-parser-overflow.c \
 		src/libsixel.la -o $(builddir)/issue-ghsa-mjvp-xfxp-phmv$(EXEEXT)
 	$(builddir)/issue-ghsa-mjvp-xfxp-phmv$(EXEEXT)

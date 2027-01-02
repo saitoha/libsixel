@@ -313,7 +313,7 @@ endif
 	$(LIBTOOL) --mode=execute \
 		$(builddir)/tmp/issue_ghsa_3jhj_highcolor_small_palette
 	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
-		-fsanitize=undefined -fno-sanitize-recover=undefined \
+		-fsanitize=undefined -fsanitize-undefined-trap-on-error \
 		-I$(top_builddir) -I$(top_builddir)/include/ \
 		-I$(top_srcdir)/include -I$(top_srcdir)/src \
 		$(top_srcdir)/tests/issue/GHSA-mjvp-xfxp-phmv/pnm-parser-overflow.c \
