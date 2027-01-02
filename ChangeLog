@@ -1,5 +1,14 @@
 2027-01-02  Hayaki Saito  <saitoha@me.com>
 
+	* README.md, src/fromsixel.c: docs: describe the decoded palette as
+	RGB in README and fromsixel.c
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* ChangeLog: docs: refresh ChangeLog for 1.8.7-r4
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
 	* include/sixel.h.in: docs: describe the decoded palette as RGB in
 	sixel.h
 
