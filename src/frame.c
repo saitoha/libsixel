@@ -495,10 +495,32 @@ sixel_frame_strip_alpha(
 }
 
 
+/*
+ * GHSA-h55c-frm4-qph3: look up a palette entry without reading past the
+ * palette.  The decoders leave unpainted PAL8 pixels at index 255, which shows
+ * the background; any other index without an entry yields NULL.
+ */
+static unsigned char const *
+sixel_frame_indexed_color(sixel_frame_t const *frame, unsigned char index)
+{
+    static unsigned char const unpainted[3] = {253, 253, 253};
+
+    if (frame->palette == NULL) {
+        return NULL;
+    }
+    if (frame->ncolors > 0 && index >= frame->ncolors) {
+        return index == 255 ? unpainted : NULL;
+    }
+    return frame->palette + (size_t)index * 3u;
+}
+
+
 static SIXELSTATUS
 sixel_frame_convert_to_rgb888(sixel_frame_t /*in */ *frame)
 {
     SIXELSTATUS status = SIXEL_FALSE;
+    unsigned char const *color;
+    int indexed_format;
     unsigned char *normalized_pixels = NULL;
     size_t size;
     size_t pixel_count;
@@ -536,8 +558,9 @@ sixel_frame_convert_to_rgb888(sixel_frame_t /*in */ *frame)
         }
         src = normalized_pixels + pixel_count * 3u;
         dst = normalized_pixels;
+        /* Keep the frame unchanged until the conversion has succeeded. */
         status = sixel_helper_normalize_pixelformat(src,
-                                                    &frame->pixelformat,
+                                                    &indexed_format,
                                                     frame->pixels,
                                                     frame->pixelformat,
                                                     frame->width,
@@ -547,9 +570,18 @@ sixel_frame_convert_to_rgb888(sixel_frame_t /*in */ *frame)
             goto end;
         }
         for (p = src; dst < src; ++p) {
-            *dst++ = *(frame->palette + *p * 3 + 0);
-            *dst++ = *(frame->palette + *p * 3 + 1);
-            *dst++ = *(frame->palette + *p * 3 + 2);
+            color = sixel_frame_indexed_color(frame, *p);
+            if (color == NULL) {
+                sixel_helper_set_additional_message(
+                    "sixel_frame_convert_to_rgb888: "
+                    "a pixel is outside the palette.");
+                sixel_allocator_free(frame->allocator, normalized_pixels);
+                status = SIXEL_BAD_INPUT;
+                goto end;
+            }
+            *dst++ = color[0];
+            *dst++ = color[1];
+            *dst++ = color[2];
         }
         sixel_frame_release_pixels(frame);
         frame->pixels = normalized_pixels;
@@ -574,9 +606,18 @@ sixel_frame_convert_to_rgb888(sixel_frame_t /*in */ *frame)
         src = frame->pixels;
         dst = normalized_pixels;
         for (; dst != normalized_pixels + size; ++src) {
-            *dst++ = frame->palette[*src * 3 + 0];
-            *dst++ = frame->palette[*src * 3 + 1];
-            *dst++ = frame->palette[*src * 3 + 2];
+            color = sixel_frame_indexed_color(frame, *src);
+            if (color == NULL) {
+                sixel_helper_set_additional_message(
+                    "sixel_frame_convert_to_rgb888: "
+                    "a pixel is outside the palette.");
+                sixel_allocator_free(frame->allocator, normalized_pixels);
+                status = SIXEL_BAD_INPUT;
+                goto end;
+            }
+            *dst++ = color[0];
+            *dst++ = color[1];
+            *dst++ = color[2];
         }
         sixel_frame_release_pixels(frame);
         frame->pixels = normalized_pixels;
@@ -745,9 +786,7 @@ clip(unsigned char *pixels,
     char message[256];
     int nwrite;
 
-    /* unused */ (void) sx;
     /* unused */ (void) sy;
-    /* unused */ (void) cx;
 
     switch (pixelformat) {
     case SIXEL_PIXELFORMAT_PAL8:
@@ -767,11 +806,11 @@ clip(unsigned char *pixels,
         }
 
         dst = pixels;
-        src = pixels + cy * sx * depth + cx * depth;
+        src = pixels + ((size_t)cy * (size_t)sx + (size_t)cx) * (size_t)depth;
         for (y = 0; y < ch; y++) {
-            memmove(dst, src, (size_t)(cw * depth));
-            dst += (cw * depth);
-            src += (sx * depth);
+            memmove(dst, src, (size_t)cw * (size_t)depth);
+            dst += (size_t)cw * (size_t)depth;
+            src += (size_t)sx * (size_t)depth;
         }
 
         status = SIXEL_OK;
@@ -839,6 +878,17 @@ sixel_frame_clip(
         frame->width > INT_MAX / frame->height) {
         sixel_helper_set_additional_message(
             "sixel_frame_clip: frame dimensions are too huge.");
+        status = SIXEL_BAD_INPUT;
+        goto end;
+    }
+    /*
+     * GHSA-9fcc-3v28-fv3f: the rectangle must lie inside the frame.  Comparing
+     * with the remaining space avoids overflow in x + width and y + height.
+     */
+    if (x < 0 || y < 0 || x >= frame->width || y >= frame->height ||
+        width > frame->width - x || height > frame->height - y) {
+        sixel_helper_set_additional_message(
+            "sixel_frame_clip: the rectangle is outside the frame.");
         status = SIXEL_BAD_INPUT;
         goto end;
     }

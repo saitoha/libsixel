@@ -13,10 +13,12 @@ libsixel_PYTHON = \
 
 check-local:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) $(srcdir)/tests/issue222_encode_bytes_packed.py
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) $(srcdir)/tests/ghsa_qqrg_palette_ncolors.py
 endif
 
 EXTRA_DIST = \
     setup.py \
-    tests/issue222_encode_bytes_packed.py
+    tests/issue222_encode_bytes_packed.py \
+    tests/ghsa_qqrg_palette_ncolors.py
 
 check: check-am

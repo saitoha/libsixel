@@ -685,16 +685,19 @@ def sixel_encoder_encode_bytes(encoder, buf, width, height, pixelformat, palette
         raise ValueError("buf.len is too short : %d < %d" % (len(buf), frame_size))
 
     if palette:
-        cpalettelen = len(palette)
-        cpalette = (c_byte * cpalettelen)(*palette)
+        cpalette = (c_byte * len(palette))(*palette)
+        if len(palette) % 3 != 0:
+            raise ValueError("palette.len must be a multiple of 3 : %d" % len(palette))
+        # the C API takes the number of colors, not the number of bytes
+        ncolors = len(palette) // 3
     else:
-        cpalettelen = 0
+        ncolors = 0
         cpalette = None
 
     _sixel.sixel_encoder_encode_bytes.restype = c_int
     _sixel.sixel_encoder_encode_bytes.argtypes = [c_void_p, c_void_p, c_int, c_int, c_int, c_void_p, c_int]
 
-    status = _sixel.sixel_encoder_encode_bytes(encoder, buf, width, height, pixelformat, cpalette, cpalettelen)
+    status = _sixel.sixel_encoder_encode_bytes(encoder, buf, width, height, pixelformat, cpalette, ncolors)
     if SIXEL_FAILED(status):
         message = sixel_helper_format_error(status)
         raise RuntimeError(message)

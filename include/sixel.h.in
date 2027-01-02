@@ -1057,7 +1057,13 @@ sixel_helper_load_image_file(
     void                      /* in/out */ *context,      /* private data for callback */
     sixel_allocator_t         /* in */     *allocator);   /* allocator object */
 
-/* write image to file */
+/*
+ * Write image to file.
+ *
+ * Indexed pixels select palette entries without a further check, so the
+ * palette needs an RGB triple for every index in the data.  256 entries are
+ * always enough; palettes of dither objects and decoders have that size.
+ */
 SIXELAPI SIXELSTATUS
 sixel_helper_write_image_file(
     unsigned char       /* in */ *data,        /* source pixel data */

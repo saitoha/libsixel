@@ -299,7 +299,11 @@ sixel_dither_new(
         quality_mode = SIXEL_QUALITY_LOW;
     }
     headsize = sizeof(sixel_dither_t);
-    datasize = (size_t)(ncolors * 3);
+    /*
+     * GHSA-h2p3-x26x-53jr: consumers such as sixel_helper_write_image_file()
+     * index the palette with a whole pixel byte, so always hold 256 entries.
+     */
+    datasize = (size_t)SIXEL_PALETTE_MAX * 3u;
     wholesize = headsize + datasize;
 
     *ppdither = (sixel_dither_t *)sixel_allocator_malloc(allocator, wholesize);
@@ -313,6 +317,7 @@ sixel_dither_new(
 
     (*ppdither)->ref = 1;
     (*ppdither)->palette = (unsigned char*)(*ppdither + 1);
+    memset((*ppdither)->palette, 0, datasize);
     (*ppdither)->cachetable = NULL;
     (*ppdither)->reqcolors = ncolors;
     (*ppdither)->ncolors = ncolors;

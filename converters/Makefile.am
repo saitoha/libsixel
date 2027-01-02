@@ -277,6 +277,7 @@ if WANT_SIXEL2PNG
 	$(WINE) $(builddir)/sixel2png$(WINEEXT) - - < $(builddir)/tmp/snake3.sixel > $(builddir)/tmp/snake3.png
 	$(WINE) $(builddir)/sixel2png$(WINEEXT) -i $(builddir)/tmp/snake.sixel -o $(builddir)/tmp/snake4.png
 	$(WINE) $(builddir)/sixel2png$(WINEEXT) -i $(top_srcdir)/tests/issue/220/poc2_sixel_dcs_signed_integer_overflow.sixel -o/dev/null; test $$? = 255 -o $$? = 127
+	$(WINE) $(builddir)/sixel2png$(WINEEXT) -i $(top_srcdir)/tests/issue/GHSA-7h68-ch2x-9695/huge-area.six -o/dev/null; test $$? = 255 -o $$? = 127
 endif
 	@echo '[test13] regression test'
 	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
@@ -353,6 +354,30 @@ endif
 		-o $(builddir)/tmp/issue_r4_encode_bytes_input_unchanged
 	$(LIBTOOL) --mode=execute \
 		$(builddir)/tmp/issue_r4_encode_bytes_input_unchanged
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include \
+		$(top_srcdir)/tests/issue/GHSA-9fcc-3v28-fv3f/frame-clip-bounds.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_ghsa_9fcc_frame_clip_bounds
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_ghsa_9fcc_frame_clip_bounds
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include \
+		$(top_srcdir)/tests/issue/GHSA-h55c-frm4-qph3/palette-index-bound.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_ghsa_h55c_palette_index_bound
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_ghsa_h55c_palette_index_bound
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include \
+		$(top_srcdir)/tests/issue/GHSA-h2p3-x26x-53jr/dither-palette-size.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_ghsa_h2p3_dither_palette_size
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_ghsa_h2p3_dither_palette_size
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
 		-I$(top_builddir) -I$(top_builddir)/include/ \
 		-I$(top_srcdir)/include -I$(top_srcdir)/src \
@@ -364,6 +389,7 @@ endif
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) $(top_srcdir)/tests/issue/166/poc -w128 ; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) --7bit-mode -8 --invert --palette-type=auto --verbose $(top_srcdir)/tests/issue/200/POC_img2sixel_heap_buffer_overflow -o/dev/null
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -B "#000000" $(top_srcdir)/tests/issue/220/poc1_gif_oob.gif -o/dev/null
+	$(WINE) $(builddir)/img2sixel$(WINEEXT) -B "#ff00ff" $(top_srcdir)/tests/issue/GHSA-2jwr-87rf-7mq5/transparent-index.gif -o/dev/null
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -h 1890177820 -e -I -C 637555838 -S -o/dev/null $(top_srcdir)/tests/issue/220/poc3_encoder_integer_overflow.gif; test $$? = 255 -o $$? = 127
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -S -o/dev/null $(top_srcdir)/tests/issue/220/poc5_encode_integer_overflow.gif
 	$(WINE) $(builddir)/img2sixel$(WINEEXT) -p4 -C 2147483647 -o/dev/null $(top_srcdir)/tests/issue/220/poc6_quant_integer_overflow_8x8.png; test $$? = 255 -o $$? = 127

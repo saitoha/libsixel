@@ -40,6 +40,11 @@ DIST_TEST_FIXTURES = \
 	tests/issue/226/allocator-free.c \
 	tests/issue/release-1.8.7-r3/frame-clip-allocation-failure.c \
 	tests/issue/release-1.8.7-r4/encode-bytes-input-unchanged.c \
+	tests/issue/GHSA-9fcc-3v28-fv3f/frame-clip-bounds.c \
+	tests/issue/GHSA-h55c-frm4-qph3/palette-index-bound.c \
+	tests/issue/GHSA-h2p3-x26x-53jr/dither-palette-size.c \
+	tests/issue/GHSA-2jwr-87rf-7mq5/transparent-index.gif \
+	tests/issue/GHSA-7h68-ch2x-9695/huge-area.six \
 	tests/issue/235/frame-new-default-allocator-leak.c
 
 EXTRA_DIST = build-aux/compare/cmp build-aux/compare/diff m4/sixel_compare.m4 \
@@ -81,6 +86,9 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-226-allocator-free$(EXEEXT) \
 	$(builddir)/issue-r3-frame-clip-allocation$(EXEEXT) \
 	$(builddir)/issue-r4-encode-bytes-input$(EXEEXT) \
+	$(builddir)/issue-ghsa-9fcc-3v28-fv3f$(EXEEXT) \
+	$(builddir)/issue-ghsa-h55c-frm4-qph3$(EXEEXT) \
+	$(builddir)/issue-ghsa-h2p3-x26x-53jr$(EXEEXT) \
 	$(builddir)/valgrind.log \
 	$(builddir)/test.log \
 	$(builddir)/unittest.log
@@ -412,7 +420,37 @@ issue-r4-encode-bytes-input: all
 		src/libsixel.la -o $(builddir)/issue-r4-encode-bytes-input$(EXEEXT)
 	$(builddir)/issue-r4-encode-bytes-input$(EXEEXT)
 
+issue-ghsa-9fcc-3v28-fv3f: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-9fcc-3v28-fv3f/frame-clip-bounds.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-9fcc-3v28-fv3f$(EXEEXT)
+	$(builddir)/issue-ghsa-9fcc-3v28-fv3f$(EXEEXT)
+
+issue-ghsa-h55c-frm4-qph3: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-h55c-frm4-qph3/palette-index-bound.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-h55c-frm4-qph3$(EXEEXT)
+	$(builddir)/issue-ghsa-h55c-frm4-qph3$(EXEEXT)
+
+issue-ghsa-h2p3-x26x-53jr: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-h2p3-x26x-53jr/dither-palette-size.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-h2p3-x26x-53jr$(EXEEXT)
+	$(builddir)/issue-ghsa-h2p3-x26x-53jr$(EXEEXT)
+
 issue-release-1.8.7-r4:
+	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-9fcc-3v28-fv3f
+	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-h55c-frm4-qph3
+	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-h2p3-x26x-53jr
 	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-cv2c-59gp-q695-ownership
 	$(MAKE) $(AM_MAKEFLAGS) issue-r4-encode-bytes-input
 
