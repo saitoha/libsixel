@@ -22,6 +22,34 @@
   allocator when an allocation fails in sixel_decoder_new().
   Thanks to @aprilthepink.
 
+* Security fix in 1.8.7-r4 for GHSA-9fcc-3v28-fv3f, sixel_frame_clip() accepted
+  a rectangle outside the frame and read or wrote past the pixel buffer.
+  Such a rectangle is now refused with SIXEL_BAD_INPUT.
+  Thanks to @Hugnd-UIT.
+
+* Security fix in 1.8.7-r4 for GHSA-h55c-frm4-qph3, converting a paletted frame
+  to RGB888 read past the palette for pixels without an entry, for example
+  when sixel_encoder_encode_bytes() resized an image with a short palette.
+  Thanks to @AmirWilayah.
+
+* Security fix in 1.8.7-r4 for GHSA-h2p3-x26x-53jr, writing a PNG with the
+  palette of a small dither object read past that palette.  Dither objects now
+  always hold 256 zeroed entries, and sixel.h states the size a palette needs.
+  Thanks to @AmirWilayah.
+
+* Security fix in 1.8.7-r4 for GHSA-qqrg-r69p-fhhw, the Python binding passed
+  the palette length in bytes as the number of colors to
+  sixel_encoder_encode_bytes().  A palette whose length is not a multiple of 3
+  now raises ValueError.
+  Thanks to @AmirWilayah.
+
+* Security fix in 1.8.7-r4 for GHSA-73xc-9v3h-84r2, the remaining image size
+  products of the SIXEL, gdk-pixbuf and GD loaders are computed in size_t.
+  Thanks to @ojaneri.
+
+* Fix in 1.8.7-r4, make check passes again on Linux, and the GHSA-mjvp-xfxp-phmv
+  test no longer needs a sanitizer runtime, which MinGW does not have.
+
 * Security fix for GHSA-2fhh-p97h-384x, the SIXEL decoder disclosed
   uninitialized heap memory through palette index 255, and the deprecated
   sixel_decode() under-allocated the palette it returned.

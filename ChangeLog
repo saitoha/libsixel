@@ -1,5 +1,35 @@
 2027-01-02  Hayaki Saito  <saitoha@me.com>
 
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in, include/sixel.h.in, python/Makefile.am,
+	python/Makefile.in, python/libsixel/__init__.py,
+	python/tests/ghsa_qqrg_palette_ncolors.py, src/dither.c,
+	src/frame.c, tests/issue/GHSA-7h68-ch2x-9695/huge-area.six,
+	tests/issue/GHSA-9fcc-3v28-fv3f/frame-clip-bounds.c,
+	tests/issue/GHSA-h2p3-x26x-53jr/dither-palette-size.c,
+	tests/issue/GHSA-h55c-frm4-qph3/palette-index-bound.c: fix: bound
+	frame clip rectangles, palette indexes, dither palettes and python
+	palette sizes for ghsa-9fcc, h55c, h2p3 and qqrg
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* Makefile.am, Makefile.in, converters/Makefile.am,
+	converters/Makefile.in,
+	tests/issue/GHSA-mjvp-xfxp-phmv/pnm-parser-overflow.c: test: trap
+	pnm overflows without a sanitizer runtime so that the test links
+	with MinGW
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* src/loader.c: fix: compute sixel, gdk-pixbuf and gd loader buffer
+	sizes in size_t for ghsa-73xc-9v3h-84r2
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* ChangeLog, NEWS: docs: refresh ChangeLog and NEWS for 1.8.7-r4
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
 	* configure, configure.ac, package.json: build: bump version to
 	1.8.7-r4
 
