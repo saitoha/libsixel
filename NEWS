@@ -55,8 +55,8 @@
 * Security fix for GHSA-2fhh-p97h-384x, the SIXEL decoder disclosed
   uninitialized heap memory through palette index 255, and the deprecated
   sixel_decode() under-allocated the palette it returned.
-  Thanks to @whitehatboss4; also reported by @ConnorDev1337 and
-  @AmirWilayah.
+  Thanks to @wecbaiyk-blip, who reported the short palette first, and
+  @whitehatboss4; also reported by @ConnorDev1337 and @AmirWilayah.
 
 * Security fix for GHSA-ww96-wvpq-9fcq, a non-default color option (-e/-I/-b/-m)
   left the dither at its RGB888 default, so a paletted, grayscale or 15/16-bit
