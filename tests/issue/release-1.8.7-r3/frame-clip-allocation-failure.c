@@ -82,8 +82,8 @@ main(void)
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    status = sixel_frame_init(frame, pixels, 1, 1, SIXEL_PIXELFORMAT_PAL1,
-                              palette, 2);
+    status = sixel_frame_init_borrowed(frame, pixels, 1, 1,
+                                       SIXEL_PIXELFORMAT_PAL1, palette, 2);
     if (SIXEL_FAILED(status)) {
         goto end;
     }

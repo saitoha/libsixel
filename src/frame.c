@@ -119,9 +119,9 @@ end:
 
 
 /*
- * A frame may borrow caller-owned buffers after sixel_frame_init().  These
- * helpers centralize the "free only internally owned storage" rule before
- * replacing or destroying the frame buffers.
+ * A frame may borrow caller-owned buffers after sixel_frame_init_borrowed().
+ * These helpers centralize the "free only internally owned storage" rule
+ * before replacing or destroying the frame buffers.
  */
 static void
 sixel_frame_release_pixels(sixel_frame_t *frame)
@@ -180,16 +180,16 @@ sixel_frame_unref(sixel_frame_t *frame)
 }
 
 
-/* initialize frame object with caller-owned pixel and palette buffers */
-SIXELAPI SIXELSTATUS
-sixel_frame_init(
+static SIXELSTATUS
+sixel_frame_init_common(
     sixel_frame_t   /* in */ *frame,        /* frame object to be initialized */
-    unsigned char   /* in */ *pixels,       /* caller-owned pixel buffer */
+    unsigned char   /* in */ *pixels,       /* pixel buffer */
     int             /* in */ width,         /* pixel width of buffer */
     int             /* in */ height,        /* pixel height of buffer */
     int             /* in */ pixelformat,   /* pixelformat of buffer */
-    unsigned char   /* in */ *palette,      /* caller-owned palette or NULL */
-    int             /* in */ ncolors        /* number of palette colors or (-1) */
+    unsigned char   /* in */ *palette,      /* palette for buffer or NULL */
+    int             /* in */ ncolors,       /* number of palette colors or (-1) */
+    int             /* in */ owned          /* the frame frees both buffers */
 )
 {
     SIXELSTATUS status = SIXEL_FALSE;
@@ -231,8 +231,13 @@ sixel_frame_init(
         goto end;
     }
 
-    sixel_frame_release_pixels(frame);
-    sixel_frame_release_palette(frame);
+    /* Passing the current buffer again only changes who owns it. */
+    if (frame->pixels != pixels) {
+        sixel_frame_release_pixels(frame);
+    }
+    if (frame->palette != palette) {
+        sixel_frame_release_palette(frame);
+    }
 
     frame->pixels = pixels;
     frame->width = width;
@@ -240,8 +245,8 @@ sixel_frame_init(
     frame->pixelformat = pixelformat;
     frame->palette = palette;
     frame->ncolors = ncolors;
-    frame->owns_pixels = 0;
-    frame->owns_palette = 0;
+    frame->owns_pixels = owned;
+    frame->owns_palette = owned;
 
     status = SIXEL_OK;
 
@@ -251,6 +256,41 @@ end:
     }
 
     return status;
+}
+
+
+/* initialize frame object with pixel and palette buffers that it takes over */
+SIXELAPI SIXELSTATUS
+sixel_frame_init(
+    sixel_frame_t   /* in */ *frame,        /* frame object to be initialized */
+    unsigned char   /* in */ *pixels,       /* pixel buffer */
+    int             /* in */ width,         /* pixel width of buffer */
+    int             /* in */ height,        /* pixel height of buffer */
+    int             /* in */ pixelformat,   /* pixelformat of buffer */
+    unsigned char   /* in */ *palette,      /* palette for buffer or NULL */
+    int             /* in */ ncolors        /* number of palette colors or (-1) */
+)
+{
+    return sixel_frame_init_common(frame, pixels, width, height, pixelformat,
+                                   palette, ncolors, 1);
+}
+
+
+/* initialize frame object with caller-owned pixel and palette buffers */
+SIXELAPI SIXELSTATUS
+sixel_frame_init_borrowed(
+    sixel_frame_t   /* in */ *frame,        /* frame object to be initialized */
+    void            /* in */ *pixels,       /* mutable caller-owned pixels */
+    int             /* in */ width,         /* pixel width of buffer */
+    int             /* in */ height,        /* pixel height of buffer */
+    int             /* in */ pixelformat,   /* pixelformat of buffer */
+    unsigned char   /* in */ *palette,      /* borrowed palette or NULL */
+    int             /* in */ ncolors        /* number of palette colors or (-1) */
+)
+{
+    return sixel_frame_init_common(frame, (unsigned char *)pixels,
+                                   width, height, pixelformat,
+                                   palette, ncolors, 0);
 }
 
 
@@ -954,7 +994,6 @@ test2(void)
 error:
     sixel_frame_unref(frame);
     free(bgcolor);
-    free(pixels);
     return nret;
 }
 
@@ -1020,7 +1059,6 @@ test3(void)
 
 error:
     sixel_frame_unref(frame);
-    free(pixels);
     return nret;
 }
 
@@ -1086,7 +1124,6 @@ test4(void)
 
 error:
     sixel_frame_unref(frame);
-    free(pixels);
     return nret;
 }
 
@@ -1154,8 +1191,6 @@ test5(void)
 
 error:
     sixel_frame_unref(frame);
-    free(palette);
-    free(pixels);
     return nret;
 }
 
@@ -1223,8 +1258,6 @@ test6(void)
 
 error:
     sixel_frame_unref(frame);
-    free(palette);
-    free(pixels);
     return nret;
 }
 

@@ -1,7 +1,7 @@
 /*
  * Regression test for GHSA-cv2c-59gp-q695.
  *
- * sixel_frame_init() borrows caller-owned pixels.  Resizing a non-RGB
+ * sixel_frame_init_borrowed() keeps caller-owned pixels.  Resizing a non-RGB
  * frame normalizes and replaces frame->pixels, but the replacement must not
  * free the caller buffer.
  */
@@ -80,8 +80,8 @@ main(void)
     if (SIXEL_FAILED(status)) {
         goto end;
     }
-    status = sixel_frame_init(frame, pixels, 2, 2, SIXEL_PIXELFORMAT_G8,
-                              NULL, 0);
+    status = sixel_frame_init_borrowed(frame, pixels, 2, 2,
+                                       SIXEL_PIXELFORMAT_G8, NULL, 0);
     if (SIXEL_FAILED(status)) {
         goto end;
     }

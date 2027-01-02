@@ -428,6 +428,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-hrj6-5f67-rrwj/writer-scale-dimensions.c \
 	tests/issue/GHSA-mfw2-w5fw-rpwh/integer-overflow-variants.c \
 	tests/issue/GHSA-cv2c-59gp-q695/frame-resize-caller-owned.c \
+	tests/issue/GHSA-cv2c-59gp-q695/frame-init-ownership.c \
 	tests/issue/GHSA-jf24-pj36-j537/node-allocation-failure.c \
 	tests/issue/GHSA-w2v3-mvfp-r7xw/palette-allocation-failure.c \
 	tests/issue/GHSA-ww96-wvpq-9fcq/encode-bytes-color-option-stride.c \
@@ -441,6 +442,7 @@ DIST_TEST_FIXTURES = \
 	tests/issue/GHSA-96rq-whcv-65c9/decoder-new-allocator-unref.c \
 	tests/issue/226/allocator-free.c \
 	tests/issue/release-1.8.7-r3/frame-clip-allocation-failure.c \
+	tests/issue/release-1.8.7-r4/encode-bytes-input-unchanged.c \
 	tests/issue/235/frame-new-default-allocator-leak.c
 
 EXTRA_DIST = build-aux/compare/cmp build-aux/compare/diff m4/sixel_compare.m4 \
@@ -460,6 +462,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-hrj6-5f67-rrwj$(EXEEXT) \
 	$(builddir)/issue-ghsa-mfw2-w5fw-rpwh$(EXEEXT) \
 	$(builddir)/issue-ghsa-cv2c-59gp-q695$(EXEEXT) \
+	$(builddir)/issue-ghsa-cv2c-59gp-q695-ownership$(EXEEXT) \
 	$(builddir)/issue-ghsa-jf24-pj36-j537$(EXEEXT) \
 	$(builddir)/issue-ghsa-w2v3-mvfp-r7xw$(EXEEXT) \
 	$(builddir)/issue-ghsa-ww96-wvpq-9fcq$(EXEEXT) \
@@ -473,6 +476,7 @@ CLEANFILES = $(builddir)/package.json \
 	$(builddir)/issue-ghsa-96rq-whcv-65c9$(EXEEXT) \
 	$(builddir)/issue-226-allocator-free$(EXEEXT) \
 	$(builddir)/issue-r3-frame-clip-allocation$(EXEEXT) \
+	$(builddir)/issue-r4-encode-bytes-input$(EXEEXT) \
 	$(builddir)/valgrind.log \
 	$(builddir)/test.log \
 	$(builddir)/unittest.log
@@ -1313,6 +1317,28 @@ issue-r3-frame-clip-allocation: all
 
 issue-release-1.8.7-r3:
 	$(MAKE) $(AM_MAKEFLAGS) issue-r3-frame-clip-allocation
+
+issue-ghsa-cv2c-59gp-q695-ownership: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/GHSA-cv2c-59gp-q695/frame-init-ownership.c \
+		src/libsixel.la -o $(builddir)/issue-ghsa-cv2c-59gp-q695-ownership$(EXEEXT)
+	$(builddir)/issue-ghsa-cv2c-59gp-q695-ownership$(EXEEXT)
+
+issue-r4-encode-bytes-input: all
+	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \
+		-I$(top_builddir) -I$(top_builddir)/include \
+		-I$(top_srcdir)/include -I$(top_srcdir)/src \
+		$(CPPFLAGS) $(CFLAGS) $(LDFLAGS) \
+		$(top_srcdir)/tests/issue/release-1.8.7-r4/encode-bytes-input-unchanged.c \
+		src/libsixel.la -o $(builddir)/issue-r4-encode-bytes-input$(EXEEXT)
+	$(builddir)/issue-r4-encode-bytes-input$(EXEEXT)
+
+issue-release-1.8.7-r4:
+	$(MAKE) $(AM_MAKEFLAGS) issue-ghsa-cv2c-59gp-q695-ownership
+	$(MAKE) $(AM_MAKEFLAGS) issue-r4-encode-bytes-input
 
 issue-ghsa-96rq-whcv-65c9: all
 	$(LIBTOOL) --mode=link $(CC) $(DEFS) $(DEFAULT_INCLUDES) \

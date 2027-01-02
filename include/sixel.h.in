@@ -925,16 +925,45 @@ sixel_frame_ref(sixel_frame_t /* in */ *frame);
 SIXELAPI void
 sixel_frame_unref(sixel_frame_t /* in */ *frame);
 
-/* initialize frame object with caller-owned pixel and palette buffers */
+/*
+ * Initialize a frame that takes over the pixel and palette buffers.
+ *
+ * Allocate both buffers with the allocator of the frame. On success the frame
+ * frees them, so do not free them or use them after the frame is changed or
+ * released. On failure they still belong to the caller. To keep ownership,
+ * call sixel_frame_init_borrowed() instead.
+ *
+ * 1.8.7-r3 alone borrowed these buffers and left them to the caller.
+ */
 SIXELAPI SIXELSTATUS
 sixel_frame_init(
     sixel_frame_t   /* in */ *frame,        /* frame object to be initialized */
-    unsigned char   /* in */ *pixels,       /* caller-owned pixel buffer */
+    unsigned char   /* in */ *pixels,       /* pixel buffer */
     int             /* in */ width,         /* pixel width of buffer */
     int             /* in */ height,        /* pixel height of buffer */
     int             /* in */ pixelformat,   /* pixelformat of buffer */
-    unsigned char   /* in */ *palette,      /* caller-owned palette or NULL */
+    unsigned char   /* in */ *palette,      /* palette for buffer or NULL */
     int             /* in */ ncolors        /* number of palette colors or (-1) */
+);
+
+#define SIXEL_HAVE_FRAME_INIT_BORROWED 1
+/*
+ * Initialize a frame by borrowing mutable caller-owned storage.
+ *
+ * The frame will not free pixels or palette.  Keep both buffers alive until the
+ * frame is reinitialized or released.  Frame filters and encoders may update
+ * pixels in place; operations that need replacement storage detach to an
+ * internal frame-owned buffer.
+ */
+SIXELAPI SIXELSTATUS
+sixel_frame_init_borrowed(
+    sixel_frame_t   /* in */ *frame,        /* frame object to initialize */
+    void            /* in */ *pixels,       /* mutable caller-owned pixels */
+    int             /* in */ width,         /* pixel width of buffer */
+    int             /* in */ height,        /* pixel height of buffer */
+    int             /* in */ pixelformat,   /* pixelformat of buffer */
+    unsigned char   /* in */ *palette,      /* borrowed palette or NULL */
+    int             /* in */ ncolors        /* palette color count or (-1) */
 );
 
 /* get pixels */

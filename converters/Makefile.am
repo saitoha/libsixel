@@ -337,6 +337,22 @@ endif
 		-o $(builddir)/tmp/issue_ghsa_v33x_scale_image_stride
 	$(LIBTOOL) --mode=execute \
 		$(builddir)/tmp/issue_ghsa_v33x_scale_image_stride
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include \
+		$(top_srcdir)/tests/issue/GHSA-cv2c-59gp-q695/frame-init-ownership.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_ghsa_cv2c_frame_init_ownership
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_ghsa_cv2c_frame_init_ownership
+	$(LIBTOOL) --mode=link $(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
+		-I$(top_builddir)/include/ \
+		-I$(top_srcdir)/include \
+		$(top_srcdir)/tests/issue/release-1.8.7-r4/encode-bytes-input-unchanged.c \
+		$(top_builddir)/src/libsixel.la \
+		-o $(builddir)/tmp/issue_r4_encode_bytes_input_unchanged
+	$(LIBTOOL) --mode=execute \
+		$(builddir)/tmp/issue_r4_encode_bytes_input_unchanged
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(AM_CFLAGS) \
 		-I$(top_builddir) -I$(top_builddir)/include/ \
 		-I$(top_srcdir)/include -I$(top_srcdir)/src \

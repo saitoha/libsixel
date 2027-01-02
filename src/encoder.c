@@ -2033,6 +2033,8 @@ sixel_encoder_encode_bytes(
 {
     SIXELSTATUS status = SIXEL_FALSE;
     sixel_frame_t *frame = NULL;
+    unsigned char *owned_pixels = NULL;
+    unsigned char *owned_palette = NULL;
     size_t pixel_bytes;
     size_t pixel_total;
     size_t palette_bytes;
@@ -2085,6 +2087,17 @@ sixel_encoder_encode_bytes(
         }
     }
 
+    /* Cropping and alpha removal work in place, so encode a private copy. */
+    owned_pixels = (unsigned char *)sixel_allocator_malloc(
+        encoder->allocator, pixel_bytes);
+    if (owned_pixels == NULL) {
+        sixel_helper_set_additional_message(
+            "sixel_encoder_encode_bytes: sixel_allocator_malloc() failed.");
+        status = SIXEL_BAD_ALLOCATION;
+        goto end;
+    }
+    memcpy(owned_pixels, bytes, pixel_bytes);
+
     palette_bytes = 0u;
     if (pixelformat & SIXEL_FORMATTYPE_PALETTE) {
         if (palette == NULL || ncolors <= 0) {
@@ -2100,6 +2113,16 @@ sixel_encoder_encode_bytes(
             status = SIXEL_BAD_INPUT;
             goto end;
         }
+        owned_palette = (unsigned char *)sixel_allocator_malloc(
+            encoder->allocator, palette_bytes);
+        if (owned_palette == NULL) {
+            sixel_helper_set_additional_message(
+                "sixel_encoder_encode_bytes: "
+                "sixel_allocator_malloc() failed.");
+            status = SIXEL_BAD_ALLOCATION;
+            goto end;
+        }
+        memcpy(owned_palette, palette, palette_bytes);
     }
 
     status = sixel_frame_new(&frame, encoder->allocator);
@@ -2107,11 +2130,13 @@ sixel_encoder_encode_bytes(
         goto end;
     }
 
-    status = sixel_frame_init(frame, bytes, width, height,
-                              pixelformat, palette, ncolors);
+    status = sixel_frame_init(frame, owned_pixels, width, height,
+                              pixelformat, owned_palette, ncolors);
     if (SIXEL_FAILED(status)) {
         goto end;
     }
+    owned_pixels = NULL;
+    owned_palette = NULL;
 
     status = sixel_encoder_encode_frame(encoder, frame, NULL);
     if (SIXEL_FAILED(status)) {
@@ -2121,10 +2146,16 @@ sixel_encoder_encode_bytes(
     status = SIXEL_OK;
 
 end:
+    if (owned_palette != NULL) {
+        sixel_allocator_free(encoder->allocator, owned_palette);
+    }
+    if (owned_pixels != NULL) {
+        sixel_allocator_free(encoder->allocator, owned_pixels);
+    }
     if (frame != NULL) {
         /*
-         * The frame borrows caller buffers supplied to encode_bytes().  Any
-         * converted or resized buffers created during encoding are frame-owned.
+         * The frame owns the copied buffers above, so a single frame unref
+         * releases both the frame and its heap storage.
          */
         sixel_frame_unref(frame);
     }
@@ -2219,9 +2250,6 @@ test2(void)
 
 error:
     sixel_frame_unref(frame);
-    if (encoder != NULL && encoder->allocator != NULL && buffer != NULL) {
-        sixel_allocator_free(encoder->allocator, buffer);
-    }
     sixel_encoder_unref(encoder);
     return nret;
 }
