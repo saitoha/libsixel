@@ -1,5 +1,35 @@
 2027-01-02  Hayaki Saito  <saitoha@me.com>
 
+	* include/sixel.h.in: docs: describe the decoded palette as RGB in
+	sixel.h
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* include/sixel.h.in: docs: state in sixel.h that decoded pixels at
+	or above ncolors must not index the palette
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS: docs: credit the first reporter of the short decoder palette
+	in NEWS
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS: docs: credit the remaining duplicate reporters and correct
+	the r3 clip entry in NEWS
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* NEWS: docs: describe the ghsa-73xc loader change as hardening in
+	NEWS
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
+	* ChangeLog, NEWS: docs: refresh ChangeLog and NEWS for the 1.8.7-r4
+	security fixes
+
+2027-01-02  Hayaki Saito  <saitoha@me.com>
+
 	* Makefile.am, Makefile.in, converters/Makefile.am,
 	converters/Makefile.in, include/sixel.h.in, python/Makefile.am,
 	python/Makefile.in, python/libsixel/__init__.py,
